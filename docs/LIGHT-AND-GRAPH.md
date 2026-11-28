@@ -94,6 +94,10 @@ moment it shines.
 
 ### 2.5 Charge stones
 
+*(Since 0.113.0: any light of hers, her glow too, lights one, and once lit it stays lit for good, never fading and
+never drunk, the reef round it kept shown; 40 to a level. What follows of fading and of murklings drinking one holds
+only until it is first lit.)*
+
 Small clusters of coloured crystal shards are set in the reef's walls at her plane (`PlaneChargeStones.cs`,
 `ChargeStoneTuning`; drawn by `ChargeStoneView`): about sixteen a reef, 9 m apart at least, each in its own colour (cyan,
 magenta, amber, lime, violet, ice blue). Dark, a faint glint shows where one is.

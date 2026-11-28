@@ -55,8 +55,11 @@ the reef was never being called home. It was being kept.
   her bell every 0.55 m along her way in her light's colour, fading over 0.32 s (`BellView`, bell_ghost.gdshader), and
   the camera leads 2.4 m the way she dashes, easing back after.
 - **Her light** (LIGHT-AND-GRAPH §2):
-  - her **aura**, always on round her: it shows the corrupted near her and seals a leak she stays close to. **Not in
-    the crossover** (since 0.57.0, `PlaneOptions.Glow`): no glow round her, her bell casts no light; her beam is her light;
+  - her **aura**, always on round her: it shows the corrupted near her and seals a leak she stays close to. **Back in
+    the crossover** (0.113.0; gone there from 0.57.0): her glow is as strong as the **energy she holds unspent**
+    (`PlaneWorld.AuraPower`: faint with none, rising to 1.4× with more, half way at 8), and **faint while her beam
+    shines** (×0.25: her light channelled into it). It lights the reef round her, its contours where it reaches; the
+    rock no light touches is kept all but dark (`CameraRig.UnlitRock`, the post pass's `ink_unlit_rock`);
   - her **beam**, a flashlight cone along her aim, **turned on and off** (since 0.65.0: the right bumper or Ctrl, with
     its own switch sounds since 0.109.0, `light_on`/`light_off`; it stays as it is left, apart from her shots): it burns the corrupted, dazzles them, seals
     leaks, opens seals, clears ink and ash, charges stones and opens bosses, by how much of its light reaches. It is a
@@ -67,8 +70,8 @@ the reef was never being called home. It was being kept.
   - her **bubble shots** (since 0.65.0 the right trigger, a mouse click, or the arrow keys, which aim and shoot at once;
     back since 0.57.0, as before 0.13.0): thrown
     bubbles of light that ease out, rest and merge, each a small lantern burning the corrupted it lights; her attack;
-  - her **glow can be put out**: dark, she is hidden from the Leak's creatures and sees almost nothing (not in the
-    crossover, which has no glow: its toggle has no default button).
+  - her **glow can be put out**: dark, she is hidden from the Leak's creatures and sees almost nothing (in the
+    crossover its toggle has no default button).
 - **Her life is her light.** What hurts her corrupts her; her corruption meter is the minimap's bezel and the gauge on
   the HUD. Murklings drink her light. It comes back from cores (the light freed creatures leave), light orbs, light
   springs, healing pearls, havens and a sealed leak cave. Full of corruption, she dims and the dive ends (DIVE §2).
@@ -114,8 +117,10 @@ the reef was never being called home. It was being kept.
 - **Its places** (LIGHT-AND-GRAPH §7): secrets (sealed walls with labyrinths behind), shops, shell caches, Crab Deals,
   clams, leak caves (sub-levels with their own leak, harmful until sealed) and the holes. A template gives each reef
   its subject and cast (DESIGN-TOPDOWN §4.8).
-- **Its light**: light springs where she heals, charge stones her beam lights (lures, lamps, and a trio that hides a
-  cache), prism stones she pushes into line to colour her light for coloured seals.
+- **Its light**: light springs where she heals, charge stones (40 to a level, 7 m apart) any light of hers lights
+  (her beam or her glow) and that **stay lit for good** (0.113.0, `ChargeStone.Kept`: never fading, nothing drinking
+  them, the reef round them kept shown, `LightMemory.Keep`), a trio that hides a cache, prism stones she pushes into
+  line to colour her light for coloured seals.
 - **Clams** (0.93.0, `PlaneClams.cs`, `ClamRoomView`): a giant clam lying shut on the path (a place, as often as the
   clam rooms were, but in the open water rather than a cave). Any light touching it opens it, once and for good: its
   upper valve swings back with an overshoot and shows what it kept, a pearl (90%) with its light pouring out of the
@@ -587,9 +592,8 @@ the tests of the dive still test the dive.
     cells and the depth's palette); the war's creatures in the rosters (the ink creatures still come from the
     Blightroots); the vortices' colour in the ink look; the Ruins' treasure. Tull's, Kip's and Ottilie's fights are their
     folk fights as they were, not tuned for the crossover's arena.
-- **Her light and her shots (0.57.0):** her **glow is gone** in the crossover (`PlaneOptions.Glow`): no aura, her bell
-  casts no light round her (no bulb, no halo, no warm pool, no glow in the water: `BellView.CastsLight`, the post pass's
-  `her_glow_on`), and the glow's toggle has no default button. Her **beam is her light**: it shows the creatures in the
+- **Her light and her shots (0.57.0):** her **glow was gone** in the crossover from 0.57.0 to 0.113.0, when it came
+  back scaled by her unspent energy (see Her light above); the glow's toggle still has no default button. Her **beam is her light**: it shows the creatures in the
   dark and what a bubble vault holds, dazzles, and burns creatures at a fifth (`HerLightTuning.LightOnlyBurn`), a boss's
   open pearl in full. Her **bubble shots are back** as her attack (right mouse, right bumper; `--shoot` for
   verification). In the ink look **her light is clean**: what her beam lights shows in its own colour, smooth, never

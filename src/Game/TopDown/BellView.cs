@@ -442,6 +442,8 @@ public partial class BellView : Node3D
     /// crossover (PlaneOptions.Glow): her bell still shines, but her beam is her light.
     /// </summary>
     public bool CastsLight = true;
+    /// <summary>Her glow's strength (PlaneWorld.AuraPower): her light's brightness and, less, its reach.</summary>
+    public float Aura = 1f;
     Color? _ownGlow;
 
     /// <summary>A jelly's look on this bell and its strands only (not the shared colours every other view follows).</summary>
@@ -731,6 +733,9 @@ public partial class BellView : Node3D
         float lit = Mathf.Clamp(Lit, 0f, 1f), on = Puppet ? 1.35f : 1f;
         _light.LightEnergy *= Mathf.Lerp(0.03f, Puppet ? 1.6f * on : 1f, lit);
         _halo.LightEnergy *= lit * on * on;
+        _light.LightEnergy *= Aura;
+        _light.OmniRange *= 0.55f + 0.45f * Aura;
+        _halo.LightEnergy *= Mathf.Min(Aura, 1f);
         _light.Visible = _halo.Visible = CastsLight || Puppet;
         _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("glow"), Mathf.Lerp(0.28f, on, lit));
         _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("glow"), Mathf.Lerp(0.2f, on, lit));

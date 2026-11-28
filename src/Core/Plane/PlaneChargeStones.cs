@@ -27,8 +27,8 @@ public static class ChargeStoneTuning
     /// <summary>Its light at full: fainter than her aura (1), as far as a murkling may see it; drawn round it to ShownReach.</summary>
     public const float Bright = 0.5f, Reach = 7f, ShownReach = 4.5f;
     /// <summary>How many to a reef, how far apart, how far from her start.</summary>
-    public const int Count = 16;
-    public const float Apart = 9f, FromStart = 8f;
+    public const int Count = 40;
+    public const float Apart = 7f, FromStart = 8f;
     /// <summary>The reach of her beam's light that charges it (round the point in the water before its face).</summary>
     public const float Radius = 0.6f;
 
@@ -55,14 +55,18 @@ public sealed class ChargeStone : ILightOwner
     /// <summary>One of the level's trio (its place in it, 0..2), or not (-1).</summary>
     public int Trio = -1;
 
+    /// <summary>Lit for good: once any light has charged it, it glows on forever, its place kept shown (nothing drinks it).</summary>
+    public bool Kept;
+
     /// <summary>How bright it glows (0 dark, 1 full).</summary>
-    public float Glow => Charge <= 0f ? 0f : MathF.Min(1f, Charge / ChargeStoneTuning.FadeSeconds);
+    public float Glow => Kept ? 1f : Charge <= 0f ? 0f : MathF.Min(1f, Charge / ChargeStoneTuning.FadeSeconds);
 
-    float ILightOwner.Energy => Charge;
+    float ILightOwner.Energy => Kept ? ChargeStoneTuning.MaxGlow : Charge;
 
-    /// <summary>A murkling drinking it drinks its glow away.</summary>
+    /// <summary>A murkling drinking it drinks its glow away (but not one lit for good).</summary>
     float ILightOwner.Absorb(float amount)
     {
+        if (Kept) return 0f;
         float taken = MathF.Min(MathF.Max(amount, 0f), Charge);
         Charge -= taken;
         return taken;
@@ -232,6 +236,17 @@ public sealed partial class PlaneWorld
                     light += worth * l;
                     hue |= RayHue(beam) | HueAlong(beam.Position, c.Position);
                 }
+            // Her glow charges it too, where it reaches it.
+            if (!Defeated && AuraPower is > 0f and var power && LightQuery.Brightness(Aura, c.Position) is > 0f and var b && LineOfSight(Aura.Position, c.Position))
+                light += power * b;
+            // Once lit, lit for good: never fading, nothing drinking it (its light not drinkable, so it lures none).
+            if (c.Kept)
+            {
+                c.Charge = ChargeStoneTuning.MaxGlow;
+                if (hue != LightHue.None) c.Lent = hue;
+                c.Light.Intensity = ChargeStoneTuning.Bright;
+                continue;
+            }
             bool was = c.Charge > 0f;
             if (light > 0f)
             {
@@ -240,7 +255,13 @@ public sealed partial class PlaneWorld
             }
             else c.Charge = MathF.Max(0f, c.Charge - Dt);
             if (c.Charge <= 0f) c.Lent = LightHue.None;
-            if (!was && c.Charge > 0f) Events.Add(new PlaneEvent(PlaneEventType.ChargeStoneLit, c.Face, c.Out));
+            if (c.Charge > 0f)
+            {
+                if (!was) Events.Add(new PlaneEvent(PlaneEventType.ChargeStoneLit, c.Face, c.Out));
+                c.Kept = true;
+                c.Charge = ChargeStoneTuning.MaxGlow;
+                c.Light.Drinkable = false;
+            }
             c.Light.Intensity = ChargeStoneTuning.Bright * c.Glow;
         }
         // The trio all glowing at once: its cache bursts up from the sand between them, once.

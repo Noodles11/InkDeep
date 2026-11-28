@@ -82,6 +82,8 @@ public class LaserTests
     public void Light_on_a_murklings_core_shows_it_in_her_glow_or_beam_and_not_behind_rock()
     {
         var w = World();
+        // (Her light alone: a charge stone it lit would stay lit, and show what is round it.)
+        w.ChargeStones.Clear();
         var her = w.Map.Start.Position;
         var way = Open(w);
         w.Player.Position = w.Player.PrevPosition = her;

@@ -107,7 +107,7 @@ public partial class CameraRig : Node3D
     /// The game's look: how much fog lies under her plane (thickening over 5 m down), and what is left outside her light
     /// of the reef's colour and of its brightness.
     /// </summary>
-    public const float BelowFog = 0.8f, UnlitSaturation = 0.15f, UnlitDim = 0.2f;
+    public const float BelowFog = 0.8f, UnlitSaturation = 0.15f, UnlitDim = 0.05f;
     /// <summary>
     /// Readability (docs/GAME.md §11): how far the unlit reef's values are drawn together, the brightness the reef's
     /// highlights are rolled off from, and how much darker the reef right under her is held (her seat).
@@ -133,7 +133,14 @@ public partial class CameraRig : Node3D
     /// The crossover's ink look (docs/proposals/CROSSOVER.md §12, topdown_post's ink_look): flat washes of ash and ink
     /// with halftone edges, brush lines, near-black water, her light a sunset, what she shows traced in coral and magenta.
     /// </summary>
-    public void SetInk(bool on) => _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("ink_look"), on ? 1f : 0f);
+    public void SetInk(bool on)
+    {
+        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("ink_look"), on ? 1f : 0f);
+        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("ink_unlit_rock"), UnlitRock);
+    }
+
+    /// <summary>What the rock keeps of its wash out of all light (topdown_post's ink_unlit_rock): its walls all but dark.</summary>
+    public const float UnlitRock = 0.15f;
 
     /// <summary>The world dithered where she does not light it (topdown_post's dither): an ordered dither fixed to the world.</summary>
     public void SetDither(bool on, int scope = 2)

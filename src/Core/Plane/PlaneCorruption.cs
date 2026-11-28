@@ -50,9 +50,8 @@ public sealed class PlaneOptions
     /// </summary>
     public bool Shots = true;
     /// <summary>
-    /// Her glow (her aura: the lamp in her bell shining all round her, LightTuning.AuraReach). Off in the crossover: her
-    /// beam is what lights the way (what a vault holds, the creatures in the dark, a charge stone), and the glow's toggle
-    /// does nothing there. On here by default, for what is built on it.
+    /// Her glow (her aura: the lamp in her bell shining all round her, LightTuning.AuraReach). On by default, the
+    /// crossover's too since 0.113.0 (there as strong as her unspent energy, PlaneWorld.AuraPower).
     /// </summary>
     public bool Glow = true;
     /// <summary>

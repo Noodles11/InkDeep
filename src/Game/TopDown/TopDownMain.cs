@@ -466,7 +466,7 @@ public partial class TopDownMain : Node3D
         // 0.13.0; in the crossover her glow is gone and her beam is her light to see by, mostly (PlaneOptions).
         PlaneOptions.Default = new PlaneOptions
         {
-            Adventure = true, Shots = true, Glow = !Crossover.On, Gun = Crossover.On, Optics = Crossover.On, Specks = Crossover.On, Flora = Crossover.On, Pockets = Crossover.On, Fauna = Crossover.On, Tidy = Crossover.On,
+            Adventure = true, Shots = true, Gun = Crossover.On, Optics = Crossover.On, Specks = Crossover.On, Flora = Crossover.On, Pockets = Crossover.On, Fauna = Crossover.On, Tidy = Crossover.On,
             BeamBurn = Crossover.On ? HerLightTuning.LightOnlyBurn : 1f,
         };
         // The bundled fonts: Nunito is every screen's default (THEME-BIBLE §6.8).
@@ -3240,7 +3240,9 @@ public partial class TopDownMain : Node3D
         if (!_dying) _bell.Lit = Mathf.MoveToward(_bell.Lit, _world.GlowOff ? GlowOffLit : 1f, dt * 5f);
         // (No glow: her bell shines, but casts no light round her; her beam is her light. PlaneOptions.Glow.)
         _bell.CastsLight = _world.Options.Glow;
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_glow_on"), _world.Options.Glow ? 1f : 0f);
+        // Her glow as strong as the energy she holds unspent, faint while her beam shines (PlaneWorld.AuraPower).
+        _bell.Aura = Mathf.MoveToward(_bell.Aura, _world.Options.Glow ? _world.AuraPower : 0f, dt * 3f);
+        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_glow_on"), Mathf.Min(_bell.Aura, 1f));
         Guard("surge", () => _surgeView.Sync(_world, dt));
         Guard("geysers", () => _geysers.Sync(_world, dt, _camera.Camera));
         _camera.SetBubbleLights(_combat.Lights, _combat.LightCount);

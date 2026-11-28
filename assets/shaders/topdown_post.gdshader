@@ -152,6 +152,9 @@ uniform int blur_count = 0;
 // or has cleansed keeps its colour, its lines traced in coral and magenta light. (The paper's grain lies over all of
 // it: fisheye.gdshader's grain.)
 uniform float ink_look = 0.0;
+// How much of its wash the rock keeps where no light falls on it (CameraRig.UnlitRock): low, the walls her light does
+// not touch stay all but dark, and only what light reaches shows the reef's contours.
+uniform float ink_unlit_rock = 1.0;
 // The biome's own ink (CameraRig.SetInkBiome): the colour its muted reef is washed in, always dark (the Sunlit Reef
 // blue, the Kelp Forest green, the Shipwreck red, the Ruins yellow). Its pattern is the reef's in every biome.
 uniform vec3 ink_tint = vec3(0.32, 0.5, 0.85);
@@ -845,7 +848,7 @@ void fragment() {
 		// them, softened by dither_strength. Her light below is not.)
 		if (dither > 0.0) ash = mix(ash, dither_world(ash, wp), dither * dither_strength);
 		if (dither > 0.0 && dither_scope >= 1) deep = mix(deep, dither_world(deep, wp), dither * dither_strength);
-		vec3 unlit = mix(deep, ash, rock);
+		vec3 unlit = mix(deep, ash * ink_unlit_rock, rock);
 		// In her light (and what she has cleansed) its own colour, clean and smooth: her light is never put through the
 		// washes' steps or the halftone, and it comes in quickly at its edge (the ash's dots never catch its gradient).
 		vec3 inked = mix(unlit, col, smoothstep(0.0, 0.3, shown));

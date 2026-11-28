@@ -64,47 +64,62 @@ public class ChargeStoneTests
     }
 
     [Fact]
-    public void Her_beam_charges_one_it_glows_on_full_then_fades_out()
+    public void Her_beam_charges_one_and_it_glows_on_for_good()
     {
         var w = World();
         var (c, from) = Target(w);
         var way = Vector2.Normalize(c.Position - from);
         for (int i = 0; i < PlaneWorld.TickRate; i++) Hold(w, from, new PlaneInput { Beam = true, Aim = way });
-        Assert.True(c.Charge > ChargeStoneTuning.FadeSeconds);
+        Assert.True(c.Kept);
         Assert.Equal(1f, c.Glow);
         Assert.True(c.Light.Shining);
         Assert.Equal(ChargeStoneTuning.Bright, c.Light.Intensity, 3);
-        Assert.True(c.Light.Intensity < w.Aura.Intensity, "fainter than her glow");
-        // Left alone: full a while, then dimming, then out.
-        float held = c.Charge;
-        for (int i = 0; i < (int)((held - ChargeStoneTuning.FadeSeconds - 0.5f) * PlaneWorld.TickRate); i++) Hold(w, from, default);
+        // Left alone far longer than a charge once held: still full.
+        for (int i = 0; i < (int)(3 * ChargeStoneTuning.MaxGlow * PlaneWorld.TickRate); i++) Hold(w, from, default);
         Assert.Equal(1f, c.Glow);
-        for (int i = 0; i < 2 * PlaneWorld.TickRate; i++) Hold(w, from, default);
-        Assert.InRange(c.Glow, 0.05f, 0.95f);
-        for (int i = 0; i < (int)(ChargeStoneTuning.FadeSeconds * PlaneWorld.TickRate); i++) Hold(w, from, default);
-        Assert.Equal(0f, c.Charge);
-        Assert.False(c.Light.Shining);
+        Assert.True(c.Light.Shining);
     }
 
     [Fact]
-    public void A_lit_charge_stone_draws_a_murkling_from_her_and_harms_nothing()
+    public void Her_glow_alone_charges_one_within_its_reach()
+    {
+        var w = World();
+        var (c, from) = Target(w);
+        Assert.True(Vector2.Distance(from, c.Position) < LightTuning.AuraReach);
+        for (int i = 0; i < PlaneWorld.TickRate; i++) Hold(w, from, default);
+        Assert.True(c.Kept);
+        Assert.Equal(1f, c.Glow);
+    }
+
+    [Fact]
+    public void Her_glow_is_brighter_the_more_energy_she_holds_and_faint_with_her_beam_on()
+    {
+        var w = World();
+        var (_, from) = Target(w);
+        Hold(w, from, default);
+        float none = w.AuraPower;
+        w.Run.Energy = 20f;
+        float rich = w.AuraPower;
+        Assert.True(rich > none * 2f, $"{none} -> {rich}");
+        Hold(w, from, new PlaneInput { Beam = true, Aim = Vector2.UnitX });
+        Assert.True(w.AuraPower < rich * 0.5f);
+    }
+
+    [Fact]
+    public void A_lit_charge_stone_harms_nothing_and_nothing_drinks_it()
     {
         var w = World();
         var (c, from) = Target(w);
         c.Charge = ChargeStoneTuning.MaxGlow;
-        // Her glow out: the charge stone is the light it sees.
+        // Her glow out: the charge stone is the only light about.
         Hold(w, from, new PlaneInput { ToggleGlow = true });
-        var near = c.Position + c.Out * 1.6f;
-        var m = new Murkling { Position = near, Bud = 0f };
+        Assert.True(c.Kept);
+        var m = new Murkling { Position = c.Position + c.Out * 1.6f, Bud = 0f };
         float full = m.Corruption.Value;
         w.Murklings.Add(m);
-        for (int i = 0; i < 2 * PlaneWorld.TickRate; i++) Hold(w, from, default);
-        // (Gone to it, or already feeding on it.)
-        Assert.Same(c.Light, m.Feeding ?? m.Light);
+        for (int i = 0; i < 5 * PlaneWorld.TickRate; i++) Hold(w, from, default);
         Assert.Equal(full, m.Corruption.Value);
-        // It drinks the charge stone's glow away.
-        for (int i = 0; i < 3 * PlaneWorld.TickRate; i++) Hold(w, from, default);
-        Assert.True(c.Charge < ChargeStoneTuning.MaxGlow - 3f);
+        Assert.Equal(1f, c.Glow);
     }
 
     [Fact]

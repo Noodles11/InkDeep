@@ -19,6 +19,12 @@ public static class LightTuning
     public const float SideSeen = 0.6f;
     /// <summary>Her aura: a point on her, always on (reach × √ her glow stat).</summary>
     public const float AuraReach = 5.5f, AuraIntensity = 1f;
+    /// <summary>
+    /// Her glow's strength as it is drawn (PlaneWorld.AuraPower): AuraLeast with no energy in hand, rising with what she
+    /// holds unspent (half way to its most at AuraHalf of it, AuraMost at most), x AuraBeam while her beam shines (her
+    /// light channelled into it).
+    /// </summary>
+    public const float AuraLeast = 0.3f, AuraMost = 1.4f, AuraHalf = 8f, AuraBeam = 0.25f;
     /// <summary>Her beam: a cone along her aim.</summary>
     public const float BeamReach = 16f, BeamHalfAngleDeg = 22f, BeamIntensity = 1.2f;
     /// <summary>
@@ -275,6 +281,17 @@ public sealed partial class PlaneWorld
 
     /// <summary>What pays for her light: her HP.</summary>
     public ILightOwner Her => _her ??= new HerLightOwner(this);
+
+    /// <summary>How strong her glow shines (LightTuning.AuraLeast..AuraMost): brighter the more energy she holds unspent, faint while her beam shines.</summary>
+    public float AuraPower
+    {
+        get
+        {
+            float e = MathF.Max(Run.Energy, 0f);
+            float p = LightTuning.AuraLeast + (LightTuning.AuraMost - LightTuning.AuraLeast) * e / (e + LightTuning.AuraHalf);
+            return Aura.Shining ? p * (BeamOn ? LightTuning.AuraBeam : 1f) : 0f;
+        }
+    }
 
     /// <summary>Her aura: a point on her, always on while she has light.</summary>
     public LightEmitter Aura

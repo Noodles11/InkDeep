@@ -44,6 +44,7 @@ public sealed class LightMemory
         _peak = new float[_n * _n];
         _age = new float[_n * _n];
         Array.Fill(_age, Hold + Fade);
+        _kept.Clear();
         _bytes = new byte[_n * _n];
         _image = Image.CreateFromData(_n, _n, false, Image.Format.R8, _bytes);
         _texture = ImageTexture.CreateFromImage(_image);
@@ -69,6 +70,7 @@ public sealed class LightMemory
         }
         _peak = peak;
         _age = age;
+        _kept.Clear();
     }
 
     /// <summary>
@@ -113,6 +115,9 @@ public sealed class LightMemory
                 return k * Mathf.Exp(-d2 / (r * r * ShotSpread));
             });
         }
+        // A charge stone lit for good keeps the reef round it shown, for good.
+        foreach (var c in world.ChargeStones)
+            if (c.Kept) Keep(world, c);
         for (int i = 0; i < _bytes.Length; i++) _bytes[i] = (byte)(Mathf.Clamp(Shown(i), 0f, 1f) * 255f);
         _image!.SetData(_n, _n, false, Image.Format.R8, _bytes);
         _texture!.Update(_image);
@@ -126,6 +131,33 @@ public sealed class LightMemory
     /// so all her light, beam and shots, is one light that lingers the same.
     /// </summary>
     public const float ShotSpread = 3f, ShotReach = 2.6f;
+
+    /// <summary>How far round a charge stone lit for good the reef stays shown (metres).</summary>
+    public const float KeptReach = ChargeStoneTuning.ShownReach + 1.5f;
+
+    /// <summary>The cells each kept charge stone shows and how much (worked out once: line of sight is dear).</summary>
+    readonly System.Collections.Generic.Dictionary<ChargeStone, (int I, float V)[]> _kept = new();
+
+    void Keep(PlaneWorld world, ChargeStone c)
+    {
+        if (!_kept.TryGetValue(c, out var cells))
+        {
+            var list = new System.Collections.Generic.List<(int, float)>();
+            Visit(c.Position, KeptReach, (p, i) =>
+            {
+                float v = 1f - Mathf.SmoothStep(KeptReach * 0.45f, KeptReach, System.Numerics.Vector2.Distance(p, c.Position));
+                if (v > 0.02f && world.LineOfSight(c.Position, p)) list.Add((i, v));
+                return 0f;
+            });
+            _kept[c] = cells = list.ToArray();
+        }
+        foreach (var (i, v) in cells)
+            if (v >= Shown(i))
+            {
+                _peak[i] = v;
+                _age[i] = 0f;
+            }
+    }
 
     /// <summary>Each cell within reach of a point gives its light; a cell lit more than it still shows takes it afresh.</summary>
     void Visit(System.Numerics.Vector2 c, float reach, Func<System.Numerics.Vector2, int, float> light)
