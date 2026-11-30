@@ -290,7 +290,8 @@ of the corrupted (`PlaneExperience.cs`, `PlaneRun`).
 ## 3. Camera & Presentation
 
 - **Tilted top-down, ~55–65°** (`CameraRig.Tilt` 60°), perspective projection
-  (narrow FOV ~35°) so tall flora, arches and reef walls parallax softly; keeps
+  (a 50° lens at 37.2 m since 0.118.0, framing her plane as the old 35° at 55 m did, so the reef's layers draw
+  apart by their parallax as she swims: tall flora, arches and reef walls slide over the floor below); keeps
   Below's "map feeling" without flatness.
 - Gentle scroll smoothing; **no camera rotation** (north is always up; the
   minimap and world agree).

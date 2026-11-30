@@ -416,6 +416,47 @@ float hole_at(vec3 p) {
 	return at;
 }
 
+// The Lantern look's layers (painted_study): her plane in focus, each layer of the reef blurred the more the farther it
+// lies above or below it (study_blur_px pixels a metre past the focus band, at most study_blur_most), and the deeper
+// the darker (study_deep_dark at study_deep_full metres down).
+uniform float study_focus_low = -0.5;
+uniform float study_focus_high = 2.0;
+uniform float study_blur_px = 1.1;
+uniform float study_blur_most = 11.0;
+uniform float study_deep_dark = 0.55;
+uniform float study_deep_full = 14.0;
+
+// The Lantern look's paint at a point of the screen (h: its height over the swim level; the open deep's -40).
+vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec3 void_color, out float h) {
+	float depth = texture(depth_tex, uv).r;
+	if (depth <= 1e-6) {
+		h = -40.0;
+		return void_color;
+	}
+	vec4 view = inv_proj * vec4(uv * 2.0 - 1.0, depth, 1.0);
+	view.xyz /= view.w;
+	vec3 world = (inv_view * vec4(view.xyz, 1.0)).xyz;
+	h = world.y - swim_level;
+	vec3 eye = rs_eye(world, cam, inv_view, proj);
+	vec3 packed_normal = texture(passage_normals, uv).xyz;
+	vec3 normal = normalize(mat3(inv_view) * (packed_normal * 2.0 - 1.0));
+	vec3 source = her_glow_on > 0.5 ? her_light_at.xyz : her_beam_show.xyz;
+	vec3 to_light = source - world;
+	vec3 raw = textureLod(screen_tex, uv, 0.0).rgb;
+	float value = dot(raw, vec3(0.26, 0.56, 0.18));
+	float light = reef_lit(world, eye);
+	float hollow = hole_at(world);
+	vec3 paint = paint_reef(world, h, normal, value, hollow, light, to_light / max(length(to_light), 0.01));
+	// The cutout's cap (topdown_ground's, flat at the cut's height, LevelView.CapHeight): its own dark ink and
+	// hatching, never repainted.
+	if (abs(h - (RS_PLANE + 0.48)) < 0.05 && normal.y > 0.97) paint = raw;
+	// The deeper, the darker.
+	paint *= mix(1.0, study_deep_dark, smoothstep(0.0, study_deep_full, study_focus_low - h));
+	// High near-camera ribs sit quietly at the edges and leave the playable band readable.
+	float peripheral = smoothstep(0.22, 0.50, abs(uv.y - 0.5));
+	return mix(paint, void_color * 0.9, 0.53 * peripheral * smoothstep(4.5, 11.0, h));
+}
+
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	float depth = texture(depth_tex, uv).r;
@@ -429,23 +470,23 @@ void fragment() {
 		float menace = clamp(reef_menace * 1.2, 0.0, 1.0);
 		vec3 void_color = study_sea() * 0.45;
 		vec3 eye = rs_eye(world, CAMERA_POSITION_WORLD, INV_VIEW_MATRIX, PROJECTION_MATRIX);
-		vec3 paint = void_color;
-		if (!open_deep) {
-			vec3 packed_normal = texture(passage_normals, uv).xyz;
-			vec3 normal = normalize(mat3(INV_VIEW_MATRIX) * (packed_normal * 2.0 - 1.0));
-			vec3 source = her_glow_on > 0.5 ? her_light_at.xyz : her_beam_show.xyz;
-			vec3 to_light = source - world;
-			vec3 raw = textureLod(screen_tex, uv, 0.0).rgb;
-			float value = dot(raw, vec3(0.26, 0.56, 0.18));
-			float light = reef_lit(world, eye);
-			float hollow = hole_at(world);
-			paint = paint_reef(world, h, normal, value, hollow, light, to_light / max(length(to_light), 0.01));
-			// The cutout's cap (topdown_ground's, flat at the cut's height, LevelView.CapHeight): its own dark ink and
-			// hatching, never repainted.
-			if (abs(h - (RS_PLANE + 0.48)) < 0.05 && normal.y > 0.97) paint = raw;
-			// High near-camera ribs sit quietly at the edges and leave the playable band readable.
-			float peripheral = smoothstep(0.22, 0.50, abs(uv.y - 0.5));
-			paint = mix(paint, void_color * 0.9, 0.53 * peripheral * smoothstep(4.5, 11.0, h));
+		float h0;
+		vec3 paint = study_paint(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX, CAMERA_POSITION_WORLD, void_color, h0);
+		// Out of focus: the paint gathered from a disc round the pixel, as wide as the layer lies far from her plane
+		// (a spiral of taps, turned per pixel so no pattern shows).
+		float off = open_deep ? 0.0 : h0 < study_focus_low ? study_focus_low - h0 : max(h0 - study_focus_high, 0.0);
+		float radius = min(off * study_blur_px, study_blur_most);
+		if (radius > 0.75) {
+			const int TAPS = 8;
+			float turn = 6.2831853 * fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+			vec3 sum = paint;
+			for (int i = 0; i < TAPS; i++) {
+				float a = float(i) * 2.3999632 + turn;
+				vec2 o = vec2(cos(a), sin(a)) * radius * sqrt((float(i) + 0.5) / float(TAPS)) / VIEWPORT_SIZE;
+				float ht;
+				sum += study_paint(uv + o, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX, CAMERA_POSITION_WORLD, void_color, ht);
+			}
+			paint = sum / float(TAPS + 1);
 		}
 		// A compact glow is visible around her bell even over a floor beyond the lamp's reach.
 		// Integrate only the water above the swimming plane, stopping at any nearer surface.

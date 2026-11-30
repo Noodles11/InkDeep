@@ -36,7 +36,8 @@ public partial class CameraRig : Node3D
         return new System.Numerics.Vector2(screen.X, screen.Y);
     }
     public const float FlatTilt = 78f;
-    public const float Fov = 35f;
+    /// <summary>A wide lens near (0.118.0; 35° at 55 m before): the swim plane framed as before, the reef's layers drawn apart by their parallax.</summary>
+    public const float Fov = 50f;
 
     /// <summary>How much ground (metres, top to bottom) a camera shows at this distance from it, by either projection.</summary>
     public static float ViewHeight(Camera3D camera, float distance) =>
@@ -46,7 +47,7 @@ public partial class CameraRig : Node3D
     /// about a tenth of a 140 m level (docs/DIVE.md §3). It holds there with creatures round her; only a boss's arena
     /// draws it in (BossZoom).
     /// </summary>
-    public const float Distance = 55f;
+    public const float Distance = 37.2f;
     /// <summary>
     /// In a boss's battle the camera draws in to this share of its distance (47 m: the whole arena stays in view); it
     /// eases in at ZoomIn a second and back out, slower, at ZoomOut.

@@ -405,6 +405,10 @@ emptied, it is freed, leaving a core of light.
 
 ## 11. On the screen
 
+- **The reef's layers** (0.118.0, the Lantern look): a wider lens nearer her (50° at 37.2 m, her plane framed as
+  before) draws the layers apart by their parallax; her plane (−0.5 to 2 m over the swim level) stays sharp, and every
+  layer above or below it is blurred the more the farther it lies from it (1.1 px a metre, to 11 px: topdown_post's
+  `study_paint` gathered over a disc), the deep ones darker too (to 55% at 14 m under the focus).
 - **Hits and deaths** (0.117.0): a creature her light strikes flashes whole in her light's colour (no magic particles
   off it); a murkling freed bursts into dots of its ink over 1.5× its radius, which burn away into magic particles once
   her light falls on them (CORRUPTION.md, DESIGN-TOPDOWN).
