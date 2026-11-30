@@ -139,13 +139,13 @@ the reef was never being called home. It was being kept.
   - **Its places** (0.106.0, `OpenSea.PlaceRules`): a rule for each kind says how often it lies (about one chunk in
     `OnceIn`), how far apart two of a kind must be (`Apart`: 1, never side by side; more, no two whose first cells are
     that few cells apart either way), how far from her start it may first be (`From`, cells), and which rooms drawn by
-    hand it may stand in (`Templates`, `TemplateShare` of the time): a hole down about one in 9, a shop 8, a clam 8, a
+    hand it may stand in (`Templates`, `TemplateShare` of the time): a shop 8, a clam 8, a
     shell cache 9, a light shrine 12, a crab's deal 15, a relic 35. Every chunk rolls for every kind (a share worked out
     from `OnceIn` and `Apart`, and from what the kinds above it take) and holds it where none of those round it that
     rolled for it rolled higher: decided from the chunks round it alone, so the same from wherever it is asked and
     nothing of the sea made first. One place to a chunk (the kind higher in the list has it); her first chunk and those
-    round it hold none. A place stands in its chunk's roomiest cave (or its template's mark); a hole in a pool at the
-    chunk's middle.
+    round it hold none. A place stands in its chunk's roomiest cave (or its template's mark). **No holes down**
+    (0.122.0): she dives anywhere the next slice is water, so the open sea's only hole is its lair's.
   - **Area templates** (0.106.0, `AreaTemplates`): small rooms drawn by hand, a metre a character (a pillared hall for
     a shrine, a grotto with an alcove for a shop or a crab's deal, a chamber ringed by rocks for a clam, a crypt with
     niches for a relic), pressed into the reef round their place, turned any of four ways and blended into the rock
@@ -168,7 +168,7 @@ the reef was never being called home. It was being kept.
     takes the run's seed for its reef and its chunks' grid, and its level's `Slice`: a step down for every level from
     the run's start, `TopDownMain.SliceOf`), so the reef under her is the one above's, a step deeper. On an open level
     whose way on is another she may **dive anywhere the next slice is water under her** (`PlaneWorld.DiveHere`,
-    `OpenSea.OpenBelow`), or down any of its holes; the level below is made round that spot (and every chunk then on
+    `OpenSea.OpenBelow`); the level below is made round that spot (and every chunk then on
     the screen) and she lands straight under it. The dive is the prototype's **reef slide** (`TopDownMain.Slide.cs`):
     she gathers, then over 0.9 s this level's reef morphs where it stands into the next slice's shape (each chunk mesh
     carries the level below's height, normal and colour at its vertices, `LevelView.MorphSea`; `topdown_ground`'s
@@ -262,10 +262,10 @@ the reef was never being called home. It was being kept.
       grottos**: a shell of rock 3.5 m thick round each (its passages its ways in), with a floor of its own. No kelp
       beds and no kelp curtains (no floor to root in); the gardens, seagrass and plants grow only on the reef's sides,
       the biome's things only off the deep.
-  - **Still apart from a template level:** no shop gates, crab's fake walls or tunnels (the chunks have none). The holes she has found keep their emblems (an arrow pointing down).
+  - **Still apart from a template level:** no shop gates, crab's fake walls or tunnels (the chunks have none).
   - **The debug chunk map** (F3): the chunks round her, the one she is in, those she has visited, those made and not
     yet visited, the ways between them, each one's template and its holes.
-- **Holes down** (0.95.0, `TopDownGenerator.OpenHoles`, `LevelPlan.DiveHoles`; on open levels since 0.96.0, a chunk's own): a template level but a boss's has one
+- **Holes down** (0.95.0, `TopDownGenerator.OpenHoles`, `LevelPlan.DiveHoles`; on open levels 0.96.0 to 0.121.0, none since but the lair's): a template level but a boss's has one
   to three holes down (one always, a second half the time, a third on about one level in six), each a place on the
   path. She may dive down any of them at any time, and nowhere else (no dive clock). Each is an opening in the reef
   floor: the floor sags into it over 5 m, its rim wavers (no circle), the lip rounds over into the drop, the slope

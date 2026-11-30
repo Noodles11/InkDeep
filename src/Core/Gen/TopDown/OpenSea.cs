@@ -38,7 +38,6 @@ public sealed class OpenSea
     /// </summary>
     public static readonly IReadOnlyList<PlaceRule> PlaceRules = new PlaceRule[]
     {
-        new(PoiKind.Hole, 9, 1, 3),
         new(PoiKind.Shop, 8, 1, 3, new[] { "grotto" }, 0.6f),
         new(PoiKind.TreasureCave, 8, 1, 3, new[] { "chamber" }, 0.5f),
         new(PoiKind.ShellCache, 9, 1, 3),
@@ -118,7 +117,7 @@ public sealed class OpenSea
     /// <summary>The floor, and the rock's top (each give or take its noise).</summary>
     const float Floor = -1f, Top = 3f;
     /// <summary>A hole: its opening, its slope, its sag at the rim, its lip; how far its middle keeps from the chunk's edge (its slope then ends Pad inside it: a neighbour's padding never holds it), and how much room it needs.</summary>
-    const float HoleOpening = 2.4f, HoleSlope = 3f, HoleSag = 1.2f, HoleLip = 1.4f, HoleKeep = 9f, HoleRoom = 3.5f;
+    const float HoleOpening = 2.4f, HoleSlope = 3f, HoleSag = 1.2f, HoleLip = 1.4f, HoleKeep = 9f;
 
     public readonly ulong Seed;
     public readonly OctoShoots.Core.Run.Biome Biome;
@@ -291,7 +290,7 @@ public sealed class OpenSea
         var rng = new Rng(Mix(Seed, (ulong)(uint)k.X, (ulong)(uint)k.Y, 0x5CE1));
         var hub = (min + max) * 0.5f;
         var place = PlaceOf(k);
-        bool hole = place == PoiKind.Hole || k == Lair;
+        bool hole = k == Lair;
         var cells = CellsOf(k);
         var ways = new List<Way>();
         Vector2? mark = null;
@@ -646,11 +645,11 @@ public sealed class OpenSea
             // (Rock always stands over her plane and water always lies under it, however thin: a wall is a wall.)
             chunk.Heights[k] = open ? MathF.Min(hgt, -0.3f) : MathF.Max(hgt, 0.3f);
         }
-        // Its place, if it holds one: a hole down where its water is deepest, well inside it (so no neighbour's heights
-        // change); anything else in its cave (or its template's room), else where its water is deepest.
+        // Its place, if it holds one: in its cave (or its template's room), else where its water is deepest. (No holes
+        // down but the lair's: she dives anywhere the next slice is water.)
         chunk.Place = PlaceOf(key);
         var plan = PlanOf(key);
-        if (chunk.Place is { } kind && kind != PoiKind.Hole)
+        if (chunk.Place is not null)
         {
             Vector2 widest = (min + max) * 0.5f;
             float room = -1f;
@@ -666,27 +665,6 @@ public sealed class OpenSea
             }
             var mark = plan.Mark is { } m ? new Vector2(MathF.Round(m.X), MathF.Round(m.Y)) : widest;
             chunk.PlaceAt = chunk.Contains(mark) && toRock[((int)mark.Y - y0) * w + (int)mark.X - x0] >= 1.5f ? mark : widest;
-        }
-        if (chunk.Place == PoiKind.Hole)
-        {
-            float best = HoleRoom;
-            Vector2? at = null;
-            for (int k = 0; k < n; k++)
-            {
-                var p = new Vector2(x0 + k % w, y0 + k / w);
-                if (p.X < min.X + HoleKeep || p.Y < min.Y + HoleKeep || p.X > max.X - HoleKeep || p.Y > max.Y - HoleKeep) continue;
-                if (toRock[k] > best + 0.01f)
-                {
-                    best = toRock[k];
-                    at = p;
-                }
-            }
-            if (at is { } c)
-            {
-                DigHole(chunk, c, new Rng(Mix(Seed, (ulong)(uint)key.X, (ulong)(uint)key.Y, 0x401F)));
-                chunk.PlaceAt = c;
-            }
-            else chunk.Place = null;
         }
         if (lair is { } lh)
         {

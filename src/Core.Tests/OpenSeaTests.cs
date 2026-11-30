@@ -98,10 +98,11 @@ public class OpenSeaTests
     }
 
     [Fact]
-    public void Some_chunks_hold_a_hole_down_open_to_the_deep()
+    public void Only_the_lair_holds_a_hole_down_open_to_the_deep()
     {
+        // (She dives anywhere the next slice is water: the only hole left is the way to the boss.)
         var holes = ChunksWithin(10).Select(Sea.Build).SelectMany(c => c.Holes.Select(h => (c, h))).ToList();
-        Assert.NotEmpty(holes);
+        Assert.All(holes, x => Assert.Equal(x.c.Lair, x.h));
         foreach (var (c, h) in holes)
         {
             Assert.True(c.Contains(h));
