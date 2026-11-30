@@ -124,7 +124,7 @@ public sealed partial class PlaneWorld
                 if (Options.Pockets && !Map.Rift) PlacePockets();
                 if (Options.Fauna && !Map.Rift) PlaceFauna();
             }
-            float n = ChargeStoneTuning.Count / SeaChunks;
+            float n = ChargeStoneCount / SeaChunks;
             PlaceChargeStones(min + new Vector2(2f), max - new Vector2(2f), (int)n + (rng.NextFloat() < n - (int)n ? 1 : 0), 300, rng);
             PlaceChargeTrio();
             if (Options.Vases || Map.Biome == OctoShoots.Core.Run.Biome.SunkenRuins) PlaceVases();

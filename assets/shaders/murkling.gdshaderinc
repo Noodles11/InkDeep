@@ -15,6 +15,7 @@
 // bright as the beam striking it (core_lit: rgb, a how bright).
 
 uniform float lobes[12];
+global uniform bool passage_ink;
 uniform vec4 holes[6];
 instance uniform float ember = 0.4;
 instance uniform float seed = 0.0;
@@ -247,7 +248,7 @@ void fragment() {
 		EMISSION = rim * stroke * dry * (0.55 + 0.6 * skin.a + swell * 0.8) + glow * pow(facing, 6.0) * ember * flicker * 1.4;
 		// One soft dab of sheen, as a painter leaves on a drop.
 		float dab = smoothstep(0.86, 0.97, dot(n, normalize(vec3(-0.45, 0.8, 0.4)))) * (0.6 + 0.4 * noise2(vec2(lon * 4.0, p.y * 4.0 + seed)));
-		EMISSION += vec3(0.42, 0.36, 0.55) * dab * 0.18;
+		EMISSION += vec3(0.42, 0.36, 0.55) * dab * (passage_ink ? 0.016 : 0.18);
 		// A torn hole's lip glows with the ember behind it.
 		EMISSION += glow * rim_h * (0.6 + 0.4 * flicker) * 1.2;
 		// Her light's outline (as corruption_orb draws it).
@@ -275,6 +276,12 @@ void fragment() {
 			SPECULAR = mix(SPECULAR, 0.7, chill);
 			EMISSION += vec3(0.6, 0.85, 1.0) * (0.12 * chill + crystal * chill * chill * 1.2);
 		}
+	}
+	if (passage_ink) {
+		ALBEDO *= 0.22;
+		ROUGHNESS = mix(0.33, 0.44, chill);
+		SPECULAR = 0.28;
+		EMISSION *= mix(0.30, 0.72, clamp(hit + ring_on * 0.35, 0.0, 1.0));
 	}
 #ifdef OVER
 	// Drawn after the water's pass (and her), so hazed by hand to match it: matte (no sun glint the water would

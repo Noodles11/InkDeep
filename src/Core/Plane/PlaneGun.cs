@@ -20,6 +20,7 @@ public static class GunTuning
 {
     /// <summary>A shot's speed and range against the light bubbles' (ShotSpeed, her throw reach).</summary>
     public const float Speed = 2.3f, Range = 1.6f;
+    public const float FastSpeed = 3.2f, FastRange = 2.5f;
     /// <summary>
     /// Its shove on a creature (× the bubbles' KnockFor), its kick back on her (m/s, a plain shot), and the most any
     /// volley kicks her (barely felt, however strong it is).
@@ -61,6 +62,12 @@ public sealed partial class PlaneWorld
                 }
             }
             s.Gun = true;
+            s.Fast = Options.FastShots && !s.Homing && !s.Wave && !s.Boomerang && !s.Lingers;
+            if (s.Fast)
+            {
+                speed *= GunTuning.FastSpeed;
+                range *= GunTuning.FastRange;
+            }
             s.Speed0 = speed;
             s.Range = range;
             s.Velocity = dir * speed;

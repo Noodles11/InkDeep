@@ -132,6 +132,7 @@ public sealed partial class PlaneWorld
         {
             var m = Murklings[i];
             if (!m.Alive || m.Budding || m.Clinging) continue;
+            if (Options.RubyMurklings && m.LockedLight is null) continue;
             float n = Touch(m, m.Position, 0f, m.Radius);
             // Her knockback is her beam's light pressure: it is pushed away from her while it is in it (held steady
             // against the knock's easing off).
@@ -249,7 +250,7 @@ public sealed partial class PlaneWorld
         bool beamed = false;
         var hue = LightHue.None;
         if (!Defeated && beams)
-            foreach (var (beam, worth) in HerBeams)
+            foreach (var (beam, worth) in HerLights)
             {
                 // As much as her beam's light reaches it: more near her, none past a body in the way.
                 float light = BeamLight(beam, at, height, radius, kin);
@@ -298,7 +299,7 @@ public sealed partial class PlaneWorld
                     if (from == default) from = at;
                 }
             }
-            hue |= GlowHueAt(at, radius);
+            if (!Options.SwitchableLight) hue |= GlowHueAt(at, radius);
         }
         if (!_glare.TryGetValue(kin, out var g)) _glare[kin] = g = new Glare();
         g.Seen = Tick;
@@ -349,20 +350,50 @@ public sealed partial class PlaneWorld
     /// </summary>
     void StepBeam()
     {
+        if (Options.SwitchableLight && Aura.Shining) StepGlow();
         if (!BeamOn) return;
         // Along each ray of it (a split beam's each strikes and clears where it falls), at its worth.
         foreach (var (ray, worth) in HerBeams)
         {
             if (!ray.Shining || ray == RearBeam || ray == SweepBeam) continue;
             var from = ray.Position;
-            var end = ray == Beam ? BeamEnd : StopOf(ray);
+            var end = ray.LineRadius > 0f ? BeamStop(ray) : ray == Beam ? BeamEnd : StopOf(ray);
             // (In the colour the prism stones on its way give it.)
             // (In its pearls' colour and the colour the prism stones on its way give it.)
             var hue = RayHue(ray) | HueAlong(from, end);
-            if (_rocks.Exists(r => r.Contains(end))) StrikeSeal(end, worth * Dt * BeamFalloff(ray, Vector2.Distance(from, end)), quiet: true, hue: hue);
+            var contact = ray.LineRadius > 0f ? end + ray.Direction * 0.04f : end;
+            if (_rocks.Exists(r => r.Contains(contact))) StrikeSeal(contact, worth * Dt * BeamFalloff(ray, Vector2.Distance(from, end)) * (Options.SwitchableLight ? HerLightPhysics.Power : 1f), quiet: true, hue: hue);
             // (Bloom clears a wider swath of ink.)
             float bloom = (hue & LightHue.Green) != 0 ? ColourTuning.Bloom(ColourTuning.BloomClear, Run.Loadout.Shot.Bloom) : 1f;
-            if (Dots is not null) ClearAlong(from, end, HerLightTuning.BeamDots * bloom);
+            float width = ray.LineRadius > 0f ? ray.LineRadius : HerLightTuning.BeamDots;
+            if (Dots is not null) ClearAlong(from, end, width * bloom);
+        }
+    }
+
+    void StepGlow()
+    {
+        var glow = Aura;
+        foreach (var seal in Seals)
+        {
+            if (seal.Open || seal.Barred || seal.Rock.Fake) continue;
+            if (Vector2.DistanceSquared(seal.Emblem, glow.Position) > glow.Range * glow.Range) continue;
+            var face = FirstBlocked(glow.Position, seal.Emblem, 0.1f);
+            if (!seal.Rock.Contains(face, 0.3f)) continue;
+            float light = GlowFalloff(glow, Vector2.Distance(glow.Position, face));
+            StrikeSeal(face, light * BeamTick * HerLightTuning.BeamShots * LightTuning.GlowShare * LampPower * Dt, quiet: true, hue: HerHue | HueAlong(glow.Position, face));
+        }
+
+        if (Dots is not { } dots) return;
+        InkDots.Span(glow.Position, glow.Range, out int x0, out int y0, out int x1, out int y1);
+        for (int y = y0; y <= y1; y++)
+        for (int x = x0; x <= x1; x++)
+        {
+            int i = y * InkDots.N + x;
+            if (dots.Ink[i] <= 0f) continue;
+            var at = InkDots.Centre(i);
+            if (Vector2.DistanceSquared(at, glow.Position) > glow.Range * glow.Range || !LineOfSight(glow.Position, at)) continue;
+            dots.Remove(i);
+            Events.Add(new PlaneEvent(PlaneEventType.DotCleared, at, Vector2.Zero));
         }
     }
 

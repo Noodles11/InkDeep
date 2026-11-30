@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using OctoShoots.Core.Gen.TopDown;
 
@@ -131,8 +132,10 @@ public sealed partial class PlaneWorld
                 continue;
             }
             // Her own light round her, or her beam falling on it.
-            bool lit = !Defeated && (Vector2.DistanceSquared(a.Wall, her) + a.Height * a.Height <= reach * reach && LineOfSight(her, a.At)
-                || BeamReaches(a.At, a.Height, 0.3f));
+            bool lit = !Defeated && (Options.SwitchableLight
+                ? HerLights.Any(x => BeamLight(x.Light, a.At, a.Height, 0.3f) > 0f)
+                : (Vector2.DistanceSquared(a.Wall, her) + a.Height * a.Height <= reach * reach && LineOfSight(her, a.At)
+                    || BeamReaches(a.At, a.Height, 0.3f)));
             if (!lit) continue;
             // (Bloom-coloured light clears it the faster.)
             a.Cover -= Dt / AshTuning.LightClear * (BloomReaches(a.At, a.Height) ? ColourTuning.Bloom(ColourTuning.BloomClear, Run.Loadout.Shot.Bloom) : 1f);

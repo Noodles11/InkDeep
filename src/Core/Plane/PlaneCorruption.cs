@@ -33,6 +33,8 @@ public sealed class PlaneOptions
     /// bigger and more with the Menace. On in the game; tests of the older loops turn it off.
     /// </summary>
     public bool InkMurklings = true;
+    /// <summary>Murklings wake after sustained illumination and stay with the light that woke them.</summary>
+    public bool RubyMurklings;
     /// <summary>
     /// The reef's fish turn in the ink (docs/ADVENTURE.md §3: tangs, clownfish and chromis into murklings, flounders into
     /// Hearthguards, pufferfish into Inkwardens). Off in the game: the only creatures are the murklings budded from the
@@ -54,6 +56,8 @@ public sealed class PlaneOptions
     /// crossover's too since 0.113.0 (there as strong as her unspent energy, PlaneWorld.AuraPower).
     /// </summary>
     public bool Glow = true;
+    /// <summary>The light toggle selects a radial glow, an aimed cone or a narrow lance.</summary>
+    public bool SwitchableLight;
     /// <summary>
     /// How much of her beam's burn reaches a creature (1 all of it). In the crossover her beam is her light, mostly for
     /// seeing by (HerLightTuning.LightOnlyBurn): it still dazzles what it falls on and burns a little, and burns a boss's
@@ -66,6 +70,8 @@ public sealed class PlaneOptions
     /// hover and merge. On in the game.
     /// </summary>
     public bool Gun;
+    /// <summary>Accelerates direct gun shots while leaving pearls with steered paths at their tuned speeds.</summary>
+    public bool FastShots;
     /// <summary>
     /// Her light as physics (PlaneOptics.cs, docs/proposals/LIGHT-WORLD.md): her spectrum through each biome's water sets
     /// her reach and punch, her shots lose power to the water, and her gun's shots meet the biome's rock (bounce, pass

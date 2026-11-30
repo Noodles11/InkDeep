@@ -162,11 +162,13 @@ public partial class LightTrails : Node3D
         });
         // The flash where it struck: a spray of white-gold sparks off the struck side of the outline.
         var at = center + new Vector3(Mathf.Cos(facing), 0f, Mathf.Sin(facing)) * radius;
-        for (int i = 0; i < 6 + (int)(4f * s); i++)
+        bool restrained = OctoShoots.Game.Fx.VisualStudy.Active;
+        int count = restrained ? 2 + (int)Mathf.Min(s, 2f) : 6 + (int)(4f * s);
+        for (int i = 0; i < count; i++)
         {
             var d = _sparks.RandDir();
             d.Y = Mathf.Abs(d.Y) * 0.6f + 0.1f;
-            _sparks.Emit(at, d * _sparks.RandRange(2.5f, 5.5f), _sparks.RandRange(0.15f, 0.35f), _sparks.RandRange(0.05f, 0.1f), 0.01f,
+            _sparks.Emit(at, d * _sparks.RandRange(2.5f, 5.5f), _sparks.RandRange(0.15f, 0.35f) * (restrained ? 0.52f : 1f), _sparks.RandRange(0.05f, 0.1f) * (restrained ? 0.62f : 1f), 0.01f,
                 new Color(1.6f, 1.45f, 1.1f), new Color(1f, 0.55f, 0.15f, 0f), drag: 4f);
         }
     }

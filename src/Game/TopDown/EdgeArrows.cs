@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using OctoShoots.Game.Fx;
+using OctoShoots.Game.Title;
 
 namespace OctoShoots.Game.TopDown;
 
@@ -155,13 +156,14 @@ public partial class EdgeArrows : Control
 
     public override void _Draw()
     {
-        var font = ThemeDB.FallbackFont;
+        var font = VisualStudy.Active ? TitleStyle.Mono : ThemeDB.FallbackFont;
         const int fontSize = 22;
         foreach (var (place, way, tint, sign, off, size, alpha) in _shown)
         {
             // (Faded as she reaches it.)
-            var colour = tint with { A = tint.A * alpha };
-            var disc = Disc with { A = Disc.A * alpha };
+            var colour = VisualStudy.Active ? tint.Lerp(VisualStudy.Paper, 0.62f) : tint;
+            colour.A = tint.A * alpha * (VisualStudy.Active && off ? 0.70f : 1f);
+            var disc = VisualStudy.Active ? VisualStudy.Panel with { A = 0.92f * alpha } : Disc with { A = Disc.A * alpha };
             var ink = Ink with { A = Ink.A * alpha };
             // (Drawn about its middle at its size.)
             DrawSetTransform(place, 0f, new Vector2(size, size));
@@ -175,9 +177,14 @@ public partial class EdgeArrows : Control
                 DrawColoredPolygon(points, colour);
                 DrawPolyline(new[] { points[0], points[1], points[2], points[0] }, ink, 1.5f, true);
             }
-            DrawCircle(at, Radius, disc);
+            DrawCircle(at, Radius, disc, true, -1f, VisualStudy.Active);
             DrawArc(at, Radius + 1.5f, 0f, Mathf.Tau, 40, ink, 1.8f, true);
-            DrawArc(at, Radius - 0.6f, 0f, Mathf.Tau, 40, colour, 2.8f, true);
+            if (VisualStudy.Active)
+            {
+                DrawArc(at, Radius - 1f, -0.56f, 2.58f, 24, colour, 1.55f, true);
+                DrawArc(at, Radius - 1f, 2.74f, 5.55f, 24, colour, 1.55f, true);
+            }
+            else DrawArc(at, Radius - 0.6f, 0f, Mathf.Tau, 40, colour, 2.8f, true);
             // Its sign, inked in its colour.
             if (sign == ".") DrawCircle(at, 4.8f, colour);
             else if (sign == Down)

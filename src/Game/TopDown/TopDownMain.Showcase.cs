@@ -1,6 +1,7 @@
 using System.Linq;
 using Godot;
 using OctoShoots.Core.Gen.TopDown;
+using OctoShoots.Core.Plane;
 using OctoShoots.Game.Fx;
 
 namespace OctoShoots.Game.TopDown;
@@ -39,6 +40,7 @@ public partial class TopDownMain
     void EnterShowcase()
     {
         _showcase = IsShowcase;
+        RenderingServer.GlobalShaderParameterSet(SN.Of("passage_clear_water"), VisualStudy.Active);
         _camera.SetShowcase(_showcase);
         _camera.SetInk(InkLook);
         // (The world dithered, topdown_post's dither: --no-dither leaves it as the washes and halftone alone.)
@@ -73,13 +75,20 @@ public partial class TopDownMain
         // Her aura and her beam, for the reef they show (reef_show.gdshaderinc).
         var aura = _world.Aura;
         RenderingServer.GlobalShaderParameterSet(SN.Of("her_show_aura"), aura.Shining && !_dying
-            ? new Vector4(aura.Position.X, LevelMap.SwimBand, aura.Position.Y, aura.Range * 1.6f) : new Vector4(0f, -1000f, 0f, 0f));
+            ? new Vector4(aura.Position.X, LevelMap.SwimBand, aura.Position.Y, aura.Range * (VisualStudy.Active ? 1f : 1.6f)) : new Vector4(0f, -1000f, 0f, 0f));
         var beam = _world.Beam;
         _beamShown = Mathf.MoveToward(_beamShown, beam.Shining ? 1f : 0f, dt * (beam.Shining ? 8f : 4f));
+        bool lance = beam.LineRadius > 0f;
+        if (VisualStudy.Active && !beam.Shining) _beamShown = 0f;
+        float beamReach = lance ? System.Numerics.Vector2.Distance(beam.Position, _world.BeamStop(beam))
+            : System.Numerics.Vector2.Distance(beam.Position, _world.BeamEnd) + 1.5f;
+        float originY = LevelMap.SwimBand + (VisualStudy.Active ? BeamView.OriginLift : 0f);
+        RenderingServer.GlobalShaderParameterSet(SN.Of("her_lance_radius"), lance && beam.Shining ? beam.LineRadius : 0f);
+        RenderingServer.GlobalShaderParameterSet(SN.Of("passage_lamp_power"), _world.Options.SwitchableLight ? _world.LampPower : 1f);
         RenderingServer.GlobalShaderParameterSet(SN.Of("her_beam_show"), _beamShown > 0f
-            ? new Vector4(beam.Position.X, LevelMap.SwimBand, beam.Position.Y, System.Numerics.Vector2.Distance(beam.Position, _world.BeamEnd) + 1.5f) : new Vector4(0f, -1000f, 0f, 0f));
+            ? new Vector4(beam.Position.X, originY, beam.Position.Y, beamReach) : new Vector4(0f, -1000f, 0f, 0f));
         // (The whole of her beam's fan, a split beam's rays within it.)
-        RenderingServer.GlobalShaderParameterSet(SN.Of("her_show_dir"), new Vector4(_world.BeamAim.X, _beamShown, _world.BeamAim.Y, Mathf.Max(_world.BeamSpread, beam.HalfAngle)));
+        RenderingServer.GlobalShaderParameterSet(SN.Of("her_show_dir"), new Vector4(_world.BeamAim.X, _beamShown * (lance ? LightTuning.LanceConcentration : 1f), _world.BeamAim.Y, Mathf.Max(_world.BeamSpread, beam.HalfAngle)));
         if (_waveRadius > 0f)
         {
             _waveRadius += WaveSpeed * dt;

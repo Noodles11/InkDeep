@@ -67,6 +67,84 @@ public class GunTests
     }
 
     [Fact]
+    public void A_fast_direct_shot_reaches_farther_and_finishes_with_an_impact()
+    {
+        var w = World(gun: true);
+        var aim = OpenWay(w);
+        var normal = FireOne(w, aim);
+        var fastWorld = World(gun: true);
+        fastWorld.Options.FastShots = true;
+        var shot = FireOne(fastWorld, aim);
+        Assert.True(shot.Fast);
+        Assert.Equal(normal.Range * GunTuning.FastRange, shot.Range, 3);
+        Assert.Equal(normal.Damage, shot.Damage, 3);
+        Assert.Equal(normal.Velocity.Length() * GunTuning.FastSpeed, shot.Velocity.Length(), 2);
+        Assert.Equal(1f, Vector2.Dot(Vector2.Normalize(shot.Velocity), aim), 4);
+
+        int ticksToRange = (int)MathF.Ceiling(shot.Range / shot.Speed0 * PlaneWorld.TickRate) + 2;
+        for (int tick = 0; tick < ticksToRange && fastWorld.Shots.Contains(shot); tick++)
+            fastWorld.Step(default);
+
+        Assert.DoesNotContain(shot, fastWorld.Shots);
+        Assert.Equal(shot.Range, shot.Traveled, 3);
+        Assert.Contains(fastWorld.Events, e => e.Type == PlaneEventType.FastShotImpact);
+    }
+
+    [Fact]
+    public void A_fast_direct_shot_hits_a_creature_beyond_the_old_range()
+    {
+        var map = new LevelMap(60);
+        Array.Fill(map.Heights, -1f);
+        var start = new Vector2(14f, 25f);
+        map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = start, Radius = 4f });
+        map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = new Vector2(50f, 25f), Radius = 4f });
+        var tuning = new Tuning();
+        var w = new PlaneWorld(map, tuning, new PlaneRun(Catalog.Value, tuning),
+            new PlaneOptions { Corruption = false, Glow = false, Gun = true, FastShots = true });
+        var distant = new PlaneMob { Position = start + Vector2.UnitX * 22f, Wait = 1f, Rng = new Rng(1) };
+        w.Mobs.Add(distant);
+
+        var shot = FireOne(w, Vector2.UnitX);
+        for (int tick = 0; tick < 20 && w.Shots.Contains(shot); tick++) w.Step(default);
+
+        Assert.True(distant.Hp < PlaneCombatTuning.MobHp);
+        Assert.True(shot.Traveled > PlaneCombatTuning.BubbleRange * GunTuning.Range);
+    }
+
+    [Fact]
+    public void A_fast_step_checks_the_creature_in_front_of_the_wall()
+    {
+        var map = new LevelMap(60);
+        Array.Fill(map.Heights, -1f);
+        map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = new Vector2(14f, 25f), Radius = 4f });
+        map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = new Vector2(45f, 25f), Radius = 4f });
+        for (int y = 0; y < map.Samples; y++) map[17, y] = 1f;
+        var tuning = new Tuning();
+        var w = new PlaneWorld(map, tuning, new PlaneRun(Catalog.Value, tuning),
+            new PlaneOptions { Corruption = false, Glow = false, Gun = true, FastShots = true });
+        var front = new PlaneMob { Position = new Vector2(15.9f, 25f), Wait = 1f, Rng = new Rng(1) };
+        var behind = new PlaneMob { Position = new Vector2(18.0f, 25f), Wait = 1f, Rng = new Rng(2) };
+        w.Mobs.Add(front);
+        w.Mobs.Add(behind);
+
+        w.Step(new PlaneInput { Fire = true, Aim = Vector2.UnitX });
+
+        Assert.True(front.Hp < PlaneCombatTuning.MobHp);
+        Assert.Equal(PlaneCombatTuning.MobHp, behind.Hp, 3);
+        Assert.Contains(w.Events, e => e.Type == PlaneEventType.FastShotImpact && e.Position.X < 16.5f);
+    }
+
+    [Fact]
+    public void A_steered_pearl_keeps_its_existing_flight()
+    {
+        var w = World(gun: true, "boomerang_shrimp");
+        w.Options.FastShots = true;
+        var shot = FireOne(w, OpenWay(w));
+        Assert.True(shot.Boomerang);
+        Assert.False(shot.Fast);
+    }
+
+    [Fact]
     public void Each_shot_kicks_her_back_against_her_aim()
     {
         var w = World(gun: true);

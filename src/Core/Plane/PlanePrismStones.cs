@@ -217,8 +217,8 @@ public sealed partial class PlaneWorld
                 if (into > 0f) p.Velocity -= n * into * (free ? PrismStoneTuning.Heavy : 1f);
             }
             bool lit = false;
-            if (BeamOn && !Defeated)
-                foreach (var (beam, _) in HerBeams)
+            if ((Options.SwitchableLight || BeamOn) && !Defeated)
+                foreach (var (beam, _) in HerLights)
                     if (beam.Shining && BeamLight(beam, s.Position, 0f, PrismStoneTuning.Lens) > 0f)
                     {
                         lit = true;

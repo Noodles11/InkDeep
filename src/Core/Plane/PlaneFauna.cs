@@ -88,7 +88,8 @@ public sealed partial class PlaneWorld
     {
         float sum = 0f;
         foreach (var e in Lights.All)
-            if (e.Owner == Her) sum += LightQuery.Brightness(e, at, LineOfSight);
+            if (e.Owner == Her) sum += Options.SwitchableLight && e == _aura
+                ? e.Intensity * BeamLight(e, at, 0f, 0f) / LightTuning.NearLight : LightQuery.Brightness(e, at, LineOfSight);
         return sum;
     }
 

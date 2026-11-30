@@ -116,7 +116,7 @@ public partial class BlightView
     }
 
     /// <summary>One arm (or a rootlet): a tapering tube lying along +X from its base, its tip curling round.</summary>
-    static ArrayMesh ArmMesh(float length, float curl)
+    internal static ArrayMesh ArmMesh(float length, float curl)
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);

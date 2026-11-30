@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using OctoShoots.Game.Fx;
 
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Game.TopDown;
@@ -15,7 +16,8 @@ namespace OctoShoots.Game.Title;
 public partial class TitleMain
 {
     /// <summary>An item in a murkling's colour (its ink's deep violet), its dark edge; lit, white with her light's outline.</summary>
-    static readonly Color Murk = new(0.36f, 0.16f, 0.56f), MurkEdge = new(0.05f, 0.02f, 0.09f, 0.55f);
+    static readonly Color Murk = VisualStudy.Active ? VisualStudy.Paper : new Color(0.36f, 0.16f, 0.56f);
+    static readonly Color MurkEdge = VisualStudy.Active ? VisualStudy.Panel with { A = 0.95f } : new Color(0.05f, 0.02f, 0.09f, 0.55f);
     static readonly Color LitText = new(1f, 0.98f, 0.93f), LitEdge = new(1f, 0.82f, 0.45f, 0.95f);
     const int LitOutline = 12;
 

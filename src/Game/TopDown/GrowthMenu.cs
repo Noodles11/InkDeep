@@ -66,7 +66,10 @@ public partial class GrowthMenu : Control
         box.AddThemeConstantOverride("separation", 12);
         _panel.AddChild(box);
         box.AddChild(DrawerStyle.Title("Grow"));
-        box.AddChild(DrawerStyle.Line("The spring takes the light you have gathered. Lay it on what you would grow: Mutate keeps it for good, Reset gives it back.", DrawerStyle.Soft, 15, wrap: true));
+        string help = OctoShoots.Game.Fx.VisualStudy.Active
+            ? "Unspent specks brighten your lamp. Mutate spends them on growth. Power raises the lamp’s permanent minimum."
+            : "The spring takes the light you have gathered. Lay it on what you would grow: Mutate keeps it for good, Reset gives it back.";
+        box.AddChild(DrawerStyle.Line(help, DrawerStyle.Soft, 15, wrap: true));
 
         // The bubble of her light's energy, and how much is left to lay.
         var top = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };

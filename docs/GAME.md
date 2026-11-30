@@ -400,6 +400,8 @@ emptied, it is freed, leaving a core of light.
 
 ## 11. On the screen
 
+The [Lantern Passage visual study](VISUAL-STUDY.md) uses procedural chalk-matte reef textures and three lamp shapes, with the crossover's camera (merged in 0.114.0: its tilt and zoom, no yaw, no lead toward her beam). It runs on the same swim-plane simulation with its own light and Murkling tuning.
+
 - **The HUD** (DESIGN-TOPDOWN §9, ADVENTURE §6): top left, Clementine seen from above with her four oral arms as her
   stats (health, inner light, the active pearl's charge, experience) and her shells beside her; top right the minimap,
   its bezel her corruption meter; top centre a dot per leak. Messages slide down from the top edge. Nothing else stays on

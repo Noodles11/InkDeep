@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using OctoShoots.Game.Fx;
 
 namespace OctoShoots.Game.Title;
 
@@ -12,16 +13,16 @@ namespace OctoShoots.Game.Title;
 /// </summary>
 public static class TitleStyle
 {
-    public static readonly Color Pearl = new(1f, 0.98f, 0.957f);
-    public static readonly Color Coral = new(1f, 0.478f, 0.42f);
+    public static readonly Color Pearl = VisualStudy.Active ? VisualStudy.Paper : new Color(1f, 0.98f, 0.957f);
+    public static readonly Color Coral = VisualStudy.Active ? VisualStudy.Accent : new Color(1f, 0.478f, 0.42f);
     public static readonly Color Mint = new(0.435f, 0.89f, 0.757f);
     public static readonly Color Butter = new(1f, 0.82f, 0.4f);
-    public static readonly Color Ink = new(0.231f, 0.122f, 0.169f);
+    public static readonly Color Ink = VisualStudy.Active ? VisualStudy.Panel : new Color(0.231f, 0.122f, 0.169f);
     public static readonly Color Deep = new(0.055f, 0.196f, 0.216f);
     /// <summary>Muted ink on a card, and muted pearl on the water.</summary>
     public static readonly Color InkSoft = new(0.54f, 0.35f, 0.4f);
     public static readonly Color WaterSoft = new(0.78f, 0.88f, 0.88f);
-    public static readonly Color Rule = new(1f, 0.85f, 0.82f);
+    public static readonly Color Rule = VisualStudy.Active ? VisualStudy.Rule : new Color(1f, 0.85f, 0.82f);
 
     const string Fonts = "res://assets/fonts/";
     static Font? _display, _body, _bold, _italic, _mono, _symbols;
@@ -86,13 +87,14 @@ public static class TitleStyle
         var b = new Button { Text = text, FocusMode = Control.FocusModeEnum.All, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
         b.AddThemeFontOverride("font", BodyBold);
         b.AddThemeFontSizeOverride("font_size", size);
+        int radius = VisualStudy.Active ? 5 : 999;
         var fill = primary ? Coral : new Color(1f, 1f, 1f, 0f);
         var text_ = primary ? Pearl : Ink;
-        b.AddThemeStyleboxOverride("normal", Pad(Box(fill, Coral, 2, 999)));
-        b.AddThemeStyleboxOverride("hover", Pad(Box(primary ? Coral.Lightened(0.12f) : new Color(1f, 0.478f, 0.42f, 0.12f), Coral, 2, 999)));
-        b.AddThemeStyleboxOverride("pressed", Pad(Box(primary ? Coral.Darkened(0.12f) : new Color(1f, 0.478f, 0.42f, 0.22f), Coral, 2, 999)));
-        b.AddThemeStyleboxOverride("focus", Pad(Box(new Color(0, 0, 0, 0), Mint, 3, 999)));
-        b.AddThemeStyleboxOverride("disabled", Pad(Box(new Color(0.85f, 0.82f, 0.8f), new Color(0.85f, 0.82f, 0.8f), 2, 999)));
+        b.AddThemeStyleboxOverride("normal", Pad(Box(fill, Coral, 2, radius)));
+        b.AddThemeStyleboxOverride("hover", Pad(Box(primary ? Coral.Lightened(0.12f) : (Coral with { A = 0.12f }), Coral, 2, radius)));
+        b.AddThemeStyleboxOverride("pressed", Pad(Box(primary ? Coral.Darkened(0.12f) : (Coral with { A = 0.22f }), Coral, 2, radius)));
+        b.AddThemeStyleboxOverride("focus", Pad(Box(new Color(0, 0, 0, 0), Mint, 3, radius)));
+        b.AddThemeStyleboxOverride("disabled", Pad(Box(new Color(0.85f, 0.82f, 0.8f), new Color(0.85f, 0.82f, 0.8f), 2, radius)));
         foreach (string state in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color" })
             b.AddThemeColorOverride(state, text_);
         b.AddThemeColorOverride("font_disabled_color", new Color(0.55f, 0.5f, 0.5f));

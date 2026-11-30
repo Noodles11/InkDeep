@@ -5,6 +5,8 @@ using Godot;
 using OctoShoots.Core.Items;
 using OctoShoots.Core.Plane;
 using OctoShoots.Core.Run;
+using OctoShoots.Game.Fx;
+using OctoShoots.Game.Title;
 
 namespace OctoShoots.Game.TopDown;
 
@@ -202,6 +204,12 @@ public partial class HudView : Control
             y = Mathf.Lerp(rest, hidden, e);
             a = 1f - t * t;
         }
+        if (VisualStudy.Active)
+        {
+            var at = new Vector2(Size.X - ts.X - 28f, Size.Y - 24f + (1f - a) * 6f);
+            Outlined(font, at, _banner, fs, VisualStudy.Paper with { A = a * 0.72f }, a);
+            return;
+        }
         var p = new Vector2((Size.X - size.X) * 0.5f, y);
         DrawRect(new Rect2(p + new Vector2(0f, 3f), size), new Color(0f, 0f, 0f, 0.25f * a));
         DrawRect(new Rect2(p, size), new Color(0.03f, 0.05f, 0.08f, 0.78f * a));
@@ -241,11 +249,25 @@ public partial class HudView : Control
     {
         if (_titleShown <= 0.01f) return;
         float a = _titleShown;
+        if (VisualStudy.Active)
+        {
+            DrawPassageTitle(font, a);
+            return;
+        }
         float drift = (1f - a) * -6f;
         var ss = font.GetStringSize(_subtitle, HorizontalAlignment.Left, -1, 17);
         Outlined(font, new Vector2((Size.X - ss.X) * 0.5f, Margin + 20f + drift), _subtitle, 17, new Color(1f, 0.9f, 0.75f, 0.85f * a), a);
         var ts = font.GetStringSize(_title, HorizontalAlignment.Left, -1, 34);
         Outlined(font, new Vector2((Size.X - ts.X) * 0.5f, Margin + 58f + drift), _title, 34, new Color(1f, 0.96f, 0.9f, a), a);
+    }
+
+    void DrawPassageTitle(Font font, float alpha)
+    {
+        string prefix = _title + " · ";
+        string subtitle = _subtitle.StartsWith(prefix, StringComparison.Ordinal) ? _subtitle[prefix.Length..] : _subtitle;
+        var p = new Vector2(29f, Size.Y - 35f + (1f - alpha) * 8f);
+        Outlined(TitleStyle.Mono, p + new Vector2(1f, -40f), subtitle.ToUpperInvariant(), 13, VisualStudy.Rule with { A = alpha }, alpha);
+        Outlined(font, p, _title, 34, VisualStudy.Paper with { A = alpha }, alpha);
     }
 
     /// <summary>The HUD's one text style: light text with a soft dark outline, readable on bright sand and in the deeps.</summary>
@@ -289,12 +311,13 @@ public partial class HudView : Control
         _run = world.Run;
         _shells = world.Run.Shells;
         // (Her light's energy, the specks she has gathered: PlaneSpecks.cs.)
-        if (world.Options.Specks)
+        _lampMode = world.Options.SwitchableLight ? world.Lamp : null;
+        if (world.Options.Specks || _lampMode.HasValue)
         {
             if (world.Run.Energy > _energy + 1e-3f) _energyPulse = 1f;
             _energy = world.Run.Energy;
         }
-        _energyShown = world.Options.Specks;
+        _energyShown = world.Options.Specks || _lampMode.HasValue;
         _energyPulse = Mathf.Max(0f, _energyPulse - dt * 2.5f);
         _time += dt;
         _adventure = world.Options.Adventure;
@@ -460,6 +483,7 @@ public partial class HudView : Control
 
     /// <summary>The middle of the counter's shell icon (in the adventure, beside her bell).</summary>
     float _energy, _energyPulse;
+    LampMode? _lampMode;
     bool _energyShown;
 
     /// <summary>
@@ -468,6 +492,13 @@ public partial class HudView : Control
     /// </summary>
     void DrawEnergy(Font font)
     {
+        if (_lampMode is { } mode)
+        {
+            string status = $"{mode.ToString().ToUpperInvariant()}  ·  {_energy:0.#} SPECKS";
+            var ink = VisualStudy.Paper.Lerp(new Color(1f, 0.89f, 0.65f), _energyPulse);
+            Outlined(TitleStyle.Mono, new Vector2(Margin + 6f, HudBell.Y + 54f), status, 14, ink);
+            return;
+        }
         var c = _plain ? HpDot(Mathf.Max(1, (_maxHalves + 1) / 2)) + new Vector2(6f, 0f) : ShellIcon + new Vector2(0f, 40f);
         float k = _energyPulse * _energyPulse;
         float tw = 0.75f + 0.25f * Mathf.Sin(_time * 3.1f);
@@ -484,10 +515,12 @@ public partial class HudView : Control
     /// <summary>The crossover's HUD: plain bars, top left, in place of her bell and its arms.</summary>
     bool _plain;
     /// <summary>The HUD bell (its middle, its radius), her health's beads (their spacing), the pearl (pixels across).</summary>
-    const float HudBellRadius = 40f, DotStep = 24f, PearlSize = 24f;
+    static readonly float HudBellRadius = VisualStudy.Active ? 20f : 40f;
+    static readonly float DotStep = VisualStudy.Active ? 14f : 24f;
+    static readonly float PearlSize = VisualStudy.Active ? 14f : 24f;
     static readonly Vector2 HudBell = new(Margin + HudBellRadius + 6f, Margin + HudBellRadius + 6f);
     /// <summary>Health bead k, to the right of the bell, along its upper half.</summary>
-    static Vector2 HpDot(int k) => HudBell + new Vector2(HudBellRadius + 22f + k * DotStep, -12f);
+    static Vector2 HpDot(int k) => HudBell + new Vector2(HudBellRadius + (VisualStudy.Active ? 13f : 22f) + k * DotStep, VisualStudy.Active ? -3f : -12f);
     /// <summary>The active pearl beside its bar, in the shells' 3D view (none: hidden).</summary>
     MeshInstance3D? _pearl;
     ItemDef? _pearlShown;
@@ -524,9 +557,10 @@ public partial class HudView : Control
     /// </summary>
     void DrawBars(Font font)
     {
+        int pips = Mathf.Max(1, (_maxHalves + 1) / 2);
         float pulse = 0.5f + 0.5f * Mathf.Sin(_time * 5f);
         var c = HudBell;
-        const float r = HudBellRadius;
+        float r = HudBellRadius;
         bool ready = _active is not null && _charge >= 1f;
         var pearl = _active is not null ? OctoShoots.Game.Fx.PearlMaterials.GlowColor(_active) : new Color(0.6f, 0.62f, 0.66f);
         var rim = BellRim(c, r);
@@ -543,7 +577,7 @@ public partial class HudView : Control
         }
         if (ready) DrawCircle(c, r * (1.1f + 0.06f * pulse), pearl with { A = 0.12f + 0.08f * pulse });
         DrawPolyline(outline, new Color(0f, 0f, 0f, 0.5f), 5f, true);
-        DrawPolyline(outline, new Color(0.93f, 0.95f, 1f, 0.9f), 2.2f, true);
+        DrawPolyline(outline, VisualStudy.Active ? VisualStudy.Rule with { A = 0.60f } : new Color(0.93f, 0.95f, 1f, 0.9f), VisualStudy.Active ? 1.15f : 2.2f, true);
         // Its gonads: four horseshoes round the middle, dim until the pearl is charged, then lit and breathing.
         var dim = new Color(0.72f, 0.6f, 0.82f, 0.55f);
         var lit = new Color(1f, 0.9f, 0.66f).Lerp(pearl, 0.3f);
@@ -553,20 +587,19 @@ public partial class HudView : Control
             var at = c + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r * 0.36f;
             // A horseshoe opening outward.
             float from = a + Mathf.Pi * 0.35f, to = a + Mathf.Tau - Mathf.Pi * 0.35f;
-            if (ready) DrawArc(at, r * 0.2f, from, to, 20, lit with { A = 0.3f + 0.2f * pulse }, 9f, true);
-            DrawArc(at, r * 0.2f, from, to, 20, ready ? lit : dim, 4f, true);
+            if (ready) DrawArc(at, r * 0.2f, from, to, 20, lit with { A = 0.3f + 0.2f * pulse }, VisualStudy.Active ? 4.5f : 9f, true);
+            DrawArc(at, r * 0.2f, from, to, 20, ready ? lit : dim, VisualStudy.Active ? 2f : 4f, true);
         }
         if (_used > 0.01f) DrawColoredPolygon(rim, new Color(1f, 1f, 1f, 0.5f * _used));
         SyncPearl();
 
         // Her health: a bead of her light for each pip.
-        int pips = Mathf.Max(1, (_maxHalves + 1) / 2);
         var light = new Color(1f, 0.88f, 0.62f);
         float breath = _halves <= 2 ? 0.5f + 0.5f * Mathf.Sin(_time * 5f) : 0f;
         for (int k = 0; k < pips; k++)
         {
             var at = HpDot(k);
-            const float dr = 9f;
+            float dr = VisualStudy.Active ? 5f : 9f;
             int left = _halves - 2 * k;
             DrawCircle(at, dr + 2f, new Color(0f, 0f, 0f, 0.55f));
             DrawCircle(at, dr, new Color(0.08f, 0.09f, 0.13f, 0.9f));
@@ -575,7 +608,7 @@ public partial class HudView : Control
             var col = light.Lerp(Colors.White, 0.35f * breath);
             if (left >= 2) DrawCircle(at, dr - 1.5f, col);
             else DrawColoredPolygon(HalfDisc(at, dr - 1.5f), col);
-            DrawCircle(at + new Vector2(-2.5f, -3f), 2.4f, new Color(1f, 1f, 0.95f, 0.8f));
+            if (!VisualStudy.Active) DrawCircle(at + new Vector2(-2.5f, -3f), 2.4f, new Color(1f, 1f, 0.95f, 0.8f));
             DrawCircle(at, dr + 3f, light with { A = 0.1f + 0.2f * breath });
         }
         if (_pipLost > 0.01f) DrawCircle(HpDot(Mathf.Clamp(_halves / 2, 0, pips - 1)), 14f * (1f + _pipLost), new Color(1f, 0.95f, 0.85f, 0.4f * _pipLost));
@@ -866,16 +899,21 @@ public partial class HudView : Control
         // The boss's health, top centre.
         if (_bossShown > 0.01f)
         {
-            const float bw = 380f, bh = 12f;
+            bool passage = VisualStudy.Active;
+            float bw = passage ? 264f : 380f, bh = passage ? 4f : 12f;
+            int labelSize = passage ? 13 : 16;
             var b = new Vector2((Size.X - bw) * 0.5f, Margin + 26f);
             float a = _bossShown;
             string name = _bossName;
-            var ns = font.GetStringSize(name, HorizontalAlignment.Left, -1, 16);
-            Outlined(font, new Vector2((Size.X - ns.X) * 0.5f, b.Y - 6f), name, 16, new Color(1f, 0.93f, 0.85f, a), a);
+            var ns = font.GetStringSize(name, HorizontalAlignment.Left, -1, labelSize);
+            var label = passage ? new Color(0.68f, 0.76f, 0.81f, a) : new Color(1f, 0.93f, 0.85f, a);
+            Outlined(font, new Vector2((Size.X - ns.X) * 0.5f, b.Y - 6f), name, labelSize, label, a);
             DrawRect(new Rect2(b - Vector2.One * 3f, new Vector2(bw + 6f, bh + 6f)), new Color(0f, 0f, 0f, 0.55f * a));
             DrawRect(new Rect2(b, new Vector2(bw, bh)), new Color(0.08f, 0.1f, 0.14f, 0.9f * a));
-            DrawRect(new Rect2(b, new Vector2(bw * Mathf.Clamp(_bossTrail, 0f, 1f), bh)), new Color(1f, 0.9f, 0.7f, 0.8f * a));
-            DrawRect(new Rect2(b, new Vector2(bw * Mathf.Clamp(_bossHp, 0f, 1f), bh)), new Color(0.35f, 0.8f, 0.78f, a));
+            var trail = passage ? new Color(0.47f, 0.38f, 0.47f, a) : new Color(1f, 0.9f, 0.7f, 0.8f * a);
+            var health = passage ? VisualStudy.Ice with { A = 0.72f * a } : new Color(0.35f, 0.8f, 0.78f, a);
+            DrawRect(new Rect2(b, new Vector2(bw * Mathf.Clamp(_bossTrail, 0f, 1f), bh)), trail);
+            DrawRect(new Rect2(b, new Vector2(bw * Mathf.Clamp(_bossHp, 0f, 1f), bh)), health);
             // Her crust (each layer soaks up a sixth of every hit until the arena is cleansed): an ink film over the bar,
             // and a pip per layer inside its right end.
             if (_bossCrust > 0)
@@ -884,8 +922,8 @@ public partial class HudView : Control
                 for (int i = 0; i < _bossCrust; i++)
                 {
                     var pip = b + new Vector2(bw - 9f - i * 12f, bh * 0.5f);
-                    DrawCircle(pip, 5f, new Color(0.05f, 0.02f, 0.09f, 0.95f * a));
-                    DrawCircle(pip, 3.2f, new Color(0.55f, 0.3f, 0.85f, a));
+                    DrawCircle(pip, passage ? 3f : 5f, new Color(0.05f, 0.02f, 0.09f, 0.95f * a));
+                    DrawCircle(pip, passage ? 1.7f : 3.2f, new Color(0.55f, 0.3f, 0.85f, a));
                 }
             }
             DrawRect(new Rect2(b, new Vector2(bw * Mathf.Clamp(_bossHp, 0f, 1f), bh)), new Color(1f, 1f, 1f, 0.55f * _bossFlash * a));

@@ -30,13 +30,22 @@ public static class OpenPathTuning
 }
 
 /// <summary>A pool of her light left where a ray of hers ended (Linger): where, how old, what it burns at first, its colours.</summary>
-public sealed class LingerPool
+public sealed class LingerPool : ILightOwner
 {
     public Vector2 At;
     public float Age, Life, Worth;
     public LightHue Hue;
+    internal LightEmitter? Emitter;
     /// <summary>0..1: how much of its light is left.</summary>
     public float Left => Life <= 0f ? 0f : Math.Clamp(1f - Age / Life, 0f, 1f);
+    float ILightOwner.Energy => Left;
+
+    float ILightOwner.Absorb(float amount)
+    {
+        float taken = MathF.Min(MathF.Max(amount, 0f), Left);
+        Age += taken * Life;
+        return taken;
+    }
 }
 
 public sealed partial class PlaneWorld
@@ -93,8 +102,14 @@ public sealed partial class PlaneWorld
     {
         for (int i = Pools.Count - 1; i >= 0; i--)
         {
-            Pools[i].Age += Dt;
-            if (Pools[i].Age >= Pools[i].Life) Pools.RemoveAt(i);
+            var pool = Pools[i];
+            pool.Age += Dt;
+            if (pool.Left <= 0f) RemovePool(i);
+            else if (pool.Emitter is { } emitter)
+            {
+                emitter.Position = pool.At;
+                emitter.Intensity = pool.Worth * pool.Left;
+            }
         }
         if (!Run.Loadout.Flags.Contains("linger") || !BeamOn || Defeated) return;
         float life = OpenPathTuning.PoolLife * (Run.Loadout.Has("aurora") ? OpenPathTuning.AuroraLife : 1f);
@@ -113,12 +128,21 @@ public sealed partial class PlaneWorld
                 }
             if (near) continue;
             float light = BeamFalloff(ray, Vector2.Distance(ray.Position, end));
-            Pools.Add(new LingerPool
+            var pool = new LingerPool
             {
                 At = at, Life = life, Worth = worth * light * OpenPathTuning.PoolBurn, Hue = RayHue(ray) | HueAlong(ray.Position, end),
-            });
-            if (Pools.Count > OpenPathTuning.MostPools) Pools.RemoveAt(0);
+            };
+            if (Options.RubyMurklings)
+                pool.Emitter = Lights.Add(new LightEmitter { Owner = pool, Position = at, Range = OpenPathTuning.PoolReach, Intensity = pool.Worth });
+            Pools.Add(pool);
+            if (Pools.Count > OpenPathTuning.MostPools) RemovePool(0);
         }
+    }
+
+    void RemovePool(int index)
+    {
+        if (Pools[index].Emitter is { } emitter) Lights.Remove(emitter);
+        Pools.RemoveAt(index);
     }
 
     /// <summary>What her pools burn on a creature here (shots' worth), and the colours they lend it.</summary>

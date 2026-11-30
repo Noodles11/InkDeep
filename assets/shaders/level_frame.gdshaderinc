@@ -16,6 +16,7 @@ uniform vec2 level_origin = vec2(0.0);
 uniform vec4 portal = vec4(0.0);
 uniform vec4 see_through = vec4(0.0);
 uniform float see_through_y = 0.0;
+uniform vec3 see_through_ray = vec3(0.0);
 
 // The dissolve threshold at a pixel (0..1): interleaved gradient noise, fine and even, with no grid to it (an ordered
 // 4×4 dither showed as a screen door over a fade).
@@ -47,11 +48,11 @@ float lf_see_slice() { return see_through_y - 1.5; }
 float lf_see_dist(vec3 world, vec3 cam) {
 	if (see_through.w <= 0.0) return 1e3;
 	float band = see_through_y;
-	vec3 d = world - cam;
+	vec3 d = see_through_ray.y > 0.0 ? -see_through_ray : world - cam;
 	if (d.y > -1e-3) return 1e3;
 	// Where the camera's ray to it crosses her plane (what it hides there; for the see floor, below her plane, what
 	// stands over it along the ray).
-	vec3 hid = cam + d * ((band - cam.y) / d.y);
+	vec3 hid = world + d * ((band - world.y) / d.y);
 	vec2 ahead = normalize(d.xz + vec2(1e-5));
 	// (Only what stands on the camera's side of her is cut; the see floor under her plane is seen wherever the rock
 	// over it along the ray is cut, beyond her too.)

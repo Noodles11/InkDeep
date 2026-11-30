@@ -18,6 +18,8 @@ public struct PlaneInput
     public bool Fire;
     /// <summary>Held: her beam shines along Aim (docs/LIGHT-AND-GRAPH.md §2.2).</summary>
     public bool Beam;
+    /// <summary>Use the collimated line instead of the normal cone when lamp modes are enabled.</summary>
+    public bool Lance;
     /// <summary>Pressed: use the active pearl (F; on the open reef, the first slot's).</summary>
     public bool UseActive;
     /// <summary>Pressed: use the open reef's second and third slots' pearls (Q, E).</summary>
@@ -147,7 +149,7 @@ public enum PlaneEventType { JetStarted, DashStarted, HitWall, Shot, MobHit, Mob
     /// <summary>She swam over a light spring for the first time: it lights up (LightSpring.Found).</summary>
     SpringFound,
     /// <summary>A shut clam opened by light; a school lit long enough to show her a place (Size: its index).</summary>
-    ClamOpened, PlaceRevealed }
+    ClamOpened, PlaceRevealed, FastShotImpact }
 
 /// <summary>What hurt Clementine (the killing blow names what ended a run; saved by number, so Gloomvine stays though nothing deals it now).</summary>
 public enum DamageSource { None, PufferNeedle, PufferSpines, BossPearl, RoyalPearl, BossSnap, BossContact, Murkling, MurkShot, Gloomvine, Blightroot, Blotter, Thumpsquirt, Lashjaw, Curse, Hearthguard, Leak, LeakWater, Debris, Dart, Mantis }
@@ -397,7 +399,7 @@ public sealed partial class PlaneWorld
 
         StepBoss();
         StepCombat(input);
-        if (input.ToggleGlow && !Defeated)
+        if (input.ToggleGlow && !Options.SwitchableLight && !Defeated)
         {
             GlowOff = !GlowOff;
             Events.Add(new PlaneEvent(PlaneEventType.GlowToggled, Player.Position, Vector2.Zero, GlowOff ? 0f : 1f));
@@ -434,6 +436,7 @@ public sealed partial class PlaneWorld
         // The animals answer the light on them; the murklings' traits (PlaneFauna.cs, PlaneInkTraits.cs).
         StepFauna();
         StepTraits();
+        FinishFastShots();
         // What she found for the Sea-pedia this step (PlaneCodex.cs).
         StepCodex();
         // Murklings made during the step (a prime's pieces) join the others now, never while a loop walks them.
@@ -482,6 +485,7 @@ public sealed partial class PlaneWorld
         // Light things drift where there is water to drift into.
         foreach (var shot in Shots)
         {
+            if (shot.Fast) continue;
             Vector2 d = Director.FlowAt(shot.Position, Time) * Dt;
             if (d == Vector2.Zero || !Map.IsOpen(shot.Position + d)) continue;
             shot.Position += d;

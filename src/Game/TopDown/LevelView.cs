@@ -210,11 +210,19 @@ public partial class LevelView : Node3D
         }));
     }
 
+    public bool ShowShoreline { get; init; }
+
     public override void _Ready()
     {
         _flora = new FloraViews { Unlimited = true };
         AddChild(_flora);
         _ground = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/topdown_ground.gdshader") };
+        if (ShowShoreline)
+        {
+            var shoreline = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/passage_shoreline.gdshader"), RenderPriority = 1 };
+            shoreline.SetShaderParameter("boundary_height", LevelMap.BlockHeight);
+            _ground.NextPass = shoreline;
+        }
         _rock = GD.Load<Shader>("res://assets/shaders/reef_rock.gdshader");
         if (OS.GetCmdlineUserArgs().Contains("--dbg-normals")) _ground.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("debug_normals"), true);
     }
@@ -229,6 +237,7 @@ public partial class LevelView : Node3D
         _materials.Clear();
         _seeThrough = default;
         Track(_ground);
+        if (_ground.NextPass is ShaderMaterial shoreline) Track(shoreline);
         foreach (var m in _flora.Materials) Track(m);
         var map = _map = shape.Map;
         _rockCeiling = null;
@@ -384,11 +393,12 @@ public partial class LevelView : Node3D
     /// Rock between the camera and her plane round her (world xz, this far round, at her plane's height) is carved away by
     /// this much (0 none), so no wall ever hides her (level_frame's lf_see_cut).
     /// </summary>
-    public void SeeThrough(Vector3 her, float radius, float amount)
+    public void SeeThrough(Vector3 her, float radius, float amount, Vector3 orthoRay = default)
     {
         var v = new Vector4(her.X, her.Z, radius, amount);
-        if (v == _seeThrough) return;
+        if (v == _seeThrough && orthoRay == _seeThroughRay) return;
         _seeThrough = v;
+        _seeThroughRay = orthoRay;
         if (_seeFloor is { } floor && IsInstanceValid(floor))
         {
             floor.Visible = amount > 0f && !NoSeeFloor;
@@ -403,9 +413,11 @@ public partial class LevelView : Node3D
         {
             m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("see_through"), KeptWhole(m) ? v with { W = 0f } : v);
             m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("see_through_y"), her.Y);
+            m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("see_through_ray"), orthoRay);
         }
     }
     Vector4 _seeThrough;
+    Vector3 _seeThroughRay;
     MeshInstance3D? _seeFloor;
     static readonly bool NoSeeFloor = OS.GetCmdlineUserArgs().Contains("--dbg-nofloor");
     /// <summary>The see floor's square (metres a side: the opening and some), and the highest it lies (the seabed); it lies a little under the floor under her, so the real floor wins wherever it is.</summary>
@@ -421,7 +433,7 @@ public partial class LevelView : Node3D
     /// (her middle, and round it to HerReach): only then is the rock in front carved away (SeeThrough), so walls she
     /// merely swims beside stay whole.
     /// </summary>
-    public bool Hides(Vector3 her, Vector3 camera)
+    public bool Hides(Vector3 her, Vector3 camera, Vector3? orthoRay = null)
     {
         her -= Position;
         camera -= Position;
@@ -429,7 +441,7 @@ public partial class LevelView : Node3D
         {
             float a = k * Mathf.Tau / 8f;
             var at = k == 0 ? her : her + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * HerReach;
-            var d = camera - at;
+            var d = orthoRay ?? (camera - at);
             if (d.Y <= 0.1f) continue;
             for (float h = at.Y + 0.3f; h < Mathf.Min(camera.Y, RockCeiling); h += 0.35f)
             {

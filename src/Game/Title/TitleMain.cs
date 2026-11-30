@@ -162,7 +162,7 @@ public partial class TitleMain : Node3D
     /// <summary>Review: --title-look=glow,arms,tips,gonads sets the jelly card's form (with --title-card=jellies).</summary>
     JellyLook? _reviewLook;
 
-    static readonly string[] TitleOnlyFlags = { "--capture=", "--frames=", "--title", "--no-focus", "--dbg-" };
+    static readonly string[] TitleOnlyFlags = { "--capture=", "--frames=", "--title", "--no-focus", "--dbg-", VisualStudy.LaunchFlag };
 
     public override void _Ready()
     {
@@ -459,12 +459,12 @@ public partial class TitleMain : Node3D
         // The logo, top left, clear of the ring.
         var logo = new VBoxContainer { Position = new Vector2(56f, 34f) };
         logo.AddThemeConstantOverride("separation", -6);
-        var name = TitleStyle.Text("INK DEEP", 72, TitleStyle.Pearl, TitleStyle.Display);
-        name.AddThemeColorOverride("font_shadow_color", new Color(1f, 0.478f, 0.42f, 0.55f));
+        var name = TitleStyle.Text("INK DEEP", 72, TitleStyle.Pearl, VisualStudy.Active ? TitleStyle.Mono : TitleStyle.Display);
+        name.AddThemeColorOverride("font_shadow_color", (VisualStudy.Active ? VisualStudy.Accent : new Color(1f, 0.478f, 0.42f)) with { A = 0.55f });
         name.AddThemeConstantOverride("shadow_offset_x", 0);
         name.AddThemeConstantOverride("shadow_offset_y", 5);
         logo.AddChild(name);
-        var sub = TitleStyle.Text("the absorbent jellyfish", 20, TitleStyle.WaterSoft, TitleStyle.Italic);
+        var sub = TitleStyle.Text("the absorbent jellyfish", 20, TitleStyle.WaterSoft, VisualStudy.Active ? TitleStyle.Mono : TitleStyle.Italic);
         logo.AddChild(sub);
         _logo = logo;
         _ui.AddChild(logo);
@@ -564,8 +564,8 @@ public partial class TitleMain : Node3D
         var row = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         row.AddThemeConstantOverride("separation", -2);
         var button = new Button { Text = text, Flat = true, FocusMode = Control.FocusModeEnum.All, Alignment = HorizontalAlignment.Center, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
-        button.AddThemeFontOverride("font", TitleStyle.BodyBold);
-        button.AddThemeFontSizeOverride("font_size", 32);
+        button.AddThemeFontOverride("font", VisualStudy.Active ? TitleStyle.Mono : TitleStyle.BodyBold);
+        button.AddThemeFontSizeOverride("font_size", VisualStudy.Active ? 28 : 32);
         // In a murkling's colour; lit by her beam, white and outlined in her light (ShowLit).
         foreach (string state in new[] { "font_color", "font_pressed_color", "font_hover_color", "font_focus_color", "font_hover_pressed_color" }) button.AddThemeColorOverride(state, Murk);
         button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());

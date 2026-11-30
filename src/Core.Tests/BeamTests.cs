@@ -19,9 +19,13 @@ public class BeamTests
         new(map, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()), new PlaneOptions { Adventure = true });
 
     /// <summary>An adventure level with no fish, no anemones and every leak sealed: only what a test brings.</summary>
-    static PlaneWorld Bare()
+    static PlaneWorld Bare(bool switchableLight = false, bool specks = false)
     {
-        var w = World(TestLevels.Get(TestLevels.Find(p => p.Id.Depth == 2 && !p.HasBoss)));
+        var map = TestLevels.Get(TestLevels.Find(p => p.Id.Depth == 2 && !p.HasBoss));
+        var w = switchableLight
+            ? new PlaneWorld(map, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()),
+                new PlaneOptions { Adventure = true, Glow = false, SwitchableLight = true, RubyMurklings = true, Specks = specks })
+            : World(map);
         w.ReefFish.Clear();
         w.Anemones.Clear();
         w.Schools.Clear();
@@ -81,6 +85,114 @@ public class BeamTests
         Assert.Equal(-1f, w.Beam.Direction.Y, 3);
         w.Step(new PlaneInput());
         Assert.False(w.BeamOn);
+    }
+
+    [Fact]
+    public void Switching_the_light_exchanges_radius_for_range_and_both_modes_charge_stones()
+    {
+        var w = Bare(switchableLight: true);
+        var aim = Line(w, 8f)!.Value;
+        var origin = w.Player.Position;
+        var side = origin - aim * 3f;
+        var far = origin + aim * 8f;
+        var nearby = new ChargeStone { Position = side };
+        var distant = new ChargeStone { Position = far };
+        foreach (var stone in new[] { nearby, distant })
+        {
+            stone.Light = w.Lights.Add(new LightEmitter { Owner = stone, Position = stone.Position, Range = 0.8f });
+            w.ChargeStones.Add(stone);
+        }
+
+        Step(w, aim, beam: false);
+        Assert.True(w.Aura.Shining);
+        Assert.False(w.Beam.Shining);
+        Assert.True(w.HerLightOn(side) > 0f);
+        Assert.Equal(0f, w.HerLightOn(far));
+        Assert.True(nearby.Charge > 0f);
+        Assert.Equal(0f, distant.Charge);
+
+        float before = nearby.Charge;
+        Step(w, aim, beam: true);
+        Assert.False(w.Aura.Shining);
+        Assert.True(w.Beam.Shining);
+        Assert.Equal(0f, w.HerLightOn(side));
+        Assert.True(w.HerLightOn(far) > 0f);
+        Assert.True(nearby.Charge < before);
+        Assert.True(distant.Charge > 0f);
+
+        Step(w, aim, beam: false);
+        Assert.True(w.Aura.Shining);
+        Assert.False(w.Beam.Shining);
+    }
+
+    [Fact]
+    public void A_murkling_keeps_its_charge_and_clementine_lock_when_she_switches_light_shapes()
+    {
+        var w = Bare(switchableLight: true);
+        var aim = Line(w, 4f)!.Value;
+        var at = w.Player.Position + aim * 4f;
+        var m = Murkling(w, at);
+
+        for (int i = 0; i < PlaneWorld.MurklingWakeTicks - 1; i++) Step(w, aim, beam: false, (m, at));
+        Assert.False(m.Activated);
+        Assert.Equal(PlaneWorld.MurklingWakeTicks - 1, m.IlluminationTicks);
+
+        Step(w, aim, beam: true, (m, at));
+        Assert.True(m.Activated);
+        Assert.Same(w.Her, m.LockedLight?.Owner);
+
+        Step(w, -aim, beam: false, (m, at));
+        Assert.Same(w.Her, m.LockedLight?.Owner);
+    }
+
+    [Fact]
+    public void Specks_power_the_lamp_until_allocated_and_power_growth_raises_its_floor()
+    {
+        var w = Bare(switchableLight: true, specks: true);
+        Step(w, Vector2.UnitX, beam: false);
+        float floor = w.LampPower;
+        w.AddSpeck(w.Player.Position, 3f, Vector2.Zero);
+        w.Step(default);
+        Assert.Equal(3f, w.Run.Energy);
+        Assert.True(w.LampPower > floor);
+
+        for (int i = 0; i < 120; i++)
+            w.Step(new PlaneInput { Aim = Vector2.UnitX, Lance = true });
+        Assert.Equal(3f, w.Run.Energy);
+        w.Her.Absorb(1f);
+        Assert.Equal(3f, w.Run.Energy);
+
+        Assert.True(w.Run.Grow(new System.Collections.Generic.Dictionary<GrowthStat, float> { [GrowthStat.Power] = 3f }));
+        w.Step(default);
+        Assert.Equal(0f, w.Run.Energy);
+        Assert.True(w.LampPower > floor);
+        Assert.True(w.Aura.Shining);
+    }
+
+    [Fact]
+    public void The_lance_is_a_single_parallel_ray_that_reaches_farther_than_the_cone()
+    {
+        var w = Bare(switchableLight: true);
+        var aim = Line(w, 8f)!.Value;
+        var origin = w.Player.Position;
+        var across = new Vector2(-aim.Y, aim.X);
+        w.Step(new PlaneInput { Aim = aim, Beam = true });
+        Assert.Equal(LampMode.Beam, w.Lamp);
+        float reach = w.Beam.Range;
+        float intensity = w.Beam.Intensity;
+        Assert.True(w.HerLightOn(origin + aim * 8f + across * 0.4f) > 0f);
+
+        w.Step(new PlaneInput { Aim = aim, Lance = true });
+        Assert.Equal(LampMode.Lance, w.Lamp);
+        Assert.False(w.Aura.Shining);
+        Assert.Single(w.BeamRays.Where(r => r.Shining));
+        Assert.True(w.Beam.Range > reach);
+        Assert.True(w.Beam.Intensity > intensity);
+        Assert.True(w.HerLightOn(origin + aim * 8f) > 0f);
+        Assert.Equal(0f, w.HerLightOn(origin + aim * 8f + across * 0.4f));
+        w.Step(default);
+        Assert.Equal(LampMode.Glow, w.Lamp);
+        Assert.True(w.Aura.Shining);
     }
 
     [Fact]

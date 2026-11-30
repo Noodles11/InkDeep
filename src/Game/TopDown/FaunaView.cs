@@ -216,7 +216,7 @@ public partial class FaunaView : Node3D
         _traitSeen.Clear();
         foreach (var m in world.Murklings)
         {
-            if (m.Trait == MurkTrait.None || !m.Alive) continue;
+            if (world.Options.RubyMurklings || m.Trait == MurkTrait.None || !m.Alive) continue;
             _traitSeen.Add(m);
             if (!_traits.TryGetValue(m, out var v)) _traits[m] = v = MakeTrait(m);
             v.Visible = blight.Shown(m) && !m.Budding;

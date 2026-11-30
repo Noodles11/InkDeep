@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Godot;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Plane;
+using OctoShoots.Game.Fx;
 
 namespace OctoShoots.Game.TopDown;
 
@@ -34,6 +35,15 @@ public partial class OpticWallView : Node3D
                 {
                     m.EmissionEnabled = true;
                     m.Emission = new Color(1f, 0.78f, 0.4f);
+                }
+                if (VisualStudy.Active)
+                {
+                    m.AlbedoColor = sun ? new Color("77746c") : new Color("383d50");
+                    m.Roughness = 1f;
+                    m.MetallicSpecular = 0f;
+                    m.EmissionEnabled = true;
+                    m.Emission = sun ? new Color("a5937b") : new Color("46506a");
+                    m.EmissionEnergyMultiplier = sun ? 0.35f : 0.28f;
                 }
             }
             else if (w.Kind == OpticKind.Halocline)
@@ -69,7 +79,8 @@ public partial class OpticWallView : Node3D
             {
                 Mesh = new BoxMesh { Size = new Vector3(w.HalfLength * 2f, height, w.HalfThick * (w.Kind == OpticKind.Halocline ? 4f : 2f)) },
                 MaterialOverride = m,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                CastShadow = VisualStudy.Active && w.Kind == OpticKind.Mirror
+                    ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
             };
             AddChild(mesh);
             _walls.Add((w, mesh, m));
@@ -109,6 +120,7 @@ public partial class OpticWallView : Node3D
                 // (Gone, a faint ghost of it stays, so its place still reads.)
                 m.AlbedoColor = m.AlbedoColor with { A = 0.12f + 0.88f * w.Solid };
                 if (w.Kind == OpticKind.SunStone) m.EmissionEnergyMultiplier = 0.5f * w.Solid;
+                if (VisualStudy.Active) mesh.CastShadow = w.Stands ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
             }
             else if (w.Kind == OpticKind.Halocline)
                 m.AlbedoColor = m.AlbedoColor with { A = 0.16f + 0.08f * Mathf.Sin((float)Time.GetTicksMsec() * 0.0015f + w.Seed) };

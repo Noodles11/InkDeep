@@ -309,6 +309,7 @@ public sealed partial class PlaneWorld
         if (flow != Vector2.Zero) Move(ref p.Position, ref flow, Radius, report: false, soft: true);
         foreach (var shot in Shots)
         {
+            if (shot.Fast) continue;
             Vector2 d = CurrentAt(shot.Position) * Dt;
             if (d == Vector2.Zero || !Map.IsOpen(shot.Position + d)) continue;
             shot.Position += d;

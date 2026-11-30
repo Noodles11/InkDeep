@@ -20,6 +20,9 @@
 global uniform vec4 her_light_at;
 global uniform sampler2D her_horizon : filter_linear, repeat_enable;
 global uniform float her_scatter;
+global uniform float her_lance_radius;
+global uniform float reef_menace;
+global uniform bool passage_clear_water;
 
 // 1 where nothing of the reef stands between her light and p, 0 behind it, soft over the edge (whichever way p lies).
 float her_sight(vec3 p) {
@@ -38,7 +41,8 @@ float her_sight(vec3 p) {
 	float v = clamp((r - 0.8) / her_light_at.w - 0.5 / 32.0, 0.5 / 32.0, 1.0 - 0.5 / 32.0);
 	float horizon = texture(her_horizon, vec2(u, v)).r;
 	float slope = (p.y - her_light_at.y) / r;
-	return mix(1.0, smoothstep(-0.14, 0.04, slope - horizon), trust);
+	float penumbra = passage_clear_water ? mix(0.84, 0.34, clamp(reef_menace * 1.2, 0.0, 1.0)) : 1.0;
+	return mix(1.0, smoothstep(-0.14 * penumbra, 0.04 * penumbra, slope - horizon), trust);
 }
 
 // 1 where her light reaches p, 0 behind the reef, soft over the edge.

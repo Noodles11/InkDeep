@@ -61,7 +61,7 @@ void fragment() {
 		s.emission = mix(mix(wash * 1.5, nat.albedo, 0.16) * 0.55, wash * 0.8, wk);
 		nat.emission = s.emission;
 	}
-	float show = reef_show_skin(s, nat, world, CAMERA_POSITION_WORLD);
+	float show = reef_show_skin(s, nat, world, rs_eye(world, CAMERA_POSITION_WORLD, INV_VIEW_MATRIX, PROJECTION_MATRIX));
 	// The caustics ride to light() in BACKLIGHT (this shader does its own lighting, so nothing else reads it).
 	// (And how much the showcase shows it as it is, in .y: lit plainly there, not in the drawn look's steps.)
 	BACKLIGHT = vec3(s.caustic * 1.5, reef_art == 7 ? 0.0 : show, 0.0);
@@ -69,9 +69,9 @@ void fragment() {
 	ALBEDO = c;
 	EMISSION = s.emission + LF_SEE_RIM * lf_see_rim(world, CAMERA_POSITION_WORLD) * 0.35;
 	NORMAL = normalize((VIEW_MATRIX * vec4(s.normal, 0.0)).xyz);
-	ROUGHNESS = s.rough;
+	ROUGHNESS = passage_clear_water ? 1.0 : s.rough;
 	// Matte: next to no reflection of the water's light.
-	SPECULAR = 0.06;
+	SPECULAR = passage_clear_water ? 0.0 : 0.06;
 }
 
 void light() {
@@ -81,7 +81,7 @@ void light() {
 	float extra = LIGHT_IS_DIRECTIONAL ? BACKLIGHT.x : 0.0;
 	DIFFUSE_LIGHT += (ndl + extra) * ATTENUATION * LIGHT_COLOR / PI;
 	// Her light (and other near lights) leaves only a faint dull sheen on the matte rock and sand.
-	if (!LIGHT_IS_DIRECTIONAL) {
+	if (!LIGHT_IS_DIRECTIONAL && !passage_clear_water) {
 		vec3 hv = normalize(LIGHT + VIEW);
 		float spec = pow(clamp(dot(NORMAL, hv), 0.0, 1.0), 10.0) * (1.0 - ROUGHNESS) * ndl;
 		SPECULAR_LIGHT += spec * ATTENUATION * LIGHT_COLOR * 0.4;

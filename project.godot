@@ -10,7 +10,9 @@ config_version=5
 
 [application]
 
-config/name="Ink Deep"
+config/name="Ink Deep Visual Study"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Ink Deep Visual Study"
 config/description="Ink Deep: a top-down action roguelite in a darkening ocean."
 run/main_scene="res://src/Game/Title/TitleMain.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
@@ -37,6 +39,11 @@ environment/defaults/default_clear_color=Color(0.02, 0.06, 0.1, 1)
 anti_aliasing/quality/screen_space_aa=1
 
 [shader_globals]
+
+passage_ink={
+"type": "bool",
+"value": false
+}
 
 reef_art={
 "type": "int",
@@ -282,6 +289,18 @@ her_beam_axis={
 her_scatter={
 "type": "float",
 "value": 0.0
+}
+passage_lamp_power={
+"type": "float",
+"value": 1.0
+}
+her_lance_radius={
+"type": "float",
+"value": 0.0
+}
+passage_clear_water={
+"type": "bool",
+"value": false
 }
 reef_showcase={
 "type": "float",

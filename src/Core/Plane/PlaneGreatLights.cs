@@ -112,7 +112,7 @@ public sealed partial class PlaneWorld
     bool Gilded(Vector2 at)
     {
         if (!Run.Loadout.Has("pirate") || Defeated) return false;
-        foreach (var (beam, _) in HerBeams)
+        foreach (var (beam, _) in HerLights)
             if (BeamReaches(beam, at, 0f, 0.15f)) return true;
         return false;
     }
@@ -124,6 +124,6 @@ public sealed partial class PlaneWorld
     float ShadeLight(LightEmitter b, Vector2 at, float height, float radius, object? self)
     {
         if (!Has("blackSun") || !BeamReaches(b, at, height, radius) || !BodyInTheWay(b.Position, at, radius, self)) return 0f;
-        return OpenLight(b, at, radius);
+        return OpenLight(b, at, height, radius);
     }
 }

@@ -27,7 +27,6 @@ global uniform vec3 reef_sponge;
 global uniform vec3 reef_butter;
 global uniform vec3 reef_sun;
 global uniform float reef_caustics;
-global uniform float reef_menace;
 // The corruption (docs/CORRUPTION.md): this level's field, R = ink density, G = the gold of corruption dying (set per
 // material by LevelView; off on any level that is not the one she is on or diving into).
 uniform sampler2D corruption_map : filter_linear, repeat_disable;
@@ -164,6 +163,12 @@ ReefSkin reef_surface(vec3 local, vec3 n, float time, float px) {
 	s.normal = normalize(mix(n, mix(nn, n, art_flatten()), sandK));
 	// Matte all over: rough rock and sand (no polish).
 	s.rough = mix(0.96, 0.98, sandK);
+	if (passage_clear_water) {
+		// Procedural pore normals break up grazing light without adding any specular response.
+		vec3 tooth = vec3(rs_noise(w * 6.0 + 3.3), rs_noise(w * 6.0 + 17.1), rs_noise(w * 6.0 + 41.7)) - 0.5;
+		tooth -= s.normal * dot(s.normal, tooth);
+		s.normal = normalize(s.normal + tooth * 0.16 * (1.0 - 0.72 * sandK));
+	}
 
 	// The impassable reef wall around the square: darker and cooler toward the edge of the world.
 	float edge = min(min(local.x, local.z), min(reef_extent.x - local.x, reef_extent.y - local.z));
@@ -179,7 +184,7 @@ ReefSkin reef_surface(vec3 local, vec3 n, float time, float px) {
 	// level sits now): during the dive the sea surface sinks with her, so the light on the level below is already what
 	// it will be once that level becomes the level — nothing jumps when the world is moved back.
 	vec3 lit_at = vec3(w.x, local.y + level_offset.y, w.z);
-	s.caustic = sun_caustics(lit_at, time) * reef_caustics * light_strength * face;
+	s.caustic = passage_clear_water ? 0.0 : sun_caustics(lit_at, time) * reef_caustics * light_strength * face;
 	s.emission = vec3(0.0);
 
 	// The corruption leaves the floor itself as it is (docs/CORRUPTION.md): its mark is the ink dripping up out of it
@@ -198,7 +203,10 @@ float reef_show_skin(inout ReefSkin s, ReefSkin nat, vec3 world, vec3 cam) {
 	s.caustic = mix(s.caustic, nat.caustic, show);
 	float lit = reef_lit(world, cam);
 	if (lit > 0.0) {
-		vec3 to = normalize(her_show_aura.xyz + vec3(0.0, 0.8, 0.0) - world);
+		vec3 lamp = passage_clear_water
+			? (her_show_aura.w > 0.0 ? her_light_at.xyz : her_beam_show.xyz)
+			: her_show_aura.xyz + vec3(0.0, 0.8, 0.0);
+		vec3 to = normalize(lamp - world);
 		float ndl = clamp(dot(nat.normal, to), 0.0, 1.0);
 		// (Watercolour, look 7: seen from straight overhead, the walls' tops face up, away from her; her light brings
 		// their wash out whole.)
@@ -208,5 +216,6 @@ float reef_show_skin(inout ReefSkin s, ReefSkin nat, vec3 world, vec3 cam) {
 	s.emission += (nat.albedo * 0.9 + 0.08) * her_show_light * reef_wave_front(world) * 1.4;
 	// Awake, the reef has a faint light of its own again.
 	s.emission += nat.albedo * reef_awake(world) * 0.1;
+	if (passage_clear_water) s.emission = min(s.emission, vec3(0.38));
 	return show;
 }
