@@ -415,6 +415,10 @@ public partial class BellView : Node3D
             s.LastAnchor += by;
         }
         _lastCentre += by;
+        // Her dash's afterimages (top level: the world's own place) move with it, and the next is laid on from where the
+        // last now lies, not strewn back across the jump.
+        foreach (var (ghost, _) in _ghosts) ghost.GlobalPosition += by;
+        if (_lastGhost is { } last) _lastGhost = last with { Origin = last.Origin + by };
         var camera = GetViewport().GetCamera3D();
         if (camera != null) DrawStrands(camera.GlobalPosition);
     }

@@ -424,6 +424,15 @@ emptied, it is freed, leaving a core of light.
   before) draws the layers apart by their parallax; her plane (−0.5 to 2 m over the swim level) stays sharp, and every
   layer above or below it is blurred the more the farther it lies from it (1.1 px a metre, to 11 px: topdown_post's
   `study_paint` gathered over a disc), the deep ones darker too (to 55% at 14 m under the focus).
+- **The Lantern look, 0.126.0:** the Lance is off for now (Ctrl goes between her glow and her beam). Under her plane
+  the layers blur less (`study_blur_below_px` 0.35 px a metre, to 4 px), the stone's noise fades out and the water's
+  veil thins, so what lies below reads by its own shape (the next slice's tops lighter than its open water); the
+  frame's screen-fixed grain is gone (it hid the parallax). The water's bending (her swells, the leaks' hot air, the
+  currents, the wakes: topdown_post's `water_bend`) now bends the Lantern look too, 1.6 × (the hot air 2.5 × more). Her
+  dash's afterimages move with the window (BellView.Shift: they were strewn across the jump, even ahead of her). The
+  cap's hatching is a lighter shade of the reef top's own paint, not lines of its own; and through the dive's slide all
+  the reef is cut flat under it (`LevelView.SeeAll`), so the pattern stays on top as the reef is cut away into the
+  next slice.
 - **Only rock takes the reef's paint** (0.120.0, the Lantern look): the rock and floor shaders mark their pixels
   (roughness 0 in the normal buffer) and the post repaints only those; a crab, a clam's ribbed shell, a vase or any
   other object keeps the look its own shader gives it.

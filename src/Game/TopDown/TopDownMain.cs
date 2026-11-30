@@ -3419,7 +3419,7 @@ public partial class TopDownMain : Node3D
         int left = _world.Mobs.Count(m => m.Alive);
         _info.Text = $"{_id} · mobs {left}/{_world.Mobs.Count} · pearls {_run!.Items.Count}   attempt {_map.Attempt + 1}   pos {p.Position.X:0.0}, {p.Position.Y:0.0}   " +
                      $"{Engine.GetFramesPerSecond():0} FPS" +
-                     "\nWASD swim · Space dash · click or arrows to shoot · " + (VisualStudy.Active ? "Ctrl cycles glow / beam / lance" : "Ctrl beam on/off") + " · Shift over a hole dives · Tab map · Esc pause · F1 debug menu · F3 debug map · R regenerate";
+                     "\nWASD swim · Space dash · click or arrows to shoot · " + (VisualStudy.Active ? "Ctrl switches glow / beam" : "Ctrl beam on/off") + " · Shift over a hole dives · Tab map · Esc pause · F1 debug menu · F3 debug map · R regenerate";
         Capture();
     }
 
@@ -3441,6 +3441,7 @@ public partial class TopDownMain : Node3D
         _diveHole = Sea is not null ? _world.HoleUnder : Math.Max(0, _world.HoleUnder);
         var next = _diveTo = DestinationOf(_diveHole);
         _sliding = Slides(next);
+        _slideCut = false;
         if (_sliding) BeginSlide(next);
         _lookFrom = _id.Haven ? ReefLook.Bay : ReefLook.Of(_id);
         _lookTo = next.Haven ? ReefLook.Bay : ReefLook.Of(next);
@@ -4586,7 +4587,8 @@ public partial class TopDownMain : Node3D
         {
             if (_world.Options.SwitchableLight)
             {
-                _lampMode = _lampMode switch { LampMode.Glow => LampMode.Beam, LampMode.Beam => LampMode.Lance, _ => LampMode.Glow };
+                // (The Lance is off for now: Ctrl goes between her glow and her beam.)
+                _lampMode = _lampMode == LampMode.Glow ? LampMode.Beam : LampMode.Glow;
                 _sfx.PlayLight(_lampMode != LampMode.Glow);
                 Say(_lampMode.ToString());
             }

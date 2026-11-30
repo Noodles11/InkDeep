@@ -72,14 +72,17 @@ vec3 paint_reef(vec3 world, float height, vec3 normal, float raw_value, float ho
 	vec3 weights = abs(normal);
 	weights *= weights;
 	vec2 warp = vec2(value_noise(p * 0.17 + 12.0), value_noise(p * 0.22 + 49.0)) - 0.5;
-	float wash = value_noise((p + warp * 2.4) * 0.56 + 19.0);
+	// (Under her plane the stone's noise fades out, so what lies below reads by its own shape and moves as it does.)
+	float calm = smoothstep(0.5, 3.0, -height);
+	float wash = mix(value_noise((p + warp * 2.4) * 0.56 + 19.0), 0.5, calm);
 	vec3 d = w + vec3(warp.x, value_noise(w.yz * 0.22) - 0.5, warp.y) * 1.44;
 	float bedding = value_noise(d.zy * vec2(1.84, 3.1) + 7.0) * weights.x
 		+ value_noise(d.xz * vec2(1.65, 2.48) + 9.0) * weights.y
 		+ value_noise(d.xy * vec2(2.22, 2.9) + 31.0) * weights.z;
+	bedding = mix(bedding, 0.5, calm);
 	float chalk = 0.73 * wash + 0.27 * bedding;
 	float broken = smoothstep(0.34, 0.68, chalk);
-	float grit = reef_dabs(w + vec3(warp.x, bedding - 0.5, warp.y) * 0.7, weights, 4.3);
+	float grit = reef_dabs(w + vec3(warp.x, bedding - 0.5, warp.y) * 0.7, weights, 4.3) * (1.0 - calm);
 	float bank = smoothstep(0.28, 1.05, height + (wash - 0.5) * 0.48);
 	float slope = max(dot(normal, vec3(-0.48, 0.83, 0.28)), 0.0);
 	float streak = smoothstep(0.48, 0.75, bedding) * (0.32 + 0.68 * broken);
@@ -91,7 +94,12 @@ vec3 paint_reef(vec3 world, float height, vec3 normal, float raw_value, float ho
 	ink += mix(ash, slate, 0.65) * min(raw_value, 0.32) * (0.23 + 0.58 * broken);
 	ink = mix(ink, shadow * (0.85 + 0.38 * wash), separation * 0.67);
 	// The water over what lies under her plane: its colour (study_sea), the thicker the deeper.
-	ink = mix(ink, sea * (0.8 + 0.4 * wash), smoothstep(0.3, 3.0, -height) * 0.55 + separation * 0.3);
+	ink = mix(ink, sea * (0.8 + 0.4 * wash), smoothstep(0.3, 3.0, -height) * 0.35 + separation * 0.2);
+	// What lies below reads by its shape: the next slice's tops (6.5 m down) lighter than its open water (8.5 m), its
+	// sides lit along their slope.
+	float deep_band = smoothstep(4.5, 6.0, -height);
+	float below_top = smoothstep(-8.4, -6.6, height) * deep_band;
+	ink = mix(ink, mix(slate, verdigris, 0.5) * 1.2, 0.5 * below_top + 0.35 * deep_band * (1.0 - normal.y));
 	float cleft = max(hollow * separation, smoothstep(11.0, 26.0, -height) * (1.0 - smoothstep(0.21, 0.46, chalk)));
 	ink = mix(ink, shadow * 0.10, cleft * 0.95);
 

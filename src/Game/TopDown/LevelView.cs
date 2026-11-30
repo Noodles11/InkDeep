@@ -413,6 +413,24 @@ public partial class LevelView : Node3D
     Vector3 _seeThroughRay;
 
     /// <summary>
+    /// The dive's slide: all the reef cut flat at the cut's height, not only her side of it (no map of what may stand,
+    /// her line pushed far behind everything), so the cap's hatching lies on top of all of it as its shape slides into
+    /// the next slice's: the reef cut away layer by layer under the pattern.
+    /// </summary>
+    public void SeeAll(Vector3 her)
+    {
+        var v = new Vector4(her.X, her.Z, 1e4f, 1f);
+        _seeThrough = v;
+        SeeCutStale();
+        foreach (var m in _materials)
+        {
+            m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("see_through"), KeptWhole(m) ? v with { W = 0f } : v);
+            m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("see_through_y"), Position.Y + LevelMap.SwimBand);
+            m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("see_cut_box"), Vector4.Zero);
+        }
+    }
+
+    /// <summary>
     /// The rock the cutout takes (level_frame's see_cut, see_cut_box), a metre a texel round her. No wall is drawn but
     /// one that may be: all rock on the camera's side of her line is cut; behind it, the rock (a roof or a lid over the
     /// water counted as rock) is told apart into bodies, joined through rock behind her line only, and a body is drawn

@@ -14,6 +14,8 @@ public partial class TopDownMain
 {
     /// <summary>This dive is a slide; the level below being made for it.</summary>
     bool _sliding;
+    /// <summary>This slide's reef is cut whole (LevelView.SeeAll).</summary>
+    bool _slideCut;
     Task<LevelShape>? _slideShape;
 
     /// <summary>How long she gathers before the reef starts to slide, and how long it slides (s).</summary>
@@ -45,7 +47,13 @@ public partial class TopDownMain
         bool ready = _below is not null && _belowCorruption is null && _belowMap is { } made && OctoShoots.Game.Fx.SunMap.Ready(made);
         if (!ready && _diveTime > SlideHold) _diveTime = SlideHold;
         float t = Mathf.Clamp((_diveTime - SlideHold) / SlideSeconds, 0f, 1f), k = Ease(t);
-        if (ready) _level.SetSlide(k);
+        if (ready)
+        {
+            // (All its rock cut flat under the cap's hatching while it slides: the pattern stays on top.)
+            if (!_slideCut) _level.SeeAll(_bell.GlobalPosition);
+            _slideCut = true;
+            _level.SetSlide(k);
+        }
         if (ready && !_belowShaded && t > 0.5f) _belowShaded = OctoShoots.Game.Fx.SunMap.ShowAhead(_belowMap!, _belowOffset);
         // She dips and turns a little as the reef slides past her.
         float dip = Mathf.Sin(Mathf.Pi * t);

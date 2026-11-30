@@ -62,7 +62,7 @@ public static class InputSetup
 		new(AimRight, "Aim right", "key:Right", "axis:RightX:+"),
 		new(Fire, "Shoot bubbles (hold)", "mouse:Left", "axis:TriggerRight:+"),
 		// Her beam, on and off (it stays as it is left): her light to see by, apart from her shots.
-		new(Beam, OctoShoots.Game.Fx.VisualStudy.Active ? "Cycle light (glow / beam / lance)" : "Beam on / off", "key:Ctrl", "button:RightShoulder"),
+		new(Beam, OctoShoots.Game.Fx.VisualStudy.Active ? "Switch light (glow / beam)" : "Beam on / off", "key:Ctrl", "button:RightShoulder"),
 		new(Dash, "Dash", "key:Space", "axis:TriggerLeft:+"),
 		// (Her glow's toggle lost its buttons with her glow: the crossover has none, PlaneOptions.Glow. It may be bound by hand.)
 		new(Glow, "Glow on / off (dark, beam off: unseen)", "", ""),

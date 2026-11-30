@@ -1,4 +1,4 @@
-// Tilt-shift, very fine canvas grain, and optical falloff. HUD is composited later.
+// Tilt-shift and optical falloff (no grain: a pattern fixed to the screen hid the layers' parallax). HUD is composited later.
 shader_type canvas_item;
 
 uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap, repeat_disable;
@@ -36,11 +36,7 @@ void fragment() {
 	float luma = dot(color, vec3(0.26, 0.56, 0.18));
 	vec3 indigo = mix(vec3(0.86, 0.94, 1.12), vec3(0.98, 0.85, 1.14), threat);
 	color = mix(luma * indigo, color, 0.72 + 0.28 * smoothstep(0.07, 0.46, luma));
-	vec2 paper = FRAGCOORD.xy / scale;
-	float grain = grit_hash(floor(paper)) - 0.5;
-	float fibers = grit_hash(floor(paper * vec2(0.41, 1.0))) - 0.5;
 	float vignette = smoothstep(mix(0.46, 0.28, threat), 1.15, edge);
-	color *= (1.0 + (grain * 0.071 + fibers * 0.021) * (1.0 - 0.82 * smoothstep(0.08, 0.55, luma)));
 	color *= 1.0 - vignette * mix(0.46, 0.65, threat);
 	COLOR = vec4(color, 1.0);
 }
