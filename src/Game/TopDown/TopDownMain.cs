@@ -25,7 +25,7 @@ namespace OctoShoots.Game.TopDown;
 /// level, any pearls), F3 toggles the debug map, R regenerates from the seed field.
 /// Verification flags: --seed=, --cycle=, --depth=, --level=, --at=start|arch|arch-near|cave|exit|hole|kelp|shop|shop-out|cache|cache-near|secret|secret-in|clam|clam-pearl|mob|boss|spring|spring-in,
 /// --autopilot, --dive (dives whenever it can), --dbg-pad (on the controller from the start), --calm (no creatures), --fire, --pearls=, --hp=, --luck=, --boss-hp=, --paused, --map, --f3, --no-focus, --dbg-nofog (no floor fog),
-/// --at=optic (facing the first mirror plate or lightglass pane), --at=room (beside the first light room), --dbg-f1 (the F1 menu open), --dbg-light=r,g,b,power,coherence,width,pulse (her light set by hand), --capture=dir --frames=a,b, --dbg-say=text (a message banner, a second in), --dbg-loose=id (that pearl loose near her), --at=prism|trio|charge (in a prism stones' bed, a charge stones' trio's
+/// --at=optic (facing the first mirror plate or lightglass pane), --at=room (beside the first light room), --dbg-f1 (the F1 menu open), --dbg-light=r,g,b,power,coherence,width,pulse (her light set by hand), --capture=dir --frames=a,b, --dbg-say=text (a message banner, a second in), --dbg-loose=id (that pearl loose near her), --dbg-clam=id (a shut clam keeping that pearl 8 m off her), --at=prism|trio|charge (in a prism stones' bed, a charge stones' trio's
 /// nook, before a charge stone), --dbg-prism (a coloured seal's stones laid on her way to it; --fire aims at it), --dbg-shadow (her beam held
 /// along the most open way, two murklings held still in it), --dbg-sense (the same with her beam dark and the murklings
 /// held past her glow: unseen, sensed),
@@ -379,6 +379,8 @@ public partial class TopDownMain : Node3D
     bool _dbgVault, _dbgShineSpring, _dbgShineClam, _dbgShineSchool;
     /// <summary>Verification (--dbg-loose=id): that pearl lies loose on the reef a few metres from her at the start.</summary>
     string? _dbgLoose;
+    /// <summary>Verification (--dbg-clam=id): a shut clam keeping that pearl 8 m from her at the start (out of her glow).</summary>
+    string? _dbgClam;
     /// <summary>
     /// Verification (--dbg-prism; with --at=prism): the first coloured seal's stones of its colour laid on her way to its
     /// carving, and --fire aims at it.
@@ -687,6 +689,7 @@ public partial class TopDownMain : Node3D
             else if (arg == "--dbg-shine-school") _dbgShineSchool = true;
             else if (arg.StartsWith("--dbg-diveclock=") && float.TryParse(Value("--dbg-diveclock="), NumberStyles.Float, CultureInfo.InvariantCulture, out float dc)) _dbgDiveClock = dc;
             else if (arg.StartsWith("--dbg-loose=")) _dbgLoose = Value("--dbg-loose=");
+            else if (arg.StartsWith("--dbg-clam=")) _dbgClam = Value("--dbg-clam=");
             else if (arg == "--dbg-prism") _dbgPrism = true;
             else if (arg.StartsWith("--dbg-moment=")) _dbgMoment = float.Parse(Value("--dbg-moment="), CultureInfo.InvariantCulture);
             else if (arg.StartsWith("--boss=")) _dbgBoss = Value("--boss=");
@@ -1664,6 +1667,20 @@ public partial class TopDownMain : Node3D
             int n = 0;
             foreach (var stone in _world.PrismStones.Where(s => s.Seal == index))
                 stone.Position = (stone.Hue & tinted.Hue) != 0 ? her + way * (2f + 1.9f * n++) : her + way * 2f + new System.Numerics.Vector2(-way.Y, way.X) * 2.2f;
+        }
+        if (_dbgClam is { } kept)
+        {
+            _dbgClam = null;
+            for (int k = 0; k < 16; k++)
+            {
+                float a = -Mathf.Pi * 0.5f + Mathf.Tau * k / 16f;
+                var at = _world.Player.Position + new System.Numerics.Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 8f;
+                if (!_world.Clear(at, 3f)) continue;
+                var pearl = new PlanePearl { ItemId = kept, Position = at };
+                _world.Pearls.Add(pearl);
+                _world.Clams.Add(new PlaneClam { Position = at, Poi = -1, Pearl = pearl });
+                break;
+            }
         }
         if (_dbgLoose is { } loose)
         {

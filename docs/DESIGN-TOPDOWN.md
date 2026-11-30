@@ -1523,7 +1523,8 @@ at mist distance (inherited fade rule).
   otherwise it waits where it fell, a small red heart). The shop
   has three stand slots: a pearl she does not have on half the visits (100 shells), always her gonad emblem in gold (a health top-up:
   +25 HP, 15 shells, only when hurt), and a third slot kept empty for wares to come. The
-  goods float on their own (pearls as in a clam room, the top-up as a red heart), each with a small price tag on a
+  goods float on their own (pearls as in a clam room, the top-up as a red heart), each with a price tag (twice its first
+  size since 0.119.0, the price read at a glance) on a
   string (the price and a shell), shown only while she is inside the shop; she buys by touching one. **The shop's way
   in shows** (`LevelView.AddShopGates`): its roof runs on over its passage as solid rock (`LidSurface`, as a secret's
   does to its wall), level with the walls beside it and at least 1.2 m over the doorway, out to a face 1.8 m out from

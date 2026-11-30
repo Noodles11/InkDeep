@@ -125,7 +125,10 @@ the reef was never being called home. It was being kept.
   clam rooms were, but in the open water rather than a cave). Any light touching it opens it, once and for good: its
   upper valve swings back with an overshoot and shows what it kept, a pearl (90%) with its light pouring out of the
   clam's mouth, or a murkling (10%) that comes out at her. Every pearl lying loose anywhere glows the same way: its
-  light in its colours and pattern on the floor all round it, and magic particles rising.
+  light in its colours and pattern on the floor all round it, and magic particles rising. Since 0.119.0 a clam is
+  twice its old size (5 m across) and one keeping a pearl lies a little ajar (10°): a sliver of the pearl's light shows
+  at its mouth and a fifth of its light spills over the floor before it opens (a murkling's clam lies shut). Pearls
+  are drawn half again as big (0.63 m: `CombatView.PearlRadius`), and a shop's price tags twice as big.
 - **Open levels** (0.96.0, phase 1; `OpenSea`, `TopDownMain.Sea.cs`): in the crossover every level but a boss's is an
   endless sea, made only as she swims, new every run. It is laid in 2 × 1 chunks in a herringbone (lying and standing
   chunks of two 18 m cells), the streaming unit. Every chunk is joined to a neighbour nearer the sea's first cell (so

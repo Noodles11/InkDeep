@@ -222,9 +222,14 @@ public partial class CombatView : Node3D
     /// <summary>Each shrine stone's stand (it keeps its place under its pearl as an open level's window moves on).</summary>
     readonly Dictionary<Node3D, ShopStand> _stoneOf = new();
 
+    /// <summary>A pearl as drawn, on a stand or lying in the world (half again the old 0.42 m since 0.119.0).</summary>
+    public const float PearlRadius = 0.63f;
+    /// <summary>A price tag's size against its first (twice since 0.119.0, its price read at a glance).</summary>
+    const float TagScale = 2f;
+
     static Node3D PriceTag(string price)
     {
-        var tag = new Node3D { Visible = false };
+        var tag = new Node3D { Visible = false, Scale = Vector3.One * TagScale };
         var at = new Vector3(0.95f, -0.55f, 0.65f);
         // The string: from just under the item to the tag's hole.
         var hole = at + new Vector3(-0.42f, 0.03f, 0f);
@@ -317,7 +322,7 @@ public partial class CombatView : Node3D
             }
             node.AddChild(new MeshInstance3D
             {
-                Mesh = new SphereMesh { Radius = 0.42f, Height = 0.84f, RadialSegments = 24, Rings = 12 },
+                Mesh = new SphereMesh { Radius = PearlRadius, Height = 2f * PearlRadius, RadialSegments = 24, Rings = 12 },
                 MaterialOverride = new StandardMaterial3D { AlbedoColor = a, EmissionEnabled = true, Emission = b, EmissionEnergyMultiplier = 1.4f, Roughness = 0.15f, Metallic = 0.3f, RimEnabled = true, Rim = 1f },
             });
             node.AddChild(new OmniLight3D { LightColor = b.Lerp(Colors.White, 0.3f), LightEnergy = WorldPearlLight, OmniRange = WorldPearlReach, ShadowEnabled = false });
@@ -507,7 +512,7 @@ public partial class CombatView : Node3D
             look_?.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("glow"), WorldPearlGlow);
             node.AddChild(new MeshInstance3D
             {
-                Mesh = new SphereMesh { Radius = 0.42f, Height = 0.84f, RadialSegments = 24, Rings = 12 },
+                Mesh = new SphereMesh { Radius = PearlRadius, Height = 2f * PearlRadius, RadialSegments = 24, Rings = 12 },
                 MaterialOverride = look_ is not null ? look_ : new StandardMaterial3D { AlbedoColor = a, EmissionEnabled = true, Emission = b, EmissionEnergyMultiplier = 1.4f, Roughness = 0.15f, Metallic = 0.3f, RimEnabled = true, Rim = 1f },
             });
             var light = new OmniLight3D { LightColor = b.Lerp(Colors.White, 0.3f), LightEnergy = WorldPearlLight, OmniRange = WorldPearlReach, ShadowEnabled = false };

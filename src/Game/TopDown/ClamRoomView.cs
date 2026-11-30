@@ -25,6 +25,8 @@ public partial class ClamRoomView : Node3D
         public System.Numerics.Vector2 BuiltAt;
         public ShaderMaterial? Floor;
         public SpotLight3D? Inner;
+        /// <summary>The pearl's light inside it, between its valves (drawn after the post pass, so it shows through the gap).</summary>
+        public StandardMaterial3D? Glow;
         public float Light, Magic;
         public Color Tint = Gold;
     }
@@ -50,12 +52,16 @@ public partial class ClamRoomView : Node3D
     const float InnerEnergy = 1.2f;
     /// <summary>Where a clam's pearl lies: at the swim level, on its lower valve.</summary>
     public const float RestHeight = LevelMap.SwimBand + 0.02f;
-    /// <summary>The clam: half its width (three times the pearl's), how far its upper valve stands open (degrees), how long it takes to open (s).</summary>
-    const float ClamHalf = 1.26f, OpenDeg = 62f, OpenSeconds = 0.9f;
+    /// <summary>
+    /// The clam: half its width (twice the old 1.26 m since 0.119.0), how far its upper valve stands open (degrees), how
+    /// long it takes to open (s); a clam keeping a pearl lies a little ajar (AjarDeg), a sliver of the pearl's light
+    /// (AjarLight of it) showing from its mouth before it opens.
+    /// </summary>
+    const float ClamHalf = 2.52f, OpenDeg = 62f, OpenSeconds = 0.9f, AjarDeg = 10f, AjarLight = 0.2f;
     /// <summary>Over the pearl, where its hint floats (metres).</summary>
-    const float HintOver = 1.5f;
+    const float HintOver = 2f;
     /// <summary>The pearl's radius as drawn (CombatView), for where the lower valve's lip lies under it.</summary>
-    const float PearlRadius = 0.42f;
+    const float PearlRadius = CombatView.PearlRadius;
     /// <summary>A pearl's light on the floor: how far it reaches out of a clam, and round a loose pearl (m).</summary>
     const float ClamReach = 12f, LooseReach = 6f;
 
@@ -129,7 +135,7 @@ public partial class ClamRoomView : Node3D
         shell.SetShaderParameter(SN.Of("color_a"), new Color(0.9f, 0.86f, 0.78f));
         shell.SetShaderParameter(SN.Of("color_b"), new Color(0.7f, 0.63f, 0.56f));
         float lip = RestHeight - PearlRadius * 0.9f;
-        float depth = Mathf.Clamp(lip - floor, 0.18f, 1.2f);
+        float depth = Mathf.Clamp(lip - floor, 0.36f, 2.4f);
         float rz = ClamHalf * 0.88f;
         var dome = new SphereMesh { Radius = 1f, Height = 1f, IsHemisphere = true, RadialSegments = 40, Rings = 12 };
         var lower = new MeshInstance3D { Mesh = dome, MaterialOverride = shell, Scale = new Vector3(ClamHalf, depth, rz), Position = new Vector3(0f, lip, 0f), RotationDegrees = new Vector3(180f, 0f, 0f) };
@@ -145,7 +151,7 @@ public partial class ClamRoomView : Node3D
         });
         var hinge = new Node3D { Position = new Vector3(-ClamHalf, lip, 0f) };
         clam.AddChild(hinge);
-        var upper = new MeshInstance3D { Mesh = dome, MaterialOverride = shell, Scale = new Vector3(ClamHalf, 0.55f, rz), Position = new Vector3(ClamHalf, 0f, 0f) };
+        var upper = new MeshInstance3D { Mesh = dome, MaterialOverride = shell, Scale = new Vector3(ClamHalf, 1.1f, rz), Position = new Vector3(ClamHalf, 0f, 0f) };
         upper.SetInstanceShaderParameter(SN.Of("drained"), 0f);
         hinge.AddChild(upper);
 
@@ -163,6 +169,17 @@ public partial class ClamRoomView : Node3D
             };
             root.AddChild(c.Inner);
             c.Inner.LookAt(c.Inner.Position + facing + Vector3.Down * 0.35f, Vector3.Up);
+            c.Glow = new StandardMaterial3D
+            {
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                BlendMode = BaseMaterial3D.BlendModeEnum.Add, AlbedoColor = c.Tint with { A = 0f }, RenderPriority = 3,
+            };
+            clam.AddChild(new MeshInstance3D
+            {
+                Mesh = new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 32, Rings = 8 }, MaterialOverride = c.Glow,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Scale = new Vector3(ClamHalf * 0.98f, 0.3f, rz * 0.98f), Position = new Vector3(0f, lip + 0.12f, 0f),
+            });
         }
         return c;
     }
@@ -237,13 +254,16 @@ public partial class ClamRoomView : Node3D
         {
             Follow(c.Root, c.Floor, c.BuiltAt, c.Sim.Position);
             float t = c.Sim.Open ? Mathf.Clamp(c.Sim.Opened / OpenSeconds, 0f, 1f) : 0f;
-            c.Hinge.Rotation = new Vector3(0f, 0f, Mathf.DegToRad(OpenDeg) * EaseOutBack(t));
+            float ajar = c.Sim.Pearl is { } kept && Waiting(kept) ? AjarDeg : 0f;
+            c.Hinge.Rotation = new Vector3(0f, 0f, Mathf.DegToRad(Mathf.Lerp(ajar, OpenDeg, EaseOutBack(t))));
             if (c.Floor is null || c.Inner is null || c.Sim.Pearl is not { } pearl) continue;
-            // Its light comes out with the opening lid, and fades once the pearl is taken.
+            // Its light comes out with the opening lid (a sliver of it while it lies ajar), and fades once the pearl is taken.
             bool waiting = c.Sim.Open && Waiting(pearl);
-            c.Light = Mathf.MoveToward(c.Light, waiting ? t : 0f, dt / (waiting ? 0.3f : 1.2f));
+            float want = waiting ? Mathf.Max(t, AjarLight) : !c.Sim.Open && Waiting(pearl) ? AjarLight : 0f;
+            c.Light = Mathf.MoveToward(c.Light, want, dt / (want > 0f ? 0.3f : 1.2f));
             c.Inner.LightEnergy = InnerEnergy * bright * c.Light;
             c.Inner.Visible = c.Light > 0.001f;
+            if (c.Glow is { } glow) glow.AlbedoColor = c.Tint with { A = Mathf.Clamp(c.Light * 3f, 0f, 0.9f) };
             c.Floor.SetShaderParameter(SN.Of("glow_strength"), 1.3f * Mathf.Min(bright, 1.2f) * c.Light);
             if (waiting) Sparkle(ref c.Magic, c.Sim.Position, 7f * t, dt);
             if (c.Light <= 0.001f) continue;
