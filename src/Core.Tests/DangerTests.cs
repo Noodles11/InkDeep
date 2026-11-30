@@ -47,7 +47,9 @@ public class DangerTests
         int before = w.Murklings.Count;
         Assert.Equal(0, w.Danger);
         var at = w.Map.Start.Position;
-        int steps = (int)(DangerTuning.Seconds * 0.8f / PlaneWorld.Dt);
+        // (The run's clock: most of it gone before this level, the last minute of it here.)
+        w.RunBefore = DangerTuning.Seconds * 0.8f - 60f;
+        int steps = (int)(60f / PlaneWorld.Dt);
         for (int i = 0; i < steps; i++)
         {
             w.Player.Position = w.Player.PrevPosition = at;

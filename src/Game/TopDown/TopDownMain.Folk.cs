@@ -49,7 +49,7 @@ public partial class TopDownMain
     void StepFolk(float dt)
     {
         _folkView.Sync(_world, dt);
-        bool drawer = _pause.IsOpen || _mirror.IsOpen || _fanMenu.IsOpen || _folkMenu.IsOpen;
+        bool drawer = _pause.IsOpen || _fanMenu.IsOpen || _folkMenu.IsOpen;
         _folkTalk.Sync(drawer ? null : _folkView.Near, _jelly is { } jelly && Folk.Late(jelly), dt);
         var home = _folkView.AtHome(_world.Player.Position, ServeReach);
         if (home is null) _serveArmed = true;
@@ -59,7 +59,7 @@ public partial class TopDownMain
     /// <summary>A bay service is open: its neighbour is home (or not yet in the game).</summary>
     bool BayOpen(BayService service) => (_jelly is not { } jelly || Folk.Opens(jelly, service)) && (_havenOffers is not { } offers || offers.Contains(service));
 
-    /// <summary>The services that are a drawer at their neighbour's home (the fan and the mirror are places of their own).</summary>
+    /// <summary>The services that are a drawer at their neighbour's home (the fan is a place of its own).</summary>
     static bool HasDrawer(Neighbour n) => n.Opens is BayService.BroodBed or BayService.DuskDance;
 
     void OpenFolkMenu(Neighbour n)

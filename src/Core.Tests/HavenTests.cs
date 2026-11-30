@@ -31,8 +31,7 @@ public class HavenTests
             Assert.NotNull(map.Way);
             Assert.Single(map.Pois, p => p.Kind == PoiKind.Shop);
             Assert.NotNull(map.Fan);
-            Assert.NotNull(map.Mirror);
-            Assert.True(map.IsOpen(map.Fan!.Value) && map.IsOpen(map.Mirror!.Value));
+            Assert.True(map.IsOpen(map.Fan!.Value));
             var reach = LevelValidator.Distances(map, map.Way!.Value.Inside);
             Assert.False(float.IsPositiveInfinity(LevelValidator.DistanceAt(reach, map.Pois.Single(p => p.Kind == PoiKind.Shop).Position)));
             Assert.False(float.IsPositiveInfinity(LevelValidator.DistanceAt(reach, map.Fan.Value)));

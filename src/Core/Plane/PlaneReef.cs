@@ -12,8 +12,6 @@ public static class ReefTuning
 {
     /// <summary>How far into a cave's opening (past its threshold, Doorway) she must swim to be taken through it.</summary>
     public const float MouthIn = 1.4f;
-    /// <summary>How near the bay mirror's middle she must swim for it to show her (metres: well inside its pool).</summary>
-    public const float MirrorReach = 1.3f;
     /// <summary>A leak cave is the Leak's own: at least this share of its water starts inked.</summary>
     public const float CaveInk = 0.9f;
     /// <summary>
@@ -70,9 +68,6 @@ public sealed partial class PlaneWorld
         }
         else Events.Add(new PlaneEvent(PlaneEventType.HavenLeft, Player.Position, Vector2.Zero));
     }
-
-    /// <summary>She is over the bay's mirror, where she changes her look (docs/GAME.md §9).</summary>
-    public bool AtMirror => Map.Mirror is { } mirror && !Defeated && Vector2.Distance(Player.Position, mirror) < ReefTuning.MirrorReach;
 
     /// <summary>
     /// The region's mouths shut now (their caves sealed, not yet corrupted again): each opening stands closed with rock

@@ -41,7 +41,6 @@ public partial class JellyCard : Control
     Button _back = null!;
     VBoxContainer _form = null!;
     Button _makeDive = null!;
-    LookForm _look = null!;
     Label _problem = null!;
     /// <summary>The slot whose Delete was pressed once (−1: none): pressed again, she is gone.</summary>
     int _deleting = -1;
@@ -51,7 +50,7 @@ public partial class JellyCard : Control
     public int Making { get; private set; } = -1;
 
     /// <summary>The look of the jelly being made, as the form has it.</summary>
-    public JellyLook MakingLook => _look.Look;
+    public JellyLook MakingLook => new();
 
     public JellyCard(Action<int> play, Action close)
     {
@@ -91,13 +90,7 @@ public partial class JellyCard : Control
         // The form a new jelly is made with: under her, in her slot's card.
         _form = new VBoxContainer();
         _form.AddThemeConstantOverride("separation", 8);
-        var grid = new GridContainer { Columns = 2 };
-        grid.AddThemeConstantOverride("h_separation", 12);
-        grid.AddThemeConstantOverride("v_separation", 8);
-        _form.AddChild(grid);
-        _look = new LookForm(grid, RowLabel, new JellyLook());
-        // (The gonads' shape is not chosen here: a new jelly wears the default; the bay's mirror still changes it.)
-        grid.Visible = false;
+        // (No look to choose: a new jelly wears the default; her colours follow her light.)
         _problem = DrawerStyle.Line("", DrawerStyle.Gold, 14);
         _form.AddChild(_problem);
         var go = new HBoxContainer();
@@ -284,7 +277,6 @@ public partial class JellyCard : Control
         Making = Math.Min(slot, GameSave.Current.Jellies.Count);
         Selected = Making;
         _problem.Text = "";
-        _look.Set(new JellyLook(), quiet: true);
         Rebuild();
         Callable.From(() => _makeDive.GrabFocus()).CallDeferred();
     }
@@ -292,20 +284,12 @@ public partial class JellyCard : Control
     /// <summary>Esc, B or Back: out of the form back to the slots (true), or nothing to do here (false: it closes).</summary>
     public bool Back()
     {
-        if (_look.Picking) return true;
         if (Making < 0) return false;
         int was = Making;
         Making = -1;
         Rebuild();
         Callable.From(() => _columns[was].Hit.GrabFocus()).CallDeferred();
         return true;
-    }
-
-    /// <summary>Review: a new jelly being made in the first empty slot, the form set to a look.</summary>
-    public void SetForm(JellyLook look)
-    {
-        if (Making < 0 && GameSave.Current.Jellies.Count < JellyNames.MaxJellies) StartMaking(GameSave.Current.Jellies.Count);
-        _look.Set(look);
     }
 
     /// <summary>Pressed once, Delete asks; pressed again, the jelly and all she kept are gone from this machine.</summary>
@@ -344,7 +328,7 @@ public partial class JellyCard : Control
         {
             // (No name to give: every save is Clementine's.)
             Name = "Clementine",
-            Look = _look.Look,
+            Look = new JellyLook(),
             Seed = SeedCode.NewRandom().ToString(),
             Made = DateTime.Now.ToString("s", CultureInfo.InvariantCulture),
         };
@@ -388,5 +372,4 @@ public partial class JellyCard : Control
         return l;
     }
 
-    static Control RowLabel(string text) => DrawerStyle.Line(text, DrawerStyle.Text, 15);
 }

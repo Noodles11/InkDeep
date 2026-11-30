@@ -44,7 +44,6 @@ public static class HavenLayout
             },
             // The shop's cave off the lagoon's far side.
             Rooms = { new HandRoom { Kind = PoiKind.Shop, From = "lagoon", Angle = 270f + J(15f), Distance = 8f, Width = 6f } },
-            Mirror = new HandPoint { X = lagoon.X + (flip ? 5f : -5f), Y = lagoon.Y + 4f },
             Fan = new HandPoint { X = nook.X, Y = nook.Y },
         };
         // A home for each neighbour, round the water: two in the lagoon, the rest by the market and the post.

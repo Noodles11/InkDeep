@@ -14,8 +14,8 @@ namespace OctoShoots.Core.Plane;
 /// </summary>
 public static class DangerTuning
 {
-    /// <summary>How long a level's clock runs to the most danger (seconds), and the equal shares it is cut into.</summary>
-    public const float Seconds = 150f;
+    /// <summary>How long the run's clock runs to the most danger (seconds: 30 minutes of play), and the equal shares it is cut into.</summary>
+    public const float Seconds = 1800f;
     public const int Steps = 5;
     /// <summary>Each step past the first: murklings come this much more often, and this many more may stay round her (shares of the Menace's own).</summary>
     public const float RateStep = 0.35f, CapStep = 0.3f;
@@ -31,8 +31,11 @@ public sealed partial class PlaneWorld
     /// <summary>Whether this level's murklings come out of the dark (a crossover level: no leaks, no ink to bud from).</summary>
     bool DarkMurklings => Options.Adventure && Options.InkMurklings && Map.Templated && !Map.Rift && Map.Haven is null;
 
-    /// <summary>The level's danger step (DangerTuning): 0 calm, Steps − 1 the most; 0 again once a boss level's boss is freed.</summary>
-    public int Danger => !DarkMurklings || Boss is { Freed: true } ? 0 : DangerTuning.StepAt(Time);
+    /// <summary>The run's play time before this level (seconds): the danger's clock runs on from it, not from naught each level.</summary>
+    public float RunBefore;
+
+    /// <summary>The danger step (DangerTuning, on the run's clock): 0 calm, Steps − 1 the most; 0 again once a boss level's boss is freed.</summary>
+    public int Danger => !DarkMurklings || Boss is { Freed: true } ? 0 : DangerTuning.StepAt(RunBefore + Time);
 
     float _darkBud = MurkRosterTuning.BudEvery * 0.5f;
 

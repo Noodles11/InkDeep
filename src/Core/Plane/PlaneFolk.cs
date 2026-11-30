@@ -6,7 +6,7 @@ using OctoShoots.Core.Saves;
 namespace OctoShoots.Core.Plane;
 
 /// <summary>What a neighbour brings back to life in Lantern Bay once she is home (docs/FOLK.md §3).</summary>
-public enum BayService { TideFan, Mirror, BroodBed, PearlCollector, DuskDance }
+public enum BayService { TideFan, BroodBed, PearlCollector, DuskDance }
 
 /// <summary>
 /// One of the bay's folk (docs/FOLK.md): who she is, the boss the Leak made of her and the great cave she
@@ -17,7 +17,7 @@ public enum BayService { TideFan, Mirror, BroodBed, PearlCollector, DuskDance }
 /// only once the Coral Carnival's neighbour is home too (the foreshadowing the Bible allows from Depth 4, §4.4).
 /// </remarks>
 public sealed record Neighbour(
-    string Id, string Name, string Species, string Boss, string Cave, int Level, int Floors, BayService Opens, string[] Lines, string? Called = null, string? Late = null);
+    string Id, string Name, string Species, string Boss, string Cave, int Level, int Floors, BayService? Opens, string[] Lines, string? Called = null, string? Late = null);
 
 /// <summary>
 /// The bay's folk (docs/FOLK.md): every NPC is a boss first. Each waits, corrupted, at the bottom of a great
@@ -34,11 +34,11 @@ public static class Folk
             "You found me asleep under all that. Don't tell the others how long it took.",
             "The bay ties its troubles to the fan. I tie the knots. Take what you can carry.",
         }, Late: "At night the shore has lights that don't move like stars. I never liked them."),
-        new("kip", "Kip", "cleaner wrasse", "Nine-Fin Kip", "The Cleaning Station", 3, 3, BayService.Mirror, new[]
+        new("kip", "Kip", "cleaner wrasse", "Nine-Fin Kip", "The Cleaning Station", 3, 3, null, new[]
         {
             "Hold still. You've got Leak in your frills. …There. Family colour, all the way through.",
             "Your sister glowed just like that. I did her rim twice, she was so proud of it.",
-            "The mirror's clean. Mostly. Don't look at the corners, I'm getting to them.",
+            "The station's clean. Mostly. Don't look at the corners, I'm getting to them.",
         }),
         new("fennel", "Fennel", "leafy seadragon", "Papa Fennel", "The Still Bed", 6, 3, BayService.BroodBed, new[]
         {

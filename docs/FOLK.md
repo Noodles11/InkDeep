@@ -20,7 +20,7 @@ keep the boss rules of docs/BOSS-GENERATOR.md §0 and the Theme Bible's tests (�
 - **In the haven.** Each has a home there and is always in it. She swims close to talk: a speech bubble with a
   portrait. Clementine never speaks; she bobs for yes and turns away for no (Bible §5.3).
 - **Each one opens something.** Lantern Bay starts empty: the last clean water, with nobody left in it. The Tide Fan
-  hangs bare, the mirror is clouded with silt, the shell shop's cave is dark. Each freed neighbour brings one of them
+  hangs bare, the shell shop's cave is dark. Each freed neighbour brings one of them
   back to life (§3). What a haven always has: healing her whole and banking what she carries (docs/DIVE.md §4).
 - **Each gives a key quest chain**, a few small steps naming depths (dive to a depth, free primes or seal leaks in it,
   untie a request, find something in a leak cave, bring it home), its last step paying an active pearl
@@ -48,7 +48,7 @@ names and looks below are their design; as built, each fight is in her depth's b
 | Neighbour | Opens | What it does |
 |---|---|---|
 | Grandmother Tull | **The Tide Fan** | Requests (docs/DIVE.md §7): she ties the reef's troubles to it. Before her the fan hangs bare. |
-| Kip | **The mirror** | Changing her look (docs/GAME.md §9). Kip cleans the silt off it and tends it. |
+| Kip | *(none since 0.123.0: the mirror is gone)* | Kip comes home to the lagoon and opens nothing. |
 | Fennel | **The Brood Bed** | A shell keeper: shells left with him are never lost when she dims. New. |
 | Ottilie | **The pearl collector** | The shell shop: buying pearls. Her den is the market's cave. |
 | Bubbles | **The Dusk Dance** | Re-laying her skill points: Bubbles teaches her to move anew. New. |
@@ -144,7 +144,7 @@ names and looks below are their design; as built, each fight is in her depth's b
 
 ### 5.3 In the bay
 
-- **Home:** the lagoon, beside the mirror.
+- **Home:** the lagoon.
 - **Opens:** the mirror. She cleans the silt off it, and she is there each time Clementine uses it.
 - **Her chain, "My kelp clients stopped coming":** untie a request at the Tide Fan; dive down to Depth 3; free a
   murkling prime there. Pays **Whale Song**: *"Hold still. This is the good part."*

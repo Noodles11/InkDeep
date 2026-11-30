@@ -34,7 +34,6 @@ namespace OctoShoots.Game.Title;
 /// while the first level is shaped. Run with game flags (--seed=, --at=, …) it skips straight to a run.
 /// Review flags: --title-sample (an example profile, never saved), --title-card=stats|pedia|creatures|save|settings|seed,
 /// --title-pick=id (that item focused, then chosen: her shot at it), --dbg-stick=x,y (the left stick held that way),
-/// --title-look=glow,arms,tips,gonads (the jelly card's form, e.g. #7FE7FF,#B44FD0,#FF4FA3,star),
 /// --title-launch=new|continue (starts that run after a moment; the game then takes --capture), --title-launch=jelly (with
 /// --title-sample: a sample jelly dives), --capture=dir --frames=a,b.
 /// </summary>
@@ -159,8 +158,6 @@ public partial class TitleMain : Node3D
     Vector2? _dbgStick;
     /// <summary>Review: --title-pick=id focuses that item and chooses it a moment in (her shot at it).</summary>
     string? _autoPick;
-    /// <summary>Review: --title-look=glow,arms,tips,gonads sets the jelly card's form (with --title-card=jellies).</summary>
-    JellyLook? _reviewLook;
 
     static readonly string[] TitleOnlyFlags = { "--capture=", "--frames=", "--title", "--no-focus", "--dbg-", VisualStudy.LaunchFlag };
 
@@ -197,8 +194,6 @@ public partial class TitleMain : Node3D
             else if (arg.StartsWith("--title-card=")) _openCard = Value("--title-card=");
             else if (arg.StartsWith("--title-launch=")) _autoLaunch = Value("--title-launch=");
             else if (arg.StartsWith("--title-pick=")) _autoPick = Value("--title-pick=");
-            else if (arg.StartsWith("--title-look=") && Value("--title-look=").Split(',') is { Length: 4 } look)
-                _reviewLook = new JellyLook { Glow = look[0], Arms = look[1], Tips = look[2], Gonads = look[3] };
             else if (arg.StartsWith("--dbg-stick=") && Value("--dbg-stick=").Split(',') is { Length: 2 } st
                 && float.TryParse(st[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float sx) && float.TryParse(st[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float sy))
                 _dbgStick = new Vector2(sx, sy);
@@ -554,7 +549,6 @@ public partial class TitleMain : Node3D
         if (_openCard is { } open)
         {
             OpenCard(open);
-            if (_reviewLook is { } look && _card is JellyCard jellies) Callable.From(() => jellies.SetForm(look)).CallDeferred();
         }
     }
 

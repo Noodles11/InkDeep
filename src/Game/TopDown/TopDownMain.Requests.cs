@@ -197,7 +197,7 @@ public partial class TopDownMain
         if (jelly is not null && _map.Fan is not null)
         {
             if (!_world.AtFan) _fanArmed = true;
-            else if (_fanArmed && !_pause.IsOpen && !_mirror.IsOpen && !_debug.Visible && BayOpen(BayService.TideFan)) OpenFan();
+            else if (_fanArmed && !_pause.IsOpen && !_debug.Visible && BayOpen(BayService.TideFan)) OpenFan();
         }
         if (jelly is not null && InDiveCave && _world.AshWashed > _ashSeen)
         {

@@ -33,8 +33,6 @@ public sealed class HandLayout
     public List<HandRoom> Rooms { get; set; } = new();
     /// <summary>Open places: clearings in the water.</summary>
     public List<HandPlace> Places { get; set; } = new();
-    /// <summary>The bay's mirror (docs/GAME.md §9): a still pool of nacre where she changes her look.</summary>
-    public HandPoint? Mirror { get; set; }
     /// <summary>The bay's Tide Fan (docs/archive/QUESTS-PROPOSAL.md §2): the great sea fan where the bay ties its requests.</summary>
     public HandPoint? Fan { get; set; }
     /// <summary>The bay's folk at home (docs/FOLK.md): where each lives once she is freed (Folk names her).</summary>

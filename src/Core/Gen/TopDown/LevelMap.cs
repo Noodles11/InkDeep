@@ -428,10 +428,6 @@ public sealed class LevelMap
     public bool Labyrinth;
     /// <summary>A leak cave's way out, the opening she came in by (in its start chamber's wall); null elsewhere.</summary>
     public Doorway? Way;
-    /// <summary>The bay's mirror (HandLayout.Mirror): swimming onto it, she changes her look. Null elsewhere.</summary>
-    public Vector2? Mirror;
-    /// <summary>The mirror's pool (metres across its middle to its rim).</summary>
-    public const float MirrorRadius = 1.7f;
     /// <summary>The bay's Tide Fan (HandLayout.Fan): where it stands, at the foot of its rock. Null elsewhere.</summary>
     public Vector2? Fan;
     /// <summary>The floor kept bare round the fan's rock (metres).</summary>

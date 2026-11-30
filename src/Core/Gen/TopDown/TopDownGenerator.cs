@@ -401,12 +401,7 @@ public static partial class TopDownGenerator
                     bed.Lengths.RemoveAt(k);
                 }
         map.Kelp.RemoveAll(bed => bed.Roots.Count < KelpLeast);
-        // The mirror's pool and the Tide Fan's rock stand on bare floor: nothing grows or stands over them.
-        if (hand.Mirror is { } mirror)
-        {
-            map.Mirror = new Vector2(mirror.X, mirror.Y);
-            ClearAround(map, map.Mirror.Value, LevelMap.MirrorRadius + 1.2f);
-        }
+        // The Tide Fan's rock stands on bare floor: nothing grows or stands over it.
         if (hand.Fan is { } fan)
         {
             map.Fan = new Vector2(fan.X, fan.Y);

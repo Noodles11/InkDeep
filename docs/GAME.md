@@ -392,7 +392,7 @@ emptied, it is freed, leaving a core of light.
   tenth), freeing fish, freeing bosses. Each level is a **skill point**, laid on one of her modifiers in the pause menu.
 - **Her look**: a new save is made on the title's jelly card (`LookForm`): no name to give (since 0.111.0 every save is
   Clementine's, its card named by its place, "Save 1" to "Save 3", and showing where her dive stands: its depth and
-  its time so far, or the depth the next begins at), and since 0.121.0 nothing to choose: she wears the default gonads (`JellyLook`); their shape can be changed at the haven's mirror, once Kip is home. **Her colours are not picked
+  its time so far, or the depth the next begins at), and since 0.121.0 nothing to choose: she wears the default gonads (`JellyLook`); nothing changes them (the haven's mirror is gone since 0.123.0). **Her colours are not picked
   (0.76.0):** every jelly's colours follow her light, as her beam and her shots do (`HerColor.FollowLight`, each frame
   from `PlaneWorld.HerSpectrum`: her colour words, or her light set by hand in the F1 menu). Her light is the
   spectrum's colour; her bell and arms a deeper, richer shade of its hue; her tentacle tips a paler one; her glow and
@@ -401,7 +401,7 @@ emptied, it is freed, leaving a core of light.
 
 ## 10. The folk, the requests, the chains
 
-- **The folk** (FOLK.md): Grandmother Tull opens the Tide Fan, Kip the mirror, Fennel the Brood Bed (shells left with him
+- **The folk** (FOLK.md): Grandmother Tull opens the Tide Fan, Kip nothing since the mirror went (0.123.0), Fennel the Brood Bed (shells left with him
   are never lost), Ottilie the shell shop, Bubbles the Dusk Dance (skill points laid anew). Freed folk never fight for
   her. Each speaks a line or two from her home; Clementine never speaks.
 - **Requests** (DIVE §7): the Tide Fan ties asks for the depth she is diving (seal leaks, free a prime, seal a
@@ -482,7 +482,7 @@ the tests of the dive still test the dive.
 - **Step 1 (0.49.0), shelving:** the game's camera is straight down and orthographic (`CameraRig.Flat`), framing
   the same ground the tilted one did at her (`--dbg-tilted` brings the tilted view back for comparison); the title's
   sea keeps the tilted view. Its levels have no havens and no leak caves or curse dens (and so no Tide Fan,
-  requests, mirror or folk homes to reach). Skill points are shelved: no level-up message, no pulse on her bell or the
+  requests or folk homes to reach). Skill points are shelved: no level-up message, no pulse on her bell or the
   HUD, and the pause menu has no Level up, Requests or Chart tab. Still to shelve: experience itself, and the hole
   rims that name a curse den's reef (the dive graph goes in step 2).
 - **Step 2 (0.50.0), template caves and the dive clock:** every level but the tutorial's and a boss's is built from
@@ -741,9 +741,10 @@ the tests of the dive still test the dive.
   a crossover level has no leaks for the corruption to bud from, so its **murklings come out of the dark** instead.
   A level starts with as many as an inked reef would (4 + 8 × Menace, in its dark, at least 18 m from where she comes
   in); more come out of any dark spot 9–20 m from her, one every 9 s ÷ (1 + Menace), while fewer than 4 + 5 × Menace
-  are within 26 m of her: **more the deeper**. Each level's **danger clock** climbs in five steps over 2.5 minutes
+  are within 26 m of her: **more the deeper**. The **danger clock** climbs in five steps over 30 minutes of the run's
+  play (0.123.0: the run's clock, `PlaneWorld.RunBefore` + the level's time, no longer each level's own 2.5 minutes)
   (`DangerTuning`): each step after the first, they come 35% more often and 30% more may stay round her: **more the
-  longer she stays**. None come during a boss's fight or in its arena, and a boss level's clock stops once its boss is
+  longer the run goes**. None come during a boss's fight or in its arena, and a boss level's clock stops once its boss is
   freed. The HUD shows the step as trembling red exclamation marks beside her bell (none at first, four at the most).
   (0.67.1) **They hunt by light alone** where she has no glow: every murkling (seekers, throwers, primes, shoals) goes
   for the brightest light it sees, her beam (then her) or a shot's light (then that bubble); with her beam off and no

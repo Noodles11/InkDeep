@@ -157,8 +157,6 @@ public partial class TopDownMain : Node3D
     (System.Numerics.Vector2 At, System.Numerics.Vector2 Swim)? _dbgBurnHold;
     /// <summary>Verification (--dbg-requests): the jelly takes two ribbons off the Tide Fan at the start, the first done.</summary>
     bool _dbgRequests;
-    /// <summary>Verification (--dbg-look=gonads,glow,arms,tips): the mirror's form, once open, is set to this look.</summary>
-    JellyLook? _dbgLook;
     /// <summary>Verification (--pause-tab=n): the pause menu opens on that tab.</summary>
     int _pauseTab = -1;
     bool _autoFire, _autoActive, _dbgPop, _startPaused, _dbgBossLevel, _dbgGeyser, _dbgShells, _dbgMurkFish, _dbgThrow;
@@ -226,7 +224,7 @@ public partial class TopDownMain : Node3D
     /// <summary>The run's play time so far (sim time: still while paused or diving), for the HUD clock.</summary>
     float _elapsed;
     bool _fireBlocked;
-    bool Paused => _pause.Visible || _mirror.Visible || _fanMenu.Visible || _folkMenu.Visible || _growth.Visible || _debug.Visible || _menuBlend > 0f;
+    bool Paused => _pause.Visible || _fanMenu.Visible || _folkMenu.Visible || _growth.Visible || _debug.Visible || _menuBlend > 0f;
     /// <summary>F1: the debug menu (level jump, pearls). Once used, the run is neither saved nor recorded.</summary>
     DebugMenu _debug = null!;
     bool _f1Latched, _debugRun;
@@ -414,12 +412,6 @@ public partial class TopDownMain : Node3D
     bool _jellySaved;
     PortalView _portals = null!;
     Blackout _blackout = null!;
-    // The bay's mirror (docs/GAME.md §9): its pool, its drawer, the look she came to it with, and whether swimming
-    // onto it opens it (only once she has swum off it since).
-    MirrorView _mirrorView = null!;
-    MirrorMenu _mirror = null!;
-    JellyLook? _lookBefore;
-    bool _mirrorArmed = true;
     // The ride on a current (docs/archive/RPG-PROPOSAL.md §3): she is swept off and up as the place dissolves round her, the next
     // being made meanwhile; then she comes down into it from above and settles in its water. Through a cave's opening
     // (a Doorway) she swims on into its dark instead, and comes out of the next place's opening.
@@ -568,8 +560,6 @@ public partial class TopDownMain : Node3D
         AddChild(_springs);
         _portals = new PortalView();
         AddChild(_portals);
-        _mirrorView = new MirrorView();
-        AddChild(_mirrorView);
         _fanView = new FanView();
         AddChild(_fanView);
         _vapour = new InkVapour();
@@ -720,8 +710,6 @@ public partial class TopDownMain : Node3D
             else if (arg == "--dbg-requests") _dbgRequests = true;
             else if (arg.StartsWith("--dbg-freed=")) _dbgFreed = Value("--dbg-freed=").Split(',', StringSplitOptions.RemoveEmptyEntries);
             else if (arg.StartsWith("--treasures=")) _dbgTreasures = Value("--treasures=").Split(',', StringSplitOptions.RemoveEmptyEntries);
-            else if (arg.StartsWith("--dbg-look=") && Value("--dbg-look=").Split(',') is { Length: 4 } tried)
-                _dbgLook = new JellyLook { Gonads = tried[0], Glow = tried[1], Arms = tried[2], Tips = tried[3] };
             else if (arg == "--dbg-burn") _dbgBurn = true;
             else if (arg == "--dbg-dashes") _dbgDashes = true;
             else if (arg.StartsWith("--pause-tab=") && int.TryParse(Value("--pause-tab="), out int pauseTab))
@@ -1331,9 +1319,6 @@ public partial class TopDownMain : Node3D
             KeepJelly();
             _pause.FillPearls(_world.Run, _catalog);
         };
-        // The bay's mirror: her look changed as she watches, kept on her jelly, or put back.
-        _mirror = new MirrorMenu();
-        pauseLayer.AddChild(_mirror);
         // The upgrade drawer at a light spring: her light's energy laid on what she grows (PlaneGrowth.cs).
         _growth = new GrowthMenu();
         pauseLayer.AddChild(_growth);
@@ -1344,19 +1329,6 @@ public partial class TopDownMain : Node3D
             _sfx.PlayPitched("synergy", 1.1f, -6f);
             _hud.Track(_world, _catalog, 0f);
         };
-        _mirror.Preview += OctoShoots.Game.Fx.HerColor.SetLook;
-        _mirror.Kept += look =>
-        {
-            if (_jelly is { } jelly)
-            {
-                jelly.Look = look;
-                KeepJelly();
-            }
-            OctoShoots.Game.Fx.HerColor.SetLook(look);
-            _sfx.PlayPitched("bell_ring", 1.15f, -6f);
-            CloseMirror();
-        };
-        _mirror.Reverted += RevertMirror;
         // The bay's Tide Fan and the requests she carries.
         BuildRequests(pauseLayer);
         BuildFolk(pauseLayer);
@@ -1778,6 +1750,7 @@ public partial class TopDownMain : Node3D
         if (map.InHaven(arriveAt ?? map.Start.Position)) _run.Hp = _run.MaxHp;
         EnterSea();
         _world = new PlaneWorld(_map, _tuning, _run, InDiveCave ? DiveCaveOptions(_map) : Sea is not null ? SeaOptions() : DebugBoss() ?? DiveBoss());
+        _world.RunBefore = _elapsed;
         AddSeaPlaces();
         // On an open level whose way on is another (the next slice of its reef), she may dive anywhere that is water under her.
         _diveAnywhere = Sea is not null && Slides(DestinationOf(-1));
@@ -1789,7 +1762,6 @@ public partial class TopDownMain : Node3D
             foreach (var door in map.Way is { } way ? map.Mouths.Append(way) : map.Mouths) GD.Print($"Ride door at {door.At} into {door.Into}");
         // A reef's haven: what it offers besides its shop (a pick of what she has unlocked).
         PickHavenOffers();
-        _mirrorView.Show(map, silted: InHavenPlace && !BayOpen(BayService.Mirror));
         _fanView.Show(map);
         _folkView.Show(map, _id.Haven ? LoadMap(HavenMap) : InHavenPlace ? HavenLayout.Make(_seed, map.Id) : null, _jelly);
         _ashSeen = 0;
@@ -1805,8 +1777,6 @@ public partial class TopDownMain : Node3D
         }
         // A flounder's patch is open sand: no coral head of the view's scatter on it.
         _level.KeepClear(_world.Flounders.Select(f => f.Home), 2.2f);
-        // Nor on the bay mirror's pool.
-        if (map.Mirror is { } mirror) _level.KeepClear(new[] { mirror }, LevelMap.MirrorRadius + 0.5f);
         // Nor round the Tide Fan's rock.
         if (map.Fan is { } fanAt) _level.KeepClear(new[] { fanAt }, LevelMap.FanClear);
         _anchors = _world.SaveAnchors(_recorder.Profile, _achievements, _recorder);
@@ -2283,7 +2253,6 @@ public partial class TopDownMain : Node3D
         _ash.Sync(_world, dt, _camera.Camera);
         _adventure.Sync(_world, dt, _camera);
         _crab.Sync(_world, dt);
-        _mirrorView.Sync(_world, dt);
         // A regular way down has no seabed; on the dive itself the level below takes over.
         _holeShown = Mathf.MoveToward(_holeShown, _map.HasBoss || _diving ? 0f : 1f, dt * 2f);
         // (A template level's ways down are its holes, the ground fading into the deep as it falls into each.)
@@ -2321,13 +2290,10 @@ public partial class TopDownMain : Node3D
             // Over a reef's holes left to right (hole0 the leftmost), or a few metres south of one (rim0…).
             _ when where is { } w0 && w0.StartsWith("hole") && int.TryParse(w0[4..], out int k) && k >= 0 && k < _map.Holes.Count => _map.Holes[k].Shaft.Center,
             _ when where is { } w1 && w1.StartsWith("rim") && int.TryParse(w1[3..], out int r) && r >= 0 && r < _map.Holes.Count => _map.Holes[r].Shaft.Center + new System.Numerics.Vector2(0f, 7f),
-            // On the bay's mirror (its drawer opens), or a few metres south of it (captures of the pool).
-            "mirror" => _map.Mirror,
             // At the Tide Fan's foot (its drawer opens).
             "fan" => _map.Fan + new System.Numerics.Vector2(0f, 1f),
             // Just south of it, the fan and its ribbons in view.
             "fan-near" => _map.Fan + new System.Numerics.Vector2(0f, 4.5f),
-            "mirror-near" => _map.Mirror + new System.Numerics.Vector2(0f, 3.2f),
             // Six metres out from a region's first cave mouth, or a leak cave's way out (with --dbg-steer she swims into it).
             "mouth" => _map.Mouths.Count > 0 ? _map.Mouths[0].At - _map.Mouths[0].Into * 6f : null,
             "way" => _map.Way is { } way ? way.At - way.Into * 6f : null,
@@ -3224,13 +3190,7 @@ public partial class TopDownMain : Node3D
         StepFolk(dt);
         // Into a light spring with energy to lay: the upgrade drawer (PlaneGrowth.cs), once each time she comes in.
         if (!_world.AtGrowthPlace) _growthArmed = true;
-        else if (_growthArmed && _world.CanGrow && !_pause.IsOpen && !_debug.Visible && !_mirror.IsOpen) OpenGrowth();
-        // Onto the bay's mirror: it shows her, and her look can change.
-        if (_jelly is not null && _map.Mirror is not null && BayOpen(BayService.Mirror))
-        {
-            if (!_world.AtMirror) _mirrorArmed = true;
-            else if (_mirrorArmed && !_pause.IsOpen && !_debug.Visible) OpenMirror();
-        }
+        else if (_growthArmed && _world.CanGrow && !_pause.IsOpen && !_debug.Visible) OpenGrowth();
         if (steps == 8) _accumulator = 0;
         float alpha = (float)(_accumulator / PlaneWorld.Dt);
 
@@ -3612,7 +3572,7 @@ public partial class TopDownMain : Node3D
     {
         _crab, _combat, _puffers, _reefFish, _curseDen, _clamRooms, _geysers, _boss, _damage, _currents, _vases, _vaults, _relics, _abyss,
         _kelp, _chargeStones, _cores, _lamps, _motes, _seals, _surgeView, _blight, _ash, _adventure, _springs, _portals,
-        _mirrorView, _fanView, _vapour,
+        _fanView, _vapour,
     };
 
     /// <summary>
@@ -4321,32 +4281,6 @@ public partial class TopDownMain : Node3D
         _debug.Refresh(_run);
     }
 
-    /// <summary>The mirror's drawer opens on her look as she has it.</summary>
-    void OpenMirror()
-    {
-        if (_jelly is not { } jelly) return;
-        _mirrorArmed = false;
-        _lookBefore = jelly.Look;
-        _sfx.PlayPitched("bell_ring", 0.9f, -10f);
-        _mirror.Open(jelly.Name, jelly.Look);
-        if (_dbgLook is { } look) _mirror.SetForm(look);
-    }
-
-    /// <summary>As she was: the look she came to the mirror with is hers again.</summary>
-    void RevertMirror()
-    {
-        if (_lookBefore is { } before) OctoShoots.Game.Fx.HerColor.SetLook(before);
-        CloseMirror();
-    }
-
-    void CloseMirror()
-    {
-        _lookBefore = null;
-        _mirror.Close();
-        // The click that closed it must not fire a shot.
-        _fireBlocked = true;
-    }
-
     void Resume()
     {
         _pause.Close();
@@ -4357,7 +4291,7 @@ public partial class TopDownMain : Node3D
     /// <summary>The pause menu's close framing: the camera closes in as the drawer slides in, and eases back as it slides away.</summary>
     void StepMenu(float dt)
     {
-        _menuBlend = _pause.IsOpen || _mirror.IsOpen || _fanMenu.IsOpen || _folkMenu.IsOpen || _growth.IsOpen ? Mathf.Min(1f, _menuBlend + dt / MenuIn) : Mathf.Max(0f, _menuBlend - dt / MenuOut);
+        _menuBlend = _pause.IsOpen || _fanMenu.IsOpen || _folkMenu.IsOpen || _growth.IsOpen ? Mathf.Min(1f, _menuBlend + dt / MenuIn) : Mathf.Max(0f, _menuBlend - dt / MenuOut);
         if (!_dbgLevelUp || _world.Run.Points <= 0) return;
         // Verification (--dbg-levelup): the menu opens and spends her points, one every 1.2 s.
         if (!_pause.IsOpen) TogglePause();
@@ -4380,8 +4314,6 @@ public partial class TopDownMain : Node3D
     {
         _menuBlend = 0f;
         _pause.Shut();
-        if (_mirror.IsOpen) RevertMirror();
-        _mirror.Shut();
         _fanMenu.Shut();
         _folkMenu.Shut();
         _growth.Close();
@@ -4403,13 +4335,8 @@ public partial class TopDownMain : Node3D
         // Esc or Start pauses and resumes; B also resumes (and closes the debug menu).
         bool esc = Input.IsActionPressed(InputSetup.Pause);
         bool back = Input.IsActionPressed(InputSetup.MenuBack);
-        // The mirror: Esc and B put back the look she came with (a picker's open popup takes them first).
-        if (_mirror.IsOpen)
-        {
-            if ((esc && !_escLatched || back && !_backLatched) && !_mirror.Picking) RevertMirror();
-        }
         // The Tide Fan's drawer: Esc and B leave it.
-        else if (_fanMenu.IsOpen)
+        if (_fanMenu.IsOpen)
         {
             if (esc && !_escLatched || back && !_backLatched) CloseFan();
         }
