@@ -112,6 +112,8 @@ public partial class TopDownMain
     static (OpenSea.Chunk, LevelShape.Surface?, LevelView.SeaDecor) BuildSeaChunk(OpenSea sea, (int X, int Y) key)
     {
         var chunk = sea.Build(key);
+        // (Its cap worked out here too, off the main thread.)
+        LevelView.SeaCap(chunk);
         return (chunk, LevelView.SeaSurface(chunk), LevelView.GrowSeaDecor(sea, chunk));
     }
 
@@ -173,16 +175,20 @@ public partial class TopDownMain
                     sea.UnsealAround(_seaBuilt[room], chunk);
                     touched = true;
                 }
-            if (touched) ground = LevelView.SeaSurface(chunk);
-            _level.ShowSeaChunk(chunk, ground);
-            ShowSeaDecor(chunk, decor);
+            if (touched)
+            {
+                ground = LevelView.SeaSurface(chunk);
+                LevelView.SeaCap(chunk, fresh: true);
+            }
+            Timed("ShowSeaChunk", () => _level.ShowSeaChunk(chunk, ground));
+            Timed("ShowSeaDecor", () => ShowSeaDecor(chunk, decor));
             AddSeaPlace(chunk);
             var (min, max) = (chunk.Min - _seaW, chunk.Max - _seaW);
             if (max.X > 0f && max.Y > 0f && min.X < LevelMap.Seeded && min.Y < LevelMap.Seeded)
             {
-                sea.Fill(_map, _seaW, k => _seaBuilt.GetValueOrDefault(k), key);
-                OctoShoots.Game.Fx.SunMap.Shifted(_map, OctoShoots.Game.Fx.SunLight.Direction, Vector3.Zero);
-                AddSeaLife(moved: true);
+                Timed("chunk Fill", () => sea.Fill(_map, _seaW, k => _seaBuilt.GetValueOrDefault(k), key));
+                Timed("chunk SunMap", () => OctoShoots.Game.Fx.SunMap.Shifted(_map, OctoShoots.Game.Fx.SunLight.Direction, Vector3.Zero));
+                Timed("chunk AddSeaLife", () => AddSeaLife(moved: true));
             }
             break;
         }
@@ -213,14 +219,15 @@ public partial class TopDownMain
     {
         if (_levelShape is not { Sea: not null } shape) return;
         foreach (var (chunk, _, _) in shape.SeaChunks) AddSeaPlace(chunk);
-        AddSeaLife();
+        AddSeaLife(entering: true);
     }
 
     /// <summary>The chunks whose life has come in (each once, when it first lies whole in the window).</summary>
     readonly HashSet<(int X, int Y)> _seaLife = new();
 
     /// <summary>Each made chunk lying whole in the window, its life not yet come in: its fish (PlaneWorld.AddSeaLife).</summary>
-    void AddSeaLife(bool moved = false)
+    /// <param name="entering">The level is being entered: the views EnterLevel shows itself after are left to it (shown twice was a hitch).</param>
+    void AddSeaLife(bool moved = false, bool entering = false)
     {
         bool added = moved;
         foreach (var (key, chunk) in _seaBuilt)
@@ -235,16 +242,17 @@ public partial class TopDownMain
         }
         // (The light features' views are drawn where they lie: shown again as they come, go and move.)
         if (!added || _opticWalls is null) return;
+        _chargeStones.Show(_world);
+        _hazards.ShowCurtains(_world);
+        if (entering) return;
         _opticWalls.Show(_world);
         _flora.Show(_world);
         _pockets.Clear();
         _fauna.Clear();
-        _chargeStones.Show(_world);
         _springs.Show(_world);
         _vases.Show(_world);
         _vaults.Show(_world);
         _seals.Show(_world, _level);
-        _hazards.ShowCurtains(_world);
         _kelp.Build(_map, LookOf(_map));
     }
 
@@ -272,8 +280,8 @@ public partial class TopDownMain
     void ShiftSea(System.Numerics.Vector2 by)
     {
         _seaW += by;
-        Sea!.Fill(_map, _seaW, k => _seaBuilt.GetValueOrDefault(k));
-        _world.ShiftWindow(by);
+        Timed("shift Fill", () => Sea!.Fill(_map, _seaW, k => _seaBuilt.GetValueOrDefault(k)));
+        Timed("shift ShiftWindow", () => _world.ShiftWindow(by));
         for (int i = 0; i < _route.Count; i++) _route[i] -= by;
         var shift = new Vector3(-by.X, 0f, -by.Y);
         _origin += new Vector2(by.X, by.Y);
@@ -285,10 +293,10 @@ public partial class TopDownMain
         _blight.Shift(shift);
         _wakes.Clear();
         _memory.Shift(by);
-        _level.Place(Vector3.Zero, _origin);
+        Timed("shift Place", () => _level.Place(Vector3.Zero, _origin));
         _level.SetSeaOrigin(_seaW);
-        OctoShoots.Game.Fx.SunMap.Shifted(_map, OctoShoots.Game.Fx.SunLight.Direction, new Vector3(by.X, 0f, by.Y));
-        AddSeaLife(moved: true);
+        Timed("shift SunMap", () => OctoShoots.Game.Fx.SunMap.Shifted(_map, OctoShoots.Game.Fx.SunLight.Direction, new Vector3(by.X, 0f, by.Y)));
+        Timed("shift AddSeaLife", () => AddSeaLife(moved: true));
     }
 
     void Explore(OpenSea sea, (int X, int Y) here)

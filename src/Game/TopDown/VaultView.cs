@@ -52,12 +52,21 @@ public partial class VaultView : Node3D
     /// <summary>A new level's vaults.</summary>
     public void Show(PlaneWorld world)
     {
-        foreach (var v in _vaults) v.Root.QueueFree();
+        // A vault still in the sim is kept, only moved to where it lies now (an open level's window moves, its chunks come
+        // and go); those gone are freed, the new made.
+        var kept = new Dictionary<PlaneVault, Vault>();
+        foreach (var v in _vaults) kept[v.Sim] = v;
         foreach (var p in _pops) p.Mesh.QueueFree();
         _vaults.Clear();
         _pops.Clear();
         foreach (var sim in world.Vaults)
         {
+            if (kept.Remove(sim, out var had))
+            {
+                had.Root.Position = new Vector3(sim.Position.X, LevelMap.SwimBand, sim.Position.Y);
+                _vaults.Add(had);
+                continue;
+            }
             var root = new Node3D { Position = new Vector3(sim.Position.X, LevelMap.SwimBand, sim.Position.Y) };
             var bubble = new MeshInstance3D { Mesh = _sphere, MaterialOverride = _bubble, Scale = Vector3.One * sim.Radius, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             float seed = (float)GD.RandRange(0.0, 10.0);
@@ -73,6 +82,7 @@ public partial class VaultView : Node3D
             AddChild(root);
             _vaults.Add(new Vault { Sim = sim, Root = root, Bubble = bubble, Inside = inside, Phase = seed, Glow = glow });
         }
+        foreach (var v in kept.Values) v.Root.QueueFree();
     }
 
     /// <summary>What a vault holds, small inside it: its shells in a little heap, an orb's light, a pearl.</summary>

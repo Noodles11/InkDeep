@@ -40,7 +40,12 @@ public partial class FloraView : Node3D
 
     static StandardMaterial3D Body(Color c, float rough = 0.85f) => new() { AlbedoColor = c, Roughness = rough };
 
-    static StandardMaterial3D HaloMaterial(Color c) => new()
+    /// <summary>One halo material a colour, shared (its gradient texture was made afresh for every plant).</summary>
+    static readonly Dictionary<Color, StandardMaterial3D> Halos = new();
+
+    static StandardMaterial3D HaloMaterial(Color c) => Halos.TryGetValue(c, out var m) ? m : Halos[c] = NewHalo(c);
+
+    static StandardMaterial3D NewHalo(Color c) => new()
     {
         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
         Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
@@ -60,13 +65,26 @@ public partial class FloraView : Node3D
 
     public void Show(PlaneWorld world)
     {
-        foreach (var p in _plants) p.Root.QueueFree();
+        // A plant still in the sim is kept, only moved to where it lies now (an open level's window moves, its chunks come
+        // and go: building every plant afresh each time was a hitch); those gone are freed, the new made.
+        var kept = new Dictionary<PlaneFlora, Plant>();
+        foreach (var p in _plants) kept[p.Flora] = p;
         foreach (var (_, ring) in _rings) ring.QueueFree();
         foreach (var (_, orb, _) in _hearts) orb.QueueFree();
         _hearts.Clear();
         _plants.Clear();
         _rings.Clear();
-        foreach (var f in world.Flora) _plants.Add(Make(world, f));
+        foreach (var f in world.Flora)
+        {
+            if (kept.Remove(f, out var p))
+            {
+                p.Floor = world.Map.HeightAt(f.Position);
+                p.Root.Position = new Vector3(f.Position.X, p.Floor, f.Position.Y);
+                _plants.Add(p);
+            }
+            else _plants.Add(Make(world, f));
+        }
+        foreach (var p in kept.Values) p.Root.QueueFree();
         foreach (var room in world.LightRooms)
         {
             float floor = world.Map.HeightAt(room.Centre);

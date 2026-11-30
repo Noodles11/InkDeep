@@ -159,6 +159,12 @@ the reef was never being called home. It was being kept.
     the main thread. Each time she comes into a chunk, those round it are made on workers and each, when done, is shown
     in a frame of its own (about 1.5 ms of the main thread: its mesh, and its heights in the sim's window). Showing the
     level below at a dive costs about 10 ms and arriving about 30 ms (a whole level's 200 ms and 300 ms before).
+    (0.124.0, measured with `--dbg-perf`, whose `SPAN` lines time these moments: a chunk's coming had grown to about
+    60 ms and a window's move to 55 ms, the views of a chunk's features drawn afresh each time; now its plants, vaults
+    and seal carvings are kept and only moved, its cap is worked out with it on the worker, and they cost about 5 and
+    10 ms. At a dive the level below's chunks are shown one a frame under the slide (they were 70 ms at once), the
+    caps' two shapes worked out across the cores (300 ms down to about 40), and landing no longer draws the features'
+    views twice.)
   - **The sim's window:** the sim's map is a 110 m window onto the sea that follows her: once she is a cell from its
     middle it moves on a cell and the whole world moves back with it (about 3 ms), so no coordinate grows large; the
     sun's shade is cast again for it off the main thread, read from where it lies till then by everything that reads it

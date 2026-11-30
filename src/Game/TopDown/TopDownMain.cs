@@ -2161,7 +2161,9 @@ public partial class TopDownMain : Node3D
         _belowMap = shape.Map;
         _below = new LevelView { ShowShoreline = VisualStudy.Active };
         AddChild(_below);
-        _below.Show(shape, below: true);
+        Timed("below.Show", () => _below.Show(shape, below: true));
+        // (Its chunks come a frame at a time while it is hidden under the slide; through a hole's portal, all at once.)
+        if (!slide) _below.ShowPendingSea(int.MaxValue);
         if (slide)
         {
             // The next slice of the same reef, under this one in the sea's own coordinates: hidden while this level's reef
@@ -2170,7 +2172,7 @@ public partial class TopDownMain : Node3D
             _belowOffset = new Vector3(shift.X, 0f, shift.Y);
             _below.Place(_belowOffset, _origin + new Vector2(shift.X, shift.Y));
             _below.Visible = false;
-            _level.MorphSea(shape);
+            Timed("MorphSea", () => _level.MorphSea(shape));
         }
         else
         {
@@ -2543,6 +2545,20 @@ public partial class TopDownMain : Node3D
         long allocated = GC.GetAllocatedBytesForCurrentThread() - bytes;
         var (total, worst, sum) = _perfCosts.TryGetValue(what, out var c) ? c : (0.0, 0.0, 0L);
         _perfCosts[what] = (total + ms, Math.Max(worst, ms), sum + allocated);
+    }
+
+    /// <summary>Verification (--dbg-perf): a step of a hitch-prone moment (a chunk come, the window moved, a dive), timed and printed when it takes a millisecond or more.</summary>
+    void Timed(string what, Action step)
+    {
+        if (!_perf)
+        {
+            step();
+            return;
+        }
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        step();
+        double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        if (ms >= 1.0) GD.Print($"SPAN {what} {ms:0.0} ms");
     }
 
     bool PerfReport(double delta, bool skip)
@@ -3525,6 +3541,7 @@ public partial class TopDownMain : Node3D
         // (After a slide she is where she dived, in the level below's own water nearest it.)
         var arrived = _sliding ? _belowMap!.Start.Position : _diveFrom - new System.Numerics.Vector2(offset.X, offset.Z);
         _sliding = false;
+        _below!.ShowPendingSea(int.MaxValue);
         _level.QueueFree();
         _level = _below!;
         _level.Visible = true;
@@ -3553,7 +3570,7 @@ public partial class TopDownMain : Node3D
         _holeShapes.Clear();
         _belowHole = -1;
         if (leftTutorial) TutorialPassed();
-        EnterLevel(map, keepRun: true, 0, arrived);
+        Timed("EnterLevel", () => EnterLevel(map, keepRun: true, 0, arrived));
         _minimap.Arrive();
         _arrows.Arrive();
         foreach (var view in LevelLife) ResetFade(view);

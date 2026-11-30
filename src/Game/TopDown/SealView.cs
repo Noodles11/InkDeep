@@ -33,6 +33,8 @@ public partial class SealView : Node3D
     }
 
     readonly List<Emblem> _emblems = new();
+    /// <summary>Each carving's seal and where its seal stood when it was carved (or last moved), by the same index.</summary>
+    readonly List<(SecretSeal Seal, System.Numerics.Vector2 At)?> _carved = new();
     /// <summary>The swords on the inner faces of a barred arena's ways in, by seal.</summary>
     readonly Dictionary<int, Emblem> _inner = new();
     readonly List<Slide> _slides = new();
@@ -56,10 +58,15 @@ public partial class SealView : Node3D
     public void Show(PlaneWorld world, LevelView level)
     {
         _map = world.Map;
-        // (Those on the last level's walls went with them.)
-        foreach (var e in _emblems) if (IsInstanceValid(e.Mesh)) e.Mesh.QueueFree();
+        // A carving of hers on no wall (an open level's: its seals come and go with their chunks, and move with the window)
+        // is kept, moved by as far as its seal moved; the rest are carved afresh (those on the last level's walls went with them).
+        var kept = new Dictionary<SecretSeal, (Emblem Emblem, System.Numerics.Vector2 At)>();
+        for (int i = 0; i < _emblems.Count; i++)
+            if (_carved[i] is { } was && IsInstanceValid(_emblems[i].Mesh) && _emblems[i].Mesh.GetParent() == this) kept[was.Seal] = (_emblems[i], was.At);
+            else if (IsInstanceValid(_emblems[i].Mesh)) _emblems[i].Mesh.QueueFree();
         foreach (var e in _inner.Values) if (IsInstanceValid(e.Mesh)) e.Mesh.QueueFree();
         _emblems.Clear();
+        _carved.Clear();
         _inner.Clear();
         _slides.Clear();
         var shader = GD.Load<Shader>("res://assets/shaders/seal_emblem.gdshader");
@@ -67,13 +74,21 @@ public partial class SealView : Node3D
         for (int i = 0; i < world.Seals.Count; i++)
         {
             var seal = world.Seals[i];
+            if (kept.Remove(seal, out var old))
+            {
+                var by = seal.Rock.Center - old.At;
+                old.Emblem.Mesh.Position += new Vector3(by.X, 0f, by.Y);
+                _emblems.Add(old.Emblem);
+            }
             // (A fake wall has no carving: it passes for plain rock.)
-            _emblems.Add(Carve(world.Map, seal, seal.Facing, shader, seal.Open || seal.Rock.Fake ? 0f : 1f, level));
+            else _emblems.Add(Carve(world.Map, seal, seal.Facing, shader, seal.Open || seal.Rock.Fake ? 0f : 1f, level));
+            _carved.Add((seal, seal.Rock.Center));
             // Opened before a saved moment: it is down again.
             if (seal.Open) level.Slide(seal.Rock.Center);
             // A barred arena's ways in carry the sword on their inner face as well, seen only while the fight holds them shut.
             if (barred && seal.Kind == SealKind.Boss) _inner[i] = Carve(world.Map, seal, -seal.Facing, shader, 0f, level);
         }
+        foreach (var (e, _) in kept.Values) e.Mesh.QueueFree();
     }
 
     /// <summary>
@@ -110,15 +125,22 @@ public partial class SealView : Node3D
         const int n = 28;
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
+        // The wall's height under each vertex (and a ring past them), sampled once: its normals from the neighbours'.
+        var grid = new float[n + 3, n + 3];
+        System.Numerics.Vector2 At(int x, int y) => mid + across * ((x / (float)n * 2f - 1f) * half) + along * ((y / (float)n * 2f - 1f) * half);
+        for (int y = -1; y <= n + 1; y++)
+            for (int x = -1; x <= n + 1; x++) grid[x + 1, y + 1] = H(At(x, y));
+        float step = 2f * half / n;
         for (int y = 0; y <= n; y++)
             for (int x = 0; x <= n; x++)
             {
                 float u = x / (float)n, v = y / (float)n;
-                var q = mid + across * ((u * 2f - 1f) * half) + along * ((v * 2f - 1f) * half);
-                float h = H(q);
-                const float e = 0.15f;
-                var normal = new Vector3(H(q - new System.Numerics.Vector2(e, 0f)) - H(q + new System.Numerics.Vector2(e, 0f)), 2f * e,
-                    H(q - new System.Numerics.Vector2(0f, e)) - H(q + new System.Numerics.Vector2(0f, e))).Normalized();
+                var q = At(x, y);
+                float h = grid[x + 1, y + 1];
+                // (The slopes along the grid's own two ways, across and along, turned back into the level's x and z.)
+                float du = (grid[x + 2, y + 1] - grid[x, y + 1]) / (2f * step), dv = (grid[x + 1, y + 2] - grid[x + 1, y]) / (2f * step);
+                var slope = across * du + along * dv;
+                var normal = new Vector3(-slope.X, 1f, -slope.Y).Normalized();
                 // On the rock only: gone where the stone meets the seabed.
                 float onRock = Mathf.SmoothStep(floor + 0.2f, floor + 0.6f, h);
                 st.SetColor(new Color(1f, 1f, 1f, onRock));

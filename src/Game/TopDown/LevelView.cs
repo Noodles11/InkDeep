@@ -336,7 +336,7 @@ public partial class LevelView : Node3D
         ShowHoleCovers(map);
         if (!below) ShowCrack(map);
         _seaRoot = null;
-        if (shape.Sea is not null) ShowSea(shape);
+        if (shape.Sea is not null) ShowSea(shape, later: below);
         if (OS.GetCmdlineUserArgs().Contains("--dbg-nocanopy")) foreach (var c in _canopies) c.Material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("fade"), 0f);
     }
 

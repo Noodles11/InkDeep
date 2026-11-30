@@ -39,6 +39,8 @@ public partial class TopDownMain
             if (task.IsFaulted) GD.PushError(task.Exception?.ToString());
             else ShowBelow(task.Result, _diveHole, slide: true);
         }
+        // The level below's chunks, one a frame while it waits hidden.
+        _below?.ShowPendingSea(1);
         if (_below is not null && _belowMap is { } belowMap) OctoShoots.Game.Fx.SunMap.Prepare(belowMap, OctoShoots.Game.Fx.SunLight.Direction);
         bool ready = _below is not null && _belowCorruption is null && _belowMap is { } made && OctoShoots.Game.Fx.SunMap.Ready(made);
         if (!ready && _diveTime > SlideHold) _diveTime = SlideHold;

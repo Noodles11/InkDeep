@@ -63,7 +63,17 @@ public partial class LevelView
         return SurfaceMesh(size, (x, y) => SmoothSample(Grid, x + OpenSea.Pad, y + OpenSea.Pad, size), 0, 0, (int)(c.Max.X - c.Min.X), (int)(c.Max.Y - c.Min.Y), null, new Vector2(c.Min.X, c.Min.Y));
     }
 
-    void ShowSea(LevelShape shape)
+    /// <summary>The level below's chunks not shown yet (ShowPendingSea: a few a frame while it is hidden, not all in one).</summary>
+    readonly Queue<(OpenSea.Chunk Chunk, LevelShape.Surface? Ground)> _seaPendingShow = new();
+
+    /// <summary>Up to <paramref name="most"/> of the chunks still to show shown; whether any are left.</summary>
+    public bool ShowPendingSea(int most)
+    {
+        for (int i = 0; i < most && _seaPendingShow.TryDequeue(out var c); i++) ShowSeaChunk(c.Chunk, c.Ground);
+        return _seaPendingShow.Count > 0;
+    }
+
+    void ShowSea(LevelShape shape, bool later = false)
     {
         _seaRoot = new Node3D();
         AddChild(_seaRoot);
@@ -75,7 +85,10 @@ public partial class LevelView
         _seaKept.Clear();
         _seaKeptBy.Clear();
         SetSeaOrigin(shape.SeaOrigin);
-        foreach (var (chunk, ground, _) in shape.SeaChunks) ShowSeaChunk(chunk, ground);
+        _seaPendingShow.Clear();
+        foreach (var (chunk, ground, _) in shape.SeaChunks)
+            if (later) _seaPendingShow.Enqueue((chunk, ground));
+            else ShowSeaChunk(chunk, ground);
     }
 
     public bool HasSeaChunk((int X, int Y) k) => _seaShown.Contains(k);
@@ -98,13 +111,19 @@ public partial class LevelView
         if (_seaRoot is null) return;
         var to = below.SeaChunks.Where(c => c.Ground is not null).ToDictionary(c => c.Chunk.Key, c => c.Ground!);
         var chunksBelow = below.SeaChunks.ToDictionary(c => c.Chunk.Key, c => c.Chunk);
-        foreach (var (key, view) in _seaMeshes)
+        // (The caps' two shapes worked out for all the chunks at once, across the cores: one by one it was a hitch.)
+        var caps = _seaMeshes.Keys.Where(_seaChunks.ContainsKey).AsParallel()
+            .Select(key => (key, cap: MorphCap(_seaChunks[key], chunksBelow.GetValueOrDefault(key)))).ToList();
+        foreach (var (key, cap) in caps)
         {
-            if (_seaChunks.GetValueOrDefault(key) is not { } c) continue;
+            var view = _seaMeshes[key];
             foreach (var child in view.GetChildren()) child.QueueFree();
-            var next = chunksBelow.GetValueOrDefault(key);
-            if (MorphCap(c, next) is { } cap)
-                view.AddChild(new MeshInstance3D { Mesh = cap, MaterialOverride = _ground, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            if (cap is { } arrays)
+            {
+                var mesh = new ArrayMesh();
+                mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, null, null, MorphFormat);
+                view.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = _ground, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            }
         }
         foreach (var child in _seaRoot.GetChildren())
             if (child is Node3D node && !(node is MeshInstance3D m && _seaMeshes.ContainsValue(m))) node.Visible = false;
@@ -152,7 +171,7 @@ public partial class LevelView
         if (_seaMeshes.Remove(c.Key, out var old)) old.QueueFree();
         var mesh = new MeshInstance3D { Mesh = ToMesh(ground), MaterialOverride = _ground, Position = new Vector3(c.Min.X, 0f, c.Min.Y) };
         // Its cap (the cutout's hatched fill inside its rock at the cut's height), with it.
-        if (Cap(-1, (x, y) => SeaGround(c, c.Heights, x + c.Min.X, y + c.Min.Y), 0, 0, (int)(c.Max.X - c.Min.X), (int)(c.Max.Y - c.Min.Y)) is { } cap)
+        if (SeaCap(c, fresh: again) is { } cap)
             mesh.AddChild(new MeshInstance3D { Mesh = ToMesh(cap), MaterialOverride = _ground, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         _seaRoot.AddChild(mesh);
         _seaMeshes[c.Key] = mesh;
@@ -168,7 +187,7 @@ public partial class LevelView
     /// of the level below, or its own where it has none). topdown_ground mixes them by the slide and keeps the cap only
     /// where the rock stands over it, as the ground's own vertices mix: the cap's line is the sliding rock's at all times.
     /// </summary>
-    static ArrayMesh? MorphCap(OpenSea.Chunk c, OpenSea.Chunk? next)
+    static Godot.Collections.Array? MorphCap(OpenSea.Chunk c, OpenSea.Chunk? next)
     {
         int x1 = (int)(c.Max.X - c.Min.X), y1 = (int)(c.Max.Y - c.Min.Y);
         float Now(float x, float y) => SeaGround(c, c.Heights, x + c.Min.X, y + c.Min.Y) - CapHeight;
@@ -178,21 +197,31 @@ public partial class LevelView
         var colors = new Color[w * h];
         var shape = new float[w * h * 4];
         var inside = new bool[w * h];
-        const float e = 0.25f;
-        static float Slope(Func<float, float, float> f, float x, float y)
+        // The rock's height over the cap at each vertex in both shapes (sampled once each), its slope from the grid's own
+        // neighbours.
+        var now = new float[w * h];
+        var then = new float[w * h];
+        for (int j = 0; j < h; j++)
+        for (int i = 0; i < w; i++)
         {
-            float gx = (f(x + e, y) - f(x - e, y)) / (2f * e), gy = (f(x, y + e) - f(x, y - e)) / (2f * e);
+            float x = i / (float)Sub, y = j / (float)Sub;
+            now[j * w + i] = Now(x, y);
+            then[j * w + i] = next is null ? now[j * w + i] : Then(x, y);
+        }
+        float Slope(float[] f, int i, int j)
+        {
+            int l = Math.Max(i - 1, 0), r = Math.Min(i + 1, w - 1), d = Math.Max(j - 1, 0), u = Math.Min(j + 1, h - 1);
+            float gx = (f[j * w + r] - f[j * w + l]) * Sub / Math.Max(r - l, 1), gy = (f[u * w + i] - f[d * w + i]) * Sub / Math.Max(u - d, 1);
             return Mathf.Max(Mathf.Sqrt(gx * gx + gy * gy), 0.05f);
         }
         for (int j = 0; j < h; j++)
         for (int i = 0; i < w; i++)
         {
             int k = j * w + i;
-            float x = i / (float)Sub, y = j / (float)Sub;
-            float a = Now(x, y), b = Then(x, y);
-            verts[k] = new Vector3(x, CapHeight, y);
+            float a = now[k], b = then[k];
+            verts[k] = new Vector3(i / (float)Sub, CapHeight, j / (float)Sub);
             colors[k] = CapColour with { G = 1f };
-            (shape[k * 4], shape[k * 4 + 1], shape[k * 4 + 2], shape[k * 4 + 3]) = (a, Slope(Now, x, y), b, Slope(Then, x, y));
+            (shape[k * 4], shape[k * 4 + 1], shape[k * 4 + 2], shape[k * 4 + 3]) = (a, Slope(now, i, j), b, Slope(then, i, j));
             inside[k] = a > 0f || b > 0f;
         }
         // Only the squares the rock stands over in either shape (or touches): the rest is never cap.
@@ -215,9 +244,19 @@ public partial class LevelView
         arrays[(int)Mesh.ArrayType.Custom0] = shape;
         arrays[(int)Mesh.ArrayType.Custom1] = new float[verts.Length * 4];
         arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
-        var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, null, null, MorphFormat);
-        return mesh;
+        return arrays;
+    }
+
+    /// <summary>Each chunk's cap as last worked out (made with the chunk off the main thread: working it out there was a hitch).</summary>
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<OpenSea.Chunk, LevelShape.Surface?[]> SeaCaps = new();
+
+    /// <summary>A chunk's cap: the one worked out with it, or afresh (<paramref name="fresh"/>: its heights changed). Pure: any thread.</summary>
+    internal static LevelShape.Surface? SeaCap(OpenSea.Chunk c, bool fresh = false)
+    {
+        if (!fresh && SeaCaps.TryGetValue(c, out var known)) return known[0];
+        var cap = Cap(-1, (x, y) => SeaGround(c, c.Heights, x + c.Min.X, y + c.Min.Y), 0, 0, (int)(c.Max.X - c.Min.X), (int)(c.Max.Y - c.Min.Y));
+        SeaCaps.AddOrUpdate(c, new[] { cap });
+        return cap;
     }
 
     /// <summary>Where the sea's window lies (its corner, sea metres): the chunks are drawn in its coordinates.</summary>
