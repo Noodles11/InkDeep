@@ -17,6 +17,10 @@ uniform vec4 portal = vec4(0.0);
 uniform vec4 see_through = vec4(0.0);
 uniform float see_through_y = 0.0;
 uniform vec3 see_through_ray = vec3(0.0);
+// The rock behind her line cut with the wall in front of her (LevelView.SeeCut; box: x, z of its corner, its span in
+// metres, 0 for none): 1 where it is, a metre a texel.
+uniform sampler2D see_cut : filter_linear, repeat_disable;
+uniform vec3 see_cut_box = vec3(0.0);
 
 // The dissolve threshold at a pixel (0..1): interleaved gradient noise, fine and even, with no grid to it (an ordered
 // 4×4 dither showed as a screen door over a fade).
@@ -30,68 +34,74 @@ vec3 lf_local(vec3 world) { return world - level_offset; }
 // A local position where patterns are drawn: absolute across the dive.
 vec3 lf_pattern(vec3 local) { return vec3(local.x + level_origin.x, local.y, local.z + level_origin.y); }
 
-// The cutout (as Baldur's Gate 3's): whatever stands between the camera and her plane round her — rock, a tunnel's roof,
-// the coral and sponges on it — is cut away in a clean round opening about her, so no wall ever hides her. It opens
-// like an iris as something comes to hide her (see_through.w: 0 shut, 1 open, eased here) and closes as gently. Its
-// edge is crisp: a thin band wavering with the rock (anchored to the world, never crawling over the screen) dissolves
-// in a fine noise, not a screen-door grid, and the cut faces left round it carry a faint glow (lf_see_rim). Only what
-// is on the camera's side of her and above her plane is cut: the floor she swims over and what stands behind her
-// stay whole.
+// The cutout: no wall is drawn but one that may be (LevelView.SeeCut): all rock on the camera's side of her line, and
+// behind it every body of rock rooted in front of her or coming up to her, is cut whole, off flat
+// LF_SEE_OVER over her level's swim plane (see_through_y): all its walls gone down to their stumps, showing the reef's
+// cap there (a flat dotted fill drawn inside all the rock at that height at all times, topdown_ground's cap), and
+// outlined. A body behind her line rooted behind it stands whole, seen only from outside (a rock's inside is never drawn). It
+// is on (see_through.w > 0) or off: no transition; in the reef it is always on.
 
-// How open the opening is (eased), and the lowest height anything is cut at: just over her plane.
-float lf_see_open() { float w = see_through.w; return w * w * (3.0 - 2.0 * w); }
-// (Just over the seabed: the rock is cut right down, its foot left as no stub round her; the floor itself is never cut.)
-float lf_see_slice() { return see_through_y - 1.5; }
+// How open it is, and the height it cuts at (the caps' own: LevelView.CapHeight).
+float lf_see_open() { return clamp(see_through.w, 0.0, 1.0); }
+const float LF_SEE_OVER = 0.5;
+float lf_see_height() { return see_through_y + LF_SEE_OVER; }
+// (The lowest height anything is cut at.)
+float lf_see_slice() { return lf_see_height(); }
 
-// How far (metres) from the opening's edge a point is, on her plane, as the camera sees it (< 0 inside the opening,
-// > 0 outside); a long way out for what is not on the camera's side of her.
+// How far (metres) a point stands on the camera's side of the cut's back line (> 0: on the camera's side, cut there).
+float lf_see_front(vec3 world, vec3 cam) {
+	vec2 toward = normalize(cam.xz - see_through.xy + vec2(1e-5, 0.0));
+	return dot(world.xz - see_through.xy, toward) + see_through.z;
+}
+
+// Whether the cut takes what stands over a point (at any height over the cut): the rock that may not be drawn, whole
+// (see_cut, LevelView.SeeCut); without its map, all that lies on the camera's side of her line.
+bool lf_see_column(vec3 world, vec3 cam) {
+	if (see_through.w <= 0.0) return false;
+	if (see_cut_box.z <= 0.0) return lf_see_front(world, cam) > 0.0;
+	vec2 uv = (world.xz - see_cut_box.xy) / see_cut_box.z;
+	// (Past its map, far off: cut, no wall drawn but one known to be allowed.)
+	if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return true;
+	return texture(see_cut, uv).r > 0.5;
+}
+
+// How far (metres) a point is from the cut away (< 0 inside it, > 0 outside), for the cut and its outline.
 float lf_see_dist(vec3 world, vec3 cam) {
-	if (see_through.w <= 0.0) return 1e3;
-	float band = see_through_y;
-	vec3 d = see_through_ray.y > 0.0 ? -see_through_ray : world - cam;
-	if (d.y > -1e-3) return 1e3;
-	// Where the camera's ray to it crosses her plane (what it hides there; for the see floor, below her plane, what
-	// stands over it along the ray).
-	vec3 hid = world + d * ((band - world.y) / d.y);
-	vec2 ahead = normalize(d.xz + vec2(1e-5));
-	// (Only what stands on the camera's side of her is cut; the see floor under her plane is seen wherever the rock
-	// over it along the ray is cut, beyond her too.)
-	if (world.y > band && dot(world.xz - see_through.xy, ahead) > 0.4) return 1e3;
-	vec2 off = hid.xz - see_through.xy;
-	// Its rim wavers a little round it, as rock breaks (a few slow lobes, fixed to the world).
-	float a = atan(off.y, off.x);
-	float waver = 0.06 * sin(a * 3.0 + see_through.x * 0.7) + 0.04 * sin(a * 7.0 - see_through.y * 0.9) + 0.03 * sin(a * 13.0 + 1.7);
-	return length(off) - see_through.z * lf_see_open() * (1.0 + waver);
+	if (!lf_see_column(world, cam)) return 1e3;
+	return lf_see_height() - world.y;
 }
 
-// lf_see_dist, and whether the point may be cut at all (in .y, eased over its lowest height: nothing under the slice is
-// cut, so the floor she swims over stays whole). Through the opening the seabed is seen running on under the rock
-// (LevelView's see floor: the ground's own skin on a patch under her, drawn only inside the opening).
+// lf_see_dist, and whether the point may be cut at all (in .y).
 vec2 lf_see_edge(vec3 world, vec3 cam) {
-	if (see_through.w <= 0.0 || world.y < lf_see_slice()) return vec2(1e3, 0.0);
-	return vec2(lf_see_dist(world, cam), smoothstep(lf_see_slice(), lf_see_slice() + 0.15, world.y));
+	if (see_through.w <= 0.0) return vec2(1e3, 0.0);
+	return vec2(lf_see_dist(world, cam), 1.0);
 }
 
-// The edge's soft band (metres): the cut dissolves over it.
-const float LF_SEE_SOFT = 0.3;
+// Round her sight line (LF_SEE_HER metres round the line from the camera to her middle, short of her): whatever lies
+// there would cover her, behind her line or not, and is cut too.
+const float LF_SEE_HER = 1.2;
+bool lf_see_covers(vec3 world, vec3 cam) {
+	vec3 her = vec3(see_through.x, see_through_y + 0.4, see_through.y);
+	vec3 d = her - cam;
+	float t = dot(world - cam, d) / max(dot(d, d), 1e-4);
+	if (t <= 0.0 || t >= 0.97) return false;
+	return length(world - (cam + d * t)) < LF_SEE_HER;
+}
 
-// True where something in front of her is cut away (lf_see_edge's opening).
+// True where something in front of her is cut away: its edge sharp.
 bool lf_see_cut(vec3 world, vec3 cam, vec2 frag) {
-	vec2 e = lf_see_edge(world, cam);
-	if (e.y <= 0.0) return false;
-	float cut = (1.0 - smoothstep(-LF_SEE_SOFT, 0.0, e.x)) * e.y;
-	return cut > lf_dither(frag);
+	return see_through.w > 0.0 && (lf_see_dist(world, cam) < 0.0 || lf_see_covers(world, cam));
 }
 
-// The faint glow round the opening (0..1), on what is left at its edge.
+// The outline along the cut (0..1), on what is left at its edge.
 float lf_see_rim(vec3 world, vec3 cam) {
-	if (see_through.w <= 0.0 || world.y < lf_see_slice()) return 0.0;
+	if (see_through.w <= 0.0) return 0.0;
 	float e = lf_see_dist(world, cam);
-	return (1.0 - smoothstep(0.0, 0.45, abs(e + 0.1))) * see_through.w;
+	return e >= 0.0 && e < 0.3 ? 1.0 : 0.0;
 }
 
-// The cut faces' glow: a cool light, as if her light caught them.
-const vec3 LF_SEE_RIM = vec3(0.35, 0.75, 0.95);
+// The outline's colour (the cut's dots').
+const vec3 LF_SEE_RIM = vec3(0.26, 0.27, 0.3);
 
 // True where the portal hides this pixel; its edge dissolves over a few metres.
 bool lf_portal_cut(vec3 world, vec2 frag) {

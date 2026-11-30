@@ -244,15 +244,15 @@ public partial class LevelView : Node3D
         _below = below;
 
         foreach (var surface in shape.Ground) AddChild(new MeshInstance3D { Mesh = ToMesh(surface), MaterialOverride = _ground });
-        // The see floor: a patch of seabed under her, in the ground's own skin, drawn only inside the cutout's opening
-        // (topdown_ground's see_floor), so the floor is seen running on under a wall cut open in front of her.
-        _seeFloor = new MeshInstance3D
-        {
-            Mesh = new PlaneMesh { Size = new Vector2(SeeFloorSize, SeeFloorSize), SubdivideWidth = 6, SubdivideDepth = 6 },
-            MaterialOverride = _ground, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false,
-        };
-        _seeFloor.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("see_floor"), 1f);
-        AddChild(_seeFloor);
+        // The caps: the cutout's hatched fill inside all the rock at the cut's height, there all the time (seen where the
+        // rock over it is cut away).
+        _seeCut = null;
+        SeeCutStale();
+        if (shape.Ground.Count > 0)
+            for (int cy = 0; cy < map.Size; cy += CapChunk)
+            for (int cx = 0; cx < map.Size; cx += CapChunk)
+                if (Cap(map.Size, (x, y) => SmoothHeight(map, x, y), cx, cy, Math.Min(cx + CapChunk, map.Size), Math.Min(cy + CapChunk, map.Size)) is { } cap)
+                    AddChild(new MeshInstance3D { Mesh = ToMesh(cap), MaterialOverride = _ground, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         // A woven reef's coral (WovenReef, the look prototype), in its own paint.
         if (map.Pieces.Count > 0)
         {
@@ -393,37 +393,177 @@ public partial class LevelView : Node3D
     /// Rock between the camera and her plane round her (world xz, this far round, at her plane's height) is carved away by
     /// this much (0 none), so no wall ever hides her (level_frame's lf_see_cut).
     /// </summary>
+    /// (The cutout of inkdeep-cubes: radius is how far behind her her line lies; amount on (> 0) or off, no transition.)
     public void SeeThrough(Vector3 her, float radius, float amount, Vector3 orthoRay = default)
     {
         var v = new Vector4(her.X, her.Z, radius, amount);
+        if (amount > 0f) SeeCut(her, radius);
         if (v == _seeThrough && orthoRay == _seeThroughRay) return;
         _seeThrough = v;
         _seeThroughRay = orthoRay;
-        if (_seeFloor is { } floor && IsInstanceValid(floor))
-        {
-            floor.Visible = amount > 0f && !NoSeeFloor;
-            // At the floor under her (eased), so the floor round her is seen running on under the cut rock (on an abyss
-            // reef, its deep floor).
-            float under = Mathf.Min(SmoothHeight(_map, her.X - Position.X, her.Z - Position.Z), SeeFloorHeight) - 0.25f;
-            _seeFloorY = floor.Visible && _seeFloorShown ? Mathf.Lerp(_seeFloorY, under, 0.15f) : under;
-            _seeFloorShown = floor.Visible;
-            floor.Position = new Vector3(her.X - Position.X, _seeFloorY, her.Z - Position.Z);
-        }
         foreach (var m in _materials)
         {
             m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("see_through"), KeptWhole(m) ? v with { W = 0f } : v);
-            m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("see_through_y"), her.Y);
+            // (Cut at the swim plane's own height, never her bobbing: where the caps lie.)
+            m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("see_through_y"), Position.Y + LevelMap.SwimBand);
             m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("see_through_ray"), orthoRay);
         }
     }
     Vector4 _seeThrough;
     Vector3 _seeThroughRay;
-    MeshInstance3D? _seeFloor;
-    static readonly bool NoSeeFloor = OS.GetCmdlineUserArgs().Contains("--dbg-nofloor");
-    /// <summary>The see floor's square (metres a side: the opening and some), and the highest it lies (the seabed); it lies a little under the floor under her, so the real floor wins wherever it is.</summary>
-    const float SeeFloorSize = 16f, SeeFloorHeight = -1.2f;
-    float _seeFloorY;
-    bool _seeFloorShown;
+
+    /// <summary>
+    /// The rock the cutout takes (level_frame's see_cut, see_cut_box), a metre a texel round her. No wall is drawn but
+    /// one that may be: all rock on the camera's side of her line is cut; behind it, the rock (a roof or a lid over the
+    /// water counted as rock) is told apart into bodies, joined through rock behind her line only, and a body is drawn
+    /// whole unless it is rooted in front of her (it meets rock on the camera's side of her line), comes within
+    /// CoverNear of her, or is a crumb under StandLeast. The cut reaches CutSpread out over the water at cut rock's feet.
+    /// Made again as she moves (each SeeCutStep) or her map changes.
+    /// </summary>
+    void SeeCut(Vector3 her, float reach)
+    {
+        var at = new Vector2(her.X - Position.X, her.Z - Position.Z);
+        if (_seeCut is not null && at.DistanceTo(_seeCutAt) < SeeCutStep) return;
+        var cam = GetViewport()?.GetCamera3D();
+        if (cam is null) return;
+        _seeCutAt = at;
+        const int n = SeeCutSize;
+        int x0 = Mathf.FloorToInt(at.X) - n / 2, y0 = Mathf.FloorToInt(at.Y) - n / 2;
+        var toward = new Vector2(cam.GlobalPosition.X - her.X, cam.GlobalPosition.Z - her.Z);
+        toward = toward.LengthSquared() < 1e-6f ? new Vector2(0f, 1f) : toward.Normalized();
+        // Rock, and which of it is in front of her line.
+        var rock = new bool[n * n];
+        var front = new bool[n * n];
+        for (int j = 0; j < n; j++)
+        for (int i = 0; i < n; i++)
+        {
+            int gx = x0 + i, gy = y0 + j;
+            if (gx < 0 || gy < 0 || gx > _map.Size || gy > _map.Size) continue;
+            if (_map[gx, gy] <= CapHeight && float.IsNaN(_map.RoofAt(gx, gy)) && float.IsNaN(_map.LidAt(gx, gy))) continue;
+            int k = j * n + i;
+            rock[k] = true;
+            front[k] = (gx - at.X) * toward.X + (gy - at.Y) * toward.Y + reach > 0f;
+        }
+        // The bodies behind her line, and which of them may be drawn.
+        var body = new int[n * n];
+        Array.Fill(body, -1);
+        var drawn = new List<bool>();
+        var todo = new Stack<int>();
+        Span<int> near = stackalloc int[4];
+        for (int start = 0; start < n * n; start++)
+        {
+            if (!rock[start] || front[start] || body[start] >= 0) continue;
+            int id = drawn.Count, size = 0;
+            bool may = true;
+            body[start] = id;
+            todo.Push(start);
+            while (todo.Count > 0)
+            {
+                int c = todo.Pop();
+                size++;
+                int ci = c % n, cj = c / n;
+                if (may && (new Vector2(x0 + ci, y0 + cj) - at).Length() < CoverNear) may = false;
+                near[0] = ci > 0 ? c - 1 : -1;
+                near[1] = ci < n - 1 ? c + 1 : -1;
+                near[2] = cj > 0 ? c - n : -1;
+                near[3] = cj < n - 1 ? c + n : -1;
+                foreach (int q in near)
+                {
+                    if (q < 0 || !rock[q]) continue;
+                    // (Meeting rock in front of her line: rooted there, it goes with it.)
+                    if (front[q]) { may = false; continue; }
+                    if (body[q] < 0) { body[q] = id; todo.Push(q); }
+                }
+            }
+            drawn.Add(may && size >= StandLeast);
+        }
+        var cut = new byte[n * n];
+        for (int k = 0; k < cut.Length; k++)
+            if (rock[k] && !(body[k] >= 0 && drawn[body[k]])) cut[k] = 255;
+        // (And on out over the water at its feet by CutSpread: the rock's skin past its cells, a wall's foot sloping out
+        // over them, is cut with it. Only what stands over the cut's height goes, never the floor.)
+        for (int pass = 0; pass < CutSpread; pass++)
+        {
+            var was = (byte[])cut.Clone();
+            for (int k = 0; k < cut.Length; k++)
+            {
+                if (was[k] != 0 || rock[k]) continue;
+                int ci = k % n, cj = k / n;
+                if (ci > 0 && was[k - 1] != 0 || ci < n - 1 && was[k + 1] != 0 || cj > 0 && was[k - n] != 0 || cj < n - 1 && was[k + n] != 0)
+                    cut[k] = 255;
+            }
+        }
+        var image = Image.CreateFromData(n, n, false, Image.Format.R8, cut);
+        if (_seeCut is null) _seeCut = ImageTexture.CreateFromImage(image);
+        else _seeCut.Update(image);
+        // (Texel centres on the metres: its corner half a metre short of the first.)
+        _seeCutBox = new Vector3(x0 - 0.5f + Position.X, y0 - 0.5f + Position.Z, n);
+        foreach (var m in _materials)
+        {
+            m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("see_cut"), _seeCut);
+            m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("see_cut_box"), _seeCutBox);
+        }
+    }
+
+    /// <summary>A body behind her line coming within this of her (metres) covers her: it is cut.</summary>
+    const float CoverNear = 2.5f;
+
+    /// <summary>How far (metres) the cut reaches out over the water past cut rock.</summary>
+    const int CutSpread = 3;
+
+    /// <summary>The least body of rock (m²) that may stand.</summary>
+    const int StandLeast = 40;
+
+    /// <summary>The cut's map round her: its span (metres), and how far she swims before it is made again.</summary>
+    const int SeeCutSize = 128;
+    const float SeeCutStep = 0.25f;
+    ImageTexture? _seeCut;
+    Vector2 _seeCutAt = new(float.MaxValue, float.MaxValue);
+    Vector3 _seeCutBox;
+
+    /// <summary>Her map changed round her: the cut's map made again at once.</summary>
+    public void SeeCutStale() => _seeCutAt = new(float.MaxValue, float.MaxValue);
+
+    /// <summary>
+    /// The height (local metres) the cutout cuts at, and the caps lie at: CapOver over the swim plane (level_frame's
+    /// LF_SEE_OVER); the caps a hair under it, so the cut rock's rim stands just over them.
+    /// </summary>
+    public const float CapOver = 0.5f, CapHeight = LevelMap.SwimBand + CapOver - 0.02f;
+    const int CapChunk = 32;
+
+    /// <summary>The caps' vertex colour: its alpha marks them for topdown_ground (and keeps them from rising with the walls).</summary>
+    static readonly Color CapColour = new(0.5f, 0.5f, 0.5f, 0.5f);
+
+    /// <summary>The depth into the rock the caps' colour carries, at most (metres: topdown_ground's CAP_DEPTH).</summary>
+    const float CapDepth = 6f;
+
+    /// <summary>
+    /// A cap over a square of ground (its height there): flat at CapHeight wherever the rock stands over it, its outline
+    /// on the rock's own line at that height. Null where no rock does.
+    /// </summary>
+    public static LevelShape.Surface? Cap(int size, Func<float, float, float> height, int x0, int y0, int x1, int y1)
+    {
+        Func<float, float, float> field = (x, y) => height(x, y) - CapHeight;
+        if (SurfaceMesh(size, (_, _) => CapHeight, x0, y0, x1, y1, (x, y) => field(x, y) > 0f) is not { } s) return null;
+        var indices = new List<int>(s.Indices);
+        SnapOutline(s.Vertices, s.Normals, s.Colors, indices, (x1 - x0) * Sub + 1, (y1 - y0) * Sub + 1, (_, _) => CapHeight, field, size);
+        // (Each vertex's depth into the rock in its red, over CapDepth metres: the field over its slope, so near the edge
+        // it is the distance itself.)
+        var colours = new Color[s.Colors.Length];
+        const float e = 0.25f;
+        for (int k = 0; k < colours.Length; k++)
+        {
+            float x = s.Vertices[k].X, y = s.Vertices[k].Z;
+            float f = height(x, y) - CapHeight;
+            float gx = (height(x + e, y) - height(x - e, y)) / (2f * e), gy = (height(x, y + e) - height(x, y - e)) / (2f * e);
+            float slope = Mathf.Max(Mathf.Sqrt(gx * gx + gy * gy), 0.05f);
+            colours[k] = CapColour with { R = Mathf.Clamp(Mathf.Max(f, 0f) / slope / CapDepth, 0f, 1f) };
+        }
+        var normals = new Vector3[s.Normals.Length];
+        Array.Fill(normals, Vector3.Up);
+        return new LevelShape.Surface(s.Vertices, normals, colours, s.Indices);
+    }
+
 
     /// <summary>How far round her middle (metres) rock counts as hiding her: her bell and the strands under it.</summary>
     const float HerReach = 0.8f;
@@ -809,6 +949,58 @@ public partial class LevelView : Node3D
         }
         if (indices.Count == 0) return null;
         return new LevelShape.Surface(verts, normals, colors, indices.ToArray());
+    }
+
+    /// <summary>
+    /// A kept surface's outline slid onto its field's zero line: each vertex outside the field that a kept square uses
+    /// moves to the mean of the crossings toward its neighbours inside (the nearer side ones, else the diagonal ones), its
+    /// height, normal and colour worked out again there.
+    /// </summary>
+    static void SnapOutline(Vector3[] verts, Vector3[] normals, Color[] colors, List<int> indices, int w, int h,
+        Func<float, float, float> height, Func<float, float, float> field, int size)
+    {
+        var value = new float[verts.Length];
+        for (int k = 0; k < verts.Length; k++) value[k] = field(verts[k].X, verts[k].Z);
+        var used = new bool[verts.Length];
+        foreach (int k in indices) used[k] = true;
+        var moved = new Vector3[verts.Length];
+        var move = new bool[verts.Length];
+        for (int j = 0; j < h; j++)
+        for (int i = 0; i < w; i++)
+        {
+            int k = j * w + i;
+            if (!used[k] || value[k] > 0f) continue;
+            Vector2 sum = Vector2.Zero;
+            int n = 0;
+            for (int pass = 0; pass < 2 && n == 0; pass++)
+                for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    if (dx == 0 && dy == 0) continue;
+                    if (pass == 0 && dx != 0 && dy != 0) continue;
+                    if (pass == 1 && (dx == 0 || dy == 0)) continue;
+                    int x = i + dx, y = j + dy;
+                    if (x < 0 || y < 0 || x >= w || y >= h) continue;
+                    int q = y * w + x;
+                    if (value[q] <= 0f) continue;
+                    float t = value[k] / (value[k] - value[q]);
+                    sum += new Vector2(Mathf.Lerp(verts[k].X, verts[q].X, t), Mathf.Lerp(verts[k].Z, verts[q].Z, t));
+                    n++;
+                }
+            if (n == 0) continue;
+            var at = sum / n;
+            moved[k] = new Vector3(at.X, height(at.X, at.Y), at.Y);
+            move[k] = true;
+        }
+        const float e = 0.35f;
+        for (int k = 0; k < verts.Length; k++)
+        {
+            if (!move[k]) continue;
+            var p = verts[k] = moved[k];
+            float hl = height(p.X - e, p.Z), hr = height(p.X + e, p.Z), hd = height(p.X, p.Z - e), hu = height(p.X, p.Z + e);
+            normals[k] = new Vector3(hl - hr, 2f * e, hd - hu).Normalized();
+            colors[k] = Band(p.Y, p.X, p.Z, size);
+        }
     }
 
     // ───────────────────────── canopy ─────────────────────────

@@ -100,15 +100,17 @@ public partial class TopDownMain : Node3D
     Vector2? _dbgSteer;
     bool _dbgSteerFight;
     bool _dbgGate;
-    /// <summary>How far round her the rock between the camera and her is carved away.</summary>
-    const float SeeThroughRadius = 3.6f;
+    /// <summary>How far behind her the cutout's line lies (metres): in a sub-level, on an open level.</summary>
+    const float SeeThroughRadius = 1.5f, SeaSeeBehind = 0.5f;
+    /// <summary>How long the cutout stays after the last moment rock hid her (s).</summary>
+    const float SeeHoldSeconds = 0.8f;
     /// <summary>How far the camera leads the way she dashes (metres), and where it leads now.</summary>
     const float DashLead = 2.4f;
     Vector3 _dashLead;
     /// <summary>Verification (--dbg-dashes, with --autopilot): she dashes every 1.5 s.</summary>
     bool _dbgDashes;
     float _dashEvery = 1.5f;
-    /// <summary>How far the walls round her are carved away (0 whole → 1 open while they hide her).</summary>
+    /// <summary>How long the cutout still holds (s; 0: off).</summary>
     float _seeThrough;
     /// <summary>Verification (--dbg-nocarve): the walls are not carved away round her.</summary>
     readonly bool _dbgNoCarve = OS.GetCmdlineUserArgs().Contains("--dbg-nocarve");
@@ -3369,14 +3371,15 @@ public partial class TopDownMain : Node3D
         if (!Paused) _wakes.Step(_world, dt, _world.Player.Position);
         _camera.SetWakes(_wakes);
         _dark.Sync(_world, _camera.Camera, _bell.GlobalPosition, dt);
-        // A wall between the camera and her (a tunnel's roof, a wall in front) is cut open round her while it hides her,
-        // the opening irising out quickly and closing gently (eased in the shader); one she only swims beside stays whole.
-        // (Not while she pushes into the reef's soft edge: she rises over the rock there, and nothing is cut, PlaneGoo.cs.)
+        // The cutout (inkdeep-cubes' rule, level_frame's lf_see_cut): no wall drawn but one that may be. On an open level
+        // always on, her line SeaSeeBehind behind her; in a sub-level on at once while rock hides her and SeeHoldSeconds
+        // after, then off at once. (Not while she pushes into the reef's soft edge: she rises over the rock there, PlaneGoo.cs.)
         // (Our camera keeps its own cut-out ray: none, as before Lantern Passage.)
         Vector3? orthoRay = null;
-        bool hidden = _world.Player.Goo <= 0.02f && _level.Hides(_bell.GlobalPosition, _camera.Camera.GlobalPosition, orthoRay);
-        _seeThrough = Mathf.MoveToward(_seeThrough, hidden ? 1f : 0f, dt * (hidden ? 4.5f : 2.2f));
-        _level.SeeThrough(_bell.GlobalPosition, SeeThroughRadius, _dbgNoCarve ? 0f : _seeThrough, orthoRay ?? Vector3.Zero);
+        bool open = Sea is not null;
+        bool hidden = _world.Player.Goo <= 0.02f && (open || _level.Hides(_bell.GlobalPosition, _camera.Camera.GlobalPosition, orthoRay));
+        _seeThrough = hidden ? SeeHoldSeconds : Mathf.Max(0f, _seeThrough - dt);
+        _level.SeeThrough(_bell.GlobalPosition, open ? SeaSeeBehind : SeeThroughRadius, _dbgNoCarve || _seeThrough <= 0f ? 0f : 1f, orthoRay ?? Vector3.Zero);
         // In the curse den's dark her own light is dimmed too, to about half.
         _bell.Dim = 1f - 0.475f * _dark.Amount;
         _minimap.Blackout = _dark.Amount;

@@ -1332,22 +1332,30 @@ at mist distance (inherited fade rule).
 - A layout that fails validation retries with the next seeded attempt, up to **100** attempts.
 - **Passes** are chosen through the highest rock first (the thickest roof).
 - Boulders and bommies are decoration only, never collision.
-- **The cutout** (a presentation rule for walls, as Baldur's Gate 3's; the canopy layer has its own fade): while rock
-  (the reef, a tunnel's roof, a cave's lid) stands between the camera and any part of her (her middle and 0.8 m round
-  it; `LevelView.Hides`), whatever stands between the camera and her plane round her is cut away in a clean round
-  opening (`LevelView.SeeThrough`, level_frame's `lf_see_cut`):
-  - **Its shape:** 3.6 m round her where the camera's ray crosses her plane, its rim wavering a little as rock breaks
-    (fixed to the world, never crawling), its edge a thin 0.3 m band dissolving in fine noise (no screen-door grid).
-  - **What it cuts:** the rock (the ground's heightfield and the free rock) and the coral and flora on it, down to just
-    over the seabed, only on the camera's side of her; the floor she swims over and what stands beyond her stay whole.
-    The shadows stay as they are (the cut is not made from the sun's eye).
-  - **What it shows:** the floor running on under the rock (the see floor: a patch of the ground's own skin at the
-    floor under her, out of the rock's shadow, drawn only where the rock over it along the ray is cut), so the cut
-    reads as the wall gone, never as a hole onto nothing. A faint cool glow rims what is left round the opening.
-  - **Its timing:** it irises open (eased) in about a quarter of a second and closes over about half a second. A wall
-    she only swims beside stays whole. A canopy fading over Clementine is drawn unblurred while it fades.
+- **The cutout** (a presentation rule for walls, as Baldur's Gate 3's; brought back from inkdeep-cubes in 0.115.0; the
+  canopy layer has its own fade): on an open level it is always on; in a sub-level (a cave, a haven, a labyrinth) it is
+  on while rock (the reef, a tunnel's roof, a cave's lid) stands between the camera and any part of her (her middle and
+  0.8 m round it; `LevelView.Hides`), at once, and stays 0.8 s after the last moment anything did, then is gone at once.
+  Whatever stands on the camera's side of her is cut away (`LevelView.SeeThrough`, level_frame's `lf_see_cut`):
+  - **Its shape:** a flat, horizontal slice 0.5 m over her plane. **No wall is drawn but one that may be**
+    (`LevelView.SeeCut`, level_frame's `see_cut`, a metre a texel round her, made again as she swims a quarter metre or
+    her level changes): all rock on the camera's side of her line (0.5 m behind her on an open level, 1.5 m in a
+    sub-level) is cut. Behind her line the rock (a roof or a lid over the water counted as rock) is told apart into
+    bodies, joined through rock behind her line only, and a body is drawn whole unless it is **rooted in front of her**
+    (it meets rock on the camera's side of her line), comes within 2.5 m of her, or is a crumb under 40 m². The cut
+    reaches 3 m out over the water at cut rock's feet (only what stands over the cut's height). Whatever lies within
+    1.2 m of the camera's sight line to her, short of her, is cut too (`lf_see_covers`).
+  - **The cap, always there:** every rock of the level carries a cap inside it at the cut's height
+    (`LevelView.Cap`; an open level's with each chunk), its outline on the rock's own line there, inked as the old cave
+    chart was: near-black, a grey fine-liner along its edge, and bundles of short hatching strokes in a band inside it
+    along the edge (each bundle at its own angle, stopping at its own depth; the odd pebble past the band). Whole rock
+    hides it; wherever the cut takes the rock over it, it shows, steady. The rock's inside is never drawn. The cut's
+    edge on the stumps is outlined in the same ink. The cap keeps its own dark ink in the Lantern look (its post pass
+    leaves it as drawn).
+  - **What it cuts:** the rock and the coral and flora on it; the floor she swims over stays whole. The shadows stay as
+    they are (the cut is not made from the sun's eye).
   - **Verification:** `--at=hidden` starts her where rock hides her (`--dbg-hidden2`: another such spot);
-    `--dbg-nocarve` keeps every wall whole; `--dbg-nofloor` leaves out the see floor.
+    `--dbg-nocarve` keeps every wall whole.
 - **Leaving a level fades all of it** (`TopDownMain.FadeLevelLife`): down a hole, or up and out of a sub-level, the
   old level's rock and flora are cut by the iris, and everything else of it — its creatures and their ink, leaks,
   charge stones, prism stones, springs, seals, mouths, kelp, places and its lights and decals — fades out as the iris's edge passes over

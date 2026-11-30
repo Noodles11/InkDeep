@@ -139,6 +139,9 @@ public partial class LevelView
         if (first) ShowSeaCanopies(c);
         if (_seaMeshes.Remove(c.Key, out var old)) old.QueueFree();
         var mesh = new MeshInstance3D { Mesh = ToMesh(ground), MaterialOverride = _ground, Position = new Vector3(c.Min.X, 0f, c.Min.Y) };
+        // Its cap (the cutout's hatched fill inside its rock at the cut's height), with it.
+        if (Cap(-1, (x, y) => SeaGround(c, c.Heights, x + c.Min.X, y + c.Min.Y), 0, 0, (int)(c.Max.X - c.Min.X), (int)(c.Max.Y - c.Min.Y)) is { } cap)
+            mesh.AddChild(new MeshInstance3D { Mesh = ToMesh(cap), MaterialOverride = _ground, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         _seaRoot.AddChild(mesh);
         _seaMeshes[c.Key] = mesh;
     }

@@ -400,6 +400,10 @@ emptied, it is freed, leaving a core of light.
 
 ## 11. On the screen
 
+- **The cutout and the hatched cap** (0.115.0, from inkdeep-cubes; DESIGN-TOPDOWN §12): on an open level the rock on
+  the camera's side of her (and any body of rock rooted there or coming up to her) is always sliced off flat 0.5 m over
+  her plane, showing the cap inside all the rock: near-black, a grey fine-liner and bands of hatching along its edge.
+
 The [Lantern Passage visual study](VISUAL-STUDY.md) uses procedural chalk-matte reef textures and three lamp shapes, with the crossover's camera (merged in 0.114.0: its tilt and zoom, no yaw, no lead toward her beam). It runs on the same swim-plane simulation with its own light and Murkling tuning.
 
 - **The HUD** (DESIGN-TOPDOWN §9, ADVENTURE §6): top left, Clementine seen from above with her four oral arms as her

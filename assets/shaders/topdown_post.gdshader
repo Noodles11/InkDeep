@@ -440,6 +440,9 @@ void fragment() {
 			float light = reef_lit(world, eye);
 			float hollow = hole_at(world);
 			paint = paint_reef(world, h, normal, value, hollow, light, to_light / max(length(to_light), 0.01));
+			// The cutout's cap (topdown_ground's, flat at the cut's height, LevelView.CapHeight): its own dark ink and
+			// hatching, never repainted.
+			if (abs(h - (RS_PLANE + 0.48)) < 0.05 && normal.y > 0.97) paint = raw;
 			// High near-camera ribs sit quietly at the edges and leave the playable band readable.
 			float peripheral = smoothstep(0.22, 0.50, abs(uv.y - 0.5));
 			paint = mix(paint, void_color * 0.9, 0.53 * peripheral * smoothstep(4.5, 11.0, h));

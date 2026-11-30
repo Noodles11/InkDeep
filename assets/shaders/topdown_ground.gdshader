@@ -1,14 +1,34 @@
-// The level's ground: the reef's skin (reef_surface.gdshaderinc) on the heightfield. What stands between the camera and
-// Clementine is cut open round her (level_frame's lf_see_cut), a faint glow round the opening; the seabed is seen on
-// under the rock through it (see_floor: this skin on a patch under her, drawn only inside the opening).
+// The level's ground: the reef's skin (reef_surface.gdshaderinc) on the heightfield. The rock in front of Clementine
+// is sliced off flat just over her plane (level_frame's lf_see_cut, the cutout of inkdeep-cubes); the cut shows the
+// cap, a flat fill laid inside all the rock at that height at all times (its vertices' colour alpha 0.5:
+// LevelView.Cap), inked dark with a fine-liner along its edge and bundles of hatching strokes inside it.
 shader_type spatial;
 render_mode cull_back;
 
 #include "res://assets/shaders/reef_surface.gdshaderinc"
 
 uniform bool debug_normals = false;
-/// The see floor (LevelView.SeeThrough): a patch of seabed under her, drawn only inside the opening.
+/// The see floor (no longer laid: the cut never takes the floor).
 instance uniform float see_floor = 0.0;
+
+// The cap (the cutout's inside), as the old cave chart was inked: solid near-black (see_cap), a fine-liner along its
+// edge, and bundles of long hatching strokes in a band inside it along the edge (see_line; see_band metres deep, the
+// odd pebble past it). The cut's edge on the rock outlined in the same ink (see_line_width metres, or a couple of
+// pixels). The cap's vertices carry how far into the rock they lie (colour red, in metres over CAP_DEPTH).
+uniform vec3 see_cap = vec3(0.025, 0.028, 0.035);
+uniform vec3 see_line = vec3(0.26, 0.27, 0.3);
+// The hatching, in world metres: its band's depth into the rock, a bundle's size, the gap between its strokes; and a
+// stroke's weight in pixels.
+uniform float see_band = 1.3;
+uniform float see_cell = 0.75;
+uniform float see_gap = 0.2;
+uniform float see_stroke_px = 0.6;
+uniform float see_ink_px = 1.6;
+uniform float see_line_width = 0.18;
+const float CAP_DEPTH = 6.0;
+// The cap's vertices are marked by their colour's alpha (LevelView.CapColour); how far into the rock (metres).
+varying float is_cap;
+varying float cap_in;
 
 // The level's cave openings (LevelView.AddDoors, docs/DIVE.md §6): each one's threshold (xy, map metres) and
 // the way into it (zw), and the passages' depth, open half-width and arch top. The deeper into one, the darker, until
@@ -25,7 +45,9 @@ varying vec3 world_normal;
 uniform float slide = 0.0;
 
 void vertex() {
-	if (slide > 0.0) {
+	is_cap = abs(COLOR.a - 0.5) < 0.1 ? 1.0 : 0.0;
+	cap_in = COLOR.r * CAP_DEPTH;
+	if (slide > 0.0 && is_cap < 0.5) {
 		VERTEX.y = mix(VERTEX.y, CUSTOM0.x, slide);
 		NORMAL = normalize(mix(NORMAL, CUSTOM0.yzw, slide));
 		COLOR = mix(COLOR, CUSTOM1, slide);
@@ -45,6 +67,48 @@ void art(inout ReefSkin s, vec3 local, float hw, float px) {
 	s.albedo = mix(s.albedo, art_beyond(reef_water_deep), ink.y);
 	s.albedo = mix(s.albedo, art_ink_colour(reef_water_deep), ink.x);
 	s.caustic = art_caustic(s.caustic);
+}
+
+float see_hash(vec2 p) {
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
+	return fract(p.x * p.y);
+}
+
+// The cap's ink at a point (w: world metres; d: metres into the rock from its edge; ppm: pixels a metre): bundles of
+// long parallel strokes in a band along the edge, each bundle (a cell see_cell metres across) at its own angle, a few
+// left bare, each stopping at its own depth; past the band the odd pebble. All of it laid in world metres, fixed to the
+// rock as the camera moves; only the strokes' weight is in pixels (see_stroke_px).
+float see_hatch(vec2 w, float d, float ppm) {
+	float band = see_band * (1.0 + 0.28 * sin(w.x * 0.21 + w.y * 0.13) + 0.18 * sin(w.y * 0.37 - w.x * 0.11));
+	if (d > band + 0.8) return 0.0;
+	if (d > band + 0.1) {
+		float pc = see_cell * 0.7;
+		vec2 id = floor(w / pc);
+		if (see_hash(id + 5.3) > 0.12) return 0.0;
+		vec2 c = (id + 0.3 + 0.4 * vec2(see_hash(id + 1.7), see_hash(id + 8.2))) * pc;
+		float r = see_cell * (0.08 + 0.06 * see_hash(id + 2.9));
+		return 1.0 - smoothstep(0.35, 0.9, abs(length(w - c) - r) * ppm);
+	}
+	vec2 g = w / see_cell, gi = floor(g);
+	float best = 1e9;
+	vec2 seed = vec2(0.0), id = vec2(0.0);
+	for (int y = -1; y <= 1; y++)
+	for (int x = -1; x <= 1; x++) {
+		vec2 n = gi + vec2(float(x), float(y));
+		vec2 s = n + 0.15 + 0.7 * vec2(see_hash(n), see_hash(n + 17.1));
+		float dd = length(g - s);
+		if (dd < best) { best = dd; seed = s; id = n; }
+	}
+	if (see_hash(id + 9.1) < 0.1) return 0.0;
+	float ang = see_hash(id + 3.7) * 3.14159;
+	vec2 dir = vec2(cos(ang), sin(ang));
+	float u = dot(w - seed * see_cell, dir) / see_gap;
+	// (Its distance from the nearest stroke's middle, in pixels: the weight stays the same at any zoom.)
+	float off_px = abs(fract(u) - 0.5) * see_gap * ppm;
+	float stroke = 1.0 - smoothstep(see_stroke_px * 0.5, see_stroke_px * 0.5 + 0.55, off_px);
+	float reach = band * (0.7 + 0.3 * see_hash(id + 1.3));
+	return stroke * (1.0 - smoothstep(reach - 0.05, reach + 0.03, d));
 }
 
 // How far into an opening's dark a point of the ground lies (0 outside, 1 black): along its passage, under its roof.
@@ -67,7 +131,28 @@ float door_dark(vec3 p) {
 void fragment() {
 	// (Not from the sun's eye: the rock's shadows stay as they are.)
 	if (lf_portal_cut(world, FRAGCOORD.xy) || !IN_SHADOW_PASS && lf_see_cut(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) discard;
-	if (see_floor > 0.5 && lf_see_dist(world, CAMERA_POSITION_WORLD) > 0.0) discard;
+	// The cap: unlit, inked, everywhere inside the rock at the cut's height (not from the sun's eye).
+	if (is_cap > 0.5) {
+		if (IN_SHADOW_PASS) discard;
+		float ppm = 1.0 / max(length(fwidth(world.xz)) * 0.7071, 1e-4);
+		float d_px = cap_in * ppm;
+		// The fine-liner along its edge, wavering a little; the hatching inside.
+		float liner = 1.0 - smoothstep(see_ink_px * (0.75 + 0.5 * see_hash(floor(world.xz * 0.5))) * 0.5, see_ink_px + 0.5, d_px);
+		float ink = max(liner, 0.85 * see_hatch(world.xz, cap_in, ppm));
+		ALBEDO = vec3(0.0);
+		EMISSION = mix(see_cap, see_line, ink);
+		BACKLIGHT = vec3(0.0);
+		SPECULAR = 0.0;
+		ROUGHNESS = 1.0;
+		NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	} else {
+	// The cut's edge on what is left of the rock: a sharp line along it.
+	float line_width = max(see_line_width, 2.0 * length(fwidth(world.xz)));
+	bool outline = false;
+	if (!IN_SHADOW_PASS && see_through.w > 0.0) {
+		float edge = lf_see_height() - world.y;
+		outline = lf_see_column(world, CAMERA_POSITION_WORLD) && edge >= 0.0 && (edge < line_width || edge / max(fwidth(edge), 1e-4) < 2.0);
+	}
 	vec3 local = lf_local(world);
 	float px = length(fwidth(world.xz));
 	ReefSkin s = reef_surface(local, normalize(world_normal), TIME, px);
@@ -103,12 +188,21 @@ void fragment() {
 	s.caustic *= 1.0 - mist;
 	BACKLIGHT = vec3(s.caustic * 1.5, reef_art == 7 ? 0.0 : show, see_floor);
 	ALBEDO = s.albedo;
-	EMISSION = s.emission + LF_SEE_RIM * lf_see_rim(world, CAMERA_POSITION_WORLD) * 0.35;
+	EMISSION = s.emission;
 	NORMAL = normalize((VIEW_MATRIX * vec4(s.normal, 0.0)).xyz);
 	ROUGHNESS = passage_clear_water ? 1.0 : s.rough;
 	// Matte: next to no reflection of the water's light.
 	SPECULAR = passage_clear_water ? 0.0 : 0.06;
+	if (outline) {
+		// Unlit, flat: the cut's edge a line in the cap's ink.
+		ALBEDO = vec3(0.0);
+		EMISSION = see_line;
+		BACKLIGHT = vec3(0.0);
+		SPECULAR = 0.0;
+		ROUGHNESS = 1.0;
+	}
 	if (debug_normals) { ALBEDO = vec3(0.0); EMISSION = (s.normal * 0.5 + 0.5) * 0.6; }
+	}
 }
 
 void light() {
