@@ -266,8 +266,8 @@ public sealed partial class PlaneWorld
                     continue;
                 }
                 n += worth * light * Options.BeamBurn;
-                // In the colour her pearls give that ray, and the prism stones it passed through (mixed on it with the others').
-                hue |= RayHue(beam) | HueAlong(beam.Position, at);
+                // In the colour her pearls give that ray (mixed on it with the others').
+                hue |= RayHue(beam);
                 beamed = true;
                 BeamBurns = true;
                 float d = Vector2.Distance(beam.Position, at);
@@ -344,8 +344,7 @@ public sealed partial class PlaneWorld
     }
 
     /// <summary>
-    /// Her beam on what is not a creature: the seal its axis falls on gains BeamShots shots' light a second (a coloured
-    /// seal only from light of its colour: her pearls' or the prism stones'), and the ink dots along its axis clear (bloom:
+    /// Her beam on what is not a creature: the seal its axis falls on gains BeamShots shots' light a second, and the ink dots along its axis clear (bloom:
     /// a wider swath; the ash it lights clears in StepAsh).
     /// </summary>
     void StepBeam()
@@ -358,11 +357,10 @@ public sealed partial class PlaneWorld
             if (!ray.Shining || ray == RearBeam || ray == SweepBeam) continue;
             var from = ray.Position;
             var end = ray.LineRadius > 0f ? BeamStop(ray) : ray == Beam ? BeamEnd : StopOf(ray);
-            // (In the colour the prism stones on its way give it.)
-            // (In its pearls' colour and the colour the prism stones on its way give it.)
-            var hue = RayHue(ray) | HueAlong(from, end);
+            // (In its pearls' colour.)
+            var hue = RayHue(ray);
             var contact = ray.LineRadius > 0f ? end + ray.Direction * 0.04f : end;
-            if (_rocks.Exists(r => r.Contains(contact))) StrikeSeal(contact, worth * Dt * BeamFalloff(ray, Vector2.Distance(from, end)) * (Options.SwitchableLight ? HerLightPhysics.Power : 1f), quiet: true, hue: hue);
+            if (_rocks.Exists(r => r.Contains(contact))) StrikeSeal(contact, worth * Dt * BeamFalloff(ray, Vector2.Distance(from, end)) * (Options.SwitchableLight ? HerLightPhysics.Power : 1f), quiet: true);
             // (Bloom clears a wider swath of ink.)
             float bloom = (hue & LightHue.Green) != 0 ? ColourTuning.Bloom(ColourTuning.BloomClear, Run.Loadout.Shot.Bloom) : 1f;
             float width = ray.LineRadius > 0f ? ray.LineRadius : HerLightTuning.BeamDots;
@@ -380,7 +378,7 @@ public sealed partial class PlaneWorld
             var face = FirstBlocked(glow.Position, seal.Emblem, 0.1f);
             if (!seal.Rock.Contains(face, 0.3f)) continue;
             float light = GlowFalloff(glow, Vector2.Distance(glow.Position, face));
-            StrikeSeal(face, light * BeamTick * HerLightTuning.BeamShots * LightTuning.GlowShare * LampPower * Dt, quiet: true, hue: HerHue | HueAlong(glow.Position, face));
+            StrikeSeal(face, light * BeamTick * HerLightTuning.BeamShots * LightTuning.GlowShare * LampPower * Dt, quiet: true);
         }
 
         if (Dots is not { } dots) return;

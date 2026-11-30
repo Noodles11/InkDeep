@@ -14,7 +14,7 @@ page**, then the system documents (§0), then DESIGN-TOPDOWN.md, then anything i
 |---|---|
 | **GAME.md** (this page) | The whole game in brief, and the decisions that bind the rest. |
 | [THEME-BIBLE.md](THEME-BIBLE.md) | The guideline: theme, pillars, lore, look, sound, voice, and the theme tests every idea must pass. |
-| [LIGHT-AND-GRAPH.md](LIGHT-AND-GRAPH.md) | Light as life: her aura and beam, what light does, charge and prism stones, murklings hunting light; the dive as a graph of reefs; places and sub-levels. |
+| [LIGHT-AND-GRAPH.md](LIGHT-AND-GRAPH.md) | Light as life: her aura and beam, what light does, charge stones, murklings hunting light; the dive as a graph of reefs; places and sub-levels. |
 | [DIVE.md](DIVE.md) | Jellies (save slots), what she keeps and loses, the camera, havens, folk as depth bosses, leak caves, labyrinths, requests and chains. |
 | [ADVENTURE.md](ADVENTURE.md) | Leaks, the ink, fish that turn, corrupted fish, the abyss reef, her oral arm and the HUD's gauge, Crab Deals. |
 | [CORRUPTION.md](CORRUPTION.md) | The corruption war: every corrupted creature, meters and corruption rings, Drippus Prime, Queen Clam, light springs, her corruption meter. |
@@ -119,8 +119,8 @@ the reef was never being called home. It was being kept.
   its subject and cast (DESIGN-TOPDOWN §4.8).
 - **Its light**: light springs where she heals, charge stones (40 to a level, 7 m apart) any light of hers lights
   (her beam or her glow) and that **stay lit for good** (0.113.0, `ChargeStone.Kept`: never fading, nothing drinking
-  them, the reef round them kept shown, `LightMemory.Keep`), a trio that hides a cache, prism stones she pushes into
-  line to colour her light for coloured seals.
+  them, the reef round them kept shown, `LightMemory.Keep`), a trio that hides a cache. (Prism stones and the coloured seals
+  they opened are gone since 0.121.0: every seal takes any of her light.)
 - **Clams** (0.93.0, `PlaneClams.cs`, `ClamRoomView`): a giant clam lying shut on the path (a place, as often as the
   clam rooms were, but in the open water rather than a cave). Any light touching it opens it, once and for good: its
   upper valve swings back with an overshoot and shows what it kept, a pearl (90%) with its light pouring out of the
@@ -173,6 +173,9 @@ the reef was never being called home. It was being kept.
     she gathers, then over 0.9 s this level's reef morphs where it stands into the next slice's shape (each chunk mesh
     carries the level below's height, normal and colour at its vertices, `LevelView.MorphSea`; `topdown_ground`'s
     `slide` blends them), its life, decoration, arches and roofs fading, and the level below takes over exactly there.
+    Its cutout's cap slides with it (0.121.0, `LevelView.MorphCap`): laid afresh over each chunk with the rock's height
+    over it in both shapes, kept only where the sliding rock stands over it, so its outline and hatching follow the
+    rock's line at every moment of the slide.
     A dive into the lair (to the depth's boss arena) and out of an arena keeps the iris. The tutorial's rift is an
     open level too (since 0.110.0): its holes and its lair lead on into the first real depth, as the Crack did.
   - **Its lair** (0.98.0, `OpenSea.Lair`): every open level has one way to its boss, a hole down in a chunk five cells
@@ -201,10 +204,9 @@ the reef was never being called home. It was being kept.
     rock, in place of a template's marks), of the Ruins' amphorae, and by a chance shared out over the chunks the one
     charge stones' trio of the whole level. **Secret rooms**: a chunk holding a treasure (a clam, a shell cache, a relic)
     is one by `OpenSea.SecretChance` (0.3, never the lair or her first): a sealed wall stands across each of its ways,
-    raised in its own heights (and in its neighbours' padding, so they meet), with the sim's seal over it; now and then
-    (`SeaPrism`, 0.4) it takes only coloured light, its prism stones bedded out before it. One seal opened opens the
+    raised in its own heights (and in its neighbours' padding, so they meet), with the sim's seal over it. One seal opened opens the
     whole room (0.101.1: its walls are one set of its heights): its chunk takes its heights without them, the window is
-    filled again and its ground redrawn, the chunks round it too (their padding, now or when made later); seals and stones come and go with
+    filled again and its ground redrawn, the chunks round it too (their padding, now or when made later); seals come and go with
     their chunk, kept as she left them. **Kelp beds** are made with each chunk (a quarter of them; the Kelp Forest's
     more), copied into the window as its holes are, so the Kelp Forest tangles her in them; and a fifth of its ways
     between chunks hold a **kelp curtain** (`SeaCurtain`; none on a secret room's).
@@ -360,7 +362,7 @@ emptied, it is freed, leaving a core of light.
   rays, a helix, a floodlight (proposals/BEAM-PEARLS-PLAN.md has the rest of the carry-over).
 - **Her light's colours** (LIGHT-AND-GRAPH §10): Fire Coral, Glowing Moss and Frost Kelp tint her light ember, bloom and
   frost; a split beam deals them across its rays, and where they meet on a creature they mix as light does (sunfire,
-  shatter, lull, daybreak), each mix doing more. Coloured light opens coloured seals and colours charge stones.
+  shatter, lull, daybreak), each mix doing more. Coloured light colours charge stones.
 - **Her light's paths on rock** (LIGHT-AND-GRAPH §11): Mirror Scale bounces it, Mitosis forks it, Boomerang Shrimp
   sends it back along its way, Ghost Jelly takes it through thin walls; the rays born take each other's words where
   they land (Cathedral, Hall of Mirrors), always with less light than arrived.
@@ -390,7 +392,7 @@ emptied, it is freed, leaving a core of light.
   tenth), freeing fish, freeing bosses. Each level is a **skill point**, laid on one of her modifiers in the pause menu.
 - **Her look**: a new save is made on the title's jelly card (`LookForm`): no name to give (since 0.111.0 every save is
   Clementine's, its card named by its place, "Save 1" to "Save 3", and showing where her dive stands: its depth and
-  its time so far, or the depth the next begins at), only the shape of her four gonads (`JellyLook`); the shape can be changed at the haven's mirror, once Kip is home. **Her colours are not picked
+  its time so far, or the depth the next begins at), and since 0.121.0 nothing to choose: she wears the default gonads (`JellyLook`); their shape can be changed at the haven's mirror, once Kip is home. **Her colours are not picked
   (0.76.0):** every jelly's colours follow her light, as her beam and her shots do (`HerColor.FollowLight`, each frame
   from `PlaneWorld.HerSpectrum`: her colour words, or her light set by hand in the F1 menu). Her light is the
   spectrum's colour; her bell and arms a deeper, richer shade of its hue; her tentacle tips a paler one; her glow and

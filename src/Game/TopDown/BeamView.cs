@@ -12,16 +12,14 @@ namespace OctoShoots.Game.TopDown;
 /// cone is cast in three dimensions each frame (BeamShadow), each stopped by the seabed, rock, or a creature's round
 /// body, and the water glows only where the light gets to (her_beam_volume.gdshader, marched along each pixel's line of
 /// sight): every creature casts its own round shadow down the beam, as wide as its body. Lines of her light across her
-/// plane (PlaneWorld.LineReach, about one a degree) are cast as well, for how far it reaches and for prism stones'
-/// colours. Her own beam also has a spotlight from her bell level along it, lighting the reef it falls on (its
+/// plane (PlaneWorld.LineReach, about one a degree) are cast as well, for how far it reaches. Her own
+///  beam also has a spotlight from her bell level along it, lighting the reef it falls on (its
 /// shadows keep it off what lies behind the walls and behind the creatures), and its shadow grid goes to the reef's own
 /// light (her_beam_shadow; reef_show's rs_beam). A split beam's other rays (docs/proposals/BEAM-PEARLS-PLAN.md) are cones of their
 /// own; Rear Fin's and Lighthouse's are fainter. The corrupted show where any of them falls (her_beam_lit: the whole of
 /// her beam's fan, every ray of it within it; her_beam2_lit, her_beam3_lit Rear Fin's and Lighthouse's, with their _dir)
 /// and sear where her own burns (her_beam_at). Electric Eel Tail's arcs flicker between what her beam burns and what it
-/// arcs on to. Where a line goes into a prism stone (PlanePrismStones.cs) her light lands on it, and out of its far side
-/// goes on in the stone's colour (mixed as light mixes through more than one): a band of that colour laid between the
-/// lines that carry it, to where they end, and a light of that colour where her own beam's axis lands.
+/// arcs on to. A coloured beam (her pearls') lays a light of its colour where its axis lands.
 /// </summary>
 public partial class BeamView : Node3D
 {
@@ -64,14 +62,8 @@ public partial class BeamView : Node3D
     SpotLight3D _spot = null!;
     MeshInstance3D _arcs = null!;
     ImmediateMesh _arcMesh = null!;
-    /// <summary>Her light come out of prism stones in their colours, laid out afresh each frame (world), and a light where her beam's coloured axis lands.</summary>
-    MeshInstance3D _tint = null!;
-    ImmediateMesh _tintMesh = null!;
-    bool _tintBegun;
+    /// <summary>A light where her beam's coloured axis lands.</summary>
     OmniLight3D _tintLight = null!;
-    readonly List<(float In, float Out, LightHue Hue, float Across)> _hues = new(), _prevHues = new();
-    /// <summary>How strong the coloured light is near the stone it comes out of, and at the end of its way.</summary>
-    const float TintNear = 0.3f, TintFar = 0.1f;
     /// <summary>How much thicker a coloured ray's haze is drawn (docs/LIGHT-AND-GRAPH.md §10).</summary>
     const float ColouredHaze = 1.7f;
     float _time;
@@ -111,17 +103,6 @@ public partial class BeamView : Node3D
             },
         };
         AddChild(_arcs);
-        _tintMesh = new ImmediateMesh();
-        _tint = new MeshInstance3D
-        {
-            Mesh = _tintMesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = 40f,
-            MaterialOverride = new StandardMaterial3D
-            {
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add, NoDepthTest = false,
-            },
-        };
-        AddChild(_tint);
         _tintLight = new OmniLight3D { OmniRange = 3.5f, OmniAttenuation = 1.2f, ShadowEnabled = false, Visible = false, LightSpecular = 0.4f };
         AddChild(_tintLight);
         var white = Image.CreateEmpty(1, 1, false, Image.Format.Rgba8);
@@ -130,14 +111,13 @@ public partial class BeamView : Node3D
     }
 
     /// <summary>
-    /// A beam's lines across her plane cast (and the coloured light out of the prism stones they go through laid out).
+    /// A beam's lines across her plane cast.
     /// Returns how far its longest line gets (metres).
     /// </summary>
     float LayFan(PlaneWorld world, LightEmitter beam, float strength)
     {
         float half = beam.HalfAngle, range = Mathf.Max(beam.Range, 0.1f);
         int n = Mathf.Clamp(Mathf.CeilToInt(2f * Mathf.RadToDeg(half) / LineDegrees), LeastLines, MostLines);
-        _prevHues.Clear();
         float longest = 0f;
         for (int k = 0; k <= n; k++)
         {
@@ -147,52 +127,8 @@ public partial class BeamView : Node3D
                 beam.Direction.X * Mathf.Sin(a) + beam.Direction.Y * Mathf.Cos(a));
             float len = world.LineReach(beam.Position, way, range, out bool hit);
             longest = Mathf.Max(longest, len);
-            // Into a prism stone her own light lands on it; out of it, it goes on in its colour.
-            world.HuesAlong(beam.Position, way, len, _hues);
-            if (_hues.Count > 0) TintBetween(beam.Position, way, len, k > 0 ? _prevWay : way, strength);
-            _prevHues.Clear();
-            _prevHues.AddRange(_hues);
-            _prevWay = way;
-            _prevLen = len;
         }
         return longest;
-    }
-
-    System.Numerics.Vector2 _prevWay;
-    float _prevLen;
-
-    /// <summary>
-    /// The coloured light between this line and the one before it: each stretch of this line out of a stone, to the next
-    /// stone or its end, joined to the stretch of the same colour on the line before (if it has one).
-    /// </summary>
-    void TintBetween(System.Numerics.Vector2 from, System.Numerics.Vector2 way, float len, System.Numerics.Vector2 prevWay, float strength)
-    {
-        if (_prevHues.Count == 0 || strength <= 0.001f) return;
-        float y = LevelMap.SwimBand + OriginLift;
-        Vector3 P(System.Numerics.Vector2 w, float t) => new(from.X + w.X * t, y, from.Y + w.Y * t);
-        for (int i = 0; i < _hues.Count; i++)
-        {
-            var hue = _hues[i].Hue;
-            float a0 = _hues[i].Out, a1 = i + 1 < _hues.Count ? _hues[i + 1].In : len;
-            int j = _prevHues.FindIndex(h => h.Hue == hue);
-            if (j < 0 || a1 <= a0) continue;
-            float b0 = _prevHues[j].Out, b1 = j + 1 < _prevHues.Count ? _prevHues[j + 1].In : _prevLen;
-            if (b1 <= b0) continue;
-            if (!_tintBegun)
-            {
-                _tintMesh.SurfaceBegin(Mesh.PrimitiveType.Triangles);
-                _tintBegun = true;
-            }
-            var c = OctoShoots.Game.Fx.HueColor.Of(hue);
-            // Bright as it comes out of the stone, fainter along its way, and soft at its sides (where it went through
-            // the stone's rim).
-            float edgeA = 1f - Mathf.SmoothStep(0.45f, 1f, _hues[i].Across), edgeB = 1f - Mathf.SmoothStep(0.45f, 1f, _prevHues[j].Across);
-            Color nearA = new(c, TintNear * strength * edgeA), farA = new(c, TintFar * strength * edgeA);
-            Color nearB = new(c, TintNear * strength * edgeB), farB = new(c, TintFar * strength * edgeB);
-            void V(Vector3 p, Color col) { _tintMesh.SurfaceSetColor(col); _tintMesh.SurfaceAddVertex(p); }
-            V(P(way, a0), nearA); V(P(prevWay, b0), nearB); V(P(prevWay, b1), farB);
-            V(P(way, a0), nearA); V(P(prevWay, b1), farB); V(P(way, a1), farA);
-        }
     }
 
     /// <summary>
@@ -265,8 +201,6 @@ public partial class BeamView : Node3D
         // (Faint until she has gathered lumens: PlaneWorld.BeamGlow.)
         dim *= world.BeamGlow;
         int i = 0;
-        _tintMesh.ClearSurfaces();
-        _tintBegun = false;
         _tintLight.Visible = false;
         // Her beam's fan as a whole, for what it shows: out to its farthest ray's stop, as wide as its rays reach.
         float reach = 0f;
@@ -428,7 +362,7 @@ public partial class BeamView : Node3D
             if (!main) continue;
             if (_spot.Visible)
             {
-                var hue = world.HueAlong(beam.Position, world.BeamEnd) | rayHue;
+                var hue = rayHue;
                 if (hue != LightHue.None)
                 {
                     _tintLight.Visible = true;
@@ -454,7 +388,6 @@ public partial class BeamView : Node3D
             if (_fans[k].Line is { } line) line.Visible = false;
         }
         for (int k = glints; k < _glints.Count; k++) _glints[k].Visible = false;
-        if (_tintBegun) _tintMesh.SurfaceEnd();
         // What her beam shows (her_reveal), the whole of its fan: along her aim, as wide as its rays spread.
         var her = new Vector3(world.Beam.Position.X, LevelMap.SwimBand + OriginLift, world.Beam.Position.Y);
         var aim = new Vector3(world.BeamAim.X, 0f, world.BeamAim.Y);

@@ -16,8 +16,8 @@ namespace OctoShoots.Game.Title;
 /// empty slot a round, see-through (+) button. The slot chosen lights up (its jelly shines; the others are switched off
 /// like lamps) and its card holds Dive (her dive, continued or begun, docs/DIVE.md) and Delete (asked twice). Each card
 /// names its save by its place (no name of her own to give) and shows where her dive stands: its depth and its time.
-/// The (+) makes a new save: Clementine swims into that slot wearing the form under her as it is set — the shape of
-/// her gonads, and her glow, arm and tentacle-tip colours — and Dive wakes her. With every slot taken, one must be
+/// The (+) makes a new save: Clementine swims into that slot in the default look (no shape or colour to choose; her
+/// colours follow her light) and Dive wakes her. With every slot taken, one must be
 /// deleted first.
 /// </summary>
 public partial class JellyCard : Control
@@ -96,6 +96,8 @@ public partial class JellyCard : Control
         grid.AddThemeConstantOverride("v_separation", 8);
         _form.AddChild(grid);
         _look = new LookForm(grid, RowLabel, new JellyLook());
+        // (The gonads' shape is not chosen here: a new jelly wears the default; the bay's mirror still changes it.)
+        grid.Visible = false;
         _problem = DrawerStyle.Line("", DrawerStyle.Gold, 14);
         _form.AddChild(_problem);
         var go = new HBoxContainer();

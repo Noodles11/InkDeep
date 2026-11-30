@@ -50,7 +50,7 @@ public sealed class ChargeStone : ILightOwner
     public int Colour;
     /// <summary>Seconds of glow it holds (0: dark).</summary>
     public float Charge;
-    /// <summary>The colour of her light that last charged it (her pearls', the prism stones'): it glows in it and lends it to what is in its light.</summary>
+    /// <summary>The colour of her light that last charged it (her pearls'): it glows in it and lends it to what is in its light.</summary>
     public LightHue Lent;
     public LightEmitter Light = null!;
     public float Seed;
@@ -239,7 +239,7 @@ public sealed partial class PlaneWorld
                     float l = BeamLight(beam, c.Position, 0f, ChargeStoneTuning.Radius, c);
                     if (l <= 0f) continue;
                     light += worth * l;
-                    hue |= RayHue(beam) | HueAlong(beam.Position, c.Position);
+                    hue |= RayHue(beam);
                 }
             // Her glow charges it too, where it reaches it.
             if (!Options.SwitchableLight && !Defeated && AuraPower is > 0f and var power && LightQuery.Brightness(Aura, c.Position) is > 0f and var b && LineOfSight(Aura.Position, c.Position))

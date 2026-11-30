@@ -41,10 +41,6 @@ public sealed partial class PlaneWorld
         }
     }
 
-    /// <summary>The chance a sealed chunk's seal takes only coloured light (its prism stones out before it).</summary>
-    public const float SeaPrism = 0.4f;
-    /// <summary>The prism stones' seals (an open level's seals come and go: their indices are set again from these).</summary>
-    readonly Dictionary<PrismStone, SecretSeal> _prismSeal = new();
 
     /// <summary>The other seals of an open level's secret room (none on a template level).</summary>
     IEnumerable<SecretSeal> RoomSeals(SecretSeal seal)
@@ -99,12 +95,11 @@ public sealed partial class PlaneWorld
                 Hold(o, true);
             }
             _seaLive[inSea] = back;
-            Reindex();
             return;
         }
         var rng = new Rng(Map.Seed ^ 0x5EAF_EA7UL ^ ((ulong)(uint)(int)MathF.Round(inSea.X) << 32) ^ (uint)(int)MathF.Round(inSea.Y));
         var had = (OpticWalls.Count, Flora.Count, LightRooms.Count, Pockets.Count, Fauna.Count, ChargeStones.Count, Springs.Count);
-        var more = (Vases.Count, Vaults.Count, Seals.Count, PrismStones.Count, Trio);
+        var more = (Vases.Count, Vaults.Count, Seals.Count, Trio);
         if (rng.NextFloat() < 1f / SeaChunks && spot(SpringTuning.Clearance) is { } at)
         {
             float pool = SpringTuning.Pool * (1f + OctoShoots.Core.Items.LuckTuning.SpringPool(Map.Luck));
@@ -129,15 +124,12 @@ public sealed partial class PlaneWorld
             PlaceChargeTrio();
             if (Options.Vases || Map.Biome == OctoShoots.Core.Run.Biome.SunkenRuins) PlaceVases();
             PlaceVaults();
-            // A secret room's ways in: a sealed wall across each (its heights are the chunk's own), now and then coloured.
-            var beds = new List<Vector2>();
+            // A secret room's ways in: a sealed wall across each (its heights are the chunk's own).
             foreach (var (wayAt, way, half) in seals)
             {
                 var rock = new WeakRock(wayAt - way * OpenSea.SealThick, MathF.Min(half + 0.5f, WeakRock.GateHalf + WeakRock.GateMore), -1, way, OpenSea.SealThick, SealKind.Secret);
                 Seals.Add(new SecretSeal { Rock = rock, Facing = way, Emblem = rock.Center + way * rock.Thick });
                 _rocks.Add(rock);
-                if (ColourSeal(Seals.Count - 1, rng, beds, SeaPrism) is { } stones)
-                    foreach (var s in stones) _prismSeal[s] = Seals[^1];
             }
         }
         finally
@@ -157,8 +149,7 @@ public sealed partial class PlaneWorld
         mine.Items.AddRange(Vases.GetRange(more.Item1, Vases.Count - more.Item1));
         mine.Items.AddRange(Vaults.GetRange(more.Item2, Vaults.Count - more.Item2));
         mine.Items.AddRange(Seals.GetRange(more.Item3, Seals.Count - more.Item3));
-        mine.Items.AddRange(PrismStones.GetRange(more.Item4, PrismStones.Count - more.Item4));
-        if (Trio is { } trio && more.Item5 is null) mine.Items.Add(trio);
+        if (Trio is { } trio && more.Item4 is null) mine.Items.Add(trio);
         _seaLive[inSea] = mine;
     }
 
@@ -183,15 +174,8 @@ public sealed partial class PlaneWorld
             _seaLive.Remove(key);
             _seaParked[key] = s;
         }
-        Reindex();
     }
 
-    /// <summary>Each prism stone's seal by its place in the seals (they come and go with their chunks).</summary>
-    void Reindex()
-    {
-        foreach (var s in PrismStones)
-            if (_prismSeal.TryGetValue(s, out var seal)) s.Seal = Seals.IndexOf(seal);
-    }
 
     /// <summary>A feature into the sim's lists, or out of them.</summary>
     void Hold(object o, bool keep)
@@ -207,7 +191,6 @@ public sealed partial class PlaneWorld
             case LightSpring s: Toggle(Springs, s, keep); break;
             case PlaneVase v: Toggle(Vases, v, keep); break;
             case PlaneVault v: Toggle(Vaults, v, keep); break;
-            case PrismStone s: Toggle(PrismStones, s, keep); break;
             case ChargeTrio t:
                 if (keep) Trio = t;
                 else if (Trio == t) Trio = null;
@@ -258,10 +241,6 @@ public sealed partial class PlaneWorld
             case LightSpring s: s.Position -= by; break;
             case PlaneVase v: v.Position -= by; break;
             case PlaneVault v: v.Position -= by; break;
-            case PrismStone s:
-                s.Position -= by;
-                s.Bed -= by;
-                break;
             case ChargeTrio t: t.Middle -= by; break;
             case SecretSeal s:
                 // (Its wall in the sim's rocks moves with them: only the seal's own copy here.)

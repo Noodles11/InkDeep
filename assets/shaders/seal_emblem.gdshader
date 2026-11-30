@@ -1,8 +1,7 @@
 // A sealed wall's carving (DESIGN-TOPDOWN §4.2; SealView): an X carved faintly in the wall, easy to miss (shape 0: a
 // secret's, a tunnel's), or a sword (shape 1: the way into the boss's arena), its crimson smouldering in the groove
 // (ember). Her light striking it fills the carving from its heart outward (the X's crossing, the sword's guard); each
-// strike flashes it. A coloured seal's X (PrismStones: it takes only light of its colour) glows faintly in its colour
-// even unlit (ember), so it can be read from afar. Drawn on a patch of the wall's own surface (SealView.Carve), laid out as seen from above; its
+// strike flashes it. Drawn on a patch of the wall's own surface (SealView.Carve), laid out as seen from above; its
 // vertex alpha keeps it to the rock (none on the seabed at the wall's foot).
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;

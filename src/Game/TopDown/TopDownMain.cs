@@ -25,8 +25,8 @@ namespace OctoShoots.Game.TopDown;
 /// level, any pearls), F3 toggles the debug map, R regenerates from the seed field.
 /// Verification flags: --seed=, --cycle=, --depth=, --level=, --at=start|arch|arch-near|cave|exit|hole|kelp|shop|shop-out|cache|cache-near|secret|secret-in|clam|clam-pearl|mob|boss|spring|spring-in,
 /// --autopilot, --dive (dives whenever it can), --dbg-pad (on the controller from the start), --calm (no creatures), --fire, --pearls=, --hp=, --luck=, --boss-hp=, --paused, --map, --f3, --no-focus, --dbg-nofog (no floor fog),
-/// --at=optic (facing the first mirror plate or lightglass pane), --at=room (beside the first light room), --dbg-f1 (the F1 menu open), --dbg-light=r,g,b,power,coherence,width,pulse (her light set by hand), --capture=dir --frames=a,b, --dbg-say=text (a message banner, a second in), --dbg-loose=id (that pearl loose near her), --dbg-clam=id (a shut clam keeping that pearl 8 m off her), --at=prism|trio|charge (in a prism stones' bed, a charge stones' trio's
-/// nook, before a charge stone), --dbg-prism (a coloured seal's stones laid on her way to it; --fire aims at it), --dbg-shadow (her beam held
+/// --at=optic (facing the first mirror plate or lightglass pane), --at=room (beside the first light room), --dbg-f1 (the F1 menu open), --dbg-light=r,g,b,power,coherence,width,pulse (her light set by hand), --capture=dir --frames=a,b, --dbg-say=text (a message banner, a second in), --dbg-loose=id (that pearl loose near her), --dbg-clam=id (a shut clam keeping that pearl 8 m off her), --at=trio|charge (a charge stones' trio's
+/// nook, before a charge stone), --dbg-shadow (her beam held
 /// along the most open way, two murklings held still in it), --dbg-sense (the same with her beam dark and the murklings
 /// held past her glow: unseen, sensed),
 /// --dbg-charge (every charge stone charged), --at=gate (swims into the boss arena through its
@@ -55,8 +55,6 @@ public partial class TopDownMain : Node3D
     HoleView _holes = null!;
     /// <summary>the charge stones in the walls.</summary>
     ChargeStoneView _chargeStones = null!;
-    /// <summary>The prism stones in their beds.</summary>
-    PrismStoneView _prismStones = null!;
     /// <summary>Verification (--dbg-charge): every charge stone charged full as she arrives.</summary>
     bool _dbgChargeStones;
     CurrentView _currents = null!;
@@ -381,12 +379,6 @@ public partial class TopDownMain : Node3D
     string? _dbgLoose;
     /// <summary>Verification (--dbg-clam=id): a shut clam keeping that pearl 8 m from her at the start (out of her glow).</summary>
     string? _dbgClam;
-    /// <summary>
-    /// Verification (--dbg-prism; with --at=prism): the first coloured seal's stones of its colour laid on her way to its
-    /// carving, and --fire aims at it.
-    /// </summary>
-    bool _dbgPrism;
-    SecretSeal? _dbgPrismSeal;
     /// <summary>Verification (--dbg-shadow): her beam held along the most open way from her, two murklings held still in it (her beam's shadows).</summary>
     bool _dbgShadow;
     bool _dbgLance;
@@ -510,8 +502,6 @@ public partial class TopDownMain : Node3D
         AddChild(_cores);
         _chargeStones = new ChargeStoneView();
         AddChild(_chargeStones);
-        _prismStones = new PrismStoneView();
-        AddChild(_prismStones);
         _motes = new LightMotes();
         AddChild(_motes);
         _holes = new HoleView();
@@ -690,7 +680,6 @@ public partial class TopDownMain : Node3D
             else if (arg.StartsWith("--dbg-diveclock=") && float.TryParse(Value("--dbg-diveclock="), NumberStyles.Float, CultureInfo.InvariantCulture, out float dc)) _dbgDiveClock = dc;
             else if (arg.StartsWith("--dbg-loose=")) _dbgLoose = Value("--dbg-loose=");
             else if (arg.StartsWith("--dbg-clam=")) _dbgClam = Value("--dbg-clam=");
-            else if (arg == "--dbg-prism") _dbgPrism = true;
             else if (arg.StartsWith("--dbg-moment=")) _dbgMoment = float.Parse(Value("--dbg-moment="), CultureInfo.InvariantCulture);
             else if (arg.StartsWith("--boss=")) _dbgBoss = Value("--boss=");
             else if (arg == "--boss-level") _dbgBossLevel = true;
@@ -1657,17 +1646,6 @@ public partial class TopDownMain : Node3D
             _dbgWard = false;
         }
         if (_dbgExit) _world.ExitOpen = true;
-        if (_dbgPrism && _world.Seals.FirstOrDefault(s => s.Hue != LightHue.None) is { } tinted)
-        {
-            _dbgPrism = false;
-            _dbgPrismSeal = tinted;
-            int index = _world.Seals.IndexOf(tinted);
-            var her = _world.Player.Position;
-            var way = System.Numerics.Vector2.Normalize(tinted.Emblem - her);
-            int n = 0;
-            foreach (var stone in _world.PrismStones.Where(s => s.Seal == index))
-                stone.Position = (stone.Hue & tinted.Hue) != 0 ? her + way * (2f + 1.9f * n++) : her + way * 2f + new System.Numerics.Vector2(-way.Y, way.X) * 2.2f;
-        }
         if (_dbgClam is { } kept)
         {
             _dbgClam = null;
@@ -2337,8 +2315,6 @@ public partial class TopDownMain : Node3D
             "exit" => _map.Exit.Position + new System.Numerics.Vector2(0f, _map.Exit.Radius + 3f),
             "hole" => _map.Exit.Position,
             // Before the charge stone nearest her start, a few metres out from its wall.
-            // In a prism stones' bed, on its far side from its seal.
-            "prism" => _world.PrismStones.Select(s => (System.Numerics.Vector2?)(s.Bed + System.Numerics.Vector2.Normalize(s.Bed - _world.Seals[s.Seal].Emblem) * 2.6f)).FirstOrDefault(),
             // In a charge stones' trio's nook.
             "trio" => _world.Trio is { } trio0 ? trio0.Middle : null,
             "charge" => _world.ChargeStones.OrderBy(c => System.Numerics.Vector2.Distance(c.Position, _map.Start.Position)).Select(c => (System.Numerics.Vector2?)(c.Position + c.Out * 3f)).FirstOrDefault(),
@@ -3291,7 +3267,6 @@ public partial class TopDownMain : Node3D
         Guard("lamps", () => _lamps.Sync(_world, dt));
         Guard("holes", () => _holes.Sync(_world, dt));
         Guard("charge stones", () => _chargeStones.Sync(_world, dt));
-        Guard("prism stones", () => _prismStones.Sync(_world, dt));
         Guard("showcase", () => StepShowcase(dt));
         // Her glow out: her bell all but dark (her light going out at the end has its own).
         if (!_dying) _bell.Lit = Mathf.MoveToward(_bell.Lit, !_world.Options.SwitchableLight && _world.GlowOff ? GlowOffLit : 1f, dt * 5f);
@@ -3636,7 +3611,7 @@ public partial class TopDownMain : Node3D
     IEnumerable<Node> LevelLife => new Node[]
     {
         _crab, _combat, _puffers, _reefFish, _curseDen, _clamRooms, _geysers, _boss, _damage, _currents, _vases, _vaults, _relics, _abyss,
-        _kelp, _chargeStones, _prismStones, _cores, _lamps, _motes, _seals, _surgeView, _blight, _ash, _adventure, _springs, _portals,
+        _kelp, _chargeStones, _cores, _lamps, _motes, _seals, _surgeView, _blight, _ash, _adventure, _springs, _portals,
         _mirrorView, _fanView, _vapour,
     };
 
@@ -4960,7 +4935,7 @@ public partial class TopDownMain : Node3D
             input.Fire = _dbgShoot;
             return true;
         }
-        System.Numerics.Vector2? target = _dbgPrismSeal is { } aimed ? aimed.Emblem : _world.Boss is { Stage: BossStage.Fight } queen ? queen.Position
+        System.Numerics.Vector2? target = _world.Boss is { Stage: BossStage.Fight } queen ? queen.Position
             : _world.Mobs.Where(m => m.Alive).OrderBy(m => System.Numerics.Vector2.Distance(m.Position, from)).Select(m => (System.Numerics.Vector2?)m.Position).FirstOrDefault()
               // Else the nearest corrupted creature (not the wardens: what they guard).
               ?? _world.Murklings.Where(m => m.Alive && !m.Budding).Select(m => m.Position)

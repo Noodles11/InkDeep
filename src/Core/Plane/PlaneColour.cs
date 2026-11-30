@@ -8,8 +8,8 @@ namespace OctoShoots.Core.Plane;
 /// The colours of her light (docs/LIGHT-AND-GRAPH.md §10, the light grammar's first words): three pearls tint it,
 /// Fire Coral ember (red), Glowing Moss bloom (green), Frost Kelp frost (blue), each copy deepening its tint. One ray
 /// takes all her colours mixed; a split beam deals them across its rays, left to right in turn. Where coloured light
-/// falls on a corrupted creature the colours of every ray (and of the prism stones it passed through, and of a charge
-/// stone she lit in colour) mix on it, as light mixes, and act:
+/// falls on a corrupted creature the colours of every ray (and of a charge stone she lit in
+/// colour) mix on it, as light mixes, and act:
 /// <list type="bullet">
 /// <item>ember: it keeps burning EmberTime after the light has left it;</item>
 /// <item>bloom: ink and ash clear BloomClear × as fast in it, and a murkling it frees leaves BloomCore × the light;</item>
@@ -89,7 +89,7 @@ public sealed partial class PlaneWorld
         for (int i = 1; i < layout.Count; i++) _rayHue[i - 1] = hueOf[i];
     }
 
-    /// <summary>The colour her pearls give one of her beams (before any prism stone it passes through).</summary>
+    /// <summary>The colour her pearls give one of her beams .</summary>
     public LightHue RayHue(LightEmitter beam)
     {
         if (beam == Beam) return _beamHue;

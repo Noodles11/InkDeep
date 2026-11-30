@@ -132,7 +132,7 @@ public sealed partial class PlaneWorld
                 // Its light where it lands, against what it had at her bell (light is conserved).
                 float falloff = beam.Shape == LightShape.Point ? GlowFalloff(beam, len) : BeamFalloff(beam, len);
                 float left = worth * falloff / LightTuning.NearLight;
-                var landed = hue | HueAlong(beam.Position, at);
+                var landed = hue;
                 // Her light divided where it meets a wall: a mirror, a pane, the biome's rock (PlaneOpticWalls.cs).
                 if (optics)
                 {

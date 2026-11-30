@@ -117,32 +117,11 @@ magenta, amber, lime, violet, ice blue). Dark, a faint glint shows where one is.
   once (14 s of glow each gives her time to go round them), a secret cache of 12 shells bursts up from the sand there
   with a burst of light, once; the shards then lie spent and dark.
 
-### 2.6 Prism stones
+### 2.6 Prism stones (removed)
 
-Great standing stones, menhirs of rough grey rock taller than her plane (`PlanePrismStones.cs`, `PrismStoneTuning`;
-drawn by `PrismStoneView`), each with a crystal band at her plane and a crystal crown in its colour: **red, green or
-blue**. Dark, the crystal glows faintly so its colour can be read; while her light goes through it, it burns bright and
-lights what is round it in its colour.
+Gone since 0.121.0: no prism stones and no coloured seals. Every secret seal takes any of her light.
 
-- **Coloured seals.** Up to two of a level's secret seals (85% of them, outside the tutorial) have their X carved in a
-  colour, glowing faintly in it. Such a seal takes only her light of exactly its colour (`SecretSeal.Hue`); her own
-  light and any other colour do nothing to it. Plain seals still take any of her light.
-- **The bed.** Before each coloured seal, 4 to 12 m from its X and in sight of it, a round of open sand 3.4 m wide is
-  ringed with pale pebbles. In it stand the stones that make the seal's colour, and 60% of the time one more of a colour
-  it does not need, to choose among.
-- **Pushing.** She pushes a stone by swimming into it. It is heavy: it gives at most 1.6 m/s and takes most of her push
-  off her. It never leaves its bed, and it stops at rock and at the other stones.
-- **Light through a stone.** Her light passes through a stone (within 0.8 m of its middle) and comes out of its far side
-  in its colour. Through more than one it mixes as light does: red and green make yellow, red and blue magenta, green
-  and blue cyan, all three white (`LightHue`, `PlaneWorld.HueAlong`). So a seal's colour is made by putting its stones,
-  and only those, between her and its X; a mixed colour needs two stones in line. Each ray of a split beam has its own
-  colour.
-- **Drawn.** Each line of her beam that goes into a stone lands on it (the flashlight's cone stops there, its edge
-  tracing the stone). Out of the stone a band of its colour goes on between the lines that carry it, brightest at the
-  stone, softer at its sides and toward its end (`BeamView`). Where her own beam's axis lands, a light of that colour
-  falls on the rock.
-
-## 3. Murklings
+
 
 ### 3.1 The basic murkling
 
@@ -403,8 +382,6 @@ The first words of the light grammar (docs/proposals/LIGHT-GRAMMAR.md §5). Thre
   | **lull** (bloom + frost, cyan) | it forgets her (it does not see her) while lit and 1.5 s after |
   | **daybreak** (all three, white) | all of the above, and her burn × 1.5 |
 
-- **Seals**: a coloured ray opens a coloured seal of its colour with no prism stone; through a stone it mixes with the
-  stone's colour.
 - **Charge stones**: charged by coloured light, a stone glows in that colour and lends it to what is in its light
   (`ChargeStone.Lent`): a lamp of ember, a pool of frost.
 - **Named when they meet** (synergies, with the banner): Shatter, Sunfire, Lull, Daybreak.
@@ -428,7 +405,7 @@ The first words of the light grammar (docs/proposals/LIGHT-GRAMMAR.md §5). Thre
 
 The light grammar's second words (docs/proposals/LIGHT-GRAMMAR.md §4). Where a ray of hers lands on rock, a path pearl
 gives it new rays born there (`PlanePaths.cs`, `PathTuning`): real rays of hers (in `HerBeams`) that burn, reveal,
-carry her colours (the ray's, and the prism stones' it passed through), charge stones and strike seals. **Light is
+carry her colours (the ray's), charge stones and strike seals. **Light is
 conserved**: a born ray's worth is a share of the light its ray had left where it landed (its falloff there against
 her bell's), so a lattice is wider and cleverer, never simply more.
 

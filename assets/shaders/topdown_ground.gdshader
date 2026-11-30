@@ -29,6 +29,11 @@ const float CAP_DEPTH = 6.0;
 // The cap's vertices are marked by their colour's alpha (LevelView.CapColour); how far into the rock (metres).
 varying float is_cap;
 varying float cap_in;
+// A sliding cap (LevelView.MorphCap, colour green 1): the rock's height over it and that height's slope, mixed by the
+// slide; it is cap only where the rock stands over it, so its line is the sliding rock's.
+varying float cap_morph;
+varying float cap_f;
+varying float cap_s;
 
 // The level's cave openings (LevelView.AddDoors, docs/DIVE.md §6): each one's threshold (xy, map metres) and
 // the way into it (zw), and the passages' depth, open half-width and arch top. The deeper into one, the darker, until
@@ -47,6 +52,9 @@ uniform float slide = 0.0;
 void vertex() {
 	is_cap = abs(COLOR.a - 0.5) < 0.1 ? 1.0 : 0.0;
 	cap_in = COLOR.r * CAP_DEPTH;
+	cap_morph = is_cap > 0.5 && COLOR.g > 0.75 ? 1.0 : 0.0;
+	cap_f = mix(CUSTOM0.x, CUSTOM0.z, slide);
+	cap_s = mix(CUSTOM0.y, CUSTOM0.w, slide);
 	if (slide > 0.0 && is_cap < 0.5) {
 		VERTEX.y = mix(VERTEX.y, CUSTOM0.x, slide);
 		NORMAL = normalize(mix(NORMAL, CUSTOM0.yzw, slide));
@@ -133,12 +141,13 @@ void fragment() {
 	if (lf_portal_cut(world, FRAGCOORD.xy) || !IN_SHADOW_PASS && lf_see_cut(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) discard;
 	// The cap: unlit, inked, everywhere inside the rock at the cut's height (not from the sun's eye).
 	if (is_cap > 0.5) {
-		if (IN_SHADOW_PASS) discard;
+		if (IN_SHADOW_PASS || cap_morph > 0.5 && cap_f <= 0.0) discard;
+		float into = cap_morph > 0.5 ? min(cap_f / max(cap_s, 0.05), CAP_DEPTH) : cap_in;
 		float ppm = 1.0 / max(length(fwidth(world.xz)) * 0.7071, 1e-4);
-		float d_px = cap_in * ppm;
+		float d_px = into * ppm;
 		// The fine-liner along its edge, wavering a little; the hatching inside.
 		float liner = 1.0 - smoothstep(see_ink_px * (0.75 + 0.5 * see_hash(floor(world.xz * 0.5))) * 0.5, see_ink_px + 0.5, d_px);
-		float ink = max(liner, 0.85 * see_hatch(world.xz, cap_in, ppm));
+		float ink = max(liner, 0.85 * see_hatch(world.xz, into, ppm));
 		ALBEDO = vec3(0.0);
 		EMISSION = mix(see_cap, see_line, ink);
 		BACKLIGHT = vec3(0.0);

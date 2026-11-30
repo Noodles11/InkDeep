@@ -6,7 +6,6 @@ namespace OctoShoots.Game.Fx;
 /// <summary>
 /// Her light's colours from her pearls (docs/LIGHT-AND-GRAPH.md §10), as drawn: tints of her light, never neon. Ember a
 /// warm red-gold, bloom a soft sea-green, frost a pale blue-white, and their mixes; none (her own light) her usual gold.
-/// (HueColor is the prism stones' purer colours.)
 /// </summary>
 public static class LightColour
 {

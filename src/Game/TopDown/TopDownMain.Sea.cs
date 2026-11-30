@@ -243,7 +243,6 @@ public partial class TopDownMain
         _springs.Show(_world);
         _vases.Show(_world);
         _vaults.Show(_world);
-        _prismStones.Show(_world);
         _seals.Show(_world, _level);
         _hazards.ShowCurtains(_world);
         _kelp.Build(_map, LookOf(_map));
@@ -348,7 +347,7 @@ public partial class TopDownMain
             if (System.Numerics.Vector2.Distance(stand, her) < 1.5f)
             {
                 _route.Clear();
-                if (++_dbgSecretHeld == 1) GD.Print($"secret seal reached at frame {_frame} (hue {seal.Hue})");
+                if (++_dbgSecretHeld == 1) GD.Print($"secret seal reached at frame {_frame}");
                 if (_dbgSecretHeld < 120) return true;
                 int from = _world.Events.Count;
                 for (int i = 0; i < seal.Needed && !seal.Open; i++) _world.DebugStrikeSeal(seal);

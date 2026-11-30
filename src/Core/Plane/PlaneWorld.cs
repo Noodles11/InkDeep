@@ -235,7 +235,6 @@ public sealed partial class PlaneWorld
         if (Options.Fauna && Map.Templated && !Map.Rift) PlaceFauna();
         PlaceChargeStones();
         PlaceSeals();
-        PlacePrismStones();
         if (Options.Corruption || adventure) PlaceCorruption();
         if (adventure) PlaceAdventure();
         // The reef's zones: its murkling packs.
@@ -385,7 +384,6 @@ public sealed partial class PlaneWorld
         }
         // The boss level's rising current (PlaneTide.cs).
         StepTide();
-        StepPrismStones();
 
         StepReef();
         StepVases();

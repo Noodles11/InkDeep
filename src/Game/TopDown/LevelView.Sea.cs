@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -68,6 +69,7 @@ public partial class LevelView
         AddChild(_seaRoot);
         _seaShown.Clear();
         _seaMeshes.Clear();
+        _seaChunks.Clear();
         _seaDecorShown.Clear();
         _seaCanopies.Clear();
         _seaKept.Clear();
@@ -88,12 +90,22 @@ public partial class LevelView
     /// <summary>
     /// The dive's reef slide: each chunk it shows given the next slice's shape of it (the level below's same chunk: the
     /// same vertices, so the slide ends on exactly its ground), to morph into with SetSlide; what does not morph (its
-    /// decoration, arches and roofs) goes.
+    /// decoration, arches and roofs) goes. Its cap goes with it: drawn afresh over the whole chunk with both shapes' rock
+    /// under it (MorphCap), so its outline and hatching follow the rock's line as it slides.
     /// </summary>
     public void MorphSea(LevelShape below)
     {
         if (_seaRoot is null) return;
         var to = below.SeaChunks.Where(c => c.Ground is not null).ToDictionary(c => c.Chunk.Key, c => c.Ground!);
+        var chunksBelow = below.SeaChunks.ToDictionary(c => c.Chunk.Key, c => c.Chunk);
+        foreach (var (key, view) in _seaMeshes)
+        {
+            if (_seaChunks.GetValueOrDefault(key) is not { } c) continue;
+            foreach (var child in view.GetChildren()) child.QueueFree();
+            var next = chunksBelow.GetValueOrDefault(key);
+            if (MorphCap(c, next) is { } cap)
+                view.AddChild(new MeshInstance3D { Mesh = cap, MaterialOverride = _ground, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        }
         foreach (var child in _seaRoot.GetChildren())
             if (child is Node3D node && !(node is MeshInstance3D m && _seaMeshes.ContainsValue(m))) node.Visible = false;
         foreach (var (key, view) in _seaMeshes)
@@ -144,6 +156,68 @@ public partial class LevelView
             mesh.AddChild(new MeshInstance3D { Mesh = ToMesh(cap), MaterialOverride = _ground, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         _seaRoot.AddChild(mesh);
         _seaMeshes[c.Key] = mesh;
+        _seaChunks[c.Key] = c;
+    }
+
+    /// <summary>The chunks shown, by key (for their caps' slide).</summary>
+    readonly Dictionary<(int X, int Y), OpenSea.Chunk> _seaChunks = new();
+
+    /// <summary>
+    /// A chunk's cap for the dive's slide: flat at CapHeight over the whole chunk (green 1 marks it), each vertex keeping
+    /// the rock's height over the cap and that height's slope now (CUSTOM0.xy) and in the next slice (.zw, the same chunk
+    /// of the level below, or its own where it has none). topdown_ground mixes them by the slide and keeps the cap only
+    /// where the rock stands over it, as the ground's own vertices mix: the cap's line is the sliding rock's at all times.
+    /// </summary>
+    static ArrayMesh? MorphCap(OpenSea.Chunk c, OpenSea.Chunk? next)
+    {
+        int x1 = (int)(c.Max.X - c.Min.X), y1 = (int)(c.Max.Y - c.Min.Y);
+        float Now(float x, float y) => SeaGround(c, c.Heights, x + c.Min.X, y + c.Min.Y) - CapHeight;
+        float Then(float x, float y) => next is { } n ? SeaGround(n, n.Heights, x + n.Min.X, y + n.Min.Y) - CapHeight : Now(x, y);
+        int w = x1 * Sub + 1, h = y1 * Sub + 1;
+        var verts = new Vector3[w * h];
+        var colors = new Color[w * h];
+        var shape = new float[w * h * 4];
+        var inside = new bool[w * h];
+        const float e = 0.25f;
+        static float Slope(Func<float, float, float> f, float x, float y)
+        {
+            float gx = (f(x + e, y) - f(x - e, y)) / (2f * e), gy = (f(x, y + e) - f(x, y - e)) / (2f * e);
+            return Mathf.Max(Mathf.Sqrt(gx * gx + gy * gy), 0.05f);
+        }
+        for (int j = 0; j < h; j++)
+        for (int i = 0; i < w; i++)
+        {
+            int k = j * w + i;
+            float x = i / (float)Sub, y = j / (float)Sub;
+            float a = Now(x, y), b = Then(x, y);
+            verts[k] = new Vector3(x, CapHeight, y);
+            colors[k] = CapColour with { G = 1f };
+            (shape[k * 4], shape[k * 4 + 1], shape[k * 4 + 2], shape[k * 4 + 3]) = (a, Slope(Now, x, y), b, Slope(Then, x, y));
+            inside[k] = a > 0f || b > 0f;
+        }
+        // Only the squares the rock stands over in either shape (or touches): the rest is never cap.
+        var indices = new List<int>();
+        for (int j = 0; j + 1 < h; j++)
+        for (int i = 0; i + 1 < w; i++)
+        {
+            int a = j * w + i, b = a + 1, cc = a + w, d = cc + 1;
+            if (!inside[a] && !inside[b] && !inside[cc] && !inside[d]) continue;
+            indices.AddRange(new[] { a, b, cc, b, d, cc });
+        }
+        if (indices.Count == 0) return null;
+        var normals = new Vector3[verts.Length];
+        Array.Fill(normals, Vector3.Up);
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = verts;
+        arrays[(int)Mesh.ArrayType.Normal] = normals;
+        arrays[(int)Mesh.ArrayType.Color] = colors;
+        arrays[(int)Mesh.ArrayType.Custom0] = shape;
+        arrays[(int)Mesh.ArrayType.Custom1] = new float[verts.Length * 4];
+        arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, null, null, MorphFormat);
+        return mesh;
     }
 
     /// <summary>Where the sea's window lies (its corner, sea metres): the chunks are drawn in its coordinates.</summary>
