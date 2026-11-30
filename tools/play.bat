@@ -23,4 +23,7 @@ if not exist "%GODOT%" (
   exit /b 1
 )
 
+rem (A fresh copy: its assets imported once first.)
+if not exist ".godot\imported" "%GODOT%" --headless --path "%CD%" --import
+
 "%GODOT%" --path "%CD%" --fullscreen %*

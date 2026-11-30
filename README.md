@@ -42,7 +42,9 @@ godot
 ```
 
 From this folder, `godot.cmd` opens the editor with the real Godot .NET executable
-(`godot --run` starts the game). `dotnet test` runs the Core tests without Godot.
+(`godot --run` starts the game). It builds the C# first and, in a fresh copy (a new clone), imports the assets once:
+opened straight in Godot without that build, a new copy fails with "MusicManager.cs does not inherit from 'Node'" and
+"the associated class could not be found" (run `dotnet build OctoShoots.csproj`, or press Build in the editor). `dotnet test` runs the Core tests without Godot.
 Arguments after `--`:
 - Level and run setup: `--seed=KELP7Q2Z`, `--cycle=`, `--depth=`, `--level=`, `--pearls=a,b`, `--hp=`, `--boss-hp=`,
   `--calm` (no creatures).

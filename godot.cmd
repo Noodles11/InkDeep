@@ -20,6 +20,15 @@ if not defined GODOT_EXE (
     exit /b 1
 )
 
+rem A fresh copy (a new clone): build the C# first (else Godot finds no classes: "does not inherit from 'Node'",
+rem "the associated class could not be found"), and import the assets once.
+dotnet build "%~dp0OctoShoots.csproj" -nologo -v q
+if errorlevel 1 (
+    echo The build failed. See the errors above.
+    exit /b 1
+)
+if not exist "%~dp0.godot\imported" "%GODOT_EXE%" --headless --path "%~dp0." --import
+
 if "%~1"=="" (
     "%GODOT_EXE%" --path "%~dp0." --editor
 ) else if /i "%~1"=="--run" (
