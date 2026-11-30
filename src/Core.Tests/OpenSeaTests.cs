@@ -118,9 +118,12 @@ public class OpenSeaTests
         foreach (var rule in OpenSea.PlaceRules)
         {
             var mine = keys.Where(k => places[k] == rule.Kind).ToList();
+            // (No more often than its rule; rarer, since no two places of any kinds lie in touching chunks.)
+            Assert.NotEmpty(mine);
             float per = keys.Count / (float)mine.Count;
-            Assert.True(per >= rule.OnceIn * 0.6f && per <= rule.OnceIn * 1.6f, $"{rule.Kind}: one in {per:0.0} chunks (want about {rule.OnceIn})");
-            Assert.All(mine, k => Assert.DoesNotContain(Sea.Neighbours(k), n => places.GetValueOrDefault(n) == rule.Kind));
+            Assert.True(per >= rule.OnceIn * 0.6f, $"{rule.Kind}: one in {per:0.0} chunks (want no more than about one in {rule.OnceIn})");
+            // No place of any kind in a chunk touching one, nor by the lair.
+            Assert.All(mine, k => Assert.DoesNotContain(Sea.Neighbours(k), n => places.GetValueOrDefault(n) is not null || n == Sea.Lair));
             if (rule.Apart > 1)
                 Assert.All(mine, k => Assert.DoesNotContain(mine, o => o != k && Math.Abs(o.X - k.X) <= rule.Apart && Math.Abs(o.Y - k.Y) <= rule.Apart));
             Assert.All(mine, k => Assert.True(Sea.CellsOf(k).Min(c => Math.Abs(c.X) + Math.Abs(c.Y)) >= rule.From));
@@ -170,6 +173,27 @@ public class OpenSeaTests
         Assert.Equal(under, map.HeightAt(w.Player.Position), 3);
         for (int i = 0; i < 30; i++) w.Step(default);
         Assert.False(w.Defeated);
+    }
+
+    [Fact]
+    public void No_more_than_two_clams_on_a_level_keep_a_pearl_the_rest_a_murkling()
+    {
+        var catalog = OctoShoots.Core.Items.ItemCatalog.FromJson(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "data", "items.json")));
+        var built = ChunksWithin(12).ToDictionary(k => k, Sea.Build);
+        var map = new LevelMap { Templated = true, Seed = 7 };
+        var origin = new Vector2(-54f, -54f);
+        map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = new Vector2(55f), Radius = 6f });
+        map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = new Vector2(55f), Radius = 6f });
+        Sea.Fill(map, origin, k => built.GetValueOrDefault(k));
+        var w = new PlaneWorld(map, new Tuning(), new PlaneRun(catalog, new Tuning()), new PlaneOptions { OpenSea = true, Corruption = false, Adventure = false });
+        for (int i = 0; i < 6; i++)
+        {
+            var at = new Vector2(40f + 6f * i, 50f);
+            w.AddSeaPlace(PoiKind.TreasureCave, at, at + origin);
+        }
+        Assert.Equal(6, w.Clams.Count);
+        Assert.InRange(w.Clams.Count(c => c.Pearl is not null), 1, ClamTuning.MostPearls);
+        Assert.All(w.Clams.Where(c => c.Pearl is null), c => Assert.True(c.Murk));
     }
 
     [Fact]

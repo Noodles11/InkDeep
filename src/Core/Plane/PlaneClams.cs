@@ -9,6 +9,8 @@ public static class ClamTuning
 {
     /// <summary>The light on it (any light) that opens it; the share of clams holding a murkling rather than a pearl.</summary>
     public const float Touch = 0.12f, MurkShare = 0.1f;
+    /// <summary>The most clams keeping a pearl on a level: past them, a clam keeps a murkling.</summary>
+    public const int MostPearls = 2;
 }
 
 /// <summary>

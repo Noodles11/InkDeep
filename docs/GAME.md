@@ -126,7 +126,8 @@ the reef was never being called home. It was being kept.
   upper valve swings back with an overshoot and shows what it kept, a pearl (90%) with its light pouring out of the
   clam's mouth, or a murkling (10%) that comes out at her. Every pearl lying loose anywhere glows the same way: its
   light in its colours and pattern on the floor all round it, and magic particles rising. Since 0.119.0 a clam is
-  twice its old size (5 m across) and one keeping a pearl lies a little ajar (10°): a sliver of the pearl's light shows
+  twice its old size (5 m across); at most two clams a level keep a pearl (0.125.0, `ClamTuning.MostPearls`), the rest
+  a murkling; one keeping a pearl lies a little ajar (10°): a sliver of the pearl's light shows
   at its mouth and a fifth of its light spills over the floor before it opens (a murkling's clam lies shut). Pearls
   are drawn half again as big (0.63 m: `CombatView.PearlRadius`), and a shop's price tags twice as big.
 - **Open levels** (0.96.0, phase 1; `OpenSea`, `TopDownMain.Sea.cs`): in the crossover every level but a boss's is an
@@ -144,7 +145,10 @@ the reef was never being called home. It was being kept.
     from `OnceIn` and `Apart`, and from what the kinds above it take) and holds it where none of those round it that
     rolled for it rolled higher: decided from the chunks round it alone, so the same from wherever it is asked and
     nothing of the sea made first. One place to a chunk (the kind higher in the list has it); her first chunk and those
-    round it hold none. A place stands in its chunk's roomiest cave (or its template's mark). **No holes down**
+    round it hold none. **No two places in touching chunks** (0.125.0, any kinds, nor by the lair: `OpenSea.PlaceOf`
+    keeps a chunk's place only if no chunk touching it has one with a higher roll), so the rates above are the most:
+    about one chunk in 7 holds a place (a shop 1 in 26, a clam 29, a cache 37, a shrine 44, a crab 62, a relic 100).
+    A place stands in its chunk's roomiest cave (or its template's mark). **No holes down**
     (0.122.0): she dives anywhere the next slice is water, so the open sea's only hole is its lair's.
   - **Area templates** (0.106.0, `AreaTemplates`): small rooms drawn by hand, a metre a character (a pillared hall for
     a shrine, a grotto with an alcove for a shop or a crab's deal, a chamber ringed by rocks for a clam, a crypt with

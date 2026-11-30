@@ -66,8 +66,23 @@ public sealed class OpenSea
 
     readonly ConcurrentDictionary<(int X, int Y), PoiKind?> _places = new();
 
-    /// <summary>The place a chunk holds (by the rules), or none.</summary>
+    readonly ConcurrentDictionary<(int X, int Y), PoiKind?> _candidates = new();
+
+    /// <summary>
+    /// The place a chunk holds, or none: the kind its rules give it (Candidate), kept only if no chunk touching it is
+    /// given one with a higher roll, nor is the lair: no two places (of any kinds) ever lie in touching chunks.
+    /// </summary>
     public PoiKind? PlaceOf((int X, int Y) key) => _places.TryGetValue(key, out var hit) ? hit : _places.GetOrAdd(key, k =>
+    {
+        if (Candidate(k) is not { } kind) return null;
+        float mine = Roll(-1, k, 0x5ACE);
+        foreach (var o in Neighbours(k))
+            if (o == Lair || Candidate(o) is not null && Roll(-1, o, 0x5ACE) > mine) return null;
+        return kind;
+    });
+
+    /// <summary>The kind a chunk's own rules give it (each kind apart from its own by Apart), before places of other kinds round it are weighed.</summary>
+    PoiKind? Candidate((int X, int Y) key) => _candidates.TryGetValue(key, out var hit) ? hit : _candidates.GetOrAdd(key, k =>
     {
         for (int r = 0; r < PlaceRules.Count; r++)
             if (Wins(r, k)) return PlaceRules[r].Kind;
