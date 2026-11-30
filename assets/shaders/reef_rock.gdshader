@@ -69,7 +69,8 @@ void fragment() {
 	ALBEDO = c;
 	EMISSION = s.emission + LF_SEE_RIM * lf_see_rim(world, CAMERA_POSITION_WORLD) * 0.35;
 	NORMAL = normalize((VIEW_MATRIX * vec4(s.normal, 0.0)).xyz);
-	ROUGHNESS = passage_clear_water ? 1.0 : s.rough;
+	// (Lantern look: roughness 0 marks rock for the post, topdown_post's study_rock; light() adds no sheen there.)
+	ROUGHNESS = passage_clear_water ? 0.0 : s.rough;
 	// Matte: next to no reflection of the water's light.
 	SPECULAR = passage_clear_water ? 0.0 : 0.06;
 }

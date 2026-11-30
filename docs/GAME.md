@@ -412,6 +412,9 @@ emptied, it is freed, leaving a core of light.
   before) draws the layers apart by their parallax; her plane (−0.5 to 2 m over the swim level) stays sharp, and every
   layer above or below it is blurred the more the farther it lies from it (1.1 px a metre, to 11 px: topdown_post's
   `study_paint` gathered over a disc), the deep ones darker too (to 55% at 14 m under the focus).
+- **Only rock takes the reef's paint** (0.120.0, the Lantern look): the rock and floor shaders mark their pixels
+  (roughness 0 in the normal buffer) and the post repaints only those; a crab, a clam's ribbed shell, a vase or any
+  other object keeps the look its own shader gives it.
 - **Hits and deaths** (0.117.0): a creature her light strikes flashes whole in her light's colour (no magic particles
   off it); a murkling freed bursts into dots of its ink over 1.5× its radius, which burn away into magic particles once
   her light falls on them (CORRUPTION.md, DESIGN-TOPDOWN).

@@ -438,8 +438,8 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 	vec3 world = (inv_view * vec4(view.xyz, 1.0)).xyz;
 	h = world.y - swim_level;
 	vec3 eye = rs_eye(world, cam, inv_view, proj);
-	vec3 packed_normal = texture(passage_normals, uv).xyz;
-	vec3 normal = normalize(mat3(inv_view) * (packed_normal * 2.0 - 1.0));
+	vec4 packed_normal = texture(passage_normals, uv);
+	vec3 normal = normalize(mat3(inv_view) * (packed_normal.xyz * 2.0 - 1.0));
 	vec3 source = her_glow_on > 0.5 ? her_light_at.xyz : her_beam_show.xyz;
 	vec3 to_light = source - world;
 	vec3 raw = textureLod(screen_tex, uv, 0.0).rgb;
@@ -447,6 +447,9 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 	float light = reef_lit(world, eye);
 	float hollow = hole_at(world);
 	vec3 paint = paint_reef(world, h, normal, value, hollow, light, to_light / max(length(to_light), 0.01));
+	// Only rock takes the reef's paint: the rock shaders mark it with roughness 0 (stored as 0, or 1 once flagged
+	// moving); a creature, a clam's shell or any other object keeps the look its own shader gives it.
+	if (packed_normal.a > 0.5 / 255.0 && packed_normal.a < 254.5 / 255.0) paint = raw;
 	// The cutout's cap (topdown_ground's, flat at the cut's height, LevelView.CapHeight): its own dark ink and
 	// hatching, never repainted.
 	if (abs(h - (RS_PLANE + 0.48)) < 0.05 && normal.y > 0.97) paint = raw;

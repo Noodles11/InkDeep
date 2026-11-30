@@ -190,7 +190,8 @@ void fragment() {
 	ALBEDO = s.albedo;
 	EMISSION = s.emission;
 	NORMAL = normalize((VIEW_MATRIX * vec4(s.normal, 0.0)).xyz);
-	ROUGHNESS = passage_clear_water ? 1.0 : s.rough;
+	// (Lantern look: roughness 0 marks rock for the post, topdown_post's study_rock; light() adds no sheen there.)
+	ROUGHNESS = passage_clear_water ? 0.0 : s.rough;
 	// Matte: next to no reflection of the water's light.
 	SPECULAR = passage_clear_water ? 0.0 : 0.06;
 	if (outline) {
@@ -199,7 +200,7 @@ void fragment() {
 		EMISSION = see_line;
 		BACKLIGHT = vec3(0.0);
 		SPECULAR = 0.0;
-		ROUGHNESS = 1.0;
+		ROUGHNESS = passage_clear_water ? 0.0 : 1.0;
 	}
 	if (debug_normals) { ALBEDO = vec3(0.0); EMISSION = (s.normal * 0.5 + 0.5) * 0.6; }
 	}
