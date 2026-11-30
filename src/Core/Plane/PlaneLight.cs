@@ -19,12 +19,14 @@ public static class LightTuning
     public const float SideSeen = 0.6f;
     /// <summary>Her aura: a point on her, always on (reach × √ her glow stat).</summary>
     public const float AuraReach = 5.5f, AuraIntensity = 1f;
+    /// <summary>Her glow while her beam shines (her light channelled into it), against its strength.</summary>
+    public const float AuraBeam = 0.25f;
     /// <summary>
-    /// Her glow's strength as it is drawn (PlaneWorld.AuraPower): AuraLeast with no energy in hand, rising with what she
-    /// holds unspent (half way to its most at AuraHalf of it, AuraMost at most), x AuraBeam while her beam shines (her
-    /// light channelled into it).
+    /// Lumens (the light specks she gathers, a lumen a unit of energy): each she holds unspent makes her light LumenGain
+    /// stronger (PlaneWorld.LumenBoost). Her beam starts faint to the eye (BeamFaint of its look) and brightens LumenGain
+    /// for each lumen she has ever gathered, to its full look (PlaneWorld.BeamGlow).
     /// </summary>
-    public const float AuraLeast = 0.3f, AuraMost = 1.4f, AuraHalf = 8f, AuraBeam = 0.25f;
+    public const float LumenGain = 0.01f, BeamFaint = 0.4f;
     /// <summary>Her beam: a cone along her aim.</summary>
     public const float BeamReach = 16f, BeamHalfAngleDeg = 22f, BeamIntensity = 1.2f;
     public const float GlowShare = 0.55f, LanceConcentration = 1.65f, LanceRadius = 0.13f;
@@ -295,14 +297,20 @@ public sealed partial class PlaneWorld
     /// <summary>What pays for her light: her HP.</summary>
     public ILightOwner Her => _her ??= new HerLightOwner(this);
 
-    /// <summary>How strong her glow shines (LightTuning.AuraLeast..AuraMost): brighter the more energy she holds unspent, faint while her beam shines.</summary>
-    public float AuraPower
+    /// <summary>How strong her glow shines: 1% brighter for each lumen she holds unspent (LumenBoost), faint while her beam shines.</summary>
+    public float AuraPower => Aura.Shining ? LumenBoost * (BeamOn ? LightTuning.AuraBeam : 1f) : 0f;
+
+    /// <summary>Her light's strength from the lumens she holds unspent: 1 + 1% a lumen.</summary>
+    public float LumenBoost => 1f + LightTuning.LumenGain * MathF.Max(0f, Run.Energy);
+
+    /// <summary>How bright her beam looks (0..1, the eye's only): faint at first, LumenGain more a lumen ever gathered (spent or not).</summary>
+    public float BeamGlow
     {
         get
         {
-            float e = MathF.Max(Run.Energy, 0f);
-            float p = LightTuning.AuraLeast + (LightTuning.AuraMost - LightTuning.AuraLeast) * e / (e + LightTuning.AuraHalf);
-            return Aura.Shining ? p * (BeamOn ? LightTuning.AuraBeam : 1f) : 0f;
+            float gathered = MathF.Max(0f, Run.Energy);
+            foreach (var g in Run.Growth.Values) gathered += g;
+            return MathF.Min(1f, LightTuning.BeamFaint + LightTuning.LumenGain * gathered);
         }
     }
 
@@ -330,8 +338,8 @@ public sealed partial class PlaneWorld
     public bool BeamOn => Beam.Shining;
     public LampMode Lamp => !BeamOn ? LampMode.Glow : Beam.LineRadius > 0f ? LampMode.Lance : LampMode.Beam;
 
-    // Reserve boosts available lamp output with diminishing returns. Growth permanently raises the zero-reserve floor.
-    public float LampReserveBoost => Options.SwitchableLight ? 1f + 0.45f * MathF.Log(1f + 0.12f * MathF.Max(0f, Run.Energy)) : 1f;
+    // Unspent lumens make the lamp 1% stronger each (LumenBoost). Growth permanently raises the zero-reserve floor.
+    public float LampReserveBoost => Options.SwitchableLight ? LumenBoost : 1f;
     public float LampPower => HerLightPhysics.Power * LampReserveBoost;
 
     /// <summary>Rear Fin's beam behind her, and the one turning round her (Orbit, Lighthouse: registered, dark until their pearls shine them).</summary>

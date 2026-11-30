@@ -427,7 +427,7 @@ void fragment() {
 	bool open_deep = depth <= 1e-6;
 	if (painted_study && debug_view == 0) {
 		float menace = clamp(reef_menace * 1.2, 0.0, 1.0);
-		vec3 void_color = mix(vec3(0.010, 0.013, 0.022), vec3(0.012, 0.009, 0.020), menace);
+		vec3 void_color = study_sea() * 0.45;
 		vec3 eye = rs_eye(world, CAMERA_POSITION_WORLD, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 		vec3 paint = void_color;
 		if (!open_deep) {

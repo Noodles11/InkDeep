@@ -100,7 +100,7 @@ public class ChargeStoneTests
         float none = w.AuraPower;
         w.Run.Energy = 20f;
         float rich = w.AuraPower;
-        Assert.True(rich > none * 2f, $"{none} -> {rich}");
+        Assert.Equal(none * 1.2f, rich, 3);
         Hold(w, from, new PlaneInput { Beam = true, Aim = Vector2.UnitX });
         Assert.True(w.AuraPower < rich * 0.5f);
     }

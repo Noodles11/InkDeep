@@ -88,7 +88,7 @@ public partial class TopDownMain
         RenderingServer.GlobalShaderParameterSet(SN.Of("her_beam_show"), _beamShown > 0f
             ? new Vector4(beam.Position.X, originY, beam.Position.Y, beamReach) : new Vector4(0f, -1000f, 0f, 0f));
         // (The whole of her beam's fan, a split beam's rays within it.)
-        RenderingServer.GlobalShaderParameterSet(SN.Of("her_show_dir"), new Vector4(_world.BeamAim.X, _beamShown * (lance ? LightTuning.LanceConcentration : 1f), _world.BeamAim.Y, Mathf.Max(_world.BeamSpread, beam.HalfAngle)));
+        RenderingServer.GlobalShaderParameterSet(SN.Of("her_show_dir"), new Vector4(_world.BeamAim.X, _beamShown * _world.BeamGlow * (lance ? LightTuning.LanceConcentration : 1f), _world.BeamAim.Y, Mathf.Max(_world.BeamSpread, beam.HalfAngle)));
         if (_waveRadius > 0f)
         {
             _waveRadius += WaveSpeed * dt;

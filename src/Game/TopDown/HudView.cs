@@ -494,7 +494,7 @@ public partial class HudView : Control
     {
         if (_lampMode is { } mode)
         {
-            string status = $"{mode.ToString().ToUpperInvariant()}  ·  {_energy:0.#} SPECKS";
+            string status = $"{mode.ToString().ToUpperInvariant()}  ·  {_energy:0.#} LUMENS";
             var ink = VisualStudy.Paper.Lerp(new Color(1f, 0.89f, 0.65f), _energyPulse);
             Outlined(TitleStyle.Mono, new Vector2(Margin + 6f, HudBell.Y + 54f), status, 14, ink);
             return;
@@ -585,8 +585,8 @@ public partial class HudView : Control
         {
             float a = Mathf.Pi * 0.25f + k * Mathf.Pi * 0.5f;
             var at = c + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r * 0.36f;
-            // A horseshoe opening outward.
-            float from = a + Mathf.Pi * 0.35f, to = a + Mathf.Tau - Mathf.Pi * 0.35f;
+            // A horseshoe opening inward, toward the bell's middle (a moon jelly's gonads).
+            float from = a + Mathf.Pi * 1.35f, to = a + Mathf.Pi * 2.65f;
             if (ready) DrawArc(at, r * 0.2f, from, to, 20, lit with { A = 0.3f + 0.2f * pulse }, VisualStudy.Active ? 4.5f : 9f, true);
             DrawArc(at, r * 0.2f, from, to, 20, ready ? lit : dim, VisualStudy.Active ? 2f : 4f, true);
         }

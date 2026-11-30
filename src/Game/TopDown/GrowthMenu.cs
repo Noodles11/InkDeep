@@ -67,21 +67,22 @@ public partial class GrowthMenu : Control
         _panel.AddChild(box);
         box.AddChild(DrawerStyle.Title("Grow"));
         string help = OctoShoots.Game.Fx.VisualStudy.Active
-            ? "Unspent specks brighten your lamp. Mutate spends them on growth. Power raises the lamp’s permanent minimum."
+            ? "Unspent lumens brighten your lamp, 1% each. Mutate spends them on growth. Power raises the lamp’s permanent minimum."
             : "The spring takes the light you have gathered. Lay it on what you would grow: Mutate keeps it for good, Reset gives it back.";
         box.AddChild(DrawerStyle.Line(help, DrawerStyle.Soft, 15, wrap: true));
 
-        // The bubble of her light's energy, and how much is left to lay.
-        var top = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        top.AddThemeConstantOverride("separation", 20);
+        // The vial of her light's lumens, and under it how many are left to lay (a lumen counts 0.00001 there).
+        var top = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        top.AddThemeConstantOverride("separation", 2);
         box.AddChild(top);
-        _bubble = new Bubble { CustomMinimumSize = new Vector2(150f, 150f) };
+        _bubble = new Bubble { CustomMinimumSize = new Vector2(150f, 150f), SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
         top.AddChild(_bubble);
-        var counts = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        top.AddChild(counts);
-        _count = DrawerStyle.Line("0", DrawerStyle.Gold, 40);
-        counts.AddChild(_count);
-        counts.AddChild(DrawerStyle.Line("specks of light", DrawerStyle.Soft, 15));
+        _count = DrawerStyle.Line("0", DrawerStyle.Gold, 26);
+        _count.HorizontalAlignment = HorizontalAlignment.Center;
+        top.AddChild(_count);
+        var unit = DrawerStyle.Line("lumens", DrawerStyle.Soft, 13);
+        unit.HorizontalAlignment = HorizontalAlignment.Center;
+        top.AddChild(unit);
 
         _scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
         box.AddChild(_scroll);
@@ -248,13 +249,16 @@ public partial class GrowthMenu : Control
         Show_();
     }
 
+    /// <summary>What a lumen counts on the vial's counter (the count only: what lumens grow is unchanged).</summary>
+    const double LumenShown = 0.00001;
+
     static float Fill(float units) => units / (units + BarHalf);
 
     void Show_()
     {
         float left = Left;
         _bubble.Amount = left;
-        _count.Text = $"{left:0.#}";
+        _count.Text = (left * LumenShown).ToString("0.00000##", System.Globalization.CultureInfo.InvariantCulture);
         foreach (var r in _rows)
         {
             r.Bar.Kept = Fill(r.Kept);

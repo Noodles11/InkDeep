@@ -57,7 +57,7 @@ the reef was never being called home. It was being kept.
 - **Her light** (LIGHT-AND-GRAPH §2):
   - her **aura**, always on round her: it shows the corrupted near her and seals a leak she stays close to. **Back in
     the crossover** (0.113.0; gone there from 0.57.0): her glow is as strong as the **energy she holds unspent**
-    (`PlaneWorld.AuraPower`: faint with none, rising to 1.4× with more, half way at 8), and **faint while her beam
+    (`PlaneWorld.AuraPower`: 1% stronger for each lumen held unspent, 0.116.0), and **faint while her beam
     shines** (×0.25: her light channelled into it). It lights the reef round her, its contours where it reaches; the
     rock no light touches is kept all but dark (`CameraRig.UnlitRock`, the post pass's `ink_unlit_rock`);
   - her **beam**, a flashlight cone along her aim, **turned on and off** (since 0.65.0: the right bumper or Ctrl, with
@@ -314,6 +314,10 @@ emptied, it is freed, leaving a core of light.
   Her light's own characteristics grow from light specks instead (below).
 - **Light specks and growth (0.77.0)** (`PlaneSpecks.cs`, `PlaneGrowth.cs`; `PlaneOptions.Specks`, on in the
   crossover):
+  - **Lumens** (0.116.0; the specks' light, a lumen a unit of energy): each she holds unspent makes her light 1%
+    stronger (`PlaneWorld.LumenBoost`: her glow, and in the Lantern look her lamp's whole output, `LampReserveBoost`).
+    Her beam starts faint to the eye (40% of its look) and brightens 1% for each lumen she has ever gathered, to full
+    (`PlaneWorld.BeamGlow`; the look only, not what it burns). The HUD's lamp line counts them as LUMENS.
   - **Specks:** motes of light worth 0.5–1.5 energy each.
     - Ten lie on a level, two more a depth, in its open water at least 6 m from her start.
     - A freed creature drops one 70% of the time (worth 0.4–1.2); a freed boss drops six.
@@ -334,7 +338,8 @@ emptied, it is freed, leaving a core of light.
     - She may grow only while she has energy and is at a light spring (her healing pool), spent or not. Every crossover
       level short of a boss's now has one.
   - **The upgrade drawer** (`GrowthMenu`) slides in when she swims into a spring with energy to lay:
-    - At its top a bubble of light, its specks swirling inside as many as the energy left, the number beside it.
+    - At its top a bubble of light (the vial), its specks swirling inside as many as the energy left; under it the
+      lumens left as a tiny count, 0.00001 a lumen (0.116.0; the count only: what they grow is unchanged).
     - Below, every characteristic with its bar. Held (the mouse, or A or Enter on it), its row takes her energy as long
       as it is held (two specks a second, flying from the bubble into the bar in small steps; since 0.112.2), and what is
       laid stays laid when it is let go; the bar fills and its number climbs (gold until it is kept) as the specks arrive.
@@ -400,6 +405,9 @@ emptied, it is freed, leaving a core of light.
 
 ## 11. On the screen
 
+- **The water's colour by depth** (0.116.0, the Lantern look; `visual_study.gdshaderinc`'s `study_sea`): what lies
+  under her plane and the open deep are washed in the water's colour, turquoise in the first depths and sinking to a
+  dark blue as the depth's menace grows (`reef_menace`).
 - **The cutout and the hatched cap** (0.115.0, from inkdeep-cubes; DESIGN-TOPDOWN §12): on an open level the rock on
   the camera's side of her (and any body of rock rooted there or coming up to her) is always sliced off flat 0.5 m over
   her plane, showing the cap inside all the rock: near-black, a grey fine-liner and bands of hatching along its edge.
@@ -831,7 +839,7 @@ the tests of the dive still test the dive.
     Tests: `OpticsTests`.
 - **0.78.0:**
   - The crossover's HUD, top left (`HudView.DrawBars`; since 0.94.0, in place of plain bars): her bell seen from above
-    (a scalloped rim, a moon jelly's four horseshoe gonads), filling from the bottom with the active pearl's charge in
+    (a scalloped rim, a moon jelly's four horseshoe gonads, open toward its middle since 0.116.0), filling from the bottom with the active pearl's charge in
     its colour; charged, the gonads light up and breathe, and it flashes as the pearl is used. The pearl sits at the
     bell's lower left. Her health is a row of beads of her light to the bell's right (one per pip, a half bead a half
     pip, empty ones dark glass); last in the row (0.95.0) her light's energy, its lumens, as a mote of light with its

@@ -262,6 +262,8 @@ public partial class BeamView : Node3D
         var color = OctoShoots.Game.Fx.HerColor.Light;
         float life = Mathf.Clamp(world.Player.Hp / Mathf.Max(world.Run.MaxHp, 1f), 0f, 1f);
         float dim = world.Options.SwitchableLight && !world.Defeated ? 1f : 0.45f + 0.55f * Mathf.Sqrt(life);
+        // (Faint until she has gathered lumens: PlaneWorld.BeamGlow.)
+        dim *= world.BeamGlow;
         int i = 0;
         _tintMesh.ClearSurfaces();
         _tintBegun = false;

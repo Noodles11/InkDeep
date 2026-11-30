@@ -51,6 +51,12 @@ float reef_dabs(vec3 w, vec3 blend, float scale) {
 		+ pigment_dab(w.xz * scale) * blend.y + pigment_dab(w.xy * scale + 29.0) * blend.z;
 }
 
+// The water's colour: turquoise in the first depths, sinking to a dark blue as the menace grows with each depth down.
+vec3 study_sea() {
+	float threat = clamp(reef_menace * 1.2, 0.0, 1.0);
+	return mix(vec3(0.016, 0.110, 0.125), vec3(0.006, 0.016, 0.040), smoothstep(0.0, 0.75, threat));
+}
+
 vec3 paint_reef(vec3 world, float height, vec3 normal, float raw_value, float hollow, float light, vec3 direction) {
 	vec3 w = world + vec3(world_origin.x, 0.0, world_origin.y);
 	vec2 p = w.xz;
@@ -60,6 +66,7 @@ vec3 paint_reef(vec3 world, float height, vec3 normal, float raw_value, float ho
 	vec3 ash = vec3(0.085, 0.092, 0.108);
 	vec3 bone = vec3(0.212, 0.220, 0.229);
 	vec3 verdigris = vec3(0.064, 0.085, 0.084);
+	vec3 sea = study_sea();
 
 	// Broad wash, streaked dry brush, and sparse granules in the stone's own coordinates.
 	vec3 weights = abs(normal);
@@ -83,6 +90,8 @@ vec3 paint_reef(vec3 world, float height, vec3 normal, float raw_value, float ho
 	ink += ash * (0.064 * streak + 0.12 * grit) * (0.28 + 0.72 * slope);
 	ink += mix(ash, slate, 0.65) * min(raw_value, 0.32) * (0.23 + 0.58 * broken);
 	ink = mix(ink, shadow * (0.85 + 0.38 * wash), separation * 0.67);
+	// The water over what lies under her plane: its colour (study_sea), the thicker the deeper.
+	ink = mix(ink, sea * (0.8 + 0.4 * wash), smoothstep(0.3, 3.0, -height) * 0.55 + separation * 0.3);
 	float cleft = max(hollow * separation, smoothstep(11.0, 26.0, -height) * (1.0 - smoothstep(0.21, 0.46, chalk)));
 	ink = mix(ink, shadow * 0.10, cleft * 0.95);
 
