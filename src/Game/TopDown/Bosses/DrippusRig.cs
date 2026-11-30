@@ -31,6 +31,7 @@ public partial class DrippusRig : BossRig
     MeshInstance3D _body = null!;
     OmniLight3D _glow = null!;
     readonly List<MeshInstance3D> _buds = new();
+    readonly List<MeshInstance3D> _streamers = new();
     readonly float[] _r = new float[Lobes], _v = new float[Lobes];
     float _size = 1f, _snap = 10f, _lastSprang = 10f, _seed;
     int _lastMass = -1;
@@ -70,6 +71,41 @@ public partial class DrippusRig : BossRig
         _glow = new OmniLight3D { LightColor = BlightView.Kin.PrimeCore, OmniRange = R * 3f, ShadowEnabled = false };
         AddChild(_glow);
         PearlHeight = 0f;
+        if (VisualStudy.Active) BuildStreamers();
+    }
+
+    void BuildStreamers()
+    {
+        var skin = new ShaderMaterial { Shader = Skin.Shader };
+        for (int i = 0; i < 9; i++)
+        {
+            float drift = 0.5f + 0.5f * Mathf.Sin(i * 8.71f + _seed);
+            float curl = (i % 2 == 0 ? 1f : -1f) * (1.0f + 0.75f * drift);
+            var arm = new MeshInstance3D
+            {
+                Mesh = BlightView.ArmMesh(0.78f + drift * 0.95f, curl),
+                MaterialOverride = skin,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            arm.SetInstanceShaderParameter(SN.Of("seed"), _seed + i * 9.7f);
+            arm.SetInstanceShaderParameter(SN.Of("ember"), 0f);
+            arm.SetInstanceShaderParameter(SN.Of("hollow"), 0f);
+            _holder.AddChild(arm);
+            _streamers.Add(arm);
+        }
+    }
+
+    void PoseStreamers(float time, float warn)
+    {
+        for (int i = 0; i < _streamers.Count; i++)
+        {
+            float theta = i * Mathf.Tau / _streamers.Count + 0.15f * Mathf.Sin(time * 1.3f + i * 2.5f);
+            var radial = new Vector3(Mathf.Cos(theta), 0f, Mathf.Sin(theta));
+            var root = radial * 0.67f + Vector3.Up * (0.10f + 0.09f * Mathf.Sin(i * 13f));
+            float drift = 0.075f * Mathf.Sin(time * 2.2f + i * 0.93f);
+            var turn = new Basis(Vector3.Up, -theta + 0.14f) * new Basis(Vector3.Forward, drift + warn * 0.16f);
+            _streamers[i].Transform = new Transform3D(turn.ScaledLocal(new Vector3(0.92f + 0.12f * warn, 0.20f, 0.31f)), root);
+        }
     }
 
     /// <summary>Its drip wells up from these points round its top (no mutation is drawn: it is all ink).</summary>
@@ -196,6 +232,7 @@ public partial class DrippusRig : BossRig
         float breathe = 1f + 0.02f * Mathf.Sin(pose.Time * 1.3f + _seed);
         float s = R * _size * squeeze * breathe * grow;
         _holder.Scale = new Vector3(s, s * Flat, s);
+        PoseStreamers(pose.Time, warn);
         _holder.Position = tremble > 0f ? new Vector3(Mathf.Sin(pose.Time * 63f), 0f, Mathf.Cos(pose.Time * 51f)) * tremble * R : Vector3.Zero;
         // Its ember deep in it: a dim glow (huge, a bright one would fill it), stirring as it warns.
         _body.SetInstanceShaderParameter(SN.Of("ember"), 0.16f + 0.2f * warn + 0.04f * Mathf.Sin(pose.Time * 2.1f));

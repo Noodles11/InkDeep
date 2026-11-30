@@ -216,7 +216,33 @@ public partial class BlightView
     readonly Dictionary<object, MurkBody> _bodies = new();
 
     /// <summary>Whether a murkling showed this frame (her light, a charge stone's, a sealed leak's wave): its health bar is drawn only then.</summary>
-    public bool Shown(Murkling m) => _bodies.TryGetValue(m, out var b) && b.Shown;
+    public bool Shown(Murkling m) => _lastWorld?.Options.RubyMurklings == true
+        ? !m.Budding && RubyVisible(m)
+        : _bodies.TryGetValue(m, out var b) && b.Shown;
+
+    static bool RubyVisible(Murkling m) => m.Alive && (m.Activated || m.IlluminationTicks > 0);
+
+    ShaderMaterial? _rubyMurkling;
+
+    void DrawRubyMurkling(Murkling m, MeshInstance3D view)
+    {
+        view.Visible = RubyVisible(m);
+        if (!view.Visible) return;
+
+        _rubyMurkling ??= new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://assets/shaders/murkling_ruby.gdshader"),
+            RenderPriority = 1,
+        };
+        view.MaterialOverride = _rubyMurkling;
+        view.Mesh = _sphere;
+        view.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        float scale = m.Budding ? m.Radius * Mathf.Max(0.05f, BlobGrowth(1f - m.Bud / m.BudTotal)) : m.Radius;
+        view.Scale = Vector3.One * scale;
+        view.Position = new Vector3(m.Position.X, LevelMap.SwimBand, m.Position.Y);
+        float charge = m.Activated ? 1f : (float)m.IlluminationTicks / PlaneWorld.MurklingWakeTicks;
+        view.SetInstanceShaderParameter("wake", charge);
+    }
     Shader? _murkShader;
 
     MurkBody BodyOf(object m)

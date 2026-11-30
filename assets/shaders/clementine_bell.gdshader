@@ -22,6 +22,7 @@ uniform float wave = 1.0;       // the light wave's position along the bell, 0 a
 uniform float hurt = 0.0;       // magenta flash, 1 → 0
 uniform float ink = 0.0;        // the ink dash's ghosting, 0..1
 uniform float glow = 1.0;
+global uniform bool passage_clear_water;
 uniform float breath = 1.0;     // her light reserve: 0.85 (just spent a volley of light bubbles) → 1 (rekindled)
 uniform float health = 1.0;     // her HP as a share of her max, 0..1 (eased on the CPU)
 uniform float charge = -1.0;    // the active pearl's charge 0..1 (1 ready); below 0, she holds none
@@ -201,6 +202,11 @@ void fragment() {
 	a = mix(a, max(a, 0.55), clamp(mimic, 0.0, 1.0));
 	col = mix(col, vec3(1.0, 0.95, 0.85) * 1.6, clamp(burst, 0.0, 1.0) * 0.7);
 	a += clamp(burst, 0.0, 1.0) * 0.4;
+	if (passage_clear_water) {
+		vec3 pearl = vec3(1.0, 0.943, 0.80);
+		col += pearl * (gonad * 0.74 + rho * 0.19) * (1.0 - 0.60 * max(mimic, hurt));
+		col = mix(col, vec3(0.61, 0.86, 0.94), rimline * 0.19 * (1.0 - hurt));
+	}
 	ALBEDO = col * glow * breath;
 	ALPHA = clamp(a * (1.0 - ink * 0.3), 0.0, 0.97);
 }

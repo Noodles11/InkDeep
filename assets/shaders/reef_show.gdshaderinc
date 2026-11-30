@@ -25,6 +25,7 @@
 #include "res://assets/shaders/light_field.gdshaderinc"
 
 global uniform float reef_showcase;
+global uniform float passage_lamp_power;
 global uniform vec4 her_show_aura;
 global uniform vec4 her_beam_show;
 global uniform vec4 her_show_dir;
@@ -55,20 +56,35 @@ float rs_beam_shadow(vec3 p) {
 	float u = atan(z, x) / (2.0 * her_beam_axis.z) + 0.5;
 	if (u < 0.0 || u > 1.0) return 1.0;
 	float soft = 0.2 + 0.05 * dist;
+	if (passage_clear_water) soft *= mix(0.90, 0.38, clamp(reef_menace * 1.2, 0.0, 1.0));
 	// (The creatures' shadows only: the rock's is her_sight's.)
 	return smoothstep(-soft, soft, texture(her_beam_shadow, vec2(u, 0.5)).g * her_beam_frame.w - dist);
 }
 
-// Her beam's light on a point (0..1): strongest down its middle and near her, soft at the cone's sides, fading to its
-// reach, cut off by the rock between and by what stands in its way (rs_beam_shadow).
+// Matches BeamView.OriginLift. The directed lamp never paints a second shape on the seabed.
+const float RS_BEAM_LIFT = 0.3;
+
+// The light at a point in the actual cone or lance, cut off by walls and creatures.
 float rs_beam(vec3 p) {
 	if (her_beam_show.w <= 0.0 || her_show_dir.y <= 0.0) return 0.0;
-	vec2 to = p.xz - her_beam_show.xz;
+	vec3 to = p - her_beam_show.xyz;
+	if (passage_clear_water && to.y < -RS_BEAM_LIFT) return 0.0;
+	if (!passage_clear_water) to.y = 0.0;
+	vec2 heading = normalize(her_show_dir.xz);
+	vec3 axis = vec3(heading.x, 0.0, heading.y);
+	float along = dot(to, axis);
+	if (passage_clear_water && her_lance_radius > 0.0) {
+		if (along <= 0.0 || along >= her_beam_show.w) return 0.0;
+		float across = length(to - axis * along);
+		float stripe = 1.0 - smoothstep(0.45 * her_lance_radius, her_lance_radius, across);
+		return stripe * (1.0 - 0.55 * along / her_beam_show.w) * her_show_dir.y * her_sight(p);
+	}
 	float d = length(to);
 	if (d >= her_beam_show.w) return 0.0;
-	float angle = acos(clamp(dot(to / max(d, 1e-3), normalize(her_show_dir.xz)), -1.0, 1.0));
+	float angle = acos(clamp(along / max(d, 1e-3), -1.0, 1.0));
 	// (Its cone alone, right up to her bell: no lit disc round her, only what lies ahead of her in it.)
-	float cone = 1.0 - smoothstep(her_show_dir.w * 0.6, her_show_dir.w * 1.1, angle);
+	float inner = passage_clear_water ? mix(0.58, 0.85, clamp(reef_menace * 1.2, 0.0, 1.0)) : 0.6;
+	float cone = 1.0 - smoothstep(her_show_dir.w * inner, her_show_dir.w * 1.1, angle);
 	cone *= smoothstep(0.15, 0.9, d);
 	// (Fading out to nothing over its last stretch, so no edge shows where it ends.)
 	float fall = pow(1.0 - d / her_beam_show.w, 0.9) * (1.0 - smoothstep(her_beam_show.w * 0.55, her_beam_show.w, d));
@@ -79,6 +95,13 @@ float rs_beam(vec3 p) {
 // same line of sight. Her light lies on her plane; what lies under it (or over it) is lit as the eye sees it lit, so
 // the light on the reef falls on the screen just where her beam and her glow are, not laid straight down under them
 // (on the tilted view that would show as a pale shape below the beam).
+// Orthographic views use the eye on a pixel's own view ray.
+vec3 rs_eye(vec3 p, vec3 cam, mat4 iv, mat4 proj) {
+	if (proj[3][3] < 0.5) return cam;
+	vec3 towards_eye = iv[2].xyz;
+	return p + towards_eye * dot(cam - p, towards_eye);
+}
+
 vec3 rs_seen(vec3 p, vec3 cam) {
 	float plane = her_show_aura.w > 0.0 ? her_show_aura.y : her_beam_show.y;
 	vec3 d = p - cam;
@@ -99,8 +122,12 @@ float rs_height(vec3 p, float plane) {
 // How much of her light falls on a point (0..1): her aura's or her beam's, where the eye sees it on her plane.
 float reef_lit(vec3 p, vec3 cam) {
 	if (reef_showcase <= 0.0) return 0.0;
-	vec3 q = rs_seen(p, cam);
 	float plane = her_show_aura.w > 0.0 ? her_show_aura.y : her_beam_show.y;
+	if (passage_clear_water) {
+		float light = her_show_aura.w > 0.0 ? 1.5 * her_reach(p) : rs_beam(p);
+		return light * sqrt(passage_lamp_power) * rs_height(p, plane);
+	}
+	vec3 q = rs_seen(p, cam);
 	return max(rs_aura(q), rs_beam(q)) * rs_height(p, plane);
 }
 

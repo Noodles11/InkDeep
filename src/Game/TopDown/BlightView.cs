@@ -134,6 +134,9 @@ public partial class BlightView : Node3D
             AddChild(m);
             _murks.Add(m);
             _murkFor.Add(null);
+        }
+        while (!world.Options.RubyMurklings && _lenses.Count < _murks.Count)
+        {
             // (The water bent and whirling round it: murk_hole.)
             _lensMat ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/murk_hole.gdshader") };
             var lens = new MeshInstance3D { Mesh = _lensDisc, MaterialOverride = _lensMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
@@ -144,9 +147,16 @@ public partial class BlightView : Node3D
         {
             var view = _murks[i];
             view.Visible = i < world.Murklings.Count;
-            if (!view.Visible) _lenses[i].Visible = false;
+            if (!view.Visible && i < _lenses.Count) _lenses[i].Visible = false;
             if (!view.Visible) continue;
             var m = world.Murklings[i];
+            if (world.Options.RubyMurklings)
+            {
+                if (i < _lenses.Count) _lenses[i].Visible = false;
+                DrawRubyMurkling(m, view);
+                continue;
+            }
+            view.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
             // Far off the screen (the open reef's far packs, asleep): it keeps the look it was last drawn with.
             bool far = System.Numerics.Vector2.DistanceSquared(m.Position, world.Player.Position) > Drawn * Drawn;
             if (far && ReferenceEquals(_murkFor[i], m))
@@ -361,7 +371,7 @@ public partial class BlightView : Node3D
         foreach (var mk in world.Murklings)
             if (mk.Alive && System.Numerics.Vector2.Distance(mk.Position, at) < 2f)
             {
-                Dent(BodyOf(mk), back, Share(mk.Corruption));
+                if (!world.Options.RubyMurklings) Dent(BodyOf(mk), back, Share(mk.Corruption));
                 return;
             }
         foreach (var root in world.Blightroots)
@@ -517,6 +527,7 @@ public partial class BlightView : Node3D
             }
             case PlaneEventType.MurklingBud:
             {
+                if (_lastWorld?.Options.RubyMurklings == true) break;
                 // The ink it drinks is sucked into it from the very cells it drinks (a prime's bud is the long one).
                 bool prime = e.Size > BlightTuning.BudSeconds + 0.1f;
                 var budAt = e.Position;
@@ -526,6 +537,7 @@ public partial class BlightView : Node3D
                 break;
             }
             case PlaneEventType.MurklingEmerged:
+                if (_lastWorld?.Options.RubyMurklings == true) break;
                 // Born: the water over it wavers as the air over a hot road does, lit or not: two rings of it, a quick wide
                 // one and a slower, closer one.
                 Swells?.AddRing(new Vector2(e.Position.X, e.Position.Y), 1.1f, 1.2f, 1.1f, snap: 3f);

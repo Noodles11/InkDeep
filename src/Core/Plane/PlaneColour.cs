@@ -128,7 +128,7 @@ public sealed partial class PlaneWorld
     bool BloomReaches(Vector2 at, float height)
     {
         if ((HerHue & LightHue.Green) == 0) return false;
-        foreach (var (beam, _) in HerBeams)
+        foreach (var (beam, _) in HerLights)
             if ((RayHue(beam) & LightHue.Green) != 0 && BeamReaches(beam, at, height, 0.3f)) return true;
         return false;
     }

@@ -190,6 +190,8 @@ public sealed class PlaneShot
     public float Speed0, Range;
     /// <summary>A gun's shot (PlaneGun.cs): straight at Speed0 to Range, then out; its shove on a creature, × the bubbles' (1 for a bubble).</summary>
     public bool Gun;
+    public bool Fast;
+    internal (Vector2 From, Vector2 At)? PendingObstacle;
     public float Knock = 1f;
     /// <summary>How long a bubble has hovered (drifting below BubbleStop), and how long it will before it pops.</summary>
     public float Rest, Hover = 1f;
@@ -917,7 +919,7 @@ public sealed partial class PlaneWorld
                 if (!b.FromPlayer || b.Life <= 0f || a.Volley == b.Volley) continue;
                 Vector2 off = b.Position - a.Position;
                 float dist = off.Length(), reach = a.Radius + b.Radius;
-                if (dist >= reach) continue;
+                if (dist >= reach || a.Fast || b.Fast) continue;
                 Vector2 n = dist > 1e-4f ? off / dist : new Vector2(MathF.Cos(i * 2.4f + j), MathF.Sin(i * 2.4f + j));
                 float ma = a.Radius * a.Radius, mb = b.Radius * b.Radius;
                 // Apart: each moves by its share of the overlap (Line too, so a weaving bubble keeps its weave).
@@ -991,6 +993,9 @@ public sealed partial class PlaneWorld
                 Range = PlaneCombatTuning.SplitRange,
                 Life = PlaneCombatTuning.ShotLife,
                 FromPlayer = true,
+                Gun = shot.Fast,
+                Fast = shot.Fast,
+                Light = shot.Fast ? shot.Light : LightHue.None,
                 Damage = shot.Damage * GrowFactor(shot) * 0.5f,
                 Radius = radius,
                 BaseRadius = radius,
@@ -1049,9 +1054,53 @@ public sealed partial class PlaneWorld
         for (int k = 1; k < n; k++)
         {
             var q = Vector2.Lerp(a, b, k / (float)n);
-            if (!Map.IsOpen(q) || _rocks.Any(r => r.Contains(q)) || VaseAt(q, radius) is not null || OpticWalls.Count > 0 && OpticAt(q) is not null) return q;
+            if (ShotBlocked(q, radius)) return q;
         }
         return b;
+    }
+
+    bool ShotBlocked(Vector2 at, float radius) =>
+        !Map.IsOpen(at) || _rocks.Any(r => r.Contains(at)) || VaseAt(at, radius) is not null || OpticWalls.Count > 0 && OpticAt(at) is not null;
+
+    // The fast step stops on the near side of an obstacle. Resolve the contact after the normal swept creature hits.
+    Vector2 FastShotEnd(PlaneShot shot, Vector2 next)
+    {
+        Vector2 origin = shot.Line;
+        bool blocked = ShotBlocked(next, shot.Radius);
+        if (OpticWalls.Count > 0 && OpticCrossed(origin, next, out var crossing) is not null)
+        {
+            shot.PendingObstacle = (origin, next);
+            return crossing;
+        }
+        if (!blocked) return next;
+        Vector2 open = origin;
+        for (int i = 0; i < 7; i++)
+        {
+            Vector2 middle = (open + next) * 0.5f;
+            if (ShotBlocked(middle, shot.Radius)) next = middle;
+            else open = middle;
+        }
+        shot.PendingObstacle = (origin, next);
+        return open;
+    }
+
+    void FinishFastShots()
+    {
+        if (!Options.FastShots) return;
+        foreach (var shot in Shots)
+        {
+            if (!shot.Fast || shot.Life <= 0f) continue;
+            shot.Position = shot.Line;
+            if (shot.PendingObstacle is { } pending)
+            {
+                shot.PendingObstacle = null;
+                ResolveShotObstacle(shot, SafeNormalize(shot.Velocity), pending.From, pending.At);
+            }
+            if (shot.Life > 0f && shot.Traveled + 0.0001f >= shot.Range) Pop(shot);
+        }
+        Shots.RemoveAll(s => s.Fast && s.Life <= 0f);
+        Shots.AddRange(_spawned);
+        _spawned.Clear();
     }
 
     /// <summary>Moves one of her shots: boomerang return, homing turn, wave weave, bounces off rock.</summary>
@@ -1147,54 +1196,13 @@ public sealed partial class PlaneWorld
         }
         shot.Velocity = dir * speed;
 
-        Vector2 step = shot.Velocity * Dt;
-        Vector2 next = FirstBlocked(shot.Line, shot.Line + step, shot.Radius);
-        // A pot in the way: broken if the bubble is strong enough, else it rocks and the bubble pops or bounces off.
-        if (VaseAt(next, shot.Radius) is { } vase && !(shot.Boomerang && shot.Returning))
-        {
-            BubbleMeetsVase(shot, vase, dir);
+        float distance = speed * Dt;
+        if (shot.Fast) distance = MathF.Min(distance, MathF.Max(0f, shot.Range - shot.Traveled));
+        Vector2 next = FirstBlocked(shot.Line, shot.Line + dir * distance, shot.Radius);
+        if (shot.Fast)
+            next = FastShotEnd(shot, next);
+        else if (ResolveShotObstacle(shot, dir, shot.Line, next))
             return;
-        }
-        // A mirror plate or a lightglass pane (PlaneOpticWalls.cs).
-        if (OpticWalls.Count > 0 && OpticCrossed(shot.Line, next, out var short_) is { } optic && !(shot.Boomerang && shot.Returning))
-        {
-            shot.Traveled += Vector2.Distance(shot.Line, short_);
-            shot.Line = shot.Position = short_;
-            ShotMeetsOptic(shot, dir, optic);
-            return;
-        }
-        if (!Map.IsOpen(next) || _rocks.Any(r => r.Contains(next)))
-        {
-            // Her gun's shot meets the biome's rock: a mirror, a thin crystal, or a wall that drinks it (PlaneOptics.cs).
-            if (!(shot.Boomerang && shot.Returning) && !_rocks.Any(r => r.Contains(next)) && ShotMeetsRock(shot, dir, next)) return;
-            // Her light striking a secret's seal lights its emblem (once a bubble, whatever it carries).
-            if (!shot.SealStruck && _rocks.Any(r => r.Contains(next)))
-            {
-                shot.SealStruck = true;
-                StrikeSeal(next, ShotLight(shot));
-            }
-            // A returning boomerang passes back over what it cleared.
-            if (!(shot.Boomerang && shot.Returning))
-            {
-                // Mirror Scale's bounces are sure; otherwise the bump may pop it, or it bounces off.
-                bool bounce = shot.BouncesLeft > 0 || _bubbleRng.NextFloat() >= PlaneCombatTuning.BubblePopChance;
-                if (!bounce)
-                {
-                    Pop(shot, dir);
-                    Vector2 wall = Map.Gradient(next);
-                    wall = wall.LengthSquared() > 1e-6f ? Vector2.Normalize(wall) : dir;
-                    SplitBubble(shot, SafeNormalize(dir - 2f * Vector2.Dot(dir, wall) * wall));
-                    return;
-                }
-                if (shot.BouncesLeft > 0) shot.BouncesLeft--;
-                // Off the rock face: reflect about the slope's normal (uphill = into the wall).
-                Vector2 n = Map.Gradient(next);
-                n = n.LengthSquared() > 1e-6f ? Vector2.Normalize(n) : dir;
-                if (Vector2.Dot(shot.Velocity, n) > 0f) shot.Velocity -= 2f * Vector2.Dot(shot.Velocity, n) * n;
-                else shot.Velocity = -shot.Velocity;
-                return;
-            }
-        }
         float flown = shot.Traveled;
         shot.Traveled += Vector2.Distance(shot.Line, next);
         // (The water drinks its share of its power: PlaneOptics.cs.)
@@ -1207,6 +1215,57 @@ public sealed partial class PlaneWorld
             Vector2 side = new(-dir.Y, dir.X);
             shot.Position += side * (MathF.Sin(shot.WavePhase + shot.Age * PlaneCombatTuning.WaveTurns * MathF.Tau) * PlaneCombatTuning.WaveAmplitude);
         }
+    }
+
+    bool ResolveShotObstacle(PlaneShot shot, Vector2 dir, Vector2 from, Vector2 next)
+    {
+        // A pot in the way: broken if the bubble is strong enough, else it rocks and the bubble pops or bounces off.
+        if (VaseAt(next, shot.Radius) is { } vase && !(shot.Boomerang && shot.Returning))
+        {
+            BubbleMeetsVase(shot, vase, dir);
+            return true;
+        }
+        // A mirror plate or a lightglass pane (PlaneOpticWalls.cs).
+        if (OpticWalls.Count > 0 && OpticCrossed(from, next, out var short_) is { } optic && !(shot.Boomerang && shot.Returning))
+        {
+            shot.Traveled += Vector2.Distance(shot.Line, short_);
+            shot.Line = shot.Position = short_;
+            ShotMeetsOptic(shot, dir, optic);
+            return true;
+        }
+        if (!Map.IsOpen(next) || _rocks.Any(r => r.Contains(next)))
+        {
+            // Her gun's shot meets the biome's rock: a mirror, a thin crystal, or a wall that drinks it (PlaneOptics.cs).
+            if (!(shot.Boomerang && shot.Returning) && !_rocks.Any(r => r.Contains(next)) && ShotMeetsRock(shot, dir, next)) return true;
+            // Her light striking a secret's seal lights its emblem (once a bubble, whatever it carries).
+            if (!shot.SealStruck && _rocks.Any(r => r.Contains(next)))
+            {
+                shot.SealStruck = true;
+                StrikeSeal(next, ShotLight(shot));
+            }
+            // A returning boomerang passes back over what it cleared.
+            if (!(shot.Boomerang && shot.Returning))
+            {
+                // Mirror Scale's bounces are sure; otherwise the bump may pop it, or it bounces off.
+                bool bounce = shot.BouncesLeft > 0 || !shot.Fast && _bubbleRng.NextFloat() >= PlaneCombatTuning.BubblePopChance;
+                if (!bounce)
+                {
+                    Pop(shot, dir);
+                    Vector2 wall = Map.Gradient(next);
+                    wall = wall.LengthSquared() > 1e-6f ? Vector2.Normalize(wall) : dir;
+                    SplitBubble(shot, SafeNormalize(dir - 2f * Vector2.Dot(dir, wall) * wall));
+                    return true;
+                }
+                if (shot.BouncesLeft > 0) shot.BouncesLeft--;
+                // Off the rock face: reflect about the slope's normal (uphill = into the wall).
+                Vector2 n = Map.Gradient(next);
+                n = n.LengthSquared() > 1e-6f ? Vector2.Normalize(n) : dir;
+                if (Vector2.Dot(shot.Velocity, n) > 0f) shot.Velocity -= 2f * Vector2.Dot(shot.Velocity, n) * n;
+                else shot.Velocity = -shot.Velocity;
+                return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>
@@ -1223,7 +1282,7 @@ public sealed partial class PlaneWorld
             float a = _bubbleRng.Range(0f, MathF.Tau);
             at = new Vector2(MathF.Cos(a), MathF.Sin(a));
         }
-        Events.Add(new PlaneEvent(PlaneEventType.ShotPopped, shot.Position, at, shot.Radius));
+        Events.Add(new PlaneEvent(shot.Fast ? PlaneEventType.FastShotImpact : PlaneEventType.ShotPopped, shot.Position, at, shot.Radius));
         if (shot.FromPlayer && shot.Explosive) LightBurst(shot);
         if (shot.FromPlayer && shot.Cavitation) Cavitate(shot);
         LightReleased(shot);

@@ -113,6 +113,8 @@ public sealed partial class PlaneWorld
             if (words != PathWord.None || optics)
                 foreach (var (beam, shots) in HerBeams)
                     if (beam.Shining && BornOf(beam) is null) parents.Add((beam, shots / tick, RayHue(beam), PathWord.None, 0));
+            if (Options.SwitchableLight && Aura.Shining && (words != PathWord.None || optics))
+                AddGlowPaths(parents);
             // An echo's spines (PlaneEcho.cs): rays of hers out from where a creature was freed, taking her path words.
             foreach (var spine in Spines)
             {
@@ -128,10 +130,17 @@ public sealed partial class PlaneWorld
                 if (!hit) continue;
                 var at = beam.Position + beam.Direction * len;
                 // Its light where it lands, against what it had at her bell (light is conserved).
-                float left = worth * BeamFalloff(beam, len) / LightTuning.NearLight;
+                float falloff = beam.Shape == LightShape.Point ? GlowFalloff(beam, len) : BeamFalloff(beam, len);
+                float left = worth * falloff / LightTuning.NearLight;
                 var landed = hue | HueAlong(beam.Position, at);
                 // Her light divided where it meets a wall: a mirror, a pane, the biome's rock (PlaneOpticWalls.cs).
-                if (optics && OpticLanding(beam, at, len, left, landed, taken, bounced, parents)) continue;
+                if (optics)
+                {
+                    int before = _bornCount;
+                    bool handled = OpticLanding(beam, at, len, left, landed, taken, bounced, parents);
+                    for (int i = before; i < _bornCount; i++) _born[i].Emitter.LineRadius = beam.LineRadius;
+                    if (handled) continue;
+                }
                 // Ghost: through a wall thin enough (the reef's rock, not a seal's nor a pot), and on beyond.
                 if ((words & PathWord.Ghost) != 0 && (taken & PathWord.Ghost) == 0 && !_rocks.Exists(r => r.Contains(at + beam.Direction * 0.1f))
                     && VaseAt(at + beam.Direction * 0.1f, 0.05f) is null)
@@ -199,6 +208,26 @@ public sealed partial class PlaneWorld
         for (int i = _bornCount; i < _born.Count; i++) _born[i].Emitter.Active = false;
     }
 
+    // Sample the radial lamp's incidence on surrounding surfaces. These samples only launch
+    // secondary paths. The direct light remains a single point source with the energy split here.
+    void AddGlowPaths(List<(LightEmitter Beam, float Worth, LightHue Hue, PathWord Taken, int Bounces)> parents)
+    {
+        const int Sectors = 12;
+        float step = MathF.Tau / Sectors;
+        var glow = Aura;
+        float worth = HerLightTuning.BeamShots * RhythmBurn * GreatBurn * HerLightPhysics.Punch * LightTuning.GlowShare * LampReserveBoost / Sectors;
+        for (int i = 0; i < Sectors; i++)
+        {
+            float angle = i * step;
+            var ray = new LightEmitter
+            {
+                Owner = Her, Position = glow.Position, Range = glow.Range,
+                Direction = new Vector2(MathF.Cos(angle), MathF.Sin(angle)), HalfAngle = step * 0.5f,
+            };
+            parents.Add((ray, worth, HerHue, PathWord.None, 0));
+        }
+    }
+
     /// <summary>The next born ray, set out (its emitter made, registered as hers and dark to light-seekers, when first needed).</summary>
     BornRay Bear(PathWord word, Vector2 at, Vector2 from, Vector2 dir, float reach, float half, float worth, LightHue hue, PathWord taken, int bounces)
     {
@@ -223,6 +252,7 @@ public sealed partial class PlaneWorld
         e.Direction = dir;
         e.Range = MathF.Max(reach, 0.1f);
         e.HalfAngle = half;
+        e.LineRadius = 0f;
         e.Intensity = LightTuning.BeamIntensity * Math.Clamp(worth / HerLightTuning.BeamShots, 0.15f, 1f);
         e.Active = true;
         return r;

@@ -105,8 +105,10 @@ public sealed partial class PlaneWorld
 
     /// <summary>Whether her light shows what a vault holds (within her aura's reach, or in her beam's light; nothing in the way).</summary>
     public bool Seen(PlaneVault vault) =>
-        Aura.Shining && Vector2.Distance(vault.Position, Aura.Position) < Aura.Range && LineOfSight(Aura.Position, vault.Position)
-        || BeamOn && BeamLight(Beam, vault.Position, 0f, vault.Radius, vault) > 0f;
+        Options.SwitchableLight
+            ? HerLights.Any(x => BeamLight(x.Light, vault.Position, 0f, vault.Radius, vault) > 0f)
+            : (Aura.Shining && Vector2.Distance(vault.Position, Aura.Position) < Aura.Range && LineOfSight(Aura.Position, vault.Position))
+                || (BeamOn && BeamLight(Beam, vault.Position, 0f, vault.Radius, vault) > 0f);
 
     /// <summary>Her beams fill the vaults they reach with light till they burst; a vault out of the beam settles back. Her dash bursts one too.</summary>
     void StepVaults()
@@ -117,7 +119,7 @@ public sealed partial class PlaneWorld
             if (vault.Burst) continue;
             float light = 0f;
             if (!Defeated)
-                foreach (var (beam, worth) in HerBeams)
+                foreach (var (beam, worth) in HerLights)
                     light += worth * BeamLight(beam, vault.Position, 0f, vault.Radius, vault);
             vault.Light = light > 0f ? vault.Light + light * Dt : MathF.Max(0f, vault.Light - VaultTuning.Settle * Dt);
             bool rammed = p.IsDashing && Vector2.Distance(vault.Position, p.Position) < vault.Radius + Radius;

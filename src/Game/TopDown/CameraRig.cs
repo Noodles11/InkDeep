@@ -1,12 +1,13 @@
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using OctoShoots.Game.Fx;
 
 namespace OctoShoots.Game.TopDown;
 
 /// <summary>
-/// The top-down camera (DESIGN-TOPDOWN §3): tilted ~60°, narrow perspective (~35° FOV), fixed yaw with north always up,
-/// smoothed follow, no rotation. About 30×22 m of the level fit on screen (§4.5). In the crossover (docs/proposals/
+/// The reef camera (DESIGN-TOPDOWN §3). Lantern Passage uses a tilted orthographic projection.
+/// The original renderer keeps its north-up framing and smoothed follow. In the crossover (docs/proposals/
 /// CROSSOVER.md §13) the game's camera is Flat: straight down and orthographic, framing as much ground as the
 /// perspective one did at the followed point.
 /// </summary>
@@ -20,9 +21,25 @@ public partial class CameraRig : Node3D
 
     /// <summary>
     /// Downward tilt from the horizontal: 60° (the older look); Flat (the crossover) tilted only a little, FlatTilt, so the
-    /// rock's faces show a touch; straight down in the watercolour study (ArtLook.Watercolour).
+    /// rock's faces show a touch. The watercolour study is overhead.
     /// </summary>
-    public static float Tilt => OctoShoots.Game.Fx.ArtLook.IsWatercolour ? 90f : Flat ? FlatTilt : 60f;
+    public static float Tilt => VisualStudy.Active ? PassageTilt : ArtLook.IsWatercolour ? 90f : Flat ? FlatTilt : 60f;
+    const float PassageTilt = 60f;
+    static float Yaw => VisualStudy.Active ? Mathf.Pi * 0.25f : 0f;
+    static Basis ViewBasis => Basis.FromEuler(new Vector3(-Mathf.DegToRad(Tilt), Yaw, 0f));
+    public static Vector3 ScreenRight => ViewBasis.X;
+    public static Vector3 ViewOffset(float distance) => ViewBasis.Z * distance;
+
+    /// <summary>Projects directional controls onto the swim plane while preserving analog magnitude.</summary>
+    public static System.Numerics.Vector2 SwimDirection(Vector2 screen)
+    {
+        if (!VisualStudy.Active || screen == Vector2.Zero) return new System.Numerics.Vector2(screen.X, screen.Y);
+        var right = ScreenRight;
+        var forward = Vector3.Up.Cross(right);
+        var feet = right * (screen.X * Mathf.Sin(Mathf.DegToRad(Tilt))) - forward * screen.Y;
+        var move = feet.Normalized() * screen.Length();
+        return new System.Numerics.Vector2(move.X, move.Z);
+    }
     public const float FlatTilt = 78f;
     public const float Fov = 35f;
 
@@ -46,12 +63,13 @@ public partial class CameraRig : Node3D
     /// <summary>Verification: `--dbg-zoom=metres` brings the camera closer (to inspect Clementine); it overrides the setting.</summary>
     readonly float? _dbgDistance = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--dbg-zoom=")) is { } zoom
         && float.TryParse(zoom["--dbg-zoom=".Length..], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float d) ? d : null;
-    float _distance = Distance / DefaultZoom;
+    static float CalmDistance => VisualStudy.Active ? 41f : Distance;
+    float _distance = CalmDistance / DefaultZoom;
 
     /// <summary>The camera-zoom setting (1 is the 55 m framing). The dive's Zoom multiplies it.</summary>
     public float ZoomSetting
     {
-        set => _distance = _dbgDistance ?? Distance / Mathf.Clamp(value, MinZoom, MaxZoom);
+        set => _distance = _dbgDistance ?? CalmDistance / Mathf.Clamp(value, MinZoom, MaxZoom);
     }
 
     public Camera3D Camera { get; private set; } = null!;
@@ -333,7 +351,7 @@ public partial class CameraRig : Node3D
     public override void _Ready()
     {
         Camera = new Camera3D { Fov = Fov, Near = 0.5f, Far = 200f, Current = true };
-        if (Flat)
+        if (Flat || VisualStudy.Active)
         {
             Camera.Projection = Camera3D.ProjectionType.Orthogonal;
             Camera.Size = 2f * _distance * Mathf.Tan(Mathf.DegToRad(Fov) * 0.5f);
@@ -341,6 +359,8 @@ public partial class CameraRig : Node3D
         AddChild(Camera);
         // The depth focus: the swim level sharp, the deeps blurred into fog, high rock blurred into silhouette (Below's look).
         _post = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/topdown_post.gdshader"), RenderPriority = -100 };
+        RenderingServer.GlobalShaderParameterSet(SN.Of("passage_ink"), VisualStudy.Active);
+        _post.SetShaderParameter(SN.Of("painted_study"), VisualStudy.Active);
         if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--dbg-lightview") >= 0) _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("debug_view"), 1);
         // (--dbg-inkview: the felt tip's lines alone, white on black.)
         if (System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--dbg-inkview") >= 0) _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("debug_view"), 7);
@@ -373,15 +393,15 @@ public partial class CameraRig : Node3D
             _focus = _focus.Lerp(aim, 1f - Mathf.Exp(-Follow * dt));
         }
         float tilt = Mathf.DegToRad(Tilt);
-        // North is −Z: the camera sits south of the focus, looking north and down.
         float away = _distance * Zoom * Close;
-        Vector3 offset = new Vector3(0f, Mathf.Sin(tilt), Mathf.Cos(tilt)) * away;
+        var basis = ViewBasis;
+        Vector3 offset = basis.Z * away;
         // (Flat: the same ground framed as the perspective camera frames at the followed point; drawing in narrows it.)
         if (Camera.Projection == Camera3D.ProjectionType.Orthogonal) Camera.Size = 2f * away * Mathf.Tan(Mathf.DegToRad(Fov) * 0.5f);
         _shakeTime += dt;
         _shake = Mathf.MoveToward(_shake, 0f, dt * 1.6f);
         Vector3 jolt = _shake > 0f ? new Vector3(Mathf.Sin(_shakeTime * 53f), Mathf.Sin(_shakeTime * 61f + 1f), Mathf.Sin(_shakeTime * 47f + 2f)) * _shake * _shake : Vector3.Zero;
-        Camera.GlobalTransform = new Transform3D(Basis.FromEuler(new Vector3(-tilt, 0f, 0f)), _focus + offset + jolt);
+        Camera.GlobalTransform = new Transform3D(basis, _focus + offset + jolt);
         _player = focus;
         // (How the tilt shows on the screen, for what the water pass lays on the floor and on her plane.)
         _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("look_slant"), Mathf.Cos(tilt) / Mathf.Sin(tilt));

@@ -3,6 +3,7 @@ using System.Linq;
 using Godot;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Plane;
+using OctoShoots.Game.Fx;
 
 namespace OctoShoots.Game.TopDown;
 
@@ -267,7 +268,7 @@ public partial class BellView : Node3D
         {
             LightColor = Glow, LightEnergy = BulbEnergy, OmniRange = BulbRange, OmniAttenuation = Falloff, OmniShadowMode = OmniLight3D.ShadowMode.DualParaboloid,
             ShadowEnabled = OctoShoots.Game.Settings.ViewOptions.Shadows, ShadowBias = 0.06f, ShadowNormalBias = 1.2f,
-            LightSize = 0.3f, ShadowBlur = 1f, LightSpecular = 0.8f, Position = new Vector3(0f, LightHeight, 0f),
+            LightSize = 0.3f, ShadowBlur = 1f, LightSpecular = VisualStudy.Active ? 0.1f : 0.8f, Position = new Vector3(0f, LightHeight, 0f),
         };
         _halo = new OmniLight3D { LightColor = Glow, LightEnergy = 0.5f, OmniRange = 3f, OmniAttenuation = 1.6f, ShadowEnabled = false, Position = new Vector3(0f, LightHeight, 0f) };
         AddChild(_halo);
@@ -600,9 +601,11 @@ public partial class BellView : Node3D
         if (!_dbgFalloff) _light.OmniAttenuation = Mathf.Lerp(Falloff, FalloffDeep, deep);
         // Her light is her life (docs/LIGHT-AND-GRAPH.md §2.1): it dims as her HP falls, and goes out with it.
         float life = world.Defeated ? 0f : Mathf.Clamp(world.Player.Hp / Mathf.Max(world.Run.MaxHp, 1f), 0f, 1f);
-        _life = Mathf.Lerp(_life, LifeGlow(life), 1f - Mathf.Exp(-(world.Defeated ? 1.5f : 6f) * h));
-        _light.OmniRange *= 0.7f + 0.3f * _life;
+        float lampLife = world.Options.SwitchableLight && !world.Defeated ? 1f : LifeGlow(life);
+        _life = Mathf.Lerp(_life, lampLife, 1f - Mathf.Exp(-(world.Defeated ? 1.5f : 6f) * h));
+        _light.OmniRange = world.Options.SwitchableLight ? world.Aura.Range : _light.OmniRange * (0.7f + 0.3f * _life);
         _light.LightEnergy = BulbEnergy * _dbgEnergy * Mathf.Pow(Lantern, 1.8f) * (0.94f + 0.12f * _pulse) * (0.7f + 0.3f * _breath) * _life;
+        if (world.Options.SwitchableLight) _light.LightEnergy *= world.LampPower * LightTuning.GlowShare;
         _light.LightColor = GlowNow.Lerp(PrismColour, _prism).Lerp(new Color(1f, 0.3f, 0.55f), _hurt * 0.5f);
         // The red and the blue, and the title's save slots: lighter lanterns, unshadowed (her own casts the reef's shadows).
         if (Part >= 0 || Puppet)

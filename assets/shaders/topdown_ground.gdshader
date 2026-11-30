@@ -88,7 +88,7 @@ void fragment() {
 		s.emission = mix(mix(wash * 1.5, nat.albedo, 0.16) * 0.55, wash * 0.8, wk);
 		nat.emission = s.emission;
 	}
-	float show = reef_show_skin(s, nat, world, CAMERA_POSITION_WORLD);
+	float show = reef_show_skin(s, nat, world, rs_eye(world, CAMERA_POSITION_WORLD, INV_VIEW_MATRIX, PROJECTION_MATRIX));
 	float dark = door_count > 0 ? door_dark(local) : 0.0;
 	s.albedo *= 1.0 - 0.95 * dark;
 	s.emission *= 1.0 - dark;
@@ -105,9 +105,9 @@ void fragment() {
 	ALBEDO = s.albedo;
 	EMISSION = s.emission + LF_SEE_RIM * lf_see_rim(world, CAMERA_POSITION_WORLD) * 0.35;
 	NORMAL = normalize((VIEW_MATRIX * vec4(s.normal, 0.0)).xyz);
-	ROUGHNESS = s.rough;
+	ROUGHNESS = passage_clear_water ? 1.0 : s.rough;
 	// Matte: next to no reflection of the water's light.
-	SPECULAR = 0.06;
+	SPECULAR = passage_clear_water ? 0.0 : 0.06;
 	if (debug_normals) { ALBEDO = vec3(0.0); EMISSION = (s.normal * 0.5 + 0.5) * 0.6; }
 }
 
@@ -119,7 +119,7 @@ void light() {
 	float att = LIGHT_IS_DIRECTIONAL && BACKLIGHT.z > 0.5 ? 1.0 : ATTENUATION;
 	DIFFUSE_LIGHT += (ndl + extra) * att * LIGHT_COLOR / PI;
 	// Her light (and other near lights) leaves only a faint dull sheen on the matte rock and sand.
-	if (!LIGHT_IS_DIRECTIONAL) {
+	if (!LIGHT_IS_DIRECTIONAL && !passage_clear_water) {
 		vec3 hv = normalize(LIGHT + VIEW);
 		float spec = pow(clamp(dot(NORMAL, hv), 0.0, 1.0), 10.0) * (1.0 - ROUGHNESS) * ndl;
 		SPECULAR_LIGHT += spec * ATTENUATION * LIGHT_COLOR * 0.4;

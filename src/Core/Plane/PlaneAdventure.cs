@@ -536,8 +536,8 @@ public sealed partial class PlaneWorld
             {
                 float d = Vector2.Distance(Player.Position, v.Position);
                 const float Full = AdventureTuning.LeakSealReach - 1f;
-                if (!GlowOff && d <= AdventureTuning.LeakSealReach) light += 1f + AdventureTuning.LeakNearBonus * Math.Clamp(1f - d / Full, 0f, 1f);
-                foreach (var (beam, worth) in HerBeams) light += worth * AdventureTuning.LeakBeamShare * BeamLight(beam, v.Position, 0f, AdventureTuning.LeakBeamRadius, v);
+                if (!Options.SwitchableLight && !GlowOff && d <= AdventureTuning.LeakSealReach) light += 1f + AdventureTuning.LeakNearBonus * Math.Clamp(1f - d / Full, 0f, 1f);
+                foreach (var (beam, worth) in HerLights) light += worth * AdventureTuning.LeakBeamShare * BeamLight(beam, v.Position, 0f, AdventureTuning.LeakBeamRadius, v);
             }
             if (light > 0f)
             {
@@ -941,7 +941,7 @@ public sealed partial class PlaneWorld
         var to = p.Position - m.Position;
         float d = to.Length();
         var dir = SafeNormalize(to);
-        bool sees = !Unseen && d < AdventureTuning.SpikedSense;
+        bool sees = m.LockedLight is not null || !Unseen && d < AdventureTuning.SpikedSense;
         Vector2 wish = Wobble(m, 0.3f);
         if (sees && !NavLine(m.Position, p.Position))
             // Rock between: round it toward her, to where it can see her again.
@@ -977,7 +977,7 @@ public sealed partial class PlaneWorld
         var p = Player;
         float speed = Tuning.PlaneCruiseSpeed * AdventureTuning.TadpoleSpeed;
         float d = Vector2.Distance(m.Position, p.Position);
-        bool chase = !Unseen && d < AdventureTuning.TadpoleSense;
+        bool chase = m.LockedLight is not null || !Unseen && d < AdventureTuning.TadpoleSense;
         Vector2 wish = (chase ? WayToHer(m.Position) * speed : Vector2.Zero) + Wobble(m, chase ? 0.5f : 0.6f);
         if (wish.Length() > speed) wish = Vector2.Normalize(wish) * speed;
         m.Target = chase ? p.Position : m.Position;
@@ -1031,7 +1031,7 @@ public sealed partial class PlaneWorld
         Vector2 wish;
         // (Where she has no glow, PlaneOptions.Glow off, a school sees her only by a light: her beam or her shots.)
         bool sees = Options.Glow || SeekLight(centre, AdventureTuning.ShoalSense) is not null;
-        if (!Unseen && sees && Vector2.Distance(centre, p.Position) < AdventureTuning.ShoalSense)
+        if (m.LockedLight is not null || !Unseen && sees && Vector2.Distance(centre, p.Position) < AdventureTuning.ShoalSense)
         {
             // Its place on the ring: evenly round her, the ring circling her (each school its own way, each layer a little
             // faster than the one inside it) — never tied to her aim, so she can time her shots through the gaps.

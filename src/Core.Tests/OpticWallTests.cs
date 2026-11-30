@@ -24,7 +24,7 @@ public class OpticWallTests
         return World(biome, 2, pearls);
     }
 
-    static PlaneWorld World(Biome biome, int level, string[] pearls)
+    static PlaneWorld World(Biome biome, int level, string[] pearls, bool switchableLight = false)
     {
         var (depth, branch) = biome switch
         {
@@ -33,7 +33,7 @@ public class OpticWallTests
         var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, depth + LevelPlan.Tutorial, level) with { Branch = branch }, crossover: true);
         var run = new PlaneRun(Catalog.Value, new Tuning());
         foreach (var p in pearls) run.Add(p);
-        var w = new PlaneWorld(map, new Tuning(), run, new PlaneOptions { Adventure = true, Glow = false, Gun = true, Optics = true });
+        var w = new PlaneWorld(map, new Tuning(), run, new PlaneOptions { Adventure = true, Glow = false, Gun = true, Optics = true, SwitchableLight = switchableLight });
         w.Murklings.Clear();
         return w;
     }
@@ -75,14 +75,16 @@ public class OpticWallTests
         Assert.Empty(World(Biome.SunlitReef).OpticWalls);
     }
 
-    [Fact]
-    public void Her_beam_on_a_mirror_plate_goes_on_reflected_whole()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Both_light_shapes_reflect_off_a_mirror_plate(bool glow)
     {
-        var w = World(Biome.Shipwreck);
+        var w = World(Biome.Shipwreck, 2, Array.Empty<string>(), switchableLight: glow);
         var plate = w.OpticWalls.First(o => o.Kind == OpticKind.Mirror);
         var (at, aim) = Facing(w, plate);
-        Hold(w, at, new PlaneInput { Beam = true, Aim = aim });
-        Hold(w, at, new PlaneInput { Beam = true, Aim = aim });
+        Hold(w, at, new PlaneInput { Beam = !glow, Aim = aim });
+        Hold(w, at, new PlaneInput { Beam = !glow, Aim = aim });
         var ray = w.Born.FirstOrDefault(b => b.Word == PathWord.Mirror && Vector2.Distance(b.At, plate.Centre) < plate.HalfLength + 0.5f);
         Assert.NotNull(ray);
         Assert.True(Vector2.Dot(ray!.Emitter.Direction, -aim) > 0.9f, $"reflected {ray.Emitter.Direction}, came along {aim}");

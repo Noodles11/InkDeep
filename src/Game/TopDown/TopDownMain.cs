@@ -286,6 +286,7 @@ public partial class TopDownMain : Node3D
     bool _diving, _diveLatched, _activeLatched, _glowLatched;
     /// <summary>Her beam, on or off (InputSetup.Beam toggles it; it stays as it is left), and its button's latch.</summary>
     bool _beamOn, _beamLatched;
+    LampMode _lampMode;
     /// <summary>On an open level whose way on is another (the next slice of its reef): she may dive anywhere that is water under her.</summary>
     bool _diveAnywhere;
     /// <summary>How fast she must swim for her swimming to be heard (m/s).</summary>
@@ -384,6 +385,7 @@ public partial class TopDownMain : Node3D
     SecretSeal? _dbgPrismSeal;
     /// <summary>Verification (--dbg-shadow): her beam held along the most open way from her, two murklings held still in it (her beam's shadows).</summary>
     bool _dbgShadow;
+    bool _dbgLance;
     /// <summary>Verification of her light's paths on rock (--dbg-paths): as --dbg-shadow, aimed at the nearest wall and sweeping slowly across it.</summary>
     bool _dbgPaths;
     System.Numerics.Vector2? _dbgPathsAt;
@@ -462,11 +464,12 @@ public partial class TopDownMain : Node3D
 
     public override void _Ready()
     {
-        // Her bubble shots and her beam (docs/proposals/CROSSOVER.md §6): the shots are her attack again, as before
-        // 0.13.0; in the crossover her glow is gone and her beam is her light to see by, mostly (PlaneOptions).
+        // Lantern Passage switches lamp shapes. The original style keeps a faint aura while the beam shines.
         PlaneOptions.Default = new PlaneOptions
         {
-            Adventure = true, Shots = true, Gun = Crossover.On, Optics = Crossover.On, Specks = Crossover.On, Flora = Crossover.On, Pockets = Crossover.On, Fauna = Crossover.On, Tidy = Crossover.On,
+            Adventure = true, RubyMurklings = VisualStudy.Active, SwitchableLight = VisualStudy.Active,
+            Shots = true, Glow = !VisualStudy.Active || !Crossover.On, Gun = Crossover.On, FastShots = VisualStudy.Active,
+            Optics = Crossover.On, Specks = Crossover.On, Flora = Crossover.On, Pockets = Crossover.On, Fauna = Crossover.On, Tidy = Crossover.On,
             BeamBurn = Crossover.On ? HerLightTuning.LightOnlyBurn : 1f,
         };
         // The bundled fonts: Nunito is every screen's default (THEME-BIBLE §6.8).
@@ -490,7 +493,7 @@ public partial class TopDownMain : Node3D
         Engine.MaxFps = _captureDir is null && !_perf ? view.MaxFps : 0;
         if (_captureDir is not null || _perf) RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
         BuildEnvironment();
-        _level = new LevelView();
+        _level = new LevelView { ShowShoreline = VisualStudy.Active };
         AddChild(_level);
         _bell = new BellView();
         AddChild(_bell);
@@ -583,9 +586,9 @@ public partial class TopDownMain : Node3D
         CameraRig.Flat = Crossover.On && !OS.GetCmdlineUserArgs().Contains("--dbg-tilted");
         _camera = new CameraRig();
         AddChild(_camera);
-        _snow = new MarineSnow(900, new Vector3(22f, 7f, 17f), 0.11f);
+        _snow = new MarineSnow(VisualStudy.Active ? 240 : 900, new Vector3(22f, 7f, 17f), 0.11f);
         AddChild(_snow);
-        _plankton = new GlowPlankton { Visible = false };
+        _plankton = new GlowPlankton(VisualStudy.Active ? 40 : 120, new Vector3(22f, 6f, 17f)) { Visible = false };
         AddChild(_plankton);
         _camera.ShakeEnabled = view.CameraShake;
         // The floating numbers are hidden: a hit on her shows as ink splattering off her bell instead (BellView.Splatter).
@@ -652,6 +655,7 @@ public partial class TopDownMain : Node3D
             // (Verification: as --fire, her aim turning slowly round her, so her light's afterimage shows.)
             else if (arg == "--dbg-sweep") _autoFire = _dbgSweep = true;
             else if (arg == "--dbg-shadow") _autoFire = _dbgShadow = true;
+            else if (arg == "--dbg-lance") _autoFire = _dbgShadow = _dbgLance = true;
             else if (arg == "--dbg-sense") _autoFire = _dbgShadow = _dbgSense = true;
             else if (arg == "--dbg-paths") _autoFire = _dbgShadow = _dbgPaths = true;
             else if (arg == "--dbg-murks") _autoFire = _dbgMurks = true;
@@ -812,7 +816,7 @@ public partial class TopDownMain : Node3D
         if (spec is null) return null;
         var d = PlaneOptions.Default;
         GD.Print($"Debug boss: {spec.Name} ({spec.Tier} {spec.Form}, {spec.Concept}, {spec.Theme}, {spec.Exposure}, {spec.Signature})");
-        return new PlaneOptions { Corruption = d.Corruption, Pufferlings = d.Pufferlings, Vases = d.Vases, Adventure = d.Adventure, Shots = d.Shots, Glow = d.Glow, BeamBurn = d.BeamBurn, Gun = d.Gun, Boss = spec };
+        return new PlaneOptions { Corruption = d.Corruption, Pufferlings = d.Pufferlings, Vases = d.Vases, Adventure = d.Adventure, Shots = d.Shots, Glow = d.Glow, BeamBurn = d.BeamBurn, Gun = d.Gun, FastShots = d.FastShots, RubyMurklings = d.RubyMurklings, SwitchableLight = d.SwitchableLight, Boss = spec };
     }
 
     /// <summary>
@@ -823,7 +827,7 @@ public partial class TopDownMain : Node3D
     static PlaneOptions SeaOptions()
     {
         var d = PlaneOptions.Default;
-        return new PlaneOptions { OpenSea = true, Corruption = false, Adventure = d.Adventure, InkMurklings = d.InkMurklings, Specks = d.Specks, Tidy = d.Tidy, Optics = d.Optics, Flora = d.Flora, Pockets = d.Pockets, Fauna = d.Fauna, Shots = d.Shots, Glow = d.Glow, BeamBurn = d.BeamBurn, Gun = d.Gun };
+        return new PlaneOptions { OpenSea = true, Corruption = false, Adventure = d.Adventure, InkMurklings = d.InkMurklings, Specks = d.Specks, Tidy = d.Tidy, Optics = d.Optics, Flora = d.Flora, Pockets = d.Pockets, Fauna = d.Fauna, Shots = d.Shots, Glow = d.Glow, BeamBurn = d.BeamBurn, Gun = d.Gun, FastShots = d.FastShots, RubyMurklings = d.RubyMurklings, SwitchableLight = d.SwitchableLight };
     }
 
     PlaneOptions? DiveBoss()
@@ -832,7 +836,7 @@ public partial class TopDownMain : Node3D
         if (!_map.HasBoss || _map.Rift || OctoShoots.Core.Run.Crossover.On || _jelly is not { } jelly || Dives.FolkBossOf(_id, jelly) is not { } folk || Folk.Get(folk) is not { } n
             || OctoShoots.Core.Bosses.FolkBosses.For(n.Id, n.Level, _map.Menace) is not { } spec) return null;
         var d = PlaneOptions.Default;
-        return new PlaneOptions { Corruption = d.Corruption, Pufferlings = d.Pufferlings, Vases = d.Vases, Adventure = d.Adventure, Shots = d.Shots, Glow = d.Glow, BeamBurn = d.BeamBurn, Gun = d.Gun, Boss = spec };
+        return new PlaneOptions { Corruption = d.Corruption, Pufferlings = d.Pufferlings, Vases = d.Vases, Adventure = d.Adventure, Shots = d.Shots, Glow = d.Glow, BeamBurn = d.BeamBurn, Gun = d.Gun, FastShots = d.FastShots, RubyMurklings = d.RubyMurklings, SwitchableLight = d.SwitchableLight, Boss = spec };
     }
 
     /// <summary>Saves the run as it stands at the start of this level (continuing puts her back here).</summary>
@@ -1120,6 +1124,7 @@ public partial class TopDownMain : Node3D
         try
         {
             _world.LoadState(_anchors!, Convert.FromBase64String(moment.World));
+            if (_world.Options.SwitchableLight) _lampMode = _world.Lamp;
             // Synergies she had by then are not news either.
             foreach (string id in _run!.Loadout.Synergies) _announced.Add(id);
             return true;
@@ -1137,6 +1142,21 @@ public partial class TopDownMain : Node3D
     GlowPlankton _plankton = null!;
     SunLight _sunLight = null!;
 
+    void TickWaterParticles(float dt, Vector3 focus)
+    {
+        var facing = _camera.Camera.GlobalBasis;
+        var snow = focus + Vector3.Up * 6f;
+        var plankton = focus + Vector3.Up * 2f;
+        if (VisualStudy.Active)
+        {
+            // Each box wraps at its lower bound so its particles never drift below the swim plane.
+            snow.Y = LevelMap.SwimBand + 7.25f;
+            plankton.Y = LevelMap.SwimBand + 6.25f;
+        }
+        _snow.Tick(dt, snow, facing);
+        _plankton.Tick(dt, plankton, facing);
+    }
+
     /// <summary>Debug (F1, --dbg-nofog): the floor's fog — the depth focus pass's murk and blur, and the water's fog.</summary>
     bool _floorFog = !OS.GetCmdlineUserArgs().Contains("--dbg-nofog");
 
@@ -1144,7 +1164,7 @@ public partial class TopDownMain : Node3D
     {
         _floorFog = on;
         _camera.SetFloorFog(on);
-        _environment.Environment.FogEnabled = on;
+        _environment.Environment.FogEnabled = on && !VisualStudy.Active;
     }
 
     void BuildEnvironment()
@@ -1174,8 +1194,9 @@ public partial class TopDownMain : Node3D
         OctoShoots.Game.Fx.ArtLook.Set(_artLook == OctoShoots.Game.Fx.ArtLook.Watercolour ? _artLook : ReefLook.Painted ? OctoShoots.Game.Fx.ArtLook.Painted : _artLook);
         look.Apply();
         look.ApplyTo(_environment.Environment);
+        ApplyPassageEnvironment(_environment.Environment);
         SetFloorFog(_floorFog);
-        _sunLight.Configure(look.Sun, look.SunEnergy);
+        _sunLight.Configure(look.Sun, VisualStudy.Active ? look.SunEnergy * 0.24f : look.SunEnergy);
         _bell.Lantern = look.Lantern;
         BlightView.Lantern = look.Lantern;
         // A cave: its fluorescent plankton instead of the water's plain motes (unlit, they would show in the dark).
@@ -1198,9 +1219,9 @@ public partial class TopDownMain : Node3D
             TonemapExposure = 0.84f,
             FogEnabled = true,
             GlowEnabled = true,
-            GlowIntensity = 0.6f,
-            GlowBloom = 0.05f,
-            GlowHdrThreshold = 1.0f,
+            GlowIntensity = VisualStudy.Active ? 0.46f : 0.6f,
+            GlowBloom = VisualStudy.Active ? 0f : 0.05f,
+            GlowHdrThreshold = VisualStudy.Active ? 1.08f : 1.0f,
             SsaoEnabled = true,
             SsaoRadius = 2.5f,
             SsaoIntensity = 2.2f,
@@ -1208,8 +1229,16 @@ public partial class TopDownMain : Node3D
         look.ApplyTo(env);
         look.Apply();
         OctoShoots.Game.Fx.ArtLook.Apply(env);
+        ApplyPassageEnvironment(env);
         if (OS.GetCmdlineUserArgs().Contains("--dbg-nossao")) env.SsaoEnabled = false;
         return new WorldEnvironment { Environment = env };
+    }
+
+    static void ApplyPassageEnvironment(Godot.Environment environment)
+    {
+        if (!VisualStudy.Active) return;
+        environment.AmbientLightEnergy *= 0.46f;
+        environment.FogEnabled = false;
     }
 
     void BuildUi()
@@ -2028,8 +2057,7 @@ public partial class TopDownMain : Node3D
         SyncLantern();
         var focus = new Vector3(p.Position.X, LevelMap.SwimBand + lift, p.Position.Y);
         _camera.Track(focus, dt);
-        _snow.Tick(dt, focus + Vector3.Up * 6f, _camera.Camera.GlobalBasis);
-        _plankton.Tick(dt, focus + Vector3.Up * 2f, _camera.Camera.GlobalBasis);
+        TickWaterParticles(dt, focus);
         if (!through)
         {
             var from = new Vector2(_rideFrom.X, _rideFrom.Y);
@@ -2096,8 +2124,7 @@ public partial class TopDownMain : Node3D
         _bell.Sync(_world, 1f, dt);
         SyncLantern();
         _camera.Track(Focus(1f) + Vector3.Up * (drop * 0.5f), dt);
-        _snow.Tick(dt, Focus(1f) + Vector3.Up * 6f, _camera.Camera.GlobalBasis);
-        _plankton.Tick(dt, Focus(1f) + Vector3.Up * 2f, _camera.Camera.GlobalBasis);
+        TickWaterParticles(dt, Focus(1f));
         // Out of an opening's dark the place is all there, the black lifting off it; else it opens out round her.
         if (_arriveBlack) _blackout.Set(1f - Ease(_arriveTime / DoorLight), loading: false);
         else _level.SetPortal(new Vector2(p.Position.X, p.Position.Y), Mathf.Lerp(0f, 160f, Mathf.Pow(Ease(_arriveTime / ArriveSeconds), 1.5f)), 2);
@@ -2165,7 +2192,7 @@ public partial class TopDownMain : Node3D
         _belowHole = at;
         _belowShape = shape;
         _belowMap = shape.Map;
-        _below = new LevelView();
+        _below = new LevelView { ShowShoreline = VisualStudy.Active };
         AddChild(_below);
         _below.Show(shape, below: true);
         if (slide)
@@ -2321,6 +2348,8 @@ public partial class TopDownMain : Node3D
             "arena" => _map.HasBoss ? _world.ArenaCenter + new System.Numerics.Vector2(0f, _world.ArenaRadius * 0.55f) : null,
             // Close in front of the boss (captures of its body).
             "boss-near" => _map.HasBoss ? _world.ArenaCenter + new System.Numerics.Vector2(0f, 6.5f) : null,
+            // The same encounter from lower in the arena, leaving room for the walls in a capture.
+            "boss-wide" => _map.HasBoss ? _world.ArenaCenter + new System.Numerics.Vector2(-3.8f, 11f) : null,
             // Out from the first bubble vault, facing it (--dbg-vault shines at it).
             // By the light shrine, and on it (it gives its pearl).
             "shrine" => _world.Stands.Where(t => t.Kind == StandKind.Shrine).Select(t => (System.Numerics.Vector2?)(t.Position + new System.Numerics.Vector2(0f, 3f))).FirstOrDefault(),
@@ -2353,7 +2382,7 @@ public partial class TopDownMain : Node3D
             // Where the rock stands between her and the camera (captures of the cutout): the first such open spot (with
             // --dbg-hidden2, the 41st).
             "hidden" => Enumerable.Range(0, 70 * 70).Select(i => new System.Numerics.Vector2(i % 70 * 2f, i / 70 * 2f))
-                .Where(v => _world.Clear(v, 0.5f) && _level.Hides(new Vector3(v.X, LevelMap.SwimBand, v.Y), new Vector3(v.X, LevelMap.SwimBand, v.Y) + new Vector3(0f, Mathf.Sin(Mathf.DegToRad(CameraRig.Tilt)), Mathf.Cos(Mathf.DegToRad(CameraRig.Tilt))) * CameraRig.Distance))
+                .Where(v => _world.Clear(v, 0.5f) && _level.Hides(new Vector3(v.X, LevelMap.SwimBand, v.Y), new Vector3(v.X, LevelMap.SwimBand, v.Y) + CameraRig.ViewOffset(CameraRig.Distance)))
                 .Select(v => (System.Numerics.Vector2?)v).Skip(OS.GetCmdlineUserArgs().Contains("--dbg-hidden2") ? 40 : 0).FirstOrDefault(),
             // Beside the level's first bubble geyser.
             "geyser" => _world.Director.Geysers.Count > 0 ? _world.Director.Geysers[0] + new System.Numerics.Vector2(0f, 3f) : null,
@@ -3028,6 +3057,7 @@ public partial class TopDownMain : Node3D
                 }
                 else if (e.Type is PlaneEventType.MobHit or PlaneEventType.BossHit) _damage.Show(e);
                 else if (e.Type == PlaneEventType.ShotPopped) _combat.Pop(e.Position, e.Size * 1.7f, e.Direction);
+                else if (e.Type == PlaneEventType.FastShotImpact) _combat.TracerImpact(e.Position, e.Direction);
                 // Her light on rock (PlaneOptics.cs): a spark where a shot rings off a mirror wall, a flash where it leaves a crystal bent.
                 else if (e.Type == PlaneEventType.ShotBounced) _combat.LightBurst(e.Position, 0.3f);
                 else if (e.Type == PlaneEventType.ShotRefracted) _combat.LightBurst(e.Position, 0.45f);
@@ -3215,6 +3245,11 @@ public partial class TopDownMain : Node3D
         _minimap.SetExperience(_world.Run.Xp / (float)Math.Max(_world.Run.XpNeeded, 1), _world.Run.XpLevel, _world.Run.Points > 0);
         _lowHealth.Sync(health, dt);
         // Each view on its own: one that fails is reported (once) and the rest carry on.
+        bool glowOn = _world.Options.SwitchableLight ? _world.Aura.Shining : _world.Options.Glow;
+        _bell.CastsLight = glowOn;
+        _bell.Aura = _world.Options.SwitchableLight ? 1f : Mathf.MoveToward(_bell.Aura, _world.AuraPower, dt * 3f);
+        float shownGlow = _world.Options.SwitchableLight ? (glowOn ? 1f : 0f) : Mathf.Min(_bell.Aura, 1f);
+        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_glow_on"), shownGlow);
         Guard("bell", () => _bell.Sync(_world, alpha, dt));
         Guard("prism", () =>
         {
@@ -3222,6 +3257,7 @@ public partial class TopDownMain : Node3D
             {
                 part.Lantern = _bell.Lantern;
                 part.Dim = _bell.Dim;
+                if (_world.Options.SwitchableLight) part.CastsLight = glowOn;
                 part.Sync(_world, alpha, dt);
             }
         });
@@ -3237,12 +3273,7 @@ public partial class TopDownMain : Node3D
         Guard("prism stones", () => _prismStones.Sync(_world, dt));
         Guard("showcase", () => StepShowcase(dt));
         // Her glow out: her bell all but dark (her light going out at the end has its own).
-        if (!_dying) _bell.Lit = Mathf.MoveToward(_bell.Lit, _world.GlowOff ? GlowOffLit : 1f, dt * 5f);
-        // (No glow: her bell shines, but casts no light round her; her beam is her light. PlaneOptions.Glow.)
-        _bell.CastsLight = _world.Options.Glow;
-        // Her glow as strong as the energy she holds unspent, faint while her beam shines (PlaneWorld.AuraPower).
-        _bell.Aura = Mathf.MoveToward(_bell.Aura, _world.Options.Glow ? _world.AuraPower : 0f, dt * 3f);
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_glow_on"), Mathf.Min(_bell.Aura, 1f));
+        if (!_dying) _bell.Lit = Mathf.MoveToward(_bell.Lit, !_world.Options.SwitchableLight && _world.GlowOff ? GlowOffLit : 1f, dt * 5f);
         Guard("surge", () => _surgeView.Sync(_world, dt));
         Guard("geysers", () => _geysers.Sync(_world, dt, _camera.Camera));
         _camera.SetBubbleLights(_combat.Lights, _combat.LightCount);
@@ -3330,7 +3361,15 @@ public partial class TopDownMain : Node3D
         var dashTo = dasher.IsDashing && dasher.Velocity.LengthSquared() > 0.01f && !Paused
             ? new Vector3(dasher.Velocity.X, 0f, dasher.Velocity.Y).Normalized() * DashLead : Vector3.Zero;
         _dashLead = _dashLead.Lerp(dashTo, 1f - Mathf.Exp(-(dashTo == Vector3.Zero ? 2.2f : 9f) * dt));
-        _camera.Track(Focus(alpha), dt, look: new Vector3(MenuShift() * framing, 0f, 0f) + _dashLead);
+        var passageLead = Vector3.Zero;
+        if (VisualStudy.Active && !Paused && _world.Beam.Shining)
+        {
+            var aim = _world.BeamAim;
+            passageLead = new Vector3(aim.X, 0f, aim.Y) * 2.8f;
+        }
+        var focus = Focus(alpha);
+        _camera.Track(focus, dt, look: CameraRig.ScreenRight * (MenuShift() * framing) + _dashLead + passageLead);
+        _fisheye.TrackFocus(_camera.Camera, focus);
         // The wakes of all that swims (not while the game is held: the water stills behind them).
         if (!Paused) _wakes.Step(_world, dt, _world.Player.Position);
         _camera.SetWakes(_wakes);
@@ -3338,9 +3377,10 @@ public partial class TopDownMain : Node3D
         // A wall between the camera and her (a tunnel's roof, a wall in front) is cut open round her while it hides her,
         // the opening irising out quickly and closing gently (eased in the shader); one she only swims beside stays whole.
         // (Not while she pushes into the reef's soft edge: she rises over the rock there, and nothing is cut, PlaneGoo.cs.)
-        bool hidden = _world.Player.Goo <= 0.02f && _level.Hides(_bell.GlobalPosition, _camera.Camera.GlobalPosition);
+        Vector3? orthoRay = VisualStudy.Active ? _camera.Camera.GlobalBasis.Z : null;
+        bool hidden = _world.Player.Goo <= 0.02f && _level.Hides(_bell.GlobalPosition, _camera.Camera.GlobalPosition, orthoRay);
         _seeThrough = Mathf.MoveToward(_seeThrough, hidden ? 1f : 0f, dt * (hidden ? 4.5f : 2.2f));
-        _level.SeeThrough(_bell.GlobalPosition, SeeThroughRadius, _dbgNoCarve ? 0f : _seeThrough);
+        _level.SeeThrough(_bell.GlobalPosition, SeeThroughRadius, _dbgNoCarve ? 0f : _seeThrough, orthoRay ?? Vector3.Zero);
         // In the curse den's dark her own light is dimmed too, to about half.
         _bell.Dim = 1f - 0.475f * _dark.Amount;
         _minimap.Blackout = _dark.Amount;
@@ -3352,8 +3392,7 @@ public partial class TopDownMain : Node3D
         _flow.Step(dt);
         _level.TickWoven(_bell.GlobalPosition, dt);
         _snow.Her(_bell.GlobalPosition, new Vector3(_world.Player.Velocity.X, 0f, _world.Player.Velocity.Y));
-        _snow.Tick(dt, Focus(alpha) + Vector3.Up * 6f, _camera.Camera.GlobalBasis);
-        _plankton.Tick(dt, Focus(alpha) + Vector3.Up * 2f, _camera.Camera.GlobalBasis);
+        TickWaterParticles(dt, Focus(alpha));
         _level.UpdateCanopy(_world.Player.Position, dt, _camera.Camera.GlobalPosition);
         // A hole opens as its leak is sealed: the sand over it drains away into it.
         for (int i = 0; i < _holeOpen.Count && i < _map.Holes.Count; i++)
@@ -3411,7 +3450,7 @@ public partial class TopDownMain : Node3D
         int left = _world.Mobs.Count(m => m.Alive);
         _info.Text = $"{_id} · mobs {left}/{_world.Mobs.Count} · pearls {_run!.Items.Count}   attempt {_map.Attempt + 1}   pos {p.Position.X:0.0}, {p.Position.Y:0.0}   " +
                      $"{Engine.GetFramesPerSecond():0} FPS" +
-                     "\nWASD swim · Space dash · click or arrows to shoot · Ctrl beam on/off · Shift over a hole dives · Tab map · Esc pause · F1 debug menu · F3 debug map · R regenerate";
+                     "\nWASD swim · Space dash · click or arrows to shoot · " + (VisualStudy.Active ? "Ctrl cycles glow / beam / lance" : "Ctrl beam on/off") + " · Shift over a hole dives · Tab map · Esc pause · F1 debug menu · F3 debug map · R regenerate";
         Capture();
     }
 
@@ -3494,8 +3533,7 @@ public partial class TopDownMain : Node3D
         var look = _lookFrom == _lookTo ? _lookFrom : ReefLook.Blend(_lookFrom, _lookTo, sink);
         if (_lookFrom != _lookTo) ApplyLook(look);
         look.SetDrop(drop);
-        _snow.Tick(dt, focus + Vector3.Up * 6f, _camera.Camera.GlobalBasis);
-        _plankton.Tick(dt, focus + Vector3.Up * 2f, _camera.Camera.GlobalBasis);
+        TickWaterParticles(dt, focus);
 
         // The iris: the level above is cut away from the hole outward; the level below shows inside the same ring.
         var centre = HoleCenter(_diveHole);
@@ -4583,7 +4621,7 @@ public partial class TopDownMain : Node3D
         if (_seedField.HasFocus()) return input;
         // Everything comes from the bindings (InputSetup): keyboard and mouse, or a controller.
         Vector2 stick = Input.GetVector(InputSetup.Left, InputSetup.Right, InputSetup.Forward, InputSetup.Back);
-        input.Move = new System.Numerics.Vector2(stick.X, stick.Y);
+        input.Move = CameraRig.SwimDirection(stick);
         bool dash = Input.IsActionPressed(InputSetup.Dash);
         input.Dash = dash && !_dashLatched;
         input.DashHeld = dash;
@@ -4592,7 +4630,7 @@ public partial class TopDownMain : Node3D
         input.Dive = dive && !_diveLatched || _autoDive && _world.CanDive && (!_dbgLair || _world.OverShaft);
         _diveLatched = dive;
         // (Her glow's toggle: only where she has a glow, PlaneOptions.Glow.)
-        bool glow = _world.Options.Glow && InputMap.HasAction(InputSetup.Glow) && Input.IsActionPressed(InputSetup.Glow);
+        bool glow = !_world.Options.SwitchableLight && _world.Options.Glow && InputMap.HasAction(InputSetup.Glow) && Input.IsActionPressed(InputSetup.Glow);
         input.ToggleGlow = glow && !_glowLatched
             // Verification (--dbg-glowoff): her glow put out a moment after she arrives.
             || _dbgGlowOff && _levelTime > 0.5f && !_world.GlowOff && (_dbgGlowOff = false) is false;
@@ -4605,22 +4643,32 @@ public partial class TopDownMain : Node3D
         if (AutoFire(ref input)) return input;
         bool held = Input.IsActionPressed(InputSetup.Fire);
         if (!held) _fireBlocked = false;
-        // Her beam: a press turns it on or off (the lamp's pull-chain, a touch lower as it goes out), apart from her shots.
+        // The light button switches the Lantern Passage lamp between its glow and its long beam.
         bool toggle = Input.IsActionPressed(InputSetup.Beam);
         if (toggle && !_beamLatched && !_world.Defeated)
         {
-            _beamOn = !_beamOn;
-            _sfx.PlayLight(_beamOn);
+            if (_world.Options.SwitchableLight)
+            {
+                _lampMode = _lampMode switch { LampMode.Glow => LampMode.Beam, LampMode.Beam => LampMode.Lance, _ => LampMode.Glow };
+                _sfx.PlayLight(_lampMode != LampMode.Glow);
+                Say(_lampMode.ToString());
+            }
+            else
+            {
+                _beamOn = !_beamOn;
+                _sfx.PlayLight(_beamOn);
+            }
         }
         _beamLatched = toggle;
-        input.Beam = _beamOn;
+        input.Beam = _world.Options.SwitchableLight ? _lampMode == LampMode.Beam : _beamOn;
+        input.Lance = _world.Options.SwitchableLight && _lampMode == LampMode.Lance;
         Vector2 aim = Input.GetVector(InputSetup.AimLeft, InputSetup.AimRight, InputSetup.AimUp, InputSetup.AimDown);
         if (_pad)
         {
             // Controller: the right stick aims, the trigger shoots, the bumper turns her beam on and off. Left alone, she
             // aims the way she swims (standing still, the way she last aimed).
-            if (aim.LengthSquared() > 0.04f) _padAim = new System.Numerics.Vector2(aim.X, aim.Y);
-            else if (stick.LengthSquared() > 0.04f) _padAim = System.Numerics.Vector2.Normalize(new System.Numerics.Vector2(stick.X, stick.Y));
+            if (aim.LengthSquared() > 0.04f) _padAim = CameraRig.SwimDirection(aim);
+            else if (stick.LengthSquared() > 0.04f) _padAim = input.Move;
             else if (_padAim.LengthSquared() > 1e-6f) _padAim = System.Numerics.Vector2.Normalize(_padAim);
             input.Aim = _padAim.LengthSquared() > 1e-6f ? System.Numerics.Vector2.Normalize(_padAim) : _world.Player.Aim;
             input.Fire = held && !_fireBlocked;
@@ -4628,7 +4676,7 @@ public partial class TopDownMain : Node3D
         else if (aim.LengthSquared() > 0f)
         {
             // The aim keys (the arrows) aim and shoot at once (the twin-stick way on a keyboard).
-            input.Aim = System.Numerics.Vector2.Normalize(new System.Numerics.Vector2(aim.X, aim.Y));
+            input.Aim = System.Numerics.Vector2.Normalize(CameraRig.SwimDirection(aim));
             input.Fire = true;
         }
         else
@@ -4877,7 +4925,7 @@ public partial class TopDownMain : Node3D
                 way = new System.Numerics.Vector2(way.X * Mathf.Cos(swing) - way.Y * Mathf.Sin(swing), way.X * Mathf.Sin(swing) + way.Y * Mathf.Cos(swing));
             }
             var side = new System.Numerics.Vector2(-way.Y, way.X);
-            System.Numerics.Vector2[] held = _dbgSense ? new[] { from + way * 7.5f, from + way * 10.5f - side * 2f } : new[] { from + way * 3.5f, from + way * 7.5f - side * 1.2f };
+            System.Numerics.Vector2[] held = _dbgSense || _dbgLance ? new[] { from + way * 7.5f, from + way * 10.5f - side * 2f } : new[] { from + way * 3.5f, from + way * 7.5f - side * 1.2f };
             while (_world.Murklings.Count(m => m.Alive && !m.Budding) < held.Length) _world.Murklings.Add(new Murkling { Position = held[0], Bud = 0f, Seed = _world.Murklings.Count });
             int n = 0;
             foreach (var m in _world.Murklings.Where(m => m.Alive && !m.Budding).Take(held.Length))
@@ -4889,7 +4937,8 @@ public partial class TopDownMain : Node3D
             }
             _world.Player.Velocity = System.Numerics.Vector2.Zero;
             input.Aim = way;
-            input.Beam = !_dbgSense && !_dbgShoot;
+            input.Beam = !_dbgSense && !_dbgShoot && !_dbgLance;
+            input.Lance = _dbgLance;
             input.Fire = _dbgShoot;
             return true;
         }
@@ -4918,7 +4967,7 @@ public partial class TopDownMain : Node3D
     System.Numerics.Vector2 MouseOnBand()
     {
         var cam = _camera.Camera;
-        // What is shown under the pointer lies, undistorted, at the fisheye's source of it.
+        // The original renderer corrects for its lens before aiming at the swim band.
         Vector2 mouse = OctoShoots.Game.Fx.Fisheye.Source(GetViewport().GetMousePosition(), GetViewport().GetVisibleRect().Size);
         Vector3 origin = cam.ProjectRayOrigin(mouse), dir = cam.ProjectRayNormal(mouse);
         if (Mathf.Abs(dir.Y) < 1e-4f) return _world.Player.Position;
@@ -4926,7 +4975,7 @@ public partial class TopDownMain : Node3D
         return new System.Numerics.Vector2(hit.X, hit.Z);
     }
 
-    /// <summary>Where a point on the swim band is shown on the screen (through the fisheye).</summary>
+    /// <summary>Where a point on the swim band is shown on the screen.</summary>
     Vector2 OnScreen(System.Numerics.Vector2 p) =>
         OctoShoots.Game.Fx.Fisheye.Shown(_camera.Camera.UnprojectPosition(new Vector3(p.X, LevelMap.SwimBand, p.Y)), GetViewport().GetVisibleRect().Size);
 

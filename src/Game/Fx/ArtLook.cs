@@ -33,7 +33,7 @@ public static class ArtLook
     }
 
     /// <summary>The drawn look's own globals: no caustics (the surface's moving filaments of light) on anything.</summary>
-    public static void ApplyGlobals() => RenderingServer.GlobalShaderParameterSet(SN.Of("sun_caustic"), IsDrawn ? 0f : 1f);
+    public static void ApplyGlobals() => RenderingServer.GlobalShaderParameterSet(SN.Of("sun_caustic"), VisualStudy.Active || IsDrawn ? 0f : 1f);
 
     /// <summary>
     /// The drawn look's light: no ambient occlusion (flat fills, not photographic contact shadows), the fluorescent

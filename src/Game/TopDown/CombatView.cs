@@ -106,6 +106,8 @@ public partial class CombatView : Node3D
         _herShot = Glow(new Color(1f, 0.85f, 0.65f));
         _bubble = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/plane_bubble.gdshader") };
         _sparkMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/light_shot.gdshader"), RenderPriority = 2 };
+        if (OctoShoots.Game.Fx.VisualStudy.Active)
+            _tracerMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/passage_tracer.gdshader"), RenderPriority = 2 };
         _trails = new LightTrails();
         AddChild(_trails);
         _fireworks = new FxParticles(1024, additive: true);
@@ -561,6 +563,7 @@ void fragment() {
     ShaderMaterial _bubble = null!;
     /// <summary>Her shots of light: a camera-facing mote (light_shot.gdshader), their afterlight, and their fireworks.</summary>
     readonly QuadMesh _spark = new() { Size = Vector2.One };
+    ShaderMaterial? _tracerMaterial;
     ShaderMaterial _sparkMat = null!;
     LightTrails _trails = null!;
     FxParticles _fireworks = null!;
@@ -747,6 +750,19 @@ void fragment() {
             node.AddChild(drops[i]);
         }
         _pops.Add(new PopFx { Node = node, Shell = shell, Drops = drops, DropAt = place, DropVel = vel, DropBorn = born, Impact = impact, Radius = radius, Light = bubbles > 0 ? CoreLight(bubbles) : 0f });
+    }
+
+    public void TracerImpact(System.Numerics.Vector2 at, System.Numerics.Vector2 toward)
+    {
+        var point = new Vector3(at.X, LevelMap.SwimBand + 0.035f, at.Y);
+        var back = new Vector3(-toward.X, 0.2f, -toward.Y);
+        for (int i = 0; i < 2; i++)
+        {
+            float a = _dust.RandRange(0f, Mathf.Tau);
+            var scatter = new Vector3(Mathf.Cos(a), 0.45f, Mathf.Sin(a));
+            _dust.Emit(point, (back + 0.38f * scatter) * _dust.RandRange(0.8f, 2.3f),
+                _dust.RandRange(0.065f, 0.12f), 0.042f, drag: 7f);
+        }
     }
 
     /// <summary>A shot's afterlight, from its pearls (LightTrails.Style).</summary>
@@ -1023,6 +1039,28 @@ void fragment() {
         LightCount = 0;
     }
 
+    void DrawTracer(int index, PlaneShot shot, ShaderMaterial material)
+    {
+        var visual = _shots[index];
+        var heading = new Vector3(shot.Velocity.X, 0f, shot.Velocity.Y).Normalized();
+        float length = Mathf.Clamp(shot.Traveled, 0.08f, 1.34f);
+        float width = Mathf.Clamp(DrawnSize(shot) * 0.16f, 0.11f, 0.25f);
+        var colour = ShotTint(shot, out bool tinted);
+        visual.Mesh = _spark;
+        visual.MaterialOverride = material;
+        visual.SetInstanceShaderParameter("tracer_axis", new Vector4(heading.X, 0f, heading.Z, length));
+        visual.SetInstanceShaderParameter("tracer_width", width);
+        visual.SetInstanceShaderParameter("tracer_tint", (tinted ? colour : new Color("ffb84d")) with { A = shot.Dim });
+        _seenNext[shot] = (shot.Position, shot.Bubbles);
+
+        var lamp = _lamps[index];
+        lamp.Visible = true;
+        lamp.Position = visual.Position + Vector3.Up * 0.23f;
+        lamp.OmniRange = 2.15f;
+        lamp.LightEnergy = 0.6f * shot.Dim;
+        lamp.LightColor = tinted ? colour : new Color(1f, 0.29f, 0.16f);
+    }
+
     public void Sync(PlaneWorld world, float dt)
     {
         _world = world;
@@ -1061,6 +1099,11 @@ void fragment() {
                 continue;
             }
             _shots[i].Basis = Basis.Identity;
+            if (shot.Fast && _tracerMaterial is not null)
+            {
+                DrawTracer(i, shot, _tracerMaterial);
+                continue;
+            }
             if (shot.FromPlayer)
             {
                 // A shot of light: a small hot mote, no bubble (it hits where the sim says, with the sim's radius). It

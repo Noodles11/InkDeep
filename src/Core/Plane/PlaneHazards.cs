@@ -156,6 +156,8 @@ public sealed partial class PlaneWorld
                 continue;
             }
             bool lit = BeamOn && c.Rock.Contains(BeamEnd, 0.4f);
+            if (Options.SwitchableLight && Aura.Shining && Vector2.DistanceSquared(Aura.Position, c.Rock.Center) < Aura.Range * Aura.Range)
+                lit = c.Rock.Contains(FirstBlocked(Aura.Position, c.Rock.Center, 0.1f), 0.4f);
             c.Light = lit ? c.Light + Dt : MathF.Max(0f, c.Light - Dt * 0.5f);
             if (c.Light < HazardTuning.CurtainBurn) continue;
             c.OpenFor = HazardTuning.CurtainOpen;

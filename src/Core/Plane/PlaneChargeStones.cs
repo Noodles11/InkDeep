@@ -29,6 +29,8 @@ public static class ChargeStoneTuning
     /// <summary>How many to a reef, how far apart, how far from her start.</summary>
     public const int Count = 40;
     public const float Apart = 7f, FromStart = 8f;
+    public const int StudyCount = 16;
+    public const float StudyApart = 9f;
     /// <summary>The reach of her beam's light that charges it (round the point in the water before its face).</summary>
     public const float Radius = 0.6f;
 
@@ -155,16 +157,19 @@ public sealed partial class PlaneWorld
     }
 
     /// <summary>The charge stones set in the walls: at the swim plane's edge of the rock, apart, from the level's own dice.</summary>
+    int ChargeStoneCount => Options.SwitchableLight ? ChargeStoneTuning.StudyCount : ChargeStoneTuning.Count;
+
     void PlaceChargeStones()
     {
         PlaceChargeTrio();
         var rng = new Rng(Map.Seed ^ 0xC2757A15UL ^ ((ulong)Map.Level << 20) ^ ((ulong)Map.Depth << 30) ^ ((ulong)Map.Id.Lane << 40) ^ ((ulong)Map.Attempt << 50));
-        PlaceChargeStones(new Vector2(6f), new Vector2(Map.Size - 6f), ChargeStoneTuning.Count - ChargeStones.Count, 3000, rng);
+        PlaceChargeStones(new Vector2(6f), new Vector2(Map.Size - 6f), ChargeStoneCount - ChargeStones.Count, 3000, rng);
     }
 
     /// <summary>Up to <paramref name="want"/> charge stones set in the walls between lo and hi.</summary>
     void PlaceChargeStones(Vector2 lo, Vector2 hi, int want, int tries, Rng rng)
     {
+        float apart = Options.SwitchableLight ? ChargeStoneTuning.StudyApart : ChargeStoneTuning.Apart;
         for (int placed = 0; tries > 0 && placed < want; tries--)
         {
             var p = new Vector2(rng.Range(lo.X, hi.X), rng.Range(lo.Y, hi.Y));
@@ -178,7 +183,7 @@ public sealed partial class PlaneWorld
                 if (Map.HeightAt(p + d * 1.1f) > LevelMap.SwimBand + 0.4f) into = d;
             }
             if (into is not { } dir) continue;
-            if (ChargeStones.Exists(c => Vector2.Distance(c.Position, p) < ChargeStoneTuning.Apart)) continue;
+            if (ChargeStones.Exists(c => Vector2.Distance(c.Position, p) < apart)) continue;
             var crystal = new ChargeStone { Position = p, Face = p + dir * 0.75f, Out = -dir, Colour = rng.Int(ChargeStoneTuning.Colours.Length), Seed = rng.NextFloat() };
             crystal.Light = Lights.Add(new LightEmitter
             {
@@ -215,8 +220,8 @@ public sealed partial class PlaneWorld
     /// </summary>
     public bool CoreLit(object kin, Vector2 at)
     {
-        if (Aura.Shining && Vector2.Distance(at, Aura.Position) < Aura.Range && LineOfSight(Aura.Position, at)) return true;
-        foreach (var (beam, _) in HerBeams)
+        if (!Options.SwitchableLight && Aura.Shining && Vector2.Distance(at, Aura.Position) < Aura.Range && LineOfSight(Aura.Position, at)) return true;
+        foreach (var (beam, _) in HerLights)
             if (BeamLight(beam, at, 0f, 0.2f, kin) > 0f) return true;
         return ChargeStoneSees(at, 0f) > 0.5f;
     }
@@ -229,7 +234,7 @@ public sealed partial class PlaneWorld
             float light = 0f;
             var hue = LightHue.None;
             if (!Defeated)
-                foreach (var (beam, worth) in HerBeams)
+                foreach (var (beam, worth) in HerLights)
                 {
                     float l = BeamLight(beam, c.Position, 0f, ChargeStoneTuning.Radius, c);
                     if (l <= 0f) continue;
@@ -237,7 +242,7 @@ public sealed partial class PlaneWorld
                     hue |= RayHue(beam) | HueAlong(beam.Position, c.Position);
                 }
             // Her glow charges it too, where it reaches it.
-            if (!Defeated && AuraPower is > 0f and var power && LightQuery.Brightness(Aura, c.Position) is > 0f and var b && LineOfSight(Aura.Position, c.Position))
+            if (!Options.SwitchableLight && !Defeated && AuraPower is > 0f and var power && LightQuery.Brightness(Aura, c.Position) is > 0f and var b && LineOfSight(Aura.Position, c.Position))
                 light += power * b;
             // Once lit, lit for good: never fading, nothing drinking it (its light not drinkable, so it lures none).
             if (c.Kept)
@@ -258,9 +263,12 @@ public sealed partial class PlaneWorld
             if (c.Charge > 0f)
             {
                 if (!was) Events.Add(new PlaneEvent(PlaneEventType.ChargeStoneLit, c.Face, c.Out));
-                c.Kept = true;
-                c.Charge = ChargeStoneTuning.MaxGlow;
-                c.Light.Drinkable = false;
+                if (!Options.SwitchableLight)
+                {
+                    c.Kept = true;
+                    c.Charge = ChargeStoneTuning.MaxGlow;
+                    c.Light.Drinkable = false;
+                }
             }
             c.Light.Intensity = ChargeStoneTuning.Bright * c.Glow;
         }

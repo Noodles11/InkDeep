@@ -75,7 +75,7 @@ public sealed partial class PlaneWorld
         }
         if (boss.Hidden)
         {
-            foreach (var (beam, _) in HerBeams)
+            foreach (var (beam, _) in HerLights)
                 if (BeamReaches(beam, boss.Position, 0f, boss.Radius))
                 {
                     Find(boss);
@@ -90,9 +90,9 @@ public sealed partial class PlaneWorld
             var at = boss.SacAt(sac);
             float reach = PlaneBossTuning.SacRadius * (0.6f + sac.Site.Size);
             float n = 0f;
-            foreach (var (beam, worth) in HerBeams)
+            foreach (var (beam, worth) in HerLights)
             {
-                if (core && (beam != Beam || !InCore(beam, at))) continue;
+                if (core && beam.Shape == LightShape.Cone && (beam != Beam || !InCore(beam, at))) continue;
                 n += worth * BeamLight(beam, at, 0f, reach, boss);
             }
             if (n <= 0f) continue;
@@ -123,7 +123,7 @@ public sealed partial class PlaneWorld
             return 0f;
         }
         float n = 0f;
-        foreach (var (beam, worth) in HerBeams)
+        foreach (var (beam, worth) in HerLights)
         {
             float light = BeamLight(beam, boss.LightAt, 0f, boss.LightReach, boss);
             if (light <= 0f) continue;
@@ -154,7 +154,8 @@ public sealed partial class PlaneWorld
         BossLamp? brightest = null;
         foreach (var lamp in boss.Lamps)
         {
-            if (!Defeated && BeamReaches(Beam, lamp.Position, 0f, BossLightTuning.LampRadius))
+            var light = Options.SwitchableLight && Aura.Shining ? Aura : Beam;
+            if (!Defeated && BeamReaches(light, lamp.Position, 0f, BossLightTuning.LampRadius))
             {
                 if (!lamp.Lit) Events.Add(new PlaneEvent(PlaneEventType.LampLit, lamp.Position, Vector2.Zero));
                 lamp.Glow = BossLightTuning.LampGlow;

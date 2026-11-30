@@ -3,11 +3,12 @@
 // the whole 3D view (Clementine and her light included), under the HUD. Fisheye.Source does the same sums for the mouse.
 shader_type canvas_item;
 
-uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap;
+uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap, repeat_disable;
 uniform float strength = 0.08;
 // The crossover's ink look (docs/proposals/CROSSOVER.md §12): the paper's grain over the whole picture, her included (0 none):
 // a fine tooth, fibres, and the faint unevenness of a sheet, fixed to the screen as paper is.
 uniform float grain = 0.0;
+uniform vec3 paper_ink = vec3(0.55, 0.53, 0.5);
 
 float g_hash(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -29,7 +30,8 @@ void fragment() {
 	float r2 = dot(r, r);
 	// Quartic: it bends mostly toward the rim.
 	vec2 src = r * (1.0 + strength * r2 * r2) / (1.0 + strength * rmax2 * rmax2);
-	vec3 c = textureLod(screen, src / a + 0.5, 0.0).rgb;
+	vec2 sample_uv = src / a + 0.5;
+	vec3 c = textureLod(screen, sample_uv, 0.0).rgb;
 	if (grain > 0.0) {
 		vec2 px = FRAGCOORD.xy;
 		float tooth = g_hash(floor(px * 0.5));
@@ -37,7 +39,7 @@ void fragment() {
 		float sheet = g_noise(px * 0.004) * 0.6 + g_noise(px * 0.015 + 9.0) * 0.4;
 		c *= 1.0 - grain * (0.55 * (1.0 - tooth) + 0.3 * fibre + 0.4 * (1.0 - sheet));
 		// (And a breath of paper's own light in the darks, as ink never quite covers it.)
-		c += grain * 0.12 * vec3(0.55, 0.53, 0.5) * tooth * (1.0 - smoothstep(0.0, 0.2, dot(c, vec3(0.33))));
+		c += grain * 0.12 * paper_ink * tooth * (1.0 - smoothstep(0.0, 0.2, dot(c, vec3(0.33))));
 	}
 	COLOR = vec4(c, 1.0);
 }

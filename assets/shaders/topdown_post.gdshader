@@ -25,7 +25,6 @@ global uniform float reef_dark;
 global uniform vec3 reef_sun;
 global uniform float reef_rays;
 global uniform float reef_caustics;
-global uniform float reef_menace;
 global uniform float reef_saturation;
 global uniform float reef_vignette;
 global uniform float reef_fog;
@@ -155,6 +154,8 @@ uniform float ink_look = 0.0;
 // How much of its wash the rock keeps where no light falls on it (CameraRig.UnlitRock): low, the walls her light does
 // not touch stay all but dark, and only what light reaches shows the reef's contours.
 uniform float ink_unlit_rock = 1.0;
+uniform bool painted_study = false;
+uniform sampler2D passage_normals : hint_normal_roughness_texture, filter_nearest, repeat_disable;
 // The biome's own ink (CameraRig.SetInkBiome): the colour its muted reef is washed in, always dark (the Sunlit Reef
 // blue, the Kelp Forest green, the Shipwreck red, the Ruins yellow). Its pattern is the reef's in every biome.
 uniform vec3 ink_tint = vec3(0.32, 0.5, 0.85);
@@ -402,6 +403,8 @@ vec3 ink_relief(vec3 p) {
 	return vec3(lit, c - around / 8.0, c);
 }
 
+#include "res://assets/shaders/visual_study.gdshaderinc"
+
 // How far a point lies down a way down's opening (0 out of it or above 2 m down, 1 at 5 m down within its rim).
 float hole_at(vec3 p) {
 	float at = 0.0;
@@ -422,6 +425,39 @@ void fragment() {
 	float h = world.y - swim_level;
 	// Nothing drawn (reverse-Z far plane): the open deep.
 	bool open_deep = depth <= 1e-6;
+	if (painted_study && debug_view == 0) {
+		float menace = clamp(reef_menace * 1.2, 0.0, 1.0);
+		vec3 void_color = mix(vec3(0.010, 0.013, 0.022), vec3(0.012, 0.009, 0.020), menace);
+		vec3 eye = rs_eye(world, CAMERA_POSITION_WORLD, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+		vec3 paint = void_color;
+		if (!open_deep) {
+			vec3 packed_normal = texture(passage_normals, uv).xyz;
+			vec3 normal = normalize(mat3(INV_VIEW_MATRIX) * (packed_normal * 2.0 - 1.0));
+			vec3 source = her_glow_on > 0.5 ? her_light_at.xyz : her_beam_show.xyz;
+			vec3 to_light = source - world;
+			vec3 raw = textureLod(screen_tex, uv, 0.0).rgb;
+			float value = dot(raw, vec3(0.26, 0.56, 0.18));
+			float light = reef_lit(world, eye);
+			float hollow = hole_at(world);
+			paint = paint_reef(world, h, normal, value, hollow, light, to_light / max(length(to_light), 0.01));
+			// High near-camera ribs sit quietly at the edges and leave the playable band readable.
+			float peripheral = smoothstep(0.22, 0.50, abs(uv.y - 0.5));
+			paint = mix(paint, void_color * 0.9, 0.53 * peripheral * smoothstep(4.5, 11.0, h));
+		}
+		// A compact glow is visible around her bell even over a floor beyond the lamp's reach.
+		// Integrate only the water above the swimming plane, stopping at any nearer surface.
+		if (her_glow_on > 0.5 && her_scatter > 0.0) {
+			vec3 ray = normalize(world - eye);
+			float above_water = (eye.y - swim_level - RS_PLANE) / max(-ray.y, 0.001);
+			float end_at = max(0.0, min(distance(world, eye), above_water));
+			float sideways = length(cross(her_light_at.xyz - eye, ray)) / max(her_light_at.w, 0.1);
+			float falloff = 1.0 - smoothstep(0.19, 0.61, sideways);
+			float glow = her_water(eye, ray, 0.0, end_at, 0.5);
+			vec3 pearl = mix(her_show_light, vec3(1.0, 0.81, 0.60), 0.31);
+			paint += pearl * min(1.20 * glow, 0.09) * falloff;
+		}
+		ALBEDO = mix(paint, vec3(0.84, 0.76, 0.63), edge_flash * 0.30);
+	} else {
 	float below = open_deep ? 40.0 : max(-h - focus_below, 0.0);
 	if (!floor_fog && !open_deep) below = 0.0;
 	float above = open_deep ? 0.0 : max(h - focus_above, 0.0);
@@ -747,7 +783,7 @@ void fragment() {
 
 	// Grade: the depth's saturation; shadows cooled toward the water, highlights a touch of sun. Outside her light (her
 	// glow and her beam, and what the sealed leaks have woken) the reef keeps little of its colour and some of its light.
-	float shown = open_deep ? 0.0 : max(max(lit, reef_show(world, CAMERA_POSITION_WORLD)), pearl_shown * 0.9);
+	float shown = open_deep ? 0.0 : max(max(lit, reef_show(world, rs_eye(world, CAMERA_POSITION_WORLD, INV_VIEW_MATRIX, PROJECTION_MATRIX))), pearl_shown * 0.9);
 	// (The ink look: her shots' light, and the afterimage of where her light has just been.)
 	if (ink_look > 0.0 && !open_deep) {
 		float after = 0.0;
@@ -897,4 +933,5 @@ void fragment() {
 	}
 	if (debug_view == 7) col = vec3(art_outline(uv, FRAGCOORD.xy, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE)) * (reef_art == 6 ? vec3(1.0, 0.2, 0.2) : vec3(0.2, 1.0, 0.2));
 	ALBEDO = max(col, vec3(0.0));
+	}
 }

@@ -19,7 +19,7 @@ public partial class BiomePropView : Node3D
     /// <summary>One part of a thing: its kind (<see cref="Kinds"/>) and where it lies.</summary>
     public readonly record struct Part(string Key, Transform3D At);
 
-    enum Skin { Wood, OldWood, Iron, Marble, Terracotta }
+    enum Skin { Wood, OldWood, Iron, Marble, Terracotta, InkStone }
 
     /// <summary>Every part's mesh and skin, by its key.</summary>
     static readonly Dictionary<string, (System.Func<Mesh> Mesh, Skin Skin)> Kinds = new()
@@ -44,6 +44,8 @@ public partial class BiomePropView : Node3D
         ["fallen"] = (() => Box(1f, 0.55f, 0.7f), Skin.Marble),
         ["stump"] = (() => Cyl(0.5f, 0.55f, 1f), Skin.Marble),
         ["lintel"] = (() => Box(4.4f, 0.6f, 0.8f), Skin.Marble),
+        ["pointed-arch"] = (() => PassageArch(false), Skin.InkStone),
+        ["broken-arch"] = (() => PassageArch(true), Skin.InkStone),
     };
 
     readonly Dictionary<string, Mesh> _meshes = new();
@@ -53,6 +55,12 @@ public partial class BiomePropView : Node3D
     public void SetLook(ReefLook look)
     {
         foreach (Node n in GetChildren()) n.QueueFree();
+        _skins[Skin.InkStone] = new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.10f, 0.12f, 0.16f),
+            Roughness = 0.996f,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+        };
         _skins[Skin.Wood] = Mat(new Color(0.4f, 0.28f, 0.17f), 0.9f);
         _skins[Skin.OldWood] = Mat(new Color(0.3f, 0.24f, 0.18f), 0.95f);
         _skins[Skin.Iron] = Mat(new Color(0.24f, 0.22f, 0.21f), 0.6f, 0.6f);
@@ -65,6 +73,7 @@ public partial class BiomePropView : Node3D
     {
         SetLook(look);
         var parts = Scatter(DecorGround.Of(map));
+        if (OctoShoots.Game.Fx.VisualStudy.Active && map.HasBoss) PassageArenaRuins(map, parts);
         if (OS.GetCmdlineUserArgs().Length > 0 && parts.Count > 0) GD.Print($"Biome props: {parts.Count} parts in all");
         AddChild(Build(parts));
     }
@@ -94,6 +103,7 @@ public partial class BiomePropView : Node3D
     internal static List<Part> Scatter(DecorGround g)
     {
         var parts = new List<Part>();
+        if (OctoShoots.Game.Fx.VisualStudy.Active) PassageRuins(g, parts);
         // (The Drowned Temple's and Atlantis's stone is the Ruins' kind: their drums, blocks, amphorae, walls and arches.)
         if (g.Biome is not (Biome.Shipwreck or Biome.SunkenRuins or Biome.DrownedTemple or Biome.Atlantis)) return parts;
         uint seed = g.Salt ^ 0x7B1D9Fu;

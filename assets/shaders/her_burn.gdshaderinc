@@ -68,6 +68,14 @@ void hb_beam(vec3 world, vec3 n, inout float lit, inout float facing, inout vec3
 	if (her_beam_at.w <= 0.0) return;
 	vec3 to = her_beam_at.xyz - world;
 	vec2 flat_to = -to.xz;
+	if (her_lance_radius > 0.0) {
+		vec2 axis = normalize(her_beam_dir.xz);
+		float along = dot(flat_to, axis);
+		float across = abs(dot(flat_to, vec2(-axis.y, axis.x)));
+		float edge = max(across - her_lance_radius, max(-along, along - her_beam_at.w));
+		hb_take(to, edge, n, lit, facing, way);
+		return;
+	}
 	float flat_d = max(length(flat_to), 1e-3);
 	float angle = acos(clamp(dot(flat_to / flat_d, normalize(her_beam_dir.xz)), -1.0, 1.0));
 	hb_take(to, max(length(to) - her_beam_at.w, flat_d * (angle - her_beam_dir.w)), n, lit, facing, way);
@@ -111,7 +119,15 @@ float her_reveal_aura(vec3 world) {
 	return max(s, max(max(hb_within(her_burn0, world), hb_within(her_burn1, world)), max(hb_within(her_burn2, world), hb_within(her_burn3, world))));
 }
 float her_reveal_beams(vec3 world) {
-	return max(hb_cone(her_beam_lit, her_beam_dir, world), max(hb_cone(her_beam2_lit, her_beam2_dir, world), hb_cone(her_beam3_lit, her_beam3_dir, world)));
+	float main = hb_cone(her_beam_lit, her_beam_dir, world);
+	if (her_lance_radius > 0.0 && her_beam_lit.w > 0.0) {
+		vec2 to = world.xz - her_beam_lit.xz;
+		vec2 axis = normalize(her_beam_dir.xz);
+		float along = dot(to, axis);
+		float across = abs(dot(to, vec2(-axis.y, axis.x)));
+		main = along >= 0.0 && along <= her_beam_lit.w ? 1.0 - smoothstep(0.0, her_lance_radius, across) : 0.0;
+	}
+	return max(main, max(hb_cone(her_beam2_lit, her_beam2_dir, world), hb_cone(her_beam3_lit, her_beam3_dir, world)));
 }
 float her_reveal(vec3 world) {
 	return max(her_reveal_aura(world), her_reveal_beams(world));

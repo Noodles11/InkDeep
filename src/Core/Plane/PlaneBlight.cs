@@ -277,6 +277,9 @@ public sealed class Murkling
     /// <summary>A basic murkling: the light it is swimming to (null: none seen), the light it is feeding on that is not hers, and when it scans next.</summary>
     public LightEmitter? Light, Feeding;
     public float ScanTimer;
+    public bool Activated { get; internal set; }
+    public int IlluminationTicks { get; internal set; }
+    public LightEmitter? LockedLight { get; internal set; }
     /// <summary>Whether it is a basic light-seeker (not a variant, a prime or a turned fish).</summary>
     public bool Seeker => Kind == MurkKind.Basic && !Prime && !Lesser;
     /// <summary>Its corrupted trait (PlaneInkTraits.cs), a band-ward's band, a chitin-mirror's shell's facing (radians).</summary>
@@ -800,21 +803,24 @@ public sealed partial class PlaneWorld
     /// open), rescanning as it goes, and takes hold on touch: on her it clings (no hit, only the drain), on another light it
     /// feeds. Shaken off, it scans at once and goes for whatever is brightest then.
     /// </summary>
-    void StepSeeker(Murkling m)
+    void StepSeeker(Murkling m, LightEmitter? locked = null)
     {
         var p = Player;
-        m.ScanTimer -= Dt;
-        var light = m.Light;
-        bool blind = Unseen || Charmed(m);
-        if (light is not null && (!light.Shining || light.Id == 0 || blind && light.Owner == Her))
+        var light = locked ?? m.Light;
+        if (locked is null)
         {
-            light = m.Light = null;
-            m.ScanTimer = 0f;
-        }
-        if (m.ScanTimer <= 0f)
-        {
-            m.ScanTimer = LightTuning.ScanEvery;
-            light = m.Light = SeekLight(m.Position, blind: blind);
+            m.ScanTimer -= Dt;
+            bool blind = Unseen || Charmed(m);
+            if (light is not null && (!light.Shining || light.Id == 0 || blind && light.Owner == Her))
+            {
+                light = m.Light = null;
+                m.ScanTimer = 0f;
+            }
+            if (m.ScanTimer <= 0f)
+            {
+                m.ScanTimer = LightTuning.ScanEvery;
+                light = m.Light = SeekLight(m.Position, blind: blind);
+            }
         }
         float pace = (BlightTuning.MurkSpeed + BlightTuning.MurkSpeedPerMenace * Menace) * PaceOf(m);
         Vector2 wish;
@@ -827,17 +833,20 @@ public sealed partial class PlaneWorld
             Move(ref m.Position, ref m.Velocity, m.Body, report: false);
             return;
         }
-        m.Target = light.Position;
         bool hers = light.Owner == Her;
+        m.Target = hers && locked is not null ? p.Position : light.Position;
         var to = (hers ? p.Position : light.Position) - m.Position;
         float dist = to.Length();
         if (dist < m.Radius + (hers ? Radius : BlightTuning.Grab))
         {
             if (!hers)
             {
-                m.Feeding = light;
-                m.Light = null;
-                m.ClingOffset = -to;
+                if (light.Drinkable)
+                {
+                    m.Feeding = light;
+                    m.Light = null;
+                    m.ClingOffset = -to;
+                }
                 m.Velocity = Vector2.Zero;
                 return;
             }
@@ -913,6 +922,7 @@ public sealed partial class PlaneWorld
         foreach (var m in Murklings)
         {
             if (!m.Alive) continue;
+            if (Options.RubyMurklings) UpdateMurklingLight(m);
             if (m.Budding)
             {
                 // It drinks the ink round it up into itself: the ground it takes is left empty (no gold: she did not cleanse it).
@@ -925,6 +935,12 @@ public sealed partial class PlaneWorld
                 if (!m.Budding) Events.Add(new PlaneEvent(PlaneEventType.MurklingEmerged, m.Position, Vector2.Zero));
                 continue;
             }
+            if (Options.RubyMurklings && m.LockedLight is null)
+            {
+                m.Target = m.Position;
+                m.Velocity = Vector2.Zero;
+                continue;
+            }
             if (m.Clinging)
             {
                 m.Position = p.Position + m.ClingOffset;
@@ -935,11 +951,12 @@ public sealed partial class PlaneWorld
             // spent, looking at once for the next.
             if (m.Feeding is { } food)
             {
-                if (food.Shining && food.Id != 0)
+                if (food.Id != 0 && (Options.RubyMurklings ? food.Owner.Energy > 0f : food.Shining))
                 {
                     m.Position = food.Position + m.ClingOffset;
                     m.Velocity = Vector2.Zero;
-                    float got = DrinkLight(food, m.ClingDrain * Dt * (food.Owner is LightSpeck ? SpeckTuning.DrinkRate : 1f));
+                    float amount = m.ClingDrain * Dt * (food.Owner is LightSpeck ? SpeckTuning.DrinkRate : 1f);
+                    float got = Options.RubyMurklings ? food.Owner.Absorb(amount) : DrinkLight(food, amount);
                     // (A light speck: what it drinks is its own, and makes it stronger: PlaneSpecks.cs.)
                     if (food.Owner is LightSpeck) MurklingAte(m, got);
                     continue;
@@ -963,6 +980,11 @@ public sealed partial class PlaneWorld
                 m.Velocity = Vector2.Zero;
                 continue;
             }
+            if (m.LockedLight is { } locked && (locked.Owner != Her || m.Seeker))
+            {
+                StepSeeker(m, locked);
+                continue;
+            }
             if (m.Kind == MurkKind.Shoal)
             {
                 StepShoal(m);
@@ -982,7 +1004,7 @@ public sealed partial class PlaneWorld
             // or another (a bubble of hers, a lure). Where she has a glow it senses her within its Sense lit or not (as the
             // murklings always have); where she has none (PlaneOptions.Glow off) it sees only light: with her beam off and
             // no shot in the water she is all but invisible to it.
-            var seen = SeekLight(m.Position, m.Sense, blind: Charmed(m));
+            var seen = m.LockedLight ?? SeekLight(m.Position, m.Sense, blind: Charmed(m));
             bool lost = seen is null && !Options.Glow;
             bool her = !lost && (seen is null || seen.Owner == Her);
             Vector2 target = lost ? m.Position : her ? p.Position : seen!.Position;
@@ -990,12 +1012,12 @@ public sealed partial class PlaneWorld
             var to = target - m.Position;
             float dist = to.Length();
             // In her Ink Cloud (or charmed by Siren Song) it has lost her: it goes about its own business.
-            if (her && (Unseen || Charmed(m)) || lost) dist = float.MaxValue;
+            if (her && m.LockedLight is null && (Unseen || Charmed(m)) || lost) dist = float.MaxValue;
             // After her, round the rock rather than into it (a bait bubble it goes straight at).
-            Vector2 wish = dist < m.Sense ? her ? WayToHer(m.Position) : SafeNormalize(to) : Vector2.Zero;
+            Vector2 wish = m.LockedLight is not null || dist < m.Sense ? her ? WayToHer(m.Position) : SafeNormalize(to) : Vector2.Zero;
             // She is away: a den's murkling drifts home into its nave (DenTuning.Leash); else it hunts the reef's fish,
             // keeping a throw's distance from the one it is after.
-            bool away = her && dist >= m.Sense;
+            bool away = m.LockedLight is null && her && dist >= m.Sense;
             if (away && m.Home is { } home && Vector2.Distance(m.Position, home) > m.HomeRadius) wish = SafeNormalize(home - m.Position) * 0.6f;
             bool hunts = m.Prime || m.Kind == MurkKind.Hunter, throwsAtHer = m.Prime || m.Kind == MurkKind.Thrower;
             var prey = hunts && away && (m.Home is not { } h2 || Vector2.Distance(m.Position, h2) <= m.HomeRadius) ? Prey(m) : null;
@@ -1244,7 +1266,7 @@ public sealed partial class PlaneWorld
             m.Specks = 0f;
         }
         Stats.MobsDefeated++;
-        m.Feeding = m.Light = null;
+        m.Feeding = m.Light = m.LockedLight = null;
         LeaveCore(m);
         // The ink it was made of is cleansed with it (a prime's pieces keep theirs).
         float matter = m.Matter;

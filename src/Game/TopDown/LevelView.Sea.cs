@@ -123,7 +123,12 @@ public partial class LevelView
     }
 
     /// <summary>How far its reef has slid into the next slice's (0 its own, 1 the level below's).</summary>
-    public void SetSlide(float t) => _ground.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("slide"), t);
+    public void SetSlide(float t)
+    {
+        var slide = OctoShoots.Game.Fx.SN.Of("slide");
+        _ground.SetShaderParameter(slide, t);
+        if (_ground.NextPass is ShaderMaterial shoreline) shoreline.SetShaderParameter(slide, t);
+    }
 
     /// <summary>A chunk of the sea shown (once; <paramref name="again"/>: drawn afresh, its heights changed).</summary>
     public void ShowSeaChunk(OpenSea.Chunk c, LevelShape.Surface? ground, bool again = false)

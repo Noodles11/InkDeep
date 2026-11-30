@@ -1,5 +1,7 @@
 # Ink Deep
 
+This copy contains the [visual study](docs/VISUAL-STUDY.md), with the Lantern Passage art direction and in-game screenshots.
+
 A top-down action roguelite in a darkening ocean.
 - **Design:** [`docs/GAME.md`](docs/GAME.md) is the one current design; it lists the system documents that hold the
   details. Superseded designs are in [`docs/archive/`](docs/archive/), ideas not built in [`docs/proposals/`](docs/proposals/).
