@@ -91,6 +91,8 @@ public partial class BlightView : Node3D
         _motes.Clear();
         _droplets.Clear();
         _peel.Clear();
+        _flecks.Clear();
+        _flashes.Clear();
         foreach (var root in world.Blightroots) _roots.Add(MakeRoot(root));
     }
 
@@ -115,6 +117,8 @@ public partial class BlightView : Node3D
         StepRipples(dt);
         StepGathers(dt);
         StepImplosions(dt);
+        StepFlecks(world, dt);
+        StepFlashes(dt);
         StepChunks(dt);
         ForgetBodies();
         FlinchAll(world);
@@ -546,7 +550,10 @@ public partial class BlightView : Node3D
             case PlaneEventType.MurklingBurst:
                 // Freed: it implodes (BlightView.Murklings: Implode; a prime's, Drippus Prime's brood's the same, Direction.Y
                 // its size). Where its ember blooms, the floor's own cleansing shows it.
-                Implode(at, e.Direction.X > 0.5f ? (e.Direction.Y > 0f ? e.Direction.Y : BlightTuning.MurkRadius * BlightTuning.PrimeScale) * 0.7f : ImplodeFrom);
+                float burst = e.Direction.X > 0.5f ? e.Direction.Y > 0f ? e.Direction.Y : BlightTuning.MurkRadius * BlightTuning.PrimeScale : BlightTuning.MurkRadius;
+                Implode(at, e.Direction.X > 0.5f ? burst * 0.7f : ImplodeFrom);
+                // Its ink bursts out in dots that lie till her light burns them away (BlightView.Spatter).
+                Spatter(at, burst);
                 break;
         }
     }

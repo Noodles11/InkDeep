@@ -302,7 +302,9 @@ it `PlaneHeart`. She takes one only when corrupted at all; otherwise it waits.
     over 0.9 s, for as long as it regrows.
   - *Freed, it implodes*: its black collapses to a point over 0.25 s, the water drawn in with it; then one flash of her
     light's colour, a spray of sparks and a quick ring of the water outward. Its core of light, its shells and its ember
-    are left as ever.
+    are left as ever. Its ink **bursts out in dots** (0.117.0, `BlightView.Spatter`): 26 for a murkling (more for a
+    bigger one, a prime's to 4×), flung out over 1.5× its radius in 0.3 s, black and glossy; they lie there till her
+    glow or her beam falls on them (from 0.3 s after), and each then burns away into magic particles.
 - **Her hits dent it** (`BlightView.Struck`): the struck side dents deep (the deeper, the more of its meter the hit
   took) and rebounds past round.
 - **Budding:** each living Blightroot's area buds one from dense ground (≥ 0.6), at least 5 m from her, every

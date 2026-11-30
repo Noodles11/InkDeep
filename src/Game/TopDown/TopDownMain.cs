@@ -2854,9 +2854,11 @@ public partial class TopDownMain : Node3D
                 // how near her it went off.
                 if (Blast(e) is float power) Explode(e.Position, power);
                 // Her light struck something: flares burst round its outline (hits by a shot carry its direction).
+                // A creature struck flashes whole in her light's colour (BlightView.Flash), no sparks off it.
+                if (e.Type == PlaneEventType.MobHit) _blight.Flash(_world, e.Position);
                 if (e.Type is PlaneEventType.MobHit or PlaneEventType.MobDefeated or PlaneEventType.BossHit or PlaneEventType.VaseHit && e.Direction != default)
                 {
-                    _combat.Flares(e.Position, Outline(e), e.Direction, e.Type == PlaneEventType.VaseHit ? 1f : e.Size / PlaneCombatTuning.ShotDamage);
+                    if (e.Type is PlaneEventType.BossHit or PlaneEventType.VaseHit) _combat.Flares(e.Position, Outline(e), e.Direction, e.Type == PlaneEventType.VaseHit ? 1f : e.Size / PlaneCombatTuning.ShotDamage);
                     // A creature struck: a kick (once a step, however many it struck; its freeing has its own sound below).
                     // Anything else (a boss, a vase): a squishy pop.
                     if (e.Type == PlaneEventType.MobHit)
@@ -2882,7 +2884,7 @@ public partial class TopDownMain : Node3D
                 // (the more of it the hit took, the more of both); a liquid body dents where it struck.
                 if (e.Type is PlaneEventType.MobHit or PlaneEventType.MobDefeated or PlaneEventType.BossHit && Through(e) is { } through)
                 {
-                    _combat.HitBurst(e.Position, Outline(e), through, HitShare(e));
+                    _combat.HitBurst(e.Position, Outline(e), through, HitShare(e), particles: e.Type == PlaneEventType.BossHit);
                     if (e.Type == PlaneEventType.MobHit) _blight.Struck(_world, e.Position, through);
                 }
                 CorruptionEvent(e);

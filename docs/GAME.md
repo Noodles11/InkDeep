@@ -405,6 +405,9 @@ emptied, it is freed, leaving a core of light.
 
 ## 11. On the screen
 
+- **Hits and deaths** (0.117.0): a creature her light strikes flashes whole in her light's colour (no magic particles
+  off it); a murkling freed bursts into dots of its ink over 1.5× its radius, which burn away into magic particles once
+  her light falls on them (CORRUPTION.md, DESIGN-TOPDOWN).
 - **The water's colour by depth** (0.116.0, the Lantern look; `visual_study.gdshaderinc`'s `study_sea`): what lies
   under her plane and the open deep are washed in the water's colour, turquoise in the first depths and sinking to a
   dark blue as the depth's menace grows (`reef_menace`).

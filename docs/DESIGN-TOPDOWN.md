@@ -959,7 +959,11 @@ exactly and cheaply, and the water glows where light passes through it.
   strikes contracts for a moment (by 10–30%, more for a harder hit) and rebounds past its size as it settles, within
   0.3 s; the screen shakes a little with each hit (more for a harder one, never much; off with the camera-shake
   setting).
-- **The hit burst** (`CombatView.HitBurst`): wherever her light strikes a creature (any of them, and the boss), the
+- **A creature's hit flashes it** (0.117.0, `BlightView.Flash`, hit_flash.gdshader): a creature her light strikes is
+  filled whole, flat and matte, with her light's colour (`her_light`), fading over 0.12 s, at most once every 0.3 s (a
+  beam held on it blinks). No magic particles and no flares come off a creature's hit (the steam stays); the hit burst
+  below is the boss's alone.
+- **The hit burst** (`CombatView.HitBurst`): wherever her light strikes the boss (a creature until 0.117.0), the
   light bounces back — magic particles (white and ecru stars and crosses) burst from the struck side of its outline,
   fanned wide, back toward her — and its corruption is shot through: violet brackets burst out of the far side, a
   narrower splatter carrying on the light's way, away from her, sinking as they slow. The way is the shot's own (from

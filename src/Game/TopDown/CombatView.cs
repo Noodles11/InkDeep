@@ -896,7 +896,7 @@ void fragment() {
     /// particles burst from there back toward her — and its corruption is knocked out through the far side, violet brackets
     /// splattering on away from her. The bigger the share, the more of each and the harder thrown; even a graze shows a few.
     /// </summary>
-    public void HitBurst(System.Numerics.Vector2 at, float radius, System.Numerics.Vector2 through, float share)
+    public void HitBurst(System.Numerics.Vector2 at, float radius, System.Numerics.Vector2 through, float share, bool particles = true)
     {
         var dir = new Vector3(through.X, 0f, through.Y).Normalized();
         var side = new Vector3(-dir.Z, 0f, dir.X);
@@ -907,6 +907,8 @@ void fragment() {
         // The light bouncing back: from the struck side, fanned wide, back toward her.
         var front = mid - dir * radius;
         Steam(front, dir, k);
+        // (A creature's hit: the steam only, its flash says the rest: BlightView.Flash.)
+        if (!particles) return;
         for (int i = 0; i < count; i++)
         {
             float fan = _dust.RandRange(-0.75f, 0.75f);

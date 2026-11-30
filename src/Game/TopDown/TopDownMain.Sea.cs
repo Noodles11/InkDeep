@@ -283,6 +283,7 @@ public partial class TopDownMain
         _snow.Shift(shift);
         _plankton.Shift(shift);
         _bell.Shift(shift);
+        _blight.Shift(shift);
         _wakes.Clear();
         _memory.Shift(by);
         _level.Place(Vector3.Zero, _origin);
