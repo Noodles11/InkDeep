@@ -246,4 +246,20 @@ public class SeaArenaTests
         var kept = Assert.Single(w.ReefFish);
         Assert.Equal(new Vector2(32f, 50f), kept.Position);
     }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void WayDown_CutsTheSeaIntoEqualTurnedSectors(int ways)
+    {
+        var sea = new OpenSea(3, Biome.SunlitReef, slice: 5);
+        Assert.Equal(0, sea.WayDown(new Vector2(40f, -7f), 1));
+        const int n = 720;
+        var at = Enumerable.Range(0, n).Select(i => sea.WayDown(new Vector2(MathF.Cos(i * MathF.Tau / n), MathF.Sin(i * MathF.Tau / n)) * 100f, ways)).ToArray();
+        // Each way one sector, of equal size, the same every time and by direction alone (not distance).
+        for (int w = 0; w < ways; w++) Assert.InRange(at.Count(x => x == w), n / ways - 2, n / ways + 2);
+        Assert.Equal(ways, Enumerable.Range(0, n).Count(i => at[i] != at[(i + 1) % n]));
+        Assert.Equal(at[17], sea.WayDown(new Vector2(MathF.Cos(17 * MathF.Tau / n), MathF.Sin(17 * MathF.Tau / n)) * 3f, ways));
+        Assert.Equal(at, Enumerable.Range(0, n).Select(i => new OpenSea(3, Biome.SunlitReef, slice: 5).WayDown(new Vector2(MathF.Cos(i * MathF.Tau / n), MathF.Sin(i * MathF.Tau / n)) * 100f, ways)).ToArray());
+    }
 }

@@ -103,9 +103,13 @@ public partial class TopDownMain
         if (_levelShape is not { Sea: { } sea } shape || _level.Reef is not { } reef) return;
         _seaW = shape.SeaOrigin;
         _seaBossFreed = false;
-        // (The next slice's arena, which a dive's landing keeps out of, made on a worker: the first CanDive does not wait
-        // on it. Its own was made with its start.)
-        _ = Task.Run(() => OctoShoots.Core.Gen.TopDown.ReefPlaces.ArenaOf((long)sea.ReefSeed, sea.Slice + 1, sea.Cutoff));
+        // (Its slice's arena and the next's, which a dive's landing keeps out of, made on a worker if not yet: the first
+        // CanDive does not wait on them. (A level loaded directly makes its own in SeaShape's Start, as part of its load.))
+        _ = Task.Run(() =>
+        {
+            OctoShoots.Core.Gen.TopDown.ReefPlaces.ArenaOf((long)sea.ReefSeed, sea.Slice, sea.Cutoff);
+            OctoShoots.Core.Gen.TopDown.ReefPlaces.ArenaOf((long)sea.ReefSeed, sea.Slice + 1, sea.Cutoff);
+        });
         reef.Perf = _perf;
         // (Its places' nudges on the bands round its plane, the one under it too (they reach the plane it shares with her
         // band): read when a tile is built, on its worker.)
@@ -290,9 +294,9 @@ public partial class TopDownMain
         if (toArena && sea.Arena is { } arena)
         {
             var seal = _world.Seals.FirstOrDefault(s => s.Kind == SealKind.Boss);
-            if (seal is { Open: false } && System.Numerics.Vector2.Distance(inSea, arena.Outside) < 6f)
+            if (seal is { Open: false, Barred: false } && System.Numerics.Vector2.Distance(inSea, arena.Outside) < 6f)
             {
-                while (!seal.Open) _world.DebugStrikeSeal(seal);
+                for (int hit = 0; hit < 64 && !seal.Open; hit++) _world.DebugStrikeSeal(seal);
                 _level.Slide(seal.Rock.Center);
                 foreach (var e in _world.Events) _seals.OnEvent(_world, e);
             }
@@ -377,8 +381,11 @@ public partial class TopDownMain
             else StampSeaSeal(_world.Seals.FirstOrDefault(s => s.Kind == SealKind.Boss)?.Rock);
             return;
         }
-        // (Never shut on her: while she stands in its door it waits for the next move of the window.)
-        if (_seaBossFreed || !InWindow(at, arena.Radius) || !InWindow(seal.Center, seal.Radius + seal.Thick + 2f) || seal.Contains(_world.Player.Position, 1.5f)) return;
+        // (Never shut on her: while she is in its door or inside its seal's line (she can swim in while it is out of the
+        // sim, its seal out of the window), it waits for a later move of the window.)
+        var her = _world.Player.Position;
+        bool inside = System.Numerics.Vector2.Distance(her, at) < System.Numerics.Vector2.Distance(seal.Center, at) + seal.Thick + 1.5f;
+        if (_seaBossFreed || !InWindow(at, arena.Radius) || !InWindow(seal.Center, seal.Radius + seal.Thick + 2f) || inside || seal.Contains(her, 1.5f)) return;
         // (Its boss the depth's, as a boss level's, but varied by the level: a depth's levels meet different ones.)
         var spec = DebugBossSpec() ?? OctoShoots.Core.Bosses.BossRoster.For(_map.Seed ^ ((ulong)_id.Level * 0x9E3779B97F4A7C15UL), _id.Cycle,
             System.Math.Max(1, _id.Depth - LevelPlan.Tutorial), crossover: true, biome: _map.Biome);

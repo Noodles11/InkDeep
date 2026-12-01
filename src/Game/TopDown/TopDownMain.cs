@@ -3447,7 +3447,7 @@ public partial class TopDownMain : Node3D
         _bell.Kick();
         _hud.Diving = true;
         _holes.Visible = false;
-        if (_captureDir is not null) GD.Print($"Dive begins at frame {_frame}");
+        if (_captureDir is not null) GD.Print($"Dive begins at frame {_frame} from {_diveFrom + _seaW} (sea) to depth {_diveTo.Depth} level {_diveTo.Level} branch {_diveTo.Branch} ({Biomes.Of(_diveTo)})");
         // The level's life stays behind (only she goes down): it fades out with the iris (FadeLevelLife).
     }
 

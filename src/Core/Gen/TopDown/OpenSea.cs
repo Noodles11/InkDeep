@@ -89,6 +89,19 @@ public sealed class OpenSea
     /// <summary>The next slice's arena (whether or not its level has one: a landing keeps out of it all the same).</summary>
     ReefArena ArenaBelow => ReefPlaces.ArenaOf((long)ReefSeed, Slice + 1, _cutoff);
 
+    /// <summary>
+    /// Which of <paramref name="ways"/> ways down (a fork to the biomes below) a dive from a point (sea metres) takes: the
+    /// sea round the slice's origin cut into that many equal sectors, turned by an angle seeded by the reef and the slice.
+    /// </summary>
+    public int WayDown(Vector2 p, int ways)
+    {
+        if (ways <= 1) return 0;
+        float turn = new Rng(ReefSeed ^ ((ulong)(uint)Slice * 0x9E3779B97F4A7C15UL) ^ 0x5EC7095UL).Range(0f, MathF.Tau);
+        float a = MathF.Atan2(p.Y, p.X) - turn;
+        a = (a % MathF.Tau + MathF.Tau) % MathF.Tau;
+        return Math.Min(ways - 1, (int)(a / (MathF.Tau / ways)));
+    }
+
     static int FloorDiv(int v, int by) => v >= 0 ? v / by : -((-v + by - 1) / by);
 
     // ───────────────────────── a window of the sea for the sim ─────────────────────────

@@ -11,7 +11,7 @@ reef's map, zones, cave mouths in regions, homeward current, charts, lost light 
 - **A jelly is a save slot.** The title's jellyfish cards (docs/TITLE-MENU.md) are the three slots. Choosing
   one continues her dive where it stands, or starts a new one.
 - **A dive** (`Jelly.Dive`, a `SuspendedRun`) runs Depth 1 to Depth 5 down a graph of reefs (`DiveGraph`,
-  docs/LIGHT-AND-GRAPH.md §6): five rows a depth, the boss alone on the fifth (in the crossover the fifth is an open level too, its boss met in its sea arena as on every open level: GAME.md §5), each reef 2–3 holes down to
+  docs/LIGHT-AND-GRAPH.md §6): five rows a depth, the boss alone on the fifth (in the crossover the fifth is an open level too, its boss met in its sea arena as on every open level, and where she dives in its sea picks the biome below at a fork: GAME.md §5), each reef 2–3 holes down to
   reefs of the row below, then loops to the next cycle. It is saved at the start of every reef, with the reef she is
   on (its lane) and the reefs she has been on (`SuspendedRun.Lane`, `Reefs`).
 - **Its seed** comes from the jelly's own seed and how many dives she has ended (`Dives.SeedOf`), so every dive is a

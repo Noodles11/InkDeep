@@ -43,7 +43,14 @@ public partial class TopDownMain
     LevelId DestinationOf(int hole) =>
         hole >= 0 && hole < _map.Holes.Count && _map.Holes[hole].To != default ? _map.Holes[hole].To
         // (The crossover's way on keeps her branch: Biomes.)
-        : Crossover.On && !_id.IsTutorial ? Biomes.Exits(_seed, _id)[0] : DiveGraph.Of(_seed).ExitsOf(_id)[0];
+        : Crossover.On && !_id.IsTutorial ? WayDown(Biomes.Exits(_seed, _id)) : DiveGraph.Of(_seed).ExitsOf(_id)[0];
+
+    /// <summary>
+    /// Of a crossover level's ways down, the one she takes: the first, but on an open level that forks (a depth's last,
+    /// one way to each biome below) the one whose sector of the sea she dives in (OpenSea.WayDown).
+    /// </summary>
+    LevelId WayDown(IReadOnlyList<LevelId> ways) =>
+        ways.Count > 1 && Sea is { } sea ? ways[sea.WayDown((_world?.Player.Position ?? _map.Start.Position) + _seaW, ways.Count)] : ways[0];
 
     /// <summary>
     /// Whether a dive to there slides (an open level onto an open level: the next slice of the same reef, under where she

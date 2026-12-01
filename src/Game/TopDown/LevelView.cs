@@ -188,7 +188,8 @@ public partial class LevelView : Node3D
         if (!up && !wall.Visible) return;
         if (remains is not null) remains.Visible = true;
         wall.Visible = true;
-        var tween = CreateTween();
+        // (Bound to its wall: an open level's wall can go with its arena mid-slide.)
+        var tween = CreateTween().BindNode(wall);
         tween.TweenMethod(Callable.From<float>(t =>
         {
             // A tremor all through it as it grinds.

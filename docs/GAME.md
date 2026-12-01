@@ -190,6 +190,10 @@ the reef was never being called home. It was being kept.
     to her landing (`OpenSea.Landing`), this level's life fades and the next depth's look blends in by how far it has
     gone. At 21 m the level below is entered on the same tiles (`LevelView.AdoptReef`, `ReefStreamer.Rebase` and
     Depth 0 in one frame), so no frame jumps.
+  - **Where a depth forks** (the last level of shown depths 1 and 3, one way down to each biome below:
+    `Biomes.Exits`): the sea round the slice's origin is cut into as many equal sectors as there are ways, turned by an
+    angle seeded by the reef and the slice (`OpenSea.WayDown`); where she dives picks the way (the first sector the
+    first biome: Kelp Forest or Alien Wreckage, the second Shipwreck or Drowned Temple). The level below keeps that branch.
   - **Its creatures** (`PlaneWorld.AddSeaLife`): each 48 m tile, once it lies whole in the window, brings the reef's
     own fish at a chunk's old chance per area (×3.56, the tile's own roll rounding the count): anemones with their
     clownfish, tangs, chromis schools, pufferlings, at open spots apart from its place and from her, seeded by where it
