@@ -1,0 +1,122 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Numerics;
+using OctoShoots.Core.Gen.TopDown;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace OctoShoots.Core.Tests;
+
+public class ReefMesherTests
+{
+    const long Seed = 714203;
+    static readonly double Cutoff = ReefField.Cutoff(ReefField.Calibration(Seed), 0.43);
+    static readonly ReefField.Nudge[] None = Array.Empty<ReefField.Nudge>();
+    static readonly (int X, int Z, int Band)[] Spots = { (0, 0, 0), (-1, -1, 4), (0, -1, 4), (2000000001, -1800000001, 2000000000) };
+
+    readonly ITestOutputHelper _out;
+
+    public ReefMesherTests(ITestOutputHelper output) => _out = output;
+
+    static ReefTile Make(int x, int z, int band, float[]? above = null, float[]? below = null) => ReefMesher.Build(x, z, band, Seed, Cutoff, None, above, below);
+
+    /// <summary>The edges of the mesh lying on a face plane (axis 0 x, 1 y, 2 z), cap vertices left out, as the prototype's face_edges.</summary>
+    static HashSet<string> FaceEdges(ReefTile tile, int axis, float plane)
+    {
+        float Axis(Vector3 v) => axis == 0 ? v.X : axis == 1 ? v.Y : v.Z;
+        var found = new HashSet<string>();
+        for (int i = 0; i < tile.Indices.Length; i += 3)
+            for (int e = 0; e < 3; e++)
+            {
+                int a = tile.Indices[i + e], b = tile.Indices[i + (e + 1) % 3];
+                if (tile.Colors[a].X > 0f || tile.Colors[b].X > 0f) continue;
+                if (Math.Abs(Axis(tile.Vertices[a]) - plane) > 1e-4f || Math.Abs(Axis(tile.Vertices[b]) - plane) > 1e-4f) continue;
+                string p = FacePoint(tile.Vertices[a], tile.Normals[a], axis), q = FacePoint(tile.Vertices[b], tile.Normals[b], axis);
+                if (p != q) found.Add(string.CompareOrdinal(p, q) < 0 ? p + "/" + q : q + "/" + p);
+            }
+        return found;
+    }
+
+    static string FacePoint(Vector3 p, Vector3 normal, int axis)
+    {
+        if (axis == 0) p.X = 0; else if (axis == 1) p.Y = 0; else p.Z = 0;
+        static int R(float v) => (int)MathF.Round(v * 1000f, MidpointRounding.AwayFromZero);
+        return $"{R(p.X)},{R(p.Y)},{R(p.Z)},{R(normal.X)},{R(normal.Y)},{R(normal.Z)}";
+    }
+
+    [Fact]
+    public void Seams_match_on_x_z_and_band()
+    {
+        int built = 0, edges = 0;
+        var clock = Stopwatch.StartNew();
+        foreach (var (x, z, band) in Spots)
+        {
+            var tile = Make(x, z, band);
+            var seamX = FaceEdges(tile, 0, ReefField.Tile);
+            var seamZ = FaceEdges(tile, 2, ReefField.Tile);
+            var seamY = FaceEdges(tile, 1, -ReefField.Band);
+            edges += seamX.Count + seamZ.Count + seamY.Count;
+            Assert.True(seamX.SetEquals(FaceEdges(Make(x + 1, z, band), 0, 0f)));
+            Assert.True(seamZ.SetEquals(FaceEdges(Make(x, z + 1, band), 2, 0f)));
+            Assert.True(seamY.SetEquals(FaceEdges(Make(x, z, band + 1), 1, 0f)));
+            built += 4;
+        }
+        Assert.True(edges > 0);
+        _out.WriteLine($"{edges} seam edges; mean build {clock.Elapsed.TotalMilliseconds / built:0.0} ms");
+    }
+
+    [Fact]
+    public void Shared_planes_give_the_same_field()
+    {
+        const int Cells = ReefField.TileCells;
+        foreach (var (x, z, band) in Spots)
+        {
+            var tile = Make(x, z, band);
+            var deeper = Make(x, z, band + 1);
+            var east = Make(x + 1, z, band);
+            var south = Make(x, z + 1, band);
+            var fromBelow = Make(x, z, band, null, deeper.Density);
+            Assert.Equal(tile.Density, fromBelow.Density);
+            Assert.Equal(tile.Pixels, fromBelow.Pixels);
+            Assert.Equal(deeper.Density, Make(x, z, band + 1, tile.Density).Density);
+            for (int i = 0; i <= Cells; i++)
+            {
+                for (int y = 0; y <= ReefField.Steps; y++)
+                {
+                    Assert.Equal(tile.Density[ReefMesher.Index(Cells, i, y)], east.Density[ReefMesher.Index(0, i, y)]);
+                    Assert.Equal(tile.Density[ReefMesher.Index(i, Cells, y)], south.Density[ReefMesher.Index(i, 0, y)]);
+                }
+                for (int j = 0; j <= Cells; j++)
+                    Assert.Equal(tile.Density[ReefMesher.Index(i, j, ReefField.Steps)], deeper.Density[ReefMesher.Index(i, j, 0)]);
+            }
+        }
+    }
+
+    [Fact]
+    public void Vertices_lie_on_the_contour()
+    {
+        foreach (var (x, z, band) in Spots)
+        {
+            var tile = Make(x, z, band);
+            Assert.True(tile.Vertices.Length > 100);
+            for (int i = 0; i < tile.Vertices.Length - 4; i += 5)
+            {
+                var v = tile.Vertices[i];
+                var grid = new Vector3(v.X / ReefField.Cell, -v.Y / ReefField.VerticalCell, v.Z / ReefField.Cell);
+                Assert.True(Math.Abs(ReefMesher.Interpolate(tile.Density, grid)) < 1e-5f, $"vertex {i}");
+            }
+        }
+    }
+
+    [Fact]
+    public void Cap_is_the_last_quad()
+    {
+        var tile = Make(0, 0, 0);
+        int n = tile.Vertices.Length;
+        Assert.All(tile.Indices[^ReefMesher.CapIndices..], i => Assert.InRange(i, n - 4, n - 1));
+        Assert.All(tile.Vertices[^4..], v => Assert.Equal(0f, v.Y));
+        Assert.All(tile.Colors[^4..], c => Assert.Equal(1f, c.X));
+        Assert.True(tile.Rock > 0 && tile.Rock < ReefField.TileCells * ReefField.TileCells);
+    }
+}
