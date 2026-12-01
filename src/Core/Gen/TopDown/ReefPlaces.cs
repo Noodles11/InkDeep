@@ -88,7 +88,7 @@ public sealed class ReefPlaces
         {
             // (The golden angle: each try a fresh direction, never near the last.)
             float a = a0 + k * 2.39996f;
-            var at = new Vector2(MathF.Cos(a), MathF.Sin(a)) * ArenaOut;
+            var at = OnLattice(new Vector2(MathF.Cos(a), MathF.Sin(a)) * ArenaOut);
             var shape = new ReefArena(at, R, Vector2.UnitX, at);
             if (Reachable(at, reefSeed, slice, cutoff, Reach, arena: shape) is not { } outside) continue;
             float past = Vector2.Distance(outside, at) - R - RingWidth;
@@ -96,15 +96,25 @@ public sealed class ReefPlaces
             if (past <= CorridorMax) break;
         }
         if (best is not null) return best;
-        // (No water near the ring in any direction: the first, its door toward water as far as Settle finds it.)
-        var first = new Vector2(MathF.Cos(a0), MathF.Sin(a0)) * ArenaOut;
+        // (No water near the ring in any direction: the first, its door toward water as far as Settle finds it, its
+        // corridor carved at least through the ring.)
+        var first = OnLattice(new Vector2(MathF.Cos(a0), MathF.Sin(a0)) * ArenaOut);
         var far = Settle(first, reefSeed, slice, cutoff, Reach, new ReefArena(first, R, Vector2.UnitX, first));
-        return new ReefArena(first, R, Vector2.Normalize(far - first + new Vector2(1e-3f, 0f)), far);
+        var door = Vector2.Distance(far, first) > 1e-3f ? Vector2.Normalize(far - first) : Vector2.UnitX;
+        if (Vector2.Distance(far, first) <= R + RingWidth + 2f) far = first + door * (R + RingWidth + 2f);
+        return new ReefArena(first, R, door, far);
     }
+
+    /// <summary>A point snapped to the lattice, so the arena's disc nudge sits on its middle.</summary>
+    static Vector2 OnLattice(Vector2 p) => new(MathF.Round(p.X / ReefField.Cell) * ReefField.Cell, MathF.Round(p.Y / ReefField.Cell) * ReefField.Cell);
+
+    /// <summary>The seal's half-width across the door: the whole gap left in the ring's nudges and SealPast more (what
+    /// lies past the opening sits in ring rock), so no strip at the door's sides is left open where the field is water.</summary>
+    public const float SealHalf = CaveLayout.ArenaDoor / 2f + DoorSpill + TopDownGenerator.SealPast;
 
     /// <summary>The door's boss seal (sea metres): a sealed wall across the door, mid-ring, facing out.</summary>
     public static WeakRock SealOf(ReefArena a) =>
-        new(a.At + a.Door * (a.Radius + RingWidth / 2f), CaveLayout.ArenaDoor / 2f + TopDownGenerator.SealPast, -1, a.Door, TopDownGenerator.SealThick, SealKind.Boss);
+        new(a.At + a.Door * (a.Radius + RingWidth / 2f), SealHalf, -1, a.Door, TopDownGenerator.SealThick, SealKind.Boss);
 
     /// <summary>
     /// The arena's nudges at its slice's plane (lattice cells): water over its disc (full to Radius), rock round the ring's

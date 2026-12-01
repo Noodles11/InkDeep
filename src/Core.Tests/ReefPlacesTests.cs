@@ -98,12 +98,44 @@ public class ReefPlacesTests
     }
 
     [Fact]
+    public void Arena_SealLeavesNoGapAtTheDoorsSides()
+    {
+        foreach (long reef in new long[] { Reef, 77, 9001 })
+        {
+            double cutoff = ReefField.Cutoff(ReefField.Calibration(reef), 0.34);
+            for (int slice = 0; slice < 16; slice++)
+            {
+                var places = new ReefPlaces(Seed, reef, slice, cutoff);
+                var a = places.Arena!;
+                var seal = ReefPlaces.SealOf(a);
+                Assert.Equal(ReefPlaces.SealHalf, seal.Radius);
+                var across = new Vector2(-a.Door.Y, a.Door.X);
+                float pad = seal.Radius + LevelValidator.BodyRadius;
+                // (Round the ring's line either side of the door, past the seal and her body: rock.)
+                float line = a.Radius + ReefPlaces.RingWidth / 2f;
+                for (float t = pad; t <= pad + 6f; t += 0.5f)
+                    foreach (float side in new[] { -1f, 1f })
+                    {
+                        float s = t / line;
+                        var p = a.At + (a.Door * MathF.Sqrt(1f - s * s) + across * side * s) * line;
+                        long x = (long)Math.Floor(p.X / ReefField.Cell), z = (long)Math.Floor(p.Y / ReefField.Cell);
+                        float d = ReefField.Sample(x, z, (long)slice * ReefField.Steps, reef, cutoff, places.Nudges(x - 12, z - 12, 1));
+                        Assert.True(d > 0f, $"reef {reef} slice {slice}: water {d} at {side * t} m beside the seal");
+                    }
+            }
+        }
+    }
+
+    [Fact]
     public void Arena_OutsideReachesDiveableWater()
     {
-        for (int slice = 0; slice < 4; slice++)
+        foreach (long reef in new long[] { Reef, 77, 9001 })
+        for (int slice = 0; slice < 6; slice++)
         {
-            var a = ReefPlaces.ArenaOf(Reef, slice, Cutoff);
-            var r = ReefPlaces.Reachable(a.Outside, Reef, slice, Cutoff, 4, arena: a);
+            double cutoff = ReefField.Cutoff(ReefField.Calibration(reef), 0.34);
+            var a = ReefPlaces.ArenaOf(reef, slice, cutoff);
+            Assert.Equal(a.At, new Vector2(MathF.Round(a.At.X / ReefField.Cell), MathF.Round(a.At.Y / ReefField.Cell)) * ReefField.Cell);
+            var r = ReefPlaces.Reachable(a.Outside, reef, slice, cutoff, 4, arena: a);
             Assert.NotNull(r);
             Assert.True(Vector2.Distance(a.Outside, a.At) > a.Radius + ReefPlaces.RingWidth, $"slice {slice}: {a.Outside} inside the ring");
             Assert.True(Vector2.Distance(r!.Value, a.At) > a.Radius + ReefPlaces.RingWidth);
