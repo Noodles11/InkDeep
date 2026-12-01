@@ -5,7 +5,8 @@ namespace OctoShoots.Core.Gen.TopDown;
 
 /// <summary>
 /// The reef's surface seen from above her plane, a column of a tile at a time: the rock's top below her plane (what the
-/// camera looks down on), or a wall where her plane is rock. For the decoration that grows on it. Pure: any thread.
+/// camera looks down on), or where her plane is rock the wall's own top under the view's cap (from the band above). For
+/// the decoration that grows on it. Pure: any thread.
 /// </summary>
 public static class ReefSurface
 {
@@ -21,21 +22,47 @@ public static class ReefSurface
     /// </summary>
     public static float Height(float[] density, float x, float z)
     {
+        var rock = Column(density, x, z);
+        if (rock(0f)) return Top;
+        return Down(rock, 0f, ReefField.Band) is { } depth ? -depth : -ReefField.Band;
+    }
+
+    /// <summary>
+    /// The top of a wall seen from above (x, z in tile metres; <paramref name="above"/> the lattice of the band over her
+    /// band's tile): metres over her plane of the highest rock under <paramref name="cap"/> metres up, or null where the
+    /// rock reaches the cap (the view cuts it there: no top to see).
+    /// </summary>
+    public static float? WallTop(float[] above, float x, float z, float cap)
+    {
+        var rock = Column(above, x, z);
+        // (The band above's depth from its top: her plane is a band down.)
+        float from = ReefField.Band - cap;
+        if (rock(from)) return null;
+        return Down(rock, from, ReefField.Band) is { } depth ? ReefField.Band - depth : 0f;
+    }
+
+    /// <summary>Whether a tile's column is rock at a depth (metres from its band's top).</summary>
+    static Func<float, bool> Column(float[] density, float x, float z)
+    {
         float gx = Math.Clamp(x / ReefField.Cell, -1f, ReefField.TileCells + 0.999f);
         float gz = Math.Clamp(z / ReefField.Cell, -1f, ReefField.TileCells + 0.999f);
-        bool Rock(float depth) => ReefMesher.Interpolate(density, new Vector3(gx, depth / ReefField.VerticalCell, gz)) >= 0f;
-        if (Rock(0f)) return Top;
-        for (float water = 0f; water < ReefField.Band; water += Step)
+        return depth => ReefMesher.Interpolate(density, new Vector3(gx, depth / ReefField.VerticalCell, gz)) >= 0f;
+    }
+
+    /// <summary>The first rock going down a column from water at <paramref name="from"/> to <paramref name="to"/> (depths), refined; null if none.</summary>
+    static float? Down(Func<float, bool> rock, float from, float to)
+    {
+        for (float water = from; water < to; water += Step)
         {
-            float rock = MathF.Min(water + Step, ReefField.Band);
-            if (!Rock(rock)) continue;
-            while (rock - water > Tolerance)
+            float solid = MathF.Min(water + Step, to);
+            if (!rock(solid)) continue;
+            while (solid - water > Tolerance)
             {
-                float mid = 0.5f * (water + rock);
-                if (Rock(mid)) rock = mid; else water = mid;
+                float mid = 0.5f * (water + solid);
+                if (rock(mid)) solid = mid; else water = mid;
             }
-            return -0.5f * (water + rock);
+            return 0.5f * (water + solid);
         }
-        return -ReefField.Band;
+        return null;
     }
 }

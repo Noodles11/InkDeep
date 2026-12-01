@@ -43,4 +43,36 @@ public class ReefSurfaceTests
         }
         Assert.True(tops > 20 && floors > 20, $"{tops} tops, {floors} floors");
     }
+
+    [Fact]
+    public void A_wall_top_is_its_highest_rock_under_the_cap()
+    {
+        const float Cap = 16f;
+        int topped = 0, capped = 0;
+        foreach (var (tx, tz) in new[] { (0, 0), (-1, 3), (2, -2) })
+        {
+            var tile = ReefMesher.Build(tx, tz, 0, Seed, Cutoff, Array.Empty<ReefField.Nudge>());
+            var above = ReefMesher.Build(tx, tz, -1, Seed, Cutoff, Array.Empty<ReefField.Nudge>(), below: tile.Density);
+            // (Metres over her plane, in the band above's lattice.)
+            float Over(float x, float z, float metres) => At(above.Density, x, z, metres - ReefField.Band);
+            for (int i = 0; i < 300; i++)
+            {
+                float x = ReefField.Hash(i, tx, 3, Seed) % 4800 / 100f, z = ReefField.Hash(i, tz, 4, Seed) % 4800 / 100f;
+                if (ReefSurface.Height(tile.Density, x, z) != ReefSurface.Top) continue;
+                var top = ReefSurface.WallTop(above.Density, x, z, Cap);
+                Assert.Equal(top, ReefSurface.WallTop(above.Density, x, z, Cap));
+                if (top is not { } h)
+                {
+                    Assert.True(Over(x, z, Cap) >= 0f);
+                    capped++;
+                    continue;
+                }
+                Assert.True(h >= 0f && h < Cap);
+                Assert.True(Over(x, z, h - MathF.Min(0.3f, h * 0.5f)) >= 0f, $"rock below {x},{z} at {h}");
+                for (float up = h + 0.3f; up <= Cap; up += 0.5f) Assert.True(Over(x, z, up) < 0f, $"water above {x},{z} at {h} ({up})");
+                topped++;
+            }
+        }
+        Assert.True(topped > 10 && capped > 10, $"{topped} topped, {capped} capped");
+    }
 }

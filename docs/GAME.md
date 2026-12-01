@@ -206,15 +206,20 @@ the reef was never being called home. It was being kept.
     light spring; a tile out of the window altogether takes them with it and brings them back as she left them. Each
     tile also brings its share of the bubble vaults, the Ruins' amphorae and the charge stones' trio.
   - **The reef's decoration** (0.129.0, The Approach's): each of her band's tiles grows its own on a worker as it
-    arrives (`LevelView.GrowSeaDecor`), drawn in sea metres so it moves with the window: the gardens and plants on the
-    rock's sides where they break her plane (`DecorGround.Plane`: the density at her plane risen into a wall), and The
-    Approach's whole set (its flora scatter, coral gardens, seagrass meadows and brain-coral bommies, its biome's
-    things) on the reef's surface below her plane (`DecorGround.Of(sea, tile)`: `ReefSurface.Height`, the first rock
-    down each column, to a band's depth), read against its floor nearby (`DecorGround.Relative`: the rise over the height
-    averaged within 6 m, ×0.7, +0.8 m: level rock reads as a template level's wall tops, the hollows as its floor), so
-    the rock tops and the walls' feet grow at any depth, each item set back on the true surface; off the boss arena's
-    disc. About The Approach's amount per area of rock under her plane (≈ 22–26 items per 100 m² against its 23); a
-    tile's open water deeper than the view and its walls' tops (in the band above) grow none. No kelp beds.
+    arrives (`LevelView.GrowSeaDecor`, ~75 ms median), drawn in sea metres so it moves with the window, on the reef as
+    the camera sees it (`DecorGround.Of(sea, tile, above, cap)`, sampled every 0.5 m):
+    - the rock below her plane (`ReefSurface.Height`: the first rock down each column, to a band's depth);
+    - the walls' tops where her plane is rock (`ReefSurface.WallTop`: the highest rock under the view's cap, +16 m,
+      from the band above's lattice, built on the worker as the streamer builds it, the places' nudges in); where the
+      rock reaches the cap (hatched) nothing grows;
+    - the walls' sides where they break her plane (`WallSides`: Decorate's "wall at the swim level" rule, sea fans, sea
+      rods and tube sponges, a modest share, each moved on to the rock face 0.8 m under her plane and rooted in it).
+    The Approach's flora scatter, coral gardens, seagrass meadows and brain-coral bommies (`Meadows`) and its biome's
+    things grow on the rock below and the walls' tops read against the floor nearby (`DecorGround.Relative`: the rise
+    over the height averaged within 6 m, walls counted at her plane, ×0.7, +0.8 m: level rock reads as a template
+    level's wall top, the hollows as its floor), each item set back on the true surface; off the boss arena's disc.
+    About The Approach's amount per area of visible rock (≈ 24–25 items per 100 m² against its 23); a tile's open water
+    deeper than the view and its capped rock grow none. No kelp beds.
   - **Still apart from a template level:** no shop gates, crab's fake walls or tunnels.
 - **Holes down** (0.95.0, `TopDownGenerator.OpenHoles`, `LevelPlan.DiveHoles`; on open levels 0.96.0 to 0.121.0, none since): a template level but a boss's has one
   to three holes down (one always, a second half the time, a third on about one level in six), each a place on the

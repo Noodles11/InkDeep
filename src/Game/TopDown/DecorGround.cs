@@ -72,18 +72,23 @@ internal sealed class DecorGround
     const int Reach = 4;
 
     /// <summary>
-    /// An open level's tile (of her band): its ground the reef's surface as the camera sees it (ReefSurface: the rock's top
-    /// below her plane, ReefSurface.Top where her plane is rock), sampled every half metre; off the boss arena's disc, the
-    /// places in it its places.
+    /// An open level's tile (of her band): its ground the reef's surface as the camera sees it, sampled every half metre:
+    /// the rock's top below her plane (ReefSurface.Height); where her plane is rock, the wall's top (ReefSurface.WallTop,
+    /// from <paramref name="above"/>, the band above's lattice), or <paramref name="cap"/> where the rock reaches the view's
+    /// cap (ReefSurface.Top with no band above); off the boss arena's disc, the places in it its places.
     /// </summary>
-    public static DecorGround Of(OpenSea sea, ReefTile t)
+    public static DecorGround Of(OpenSea sea, ReefTile t, float[]? above = null, float cap = 0f)
     {
         var min = new Vector2(t.X, t.Z) * ReefField.Tile;
         const int n = (int)(ReefField.Tile / Sample) + 2 * Reach + 1;
         var heights = new float[n * n];
         for (int j = 0; j < n; j++)
             for (int i = 0; i < n; i++)
-                heights[j * n + i] = ReefSurface.Height(t.Density, (i - Reach) * Sample, (j - Reach) * Sample);
+            {
+                float x = (i - Reach) * Sample, z = (j - Reach) * Sample, h = ReefSurface.Height(t.Density, x, z);
+                if (h == ReefSurface.Top && above is not null) h = ReefSurface.WallTop(above, x, z, cap) ?? cap;
+                heights[j * n + i] = h;
+            }
         return Tile(sea, t, p => Bilinear(heights, n, (p - min) / Sample + new Vector2(Reach)));
     }
 
@@ -128,7 +133,8 @@ internal sealed class DecorGround
         var raw = new float[n * n];
         for (int j = 0; j < n; j++)
             for (int i = 0; i < n; i++)
-                raw[j * n + i] = Height(lo + new Vector2(i, j) * step);
+                // (A wall counts as her plane's rock, not its top: the floor by a tall wall is not read as deep.)
+                raw[j * n + i] = MathF.Min(Height(lo + new Vector2(i, j) * step), ReefSurface.Top);
         var floor = new float[n * n];
         for (int j = 0; j < n; j++)
             for (int i = 0; i < n; i++)
