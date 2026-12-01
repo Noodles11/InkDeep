@@ -2159,8 +2159,8 @@ public partial class TopDownMain : Node3D
         Timed("below.Show", () => _below.Show(shape, below: true));
         if (slide)
         {
-            // The next slice of the same reef, under this one in the sea's own coordinates: hidden while this level's reef
-            // slides into its shape, then it takes over where it stands.
+            // The next slice of the same reef, under this one in the sea's own coordinates: hidden while the cut sweeps
+            // down to it through this level's reef, then it takes over the reef where it stands.
             var shift = shape.SeaOrigin - _seaW;
             _belowOffset = new Vector3(shift.X, 0f, shift.Y);
             _below.Place(_belowOffset, _origin + new Vector2(shift.X, shift.Y));
@@ -2746,7 +2746,7 @@ public partial class TopDownMain : Node3D
         if (held) _accumulator = 0;
         int steps = 0;
         bool dived = false;
-        _world.OpenBelow = _diveAnywhere && Sea is { } openSea && openSea.OpenBelow(_world.Player.Position + _seaW);
+        _world.OpenBelow = _diveAnywhere && Sea is { } openSea && openSea.CanDive(_world.Player.Position + _seaW);
         while (_accumulator >= PlaneWorld.Dt && steps < 8 && !dived)
         {
             float hpBefore = _world.Player.Hp;
@@ -3532,7 +3532,7 @@ public partial class TopDownMain : Node3D
     {
         var offset = _belowOffset;
         var shift = -offset;
-        // (After a slide she is where she dived, in the level below's own water nearest it.)
+        // (After a sweep she is at her landing: the level below's start.)
         var arrived = _sliding ? _belowMap!.Start.Position : _diveFrom - new System.Numerics.Vector2(offset.X, offset.Z);
         _sliding = false;
         // (The reef's streamer goes on with the level below: its tiles are the same volume's.)

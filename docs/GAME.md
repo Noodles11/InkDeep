@@ -106,6 +106,10 @@ the reef was never being called home. It was being kept.
   den, the boss). The pause menu's chart shows what she has seen of the graph.
 - **Havens** (DIVE §4): small safe sub-levels behind a third of the reefs' mouths, always bright, each with its shop
   and a pick of the services she has unlocked. Entering one heals her whole and banks everything she carries.
+- **Between open levels the dive is a sweep** (0.128.0, DIVE §3): the cut at her plane goes 21 m (a band) down
+  through the reef volume, the reef rising past her so its walls change shape under the hatched cap, while she drifts
+  to her landing; the level below then starts on the same tiles with the same image. Into and out of template levels
+  (a boss's arena, a haven) the dive is the iris as before.
 - **What she keeps** (DIVE §2): her level, skills and freed folk always; what is banked (pearls and shells) between
   dives; what she carries since the last haven is lost if she dims.
 
@@ -165,10 +169,13 @@ the reef was never being called home. It was being kept.
   - **Its lair** (`ReefPlaces.Lair`): every open level has one way to its boss, a hole 90 m from the origin in the
     seed's direction, dug in the window's map (`OpenSea.Fill`), its "X" shown from the start. It leads into the
     depth's boss arena (its last level, as before: the boss is met there alone).
-  - **The dive** (`TopDownMain.Slide.cs`): on an open level whose way on is another she may dive anywhere the next
-    band is water under her (`PlaneWorld.DiveHere`, `OpenSea.OpenBelow`); the level below is made round that spot and
-    she lands in its nearest reachable water (`OpenSea.Landing`), over the same streamed tiles (`LevelView.AdoptReef`,
-    `ReefStreamer.Rebase`). Until the volume's sweep comes (DIVE.md), the cut simply moves on a band as she lands.
+  - **The dive** (`TopDownMain.Slide.cs`, 0.128.0): on an open level whose way on is another she may dive wherever
+    her landing on the level below lies within 12 m (`OpenSea.CanDive`, `DiveReach`; `PlaneWorld.OpenBelow`). The
+    cut sweeps a band down through the volume (`ReefStreamer.Depth` 0 → 21 m, the reef rising by as much) with the
+    prototype's profile (13 m/s top speed, 85 m/s², braked to stop at the band's foot), the sim held, while she drifts
+    to her landing (`OpenSea.Landing`), this level's life fades and the next depth's look blends in by how far it has
+    gone. At 21 m the level below is entered on the same tiles (`LevelView.AdoptReef`, `ReefStreamer.Rebase` and
+    Depth 0 in one frame), so no frame jumps.
   - **Its creatures** (`PlaneWorld.AddSeaLife`): each 48 m tile, once it lies whole in the window, brings the reef's
     own fish at a chunk's old chance per area (×3.56, the tile's own roll rounding the count): anemones with their
     clownfish, tangs, chromis schools, pufferlings, at open spots apart from its place and from her, seeded by where it
@@ -340,9 +347,8 @@ emptied, it is freed, leaving a core of light.
   frame's screen-fixed grain is gone (it hid the parallax). The water's bending (her swells, the leaks' hot air, the
   currents, the wakes: topdown_post's `water_bend`) now bends the Lantern look too, 1.6 × (the hot air 2.5 × more). Her
   dash's afterimages move with the window (BellView.Shift: they were strewn across the jump, even ahead of her). The
-  cap's hatching is a lighter shade of the reef top's own paint, not lines of its own; and through the dive's slide all
-  the reef is cut flat under it (`LevelView.SeeAll`), so the pattern stays on top as the reef is cut away into the
-  next slice.
+  cap's hatching is a lighter shade of the reef top's own paint, not lines of its own; (the dive's slide that cut the reef flat under it is
+  gone: since 0.128.0 the dive sweeps the volume, §5).
 - **Only rock takes the reef's paint** (0.120.0, the Lantern look): the rock and floor shaders mark their pixels
   (roughness 0 in the normal buffer) and the post repaints only those; a crab, a clam's ribbed shell, a vase or any
   other object keeps the look its own shader gives it.

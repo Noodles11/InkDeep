@@ -66,5 +66,6 @@ prototype's `reef_world.gd`; GAME.md §5, Open levels).
 - **Uploads:** at most 2 finished tiles a frame are uploaded (a mesh, and its density as a 27 × 162 `RF` texture for its
   cap); a build no longer wanted is let go. Each of her band's tiles then fills its part of the sim's window, brings its
   places and grows its decoration on a worker.
-- **A dive:** the streamer goes on with the level below (`ReefStreamer.Rebase`): its tiles kept and moved up a band, those
+- **A dive:** first the cut sweeps the band down (`ReefStreamer.Depth` 0 → 21 m, its tiles lifted by as much, the
+  bands wanted and shown following the depth: DIVE.md §3); then the streamer goes on with the level below (`ReefStreamer.Rebase`): its tiles kept and moved up a band, those
   of her new plane's bands built again with its places' water nudges, shown meanwhile.

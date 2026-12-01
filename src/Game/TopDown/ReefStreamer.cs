@@ -55,8 +55,13 @@ public partial class ReefStreamer : Node3D
     int _lastDirection;
     bool _dirty = true;
 
-    /// <summary>How far (metres, 0 to ReefField.Band) the cut has swept below her slice's plane: the dive's.</summary>
-    public float Depth { get; set; }
+    /// <summary>How far (metres, 0 to ReefField.Band) the cut has swept below her slice's plane: the dive's. The reef rises by as much past her plane.</summary>
+    public float Depth
+    {
+        get => _depth;
+        set => Position = new Vector3(0f, _depth = value, 0f);
+    }
+    float _depth;
 
     /// <summary>Verification (--dbg-perf): each tile's build time printed (SPAN tile build) as it is uploaded.</summary>
     public bool Perf;

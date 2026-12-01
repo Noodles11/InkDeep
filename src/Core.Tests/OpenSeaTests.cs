@@ -238,6 +238,23 @@ public class OpenSeaTests
         Assert.True(rock > 0 && water > 0, $"{rock} rock, {water} water");
     }
 
+    /// <summary>The dive's precondition (CanDive): where it is allowed, its landing lies within DiveReach of her, so the sweep's drift is short.</summary>
+    [Fact]
+    public void Landing_within_12m_when_below_is_open()
+    {
+        var sea = new OpenSea(0xC0FFEEUL, Biome.SunlitReef, 77UL, 2);
+        var rng = new Rng(7);
+        int open = 0;
+        for (int i = 0; i < 400; i++)
+        {
+            var p = new Vector2(rng.Range(-300f, 300f), rng.Range(-300f, 300f));
+            if (!sea.CanDive(p)) continue;
+            open++;
+            Assert.True(Vector2.Distance(sea.Landing(p), p) <= OpenSea.DiveReach, $"{p} lands at {sea.Landing(p)}");
+        }
+        Assert.True(open > 40, $"only {open} of 400 diveable");
+    }
+
     [Fact]
     public void Landing_is_reachable_water() => Settles_in_reachable_water(sea => sea.Landing, 3);
 

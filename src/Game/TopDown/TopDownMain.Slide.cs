@@ -5,29 +5,39 @@ using OctoShoots.Core.Gen.TopDown;
 namespace OctoShoots.Game.TopDown;
 
 /// <summary>
-/// The reef slide (as the Reef Survey prototype dives): from an open level onto the next, the level below is the next
-/// slice of the same reef, made round the spot she dives from; this level's life fades, and the level below takes over
-/// exactly there, over the same streamed reef (LevelView.AdoptReef, ReefStreamer.Rebase).
+/// The sweep (docs/DIVE.md, as the Reef Survey prototype dives): from an open level onto the next, the cut at her plane
+/// sweeps a band (ReefField.Band) down through the reef volume (the reef rising past her: ReefStreamer.Depth), its walls
+/// changing shape under the cap, while she drifts to her landing (OpenSea.Landing). At the band's foot the level below
+/// takes over on the same tiles (LevelView.AdoptReef, ReefStreamer.Rebase), the image unchanged.
 /// </summary>
 public partial class TopDownMain
 {
-    /// <summary>This dive is a slide; the level below being made for it.</summary>
+    /// <summary>This dive is a sweep; the level below being made for it; where she lands (sea metres).</summary>
     bool _sliding;
     Task<LevelShape>? _slideShape;
+    System.Numerics.Vector2 _slideLanding;
+    /// <summary>The sweep's speed down (m/s).</summary>
+    float _slideSpeed;
 
-    /// <summary>How long she gathers before the reef starts to slide, and how long it slides (s).</summary>
-    const float SlideHold = 0.15f, SlideSeconds = 0.9f;
+    /// <summary>The prototype's dive (reef_world.gd depth_step): its top speed (m/s) and acceleration (m/s²).</summary>
+    const float SweepSpeed = 13f, SweepAcceleration = 85f;
 
-    /// <summary>The slide's level below, made round where she dives.</summary>
+    /// <summary>The sweep's level below, made round where she lands.</summary>
     void BeginSlide(LevelId next)
     {
         DropBelowView();
         var at = (_diveHole >= 0 ? HoleCenter(_diveHole) : _world.Player.Position) + _seaW;
+        var landing = _slideLanding = Sea!.Landing(at);
         var seed = _seed;
-        _slideShape = Task.Run(() => SeaShape(seed, next, at));
+        _slideSpeed = 0f;
+        _slideShape = Task.Run(() => SeaShape(seed, next, landing));
     }
 
-    /// <summary>One frame of the slide: she holds till the level below is made, then the reef slides into it.</summary>
+    /// <summary>
+    /// One frame of the sweep: the cut goes down the band with the prototype's profile (accelerating to its top speed,
+    /// braking to stop at the band's foot), she drifts to her landing, this level's life fades and the next depth's look
+    /// blends in by how far it has gone. If the level below is not made yet, it waits at the band's foot.
+    /// </summary>
     void StepSlide(float dt)
     {
         _diveTime += dt;
@@ -39,24 +49,32 @@ public partial class TopDownMain
         }
         if (_below is not null && _belowMap is { } belowMap) OctoShoots.Game.Fx.SunMap.Prepare(belowMap, OctoShoots.Game.Fx.SunLight.Direction);
         bool ready = _below is not null && _belowCorruption is null && _belowMap is { } made && OctoShoots.Game.Fx.SunMap.Ready(made);
-        if (!ready && _diveTime > SlideHold) _diveTime = SlideHold;
-        float t = Mathf.Clamp((_diveTime - SlideHold) / SlideSeconds, 0f, 1f), k = Ease(t);
+        var reef = _level.Reef!;
+        // (reef_world.gd depth_step, a band's request: braked so it stops at the band's foot.)
+        float remaining = ReefField.Band - reef.Depth;
+        float speed = Mathf.MoveToward(_slideSpeed, Mathf.Min(SweepSpeed, Mathf.Sqrt(2f * SweepAcceleration * remaining)), SweepAcceleration * dt);
+        float step = (_slideSpeed + speed) * 0.5f * dt;
+        reef.Depth = step >= remaining - 1e-3f ? ReefField.Band : reef.Depth + step;
+        _slideSpeed = speed;
+        float t = reef.Depth / ReefField.Band, k = Ease(t);
         if (ready && !_belowShaded && t > 0.5f) _belowShaded = OctoShoots.Game.Fx.SunMap.ShowAhead(_belowMap!, _belowOffset);
-        // She dips and turns a little as the reef slides past her.
+        // She drifts to her landing (the sim is held), dipping and turning a little as the reef rises past her.
+        _world.Player.Position = _diveFrom + (_slideLanding - _seaW - _diveFrom) * k;
         float dip = Mathf.Sin(Mathf.Pi * t);
         _bell.DiveDepth = dip * 1.2f;
         _bell.DiveTurn = dip * 0.5f;
         _bell.Sync(_world, 1f, dt);
         SyncLantern();
-        var focus = new Vector3(_diveFrom.X, LevelMap.SwimBand, _diveFrom.Y);
+        var her = _world.Player.Position;
+        var focus = new Vector3(her.X, LevelMap.SwimBand, her.Y);
         _camera.Track(focus, dt);
         var look = _lookFrom == _lookTo ? _lookFrom : ReefLook.Blend(_lookFrom, _lookTo, k);
         if (_lookFrom != _lookTo) ApplyLook(look);
         _snow.Tick(dt, focus + Vector3.Up * 6f, _camera.Camera.GlobalBasis);
         _plankton.Tick(dt, focus + Vector3.Up * 2f, _camera.Camera.GlobalBasis);
-        // This level's life goes as its reef becomes the next one's.
+        // This level's life goes as the cut leaves its plane.
         float stay = 1f - k;
-        FadeLevelLife(new Vector2(_diveFrom.X, _diveFrom.Y), 1000f, stay);
+        FadeLevelLife(new Vector2(her.X, her.Y), 1000f, stay);
         _level.FadeCrack(stay);
         _corruption.Fade(stay);
         _minimap.DiveOut(k);

@@ -59,13 +59,21 @@ public sealed class OpenSea
         Places = new ReefPlaces(seed, (long)ReefSeed, slice, _cutoff);
     }
 
-    float ReefAt(Vector2 p, int slice) => (float)(ReefField.Density((long)Math.Floor(p.X / ReefField.Cell), (long)Math.Floor(p.Y / ReefField.Cell), (long)slice * ReefField.Steps, (long)ReefSeed) - _cutoff);
-
     /// <summary>Open water has no floor (its kelp beds none): the reef is a cut of the volume over the deep.</summary>
     public const bool NoFloor = true;
 
-    /// <summary>Whether the next slice down is open water under a point (sea metres), by the reef alone: she may dive there.</summary>
-    public bool OpenBelow(Vector2 p) => ReefAt(p, Slice + 1) < -0.05f;
+    /// <summary>How far (metres) a dive's landing may lie from where she dives (she drifts there during the sweep).</summary>
+    public const float DiveReach = 12f;
+
+    const int DiveCells = (int)(DiveReach / ReefField.Cell);
+
+    /// <summary>
+    /// Whether she may dive at a point (sea metres): her landing (Landing's first, narrowest search, cheap enough for
+    /// every frame) lies within DiveReach. (The next slice merely open under her is not enough: its nearest landing can
+    /// lie farther.)
+    /// </summary>
+    public bool CanDive(Vector2 p) =>
+        ReefPlaces.Reachable(p, (long)ReefSeed, Slice + 1, _cutoff, DiveCells) is { } at && Vector2.Distance(at, p) <= DiveReach;
 
     /// <summary>The reef's calibrated cutoff (the field past it is rock), and this level's places and lair on its slice.</summary>
     public double Cutoff => _cutoff;
@@ -74,8 +82,8 @@ public sealed class OpenSea
     /// <summary>Her start near a point: the nearest diveable water its own water reaches at her plane (ReefPlaces.Settle).</summary>
     public Vector2 Start(Vector2 near) => ReefPlaces.Settle(near, (long)ReefSeed, Slice, _cutoff);
 
-    /// <summary>Where a dive from a point lands: as Start, on the level below.</summary>
-    public Vector2 Landing(Vector2 from) => ReefPlaces.Settle(from, (long)ReefSeed, Slice + 1, _cutoff);
+    /// <summary>Where a dive from a point lands: as Start, on the level below, its search begun within DiveReach (as CanDive's).</summary>
+    public Vector2 Landing(Vector2 from) => ReefPlaces.Settle(from, (long)ReefSeed, Slice + 1, _cutoff, DiveCells);
 
     static int FloorDiv(int v, int by) => v >= 0 ? v / by : -((-v + by - 1) / by);
 
