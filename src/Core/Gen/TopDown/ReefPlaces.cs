@@ -9,21 +9,40 @@ namespace OctoShoots.Core.Gen.TopDown;
 public sealed record ReefPlace(PoiKind Kind, Vector2 At, float Radius);
 
 /// <summary>
-/// Where the open sea's places lie on one slice of the reef volume, and its lair: the sea is split into Region-metre
-/// regions, where each kind of OpenSea.PlaceRules rolls on its own (at 4 / OnceIn) for a candidate at the best of Spots
-/// hashed spots, moved to the nearest diveable water its own water reaches. A valid candidate (still in its region, Home
-/// or more from the origin, Apart or more from the lair) is kept when no valid one within Apart of it, of any kind or
-/// region, rolls higher, so the answer is the same from any region asked first. Pure and cached; any thread.
+/// A slice's boss arena (sea metres): a clear disc of Radius round At, a rock ring ReefPlaces.RingWidth wide round it,
+/// one door in the ring toward Door (a unit vector from At), and a water corridor from the door out to Outside,
+/// reachable diveable water past the ring.
+/// </summary>
+public sealed record ReefArena(Vector2 At, float Radius, Vector2 Door, Vector2 Outside);
+
+/// <summary>
+/// Where the open sea's places lie on one slice of the reef volume, and its boss arena: the sea is split into
+/// Region-metre regions, where each kind of OpenSea.PlaceRules rolls on its own (at 4 / OnceIn) for a candidate at the
+/// best of Spots hashed spots, moved to the nearest diveable water its own water reaches. A valid candidate (still in its
+/// region, Home or more from the origin, Apart or more from the arena's ring) is kept when no valid one within Apart of
+/// it, of any kind or region, rolls higher, so the answer is the same from any region asked first. Pure and cached; any
+/// thread.
 /// </summary>
 public sealed class ReefPlaces
 {
-    /// <summary>A region's side, the least distance between two places (and from the lair), metres; how many spots a region tries.</summary>
+    /// <summary>A region's side, the least distance between two places (and from the arena's ring), metres; how many spots a region tries.</summary>
     public const float Region = 72f, Apart = 36f;
     const int Spots = 16;
     /// <summary>No place lies this near the sea's origin (metres).</summary>
     const float Home = 54f;
-    /// <summary>A place's radius (metres, as a level's clearing) and how far the lair lies from the origin.</summary>
-    public const float Radius = 6f, LairOut = 90f;
+    /// <summary>A place's radius (metres, as a level's clearing) and how far the arena lies from the origin.</summary>
+    public const float Radius = 6f, ArenaOut = 90f;
+    /// <summary>
+    /// The arena's rock ring (metres past its disc). A line of rock nudges spills rock some 6.5 m either side of itself
+    /// (ReefField.Sample's fade, summed over its neighbours): with its line mid-ring, the spill stays off the disc and
+    /// inside the ring.
+    /// </summary>
+    public const float RingWidth = 16f;
+    /// <summary>How far past the ring the arena's corridor may run to diveable water (metres), and how many directions it tries for one that near.</summary>
+    const float CorridorMax = 24f;
+    const int ArenaTries = 12;
+    /// <summary>The ring is left open this far (metres) past either side of the door, so the rock's spill closes it to about the door's width.</summary>
+    const float DoorSpill = 4f;
     /// <summary>How far (cells) a place's own reach check floods.</summary>
     const int PlaceReach = 24;
 
@@ -31,27 +50,89 @@ public sealed class ReefPlaces
     readonly long _reef;
     readonly int _slice;
     readonly double _cutoff;
+    readonly bool _arena;
     readonly ConcurrentDictionary<(long, long), ReefPlace[]> _candidates = new(), _kept = new();
-    readonly Lazy<ReefPlace> _lair;
 
-    public ReefPlaces(ulong seed, long reefSeed, int slice, double cutoff)
+    public ReefPlaces(ulong seed, long reefSeed, int slice, double cutoff, bool arena = true)
     {
         _seed = seed;
         _reef = reefSeed;
         _slice = slice;
         _cutoff = cutoff;
-        _lair = new Lazy<ReefPlace>(() =>
-        {
-            float a = OpenSea.Mix(seed, 0x1A12) % 3600 / 3600f * MathF.Tau;
-            var at = Settle(new Vector2(MathF.Cos(a), MathF.Sin(a)) * LairOut, reefSeed, slice, cutoff, PlaceReach);
-            return new ReefPlace(PoiKind.Hole, at, Radius);
-        });
+        _arena = arena;
     }
 
-    /// <summary>The level's one way to its boss: a hole LairOut from the origin in the seed's direction, in reachable water.</summary>
-    public ReefPlace Lair => _lair.Value;
+    /// <summary>This slice's boss arena (ArenaOf), or null when the places were made without one.</summary>
+    public ReefArena? Arena => _arena ? ArenaOf(_reef, _slice, _cutoff) : null;
 
-    /// <summary>The places (not the lair) whose middle lies in [min, max).</summary>
+    static readonly ConcurrentDictionary<(long, int, double), Lazy<ReefArena>> Arenas = new();
+    static readonly ConcurrentDictionary<(ReefArena, int), ReefField.Nudge[]> ArenaNudges = new();
+
+    /// <summary>
+    /// A slice's boss arena, seeded by the reef and the slice alone (so the level above knows the arena it lands by):
+    /// ArenaOut from the origin in a seeded direction, its door toward the nearest diveable water past its ring
+    /// (Reachable with the arena); the first direction whose water lies within CorridorMax of the ring, else the
+    /// nearest. Cached; any thread.
+    /// </summary>
+    public static ReefArena ArenaOf(long reefSeed, int slice, double cutoff) =>
+        Arenas.GetOrAdd((reefSeed, slice, cutoff), k => new Lazy<ReefArena>(() => MakeArena(k.Item1, k.Item2, k.Item3))).Value;
+
+    static ReefArena MakeArena(long reefSeed, int slice, double cutoff)
+    {
+        const float R = CaveLayout.ArenaRadius;
+        const int Reach = (int)((R + RingWidth + CorridorMax) / ReefField.Cell) + 1;
+        float a0 = OpenSea.Unit(OpenSea.Mix((ulong)reefSeed, (ulong)slice, 0xA7E4A)) * MathF.Tau;
+        ReefArena? best = null;
+        float bestOut = float.MaxValue;
+        for (int k = 0; k < ArenaTries; k++)
+        {
+            // (The golden angle: each try a fresh direction, never near the last.)
+            float a = a0 + k * 2.39996f;
+            var at = new Vector2(MathF.Cos(a), MathF.Sin(a)) * ArenaOut;
+            var shape = new ReefArena(at, R, Vector2.UnitX, at);
+            if (Reachable(at, reefSeed, slice, cutoff, Reach, arena: shape) is not { } outside) continue;
+            float past = Vector2.Distance(outside, at) - R - RingWidth;
+            if (past < bestOut) { bestOut = past; best = shape with { Door = Vector2.Normalize(outside - at), Outside = outside }; }
+            if (past <= CorridorMax) break;
+        }
+        if (best is not null) return best;
+        // (No water near the ring in any direction: the first, its door toward water as far as Settle finds it.)
+        var first = new Vector2(MathF.Cos(a0), MathF.Sin(a0)) * ArenaOut;
+        var far = Settle(first, reefSeed, slice, cutoff, Reach, new ReefArena(first, R, Vector2.UnitX, first));
+        return new ReefArena(first, R, Vector2.Normalize(far - first + new Vector2(1e-3f, 0f)), far);
+    }
+
+    /// <summary>The door's boss seal (sea metres): a sealed wall across the door, mid-ring, facing out.</summary>
+    public static WeakRock SealOf(ReefArena a) =>
+        new(a.At + a.Door * (a.Radius + RingWidth / 2f), CaveLayout.ArenaDoor / 2f + TopDownGenerator.SealPast, -1, a.Door, TopDownGenerator.SealThick, SealKind.Boss);
+
+    /// <summary>
+    /// The arena's nudges at its slice's plane (lattice cells): water over its disc (full to Radius), rock round the ring's
+    /// line every cell but over the door and DoorSpill either side, water every cell from the disc's rim to Outside.
+    /// </summary>
+    static ReefField.Nudge[] NudgesOf(ReefArena a, int slice) => ArenaNudges.GetOrAdd((a, slice), _ =>
+    {
+        long y = (long)slice * ReefField.Steps;
+        ReefField.Nudge At(Vector2 p, float radius, float sign) =>
+            new((long)MathF.Round(p.X / ReefField.Cell), (long)MathF.Round(p.Y / ReefField.Cell), y, radius, sign);
+        // (A nudge is full to its radius and 1.5 cells more.)
+        var nudges = new List<ReefField.Nudge> { At(a.At, a.Radius / ReefField.Cell - 1.5f, -1f) };
+        float line = a.Radius + RingWidth / 2f;
+        int around = (int)MathF.Ceiling(MathF.Tau * line / ReefField.Cell);
+        for (int i = 0; i < around; i++)
+        {
+            float t = i * MathF.Tau / around;
+            var dir = new Vector2(MathF.Cos(t), MathF.Sin(t));
+            if (Vector2.Dot(dir, a.Door) > 0f && MathF.Abs(dir.X * a.Door.Y - dir.Y * a.Door.X) * line < CaveLayout.ArenaDoor / 2f + DoorSpill) continue;
+            nudges.Add(At(a.At + dir * line, 0f, 1f));
+        }
+        var from = a.At + a.Door * a.Radius;
+        int steps = (int)MathF.Ceiling(Vector2.Distance(from, a.Outside) / ReefField.Cell);
+        for (int i = 0; i <= steps; i++) nudges.Add(At(Vector2.Lerp(from, a.Outside, steps == 0 ? 0f : (float)i / steps), 0f, -1f));
+        return nudges.ToArray();
+    });
+
+    /// <summary>The places whose middle lies in [min, max).</summary>
     public IReadOnlyList<ReefPlace> In(Vector2 min, Vector2 max)
     {
         var found = new List<ReefPlace>();
@@ -63,8 +144,8 @@ public sealed class ReefPlaces
         return found;
     }
 
-    /// <summary>The water nudges (each place's and the lair's, Radius / 2 cells at her plane) touching the tile of
-    /// ReefField.TileCells cells from (x0, z0) and reach cells round it.</summary>
+    /// <summary>The nudges touching the tile of ReefField.TileCells cells from (x0, z0) and reach cells round it: each
+    /// place's water (Radius / 2 cells at her plane) and the arena's (NudgesOf).</summary>
     public List<ReefField.Nudge> Nudges(long x0, long z0, long reach)
     {
         float r = Radius / ReefField.Cell, past = (reach + r + 4f) * ReefField.Cell;
@@ -72,7 +153,13 @@ public sealed class ReefPlaces
         var max = new Vector2(x0 + ReefField.TileCells, z0 + ReefField.TileCells) * ReefField.Cell + new Vector2(past);
         var nudges = new List<ReefField.Nudge>();
         foreach (var p in In(min, max)) nudges.Add(NudgeOf(p));
-        if (Lair.At.X >= min.X && Lair.At.Y >= min.Y && Lair.At.X < max.X && Lair.At.Y < max.Y) nudges.Add(NudgeOf(Lair));
+        if (Arena is { } a)
+            foreach (var n in NudgesOf(a, _slice))
+            {
+                // (A nudge reaches its radius and 4 cells more.)
+                long pad = reach + (long)MathF.Ceiling(n.Radius) + 4;
+                if (n.X + pad >= x0 && n.X - pad <= x0 + ReefField.TileCells && n.Z + pad >= z0 && n.Z - pad <= z0 + ReefField.TileCells) nudges.Add(n);
+            }
         return nudges;
     }
 
@@ -103,10 +190,11 @@ public sealed class ReefPlaces
         (OpenSea.Unit(OpenSea.Mix(_seed, (ulong)rx, (ulong)rz, (ulong)p.Kind, 0x5ACE)), rx, rz, (int)p.Kind);
 
     /// <summary>The region's valid candidates: each kind that rolls, at its best spot moved to reachable water, if that
-    /// stays in the region, Home from the origin and Apart from the lair.</summary>
+    /// stays in the region, Home from the origin and Apart from the arena's ring.</summary>
     ReefPlace[] Candidates(long rx, long rz) => _candidates.GetOrAdd((rx, rz), _ =>
     {
         var found = new List<ReefPlace>();
+        var arena = Arena;
         var corner = new Vector2(rx, rz) * Region;
         var middle = corner + new Vector2(Region / 2f);
         var water = new Dictionary<(long, long), bool>();
@@ -123,9 +211,10 @@ public sealed class ReefPlaces
                 float score = -Raw(spot, _slice) - 0.23f * Vector2.Distance(spot, middle) / Apart;
                 if (score > bestScore) { bestScore = score; best = spot; }
             }
-            if (Reachable(best, _reef, _slice, _cutoff, PlaceReach, water) is not { } at) continue;
+            if (Reachable(best, _reef, _slice, _cutoff, PlaceReach, water, arena) is not { } at) continue;
             var rel = at - corner;
-            if (rel.X is >= 0f and < Region && rel.Y is >= 0f and < Region && at.Length() >= Home && Vector2.Distance(at, Lair.At) >= Apart)
+            if (rel.X is >= 0f and < Region && rel.Y is >= 0f and < Region && at.Length() >= Home
+                && (arena is null || Vector2.Distance(at, arena.At) >= Apart + arena.Radius + RingWidth))
                 found.Add(new ReefPlace(OpenSea.PlaceRules[r].Kind, at, Radius));
         }
         return found.ToArray();
@@ -137,14 +226,17 @@ public sealed class ReefPlaces
     /// ReefReach.Nearest over the raw field (nudges only add water, so what it reaches stays reachable): water at the
     /// slice's plane, diveable where its four neighbours and its far corner (x + 1, z + 1) are water (so a sample at its
     /// centre, interpolated as the window does, is water) and the next slice's plane is open (under -0.05).
-    /// <paramref name="water"/> memoises the plane's water (one per slice and seed).
+    /// <paramref name="water"/> memoises the plane's water (one per slice and seed). With <paramref name="arena"/>, cells
+    /// within its Radius + RingWidth of its middle are not water (its ring adds rock, which the raw field does not show).
     /// </summary>
-    public static Vector2? Reachable(Vector2 from, long reefSeed, int slice, double cutoff, int reach, Dictionary<(long, long), bool>? water = null)
+    public static Vector2? Reachable(Vector2 from, long reefSeed, int slice, double cutoff, int reach, Dictionary<(long, long), bool>? water = null, ReefArena? arena = null)
     {
         long y = (long)slice * ReefField.Steps;
         water ??= new Dictionary<(long, long), bool>();
+        float keep = arena is null ? 0f : arena.Radius + RingWidth;
         bool Water(long x, long z)
         {
+            if (arena is not null && Vector2.Distance(new Vector2(x + 0.5f, z + 0.5f) * ReefField.Cell, arena.At) < keep) return false;
             if (!water.TryGetValue((x, z), out bool w)) water[(x, z)] = w = ReefField.Density(x, z, y, reefSeed) - cutoff < 0.0;
             return w;
         }
@@ -154,10 +246,10 @@ public sealed class ReefPlaces
     }
 
     /// <summary>Reachable, never null: the reach widened twofold up to four times, then from itself.</summary>
-    public static Vector2 Settle(Vector2 from, long reefSeed, int slice, double cutoff, int reach = 48)
+    public static Vector2 Settle(Vector2 from, long reefSeed, int slice, double cutoff, int reach = 48, ReefArena? arena = null)
     {
         for (int i = 0; i <= 4; i++, reach *= 2)
-            if (Reachable(from, reefSeed, slice, cutoff, reach) is { } at) return at;
+            if (Reachable(from, reefSeed, slice, cutoff, reach, arena: arena) is { } at) return at;
         return from;
     }
 }

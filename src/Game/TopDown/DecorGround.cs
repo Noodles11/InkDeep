@@ -55,7 +55,7 @@ internal sealed class DecorGround
 
     /// <summary>
     /// An open level's tile (of her band): its ground the reef volume's density at her plane, risen into a wall where it
-    /// is rock (as the sim's window, OpenSea.Fill, but smooth), off the lair's hole, the places in it its places.
+    /// is rock (as the sim's window, OpenSea.Fill, but smooth), off the boss arena's disc, the places in it its places.
     /// </summary>
     public static DecorGround Of(OpenSea sea, ReefTile t)
     {
@@ -66,11 +66,11 @@ internal sealed class DecorGround
             var g = new System.Numerics.Vector3(Math.Clamp((p.X - min.X) / ReefField.Cell, 0f, ReefField.TileCells), 0f, Math.Clamp((p.Y - min.Y) / ReefField.Cell, 0f, ReefField.TileCells));
             return Math.Clamp(ReefMesher.Interpolate(t.Density, g) * TileRise, TileLow, TileHigh);
         }
-        var lair = sea.Places.Lair.At;
+        var arena = sea.Arena;
         return new DecorGround
         {
             Height = Height,
-            Blocked = (p, m) => Vector2.Distance(lair, p) < 3f + m,
+            Blocked = (p, m) => arena is not null && Vector2.Distance(arena.At, p) < arena.Radius + m,
             Places = sea.Places.In(min - new Vector2(8f), max + new Vector2(8f)).Select(q => (q.At, q.Radius)).ToList(),
             Lo = min,
             Hi = max,

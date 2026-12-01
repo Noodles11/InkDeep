@@ -8,7 +8,7 @@ namespace OctoShoots.Core.Gen.TopDown;
 /// <summary>
 /// An open level (docs/GAME.md §5, Open levels): one slice of the run's reef volume (ReefField, the Reef Survey
 /// prototype's field), endless round her, meshed tile by tile as she swims (ReefMesher, streamed by the game). This is
-/// the level's own part of it: its places and lair (ReefPlaces), where she starts and lands (Start, Landing), and the
+/// the level's own part of it: its places and boss arena (ReefPlaces), where she starts and lands (Start, Landing), and the
 /// sim's window, filled from the density at her plane (Fill). Pure: any thread.
 /// </summary>
 public sealed class OpenSea
@@ -35,8 +35,6 @@ public sealed class OpenSea
 
     /// <summary>The window's height on rock (a wall over her plane).</summary>
     const float Top = 3f;
-    /// <summary>A hole: its opening, its slope, its sag at the rim, its lip.</summary>
-    const float HoleOpening = 2.4f, HoleSlope = 3f, HoleSag = 1.2f, HoleLip = 1.4f;
     /// <summary>How much of the sea is rock (over many seeds): the field's calibrated cutoff.</summary>
     const double RockFraction = 0.34;
 
@@ -49,14 +47,15 @@ public sealed class OpenSea
 
     /// <param name="reef">The reef's own seed (the run's: every level's reef one volume), its own seed if none.</param>
     /// <param name="slice">Which slice of that volume this level's reef is (her plane at ReefField y slice × Steps).</param>
-    public OpenSea(ulong seed, OctoShoots.Core.Run.Biome biome, ulong? reef = null, int slice = 0)
+    /// <param name="arena">Whether its slice holds a boss arena (ReefPlaces.Arena).</param>
+    public OpenSea(ulong seed, OctoShoots.Core.Run.Biome biome, ulong? reef = null, int slice = 0, bool arena = true)
     {
         Seed = seed;
         Biome = biome;
         ReefSeed = reef ?? seed;
         Slice = slice;
         _cutoff = ReefField.Cutoff(ReefField.Calibration((long)ReefSeed), RockFraction);
-        Places = new ReefPlaces(seed, (long)ReefSeed, slice, _cutoff);
+        Places = new ReefPlaces(seed, (long)ReefSeed, slice, _cutoff, arena);
     }
 
     /// <summary>How far (metres) a dive's landing may lie from where she dives (she drifts there during the sweep).</summary>
@@ -73,57 +72,39 @@ public sealed class OpenSea
 
     /// <summary>Her landing from a point if she may dive there (CanDive), else null: the very spot Landing gives.</summary>
     public Vector2? DiveLanding(Vector2 p) =>
-        ReefPlaces.Reachable(p, (long)ReefSeed, Slice + 1, _cutoff, DiveCells) is { } at && Vector2.Distance(at, p) <= DiveReach ? at : null;
+        ReefPlaces.Reachable(p, (long)ReefSeed, Slice + 1, _cutoff, DiveCells, arena: ArenaBelow) is { } at && Vector2.Distance(at, p) <= DiveReach ? at : null;
 
-    /// <summary>The reef's calibrated cutoff (the field past it is rock), and this level's places and lair on its slice.</summary>
+    /// <summary>The reef's calibrated cutoff (the field past it is rock), and this level's places and arena on its slice.</summary>
     public double Cutoff => _cutoff;
     public readonly ReefPlaces Places;
+    /// <summary>This level's boss arena (null on a level without one).</summary>
+    public ReefArena? Arena => Places.Arena;
 
     /// <summary>Her start near a point: the nearest diveable water its own water reaches at her plane (ReefPlaces.Settle).</summary>
-    public Vector2 Start(Vector2 near) => ReefPlaces.Settle(near, (long)ReefSeed, Slice, _cutoff);
+    public Vector2 Start(Vector2 near) => ReefPlaces.Settle(near, (long)ReefSeed, Slice, _cutoff, arena: ReefPlaces.ArenaOf((long)ReefSeed, Slice, _cutoff));
 
     /// <summary>Where a dive from a point lands: as Start, on the level below, its search begun within DiveReach (as CanDive's).</summary>
-    public Vector2 Landing(Vector2 from) => ReefPlaces.Settle(from, (long)ReefSeed, Slice + 1, _cutoff, DiveCells);
+    public Vector2 Landing(Vector2 from) => ReefPlaces.Settle(from, (long)ReefSeed, Slice + 1, _cutoff, DiveCells, ArenaBelow);
+
+    /// <summary>The next slice's arena (whether or not its level has one: a landing keeps out of it all the same).</summary>
+    ReefArena ArenaBelow => ReefPlaces.ArenaOf((long)ReefSeed, Slice + 1, _cutoff);
 
     static int FloorDiv(int v, int by) => v >= 0 ? v / by : -((-v + by - 1) / by);
-
-    /// <summary>A hole down (as a template level's, TopDownGenerator.OpenHoles) dug in a grid of heights (row stride, its first sample at origin), only its samples in [i0, i1) × [j0, j1): the floor sags into it, its rim wavering, its lip rounding over into the drop.</summary>
-    static void DigHole(float[] heights, int stride, Vector2 origin, Vector2 c, Rng rng, int i0, int j0, int i1, int j1)
-    {
-        float p1 = rng.Range(0f, MathF.Tau), p2 = rng.Range(0f, MathF.Tau), stretch = rng.Range(0.08f, 0.16f);
-        float Rim(float a) => HoleOpening * (1f + stretch * MathF.Sin(2f * a + p1) + 0.07f * MathF.Sin(3f * a + p2));
-        for (int j = j0; j < j1; j++)
-        for (int i = i0; i < i1; i++)
-        {
-            int k = j * stride + i;
-            float hgt = heights[k];
-            if (hgt > 0f) continue;
-            var d = origin + new Vector2(i, j) - c;
-            float beyond = d.Length() - Rim(MathF.Atan2(d.Y, d.X));
-            if (beyond > HoleSlope) continue;
-            float sag = hgt - HoleSag * Square(1f - Smooth(0f, HoleSlope, beyond));
-            float drop = 1f - Smooth(-HoleLip, 0.4f, beyond);
-            heights[k] = MathF.Min(hgt, sag + (LevelMap.ShaftBottom + 0.8f - sag) * drop);
-        }
-    }
 
     // ───────────────────────── a window of the sea for the sim ─────────────────────────
 
     /// <summary>
     /// The sea as a level's map round a point (its window: <paramref name="origin"/> its corner, in whole metres), from
     /// the reef volume at her plane: each 1 m sample interpolated over the lattice's tetrahedra (ReefMesher.Interpolate),
-    /// rock a wall (Top), water just under her plane where the plane a step down is rock there, else deeper; the lair's
-    /// hole dug in it. With <paramref name="only"/> (a tile of her band, just built), only the samples in that tile are
-    /// filled, from its density; else every tile of the window is filled, from the tile
-    /// <paramref name="tiles"/> gives for it or, where it gives none, from the field. The holes
-    /// are always taken afresh.
+    /// rock a wall (Top), water just under her plane where the plane a step down is rock there, else deeper. With
+    /// <paramref name="only"/> (a tile of her band, just built), only the samples in that tile are filled, from its
+    /// density; else every tile of the window is filled, from the tile <paramref name="tiles"/> gives for it or, where it
+    /// gives none, from the field. No holes: the shaft stays off the map.
     /// </summary>
     public void Fill(LevelMap map, Vector2 origin, ReefTile? only = null, Func<int, int, ReefTile?>? tiles = null)
     {
         const int Cells = ReefField.TileCells, Tile = (int)ReefField.Tile;
         int n = map.Samples, ox = (int)origin.X, oy = (int)origin.Y;
-        var lair = Places.Lair.At;
-        bool lairIn = lair.X - ox is > 4f and < LevelMap.Seeded - 4f && lair.Y - oy is > 4f and < LevelMap.Seeded - 4f;
         if (only is null) map.Kelp.Clear();
         for (int tz = FloorDiv(oy, Tile); tz <= FloorDiv(oy + n - 1, Tile); tz++)
         for (int tx = FloorDiv(ox, Tile); tx <= FloorDiv(ox + n - 1, Tile); tx++)
@@ -139,11 +120,10 @@ public sealed class OpenSea
                 map.Heights[(y - oy) * n + x - ox] = ReefMesher.Interpolate(density, g) >= 0f ? Top
                     : ReefMesher.Interpolate(density, g + Vector3.UnitY) >= 0f ? -0.3f : -2.3f;
             }
-            if (lairIn) DigHole(map.Heights, n, new Vector2(ox, oy), lair, new Rng(Mix(Seed, 0x1A13)), x0 - ox, y0 - oy, x1 - ox, y1 - oy);
         }
+        // (No holes in the sea: she dives anywhere. The shaft stays off the map.)
         map.Holes.Clear();
-        if (lairIn) map.Holes.Add(new MapHole { Shaft = new Shaft(lair - origin, Vector2.UnitX, 3f, 3f), Kind = OctoShoots.Core.Run.ReefKind.Boss });
-        map.Shaft = map.Holes.Count > 0 ? map.Holes[0].Shaft : new Shaft(new Vector2(-100f, -100f), Vector2.UnitX, 0.01f, 0.01f);
+        map.Shaft = new Shaft(new Vector2(-100f, -100f), Vector2.UnitX, 0.01f, 0.01f);
     }
 
     /// <summary>A tile's field at her plane and the one a step down (as ReefTile.Density holds them, the places' nudges in).</summary>
@@ -163,8 +143,6 @@ public sealed class OpenSea
 
     // ───────────────────────── helpers ─────────────────────────
 
-    static float Smooth(float a, float b, float x) => MathUtil.Smoothstep(MathUtil.Clamp01((x - a) / (b - a)));
-    static float Square(float x) => x * x;
     internal static float Unit(ulong h) => (h >> 40) * (1f / 16777216f);
 
     internal static ulong Mix(ulong seed, params ulong[] parts)

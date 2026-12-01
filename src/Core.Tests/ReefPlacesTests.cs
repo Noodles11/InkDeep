@@ -43,7 +43,7 @@ public class ReefPlacesTests
         var places = New();
         var all = places.In(new Vector2(-400f), new Vector2(400f));
         Assert.NotEmpty(all);
-        foreach (var p in all.Append(places.Lair))
+        foreach (var p in all)
         {
             long x = (long)Math.Floor(p.At.X / ReefField.Cell), z = (long)Math.Floor(p.At.Y / ReefField.Cell);
             var nudges = places.Nudges(x - 12, z - 12, 1);
@@ -58,12 +58,67 @@ public class ReefPlacesTests
     }
 
     [Fact]
-    public void Lair_is_about_90m_out()
+    public void Arena_IsSeededBySliceAndReef()
     {
-        for (ulong s = 1; s <= 20; s++)
+        var a = new ReefPlaces(1, Reef, Slice, Cutoff).Arena;
+        Assert.NotNull(a);
+        Assert.Equal(a, new ReefPlaces(0xBEEF, Reef, Slice, Cutoff).Arena);
+        Assert.Equal(a, ReefPlaces.ArenaOf(Reef, Slice, Cutoff));
+        Assert.NotEqual(a, ReefPlaces.ArenaOf(Reef, Slice + 1, Cutoff));
+        Assert.Null(new ReefPlaces(1, Reef, Slice, Cutoff, arena: false).Arena);
+        Assert.InRange(a!.At.Length(), 70f, 130f);
+    }
+
+    [Fact]
+    public void Arena_ShapedByNudges()
+    {
+        for (int slice = 0; slice < 4; slice++)
         {
-            var lair = new ReefPlaces(s * 7919, Reef, Slice, Cutoff).Lair;
-            Assert.InRange(lair.At.Length(), 70f, 130f);
+            var places = new ReefPlaces(Seed, Reef, slice, Cutoff);
+            var a = places.Arena!;
+            float At(Vector2 p)
+            {
+                long x = (long)Math.Floor(p.X / ReefField.Cell), z = (long)Math.Floor(p.Y / ReefField.Cell);
+                return ReefField.Sample(x, z, (long)slice * ReefField.Steps, Reef, Cutoff, places.Nudges(x - 12, z - 12, 1));
+            }
+            Assert.True(At(a.At) < 0f, $"slice {slice}: centre {At(a.At)}");
+            float ring = a.Radius + ReefPlaces.RingWidth / 2f;
+            // (Every 1.5 m round the ring's line: no way through it but the door.)
+            for (int k = 0; k < 96; k++)
+            {
+                float t = k * MathF.Tau / 96f;
+                var dir = new Vector2(MathF.Cos(t), MathF.Sin(t));
+                Assert.True(At(a.At + dir * 0.8f * a.Radius) < 0f, $"slice {slice}: {dir} at 0.8 R is rock");
+                // (Off the door's arc, half the door and the rock's spill either side.)
+                if (Vector2.Dot(dir, a.Door) > 0f && MathF.Abs(dir.X * a.Door.Y - dir.Y * a.Door.X) * ring < CaveLayout.ArenaDoor / 2f + 8f) continue;
+                Assert.True(At(a.At + dir * ring) > 0f, $"slice {slice}: {dir} on the ring is water");
+            }
+            Assert.True(At(a.At + a.Door * ring) < 0f, $"slice {slice}: the door is rock");
+        }
+    }
+
+    [Fact]
+    public void Arena_OutsideReachesDiveableWater()
+    {
+        for (int slice = 0; slice < 4; slice++)
+        {
+            var a = ReefPlaces.ArenaOf(Reef, slice, Cutoff);
+            var r = ReefPlaces.Reachable(a.Outside, Reef, slice, Cutoff, 4, arena: a);
+            Assert.NotNull(r);
+            Assert.True(Vector2.Distance(a.Outside, a.At) > a.Radius + ReefPlaces.RingWidth, $"slice {slice}: {a.Outside} inside the ring");
+            Assert.True(Vector2.Distance(r!.Value, a.At) > a.Radius + ReefPlaces.RingWidth);
+        }
+    }
+
+    [Fact]
+    public void Places_KeepOffArena()
+    {
+        for (ulong s = 1; s <= 3; s++)
+        {
+            var places = new ReefPlaces(s * 7919, Reef, Slice, Cutoff);
+            var a = places.Arena!;
+            foreach (var p in places.In(new Vector2(-400f), new Vector2(400f)))
+                Assert.True(Vector2.Distance(p.At, a.At) >= ReefPlaces.Apart + a.Radius + ReefPlaces.RingWidth, $"{p} near the arena at {a.At}");
         }
     }
 

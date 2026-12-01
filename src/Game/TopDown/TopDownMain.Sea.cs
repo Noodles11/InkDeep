@@ -266,13 +266,13 @@ public partial class TopDownMain
 
     /// <summary>
     /// --dbg-explore: on to a reachable water point 60–120 m away (ReefPlaces.Reachable), routed through the window toward
-    /// it, a new one once she is near; --dbg-lair: on toward the lair, and down it once in the window.
+    /// it, a new one once she is near; --dbg-lair: on toward the boss arena.
     /// </summary>
     void Explore(OpenSea sea)
     {
         var her = _world.Player.Position;
         var inSea = her + _seaW;
-        if (_dbgLair) _dbgGoal = sea.Places.Lair.At;
+        if (_dbgLair && sea.Arena is { } arena) _dbgGoal = arena.At;
         else if (_dbgGoal is not { } g || System.Numerics.Vector2.Distance(g, inSea) < 12f)
         {
             var rng = new OctoShoots.Core.Rng((ulong)_frame * 7919UL + 17UL);

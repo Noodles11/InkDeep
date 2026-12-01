@@ -7,6 +7,7 @@ using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Plane;
 using OctoShoots.Core.Run;
 using Xunit;
+using ReefPlaces = OctoShoots.Core.Gen.TopDown.ReefPlaces;
 
 namespace OctoShoots.Core.Tests;
 
@@ -34,18 +35,33 @@ public class OpenSeaTests
     }
 
     [Fact]
-    public void Every_sea_has_one_lair_a_hole_to_its_boss_in_its_window()
+    public void Fill_HasNoLairHole()
     {
-        for (ulong seed = 1; seed <= 6; seed++)
-        {
-            var sea = new OpenSea(seed, Biome.SunlitReef);
-            var lair = sea.Places.Lair.At;
-            var map = new LevelMap();
-            var origin = new Vector2(MathF.Floor(lair.X), MathF.Floor(lair.Y)) - new Vector2(55f);
-            sea.Fill(map, origin);
-            Assert.Single(map.Holes, h => h.Kind == ReefKind.Boss);
-            Assert.True(map.HeightAt(lair - origin) < LevelMap.ShaftBottom + 1.5f, $"seed {seed}: {map.HeightAt(lair - origin)} at the lair");
-        }
+        var sea = new OpenSea(3, Biome.SunlitReef);
+        var a = sea.Arena!;
+        var map = new LevelMap();
+        sea.Fill(map, new Vector2(MathF.Floor(a.At.X), MathF.Floor(a.At.Y)) - new Vector2(55f));
+        Assert.Empty(map.Holes);
+        Assert.True(map.Shaft.Center.X < -50f);
+    }
+
+    [Fact]
+    public void Start_And_Landing_NeverInArena()
+    {
+        var sea = new OpenSea(0xC0FFEEUL, Biome.SunlitReef, 77UL, 2);
+        long reef = (long)sea.ReefSeed;
+        var here = ReefPlaces.ArenaOf(reef, sea.Slice, sea.Cutoff);
+        var below = ReefPlaces.ArenaOf(reef, sea.Slice + 1, sea.Cutoff);
+        float keep = here.Radius + ReefPlaces.RingWidth;
+        foreach (var c in new[] { here.At, below.At })
+            for (float dz = -40f; dz <= 40f; dz += 10f)
+            for (float dx = -40f; dx <= 40f; dx += 10f)
+            {
+                if (dx * dx + dz * dz > 40f * 40f) continue;
+                var p = c + new Vector2(dx, dz);
+                Assert.True(Vector2.Distance(sea.Start(p), here.At) > keep, $"{p} starts at {sea.Start(p)}, in the arena");
+                Assert.True(Vector2.Distance(sea.Landing(p), below.At) > keep, $"{p} lands at {sea.Landing(p)}, in the arena below");
+            }
     }
 
     [Fact]
