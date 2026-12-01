@@ -347,6 +347,8 @@ public partial class CameraRig : Node3D
     public override void _Ready()
     {
         Camera = new Camera3D { Fov = Fov, Near = 0.5f, Far = 200f, Current = true };
+        // (--dbg-zoom from the start, not only once the debug menu's zoom moves.)
+        if (_dbgDistance is { } dbg) _distance = dbg;
         if (Flat)
         {
             Camera.Projection = Camera3D.ProjectionType.Orthogonal;

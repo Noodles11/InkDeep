@@ -70,8 +70,8 @@ public partial class TopDownMain
         }
         // An open level's holes down, once she has found them.
         foreach (var hole in FoundSeaHoles()) yield return (hole, LevelView.PoiColor(PoiKind.Hole), EdgeArrows.Down, 3f);
-        // Its boss arena: shown from the start.
-        if (Sea?.Arena is { } arena) yield return (arena.At - _seaW, ReefKinds.Colour(ReefKind.Boss), "X", 3f);
+        // Its boss arena: shown from the start, until its boss is freed.
+        if (Sea?.Arena is { } arena && !_seaBossFreed) yield return (arena.At - _seaW, ReefKinds.Colour(ReefKind.Boss), "X", 3f);
         // Light rooms while they are shut ("~").
         foreach (var room in _world.LightRooms)
             if (room.Found && !room.Opened) yield return (room.Centre, LightRoomColour, "~", FloraTuning.Ring + 1f);

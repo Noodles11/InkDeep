@@ -806,7 +806,7 @@ everything scattered. A template:
 | The Warden Garden | middle, before boss; 2–6 | secret 50%, cache 40% | 3–4 Inkwardens, 2 Thumpsquirts, 2 Blightroots in the chambers | the wardens stand by the Thumpsquirts |
 | The Cache Run | middle; 3–6 | a cache required; secret 30%; no shop or curse den | 1–2 Lashjaws, 1–2 Blightroots on the path | tunnels ×0.9 |
 | The Quiet Reach | middle, before boss (×4); 1–6; once a depth | shop required; clam room 30%, cache 50%; no curse den | 1 Blightroot in a dead end | quiet; 1 light spring; fish ×2; budding ×0.5 |
-| The Approach | boss; 1–6 | shop 50%, cache 30%; nothing else | 1–2 Blightroots and 0–1 Blotter on the path | quiet |
+| The Approach | boss; 1–6 | shop 50%, cache 30%; nothing else | 1–2 Blightroots and 0–1 Blotter on the path | quiet (not reached in the crossover since the open levels' boss arenas, GAME.md §5: its level is an open level; `--dbg-closed` only) |
 | Default | every slot | the general rolls | the general rules | — |
 
 Kinds a template names as absent are absent; the others outside its cast keep their general rules. Its name shows

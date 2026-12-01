@@ -34,7 +34,7 @@ public sealed class OpenSea
     public sealed record PlaceRule(PoiKind Kind, int OnceIn);
 
     /// <summary>The window's height on rock (a wall over her plane).</summary>
-    const float Top = 3f;
+    public const float Top = 3f;
     /// <summary>How much of the sea is rock (over many seeds): the field's calibrated cutoff.</summary>
     const double RockFraction = 0.34;
 

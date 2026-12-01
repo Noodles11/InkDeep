@@ -160,15 +160,29 @@ the reef was never being called home. It was being kept.
   - **Its places** (`ReefPlaces`, `OpenSea.PlaceRules`): the sea is split into 72 m regions; each kind rolls in each
     region (a shop or a clam 4 in 8, a shell cache 4 in 9, a light shrine 4 in 12, a crab's deal 4 in 15, a relic 4 in
     35) for a spot in its deepest water near the region's middle, moved to the nearest water from which she can dive;
-    no two places of any kinds within 36 m of each other or of the lair, none within 54 m of the sea's origin, at most
+    no two places of any kinds within 36 m of each other or of the boss arena's ring, none within 54 m of the sea's origin, at most
     two pearl clams a level (`ClamTuning.MostPearls`, the rest murklings' clams). The density is nudged round each
     place, so its water is always there. Places come into the sim with the window and with her band's tiles
     (`PlaneWorld.AddSeaPlace`), set up as on any level and seeded by where they lie; everything moves with the window.
-  - **No traps:** her start, every dive's landing, every place and the lair lie in water that reaches a spot she can
-    dive from (`ReefPlaces.Settle`, a flood over the field at her plane).
-  - **Its lair** (`ReefPlaces.Lair`): every open level has one way to its boss, a hole 90 m from the origin in the
-    seed's direction, dug in the window's map (`OpenSea.Fill`), its "X" shown from the start. It leads into the
-    depth's boss arena (its last level, as before: the boss is met there alone).
+  - **She is never trapped:** her start, every dive's landing and every place lie in water that reaches a spot she can
+    dive from (`ReefPlaces.Settle`, a flood over the field at her plane), never inside the boss arena's ring or cut
+    off by it.
+  - **Its boss arena** (`ReefPlaces.ArenaOf`, `OpenSea.Arena`; docs/superpowers/specs/2026-12-01-sea-arena-decor-design.md):
+    every open level but the tutorial's rift holds one, placed like a place but broader: about 90 m from the slice's
+    origin in a direction seeded by the reef and the slice, a clear disc of 15 m (`CaveLayout.ArenaRadius`) in a
+    16 m rock ring with one door, a water corridor from the door to diveable water outside, all made by the field's
+    nudges. The door is shut by a boss seal (`ReefPlaces.SealOf`, `SealKind.Boss`), opened by her light as any boss
+    seal. It comes into the sim once its disc and its seal lie in the window (`PlaneWorld.AddSeaArena`, before the
+    places and life of the same refresh, which keep out of it; whatever life is inside goes) and leaves once its middle
+    has left it. Inside waits the depth's boss (`BossRoster`, its seed mixed with the level's, so a depth's levels
+    meet different ones), fought as on a boss level and holding its corrupted pearl; freed, the pearl is cleansed and
+    left where it sat, and that boss never comes back while the level lasts. The fight is **optional**: she may dive
+    anywhere at any time, fight or not, and nothing on the level waits on it. While she fights within 6 m of the
+    arena's rim the window holds still; if it moves with a fight under way (she left it), the fight is forgotten and
+    the boss is fresh when the arena comes back. The arena's "X" shows from the start until its boss is freed.
+    Every shot in flight (hers and the boss's) is cleared when the window moves. There are **no boss levels** in the
+    crossover any more: a depth's former boss level (The Approach) is an open level like the rest, and the lair hole
+    that led down to it is gone.
   - **The dive** (`TopDownMain.Slide.cs`, 0.128.0): on an open level whose way on is another she may dive wherever
     her landing on the level below lies within 12 m (`OpenSea.CanDive`, `DiveReach`; `PlaneWorld.OpenBelow`). The
     cut sweeps a band down through the volume (`ReefStreamer.Depth` 0 → 21 m, the reef rising by as much) with the
@@ -192,7 +206,7 @@ the reef was never being called home. It was being kept.
     biome's things at their feet, drawn in sea metres so they move with the window. No kelp beds (no floor to
     root them in).
   - **Still apart from a template level:** no shop gates, crab's fake walls or tunnels.
-- **Holes down** (0.95.0, `TopDownGenerator.OpenHoles`, `LevelPlan.DiveHoles`; on open levels 0.96.0 to 0.121.0, none since but the lair's): a template level but a boss's has one
+- **Holes down** (0.95.0, `TopDownGenerator.OpenHoles`, `LevelPlan.DiveHoles`; on open levels 0.96.0 to 0.121.0, none since): a template level but a boss's has one
   to three holes down (one always, a second half the time, a third on about one level in six), each a place on the
   path. She may dive down any of them at any time, and nowhere else (no dive clock). Each is an opening in the reef
   floor: the floor sags into it over 5 m, its rim wavers (no circle), the lip rounds over into the drop, the slope
@@ -471,7 +485,8 @@ the tests of the dive still test the dive.
     never takes her last light (with two pips or less it refuses: "Too little light to give"). It differs from the
     Crab Deal, which cuts her most health. `--at=shrine` / `--at=shrine-on` (verification).
   - Step 3 is now built but for the active pearl charging by freeing creatures (§6), which comes with the rosters.
-- **Step 4 (0.53.0), the boss level:** a boss level is a template level too (`LevelPlan.Templated` now holds for
+- **Step 4 (0.53.0), the boss level** (superseded in the crossover by the open levels' boss arenas, §5 Open levels;
+  it still holds for `--dbg-closed`)**:** a boss level is a template level too (`LevelPlan.Templated` now holds for
   every crossover level but the tutorial's rift; since 0.85.0 the tutorial's first level is a template level too, free
   swimming with no leak to seal). Its walk ends in the **arena**: the 2 × 2 block of the last two rows
   round where the walk would end, carved as one round cave (`CaveLayout.ArenaRadius`, 15 m, its wall wavering a

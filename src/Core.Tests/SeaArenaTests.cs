@@ -232,4 +232,18 @@ public class SeaArenaTests
         Assert.DoesNotContain(w.Anemones, f => Vector2.Distance(f.Position, w.ArenaCenter) < w.ArenaRadius);
         Assert.Equal(-1, w.AddSeaPlace(PoiKind.ShellCache, w.ArenaCenter, a.At));
     }
+
+    [Fact]
+    public void ShiftWindow_KeepsFishLeavingWithNoSchool()
+    {
+        // (Drippus Prime freed lets out the chromis it swallowed: leaving, hosted by no school.)
+        var (w, _, _) = World();
+        w.Schools.Clear();
+        w.ReefFish.Clear();
+        w.ReefFish.Add(new PlaneReefFish { Kind = ReefFishKind.Chromis, Position = new Vector2(50f), Home = new Vector2(50f), Leaving = Vector2.UnitX, Freed = true });
+        w.ReefFish.Add(new PlaneReefFish { Kind = ReefFishKind.Chromis, Position = new Vector2(5f), Home = new Vector2(5f), Leaving = Vector2.UnitX, Freed = true });
+        w.ShiftWindow(new Vector2(18f, 0f));
+        var kept = Assert.Single(w.ReefFish);
+        Assert.Equal(new Vector2(32f, 50f), kept.Position);
+    }
 }

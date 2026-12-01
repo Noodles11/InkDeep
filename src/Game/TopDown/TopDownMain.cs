@@ -625,7 +625,7 @@ public partial class TopDownMain : Node3D
             else if (arg.StartsWith("--dbg-caverounds=") && int.TryParse(Value("--dbg-caverounds="), out int rounds)) _dbgCaveRounds = rounds;
             else if (arg.StartsWith("--dbg-caveback=") && float.TryParse(Value("--dbg-caveback="), NumberStyles.Float, CultureInfo.InvariantCulture, out float back)) _dbgCaveBack = back;
             else if (arg == "--dive") _autoDive = true;
-            else if (arg == "--dbg-lair") _autopilot = _dbgExplore = _dbgLair = true;
+            else if (arg == "--dbg-arena") _autopilot = _dbgExplore = _dbgArena = true;
             else if (arg == "--calm") _calm = true;
             else if (arg.StartsWith("--at=")) _startAt = Value("--at=");
             else if (arg == "--autopilot") _autopilot = true;
@@ -784,9 +784,18 @@ public partial class TopDownMain : Node3D
     /// <summary>Verification: the options with the boss `--boss=` names: queen, drippus, a concept, a neighbour (null: the game's own).</summary>
     PlaneOptions? DebugBoss()
     {
-        if (_dbgBoss is null || !_map.HasBoss) return null;
+        if (!_map.HasBoss || DebugBossSpec() is not { } spec) return null;
+        var d = PlaneOptions.Default;
+        GD.Print($"Debug boss: {spec.Name} ({spec.Tier} {spec.Form}, {spec.Concept}, {spec.Theme}, {spec.Exposure}, {spec.Signature})");
+        return new PlaneOptions { Corruption = d.Corruption, Pufferlings = d.Pufferlings, Vases = d.Vases, Adventure = d.Adventure, Shots = d.Shots, Glow = d.Glow, BeamBurn = d.BeamBurn, Gun = d.Gun, FastShots = d.FastShots, RubyMurklings = d.RubyMurklings, SwitchableLight = d.SwitchableLight, Boss = spec };
+    }
+
+    /// <summary>The boss `--boss=` names (a boss level's, or an open level's arena's), or null.</summary>
+    OctoShoots.Core.Bosses.BossSpec? DebugBossSpec()
+    {
+        if (_dbgBoss is null) return null;
         int depth = Math.Max(1, _map.Depth - LevelPlan.Tutorial);
-        var spec = _dbgBoss == "queen" ? OctoShoots.Core.Bosses.BossGenerator.QueenClam(_map.Seed, _map.Cycle, depth)
+        return _dbgBoss == "queen" ? OctoShoots.Core.Bosses.BossGenerator.QueenClam(_map.Seed, _map.Cycle, depth)
             : _dbgBoss is "drippus" || _dbgBoss.Equals(nameof(OctoShoots.Core.Bosses.BossConcept.TheBrood), StringComparison.OrdinalIgnoreCase)
                 ? OctoShoots.Core.Bosses.BossGenerator.DrippusPrime(_map.Seed, _map.Cycle, depth)
             : Enum.TryParse<OctoShoots.Core.Bosses.BossConcept>(_dbgBoss, true, out var concept)
@@ -794,10 +803,6 @@ public partial class TopDownMain : Node3D
             // A neighbour by name (tull, kip, fennel, ottilie, bubbles), as the Leak made her.
             : Folk.Get(_dbgBoss) is { } folk ? OctoShoots.Core.Bosses.FolkBosses.For(folk.Id, folk.Level, _map.Menace)
                 : null;
-        if (spec is null) return null;
-        var d = PlaneOptions.Default;
-        GD.Print($"Debug boss: {spec.Name} ({spec.Tier} {spec.Form}, {spec.Concept}, {spec.Theme}, {spec.Exposure}, {spec.Signature})");
-        return new PlaneOptions { Corruption = d.Corruption, Pufferlings = d.Pufferlings, Vases = d.Vases, Adventure = d.Adventure, Shots = d.Shots, Glow = d.Glow, BeamBurn = d.BeamBurn, Gun = d.Gun, FastShots = d.FastShots, RubyMurklings = d.RubyMurklings, SwitchableLight = d.SwitchableLight, Boss = spec };
     }
 
     /// <summary>
@@ -4548,7 +4553,7 @@ public partial class TopDownMain : Node3D
                 if (System.Numerics.Vector2.Distance(_route[i], pos) < System.Numerics.Vector2.Distance(_route[_routeProgress], pos)) _routeProgress = i;
             var to = _route[Math.Min(_route.Count - 1, _routeProgress + 2)] - pos;
             if (to.Length() > 0.3f) input.Move = System.Numerics.Vector2.Normalize(to);
-            input.Dive = _autoDive && _world.CanDive && (!_dbgLair || _world.OverShaft);
+            input.Dive = _autoDive && _world.CanDive && (!_dbgArena || _seaBossFreed);
             // (Verification, --dbg-dashes: a dash every 1.5 s along her way.)
             if (_dbgDashes && (_dashEvery -= (float)PlaneWorld.Dt) <= 0f)
             {
@@ -4567,7 +4572,7 @@ public partial class TopDownMain : Node3D
         input.DashHeld = dash;
         _dashLatched = dash;
         bool dive = Input.IsActionPressed(InputSetup.Dive);
-        input.Dive = dive && !_diveLatched || _autoDive && _world.CanDive && (!_dbgLair || _world.OverShaft);
+        input.Dive = dive && !_diveLatched || _autoDive && _world.CanDive && (!_dbgArena || _seaBossFreed);
         _diveLatched = dive;
         // (Her glow's toggle: only where she has a glow, PlaneOptions.Glow.)
         bool glow = !_world.Options.SwitchableLight && _world.Options.Glow && InputMap.HasAction(InputSetup.Glow) && Input.IsActionPressed(InputSetup.Glow);

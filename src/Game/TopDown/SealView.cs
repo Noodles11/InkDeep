@@ -164,7 +164,11 @@ public partial class SealView : Node3D
         }
         var mesh = new MeshInstance3D { Mesh = st.Commit(), MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         // In the wall's own frame (both are laid out in the level's metres), so it rises and sinks with it.
-        if (level.SealWall(seal.Rock.Center) is { } wall) wall.AddChild(mesh);
+        if (level.SealWall(seal.Rock.Center) is { } wall)
+        {
+            wall.AddChild(mesh);
+            mesh.Position = level.SealFrame(seal.Rock.Center);
+        }
         else AddChild(mesh);
         return new Emblem { Mesh = mesh, Material = material, Fade = fade };
     }

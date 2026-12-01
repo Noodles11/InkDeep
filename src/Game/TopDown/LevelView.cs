@@ -184,6 +184,8 @@ public partial class LevelView : Node3D
             }
         }
         var (_, wall, remains, height) = _seals[i];
+        // (Down already: an open level's seals are shown again as its window moves.)
+        if (!up && !wall.Visible) return;
         if (remains is not null) remains.Visible = true;
         wall.Visible = true;
         var tween = CreateTween();

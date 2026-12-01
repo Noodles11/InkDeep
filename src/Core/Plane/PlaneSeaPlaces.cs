@@ -216,14 +216,16 @@ public sealed partial class PlaneWorld
         for (int i = 0; i < anemones.Length; i++) if (anemones[i] == 0) anemones[i] = n++;
         n = 0;
         for (int i = 0; i < schools.Length; i++) if (schools[i] == 0) schools[i] = n++;
-        ReefFish.RemoveAll(f => f.Kind switch
+        // (A fish leaving, freed out of a creature (Drippus Prime's swallowed), keeps to no host: it goes by where it is.)
+        ReefFish.RemoveAll(f => f.Leaving != Vector2.Zero ? gone(f.Position) : f.Kind switch
         {
             ReefFishKind.Clownfish => anemones[f.Host] < 0,
             ReefFishKind.Chromis => schools[f.Host] < 0,
             _ => gone(f.Position),
         });
         foreach (var f in ReefFish)
-            f.Host = f.Kind switch { ReefFishKind.Clownfish => anemones[f.Host], ReefFishKind.Chromis => schools[f.Host], _ => f.Host };
+            if (f.Leaving == Vector2.Zero)
+                f.Host = f.Kind switch { ReefFishKind.Clownfish => anemones[f.Host], ReefFishKind.Chromis => schools[f.Host], _ => f.Host };
         for (int i = anemones.Length - 1; i >= 0; i--) if (anemones[i] < 0) Anemones.RemoveAt(i);
         for (int i = schools.Length - 1; i >= 0; i--) if (schools[i] < 0) Schools.RemoveAt(i);
     }

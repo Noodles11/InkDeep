@@ -55,6 +55,7 @@ public partial class LevelView
     {
         _seaRoot = new Node3D();
         AddChild(_seaRoot);
+        _seaSeal = null;
         SetSeaOrigin(shape.SeaOrigin);
         Reef = null;
         // (The level below of a dive has none till she lands: the streamer is handed on to it then.)
@@ -71,6 +72,59 @@ public partial class LevelView
         _seaRoot.AddChild(reef);
         reef.Material = _ground;
     }
+
+    /// <summary>The boss arena's sealed wall (under the sea's root, so it moves with the window), and where it stands in the window.</summary>
+    Node3D? _seaSeal;
+    System.Numerics.Vector2 _seaSealAt, _seaSealMoved;
+
+    /// <summary>
+    /// The boss arena's sealed wall shown (window coordinates; the window's corner <paramref name="w"/>): a stretch of wall
+    /// as a template level's (its heights LevelMap.Sealed), drawn in the sea's frame so it stays put as the window moves.
+    /// </summary>
+    public void AddSeaSeal(LevelMap map, WeakRock rock, System.Numerics.Vector2 w)
+    {
+        RemoveSeaSeal();
+        if (_seaRoot is null || SealSurface(map, rock) is not { } surface) return;
+        // (The wall at its holder's origin: Slide moves the wall itself.)
+        _seaSeal = new Node3D { Position = new Vector3(w.X, 0f, w.Y) };
+        _seaRoot.AddChild(_seaSeal);
+        var wall = new MeshInstance3D { Mesh = ToMesh(surface), MaterialOverride = _ground };
+        _seaSeal.AddChild(wall);
+        MeshInstance3D? remains = null;
+        if (rock.Gate < rock.Radius && RemainsSurface(map, rock) is { } rest)
+        {
+            remains = new MeshInstance3D { Mesh = ToMesh(rest), MaterialOverride = _ground, Visible = false };
+            _seaSeal.AddChild(remains);
+        }
+        _seaSealAt = rock.Center;
+        _seaSealMoved = System.Numerics.Vector2.Zero;
+        _seals.Add((rock.Center, wall, remains, SealDrop(map, rock)));
+    }
+
+    /// <summary>The boss arena's sealed wall gone (its arena left the window).</summary>
+    public void RemoveSeaSeal()
+    {
+        if (_seaSeal is null) return;
+        _seals.RemoveAll(s => s.Wall.GetParent() == _seaSeal);
+        _seaSeal.QueueFree();
+        _seaSeal = null;
+    }
+
+    /// <summary>The window moved on by <paramref name="by"/>: the sealed wall is found where the sim's seal now stands.</summary>
+    public void ShiftSeaSeal(System.Numerics.Vector2 by)
+    {
+        if (_seaSeal is null) return;
+        int i = _seals.FindIndex(s => s.At == _seaSealAt);
+        _seaSealAt -= by;
+        _seaSealMoved += by;
+        if (i >= 0) _seals[i] = _seals[i] with { At = _seaSealAt };
+    }
+
+    /// <summary>
+    /// What a carving laid out in the window as it is now is moved by in its wall's own frame (laid out in the window as it
+    /// was when the wall was made): an open level's sealed wall's, by how far the window has moved since; none for others.
+    /// </summary>
+    public Vector3 SealFrame(System.Numerics.Vector2 at) => _seaSeal is not null && at == _seaSealAt ? new Vector3(_seaSealMoved.X, 0f, _seaSealMoved.Y) : Vector3.Zero;
 
     /// <summary>Where the sea's window lies (its corner, sea metres): the tiles are drawn in its coordinates.</summary>
     public void SetSeaOrigin(System.Numerics.Vector2 w)

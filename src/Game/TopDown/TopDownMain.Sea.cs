@@ -36,9 +36,9 @@ public partial class TopDownMain
     bool _dbgExplore;
     System.Numerics.Vector2? _dbgGoal;
 
-    /// <summary>Whether a level is an open one: a crossover template level but a boss's.</summary>
+    /// <summary>Whether a level is an open one: any crossover template level (a boss's too: its boss waits in the sea's arena) or the tutorial's rift.</summary>
     static bool OpenLevel(SeedCode seed, LevelId id) =>
-        !_dbgClosed && Crossover.On && !id.Haven && LevelPlan.For(seed, id, crossover: true) is var plan && (plan is { Templated: true, HasBoss: false } || plan.Rift);
+        !_dbgClosed && Crossover.On && !id.Haven && LevelPlan.For(seed, id, crossover: true) is var plan && (plan.Templated || plan.Rift);
 
     /// <summary>
     /// Which slice of the run's one reef a level is (ReefField's y): one step down for each level from the run's start,
@@ -55,7 +55,7 @@ public partial class TopDownMain
     {
         var plan = LevelPlan.For(seed, id, crossover: true);
         // (Its reef the run's one volume, this level's slice of it: dived into at a spot, the level below lies under it.)
-        var sea = new OpenSea(new RunStreams(seed).TopDown(id, 0, "open sea").NextU64(), plan.Biome, reef: seed.Value, slice: SliceOf(id));
+        var sea = new OpenSea(new RunStreams(seed).TopDown(id, 0, "open sea").NextU64(), plan.Biome, reef: seed.Value, slice: SliceOf(id), arena: !plan.Rift);
         var start = sea.Start(at ?? new System.Numerics.Vector2(OpenSea.Cell / 2f));
         var w = WindowFor(start);
         var map = new LevelMap { Seed = seed.Value, Id = id, Templated = true, Biome = plan.Biome, Menace = plan.Menace, AreaScale = plan.AreaScale };
@@ -102,6 +102,10 @@ public partial class TopDownMain
         OctoShoots.Game.Fx.SunMap.Wide = Sea is null ? null : WideSea;
         if (_levelShape is not { Sea: { } sea } shape || _level.Reef is not { } reef) return;
         _seaW = shape.SeaOrigin;
+        _seaBossFreed = false;
+        // (The next slice's arena, which a dive's landing keeps out of, made on a worker: the first CanDive does not wait
+        // on it. Its own was made with its start.)
+        _ = Task.Run(() => OctoShoots.Core.Gen.TopDown.ReefPlaces.ArenaOf((long)sea.ReefSeed, sea.Slice + 1, sea.Cutoff));
         reef.Perf = _perf;
         // (Its places' nudges on the bands round its plane, the one under it too (they reach the plane it shares with her
         // band): read when a tile is built, on its worker.)
@@ -173,14 +177,17 @@ public partial class TopDownMain
             break;
         }
         if (_dbgExplore && (_route.Count == 0 || _routeProgress >= _route.Count - 3) && _frame % 15 == 0) Timed("Explore", () => Explore(sea));
-        // The window moves on a cell once she is a cell from its middle.
+        if (_world.HasArena && _world.Boss is { Freed: true }) _seaBossFreed = true;
+        // The window moves on a cell once she is a cell from its middle; never while she fights in the arena (the boss's
+        // fight, its ink and its brood all hold to the window).
         var off = her - new System.Numerics.Vector2(LevelMap.Seeded / 2f);
         int dx = off.X > OpenSea.Cell ? 1 : off.X < -OpenSea.Cell ? -1 : 0, dy = off.Y > OpenSea.Cell ? 1 : off.Y < -OpenSea.Cell ? -1 : 0;
-        if (dx != 0 || dy != 0) ShiftSea(new System.Numerics.Vector2(dx, dy) * OpenSea.Cell);
+        bool fighting = _world.BossBattle && System.Numerics.Vector2.Distance(her, _world.ArenaCenter) < _world.ArenaRadius + 6f;
+        if ((dx != 0 || dy != 0) && !fighting) ShiftSea(new System.Numerics.Vector2(dx, dy) * OpenSea.Cell);
         foreach (var hole in _map.Holes)
         {
             var at = hole.Shaft.Center + _seaW;
-            if (hole.Kind != ReefKind.Boss && System.Numerics.Vector2.Distance(her, hole.Shaft.Center) < 7f && !_seaFound.Contains(at)) _seaFound.Add(at);
+            if (System.Numerics.Vector2.Distance(her, hole.Shaft.Center) < 7f && !_seaFound.Contains(at)) _seaFound.Add(at);
         }
         if (_seaSunStale) Timed("tile SunMap", () => OctoShoots.Game.Fx.SunMap.Shifted(_map, OctoShoots.Game.Fx.SunLight.Direction, Vector3.Zero));
         _seaSunStale = false;
@@ -198,6 +205,8 @@ public partial class TopDownMain
     void AddSeaPlaces()
     {
         if (Sea is not { } sea) return;
+        // (The arena first: the places' life and light features keep out of it.)
+        SyncSeaArena(entering: true);
         foreach (var place in sea.Places.In(_seaW, _seaW + new System.Numerics.Vector2(LevelMap.Seeded)))
             if (_seaPlaced.Add(place.At)) _world.AddSeaPlace(place.Kind, place.At - _seaW, place.At);
         AddSeaLife(entering: true);
@@ -243,9 +252,12 @@ public partial class TopDownMain
     /// <summary>The window moved on by <paramref name="by"/> (sea metres): the sim's map refilled (from the tiles there), she and the whole world moved back by as much.</summary>
     void ShiftSea(System.Numerics.Vector2 by)
     {
+        // (She left a fight under way: it is forgotten, the boss fresh when its arena comes back.)
+        if (_world.BossBattle) DropSeaArena();
         _seaW += by;
         Timed("shift Fill", () => Sea!.Fill(_map, _seaW, tiles: HerTile));
         Timed("shift ShiftWindow", () => _world.ShiftWindow(by));
+        _level.ShiftSeaSeal(by);
         for (int i = 0; i < _route.Count; i++) _route[i] -= by;
         var shift = new Vector3(-by.X, 0f, -by.Y);
         _origin += new Vector2(by.X, by.Y);
@@ -261,18 +273,31 @@ public partial class TopDownMain
         _level.SetSeaOrigin(_seaW);
         Timed("shift SunMap", () => OctoShoots.Game.Fx.SunMap.Shifted(_map, OctoShoots.Game.Fx.SunLight.Direction, new Vector3(by.X, 0f, by.Y)));
         _seaSunStale = false;
+        SyncSeaArena();
         Timed("shift AddSeaLife", () => AddSeaLife(moved: true));
     }
 
     /// <summary>
     /// --dbg-explore: on to a reachable water point 60–120 m away (ReefPlaces.Reachable), routed through the window toward
-    /// it, a new one once she is near; --dbg-lair: on toward the boss arena.
+    /// it, a new one once she is near; --dbg-arena: on to the boss arena's door, its seal opened there, and in (on as
+    /// --dbg-explore once its boss is freed).
     /// </summary>
     void Explore(OpenSea sea)
     {
         var her = _world.Player.Position;
         var inSea = her + _seaW;
-        if (_dbgLair && sea.Arena is { } arena) _dbgGoal = arena.At;
+        bool toArena = _dbgArena && !_seaBossFreed && sea.Arena is not null;
+        if (toArena && sea.Arena is { } arena)
+        {
+            var seal = _world.Seals.FirstOrDefault(s => s.Kind == SealKind.Boss);
+            if (seal is { Open: false } && System.Numerics.Vector2.Distance(inSea, arena.Outside) < 6f)
+            {
+                while (!seal.Open) _world.DebugStrikeSeal(seal);
+                _level.Slide(seal.Rock.Center);
+                foreach (var e in _world.Events) _seals.OnEvent(_world, e);
+            }
+            _dbgGoal = seal is { Open: true } ? arena.At : arena.Outside;
+        }
         else if (_dbgGoal is not { } g || System.Numerics.Vector2.Distance(g, inSea) < 12f)
         {
             var rng = new OctoShoots.Core.Rng((ulong)_frame * 7919UL + 17UL);
@@ -281,11 +306,10 @@ public partial class TopDownMain
             if (_dbgGoal is null) return;
         }
         var goal = _dbgGoal!.Value - _seaW;
-        if (_dbgLair && goal.X is > 2f and < LevelMap.Seeded - 2f && goal.Y is > 2f and < LevelMap.Seeded - 2f)
+        if (toArena && goal.X is > 2f and < LevelMap.Seeded - 2f && goal.Y is > 2f and < LevelMap.Seeded - 2f)
         {
             _route = LevelValidator.ShortestPath(_map, her, goal, clearance: 0.8f);
             _routeProgress = 0;
-            _autoDive = true;
             return;
         }
         // (The window's water she can reach (a flood from her) nearest the goal; a new goal if that is where she is.)
@@ -322,9 +346,82 @@ public partial class TopDownMain
         _dbgGoal = null;
     }
 
-    bool _dbgLair;
+    /// <summary>Verification (--dbg-arena): she swims to the boss arena, opens its seal and goes in (Explore).</summary>
+    bool _dbgArena;
     /// <summary>Verification (--dbg-closed): every level a template level, as before open levels (to compare their look).</summary>
     static bool _dbgClosed;
+
+    // ───────────────────────── its boss arena ─────────────────────────
+
+    /// <summary>This level's arena's boss was freed (it never comes back while the level lasts; its arrow goes).</summary>
+    bool _seaBossFreed;
+
+    /// <summary>Whether a window point lies at least <paramref name="margin"/> inside the window.</summary>
+    static bool InWindow(System.Numerics.Vector2 p, float margin) =>
+        p.X >= margin && p.Y >= margin && p.X <= LevelMap.Seeded - margin && p.Y <= LevelMap.Seeded - margin;
+
+    /// <summary>
+    /// The level's boss arena in the sim while it is in the window: it comes in (its boss, its seal, the seal's wall drawn)
+    /// once its disc and its door's seal lie inside the window, and goes once its middle has left it.
+    /// </summary>
+    /// <param name="entering">The level is being entered: EnterLevel shows the boss and the seals itself.</param>
+    void SyncSeaArena(bool entering = false)
+    {
+        if (Sea?.Arena is not { } arena) return;
+        var at = arena.At - _seaW;
+        var inSea = OctoShoots.Core.Gen.TopDown.ReefPlaces.SealOf(arena);
+        var seal = inSea with { Center = inSea.Center - _seaW };
+        if (_world.HasArena)
+        {
+            if (!InWindow(at, 0f)) DropSeaArena();
+            else StampSeaSeal(_world.Seals.FirstOrDefault(s => s.Kind == SealKind.Boss)?.Rock);
+            return;
+        }
+        // (Never shut on her: while she stands in its door it waits for the next move of the window.)
+        if (_seaBossFreed || !InWindow(at, arena.Radius) || !InWindow(seal.Center, seal.Radius + seal.Thick + 2f) || seal.Contains(_world.Player.Position, 1.5f)) return;
+        // (Its boss the depth's, as a boss level's, but varied by the level: a depth's levels meet different ones.)
+        var spec = DebugBossSpec() ?? OctoShoots.Core.Bosses.BossRoster.For(_map.Seed ^ ((ulong)_id.Level * 0x9E3779B97F4A7C15UL), _id.Cycle,
+            System.Math.Max(1, _id.Depth - LevelPlan.Tutorial), crossover: true, biome: _map.Biome);
+        _world.AddSeaArena(at, arena.Radius, seal, arena.At, spec);
+        if (!_world.HasArena) return;
+        StampSeaSeal(seal);
+        _level.AddSeaSeal(_map, seal, _seaW);
+        if (_bossHp is { } hp && _world.Boss is { } boss) boss.Hp = hp;
+        if (entering) return;
+        _boss.Show(_world);
+        _seals.Show(_world, _level);
+    }
+
+    /// <summary>The arena gone from the sim (left the window, or left mid-fight): its boss, its seal and its wall.</summary>
+    void DropSeaArena()
+    {
+        if (!_world.HasArena) return;
+        _world.RemoveSeaArena();
+        StampSeaSeal(null);
+        _level.RemoveSeaSeal();
+        _boss.Show(_world);
+        _seals.Show(_world, _level);
+    }
+
+    /// <summary>
+    /// The arena's seal stood in the window's map as a sealed wall where it shuts water (LevelMap.Sealed: the heights its
+    /// wall and carving are made from), with what stands either side of its gate once open (SealedOpen).
+    /// </summary>
+    void StampSeaSeal(WeakRock? rock)
+    {
+        System.Array.Fill(_map.Sealed, float.NaN);
+        System.Array.Fill(_map.SealedOpen, float.NaN);
+        if (rock is not { } r) return;
+        int n = _map.Samples, reach = (int)(r.Radius + r.Thick) + 2;
+        for (int y = System.Math.Max(0, (int)r.Center.Y - reach); y <= System.Math.Min(n - 1, (int)r.Center.Y + reach); y++)
+        for (int x = System.Math.Max(0, (int)r.Center.X - reach); x <= System.Math.Min(n - 1, (int)r.Center.X + reach); x++)
+        {
+            var p = new System.Numerics.Vector2(x, y);
+            if (!r.Contains(p) || _map.Heights[y * n + x] >= OpenSea.Top) continue;
+            _map.Sealed[y * n + x] = OpenSea.Top;
+            if (r.Gate < r.Radius && System.MathF.Abs(System.Numerics.Vector2.Dot(p - r.Center, r.Across)) > r.Gate) _map.SealedOpen[y * n + x] = OpenSea.Top;
+        }
+    }
 
     /// <summary>The holes she has found on an open level, in the window (their emblems at the screen's edge).</summary>
     IEnumerable<System.Numerics.Vector2> FoundSeaHoles() => Sea is null ? Enumerable.Empty<System.Numerics.Vector2>() : _seaFound.Select(h => h - _seaW);
