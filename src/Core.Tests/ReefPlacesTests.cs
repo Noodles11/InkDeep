@@ -51,7 +51,7 @@ public class ReefPlacesTests
             float Raw(long i, long k, int s) => (float)(ReefField.Density(i, k, s * ReefField.Steps, Reef) - Cutoff);
             bool Water(long i, long k) => Raw(i, k, Slice) < 0f;
             var r = ReefReach.Nearest(p.At, Water, (i, k) => Water(i, k) && Raw(i, k, Slice + 1) < -0.05f
-                && Water(i + 1, k) && Water(i - 1, k) && Water(i, k + 1) && Water(i, k - 1), 24);
+                && Water(i + 1, k) && Water(i - 1, k) && Water(i, k + 1) && Water(i, k - 1) && Water(i + 1, k + 1), 24);
             Assert.NotNull(r);
             Assert.True(Vector2.Distance(r.Value, p.At) <= 2f, $"{p} reaches {r}");
         }
@@ -65,5 +65,22 @@ public class ReefPlacesTests
             var lair = new ReefPlaces(s * 7919, Reef, Slice, Cutoff).Lair;
             Assert.InRange(lair.At.Length(), 70f, 130f);
         }
+    }
+
+    [Fact]
+    public void Every_kind_appears_near_its_share()
+    {
+        const float Half = 750f;
+        var all = New().In(new Vector2(-Half), new Vector2(Half));
+        float regions = 4f * Half * Half / (ReefPlaces.Region * ReefPlaces.Region);
+        foreach (var rule in OpenSea.PlaceRules)
+        {
+            float expected = regions * 4f / rule.OnceIn;
+            int count = all.Count(p => p.Kind == rule.Kind);
+            Assert.True(count >= 0.25f * expected && count <= 2f * expected, $"{rule.Kind}: {count}, unspaced {expected:0}");
+        }
+        Assert.Contains(all, p => all.Any(o => o != p && Math.Floor(o.At.X / ReefPlaces.Region) == Math.Floor(p.At.X / ReefPlaces.Region)
+            && Math.Floor(o.At.Y / ReefPlaces.Region) == Math.Floor(p.At.Y / ReefPlaces.Region)));
+        Assert.All(all, p => Assert.True(p.At.Length() >= 54f, $"{p} too near the origin"));
     }
 }

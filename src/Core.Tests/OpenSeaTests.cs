@@ -551,22 +551,35 @@ public class OpenSeaTests
     }
 
     [Fact]
-    public void Landing_is_reachable_water()
+    public void Landing_is_reachable_water() => Settles_in_reachable_water(sea => sea.Landing, 3);
+
+    [Fact]
+    public void Start_is_reachable_water() => Settles_in_reachable_water(sea => sea.Start, 2);
+
+    /// <summary>For 50 hashed points, the spot lies in water the window's map (at its slice) shows as water, and in ReefReach of itself.</summary>
+    static void Settles_in_reachable_water(Func<OpenSea, Func<Vector2, Vector2>> settle, int slice)
     {
         var sea = new OpenSea(0xC0FFEEUL, Biome.SunlitReef, 77UL, 2);
+        var there = new OpenSea(0xBE10UL, Biome.SunlitReef, 77UL, slice);
         double cutoff = sea.Cutoff;
         long reef = (long)sea.ReefSeed;
         float Raw(long i, long k, int s) => (float)(ReefField.Density(i, k, s * ReefField.Steps, reef) - cutoff);
-        bool Water(long i, long k) => Raw(i, k, 3) < 0f;
-        bool Diveable(long i, long k) => Water(i, k) && Raw(i, k, 4) < -0.05f && Water(i + 1, k) && Water(i - 1, k) && Water(i, k + 1) && Water(i, k - 1);
+        bool Water(long i, long k) => Raw(i, k, slice) < 0f;
+        bool Diveable(long i, long k) => Water(i, k) && Raw(i, k, slice + 1) < -0.05f && Water(i + 1, k) && Water(i - 1, k)
+            && Water(i, k + 1) && Water(i, k - 1) && Water(i + 1, k + 1);
         var rng = new Rng(99);
         for (int i = 0; i < 50; i++)
         {
             var from = new Vector2(rng.Range(-300f, 300f), rng.Range(-300f, 300f));
-            var at = sea.Landing(from);
+            var at = settle(sea)(from);
             long x = (long)Math.Floor(at.X / ReefField.Cell), z = (long)Math.Floor(at.Y / ReefField.Cell);
-            Assert.True(Water(x, z), $"{from} lands at {at}, not water");
+            Assert.True(Water(x, z), $"{from} settles at {at}, not water");
             Assert.Equal(at, ReefReach.Nearest(at, Water, Diveable));
+            var map = new LevelMap(8);
+            var origin = new Vector2(MathF.Floor(at.X) - 4f, MathF.Floor(at.Y) - 4f);
+            there.Fill(map, origin);
+            float height = map.Heights[(int)(at.Y - origin.Y) * map.Samples + (int)(at.X - origin.X)];
+            Assert.True(height < 0f, $"{from} settles at {at}, height {height}");
         }
     }
 }
