@@ -156,7 +156,7 @@ public partial class ReefStreamer : Node3D
         Rebase(slice);
     }
 
-    /// <summary>The level's slice is now <paramref name="slice"/> (a dive landed): the tiles kept, moved up a band, the cut back at her plane; those of the bands round her new plane (the one under it too) built again with its places' nudges.</summary>
+    /// <summary>The level's slice is now <paramref name="slice"/> (a dive landed): the tiles kept, moved up a band, the cut back at her plane; those of the bands round her new plane (the one under it too, and the one two above, whose plane the band above copies) built again with its places' nudges.</summary>
     public void Rebase(int slice)
     {
         if (slice == _slice) return;
@@ -165,7 +165,9 @@ public partial class ReefStreamer : Node3D
         foreach (var (key, t) in _tiles)
         {
             t.Node.Position = PositionOf(key);
-            if (Math.Abs(key.Band - slice) <= 1) _stale.Add(key);
+            // (The band two above too: the one above copies its shared plane from it, and that plane still holds the
+            // level above's nudges.)
+            if (key.Band - slice is >= -2 and <= 1) _stale.Add(key);
         }
         foreach (var (key, d) in _decor) d.Visible = key.Band == slice;
         _version++;

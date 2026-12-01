@@ -84,11 +84,7 @@ internal sealed class DecorGround
         var heights = new float[n * n];
         for (int j = 0; j < n; j++)
             for (int i = 0; i < n; i++)
-            {
-                float x = (i - Reach) * Sample, z = (j - Reach) * Sample, h = ReefSurface.Height(t.Density, x, z);
-                if (h == ReefSurface.Top && above is not null) h = ReefSurface.WallTop(above, x, z, cap) ?? cap;
-                heights[j * n + i] = h;
-            }
+                heights[j * n + i] = ReefSurface.Seen(t.Density, above, (i - Reach) * Sample, (j - Reach) * Sample, cap);
         return Tile(sea, t, p => Bilinear(heights, n, (p - min) / Sample + new Vector2(Reach)));
     }
 

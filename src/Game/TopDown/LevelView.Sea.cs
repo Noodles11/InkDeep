@@ -41,8 +41,12 @@ public partial class LevelView
         var above = ReefMesher.Build(t.X, t.Z, t.Band - 1, (long)sea.ReefSeed, sea.Cutoff, sea.Places.Nudges(x0, z0, 1), below: t.Density).Density;
         var surface = DecorGround.Of(sea, t, above, ReefStreamer.ViewAbove);
         var relative = surface.Relative(SeaFloorRadius, SeaFloorScale, SeaFloorSink);
+        // (The surface read exactly where a thing stands, not between the half-metre samples: at a wall's foot they
+        // would put it inside the wall or beside it in the water.)
+        var min = new System.Numerics.Vector2(t.X, t.Z) * ReefField.Tile;
+        float Exact(System.Numerics.Vector2 p) => ReefSurface.Seen(t.Density, above, p.X - min.X, p.Y - min.Y, ReefStreamer.ViewAbove);
         // (The rock under her plane, where some lies within the band, and the walls' tops where the cap does not cut them.)
-        var ground = relative.Keeping(p => surface.Height(p) is (< -0.5f and > -ReefField.Band + 0.5f) or (> 0f and < ReefStreamer.ViewAbove - 0.5f));
+        var ground = relative.Keeping(p => Exact(p) is (< -0.5f and > -ReefField.Band + 0.5f) or (> 0f and < ReefStreamer.ViewAbove - 0.5f));
         int sides = flora.Count;
         Scatter(ground, flora);
         if (ReefLook.Painted) Gardens(ground, flora);
@@ -50,7 +54,7 @@ public partial class LevelView
         Vector3 Lift(Vector3 at)
         {
             var p = new System.Numerics.Vector2(at.X, at.Z);
-            return at + Vector3.Up * (surface.Height(p) - relative.Height(p));
+            return at + Vector3.Up * (Exact(p) - relative.Height(p));
         }
         for (int i = sides; i < flora.Count; i++)
             flora[i] = flora[i] with { Transform = flora[i].Transform with { Origin = Lift(flora[i].Transform.Origin) } };
@@ -71,12 +75,13 @@ public partial class LevelView
         uint seed = plane.Salt ^ 0x51DE5u;
         float Hash(float x, float y, int k) => DecorHash(seed, x, y, k);
         var min = new System.Numerics.Vector2(t.X, t.Z) * ReefField.Tile;
-        float D(System.Numerics.Vector2 p)
+        float At(System.Numerics.Vector2 p, float depth)
         {
             var g = (p - min) / ReefField.Cell;
             return ReefMesher.Interpolate(t.Density, new System.Numerics.Vector3(System.Math.Clamp(g.X, -1f, ReefField.TileCells + 0.999f),
-                SideDepth / ReefField.VerticalCell, System.Math.Clamp(g.Y, -1f, ReefField.TileCells + 0.999f)));
+                depth / ReefField.VerticalCell, System.Math.Clamp(g.Y, -1f, ReefField.TileCells + 0.999f)));
         }
+        float D(System.Numerics.Vector2 p) => At(p, SideDepth);
         System.Numerics.Vector2 Slope(System.Numerics.Vector2 p)
         {
             const float e = 0.25f;
@@ -98,8 +103,12 @@ public partial class LevelView
             }
             var slope = Slope(p);
             if (Mathf.Abs(D(p)) > 0.005f || System.Numerics.Vector2.Distance(p, from) > 2f || slope.LengthSquared() < 1e-8f) continue;
-            // (Rooted: a hand into the rock, which lies up the field's slope.)
-            p += System.Numerics.Vector2.Normalize(slope) * 0.15f;
+            // (Rooted: a hand into the rock, which lies up the field's slope; not under an overhang, where the rock just
+            // under her plane reaches out over the water side; still off the places once moved.)
+            var into = System.Numerics.Vector2.Normalize(slope);
+            if (At(p - into * 0.3f, 0.2f) >= 0f) continue;
+            p += into * 0.15f;
+            if (plane.Blocked(p, 1.5f) || plane.NearPlace(p, 1f)) continue;
             float zone = 0.5f + 0.5f * TerrainNoise.Fbm(p.X * 0.08f, p.Y * 0.08f, seed, 2);
             var kind = zone > 0.62f ? FloraKind.SeaFan : zone > 0.38f ? FloraKind.SeaRod : FloraKind.TubeSponge;
             float scale = (0.7f + 0.7f * Hash(from.X, from.Y, 4)) * (kind == FloraKind.SeaFan ? 1.45f : 1.3f);

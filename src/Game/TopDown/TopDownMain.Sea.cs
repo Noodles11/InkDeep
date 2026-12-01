@@ -23,6 +23,9 @@ public partial class TopDownMain
     readonly List<System.Numerics.Vector2> _seaFound = new();
     /// <summary>Her band's tiles' decoration being grown on workers.</summary>
     readonly Dictionary<(int X, int Z), Task<LevelView.SeaDecor>> _seaDecor = new();
+    /// <summary>Her band's tiles uploaded whose decoration is yet to be grown (at most <see cref="DecorJobs"/> at a time, the nearest first: the tiles' builds share the pool).</summary>
+    readonly Dictionary<(int X, int Z), ReefTile> _seaDecorWaiting = new();
+    const int DecorJobs = 2;
     /// <summary>The places come into the sim (by where they lie in the sea), and the tiles whose life has.</summary>
     readonly HashSet<System.Numerics.Vector2> _seaPlaced = new();
     readonly HashSet<(int X, int Z)> _seaLife = new();
@@ -90,6 +93,7 @@ public partial class TopDownMain
     void EnterSea()
     {
         _seaDecor.Clear();
+        _seaDecorWaiting.Clear();
         _seaFound.Clear();
         _seaLife.Clear();
         _seaPlaced.Clear();
@@ -134,7 +138,7 @@ public partial class TopDownMain
             foreach (var place in sea.Places.In(min, max))
                 if (_seaPlaced.Add(place.At)) _world.AddSeaPlace(place.Kind, place.At - _seaW, place.At);
         });
-        if (!_seaDecor.ContainsKey((tile.X, tile.Z))) _seaDecor[(tile.X, tile.Z)] = Task.Run(() => LevelView.GrowSeaDecor(sea, tile));
+        if (!_seaDecor.ContainsKey((tile.X, tile.Z))) _seaDecorWaiting[(tile.X, tile.Z)] = tile;
         if (max.X - _seaW.X > 0f && max.Y - _seaW.Y > 0f && min.X - _seaW.X < LevelMap.Seeded && min.Y - _seaW.Y < LevelMap.Seeded)
         {
             Timed("tile Fill", () => sea.Fill(_map, _seaW, tile));
@@ -165,6 +169,13 @@ public partial class TopDownMain
         Timed("reef Step", () => reef.Step(inSea, speed > 0.1f ? moved / speed : System.Numerics.Vector2.Zero, speed, wide, tall / Mathf.Sin(Mathf.DegToRad(CameraRig.Tilt))));
         SetReefGlobals();
         if (_diving) return;
+        // Decoration grown on workers, a few tiles at a time, the nearest to her first.
+        while (_seaDecorWaiting.Count > 0 && _seaDecor.Values.Count(t => !t.IsCompleted) < DecorJobs)
+        {
+            var (key, waiting) = _seaDecorWaiting.MinBy(w => (new System.Numerics.Vector2(w.Key.X + 0.5f, w.Key.Z + 0.5f) * ReefField.Tile - inSea).LengthSquared());
+            _seaDecorWaiting.Remove(key);
+            _seaDecor[key] = Task.Run(() => LevelView.GrowSeaDecor(sea, waiting));
+        }
         // One tile's decoration a frame, once grown.
         foreach (var (key, task) in _seaDecor)
         {

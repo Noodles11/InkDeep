@@ -41,6 +41,17 @@ public static class ReefSurface
         return Down(rock, from, ReefField.Band) is { } depth ? ReefField.Band - depth : 0f;
     }
 
+    /// <summary>
+    /// The surface the camera sees in a tile's column (x, z in tile metres): <see cref="Height"/> below her plane; where her
+    /// plane is rock, the wall's top (<see cref="WallTop"/> from <paramref name="above"/>, the band above's lattice) or
+    /// <paramref name="cap"/> where the rock reaches it; <see cref="Top"/> with no band above given.
+    /// </summary>
+    public static float Seen(float[] density, float[]? above, float x, float z, float cap)
+    {
+        float h = Height(density, x, z);
+        return h == Top && above is not null ? WallTop(above, x, z, cap) ?? cap : h;
+    }
+
     /// <summary>Whether a tile's column is rock at a depth (metres from its band's top).</summary>
     static Func<float, bool> Column(float[] density, float x, float z)
     {
