@@ -88,8 +88,54 @@ bool lf_see_covers(vec3 world, vec3 cam) {
 	return length(world - (cam + d * t)) < LF_SEE_HER;
 }
 
-// True where something in front of her is cut away: its edge sharp.
+// The reef volume (the Reef Survey's sea, maps/reef.gdshader): on (reef_volume 1) the rock ahead of her toward the
+// camera dissolves into a sparse dither instead of the cut. reef_plane_y: her plane's world height; reef_player: her;
+// reef_camera_back: the camera's back axis; reef_view: how far below (x) and above (y) her plane the walls are drawn;
+// reef_dissolve_noise: a 32×32 blue-noise rank map, its threshold a pixel.
+global uniform float reef_volume;
+global uniform float reef_plane_y;
+global uniform vec3 reef_player;
+global uniform vec3 reef_camera_back;
+global uniform vec2 reef_view;
+global uniform sampler2D reef_dissolve_noise : filter_linear, repeat_enable;
+
+// Her layer's line (0..1): about a pixel and a bit either side of her plane's height.
+float lf_reef_line(vec3 world) {
+	float h = world.y - reef_plane_y;
+	return 1.0 - smoothstep(0.36, 1.18, abs(h) / max(fwidth(h), 0.02));
+}
+
+// A slow drift of the noise across the screen (0..1), varying the dissolve's feather and coverage.
+float lf_reef_drift(vec2 frag) {
+	vec2 size = vec2(textureSize(reef_dissolve_noise, 0));
+	return texture(reef_dissolve_noise, frag / (size * 11.0) + vec2(0.37, 0.19)).r;
+}
+
+// How dissolved a point is (0..1): ramping up ahead of her toward the camera, broader off her axis so she stays clear.
+float lf_reef_dissolved(vec3 world, vec2 frag) {
+	vec3 from = world - reef_player;
+	float ahead = dot(from, reef_camera_back);
+	if (ahead <= 0.0) return 0.0;
+	vec3 offset = from - ahead * reef_camera_back;
+	float feather = 0.9 + (3.4 + lf_reef_drift(frag) * 2.0) * smoothstep(25.0, 625.0, dot(offset, offset));
+	return smoothstep(0.0, feather, ahead);
+}
+
+// True where the dissolve drops this pixel: 15–25 % of it kept where fully dissolved, her layer's line mostly kept. The
+// threshold is the screen's, shared by every layer, so the gaps stay open through any stack of rock.
+bool lf_reef_dissolve(vec3 world, vec2 frag) {
+	float d = lf_reef_dissolved(world, frag);
+	if (d <= 0.0) return false;
+	ivec2 size = textureSize(reef_dissolve_noise, 0);
+	float rank = texelFetch(reef_dissolve_noise, ivec2(frag) % size, 0).r;
+	float threshold = (rank * 255.0 + 0.5) / 256.0;
+	float coverage = max(mix(1.0, mix(0.15, 0.25, lf_reef_drift(frag)), d), lf_reef_line(world) * 0.72);
+	return threshold >= coverage;
+}
+
+// True where something in front of her is cut away: its edge sharp (in the reef volume, dissolved).
 bool lf_see_cut(vec3 world, vec3 cam, vec2 frag) {
+	if (reef_volume > 0.5) return lf_reef_dissolve(world, frag);
 	return see_through.w > 0.0 && (lf_see_dist(world, cam) < 0.0 || lf_see_covers(world, cam));
 }
 

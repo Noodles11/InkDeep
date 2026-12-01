@@ -29,11 +29,13 @@ const float CAP_DEPTH = 6.0;
 // The cap's vertices are marked by their colour's alpha (LevelView.CapColour); how far into the rock (metres).
 varying float is_cap;
 varying float cap_in;
-// A sliding cap (LevelView.MorphCap, colour green 1): the rock's height over it and that height's slope, mixed by the
-// slide; it is cap only where the rock stands over it, so its line is the sliding rock's.
-varying float cap_morph;
-varying float cap_f;
-varying float cap_s;
+// The reef volume's cap (a tile's last quad, colour blue 1): laid at the height reef_view.y over her plane in the one
+// band holding it, its rock read from the tile's density lattice (ReefMesher: 2 m cells, 7 m steps, 21 m a band;
+// width Row, a row of Row texels a z, Row of those a step, from one before the tile's start), where it is ≥ 0.
+uniform sampler2D density_field : filter_nearest, repeat_disable;
+const float REEF_BAND = 21.0;
+varying float is_volume_cap;
+varying vec3 grid_position;
 
 // The level's cave openings (LevelView.AddDoors, docs/DIVE.md §6): each one's threshold (xy, map metres) and
 // the way into it (zw), and the passages' depth, open half-width and arch top. The deeper into one, the darker, until
@@ -45,20 +47,17 @@ uniform vec3 door_size = vec3(4.5, 1.7, 2.8);
 varying vec3 world;
 varying vec3 world_normal;
 
-// The dive's reef slide (LevelView.MorphSea): an open level's chunk morphing into the next slice's (CUSTOM0: its
-// height and normal there, CUSTOM1: its colour).
-uniform float slide = 0.0;
-
 void vertex() {
 	is_cap = abs(COLOR.a - 0.5) < 0.1 ? 1.0 : 0.0;
 	cap_in = COLOR.r * CAP_DEPTH;
-	cap_morph = is_cap > 0.5 && COLOR.g > 0.75 ? 1.0 : 0.0;
-	cap_f = mix(CUSTOM0.x, CUSTOM0.z, slide);
-	cap_s = mix(CUSTOM0.y, CUSTOM0.w, slide);
-	if (slide > 0.0 && is_cap < 0.5) {
-		VERTEX.y = mix(VERTEX.y, CUSTOM0.x, slide);
-		NORMAL = normalize(mix(NORMAL, CUSTOM0.yzw, slide));
-		COLOR = mix(COLOR, CUSTOM1, slide);
+	is_volume_cap = is_cap > 0.5 && COLOR.b > 0.75 ? 1.0 : 0.0;
+	grid_position = vec3(0.0);
+	if (is_volume_cap > 0.5) {
+		float cut = reef_plane_y + reef_view.y - MODEL_MATRIX[3].y;
+		// Only one band owns the cut, also on a plane two bands share; the others' caps collapse to nothing.
+		if (cut > 0.0 || cut <= -REEF_BAND) VERTEX.xz = vec2(0.0);
+		VERTEX.y = cut;
+		grid_position = vec3(VERTEX.x / 2.0, -cut / 7.0, VERTEX.z / 2.0);
 	}
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -119,6 +118,30 @@ float see_hatch(vec2 w, float d, float ppm) {
 	return stroke * (1.0 - smoothstep(reach - 0.05, reach + 0.03, d));
 }
 
+float sample_grid(ivec3 cell, int row) {
+	return texelFetch(density_field, ivec2(cell.x + 1, (cell.y + 1) * row + cell.z + 1), 0).r;
+}
+
+// The rock's density at a lattice point (cells), interpolated over the same tetrahedron as the wall mesh (ReefMesher):
+// the largest to the smallest fractional axis picks it.
+float section_density(vec3 point) {
+	int row = textureSize(density_field, 0).x;
+	ivec3 cell = ivec3(floor(point));
+	vec3 f = fract(point);
+	float xy = step(f.y, f.x);
+	float xz = step(f.z, f.x);
+	float yz = step(f.z, f.y);
+	vec3 first = vec3(xy * xz, (1.0 - xy) * yz, (1.0 - xz) * (1.0 - yz));
+	vec3 last = vec3((1.0 - xy) * (1.0 - xz), xy * (1.0 - yz), xz * yz);
+	float hi = dot(f, first);
+	float lo = dot(f, last);
+	float mid = dot(f, vec3(1.0) - first - last);
+	return sample_grid(cell, row) * (1.0 - hi)
+		+ sample_grid(cell + ivec3(first), row) * (hi - mid)
+		+ sample_grid(cell + ivec3(vec3(1.0) - last), row) * (mid - lo)
+		+ sample_grid(cell + ivec3(1), row) * lo;
+}
+
 // How far into an opening's dark a point of the ground lies (0 outside, 1 black): along its passage, under its roof.
 float door_dark(vec3 p) {
 	float dark = 0.0;
@@ -141,9 +164,16 @@ void fragment() {
 	if (lf_portal_cut(world, FRAGCOORD.xy) || !IN_SHADOW_PASS && lf_see_cut(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) discard;
 	// The cap: unlit, inked, everywhere inside the rock at the cut's height (not from the sun's eye).
 	if (is_cap > 0.5) {
-		if (IN_SHADOW_PASS || cap_morph > 0.5 && cap_f <= 0.0) discard;
-		float into = cap_morph > 0.5 ? min(cap_f / max(cap_s, 0.05), CAP_DEPTH) : cap_in;
+		if (IN_SHADOW_PASS) discard;
 		float ppm = 1.0 / max(length(fwidth(world.xz)) * 0.7071, 1e-4);
+		float into = cap_in;
+		if (is_volume_cap > 0.5) {
+			float density = section_density(grid_position);
+			if (density < 0.0) discard;
+			// (Metres to its edge: the density over its slope a metre, the slope from the screen's.)
+			float slope = length(vec2(dFdx(density), dFdy(density))) * ppm;
+			into = min(density / max(slope, 1e-3), CAP_DEPTH);
+		}
 		float d_px = into * ppm;
 		// The fine-liner along its edge, wavering a little; the hatching inside.
 		float liner = 1.0 - smoothstep(see_ink_px * (0.75 + 0.5 * see_hash(floor(world.xz * 0.5))) * 0.5, see_ink_px + 0.5, d_px);
@@ -155,6 +185,8 @@ void fragment() {
 		ROUGHNESS = 1.0;
 		NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	} else {
+	// The reef volume's walls: only the band round her plane.
+	if (reef_volume > 0.5 && (world.y < reef_plane_y - reef_view.x || world.y > reef_plane_y + reef_view.y)) discard;
 	// The cut's edge on what is left of the rock: a sharp line along it.
 	float line_width = max(see_line_width, 2.0 * length(fwidth(world.xz)));
 	bool outline = false;
@@ -195,6 +227,21 @@ void fragment() {
 	s.albedo = mix(s.albedo, reef_water_deep * 0.6, mist * 0.85);
 	s.emission = mix(s.emission, reef_water_deep * 0.4, mist * 0.8);
 	s.caustic *= 1.0 - mist;
+	if (reef_volume > 0.5 && !IN_SHADOW_PASS) {
+		// Her layer's line: the rock a little brighter there, no hue of its own.
+		float line = 0.6 * lf_reef_line(world);
+		s.albedo = mix(s.albedo, reef_rock * 1.6, line);
+		s.emission = mix(s.emission, reef_rock * 1.6, line);
+		// The dissolved rock murked toward the deep water, its contour seen edge-on dashed in.
+		float gone = lf_reef_dissolved(world, FRAGCOORD.xy);
+		if (gone > 0.0) {
+			float dash = smoothstep(0.49, 0.59, sin(dot(FRAGCOORD.xy, vec2(0.36, 0.22))));
+			float contour = 1.0 - smoothstep(0.07, 0.29, abs(dot(normalize(world_normal), reef_camera_back)));
+			vec3 murk = mix(reef_water_deep, s.albedo, 0.7) + reef_rock * 0.5 * contour * dash;
+			s.albedo = mix(s.albedo, murk, gone);
+			s.emission = mix(s.emission, mix(reef_water_deep * 0.4, s.emission, 0.7), gone);
+		}
+	}
 	BACKLIGHT = vec3(s.caustic * 1.5, reef_art == 7 ? 0.0 : show, see_floor);
 	ALBEDO = s.albedo;
 	EMISSION = s.emission;
