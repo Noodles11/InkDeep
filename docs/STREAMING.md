@@ -47,3 +47,24 @@ The game has no touch controls: play it with a controller.
 
 Parsec, Chrome Remote Desktop, or Moonlight with Sunshine stream the PC's screen just as well; start the game on the
 PC with `tools\play.bat` and connect from the phone.
+
+## The reef's own streaming (open levels, 0.127.0)
+
+Not the screen's streaming: this is how an open level's reef volume comes in round her (`ReefStreamer`, the Reef Survey
+prototype's `reef_world.gd`; GAME.md §5, Open levels).
+
+- **Tiles:** 48 × 48 m (24 field cells of 2 m) by one 21 m depth band (three 7 m steps), keyed by tile x, z and band.
+  Her slice's band has its top at her plane; the bands in view (16 m over her plane to 18 m under it) are drawn, the one
+  under them is kept ready for a dive. Chunks, secret rooms and kelp curtains are gone.
+- **Priorities:** each frame every tile in reach is wanted, at the camera's view on her plane plus a 28 m margin and
+  116 m looked ahead in her heading, by how soon it comes into view (the prototype's `time_until_visible`, her speed
+  and heading; a band's depth projected onto the ground by the camera's tilt), nearest first; tiles a tile past what
+  is wanted (and a band past the bands) are kept as an apron, the rest dropped.
+- **Jobs:** at most 3 builds on workers at a time (`Task.Run`), one a column; a band's boundary planes are copied from
+  its neighbour above or below when that is built. A tile is built by `ReefMesher.Build` (about 2.5 ms median on a
+  worker, `--dbg-perf`'s `SPAN tile build`), its mesh arrays and density bytes readied there.
+- **Uploads:** at most 2 finished tiles a frame are uploaded (a mesh, and its density as a 27 × 162 `RF` texture for its
+  cap); a build no longer wanted is let go. Each of her band's tiles then fills its part of the sim's window, brings its
+  places and grows its decoration on a worker.
+- **A dive:** the streamer goes on with the level below (`ReefStreamer.Rebase`): its tiles kept and moved up a band, those
+  of her new plane's bands built again with its places' water nudges, shown meanwhile.

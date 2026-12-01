@@ -97,7 +97,7 @@ public sealed partial class PlaneWorld
     {
         var rng = _areaRng ?? new Rng(Map.Seed ^ 0x7121057EUL ^ ((ulong)Map.Level << 20) ^ ((ulong)Map.Depth << 30) ^ ((ulong)Map.Id.Lane << 40) ^ ((ulong)Map.Attempt << 50));
         // (An open level holds one in all: each chunk its share of the chance till it has.)
-        if (Map.Labyrinth || Trio is not null || rng.NextFloat() >= ChargeStoneTuning.TrioChance / (_area is null ? 1f : SeaChunks)) return;
+        if (Map.Labyrinth || Trio is not null || rng.NextFloat() >= ChargeStoneTuning.TrioChance / (_area is null ? 1f : SeaTiles)) return;
         var (lo, hi) = _area ?? (new Vector2(8f), new Vector2(Map.Size - 8f));
         var walls = new List<(float Angle, Vector2 Dir, float At)>();
         for (int tries = 0; tries < (_area is null ? 800 : 150); tries++)

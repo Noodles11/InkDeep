@@ -130,151 +130,61 @@ the reef was never being called home. It was being kept.
   a murkling; one keeping a pearl lies a little ajar (10°): a sliver of the pearl's light shows
   at its mouth and a fifth of its light spills over the floor before it opens (a murkling's clam lies shut). Pearls
   are drawn half again as big (0.63 m: `CombatView.PearlRadius`), and a shop's price tags twice as big.
-- **Open levels** (0.96.0, phase 1; `OpenSea`, `TopDownMain.Sea.cs`): in the crossover every level but a boss's is an
-  endless sea, made only as she swims, new every run. It is laid in 2 × 1 chunks in a herringbone (lying and standing
-  chunks of two 18 m cells), the streaming unit. Every chunk is joined to a neighbour nearer the sea's first cell (so
-  every chunk is reachable and has a way out), the one whose way lies in the most open water, and to the others
-  whenever their way lies in open water (seldom through a reef: `ChunkLink`); two joined chunks meet in open water, and
-  their one way (`WaySide`, on the side they share where the reef is lowest, `SideMid` along it) is where a passage
-  runs if a reef stands between them. Chunks not joined meet at a wall.
-  - **Its places** (0.106.0, `OpenSea.PlaceRules`): a rule for each kind says how often it lies (about one chunk in
-    `OnceIn`), how far apart two of a kind must be (`Apart`: 1, never side by side; more, no two whose first cells are
-    that few cells apart either way), how far from her start it may first be (`From`, cells), and which rooms drawn by
-    hand it may stand in (`Templates`, `TemplateShare` of the time): a shop 8, a clam 8, a
-    shell cache 9, a light shrine 12, a crab's deal 15, a relic 35. Every chunk rolls for every kind (a share worked out
-    from `OnceIn` and `Apart`, and from what the kinds above it take) and holds it where none of those round it that
-    rolled for it rolled higher: decided from the chunks round it alone, so the same from wherever it is asked and
-    nothing of the sea made first. One place to a chunk (the kind higher in the list has it); her first chunk and those
-    round it hold none. **No two places in touching chunks** (0.125.0, any kinds, nor by the lair: `OpenSea.PlaceOf`
-    keeps a chunk's place only if no chunk touching it has one with a higher roll), so the rates above are the most:
-    about one chunk in 7 holds a place (a shop 1 in 26, a clam 29, a cache 37, a shrine 44, a crab 62, a relic 100).
-    A place stands in its chunk's roomiest cave (or its template's mark). **No holes down**
-    (0.122.0): she dives anywhere the next slice is water, so the open sea's only hole is its lair's.
-  - **Area templates** (0.106.0, `AreaTemplates`): small rooms drawn by hand, a metre a character (a pillared hall for
-    a shrine, a grotto with an alcove for a shop or a crab's deal, a chamber ringed by rocks for a clam, a crypt with
-    niches for a relic), pressed into the reef round their place, turned any of four ways and blended into the rock
-    over their last 2 m; the chunk's passages are carved on to the place, so a template needs no openings of its own.
-  - **Places come in with their chunks** (`PlaneWorld.AddSeaPlace`): each is set up as on any level (a clam with its
-    pearl or murkling, a cache's shells, a shop's, a shrine's or a crab's stands, a relic or a pearl), seeded by where
-    it lies in the sea; its views pick it up the next frame (about 1 ms more a frame in all; no hitch measured over
-    1,500 frames). Everything on the level moves with the window. The nearest shop she has not been to shows its
-    emblem from the start; every other place once she has found it (or a school has shown it her).
-  - **Made as she goes:** a level starts (or a dive lands) with only her chunk and those within two cells of it made, off
-    the main thread. Each time she comes into a chunk, those round it are made on workers and each, when done, is shown
-    in a frame of its own (about 1.5 ms of the main thread: its mesh, and its heights in the sim's window). Showing the
-    level below at a dive costs about 10 ms and arriving about 30 ms (a whole level's 200 ms and 300 ms before).
-    (0.124.0, measured with `--dbg-perf`, whose `SPAN` lines time these moments: a chunk's coming had grown to about
-    60 ms and a window's move to 55 ms, the views of a chunk's features drawn afresh each time; now its plants, vaults
-    and seal carvings are kept and only moved, its cap is worked out with it on the worker, and they cost about 5 and
-    10 ms. At a dive the level below's chunks are shown one a frame under the slide (they were 70 ms at once), the
-    caps' two shapes worked out across the cores (300 ms down to about 40), and landing no longer draws the features'
-    views twice.)
-  - **The sim's window:** the sim's map is a 110 m window onto the sea that follows her: once she is a cell from its
-    middle it moves on a cell and the whole world moves back with it (about 3 ms), so no coordinate grows large; the
-    sun's shade is cast again for it off the main thread, read from where it lies till then by everything that reads it
-    (the ink's relief and rock rims too, 0.96.1: they had read it a cell off, a flicker as she crossed into a chunk),
-    and her light's afterimage moves with the window.
-  - **One reef, sliced; the reef slide** (0.110.0): every open level is the next slice of the run's one reef (`OpenSea`
-    takes the run's seed for its reef and its chunks' grid, and its level's `Slice`: a step down for every level from
-    the run's start, `TopDownMain.SliceOf`), so the reef under her is the one above's, a step deeper. On an open level
-    whose way on is another she may **dive anywhere the next slice is water under her** (`PlaneWorld.DiveHere`,
-    `OpenSea.OpenBelow`); the level below is made round that spot (and every chunk then on
-    the screen) and she lands straight under it. The dive is the prototype's **reef slide** (`TopDownMain.Slide.cs`):
-    she gathers, then over 0.9 s this level's reef morphs where it stands into the next slice's shape (each chunk mesh
-    carries the level below's height, normal and colour at its vertices, `LevelView.MorphSea`; `topdown_ground`'s
-    `slide` blends them), its life, decoration, arches and roofs fading, and the level below takes over exactly there.
-    Its cutout's cap slides with it (0.121.0, `LevelView.MorphCap`): laid afresh over each chunk with the rock's height
-    over it in both shapes, kept only where the sliding rock stands over it, so its outline and hatching follow the
-    rock's line at every moment of the slide.
-    A dive into the lair (to the depth's boss arena) and out of an arena keeps the iris. The tutorial's rift is an
-    open level too (since 0.110.0): its holes and its lair lead on into the first real depth, as the Crack did.
-  - **Its lair** (0.98.0, `OpenSea.Lair`): every open level has one way to its boss, a hole down in a chunk five cells
-    from her start (in a direction of the sea's own) that holds no other place, in a pool at the chunk's middle.
-    It leads into the depth's boss arena (its last level, as before: the boss is met there alone), so
-    she may go to the boss from any level of the depth. Its emblem (the boss's "X") shows from the start.
-  - **Its creatures** (0.98.0, `PlaneWorld.AddSeaLife`): each chunk, once it lies whole in the window, brings the
-    reef's own fish, each kind by its chance: an anemone with its clownfish (50%), tangs (50%), a chromis school of
-    12–24 (20%), pufferlings (35%), at open spots apart from its place and from her, seeded by where it lies (the same
-    chunk, the same fish). Fish beyond the window leave the sim and come back with their chunk, so about as many swim
-    in the window as on a template level (35–120 reef fish), and the sim costs about what it did.
-  - **Its corruption, hazards and specks** (0.99.0, phase 3): the corruption is a crossover level's own, murklings out
-    of the dark round her (PlaneDanger.cs: the first ones in the window away from her start, then more the longer she
-    stays, the danger's marks as ever); no leaks, no ink. Those left beyond the window leave the sim (but one clinging
-    to her). Each chunk brings its biome's traps (the Ruins' dart traps, the Shipwreck's cannons) by a chance that gives
-    the window about a level's number (`SeaChunks`, 12 chunks to the window), and they come and go with it; the
-    Shipwreck's debris falls round her as anywhere. Each chunk brings its share of a tidy level's light specks the first
-    time only: those she gathers never come back, and those left beyond the window are gone.
-  - **Its light features** (0.100.0, phase 4, PlaneSeaFeatures.cs): the first time a chunk lies whole in the window,
-    by a chance (`SeaFeature`, a half) it holds one of its biome's light features (mirrors, panes, stones, haloclines,
-    pockets, a light room, plants or animals) at half a level's count of it (at least one), placed in its own water as
-    on any level; besides, its share of a level's charge stones, and by one chance in 12 a light spring (about one to
-    the window, where she grows). A chunk out of the window altogether takes them with it, lights and all, and brings
-    them back as she left them (a shattered pane stays so, a spring spent, an anemone's shells given).
-  - **The rest of a level's world** (0.101.0): each chunk also brings its share of the bubble vaults (on spots by its
-    rock, in place of a template's marks), of the Ruins' amphorae, and by a chance shared out over the chunks the one
-    charge stones' trio of the whole level. **Secret rooms**: a chunk holding a treasure (a clam, a shell cache, a relic)
-    is one by `OpenSea.SecretChance` (0.3, never the lair or her first): a sealed wall stands across each of its ways,
-    raised in its own heights (and in its neighbours' padding, so they meet), with the sim's seal over it. One seal opened opens the
-    whole room (0.101.1: its walls are one set of its heights): its chunk takes its heights without them, the window is
-    filled again and its ground redrawn, the chunks round it too (their padding, now or when made later); seals come and go with
-    their chunk, kept as she left them. **Kelp beds** are made with each chunk (a quarter of them; the Kelp Forest's
-    more), copied into the window as its holes are, so the Kelp Forest tangles her in them; and a fifth of its ways
-    between chunks hold a **kelp curtain** (`SeaCurtain`; none on a secret room's).
-  - **The reef's decoration** (0.102.0): each chunk grows its own on its worker as it is made, on its own ground in
-    sea metres (`DecorGround`, so it grows the same on every visit and meets its neighbours'): the coral gardens, the
-    seagrass meadows and lone coral heads (`LevelView.Gardens`, `Scatter`) and its biome's things (`BiomePropView`), off
-    its holes, its place and a secret room's walls (nothing grows on them, so nothing floats when they open); drawn under
-    its chunk, so they move with the window. A template level's square is grown the same way (`DecorGround.Of(map)`).
-    All of it stands on **Poisson disks** (`PoissonTile`: one 64 m tile per spacing, wrapping round, made once): no two
-    things closer than their spacing (big coral heads and sponges 1.6 m in a garden, the rest 1 m; grass 0.9 m, small
-    corals 1.6 m and lone heads 3.5 m on the sand; the biomes' things 2 m, their larger pieces 13 m), no grid to show,
-    and as many to the square metre as the old jittered grid gave. (`--dbg-closed`: every level a template level, to
-    compare.)
-  - **Arches and roofed rooms** (0.103.0): about a third of the chunks (`OpenSea.ArchChance`) carry an arch, a span
-    of rock 6–14 m across one of their passages, springing from the rock tops either side (`ArchFooting`), all of it
-    inside its chunk; half the rooms holding a clam, a cache or a relic (`RoofChance`; a secret room's always) are
-    roofed, the reef's rock carried on over the room as a low dome (`Chunk.Lid`, out to a little past its water and
-    never past its chunk). Each is drawn with its chunk as a template level's is (`LevelView.ShowSeaCanopies`) and fades
-    while she is under it; a sealed secret room's roof stays whole till its seal opens. The window takes them as it
-    takes the holes (`Fill`: `Canopies` and `Lid`), for the sun's shade only (it never draws them).
-  - **No lines along the chunks' edges** (0.103.0): the sun's map, whose relief the ink look draws, is cast 36 m past
-    the window on every side (`SunMap.Wide`), so its edge (on the window's, a chunk's) never shows as a line across the
-    reef; and a chunk's ground is coloured in sea metres with no rim.
-  - **Open sea and reefs** (0.106.0, 0.107.0: `OpenSea.Plan`, `RockAt`): the sea is open (about two thirds of it
-    water) but for its reefs, and every chunk's ways always meet:
-    - the **sea's own reefs** (0.108.0, `ReefField`, the Reef Survey prototype's field, maps/reef_field.gd, ported
-      to the digit): one seeded density over the whole sea (2 m cells): coarse shelf noise for the reefs' footprint,
-      masses, lobes and detail, all bent by a slow domain warp; rock past a cutoff read off the seed's own sample of it
-      (`Calibration`, `Cutoff`) for a share of rock over many seeds (`OpenSea.RockFraction`, 0.34), rising about a metre
-      a metre in from its edge (`ReefDepth`). (The prototype's marching-tetrahedra mesher, depth bands, atlas and POI
-      quotas are not taken: the game draws its heights as before, and its places keep their rules.)
-    - each chunk's **skeleton** (`Plan`): from each of its ways a passage straight in and on to its meeting point (where
-      the reef is lowest of a few places in it; its middle for a hole or the lair), and on to its place; every passage
-      bowed and meandering (`Meander`), 3.4–5 m wide, cutting through any reef in its way (and through a wall's swell);
-      no reef over a place or a hole (a pool 5.5 m round it);
-    - **walls between chunks** not joined (and round a secret room): lumpy (`WallReef`: 1.5–4.5 m from where they
-      meet, round at their ends), their middle always rock; two chunks are joined unless their way would lie deep in a
-      reef, so a wall stands within the reefs;
-    - **filler chunks** (`OpenSea.FillOf`, never her first chunk or those round it, the lair or a chunk with a place):
-      about one chunk in seven no other takes as its parent is **filled whole** (a block of rock, joined to none,
-      bulging lumpily past its square: `SolidBulge`); a **half** has one of its cells rock, a **quarter** that cell's far
-      half, their passages running on through it as canyons;
-    - a **secret room** is a grotto in a block of rock of its own (its passages and the pool round its place carved in
-      it), its ways shut by seals: rounded, lumpy plugs rising to their middle (`SealLump`);
-    - the rock is a function of the sea's coordinates alone, so neighbours meet without a seam; about 8.5 ms a chunk on
-      a worker. Heights (0.112.0): steep walls up to a top cut
-      flat at the depth's band (as m6's reef, no peaks).
-    - **No floor** (0.112.0, `OpenSea.NoFloor`): the reef is a cut of the depth's band over the deep. What is drawn
-      under its open water (`Chunk.Deep`, drawn by `Chunk.Shown`; the sim's own heights keep their floor, so what floats
-      there, amphorae, vaults, springs, charge stones, bubbles, pearls and specks, floats over the void) is the rock's
-      walls falling away over 2.5 m past its foot, down to the next slice's reef, faint (its tops at −6.5 m, its open
-      water at −8.5 m), fading into the deep water by depth, clear (no grain, 0.112.1) (`topdown_ground`). **Places stand in
-      grottos**: a shell of rock 3.5 m thick round each (its passages its ways in), with a floor of its own. No kelp
-      beds and no kelp curtains (no floor to root in); the gardens, seagrass and plants grow only on the reef's sides,
-      the biome's things only off the deep.
-  - **Still apart from a template level:** no shop gates, crab's fake walls or tunnels (the chunks have none).
-  - **The debug chunk map** (F3): the chunks round her, the one she is in, those she has visited, those made and not
-    yet visited, the ways between them, each one's template and its holes.
+- **Open levels** (0.96.0; the Reef Survey volume since 0.127.0: `OpenSea`, `ReefStreamer`, `TopDownMain.Sea.cs`): in
+  the crossover every level but a boss's is an endless sea, made only as she swims, new every run. Its reef is one
+  continuous 3D rock volume, generated and streamed round her as the Reef Survey prototype does it (spec
+  `docs/superpowers/specs/2026-12-01-reef-volume-design.md`). The herringbone chunks, their passages, walls, fillers,
+  area templates, secret rooms, arches, roofs and kelp curtains are gone (0.127.0), and the F3 chunk map with them.
+  - **The volume** (`ReefField`, `ReefMesher`): one seeded density over the whole sea (2 m cells, 7 m steps), rock
+    past one calibrated cutoff for the run (a third of it rock: `OpenSea.RockFraction` 0.34), meshed by marching
+    tetrahedra in tiles of 48 × 48 m by 21 m depth bands (`ReefField.Tile`, `Band`), seam-free between tiles and bands.
+    Each level is the next band of the run's one volume (`TopDownMain.SliceOf`): her plane is the top of her slice's
+    band (drawn at `LevelMap.SwimBand`), the level below lies 21 m under it.
+  - **What is drawn**: the walls from 18 m below her plane to 16 m over it (`reef_view`), cut there by a cap (each
+    tile's last quad, laid at that height by `topdown_ground`, its rock read from the tile's density texture) that the
+    Lantern look hatches; her layer marked on the walls by a thin line in a lighter shade of the reef's own paint; rock
+    under her plane fading into the deep water over the view's lower half. Rock on the camera's side of her within
+    8–18 m of her axis dissolves to a 15–25 % blue-noise speckle (`lf_reef_dissolve`, `reef_volume` on), so she is
+    always seen; the old cutout (`SeeThrough`) is not used on an open level.
+  - **Streamed** (`ReefStreamer`, docs/STREAMING.md): tiles wanted by how soon each comes into view, built on workers
+    and uploaded at most two a frame; one streamer serves a run of open levels, so a dive keeps its tiles.
+  - **The sim's window:** the sim's map is a 110 m window onto the sea that follows her, filled from the volume's
+    density at her plane (`OpenSea.Fill`: rock a wall, water under her plane), each of her band's tiles filling its
+    part as it arrives, the field itself where no tile is yet; once she is a cell (18 m) from its middle it moves on a
+    cell and the whole world moves back with it, so no coordinate grows large; the sun's shade is cast again for it
+    (36 m past the window on every side: `SunMap.Wide`).
+  - **Its places** (`ReefPlaces`, `OpenSea.PlaceRules`): the sea is split into 72 m regions; each kind rolls in each
+    region (a shop or a clam 4 in 8, a shell cache 4 in 9, a light shrine 4 in 12, a crab's deal 4 in 15, a relic 4 in
+    35) for a spot in its deepest water near the region's middle, moved to the nearest water from which she can dive;
+    no two places of any kinds within 36 m of each other or of the lair, none within 54 m of the sea's origin, at most
+    two pearl clams a level (`ClamTuning.MostPearls`, the rest murklings' clams). The density is nudged round each
+    place, so its water is always there. Places come into the sim with the window and with her band's tiles
+    (`PlaneWorld.AddSeaPlace`), set up as on any level and seeded by where they lie; everything moves with the window.
+  - **No traps:** her start, every dive's landing, every place and the lair lie in water that reaches a spot she can
+    dive from (`ReefPlaces.Settle`, a flood over the field at her plane).
+  - **Its lair** (`ReefPlaces.Lair`): every open level has one way to its boss, a hole 90 m from the origin in the
+    seed's direction, dug in the window's map (`OpenSea.Fill`), its "X" shown from the start. It leads into the
+    depth's boss arena (its last level, as before: the boss is met there alone).
+  - **The dive** (`TopDownMain.Slide.cs`): on an open level whose way on is another she may dive anywhere the next
+    band is water under her (`PlaneWorld.DiveHere`, `OpenSea.OpenBelow`); the level below is made round that spot and
+    she lands in its nearest reachable water (`OpenSea.Landing`), over the same streamed tiles (`LevelView.AdoptReef`,
+    `ReefStreamer.Rebase`). Until the volume's sweep comes (DIVE.md), the cut simply moves on a band as she lands.
+  - **Its creatures** (`PlaneWorld.AddSeaLife`): each 48 m tile, once it lies whole in the window, brings the reef's
+    own fish at a chunk's old chance per area (×3.56, the tile's own roll rounding the count): anemones with their
+    clownfish, tangs, chromis schools, pufferlings, at open spots apart from its place and from her, seeded by where it
+    lies. Fish beyond the window leave the sim and come back with their tile.
+  - **Its corruption, hazards and specks**: murklings out of the dark round her as on a crossover level; each tile
+    brings its share of its biome's traps and of a tidy level's light specks (`SeaTiles`, the window's area in tiles),
+    specks the first time only.
+  - **Its light features** (PlaneSeaFeatures.cs): the first time a tile lies whole in the window, by its chances its
+    biome's light features (a chunk's half chance per its area), its share of a level's charge stones and perhaps a
+    light spring; a tile out of the window altogether takes them with it and brings them back as she left them. Each
+    tile also brings its share of the bubble vaults, the Ruins' amphorae and the charge stones' trio.
+  - **The reef's decoration**: each of her band's tiles grows its own on a worker as it arrives (`DecorGround.Of(sea,
+    tile)`: the density at her plane risen into a wall), the gardens and plants on the rock's sides at her plane, its
+    biome's things at their feet, drawn in sea metres so they move with the window. No kelp beds (`OpenSea.Kelp`: no
+    floor to root in, `NoFloor`).
+  - **Still apart from a template level:** no shop gates, crab's fake walls or tunnels.
 - **Holes down** (0.95.0, `TopDownGenerator.OpenHoles`, `LevelPlan.DiveHoles`; on open levels 0.96.0 to 0.121.0, none since but the lair's): a template level but a boss's has one
   to three holes down (one always, a second half the time, a third on about one level in six), each a place on the
   path. She may dive down any of them at any time, and nowhere else (no dive clock). Each is an opening in the reef
@@ -442,9 +352,12 @@ emptied, it is freed, leaving a core of light.
 - **The water's colour by depth** (0.116.0, the Lantern look; `visual_study.gdshaderinc`'s `study_sea`): what lies
   under her plane and the open deep are washed in the water's colour, turquoise in the first depths and sinking to a
   dark blue as the depth's menace grows (`reef_menace`).
-- **The cutout and the hatched cap** (0.115.0, from inkdeep-cubes; DESIGN-TOPDOWN §12): on an open level the rock on
-  the camera's side of her (and any body of rock rooted there or coming up to her) is always sliced off flat 0.5 m over
-  her plane, showing the cap inside all the rock: near-black, a grey fine-liner and bands of hatching along its edge.
+- **The cutout and the hatched cap** (0.115.0, from inkdeep-cubes; DESIGN-TOPDOWN §12): in a sub-level the rock on
+  the camera's side of her is sliced off flat 0.5 m over her plane while it hides her, showing the cap inside all the
+  rock: near-black, a grey fine-liner and bands of hatching along its edge.
+- **The reef volume's look** (0.127.0, open levels): the walls rise round her to a hatched cap 16 m over her plane and
+  fall 18 m below it into the deep water; the rock within 8-18 m of her toward the camera dissolves to a speckle, its
+  edges dashed in; her layer is a thin pale line on the walls (§5, Open levels).
 
 The [Lantern Passage visual study](VISUAL-STUDY.md) uses procedural chalk-matte reef textures and three lamp shapes, with the crossover's camera (merged in 0.114.0: its tilt and zoom, no yaw, no lead toward her beam). It runs on the same swim-plane simulation with its own light and Murkling tuning.
 

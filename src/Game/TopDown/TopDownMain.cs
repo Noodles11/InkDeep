@@ -99,7 +99,7 @@ public partial class TopDownMain : Node3D
     bool _dbgSteerFight;
     bool _dbgGate;
     /// <summary>How far behind her the cutout's line lies (metres): in a sub-level, on an open level.</summary>
-    const float SeeThroughRadius = 1.5f, SeaSeeBehind = 0.5f;
+    const float SeeThroughRadius = 1.5f;
     /// <summary>How long the cutout stays after the last moment rock hid her (s).</summary>
     const float SeeHoldSeconds = 0.8f;
     /// <summary>How far the camera leads the way she dashes (metres), and where it leads now.</summary>
@@ -631,7 +631,6 @@ public partial class TopDownMain : Node3D
             else if (arg == "--autopilot") _autopilot = true;
             else if (arg == "--dbg-explore") _autopilot = _dbgExplore = true;
             else if (arg == "--dbg-closed") _dbgClosed = true;
-            else if (arg == "--dbg-secret") _autopilot = _dbgExplore = _dbgSecret = true;
             else if (arg.StartsWith("--boss-hp=") && float.TryParse(Value("--boss-hp="), NumberStyles.Float, CultureInfo.InvariantCulture, out float bhp)) _bossHp = bhp;
             else if (arg == "--fire") _autoFire = true;
             // (Verification: as --fire, with her bubble shots in place of her beam.)
@@ -1239,9 +1238,6 @@ public partial class TopDownMain : Node3D
         AddChild(layer);
         _debugMap = new DebugMapOverlay { Visible = OS.GetCmdlineUserArgs().Contains("--f3") };
         layer.AddChild(_debugMap);
-        _seaMap = new SeaChunkMap { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
-        _seaMap.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        layer.AddChild(_seaMap);
         // The controller's crosshair: her own, the way she aims (SyncCrosshair). Under the HUD.
         _padCross = new TextureRect
         {
@@ -1837,9 +1833,8 @@ public partial class TopDownMain : Node3D
         if (Sea is null) _props.Show(_map, ReefLook.Of(_map.Id));
         else
         {
-            // (An open level's come with its chunks, those made with it first.)
+            // (An open level's come with its tiles: TopDownMain.Sea.)
             _props.SetLook(ReefLook.Of(_map.Id));
-            foreach (var (chunk, _, decor) in _levelShape!.SeaChunks) ShowSeaDecor(chunk, decor);
         }
         _puffers.Show(_world);
         _reefFish.Show(_world);
@@ -2162,8 +2157,6 @@ public partial class TopDownMain : Node3D
         _below = new LevelView { ShowShoreline = VisualStudy.Active };
         AddChild(_below);
         Timed("below.Show", () => _below.Show(shape, below: true));
-        // (Its chunks come a frame at a time while it is hidden under the slide; through a hole's portal, all at once.)
-        if (!slide) _below.ShowPendingSea(int.MaxValue);
         if (slide)
         {
             // The next slice of the same reef, under this one in the sea's own coordinates: hidden while this level's reef
@@ -2172,7 +2165,6 @@ public partial class TopDownMain : Node3D
             _belowOffset = new Vector3(shift.X, 0f, shift.Y);
             _below.Place(_belowOffset, _origin + new Vector2(shift.X, shift.Y));
             _below.Visible = false;
-            Timed("MorphSea", () => _level.MorphSea(shape));
         }
         else
         {
@@ -2689,7 +2681,7 @@ public partial class TopDownMain : Node3D
             }
         }
         if (_transition == Transition.None) StepHoles();
-        StepSea();
+        Timed("StepSea", StepSea);
         if (_diving)
         {
             StepDive(dt);
@@ -3341,15 +3333,17 @@ public partial class TopDownMain : Node3D
         if (!Paused) _wakes.Step(_world, dt, _world.Player.Position);
         _camera.SetWakes(_wakes);
         _dark.Sync(_world, _camera.Camera, _bell.GlobalPosition, dt);
-        // The cutout (inkdeep-cubes' rule, level_frame's lf_see_cut): no wall drawn but one that may be. On an open level
-        // always on, her line SeaSeeBehind behind her; in a sub-level on at once while rock hides her and SeeHoldSeconds
-        // after, then off at once. (Not while she pushes into the reef's soft edge: she rises over the rock there, PlaneGoo.cs.)
-        // (Our camera keeps its own cut-out ray: none, as before Lantern Passage.)
+        // The cutout (inkdeep-cubes' rule, level_frame's lf_see_cut): no wall drawn but one that may be. In a sub-level on
+        // at once while rock hides her and SeeHoldSeconds after, then off at once. (Not while she pushes into the reef's
+        // soft edge: she rises over the rock there, PlaneGoo.cs.) An open level's reef volume dissolves on the camera's side
+        // of her instead (reef_volume): no cut. (Our camera keeps its own cut-out ray: none, as before Lantern Passage.)
         Vector3? orthoRay = null;
-        bool open = Sea is not null;
-        bool hidden = _world.Player.Goo <= 0.02f && (open || _level.Hides(_bell.GlobalPosition, _camera.Camera.GlobalPosition, orthoRay));
-        _seeThrough = hidden ? SeeHoldSeconds : Mathf.Max(0f, _seeThrough - dt);
-        _level.SeeThrough(_bell.GlobalPosition, open ? SeaSeeBehind : SeeThroughRadius, _dbgNoCarve || _seeThrough <= 0f ? 0f : 1f, orthoRay ?? Vector3.Zero);
+        if (Sea is null)
+        {
+            bool hidden = _world.Player.Goo <= 0.02f && _level.Hides(_bell.GlobalPosition, _camera.Camera.GlobalPosition, orthoRay);
+            _seeThrough = hidden ? SeeHoldSeconds : Mathf.Max(0f, _seeThrough - dt);
+            _level.SeeThrough(_bell.GlobalPosition, SeeThroughRadius, _dbgNoCarve || _seeThrough <= 0f ? 0f : 1f, orthoRay ?? Vector3.Zero);
+        }
         // In the curse den's dark her own light is dimmed too, to about half.
         _bell.Dim = 1f - 0.475f * _dark.Amount;
         _minimap.Blackout = _dark.Amount;
@@ -3441,7 +3435,6 @@ public partial class TopDownMain : Node3D
         _diveHole = Sea is not null ? _world.HoleUnder : Math.Max(0, _world.HoleUnder);
         var next = _diveTo = DestinationOf(_diveHole);
         _sliding = Slides(next);
-        _slideCut = false;
         if (_sliding) BeginSlide(next);
         _lookFrom = _id.Haven ? ReefLook.Bay : ReefLook.Of(_id);
         _lookTo = next.Haven ? ReefLook.Bay : ReefLook.Of(next);
@@ -3542,7 +3535,8 @@ public partial class TopDownMain : Node3D
         // (After a slide she is where she dived, in the level below's own water nearest it.)
         var arrived = _sliding ? _belowMap!.Start.Position : _diveFrom - new System.Numerics.Vector2(offset.X, offset.Z);
         _sliding = false;
-        _below!.ShowPendingSea(int.MaxValue);
+        // (The reef's streamer goes on with the level below: its tiles are the same volume's.)
+        if (_level.Reef is { } reef) _below!.AdoptReef(reef);
         _level.QueueFree();
         _level = _below!;
         _level.Visible = true;
@@ -4175,9 +4169,8 @@ public partial class TopDownMain : Node3D
                 _sfx.PlayPitched("bell_ring", 1.3f + 0.7f * e.Size, -12f);
                 break;
             case PlaneEventType.SealOpened:
-                // The wall slides down into the sand; the charts show the way in. (An open level's is its chunk's own heights.)
+                // The wall slides down into the sand; the charts show the way in.
                 _level.Slide(e.Position);
-                OpenSeaSeal(e.Position);
                 _camera.Shake(0.45f);
                 _haptics.Pulse(0.7f, 0.5f, 0.45f);
                 _sfx.PlayPitched("pop", 0.35f, -2f);

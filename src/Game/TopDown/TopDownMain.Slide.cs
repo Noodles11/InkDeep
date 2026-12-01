@@ -1,4 +1,3 @@
-using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using OctoShoots.Core.Gen.TopDown;
@@ -7,28 +6,25 @@ namespace OctoShoots.Game.TopDown;
 
 /// <summary>
 /// The reef slide (as the Reef Survey prototype dives): from an open level onto the next, the level below is the next
-/// slice of the same reef, made round the spot she dives from; this level's reef morphs into its shape where it stands
-/// (LevelView.MorphSea, the ground's slide), its life fading, and the level below takes over exactly there.
+/// slice of the same reef, made round the spot she dives from; this level's life fades, and the level below takes over
+/// exactly there, over the same streamed reef (LevelView.AdoptReef, ReefStreamer.Rebase).
 /// </summary>
 public partial class TopDownMain
 {
     /// <summary>This dive is a slide; the level below being made for it.</summary>
     bool _sliding;
-    /// <summary>This slide's reef is cut whole (LevelView.SeeAll).</summary>
-    bool _slideCut;
     Task<LevelShape>? _slideShape;
 
     /// <summary>How long she gathers before the reef starts to slide, and how long it slides (s).</summary>
     const float SlideHold = 0.15f, SlideSeconds = 0.9f;
 
-    /// <summary>The slide's level below, made round where she dives (and every chunk now on screen, so all of it morphs).</summary>
+    /// <summary>The slide's level below, made round where she dives.</summary>
     void BeginSlide(LevelId next)
     {
         DropBelowView();
         var at = (_diveHole >= 0 ? HoleCenter(_diveHole) : _world.Player.Position) + _seaW;
-        var also = _level.SeaShown.ToList();
         var seed = _seed;
-        _slideShape = Task.Run(() => SeaShape(seed, next, at, also));
+        _slideShape = Task.Run(() => SeaShape(seed, next, at));
     }
 
     /// <summary>One frame of the slide: she holds till the level below is made, then the reef slides into it.</summary>
@@ -41,19 +37,10 @@ public partial class TopDownMain
             if (task.IsFaulted) GD.PushError(task.Exception?.ToString());
             else ShowBelow(task.Result, _diveHole, slide: true);
         }
-        // The level below's chunks, one a frame while it waits hidden.
-        _below?.ShowPendingSea(1);
         if (_below is not null && _belowMap is { } belowMap) OctoShoots.Game.Fx.SunMap.Prepare(belowMap, OctoShoots.Game.Fx.SunLight.Direction);
         bool ready = _below is not null && _belowCorruption is null && _belowMap is { } made && OctoShoots.Game.Fx.SunMap.Ready(made);
         if (!ready && _diveTime > SlideHold) _diveTime = SlideHold;
         float t = Mathf.Clamp((_diveTime - SlideHold) / SlideSeconds, 0f, 1f), k = Ease(t);
-        if (ready)
-        {
-            // (All its rock cut flat under the cap's hatching while it slides: the pattern stays on top.)
-            if (!_slideCut) _level.SeeAll(_bell.GlobalPosition);
-            _slideCut = true;
-            _level.SetSlide(k);
-        }
         if (ready && !_belowShaded && t > 0.5f) _belowShaded = OctoShoots.Game.Fx.SunMap.ShowAhead(_belowMap!, _belowOffset);
         // She dips and turns a little as the reef slides past her.
         float dip = Mathf.Sin(Mathf.Pi * t);

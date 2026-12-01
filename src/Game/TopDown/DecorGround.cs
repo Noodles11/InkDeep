@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Run;
 using Vector2 = System.Numerics.Vector2;
@@ -8,7 +9,7 @@ namespace OctoShoots.Game.TopDown;
 
 /// <summary>
 /// The ground the reef's decoration grows on (LevelView's flora, BiomePropView's things): a template level's square, or
-/// an open level's chunk (in sea metres, so it grows the same on every visit and meets its neighbours'). Pure: any thread.
+/// an open level's tile (in sea metres, so it grows the same on every visit and meets its neighbours'). Pure: any thread.
 /// </summary>
 internal sealed class DecorGround
 {
@@ -49,43 +50,30 @@ internal sealed class DecorGround
         Biome = map.Templated ? map.Biome : Biome.SunlitReef,
     };
 
+    /// <summary>How steeply the ground rises with the volume's density at her plane (metres a unit), and its least and most height.</summary>
+    const float TileRise = 12f, TileLow = -2.3f, TileHigh = 3f;
+
     /// <summary>
-    /// An open level's chunk: its own ground (a secret room's without its walls, and none on them, so nothing floats when
-    /// they open), off its holes, its place its one place.
+    /// An open level's tile (of her band): its ground the reef volume's density at her plane, risen into a wall where it
+    /// is rock (as the sim's window, OpenSea.Fill, but smooth), off the lair's hole, the places in it its places.
     /// </summary>
-    public static DecorGround Of(OpenSea sea, OpenSea.Chunk c)
+    public static DecorGround Of(OpenSea sea, ReefTile t)
     {
-        var open = c.Unsealed ?? c.Heights;
-        float At(float[] h, int x, int y) =>
-            h[Math.Clamp(y - (int)c.Origin.Y, 0, c.Rows - 1) * c.Stride + Math.Clamp(x - (int)c.Origin.X, 0, c.Stride - 1)];
-        float At2(float[] h, int x, int y) =>
-            c.Shown(h, Math.Clamp(y - (int)c.Origin.Y, 0, c.Rows - 1) * c.Stride + Math.Clamp(x - (int)c.Origin.X, 0, c.Stride - 1));
+        var min = new Vector2(t.X, t.Z) * ReefField.Tile;
+        var max = min + new Vector2(ReefField.Tile);
         float Height(Vector2 p)
         {
-            int ix = (int)MathF.Floor(p.X), iy = (int)MathF.Floor(p.Y);
-            float tx = p.X - ix, ty = p.Y - iy;
-            float a = At2(open, ix, iy) + (At2(open, ix + 1, iy) - At2(open, ix, iy)) * tx;
-            float b = At2(open, ix, iy + 1) + (At2(open, ix + 1, iy + 1) - At2(open, ix, iy + 1)) * tx;
-            return a + (b - a) * ty;
+            var g = new System.Numerics.Vector3(Math.Clamp((p.X - min.X) / ReefField.Cell, 0f, ReefField.TileCells), 0f, Math.Clamp((p.Y - min.Y) / ReefField.Cell, 0f, ReefField.TileCells));
+            return Math.Clamp(ReefMesher.Interpolate(t.Density, g) * TileRise, TileLow, TileHigh);
         }
-        bool Wall(Vector2 p)
-        {
-            if (c.Unsealed is null) return false;
-            int ix = (int)MathF.Round(p.X), iy = (int)MathF.Round(p.Y);
-            for (int dy = -1; dy <= 1; dy++)
-            for (int dx = -1; dx <= 1; dx++)
-                if (At(c.Heights, ix + dx, iy + dy) != At(open, ix + dx, iy + dy)) return true;
-            return false;
-        }
-        var places = new List<(Vector2, float)>();
-        if (c.Place is not null) places.Add((c.PlaceAt, 6f));
+        var lair = sea.Places.Lair.At;
         return new DecorGround
         {
             Height = Height,
-            Blocked = (p, m) => c.Holes.Exists(h => Vector2.Distance(h, p) < 3f + m) || Wall(p),
-            Places = places,
-            Lo = c.Min,
-            Hi = c.Max,
+            Blocked = (p, m) => Vector2.Distance(lair, p) < 3f + m,
+            Places = sea.Places.In(min - new Vector2(8f), max + new Vector2(8f)).Select(q => (q.At, q.Radius)).ToList(),
+            Lo = min,
+            Hi = max,
             Salt = unchecked((uint)(sea.Seed ^ (sea.Seed >> 32))),
             Biome = sea.Biome,
         };

@@ -6,31 +6,27 @@ using OctoShoots.Core.Gen.TopDown;
 namespace OctoShoots.Core.Plane;
 
 /// <summary>
-/// An open level's light features (phase 4): each chunk brings its own the first time it lies whole in the window, and
+/// An open level's light features (phase 4): each tile brings its own the first time it lies whole in the window, and
 /// takes them away when it leaves it altogether; they come back with it as she left them (a shattered pane stays
 /// shattered, a spent spring spent, an anemone's shells given).
 /// </summary>
 public sealed partial class PlaneWorld
 {
-    /// <summary>The chance a chunk holds one of its biome's light features (at half a level's count of it).</summary>
+    /// <summary>How often a chunk's area holds one of its biome's light features (at half a level's count of it): a tile's PerTile times over.</summary>
     public const float SeaFeature = 0.5f;
 
-    /// <summary>The area features are placed in: an open level's chunk (AddSeaFeatures), else the whole level.</summary>
+    /// <summary>The area features are placed in: an open level's tile (AddSeaFeatures), else the whole level.</summary>
     (Vector2 Lo, Vector2 Hi)? _area;
     Rng? _areaRng;
 
     /// <summary>What features keep clear of: her start, or on an open level wherever she is.</summary>
     Vector2 FeatureStart => _area is null ? Map.Start.Position : Player.Position;
 
-    /// <summary>A level's count of a feature, or a chunk's share of it (half, at least one).</summary>
+    /// <summary>A level's count of a feature, or one tile's feature's share of it (half, at least one).</summary>
     int AreaCount(int n) => _area is null || n <= 0 ? n : (n + 1) / 2;
 
-    /// <summary>A chunk's share of a level's count (about SeaChunks to the window), its fraction rolled.</summary>
-    static int AreaShare(int n, Rng rng)
-    {
-        float f = n / SeaChunks;
-        return (int)f + (rng.NextFloat() < f - (int)f ? 1 : 0);
-    }
+    /// <summary>A tile's share of a level's count (about SeaTiles to the window), its fraction rolled.</summary>
+    static int AreaShare(int n, Rng rng) => Rolled(n / SeaTiles, rng);
 
     static void Shuffle(List<Vector2> list, Rng rng)
     {
@@ -41,15 +37,6 @@ public sealed partial class PlaneWorld
         }
     }
 
-
-    /// <summary>The other seals of an open level's secret room (none on a template level).</summary>
-    IEnumerable<SecretSeal> RoomSeals(SecretSeal seal)
-    {
-        foreach (var f in _seaLive.Values)
-            if (f.Items.Contains(seal))
-                foreach (var o in f.Items)
-                    if (o is SecretSeal s && s != seal) yield return s;
-    }
 
     /// <summary>A grid of spots through the area, <paramref name="edge"/> in from its sides (from the level's rim on a whole level).</summary>
     IEnumerable<Vector2> GridSpots(float edge, float step)
@@ -62,7 +49,7 @@ public sealed partial class PlaneWorld
             yield return new Vector2(x, y);
     }
 
-    /// <summary>A chunk's features: its box (in the window plus <see cref="_shifted"/>, so it holds still), and the shift when it was parked.</summary>
+    /// <summary>A tile's features: its box (in the window plus <see cref="_shifted"/>, so it holds still), and the shift when it was parked.</summary>
     sealed class SeaFeatures
     {
         public readonly List<object> Items = new();
@@ -74,11 +61,11 @@ public sealed partial class PlaneWorld
     Vector2 _shifted;
 
     /// <summary>
-    /// A chunk's light features, now it lies whole in the window: those it had, back where they were; else, the first
-    /// time, by its chance one of its biome's light features, its share of the level's charge stones, and perhaps a
-    /// light spring (one to a window, about).
+    /// A tile's light features, now it lies whole in the window: those it had, back where they were; else, the first
+    /// time, by its chances its biome's light features, its share of the level's charge stones, and perhaps a light
+    /// spring (one to a window, about).
     /// </summary>
-    void AddSeaFeatures(Vector2 min, Vector2 max, Vector2 inSea, Func<float, Vector2?> spot, IReadOnlyList<(Vector2 At, Vector2 Way, float Half)> seals)
+    void AddSeaFeatures(Vector2 min, Vector2 max, Vector2 inSea, Func<float, Vector2?> spot)
     {
         if (_seaLive.ContainsKey(inSea)) return;
         if (_seaParked.Remove(inSea, out var back))
@@ -100,7 +87,7 @@ public sealed partial class PlaneWorld
         var rng = new Rng(Map.Seed ^ 0x5EAF_EA7UL ^ ((ulong)(uint)(int)MathF.Round(inSea.X) << 32) ^ (uint)(int)MathF.Round(inSea.Y));
         var had = (OpticWalls.Count, Flora.Count, LightRooms.Count, Pockets.Count, Fauna.Count, ChargeStones.Count, Springs.Count);
         var more = (Vases.Count, Vaults.Count, Seals.Count, Trio);
-        if (rng.NextFloat() < 1f / SeaChunks && spot(SpringTuning.Clearance) is { } at)
+        if (rng.NextFloat() < 1f / SeaTiles && spot(SpringTuning.Clearance) is { } at)
         {
             float pool = SpringTuning.Pool * (1f + OctoShoots.Core.Items.LuckTuning.SpringPool(Map.Luck));
             Springs.Add(new LightSpring { Position = at, Pool = pool, PoolMax = pool });
@@ -111,7 +98,7 @@ public sealed partial class PlaneWorld
         _areaRng = rng;
         try
         {
-            if (rng.NextFloat() < SeaFeature)
+            for (int i = Rolled(SeaFeature * PerTile, rng); i > 0; i--)
             {
                 Features = has[rng.Int(has.Count)];
                 if (Options.Optics && !Map.Rift) PlaceOpticWalls();
@@ -119,18 +106,11 @@ public sealed partial class PlaneWorld
                 if (Options.Pockets && !Map.Rift) PlacePockets();
                 if (Options.Fauna && !Map.Rift) PlaceFauna();
             }
-            float n = ChargeStoneCount / SeaChunks;
+            float n = ChargeStoneCount / SeaTiles;
             PlaceChargeStones(min + new Vector2(2f), max - new Vector2(2f), (int)n + (rng.NextFloat() < n - (int)n ? 1 : 0), 300, rng);
             PlaceChargeTrio();
             if (Options.Vases || Map.Biome == OctoShoots.Core.Run.Biome.SunkenRuins) PlaceVases();
             PlaceVaults();
-            // A secret room's ways in: a sealed wall across each (its heights are the chunk's own).
-            foreach (var (wayAt, way, half) in seals)
-            {
-                var rock = new WeakRock(wayAt - way * OpenSea.SealThick, MathF.Min(half + 0.5f, WeakRock.GateHalf + WeakRock.GateMore), -1, way, OpenSea.SealThick, SealKind.Secret);
-                Seals.Add(new SecretSeal { Rock = rock, Facing = way, Emblem = rock.Center + way * rock.Thick });
-                _rocks.Add(rock);
-            }
         }
         finally
         {
@@ -153,11 +133,11 @@ public sealed partial class PlaneWorld
         _seaLive[inSea] = mine;
     }
 
-    /// <summary>The window moved on: every chunk's features with it; those of a chunk now out of it altogether parked.</summary>
+    /// <summary>The window moved on: every tile's features with it; those of a tile now out of it altogether parked.</summary>
     void ShiftSeaFeatures(Vector2 by)
     {
         _shifted += by;
-        // (Every wall in the sim's rocks is a chunk's: a seal's, a curtain's.)
+        // (Every wall in the sim's rocks is the window's own: a curtain's.)
         for (int i = 0; i < _rocks.Count; i++) _rocks[i] = _rocks[i] with { Center = _rocks[i].Center - by };
         foreach (var s in _seaLive.Values)
             foreach (var o in s.Items) MoveFeature(o, by);

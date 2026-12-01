@@ -111,14 +111,16 @@ float lf_reef_drift(vec2 frag) {
 	return texture(reef_dissolve_noise, frag / (size * 11.0) + vec2(0.37, 0.19)).r;
 }
 
-// How dissolved a point is (0..1): ramping up ahead of her toward the camera, broader off her axis so she stays clear.
+// How dissolved a point is (0..1): ramping up ahead of her toward the camera, broader off her axis so she stays clear,
+// within a well round her axis.
 float lf_reef_dissolved(vec3 world, vec2 frag) {
 	vec3 from = world - reef_player;
 	float ahead = dot(from, reef_camera_back);
 	if (ahead <= 0.0) return 0.0;
 	vec3 offset = from - ahead * reef_camera_back;
 	float feather = 0.9 + (3.4 + lf_reef_drift(frag) * 2.0) * smoothstep(25.0, 625.0, dot(offset, offset));
-	return smoothstep(0.0, feather, ahead);
+	// (InkDeep's camera looks nearly straight down: all over her would go, so only a well round her axis does, 8–18 m.)
+	return smoothstep(0.0, feather, ahead) * (1.0 - smoothstep(64.0, 324.0, dot(offset, offset)));
 }
 
 // True where the dissolve drops this pixel: 15–25 % of it kept where fully dissolved, her layer's line mostly kept. The

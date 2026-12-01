@@ -248,8 +248,9 @@ void fragment() {
 	// The caustics ride to light() in BACKLIGHT (this shader does its own lighting, so nothing else reads it).
 	// (And how much the showcase shows it as it is, in .y: lit plainly there, not in the drawn look's steps.)
 	// (.z: the see floor, lit as the open floor is, out of the rock's shadow over it.)
-	// The deep under an open level's water (OpenSea.Deep): the next slice's reef, fading into the clear deep water.
-	float mist = smoothstep(-1.4, -6.0, world.y);
+	// The deep under an open level's water: the volume's rock fading into the deep water over the view's lower half
+	// (reef_volume), else what lies under a level's plane.
+	float mist = reef_volume > 0.5 ? smoothstep(reef_plane_y - 4.0, reef_plane_y - reef_view.x, world.y) : smoothstep(-1.4, -6.0, world.y);
 	s.albedo = mix(s.albedo, reef_water_deep * 0.6, mist * 0.85);
 	s.emission = mix(s.emission, reef_water_deep * 0.4, mist * 0.8);
 	s.caustic *= 1.0 - mist;

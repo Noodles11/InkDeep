@@ -8,15 +8,15 @@ using OctoShoots.Core.Items;
 namespace OctoShoots.Core.Plane;
 
 /// <summary>
-/// An open level's places (OpenSea.PlaceRules, phase 2): each comes into the sim with its chunk (AddSeaPlace), set up as
+/// An open level's places (OpenSea.PlaceRules, phase 2): each comes into the sim with its tile (AddSeaPlace), set up as
 /// it would be on any level, only one at a time; and everything of them moves with the window (ShiftWindow).
 /// </summary>
 public sealed partial class PlaneWorld
 {
     /// <summary>
-    /// A chunk's place, come into the window: a place on the map (its index), and what it holds: a clam with its pearl or
-    /// murkling, a cache's shells, a shop's or a shrine's stands, a crab's deal, a relic (or a pearl if she has it). A
-    /// hole is the map's own (OpenSea.Fill). Seeded by where it lies in the sea, so the same chunk holds the same.
+    /// A place (ReefPlaces), come into the window: a place on the map (its index), and what it holds: a clam with its
+    /// pearl or murkling, a cache's shells, a shop's or a shrine's stands, a crab's deal, a relic (or a pearl if she has
+    /// it). A hole is the map's own (OpenSea.Fill). Seeded by where it lies in the sea, so the same place holds the same.
     /// </summary>
     public int AddSeaPlace(PoiKind kind, Vector2 at, Vector2 inSea)
     {
@@ -52,15 +52,12 @@ public sealed partial class PlaneWorld
     }
 
     /// <summary>
-    /// A chunk's life, once it lies whole in the window (its heights there): the reef's own fish, each kind by its chance
-    /// (SeaLife), at open spots of it apart from its place and from her. Seeded by where it lies in the sea.
+    /// A tile's life, once it lies whole in the window: the reef's own fish, each kind as often to the area as a chunk
+    /// once held it (SeaLife, PerTile), at open spots of it apart from its place and from her. Seeded by where it lies
+    /// in the sea.
     /// </summary>
-    /// <param name="ways">Its ways out (in the window): where, which way out, the way's half width, whether it is this chunk's (a curtain's).</param>
-    /// <param name="sealed">It is a secret room: its ways sealed.</param>
-    public void AddSeaLife(Vector2 min, Vector2 max, Vector2 inSea, Vector2? place,
-        IReadOnlyList<(Vector2 At, Vector2 Way, float Half, bool Own)>? ways = null, bool @sealed = false)
+    public void AddSeaLife(Vector2 min, Vector2 max, Vector2 inSea, Vector2? place)
     {
-        ways ??= Array.Empty<(Vector2, Vector2, float, bool)>();
         var rng = new Rng(Map.Seed ^ 0x11FE_5EAUL ^ ((ulong)(uint)(int)MathF.Round(inSea.X) << 32) ^ (uint)(int)MathF.Round(inSea.Y));
         var taken = new System.Collections.Generic.List<Vector2>();
         if (place is { } pl) taken.Add(pl);
@@ -77,42 +74,42 @@ public sealed partial class PlaneWorld
             return null;
         }
         // Its light features first (they keep their own dice: phase 4, PlaneSeaFeatures.cs).
-        AddSeaFeatures(min, max, inSea, r => Spot(r, false), @sealed ? ways.Select(w => (w.At, w.Way, w.Half)).ToList() : new List<(Vector2, Vector2, float)>());
-        // The Kelp Forest's curtains: across some of its ways (each way is one chunk's), never a secret room's.
-        if (HasHazards(OctoShoots.Core.Run.Biome.KelpForest) && !@sealed)
-            foreach (var (at, way, half, own) in ways)
-                if (own && rng.NextFloat() < SeaCurtain && !Curtains.Exists(c => Vector2.Distance(c.Rock.Center, at) < 1f))
-                {
-                    var rock = new WeakRock(at, half + HazardTuning.CurtainPast, -1, way, HazardTuning.CurtainThick, SealKind.Path);
-                    Curtains.Add(new PlaneKelpCurtain { Rock = rock });
-                    _rocks.Add(rock);
-                }
-        if (rng.NextFloat() < SeaAnemone && Spot(ReefFishTuning.ClownRange, true) is { } a) AddAnemone(a, rng);
-        if (rng.NextFloat() < SeaTangs && Spot(ReefFishTuning.TangRadius + 0.6f, false) is { } t) AddTangs(t, 1 + rng.Int(2), rng);
-        // (A school the adventure's size: a template level's few big ones would crowd a sea of chunks.)
-        if (rng.NextFloat() < SeaSchool && Spot(2f, false) is { } s) AddSchool(s, AdventureTuning.SchoolMin + rng.Int(AdventureTuning.SchoolMax - AdventureTuning.SchoolMin + 1), rng);
-        if (rng.NextFloat() < SeaPuffers && Spot(PufferlingTuning.CalmRadius + 0.5f, false) is { } f) AddPufferlings(f, 1 + rng.Int(3), rng);
+        AddSeaFeatures(min, max, inSea, r => Spot(r, false));
+        for (int i = Rolled(SeaAnemone * PerTile, rng); i > 0; i--)
+            if (Spot(ReefFishTuning.ClownRange, true) is { } a) AddAnemone(a, rng);
+        for (int i = Rolled(SeaTangs * PerTile, rng); i > 0; i--)
+            if (Spot(ReefFishTuning.TangRadius + 0.6f, false) is { } t) AddTangs(t, 1 + rng.Int(2), rng);
+        // (A school the adventure's size: a template level's few big ones would crowd the sea.)
+        for (int i = Rolled(SeaSchool * PerTile, rng); i > 0; i--)
+            if (Spot(2f, false) is { } s) AddSchool(s, AdventureTuning.SchoolMin + rng.Int(AdventureTuning.SchoolMax - AdventureTuning.SchoolMin + 1), rng);
+        for (int i = Rolled(SeaPuffers * PerTile, rng); i > 0; i--)
+            if (Spot(PufferlingTuning.CalmRadius + 0.5f, false) is { } f) AddPufferlings(f, 1 + rng.Int(3), rng);
         // Its biome's traps (the Ruins' darts, the Shipwreck's cannons), as many to the window as a level holds.
         bool ruins = HasHazards(OctoShoots.Core.Run.Biome.SunkenRuins), wreck = HasHazards(OctoShoots.Core.Run.Biome.Shipwreck);
-        if ((ruins || wreck) && rng.NextFloat() < (ruins ? HazardTuning.DartTraps : HazardTuning.Cannons) / SeaChunks)
-            for (int k = 0; k < 40 && !TryTrap(new Vector2(rng.Range(min.X, max.X), rng.Range(min.Y, max.Y)), Player.Position, rng, wreck); k++) { }
+        if (ruins || wreck)
+            for (int i = Rolled((ruins ? HazardTuning.DartTraps : HazardTuning.Cannons) / SeaTiles, rng); i > 0; i--)
+                for (int k = 0; k < 40 && !TryTrap(new Vector2(rng.Range(min.X, max.X), rng.Range(min.Y, max.Y)), Player.Position, rng, wreck); k++) { }
         // Its light specks, the first time only (those she gathers never come back), as many to the window as a level holds.
         if (!Options.Specks || !_specked.Add(inSea)) return;
         var (want, worth) = SpeckCount();
-        float n = want / SeaChunks;
-        int count = (int)n + (rng.NextFloat() < n - (int)n ? 1 : 0);
+        int count = Rolled(want / SeaTiles, rng);
         for (int i = 0; i < count && Spot(SpeckTuning.Clearance, false) is { } at; i++) AddSpeck(at, rng.Range(SpeckTuning.Least, SpeckTuning.Most) * worth, Vector2.Zero);
     }
 
-    /// <summary>The chance a chunk's way holds a kelp curtain (the Kelp Forest).</summary>
-    public const float SeaCurtain = OpenSea.NoFloor ? 0f : 0.2f;
-    /// <summary>About how many chunks' life lies in the window at once (each chunk brings its share of a level's traps and specks).</summary>
-    const float SeaChunks = 12f;
-    /// <summary>The chunks (by where they lie in the sea) whose specks have come.</summary>
+    /// <summary>
+    /// How many tiles' life lies in the window at once, by area (each tile brings its share of a level's traps, specks,
+    /// stones and springs: a chunk's was a twelfth, and a tile holds PerTile chunks' area).
+    /// </summary>
+    const float SeaTiles = 12f / PerTile;
+    /// <summary>A tile's area in chunks' (a 48 m tile over a chunk of two 18 m cells): its chances are a chunk's this many times over.</summary>
+    const float PerTile = ReefField.Tile * ReefField.Tile / (2f * OpenSea.Cell * OpenSea.Cell);
+    /// <summary>A count with a fraction: its whole part, and one more by the fraction's chance.</summary>
+    static int Rolled(float n, Rng rng) => (int)n + (rng.NextFloat() < n - (int)n ? 1 : 0);
+    /// <summary>The tiles (by where they lie in the sea) whose specks have come.</summary>
     readonly System.Collections.Generic.HashSet<Vector2> _specked = new();
 
     /// <summary>
-    /// How often a chunk holds each kind of the reef's fish (an anemone with its clownfish, tangs, a chromis school,
+    /// How often a chunk's area holds each kind of the reef's fish (an anemone with its clownfish, tangs, a chromis school,
     /// pufferlings): about as many to the window as a template level holds.
     /// </summary>
     public const float SeaAnemone = 0.5f, SeaTangs = 0.5f, SeaSchool = 0.2f, SeaPuffers = 0.35f;
@@ -181,7 +178,7 @@ public sealed partial class PlaneWorld
 
     /// <summary>
     /// The fish beyond the window let go (each with its anemone's or school's), the rest re-pointed at theirs: what lies
-    /// out of the window is rock to the sim, and a chunk's fish come back with it (AddSeaLife).
+    /// out of the window is rock to the sim, and a tile's fish come back with it (AddSeaLife).
     /// </summary>
     void DropOutside()
     {

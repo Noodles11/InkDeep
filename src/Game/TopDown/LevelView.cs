@@ -16,7 +16,7 @@ public sealed class LevelShape
 {
     public sealed record Surface(Vector3[] Vertices, Vector3[] Normals, Color[] Colors, int[] Indices);
 
-    public LevelMap Map { get; private init; } = null!;
+    public LevelMap Map { get; init; } = null!;
     public List<Surface> Ground { get; } = new();
     /// <summary>Per cave, its roof (null where the roof is flush with the ground).</summary>
     public List<Surface?> Lids { get; } = new();
@@ -35,18 +35,9 @@ public sealed class LevelShape
     /// </summary>
     public IReadOnlyList<LevelShape> Caves { get; set; } = Array.Empty<LevelShape>();
 
-    /// <summary>An open level's sea (its map a window onto it, its corner at SeaOrigin), and the chunks made with it (round her start).</summary>
-    public OpenSea? Sea { get; private init; }
-    public System.Numerics.Vector2 SeaOrigin { get; private init; }
-    public List<(OpenSea.Chunk Chunk, Surface? Ground, LevelView.SeaDecor Decor)> SeaChunks { get; } = new();
-
-    /// <summary>An open level's shape: no ground of its own, its first chunks and their meshes.</summary>
-    public static LevelShape OfSea(LevelMap map, OpenSea sea, System.Numerics.Vector2 origin, IEnumerable<(OpenSea.Chunk, Surface?, LevelView.SeaDecor)> chunks)
-    {
-        var shape = new LevelShape { Map = map, Sea = sea, SeaOrigin = origin };
-        shape.SeaChunks.AddRange(chunks);
-        return shape;
-    }
+    /// <summary>An open level's sea (its map a window onto it, its corner at SeaOrigin): no ground of its own, its reef streamed (ReefStreamer).</summary>
+    public OpenSea? Sea { get; init; }
+    public System.Numerics.Vector2 SeaOrigin { get; init; }
 
     /// <summary>Pure work on the map: safe to run on any thread.</summary>
     public static LevelShape Prepare(LevelMap map)
@@ -296,9 +287,7 @@ public partial class LevelView : Node3D
             _tunnelRoofs[corridor] = roof;
             AddChild(new MeshInstance3D { Mesh = ToMesh(surface), MaterialOverride = roof });
         }
-        // (An open level's window holds its chunks' canopies for the sun's map only: each chunk draws its own, ShowSeaCanopies.)
-        if (shape.Sea is null)
-            foreach (var canopy in map.Canopies) AddCanopy(canopy);
+        foreach (var canopy in map.Canopies) AddCanopy(canopy);
         AddShopGates(map);
         AddDoors(map, shape);
         // Sealed walls: the reef wall carried on across their passage (LevelMap.Sealed), in the reef's own ground, so each is
@@ -336,7 +325,8 @@ public partial class LevelView : Node3D
         ShowHoleCovers(map);
         if (!below) ShowCrack(map);
         _seaRoot = null;
-        if (shape.Sea is not null) ShowSea(shape, later: below);
+        Reef = null;
+        if (shape.Sea is not null) ShowSea(shape, below);
         if (OS.GetCmdlineUserArgs().Contains("--dbg-nocanopy")) foreach (var c in _canopies) c.Material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("fade"), 0f);
     }
 
@@ -371,7 +361,7 @@ public partial class LevelView : Node3D
     public void Place(Vector3 offset, Vector2 origin)
     {
         Position = offset;
-        foreach (var m in _materials)
+        foreach (var m in Materials)
         {
             m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("level_offset"), offset);
             m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("level_origin"), origin);
@@ -381,7 +371,7 @@ public partial class LevelView : Node3D
     /// <summary>The level's corruption on its floor (docs/CORRUPTION.md): the field's texture, or null for none.</summary>
     public void SetCorruption(Texture2D? texture)
     {
-        foreach (var m in _materials)
+        foreach (var m in Materials)
         {
             m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("corruption_map"), texture is null ? default(Variant) : texture);
             m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("corruption_on"), texture is null ? 0f : 1f);
@@ -401,7 +391,7 @@ public partial class LevelView : Node3D
         if (v == _seeThrough && orthoRay == _seeThroughRay) return;
         _seeThrough = v;
         _seeThroughRay = orthoRay;
-        foreach (var m in _materials)
+        foreach (var m in Materials)
         {
             m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("see_through"), KeptWhole(m) ? v with { W = 0f } : v);
             // (Cut at the swim plane's own height, never her bobbing: where the caps lie.)
@@ -422,7 +412,7 @@ public partial class LevelView : Node3D
         var v = new Vector4(her.X, her.Z, 1e4f, 1f);
         _seeThrough = v;
         SeeCutStale();
-        foreach (var m in _materials)
+        foreach (var m in Materials)
         {
             m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("see_through"), KeptWhole(m) ? v with { W = 0f } : v);
             m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("see_through_y"), Position.Y + LevelMap.SwimBand);
@@ -516,7 +506,7 @@ public partial class LevelView : Node3D
         else _seeCut.Update(image);
         // (Texel centres on the metres: its corner half a metre short of the first.)
         _seeCutBox = new Vector3(x0 - 0.5f + Position.X, y0 - 0.5f + Position.Z, n);
-        foreach (var m in _materials)
+        foreach (var m in Materials)
         {
             m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("see_cut"), _seeCut);
             m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("see_cut_box"), _seeCutBox);
@@ -619,7 +609,7 @@ public partial class LevelView : Node3D
 
     public void SetPortal(Vector2 centre, float radius, int mode)
     {
-        foreach (var m in _materials) m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("portal"), new Vector4(centre.X, centre.Y, radius, mode));
+        foreach (var m in Materials) m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("portal"), new Vector4(centre.X, centre.Y, radius, mode));
     }
 
     /// <summary>The level below becomes the current one, back at the origin: its Crack, its lights.</summary>
@@ -1470,8 +1460,6 @@ public partial class LevelView : Node3D
     {
         var her = new Vector3(player.X, LevelMap.SwimBand, player.Y);
         var sight = (camera - her).Normalized();
-        // (An open level's chunks' canopies stand in sea metres: she is looked for there.)
-        var herSea = her + new Vector3(_seaAt.X, 0f, _seaAt.Y);
         var hiddenCaves = new HashSet<int>();
         var hiddenTunnels = new HashSet<int>();
         var hide = new bool[_canopies.Count];
@@ -1479,9 +1467,9 @@ public partial class LevelView : Node3D
         {
             var c = _canopies[i].Canopy;
             // A sealed secret's roof stays: she cannot be in there, and it must not show there is a chamber under it.
-            if (c.Kind == CanopyKind.CaveRoof && _sealedCaves.Contains(CaveOf(c)) || _seaKept.Contains(c)) continue;
+            if (c.Kind == CanopyKind.CaveRoof && _sealedCaves.Contains(CaveOf(c))) continue;
             var (lo, hi) = _spans.TryGetValue(c, out var span) ? span : (c.Bottom, c.Top);
-            if (!Blocks(c, lo, hi, _seaCanopies.Contains(c) ? herSea : her, sight) && !ShopRoof(c)) continue;
+            if (!Blocks(c, lo, hi, her, sight) && !ShopRoof(c)) continue;
             hide[i] = true;
             if (c.Kind == CanopyKind.CaveRoof && CaveOf(c) is int cave and >= 0) hiddenCaves.Add(cave);
             if (c.Kind == CanopyKind.TunnelRoof) hiddenTunnels.Add(c.Corridor);
