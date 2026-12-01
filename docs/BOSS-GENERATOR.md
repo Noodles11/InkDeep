@@ -281,7 +281,8 @@ a clam shuffles aside and lies open — and is gone once off screen. The Crack o
 - Shared pieces stay in `BossView`: the pearl (where the sim has it), the crust (lumps gathered on the mutation sites
   and over the pearl, two a layer; the stain deepens with the crust too), the drip, the pulse rings, the sacs bursting,
   the freeing, and the arena (shadow, landing wave, mud cloud, snap rim). A hit only brightens the body a little.
-- Verification: `--boss=<Concept>` (or `queen`) names the boss, `--boss-level` starts on the depth's boss level,
+- Verification: `--boss=<Concept>` (or `queen`) names the boss, `--boss-level` starts on the depth's fork level (an open level; `--boss=`
+  applies to its sea arena),
   `--at=boss-near` and `--dbg-follow=boss` frame it.
 
 ## 14. Tests

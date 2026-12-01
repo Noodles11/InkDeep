@@ -49,6 +49,8 @@ public partial class BossView
     void SyncStands(PlaneBoss boss, float dt)
     {
         if (_standRoots.Count == 0) return;
+        // (Placed each frame: an open level's window moves the stands with it.)
+        for (int i = 0; i < _standRoots.Count; i++) _standRoots[i].Position = new Vector3(boss.Stands[i].X, LevelMap.SwimBand - 1.2f, boss.Stands[i].Y);
         foreach (var (pivot, phase) in _stalks)
             pivot.Rotation = new Vector3(0.12f * Mathf.Sin(_time * 0.7f + phase), 0f, 0.1f * Mathf.Cos(_time * 0.55f + phase * 1.3f));
         _hide = Mathf.MoveToward(_hide, boss.Hidden && !boss.Freed ? 1f : 0f, dt * 2f);

@@ -136,7 +136,7 @@ public partial class LevelView
             return;
         }
         _flora.AddTo(node, decor.Flora);
-        if (OS.GetCmdlineUserArgs().Length > 0) GD.Print($"Tile decor {t.X},{t.Z}: {decor.Flora.Count} plants, {decor.Props.Count} parts, grown in {decor.GrowMs:0} ms");
+        if (Reef.Perf) GD.Print($"Tile decor {t.X},{t.Z}: {decor.Flora.Count} plants, {decor.Props.Count} parts, grown in {decor.GrowMs:0} ms");
         Reef.ShowDecor(t, node);
     }
 

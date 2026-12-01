@@ -249,7 +249,7 @@ public sealed partial class PlaneWorld
     /// <summary>
     /// The battle runs: from her coming into the arena until the boss is freed. The arena stays open — she may leave it,
     /// and so may a boss that chases her; mobs and shots come and go — unless the boss's author bars it (BossSpec.Blockade,
-    /// PlaneSeals' BarArena).
+    /// PlaneSeals' BarArena; never a sea arena's).
     /// </summary>
     public bool BossBattle { get; private set; }
     /// <summary>A boss arena on the level: a boss level's (not the tutorial's rift), or an open level's sea arena while it is in the window.</summary>
@@ -404,7 +404,8 @@ public sealed partial class PlaneWorld
                     BossBattle = true;
                     // (A sea arena's reef fish may have wandered in.)
                     if (_seaArena is not null) ClearArena();
-                    if (boss.Spec.Blockade) BarArena();
+                    // (A sea arena's door is never barred: the fight is optional, she may always leave.)
+                    if (boss.Spec.Blockade && _seaArena is null) BarArena();
                     Events.Add(new PlaneEvent(PlaneEventType.BattleBegan, ArenaCenter, Vector2.Zero));
                     // The adventure's Drippus Prime wastes no time: it starts drawing the level's ink to it at once.
                     if (Dots is not null && IsDrippus(boss))

@@ -2305,11 +2305,11 @@ public partial class TopDownMain : Node3D
                 .Select(a => (System.Numerics.Vector2?)(_map.Exit.Position + new System.Numerics.Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (_map.Exit.Radius + 2.5f)))
                 .FirstOrDefault(q => q is { } v && _world.Clear(v, 0.8f) && _world.LineOfSight(v, _map.Exit.Position)),
             // Inside Queen Clam's arena: the fight starts at once.
-            "arena" => _map.HasBoss ? _world.ArenaCenter + new System.Numerics.Vector2(0f, _world.ArenaRadius * 0.55f) : null,
+            "arena" => _world.HasArena ? _world.ArenaCenter + new System.Numerics.Vector2(0f, _world.ArenaRadius * 0.55f) : null,
             // Close in front of the boss (captures of its body).
-            "boss-near" => _map.HasBoss ? _world.ArenaCenter + new System.Numerics.Vector2(0f, 6.5f) : null,
+            "boss-near" => _world.HasArena ? _world.ArenaCenter + new System.Numerics.Vector2(0f, 6.5f) : null,
             // The same encounter from lower in the arena, leaving room for the walls in a capture.
-            "boss-wide" => _map.HasBoss ? _world.ArenaCenter + new System.Numerics.Vector2(-3.8f, 11f) : null,
+            "boss-wide" => _world.HasArena ? _world.ArenaCenter + new System.Numerics.Vector2(-3.8f, 11f) : null,
             // Out from the first bubble vault, facing it (--dbg-vault shines at it).
             // By the light shrine, and on it (it gives its pearl).
             "shrine" => _world.Stands.Where(t => t.Kind == StandKind.Shrine).Select(t => (System.Numerics.Vector2?)(t.Position + new System.Numerics.Vector2(0f, 3f))).FirstOrDefault(),

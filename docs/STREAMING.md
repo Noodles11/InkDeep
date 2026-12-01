@@ -71,6 +71,6 @@ prototype's `reef_world.gd`; GAME.md §5, Open levels).
 - **A dive:** it waits until the band below's tiles in view are uploaded (`ReefStreamer.BandReady`), then the cut
   sweeps the band down (`ReefStreamer.Depth` 0 → 21 m, its tiles lifted by as much, the bands wanted and shown
   following the depth: DIVE.md §3); then the streamer goes on with the level below (`ReefStreamer.Rebase`): its tiles
-  kept and moved up a band, those of the three bands round her new plane built again with its places' water nudges, shown meanwhile
+  kept and moved up a band, those of the four bands round her new plane (−2 to +1) built again with its places' water nudges, shown meanwhile
   (the nudges reach the plane her band shares with the one under it, so that one takes them too: whichever builds
   first, the shared plane is the same).

@@ -208,6 +208,25 @@ public class SeaArenaTests
     }
 
     [Fact]
+    public void SeaArena_BlockadeNeverBarsTheDoor()
+    {
+        var (w, origin, a) = World();
+        Assert.True(Clam.Blockade);
+        Add(w, origin, a, Clam);
+        var seal = w.Seals.Single();
+        w.DebugOpenSeal(seal);
+        var her = w.ArenaCenter + new Vector2(0f, 7f);
+        for (int i = 0; i < PlaneWorld.TickRate && !w.BossBattle; i++)
+        {
+            w.Player.Position = w.Player.PrevPosition = her;
+            w.Step(default);
+        }
+        Assert.True(w.BossBattle);
+        Assert.True(seal.Open);
+        Assert.False(seal.Barred);
+    }
+
+    [Fact]
     public void SeaArena_UnfreedIsForgotten()
     {
         var (w, origin, a) = World();

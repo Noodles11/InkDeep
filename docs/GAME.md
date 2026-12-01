@@ -174,13 +174,16 @@ the reef was never being called home. It was being kept.
     nudges. The door is shut by a boss seal (`ReefPlaces.SealOf`, `SealKind.Boss`), opened by her light as any boss
     seal. It comes into the sim once its disc and its seal lie in the window (`PlaneWorld.AddSeaArena`, before the
     places and life of the same refresh, which keep out of it; whatever life is inside goes) and leaves once its middle
-    has left it. Inside waits the depth's boss (`BossRoster`, its seed mixed with the level's, so a depth's levels
+    has left it. It is never added while she is in its door or inside its seal's line (she could swim in while it was
+    out of the sim): it waits for a later move of the window, so its seal never shuts on her. Inside waits the depth's boss (`BossRoster`, its seed mixed with the level's, so a depth's levels
     meet different ones), fought as on a boss level and holding its corrupted pearl; freed, the pearl is cleansed and
     left where it sat, and that boss never comes back while the level lasts. The fight is **optional**: she may dive
-    anywhere at any time, fight or not, and nothing on the level waits on it. While she fights within 6 m of the
+    anywhere at any time, fight or not, and nothing on the level waits on it. A sea arena's door is never barred (a
+    boss's `Blockade` holds only in a template boss level's arena): she may always leave. While she fights within 6 m of the
     arena's rim the window holds still; if it moves with a fight under way (she left it), the fight is forgotten and
     the boss is fresh when the arena comes back. The arena's "X" shows from the start until its boss is freed.
-    Every shot in flight (hers and the boss's) is cleared when the window moves. There are **no boss levels** in the
+    Every shot in flight (hers and the boss's) is cleared when the window moves, except lobbed ink bombs (the boss's
+    `ArcBombs`) and murklings' shots, which move back with the window. There are **no boss levels** in the
     crossover any more: a depth's former boss level (The Approach) is an open level like the rest, and the lair hole
     that led down to it is gone.
   - **The dive** (`TopDownMain.Slide.cs`, 0.128.0): on an open level whose way on is another she may dive wherever

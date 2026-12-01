@@ -19,8 +19,6 @@ public partial class TopDownMain
     OpenSea? Sea => _levelShape?.Sea;
     /// <summary>The window's corner in the sea (sea metres, whole cells).</summary>
     System.Numerics.Vector2 _seaW;
-    /// <summary>The holes she has found (sea metres).</summary>
-    readonly List<System.Numerics.Vector2> _seaFound = new();
     /// <summary>Her band's tiles' decoration being grown on workers.</summary>
     readonly Dictionary<(int X, int Z), Task<LevelView.SeaDecor>> _seaDecor = new();
     /// <summary>Her band's tiles uploaded whose decoration is yet to be grown (at most <see cref="DecorJobs"/> at a time, the nearest first: the tiles' builds share the pool).</summary>
@@ -89,12 +87,11 @@ public partial class TopDownMain
         return new System.Numerics.Vector2(Mathf.Round((at.X - half) / OpenSea.Cell) * OpenSea.Cell, Mathf.Round((at.Y - half) / OpenSea.Cell) * OpenSea.Cell);
     }
 
-    /// <summary>An open level entered: its reef streamed from its slice (the tiles kept from the level above, if she dived), nothing found yet.</summary>
+    /// <summary>An open level entered: its reef streamed from its slice (the tiles kept from the level above, if she dived).</summary>
     void EnterSea()
     {
         _seaDecor.Clear();
         _seaDecorWaiting.Clear();
-        _seaFound.Clear();
         _seaLife.Clear();
         _seaPlaced.Clear();
         _seaLast = null;
@@ -153,7 +150,7 @@ public partial class TopDownMain
         return (min, min + new System.Numerics.Vector2(ReefField.Tile));
     }
 
-    /// <summary>Once a frame on an open level: the reef streamed round her, one tile's decoration shown, the window moved on, the holes she has found.</summary>
+    /// <summary>Once a frame on an open level: the reef streamed round her, one tile's decoration shown, the window moved on.</summary>
     void StepSea()
     {
         if (Sea is not { } sea || _level.Reef is not { } reef) return;
@@ -199,11 +196,6 @@ public partial class TopDownMain
         int dx = off.X > OpenSea.Cell ? 1 : off.X < -OpenSea.Cell ? -1 : 0, dy = off.Y > OpenSea.Cell ? 1 : off.Y < -OpenSea.Cell ? -1 : 0;
         bool fighting = _world.BossBattle && System.Numerics.Vector2.Distance(her, _world.ArenaCenter) < _world.ArenaRadius + 6f;
         if ((dx != 0 || dy != 0) && !fighting) ShiftSea(new System.Numerics.Vector2(dx, dy) * OpenSea.Cell);
-        foreach (var hole in _map.Holes)
-        {
-            var at = hole.Shaft.Center + _seaW;
-            if (System.Numerics.Vector2.Distance(her, hole.Shaft.Center) < 7f && !_seaFound.Contains(at)) _seaFound.Add(at);
-        }
         if (_seaSunStale) Timed("tile SunMap", () => OctoShoots.Game.Fx.SunMap.Shifted(_map, OctoShoots.Game.Fx.SunLight.Direction, Vector3.Zero));
         _seaSunStale = false;
     }
@@ -440,7 +432,4 @@ public partial class TopDownMain
             if (r.Gate < r.Radius && System.MathF.Abs(System.Numerics.Vector2.Dot(p - r.Center, r.Across)) > r.Gate) _map.SealedOpen[y * n + x] = OpenSea.Top;
         }
     }
-
-    /// <summary>The holes she has found on an open level, in the window (their emblems at the screen's edge).</summary>
-    IEnumerable<System.Numerics.Vector2> FoundSeaHoles() => Sea is null ? Enumerable.Empty<System.Numerics.Vector2>() : _seaFound.Select(h => h - _seaW);
 }
