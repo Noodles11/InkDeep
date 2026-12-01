@@ -26,6 +26,8 @@ public partial class TopDownMain
     /// <summary>The places come into the sim (by where they lie in the sea), and the tiles whose life has.</summary>
     readonly HashSet<System.Numerics.Vector2> _seaPlaced = new();
     readonly HashSet<(int X, int Z)> _seaLife = new();
+    /// <summary>The window's sun map waits to be cast again (a tile filled its part of the window this frame).</summary>
+    bool _seaSunStale;
     /// <summary>The streamer whose uploads this level hears (one across a dive).</summary>
     ReefStreamer? _seaHeard;
     /// <summary>Where she was in the sea last frame (her heading and speed for the streamer).</summary>
@@ -92,6 +94,7 @@ public partial class TopDownMain
         _seaLife.Clear();
         _seaPlaced.Clear();
         _seaLast = null;
+        _seaSunStale = false;
         _dbgGoal = null;
         RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_rim"), Sea is null ? 1f : 0f);
         RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_volume"), Sea is null ? 0f : 1f);
@@ -101,7 +104,7 @@ public partial class TopDownMain
         reef.Perf = _perf;
         // (Its places' nudges on the bands round its plane: read when a tile is built, on its worker.)
         reef.Reset((long)sea.ReefSeed, sea.Cutoff, (x0, z0, band) =>
-            Sea is { } s && (band == s.Slice || band == s.Slice - 1) ? s.Places.Nudges(x0, z0, 1) : System.Array.Empty<ReefField.Nudge>(), sea.Slice);
+            band == sea.Slice || band == sea.Slice - 1 ? sea.Places.Nudges(x0, z0, 1) : System.Array.Empty<ReefField.Nudge>(), sea.Slice);
         if (_seaHeard != reef)
         {
             reef.Uploaded += TileUploaded;
@@ -125,7 +128,8 @@ public partial class TopDownMain
         if (max.X - _seaW.X > 0f && max.Y - _seaW.Y > 0f && min.X - _seaW.X < LevelMap.Seeded && min.Y - _seaW.Y < LevelMap.Seeded)
         {
             Timed("tile Fill", () => sea.Fill(_map, _seaW, tile));
-            Timed("tile SunMap", () => OctoShoots.Game.Fx.SunMap.Shifted(_map, OctoShoots.Game.Fx.SunLight.Direction, Vector3.Zero));
+            // (Its sun's shade cast again once, at the end of the frame's StepSea: two tiles may come in a frame.)
+            _seaSunStale = true;
         }
     }
 
@@ -154,7 +158,13 @@ public partial class TopDownMain
         // One tile's decoration a frame, once grown.
         foreach (var (key, task) in _seaDecor)
         {
-            if (!task.IsCompleted || task.Result is null) continue;
+            if (!task.IsCompleted) continue;
+            if (task.IsFaulted)
+            {
+                GD.PushError(task.Exception?.ToString());
+                _seaDecor.Remove(key);
+                break;
+            }
             if (reef.TileAt(key.X, key.Z, sea.Slice) is { } tile)
                 Timed("ShowTileDecor", () => _level.ShowTileDecor(tile, task.Result, _props.Build(task.Result.Props)));
             _seaDecor.Remove(key);
@@ -170,6 +180,8 @@ public partial class TopDownMain
             var at = hole.Shaft.Center + _seaW;
             if (hole.Kind != ReefKind.Boss && System.Numerics.Vector2.Distance(her, hole.Shaft.Center) < 7f && !_seaFound.Contains(at)) _seaFound.Add(at);
         }
+        if (_seaSunStale) Timed("tile SunMap", () => OctoShoots.Game.Fx.SunMap.Shifted(_map, OctoShoots.Game.Fx.SunLight.Direction, Vector3.Zero));
+        _seaSunStale = false;
     }
 
     /// <summary>The reef volume's globals (level_frame): on for an open level, her plane, her, the camera's back axis.</summary>
@@ -246,6 +258,7 @@ public partial class TopDownMain
         Timed("shift Place", () => _level.Place(Vector3.Zero, _origin));
         _level.SetSeaOrigin(_seaW);
         Timed("shift SunMap", () => OctoShoots.Game.Fx.SunMap.Shifted(_map, OctoShoots.Game.Fx.SunLight.Direction, new Vector3(by.X, 0f, by.Y)));
+        _seaSunStale = false;
         Timed("shift AddSeaLife", () => AddSeaLife(moved: true));
     }
 

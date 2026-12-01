@@ -14,7 +14,6 @@ namespace OctoShoots.Game.TopDown;
 public partial class LevelView
 {
     Node3D? _seaRoot;
-    readonly HashSet<(int X, int Z)> _seaDecorShown = new();
 
     /// <summary>The reef volume's streamer (an open level's, once shown or handed on).</summary>
     public ReefStreamer? Reef { get; private set; }
@@ -38,25 +37,24 @@ public partial class LevelView
         return new SeaDecor(flora, BiomePropView.Scatter(ground.Keeping(p => ground.Height(p) is > -1.5f and < 0.5f)));
     }
 
-    /// <summary>A tile's decoration shown (once): its flora in the level's flora skins, its things as made.</summary>
+    /// <summary>A tile's decoration shown (once), kept by the reef's streamer with its tile: its flora in the level's flora skins, its things as made.</summary>
     public void ShowTileDecor(ReefTile t, SeaDecor decor, Node3D props)
     {
-        if (_seaRoot is null || !_seaDecorShown.Add((t.X, t.Z)))
+        var node = new Node3D();
+        node.AddChild(props);
+        if (Reef is null || Reef.HasDecor(t))
         {
-            props.QueueFree();
+            node.QueueFree();
             return;
         }
-        var node = new Node3D();
-        _seaRoot.AddChild(node);
         _flora.AddTo(node, decor.Flora);
-        node.AddChild(props);
+        Reef.ShowDecor(t, node);
     }
 
     void ShowSea(LevelShape shape, bool below)
     {
         _seaRoot = new Node3D();
         AddChild(_seaRoot);
-        _seaDecorShown.Clear();
         SetSeaOrigin(shape.SeaOrigin);
         Reef = null;
         // (The level below of a dive has none till she lands: the streamer is handed on to it then.)

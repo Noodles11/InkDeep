@@ -44,7 +44,16 @@ public partial class ReefStreamer : Node3D
     readonly List<(int X, int Z, int Band)> _queue = new();
     /// <summary>Tiles shown but to be built again (their places' nudges changed with the level: Rebase).</summary>
     readonly HashSet<(int X, int Z, int Band)> _stale = new();
+    /// <summary>Each tile's decoration (her band's, ShowDecor), freed with its tile.</summary>
+    readonly Dictionary<(int X, int Z, int Band), Node3D> _decor = new();
+    readonly List<(int X, int Z, int Band)> _drop = new();
     int _version;
+    /// <summary>What the last plan was made for (the prototype's: replanned only when it changes, or after a rebase).</summary>
+    readonly List<Vector4I> _lastBounds = new(), _bounds = new();
+    Vector2 _lastHeading;
+    float _lastSpeed;
+    int _lastDirection;
+    bool _dirty = true;
 
     /// <summary>How far (metres, 0 to ReefField.Band) the cut has swept below her slice's plane: the dive's.</summary>
     public float Depth { get; set; }
@@ -60,7 +69,32 @@ public partial class ReefStreamer : Node3D
     /// <summary>Every tile's own copy of the level's ground material (LevelView passes them its frame's parameters).</summary>
     public IEnumerable<ShaderMaterial> Materials => _tiles.Values.Select(t => t.Material);
 
-    public ReefTile? TileAt(int x, int z, int band) => _tiles.TryGetValue((x, z, band), out var t) ? t.Tile : null;
+    /// <summary>A tile, if streamed and not waiting to be built again (a stale one lacks its level's nudges).</summary>
+    public ReefTile? TileAt(int x, int z, int band) => !_stale.Contains((x, z, band)) && _tiles.TryGetValue((x, z, band), out var t) ? t.Tile : null;
+
+    /// <summary>A tile's decoration (in sea metres), kept while the tile is and shown only while its band is hers; freed at once if the tile is gone.</summary>
+    public void ShowDecor(ReefTile t, Node3D decor)
+    {
+        var key = (t.X, t.Z, t.Band);
+        if (!_tiles.ContainsKey(key) || _decor.ContainsKey(key))
+        {
+            decor.QueueFree();
+            return;
+        }
+        decor.Visible = t.Band == _slice;
+        AddChild(decor);
+        _decor[key] = decor;
+    }
+
+    /// <summary>Whether a tile's decoration is shown.</summary>
+    public bool HasDecor(ReefTile t) => _decor.ContainsKey((t.X, t.Z, t.Band));
+
+    void Drop((int X, int Z, int Band) key)
+    {
+        if (_tiles.Remove(key, out var t)) t.Node.QueueFree();
+        if (_decor.Remove(key, out var d)) d.QueueFree();
+        _stale.Remove(key);
+    }
 
     /// <summary>The level's ground material: each tile draws with its own copy, its density_field its own (set again on a level's change).</summary>
     public ShaderMaterial Material
@@ -88,10 +122,9 @@ public partial class ReefStreamer : Node3D
         _nudges = nudges;
         if (!_reset || reefSeed != _seed || cutoff != _cutoff || Math.Abs(slice - _slice) > 1)
         {
-            foreach (var t in _tiles.Values) t.Node.QueueFree();
-            _tiles.Clear();
-            _stale.Clear();
+            foreach (var key in _tiles.Keys.ToList()) Drop(key);
             _version++;
+            _dirty = true;
             _seed = reefSeed;
             _cutoff = cutoff;
             _reset = true;
@@ -113,7 +146,9 @@ public partial class ReefStreamer : Node3D
             t.Node.Position = PositionOf(key);
             if (key.Band == slice || key.Band == slice - 1) _stale.Add(key);
         }
+        foreach (var (key, d) in _decor) d.Visible = key.Band == slice;
         _version++;
+        _dirty = true;
     }
 
     Vector3 PositionOf((int X, int Z, int Band) k) =>
@@ -154,6 +189,22 @@ public partial class ReefStreamer : Node3D
         var apron = view + Vector2.One * StreamMargin;
         var ahead = heading * LookAhead;
         var velocity = heading * speed;
+        // (Replanned only when what is wanted can have changed, as the prototype's plan_stream.)
+        _bounds.Clear();
+        _bounds.Add(new Vector4I(highest, lowest, 0, 0));
+        for (int band = first; band <= last; band++)
+        {
+            float top = -band * ReefField.Band + Depth;
+            float high = Mathf.Clamp(top, -ViewBelow, ViewAbove), low = Mathf.Clamp(top - ReefField.Band, -ViewBelow, ViewAbove);
+            _bounds.Add(Bounds(her + new Vector2(0f, ((high + low) * 0.5f - LevelMap.SwimBand) / Slope), apron + new Vector2(0f, (high - low) * 0.5f / Slope), ahead));
+        }
+        if (!_dirty && heading == _lastHeading && depthDirection == _lastDirection && Mathf.Abs(speed - _lastSpeed) < 10f && _bounds.SequenceEqual(_lastBounds)) return;
+        _dirty = false;
+        _lastHeading = heading;
+        _lastDirection = depthDirection;
+        _lastSpeed = speed;
+        _lastBounds.Clear();
+        _lastBounds.AddRange(_bounds);
         _desired.Clear();
         var outer = new Vector4I(int.MaxValue, int.MaxValue, int.MinValue, int.MinValue);
         for (int band = first; band <= last; band++)
@@ -182,19 +233,15 @@ public partial class ReefStreamer : Node3D
             }
         }
         // A one-tile apron kept, so the view reversing near an edge rebuilds nothing.
-        foreach (var key in _tiles.Keys.ToList())
-        {
-            int x = key.X, z = key.Z;
-            if (x < outer.X - 1 || x > outer.Z + 1 || z < outer.Y - 1 || z > outer.W + 1 || key.Band < _slice + first - 1 || key.Band > _slice + last + 1)
-            {
-                _tiles[key].Node.QueueFree();
-                _tiles.Remove(key);
-                _stale.Remove(key);
-            }
-        }
+        _drop.Clear();
+        foreach (var key in _tiles.Keys)
+            if (key.X < outer.X - 1 || key.X > outer.Z + 1 || key.Z < outer.Y - 1 || key.Z > outer.W + 1 || key.Band < _slice + first - 1 || key.Band > _slice + last + 1)
+                _drop.Add(key);
+        foreach (var key in _drop) Drop(key);
         foreach (var (key, t) in _tiles) t.Node.Visible = key.Band - _slice >= highest && key.Band - _slice <= lowest;
         _queue.Clear();
-        _queue.AddRange(_desired.Keys.Where(k => !_tiles.ContainsKey(k) || _stale.Contains(k)));
+        foreach (var k in _desired.Keys)
+            if (!_tiles.ContainsKey(k) || _stale.Contains(k)) _queue.Add(k);
         _queue.Sort((a, c) => _desired[a].CompareTo(_desired[c]));
     }
 
@@ -222,7 +269,7 @@ public partial class ReefStreamer : Node3D
         foreach (var key in _queue)
         {
             if (_jobs.Count >= MaxJobs) break;
-            if (_jobs.ContainsKey(key) || _columns.Contains((key.X, key.Z))) continue;
+            if (_jobs.ContainsKey(key) || _columns.Contains((key.X, key.Z)) || _tiles.ContainsKey(key) && !_stale.Contains(key)) continue;
             // (The bands over and under it share their boundary planes with it: copied, not sampled again.)
             float[]? Shared((int X, int Z, int Band) k) => _tiles.TryGetValue(k, out var t) && !_stale.Contains(k) ? t.Tile.Density : null;
             float[]? above = Shared((key.X, key.Z, key.Band - 1)), below = Shared((key.X, key.Z, key.Band + 1));
@@ -263,9 +310,12 @@ public partial class ReefStreamer : Node3D
     void Accept()
     {
         int uploads = 0;
-        foreach (var (key, job) in _jobs.ToList())
+        _drop.Clear();
+        foreach (var (key, job) in _jobs)
+            if (job.Work.IsCompleted) _drop.Add(key);
+        foreach (var key in _drop)
         {
-            if (!job.Work.IsCompleted) continue;
+            var job = _jobs[key];
             bool valid = job.Version == _version && _desired.ContainsKey(key) && !job.Work.IsFaulted;
             if (valid && uploads == UploadsPerFrame) continue;
             _jobs.Remove(key);

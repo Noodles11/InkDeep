@@ -143,9 +143,9 @@ the reef was never being called home. It was being kept.
   - **What is drawn**: the walls from 18 m below her plane to 16 m over it (`reef_view`), cut there by a cap (each
     tile's last quad, laid at that height by `topdown_ground`, its rock read from the tile's density texture) that the
     Lantern look hatches; her layer marked on the walls by a thin line in a lighter shade of the reef's own paint; rock
-    under her plane fading into the deep water over the view's lower half. Rock on the camera's side of her within
-    8–18 m of her axis dissolves to a 15–25 % blue-noise speckle (`lf_reef_dissolve`, `reef_volume` on), so she is
-    always seen; the old cutout (`SeeThrough`) is not used on an open level.
+    under her plane fading into the deep water over the view's lower half. Rock on the camera's side of her dissolves
+    to a 15–25 % blue-noise speckle fully within 8 m of her axis, fading out by 18 m (`lf_reef_dissolve`, `reef_volume`
+    on), so she is always seen; the old cutout (`SeeThrough`) is not used on an open level.
   - **Streamed** (`ReefStreamer`, docs/STREAMING.md): tiles wanted by how soon each comes into view, built on workers
     and uploaded at most two a frame; one streamer serves a run of open levels, so a dive keeps its tiles.
   - **The sim's window:** the sim's map is a 110 m window onto the sea that follows her, filled from the volume's
@@ -356,7 +356,7 @@ emptied, it is freed, leaving a core of light.
   the camera's side of her is sliced off flat 0.5 m over her plane while it hides her, showing the cap inside all the
   rock: near-black, a grey fine-liner and bands of hatching along its edge.
 - **The reef volume's look** (0.127.0, open levels): the walls rise round her to a hatched cap 16 m over her plane and
-  fall 18 m below it into the deep water; the rock within 8-18 m of her toward the camera dissolves to a speckle, its
+  fall 18 m below it into the deep water; the rock toward the camera dissolves to a speckle fully within 8 m of her axis, fading out by 18 m, its
   edges dashed in; her layer is a thin pale line on the walls (§5, Open levels).
 
 The [Lantern Passage visual study](VISUAL-STUDY.md) uses procedural chalk-matte reef textures and three lamp shapes, with the crossover's camera (merged in 0.114.0: its tilt and zoom, no yaw, no lead toward her beam). It runs on the same swim-plane simulation with its own light and Murkling tuning.
