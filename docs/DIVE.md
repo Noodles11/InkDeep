@@ -65,7 +65,11 @@ dived to her landing (`OpenSea.Landing`, within 12 m: she may only dive where `O
 little; the level's life, the minimap and the arrows fade and the next depth's look blends in by how far the cut has
 gone. At the band's foot the level below is entered on the same tiles: the streamer is handed on
 (`LevelView.AdoptReef`), rebased a band down with its depth back to 0 in the same frame, so the image does not move.
-Into or out of a template level (a boss's arena, a haven) the dive is the iris above.
+Into or out of a template level (a boss's arena, a haven) the dive is the iris above (0.128.1): out of an open level the
+reef volume's look (`reef_volume`) is put off at the 0.75 s moment the level below's shade is, so the template level
+below gets its own see-cut, not the dissolve and mist (not sooner: the open level's walls, unclipped, would rise through
+its cap); into an open level it is given a fresh streamer as she lands, which streams its reef from then on (seen
+through the iris, before she lands, it has none yet).
 
 ## 4. Havens
 

@@ -189,8 +189,8 @@ the reef was never being called home. It was being kept.
     tile also brings its share of the bubble vaults, the Ruins' amphorae and the charge stones' trio.
   - **The reef's decoration**: each of her band's tiles grows its own on a worker as it arrives (`DecorGround.Of(sea,
     tile)`: the density at her plane risen into a wall), the gardens and plants on the rock's sides at her plane, its
-    biome's things at their feet, drawn in sea metres so they move with the window. No kelp beds (`OpenSea.Kelp`: no
-    floor to root in, `NoFloor`).
+    biome's things at their feet, drawn in sea metres so they move with the window. No kelp beds (no floor to
+    root them in).
   - **Still apart from a template level:** no shop gates, crab's fake walls or tunnels.
 - **Holes down** (0.95.0, `TopDownGenerator.OpenHoles`, `LevelPlan.DiveHoles`; on open levels 0.96.0 to 0.121.0, none since but the lair's): a template level but a boss's has one
   to three holes down (one always, a second half the time, a third on about one level in six), each a place on the

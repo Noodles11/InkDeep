@@ -18,7 +18,7 @@ namespace OctoShoots.Game.TopDown;
 /// </summary>
 public partial class ReefStreamer : Node3D
 {
-    /// <summary>The view round her plane (metres above and below), as reef_view.</summary>
+    /// <summary>The view round her plane (metres above and below): the shaders' reef_view (set as an open level is entered).</summary>
     public const float ViewAbove = 16f, ViewBelow = 18f;
     /// <summary>The prototype's streaming: margin past the view, look-ahead in her heading, the dive's speed (m/s) for priorities.</summary>
     const float StreamMargin = 28f, LookAhead = 116f, DepthSpeed = 13f;
@@ -156,7 +156,7 @@ public partial class ReefStreamer : Node3D
         Rebase(slice);
     }
 
-    /// <summary>The level's slice is now <paramref name="slice"/> (a dive landed): the tiles kept, moved up a band, the cut back at her plane; those of her new plane's bands built again with its places' nudges.</summary>
+    /// <summary>The level's slice is now <paramref name="slice"/> (a dive landed): the tiles kept, moved up a band, the cut back at her plane; those of the bands round her new plane (the one under it too) built again with its places' nudges.</summary>
     public void Rebase(int slice)
     {
         if (slice == _slice) return;
@@ -165,7 +165,7 @@ public partial class ReefStreamer : Node3D
         foreach (var (key, t) in _tiles)
         {
             t.Node.Position = PositionOf(key);
-            if (key.Band == slice || key.Band == slice - 1) _stale.Add(key);
+            if (Math.Abs(key.Band - slice) <= 1) _stale.Add(key);
         }
         foreach (var (key, d) in _decor) d.Visible = key.Band == slice;
         _version++;
@@ -217,7 +217,7 @@ public partial class ReefStreamer : Node3D
         {
             float top = -band * ReefField.Band + Depth;
             float high = Mathf.Clamp(top, -ViewBelow, ViewAbove), low = Mathf.Clamp(top - ReefField.Band, -ViewBelow, ViewAbove);
-            _bounds.Add(Bounds(her + new Vector2(0f, ((high + low) * 0.5f - LevelMap.SwimBand) / Slope), apron + new Vector2(0f, (high - low) * 0.5f / Slope), ahead));
+            _bounds.Add(Bounds(her + new Vector2(0f, (high + low) * 0.5f / Slope), apron + new Vector2(0f, (high - low) * 0.5f / Slope), ahead));
         }
         if (!_dirty && heading == _lastHeading && depthDirection == _lastDirection && Mathf.Abs(speed - _lastSpeed) < 10f && _bounds.SequenceEqual(_lastBounds)) return;
         _dirty = false;
@@ -234,7 +234,7 @@ public partial class ReefStreamer : Node3D
             // (Her plane is the top of band 0, at -Depth in the cut's frame.)
             float top = -band * ReefField.Band + Depth;
             float high = Mathf.Clamp(top, -ViewBelow, ViewAbove), low = Mathf.Clamp(top - ReefField.Band, -ViewBelow, ViewAbove);
-            var projection = new Vector2(((high + low) * 0.5f - LevelMap.SwimBand) / Slope, (high - low) * 0.5f / Slope);
+            var projection = new Vector2((high + low) * 0.5f / Slope, (high - low) * 0.5f / Slope);
             float distanceUp = top - ReefField.Band - ViewAbove, distanceDown = -ViewBelow - top;
             bool visibleDepth = band >= highest && band <= lowest;
             int preferred = distanceUp > distanceDown ? -1 : 1;

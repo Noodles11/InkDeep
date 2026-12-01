@@ -87,7 +87,9 @@ public static class ReefMesher
             if (edges.TryGetValue(key, out int found)) return found;
             float t = field[a] / (field[a] - field[b]);
             vertices.Add(Vector3.Lerp(PositionOf(a), PositionOf(b), t));
-            normals.Add(Vector3.Normalize(Vector3.Lerp(Outward(a), Outward(b), t)));
+            var outward = Vector3.Lerp(Outward(a), Outward(b), t);
+            // (A flat gradient has no direction: zero, as GDScript's normalized(), not NaN.)
+            normals.Add(outward.LengthSquared() > 0f ? Vector3.Normalize(outward) : Vector3.Zero);
             return edges[key] = vertices.Count - 1;
         }
 

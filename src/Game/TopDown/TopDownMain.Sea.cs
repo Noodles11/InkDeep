@@ -98,13 +98,15 @@ public partial class TopDownMain
         _dbgGoal = null;
         RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_rim"), Sea is null ? 1f : 0f);
         RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_volume"), Sea is null ? 0f : 1f);
+        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_view"), new Vector2(ReefStreamer.ViewBelow, ReefStreamer.ViewAbove));
         OctoShoots.Game.Fx.SunMap.Wide = Sea is null ? null : WideSea;
         if (_levelShape is not { Sea: { } sea } shape || _level.Reef is not { } reef) return;
         _seaW = shape.SeaOrigin;
         reef.Perf = _perf;
-        // (Its places' nudges on the bands round its plane: read when a tile is built, on its worker.)
+        // (Its places' nudges on the bands round its plane, the one under it too (they reach the plane it shares with her
+        // band): read when a tile is built, on its worker.)
         reef.Reset((long)sea.ReefSeed, sea.Cutoff, (x0, z0, band) =>
-            band == sea.Slice || band == sea.Slice - 1 ? sea.Places.Nudges(x0, z0, 1) : System.Array.Empty<ReefField.Nudge>(), sea.Slice);
+            System.Math.Abs(band - sea.Slice) <= 1 ? sea.Places.Nudges(x0, z0, 1) : System.Array.Empty<ReefField.Nudge>(), sea.Slice);
         if (_seaHeard != reef)
         {
             reef.Uploaded += TileUploaded;

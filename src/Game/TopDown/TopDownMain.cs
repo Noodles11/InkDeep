@@ -2746,7 +2746,7 @@ public partial class TopDownMain : Node3D
         if (held) _accumulator = 0;
         int steps = 0;
         bool dived = false;
-        _diveLanding = _diveAnywhere && Sea is { } openSea ? openSea.DiveLanding(_world.Player.Position + _seaW) : null;
+        _diveLanding = DiveLandingHere();
         _world.OpenBelow = _diveLanding is not null;
         while (_accumulator >= PlaneWorld.Dt && steps < 8 && !dived)
         {
@@ -3475,7 +3475,13 @@ public partial class TopDownMain : Node3D
         if (!ready && _diveTime > 0.25f) _diveTime = 0.25f;
         // Once the iris has opened most of the view onto the level below, its shade is what is drawn (read where that
         // level lies); the level above, nearly all cut away by then, keeps its own till that moment.
-        if (ready && !_belowShaded && _diveTime > BelowShadeAt) _belowShaded = OctoShoots.Game.Fx.SunMap.ShowAhead(_belowMap!, _belowOffset);
+        if (ready && !_belowShaded && _diveTime > BelowShadeAt)
+        {
+            _belowShaded = OctoShoots.Game.Fx.SunMap.ShowAhead(_belowMap!, _belowOffset);
+            // (From an open level the iris leads only to a template one: from here its see-cut, not the reef volume's
+            // dissolve and mist. Not sooner: the open level's walls, unclipped, would rise through its cap.)
+            if (_belowShaded && Sea is not null) RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_volume"), 0f);
+        }
         float t = _diveTime, k = Mathf.Clamp(t / DiveSeconds, 0f, 1f);
         // The descent: in three pulses, each a quick lurch then a glide.
         float sink = Ease((t - 0.25f) / 0.95f);
@@ -3538,6 +3544,8 @@ public partial class TopDownMain : Node3D
         _sliding = false;
         // (The reef's streamer goes on with the level below: its tiles are the same volume's.)
         if (_level.Reef is { } reef) _below!.AdoptReef(reef);
+        // (Into an open level from one with no reef, a boss's or a haven: a fresh one, started as it is entered.)
+        else if (_belowShape?.Sea is not null) _below!.AdoptReef(new ReefStreamer());
         _level.QueueFree();
         _level = _below!;
         _level.Visible = true;

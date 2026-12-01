@@ -93,6 +93,27 @@ public class ReefMesherTests
         }
     }
 
+    /// <summary>
+    /// A nudge at a band's top (a place at her plane) reaches two steps down, into the plane the band under it shares as
+    /// its plane -1: built in either order the pair's fields are the same, so long as both are given the nudge (the
+    /// streamer's bands round her slice); the band under it built without, the order shows.
+    /// </summary>
+    [Fact]
+    public void A_nudged_band_pair_is_the_same_built_in_either_order()
+    {
+        const int Cells = ReefField.TileCells, X = -1, Z = -1, Band = 4;
+        var nudged = new[] { new ReefField.Nudge((long)X * Cells + 12, (long)Z * Cells + 12, (long)Band * ReefField.Steps, 4f, -1f) };
+        ReefTile Build(int band, IReadOnlyList<ReefField.Nudge> nudges, float[]? above = null, float[]? below = null) =>
+            ReefMesher.Build(X, Z, band, Seed, Cutoff, nudges, above, below);
+        var topFirst = Build(Band, nudged);
+        var underAfter = Build(Band + 1, nudged, topFirst.Density);
+        var underFirst = Build(Band + 1, nudged);
+        var topAfter = Build(Band, nudged, null, underFirst.Density);
+        Assert.Equal(topFirst.Density, topAfter.Density);
+        Assert.Equal(underFirst.Density, underAfter.Density);
+        Assert.NotEqual(underFirst.Density, Build(Band + 1, None).Density);
+    }
+
     [Fact]
     public void Vertices_lie_on_the_contour()
     {

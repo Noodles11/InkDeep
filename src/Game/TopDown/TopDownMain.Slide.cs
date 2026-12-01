@@ -18,11 +18,28 @@ public partial class TopDownMain
     System.Numerics.Vector2 _slideLanding;
     /// <summary>Where a dive from her spot this frame would land (sea metres), as OpenSea.DiveLanding allowed it; null if it may not.</summary>
     System.Numerics.Vector2? _diveLanding;
+    /// <summary>The level and 2 m cell _diveLanding was found for (from the cell's middle): found again only when either changes.</summary>
+    (OpenSea? Sea, long X, long Z) _diveLandingCell;
     /// <summary>The sweep's speed down (m/s).</summary>
     float _slideSpeed;
 
     /// <summary>The prototype's dive (reef_world.gd depth_step): its top speed (m/s) and acceleration (m/s²).</summary>
     const float SweepSpeed = 13f, SweepAcceleration = 85f;
+
+    /// <summary>Where a dive from her cell of the open level would land (DiveLanding's flood, once a cell), or null.</summary>
+    System.Numerics.Vector2? DiveLandingHere()
+    {
+        if (!_diveAnywhere || Sea is not { } sea)
+        {
+            _diveLandingCell = default;
+            return null;
+        }
+        var at = _world.Player.Position + _seaW;
+        var cell = (sea, (long)Mathf.Floor(at.X / ReefField.Cell), (long)Mathf.Floor(at.Y / ReefField.Cell));
+        if (cell == _diveLandingCell) return _diveLanding;
+        _diveLandingCell = cell;
+        return sea.DiveLanding((new System.Numerics.Vector2(cell.Item2, cell.Item3) + new System.Numerics.Vector2(0.5f)) * ReefField.Cell);
+    }
 
     /// <summary>The sweep's level below, made round where she lands.</summary>
     void BeginSlide(LevelId next)
