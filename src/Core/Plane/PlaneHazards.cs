@@ -109,7 +109,7 @@ public sealed partial class PlaneWorld
     bool TryTrap(Vector2 p, Vector2 clear, Rng rng, bool wreck)
     {
         if (!Map.IsOpen(p) || Vector2.Distance(p, clear) < 10f) return false;
-        if (Map.HasBoss && Vector2.Distance(p, ArenaCenter) < ArenaRadius + 3f) return false;
+        if (NearArena(p, 3f)) return false;
         if (DartTraps.Exists(t => Vector2.Distance(t.Position, p) < HazardTuning.DartApart)) return false;
         float a = rng.Int(8) * MathF.Tau / 8f;
         var d = new Vector2(MathF.Cos(a), MathF.Sin(a));
@@ -130,7 +130,7 @@ public sealed partial class PlaneWorld
             sides.Remove(c);
             int k = c.Points.Count / 2;
             var p = c.Points[k];
-            if (Vector2.Distance(p, Map.Start.Position) < 12f || Map.HasBoss && Vector2.Distance(p, ArenaCenter) < ArenaRadius + 6f) continue;
+            if (Vector2.Distance(p, Map.Start.Position) < 12f || NearArena(p, 6f)) continue;
             if (Curtains.Exists(x => Vector2.Distance(x.Rock.Center, p) < 10f)) continue;
             var along = SafeNormalize(c.Points[k + 1] - c.Points[k - 1]);
             var rock = new WeakRock(p, c.HalfWidth + HazardTuning.CurtainPast, -1, along, HazardTuning.CurtainThick, SealKind.Path);
@@ -202,7 +202,7 @@ public sealed partial class PlaneWorld
             float a = rng.Range(0f, MathF.Tau), r = rng.Range(0f, HazardTuning.DebrisStray);
             var at = Player.Position + Player.Velocity * HazardTuning.DebrisLead + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
             if (!Clear(at, 0.6f)) continue;
-            if (Map.HasBoss && Vector2.Distance(at, ArenaCenter) < ArenaRadius + 2f) continue;
+            if (NearArena(at, 2f)) continue;
             Debris.Add(new PlaneDebris { Position = at, Yaw = rng.Range(0f, MathF.PI) });
             Events.Add(new PlaneEvent(PlaneEventType.DebrisWarned, at, Vector2.Zero, HazardTuning.DebrisRadius));
             return;

@@ -98,7 +98,7 @@ public sealed partial class PlaneWorld
             var at = new Vector2(_blightRng.Range(4f, Map.Size - 4f), _blightRng.Range(4f, Map.Size - 4f));
             if (!Clear(at, 1.2f) || Vector2.Distance(at, Map.Start.Position) < ThumpTuning.FromStart) continue;
             if (!Anchored(cast, Thumpsquirts.Count, at)) continue;
-            if (Map.HasBoss && Vector2.Distance(at, ArenaCenter) < ArenaRadius + 4f) continue;
+            if (NearArena(at, 4f)) continue;
             if (Map.InShaft(at, 3f) || float.IsPositiveInfinity(Gen.TopDown.LevelValidator.DistanceAt(reach, at))) continue;
             if (Thumpsquirts.Any(t => Vector2.Distance(t.Position, at) < ThumpTuning.Spacing)) continue;
             AddThumpsquirt(at);

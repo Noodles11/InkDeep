@@ -125,7 +125,7 @@ public sealed partial class PlaneWorld
     bool WardenSpot(Vector2 at, float[] reach)
     {
         if (!Clear(at, WardenTuning.Radius + 0.4f) || Vector2.Distance(at, Map.Start.Position) < WardenTuning.FromStart) return false;
-        if (Map.HasBoss && Vector2.Distance(at, ArenaCenter) < ArenaRadius + 4f) return false;
+        if (NearArena(at, 4f)) return false;
         if (Map.InShaft(at, 3f) || float.IsPositiveInfinity(Gen.TopDown.LevelValidator.DistanceAt(reach, at))) return false;
         return !Inkwardens.Any(w => Vector2.Distance(w.Position, at) < WardenTuning.Spacing);
     }

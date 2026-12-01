@@ -49,7 +49,7 @@ public sealed partial class PlaneWorld
             var at = new Vector2(_blightRng.Range(0f, Map.Size), _blightRng.Range(0f, Map.Size));
             if (!Map.IsOpen(at) || Vector2.Distance(at, Map.Start.Position) < MurkRosterTuning.FromStart) continue;
             if (!Clear(at, BlightTuning.MurkRadius * MurkGrowth) || Map.InShaft(at, 2f)) continue;
-            if (Map.HasBoss && Vector2.Distance(at, ArenaCenter) < ArenaRadius + 4f) continue;
+            if (NearArena(at, 4f)) continue;
             if (Murklings.Any(m => Vector2.Distance(m.Position, at) < MurkRosterTuning.Spacing)) continue;
             BudRoster(at, prime: false, born: true);
             placed++;
@@ -75,7 +75,7 @@ public sealed partial class PlaneWorld
             float a = _blightRng.Range(0f, MathF.Tau), d = _blightRng.Range(MurkRosterTuning.BudNear, MurkRosterTuning.BudFar);
             var at = her + new Vector2(MathF.Cos(a), MathF.Sin(a)) * d;
             if (!Clear(at, BlightTuning.MurkRadius * MurkGrowth) || Map.InShaft(at, 2f)) continue;
-            if (Map.HasBoss && Vector2.Distance(at, ArenaCenter) < ArenaRadius + 2f) continue;
+            if (NearArena(at, 2f)) continue;
             if (LightAt(at) > DangerTuning.Dark) continue;
             bool prime = _primesBorn < BlightTuning.PrimePerLevel && !Murklings.Any(x => x.Alive && x.Prime)
                 && _blightRng.NextFloat() < BlightTuning.PrimeChance + BlightTuning.PrimeChancePerMenace * Menace

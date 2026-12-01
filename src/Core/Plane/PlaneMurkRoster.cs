@@ -93,7 +93,7 @@ public sealed partial class PlaneWorld
             if (placed >= want) break;
             var at = InkDots.Centre(cell);
             if (Vector2.Distance(at, Map.Start.Position) < MurkRosterTuning.FromStart || !Clear(at, BlightTuning.MurkRadius * MurkGrowth)) continue;
-            if (Map.HasBoss && Vector2.Distance(at, ArenaCenter) < ArenaRadius + 4f) continue;
+            if (NearArena(at, 4f)) continue;
             if (Map.InShaft(at, 2f) || Murklings.Any(m => Vector2.Distance(m.Position, at) < MurkRosterTuning.Spacing)) continue;
             bool prime = _primesBorn < BlightTuning.PrimePerLevel
                 && _blightRng.NextFloat() < BlightTuning.PrimeChance + BlightTuning.PrimeChancePerMenace * Menace && Clear(at, BlightTuning.PrimeBody);
@@ -120,7 +120,7 @@ public sealed partial class PlaneWorld
             var at = InkDots.Centre(dots.Live[_blightRng.Int(dots.Live.Count)]);
             float d = Vector2.Distance(at, her);
             if (d < MurkRosterTuning.BudNear || d > MurkRosterTuning.BudFar || !Clear(at, BlightTuning.MurkRadius * MurkGrowth)) continue;
-            if (Map.HasBoss && Vector2.Distance(at, ArenaCenter) < ArenaRadius + 2f) continue;
+            if (NearArena(at, 2f)) continue;
             bool prime = _primesBorn < BlightTuning.PrimePerLevel && !Murklings.Any(x => x.Alive && x.Prime)
                 && _blightRng.NextFloat() < BlightTuning.PrimeChance + BlightTuning.PrimeChancePerMenace * Menace
                 && d > BlightTuning.PrimeClearance && Clear(at, BlightTuning.PrimeBody);

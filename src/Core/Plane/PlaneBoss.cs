@@ -252,8 +252,83 @@ public sealed partial class PlaneWorld
     /// PlaneSeals' BarArena).
     /// </summary>
     public bool BossBattle { get; private set; }
-    public Vector2 ArenaCenter => Map.Exit.Position;
-    public float ArenaRadius => Map.Exit.Radius;
+    /// <summary>A boss arena on the level: a boss level's (not the tutorial's rift), or an open level's sea arena while it is in the window.</summary>
+    public bool HasArena => Map.HasBoss && !Map.Rift || _seaArena is not null;
+    public Vector2 ArenaCenter => _seaArena?.At ?? Map.Exit.Position;
+    public float ArenaRadius => _seaArena?.Radius ?? Map.Exit.Radius;
+
+    /// <summary>Within pad of the arena's rim (a boss level's, the rift's too, or the sea arena in the window): nothing else is placed there.</summary>
+    bool NearArena(Vector2 at, float pad) => (Map.HasBoss || _seaArena is not null) && Vector2.Distance(at, ArenaCenter) < ArenaRadius + pad;
+
+    /// <summary>An open level's arena in the window (window coordinates), its seal, and where it lies in the sea.</summary>
+    sealed class SeaArena
+    {
+        public Vector2 At, InSea;
+        public float Radius;
+        public SecretSeal Seal = null!;
+    }
+
+    SeaArena? _seaArena;
+    /// <summary>The sea arenas (by where they lie in the sea) whose boss was freed this level: they never come back.</summary>
+    readonly HashSet<Vector2> _seaFreed = new();
+
+    /// <summary>
+    /// An open level's arena come into the window (window coordinates): its boss placed as on a boss level (the way on is
+    /// never gated by it) and its door's sealed wall. Nothing comes if its boss was freed earlier this level.
+    /// </summary>
+    public void AddSeaArena(Vector2 at, float radius, WeakRock seal, Vector2 inSea, BossSpec spec)
+    {
+        if (_seaFreed.Contains(inSea)) return;
+        if (_seaArena is not null) RemoveSeaArena();
+        var s = new SecretSeal { Rock = seal, Facing = seal.Facing, Emblem = seal.Center + seal.Facing * seal.Thick };
+        _seaArena = new SeaArena { At = at, Radius = radius, InSea = inSea, Seal = s };
+        Seals.Add(s);
+        _rocks.Add(seal);
+        SpawnBoss(spec);
+    }
+
+    /// <summary>The sea arena left the window: its boss (a fight under way is forgotten), its shots, its seal and rock go.</summary>
+    public void RemoveSeaArena()
+    {
+        if (_seaArena is not { } arena) return;
+        foreach (var part in SealRocks(arena.Seal)) _rocks.Remove(part);
+        Seals.Remove(arena.Seal);
+        if (Boss is { } boss)
+            foreach (var lamp in boss.Lamps) Lights.Remove(lamp.Light);
+        Shots.RemoveAll(s => s.BossPearl);
+        Bombs.RemoveAll(b => b.FromBoss);
+        Boss = null;
+        BossBattle = false;
+        _seaArena = null;
+    }
+
+    /// <summary>What of a seal stands in the sim's rock: the whole wall, or its sides once it has opened.</summary>
+    static IEnumerable<WeakRock> SealRocks(SecretSeal seal) => seal.Open ? seal.Rock.Remains() : new[] { seal.Rock };
+
+    /// <summary>The sea arena and its boss moved back by the window's shift.</summary>
+    void ShiftSeaArena(Vector2 by)
+    {
+        if (_seaArena is not { } arena) return;
+        arena.At -= by;
+        var seal = arena.Seal;
+        var parts = SealRocks(seal).ToList();
+        foreach (var part in parts) _rocks.Remove(part);
+        seal.Rock = seal.Rock with { Center = seal.Rock.Center - by };
+        seal.Emblem -= by;
+        _rocks.AddRange(SealRocks(seal));
+        if (Boss is not { } boss) return;
+        boss.Position -= by;
+        boss.LeapFrom -= by;
+        boss.RestAt -= by;
+        boss.DriftTo -= by;
+        boss.Heard -= by;
+        boss.RiseFrom -= by;
+        if (boss.RiseTo is { } to) boss.RiseTo = to - by;
+        for (int i = 0; i < boss.Stands.Count; i++) boss.Stands[i] -= by;
+        foreach (var b in boss.Blooms) b.Position -= by;
+        // (Its lamps' lights move with the rest of the lights.)
+        foreach (var lamp in boss.Lamps) lamp.Position -= by;
+    }
 
     Rng _bossRng = null!;
 
@@ -266,13 +341,18 @@ public sealed partial class PlaneWorld
     /// </summary>
     void PlaceBoss()
     {
-        if (!Map.HasBoss || Map.Rift) return;
+        if (!HasArena) return;
         // (A template boss level is the crossover's: its roster, CROSSOVER.md §8.)
-        var spec = Options.Boss ?? BossRoster.For(Map.Seed, Map.Cycle, Math.Max(1, Map.Depth - LevelPlan.Tutorial), crossover: Map.Templated, biome: Map.Biome);
+        SpawnBoss(Options.Boss ?? BossRoster.For(Map.Seed, Map.Cycle, Math.Max(1, Map.Depth - LevelPlan.Tutorial), crossover: Map.Templated, biome: Map.Biome));
+        ExitOpen = false;
+    }
+
+    /// <summary>The boss in its arena: its stands, sacs and lamps.</summary>
+    void SpawnBoss(BossSpec spec)
+    {
         Boss = new PlaneBoss { Spec = spec, Position = ArenaCenter, Hp = spec.Hp, MaxHp = spec.Hp, TelegraphLength = spec.Telegraph };
         if (IsDrippus(Boss)) Boss.Mass = DrippusTuning.Mass;
         // It lies with its opening toward the screen (south, the camera's side), so the pearl shows.
-        ExitOpen = false;
         _bossRng = new Rng(Map.Seed ^ 0xB055C1A3UL ^ ((ulong)Map.Level << 24) ^ ((ulong)Map.Depth << 32) ^ ((ulong)Map.Attempt << 50));
         Boss.Facing = Vector2.UnitY;
         Boss.Heard = ArenaCenter;
@@ -415,13 +495,13 @@ public sealed partial class PlaneWorld
         BossBattle = false;
         if (boss.Spec.Blockade) UnbarArena();
         // The Crack opens once the arena is cleansed enough too (StepCondensation); in the adventure, as its boss is freed
-        // (the leaks hold only the reef's other holes).
-        if (Options.Adventure)
+        // (the leaks hold only the reef's other holes). An open level's arena gates nothing.
+        if (_seaArena is null && Options.Adventure)
         {
             ExitOpen = !Map.LeakCave || LeaksLeft == 0;
             if (ExitOpen) Events.Add(new PlaneEvent(PlaneEventType.ExitOpened, Map.Exit.Position, Vector2.Zero, -1));
         }
-        else
+        else if (_seaArena is null)
         {
             ExitOpen = Corruption is null || ArenaCleansed >= CorruptionTuning.ArenaToOpen;
             if (ExitOpen && Corruption is not null) Events.Add(new PlaneEvent(PlaneEventType.CrackOpened, ArenaCenter, Vector2.Zero));
@@ -1191,6 +1271,7 @@ public sealed partial class PlaneWorld
     {
         boss.Hp = 0f;
         boss.Stage = BossStage.Freed;
+        if (_seaArena is { } sea) _seaFreed.Add(sea.InSea);
         boss.StageTime = 0f;
         boss.SnapTimer = -1f;
         boss.DartLeft = 0f;

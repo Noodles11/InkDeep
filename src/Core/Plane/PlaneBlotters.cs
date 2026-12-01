@@ -120,7 +120,7 @@ public sealed partial class PlaneWorld
         int cell = _blightRng.Int(field.Density.Length);
         at = CorruptionField.CellCentre(cell % CorruptionField.N, cell / CorruptionField.N);
         if (field.Density[cell] < 0.6f || !Clear(at, BlotterTuning.Radius + 0.3f)) return false;
-        if (Map.HasBoss && Vector2.Distance(at, ArenaCenter) < ArenaRadius + 3f) return false;
+        if (NearArena(at, 3f)) return false;
         return !Map.InShaft(at, 3f);
     }
 
@@ -312,7 +312,7 @@ public sealed partial class PlaneWorld
             float a = _blightRng.Range(0f, MathF.Tau), r = _blightRng.Range(BlotterTuning.Seek, BlotterTuning.SeekFar);
             var at = b.Position + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
             if (!Map.IsOpen(at) || !Clear(at, BlotterTuning.Radius) || !LineOfSight(b.Position, at)) continue;
-            if (Map.HasBoss && Vector2.Distance(at, ArenaCenter) < ArenaRadius + 1f) continue;
+            if (NearArena(at, 1f)) continue;
             float d = field.At(at);
             // Clean ground it may corrupt is what it wants; a little preference for straight ahead.
             float score = r * (d < CorruptionTuning.Clean ? 1f : 4f + 6f * d) - Vector2.Dot(SafeNormalize(at - b.Position), b.Heading) * 2f;

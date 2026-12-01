@@ -67,7 +67,7 @@ public sealed partial class PlaneWorld
         foreach (var nave in Map.Naves)
         {
             if (!nave.Den) continue;
-            if (Map.HasBoss && Vector2.Distance(nave.At, ArenaCenter) < ArenaRadius + nave.Radius) continue;
+            if (NearArena(nave.At, nave.Radius)) continue;
             // A nave in a safe place's clean water (round the start, a shop, a clam room) holds no den.
             if (field.Guard[CorruptionField.Index((int)(nave.At.X / CorruptionTuning.Cell), (int)(nave.At.Y / CorruptionTuning.Cell))] < 0.5f) continue;
             var den = new Den { At = nave.At, Radius = nave.Radius };

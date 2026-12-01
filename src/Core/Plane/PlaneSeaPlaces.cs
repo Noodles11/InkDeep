@@ -20,6 +20,8 @@ public sealed partial class PlaneWorld
     /// </summary>
     public int AddSeaPlace(PoiKind kind, Vector2 at, Vector2 inSea)
     {
+        // (Never in the arena: -1, nothing placed.)
+        if (NearArena(at, 2f)) return -1;
         int pi = Map.Pois.Count;
         var poi = new Poi { Kind = kind, Position = at, Radius = SeaPlaceRadius };
         Map.Pois.Add(poi);
@@ -66,7 +68,7 @@ public sealed partial class PlaneWorld
             for (int t = 0; t < 24; t++)
             {
                 var q = new Vector2(rng.Range(min.X + 2f, max.X - 2f), rng.Range(min.Y + 2f, max.Y - 2f));
-                if (!Clear(q, room) || byRock && Clear(q, room + 2.5f) || Map.InShaft(q, 3f)) continue;
+                if (!Clear(q, room) || byRock && Clear(q, room + 2.5f) || Map.InShaft(q, 3f) || NearArena(q, 2f)) continue;
                 if (Vector2.Distance(q, Player.Position) < SeaLifeClear || taken.Exists(o => Vector2.Distance(o, q) < 8f)) continue;
                 taken.Add(q);
                 return q;
@@ -172,7 +174,13 @@ public sealed partial class PlaneWorld
         Darts.Clear();
         Debris.Clear();
         for (int i = 0; i < _trail.Count; i++) _trail[i] = (_trail[i].At - by, _trail[i].Time);
+        foreach (var b in Bombs)
+        {
+            b.From -= by;
+            b.To -= by;
+        }
         ShiftSeaFeatures(by);
+        ShiftSeaArena(by);
         DropOutside();
     }
 
