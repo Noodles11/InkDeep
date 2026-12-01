@@ -71,29 +71,108 @@ public class SeaArenaTests
         Assert.True(seal.Open);
     }
 
-    [Fact]
-    public void SeaArena_ShiftMovesEverything()
+    [Theory]
+    [InlineData("fennel")]
+    [InlineData("ottilie")]
+    public void SeaArena_ShiftMovesEverything(string folk)
     {
         var (w, origin, a) = World();
-        var fennel = FolkBosses.For("fennel", Folk.Get("fennel")!.Level, 0.3f)!;
-        Add(w, origin, a, fennel);
+        Add(w, origin, a, FolkBosses.For(folk, Folk.Get(folk)!.Level, 0.3f)!);
         var boss = w.Boss!;
-        Assert.NotEmpty(boss.Stands);
+        Assert.True(boss.Stands.Count > 0 || boss.Lamps.Count > 0);
+        boss.RestAt = boss.Position + new Vector2(3f, 1f);
+        boss.RiseTo = boss.Position + new Vector2(-2f, 4f);
         var seal = w.Seals.Single();
         var by = new Vector2(18f, 0f);
         var centre = w.ArenaCenter;
         var at = boss.Position;
+        var rest = boss.RestAt;
+        var rise = boss.RiseTo.Value;
         var stands = boss.Stands.ToList();
+        var lamps = boss.Lamps.Select(l => l.Position).ToList();
         var rock = seal.Rock.Center;
         var emblem = seal.Emblem;
+        int rocks = w.WeakRocks.Count;
         w.ShiftWindow(by);
         Assert.Equal(centre - by, w.ArenaCenter);
         Assert.Equal(at - by, boss.Position);
+        Assert.Equal(rest - by, boss.RestAt);
+        Assert.Equal(rise - by, boss.RiseTo);
         Assert.Equal(stands.Select(s => s - by), boss.Stands);
+        Assert.Equal(lamps.Select(s => s - by), boss.Lamps.Select(l => l.Position));
+        Assert.All(boss.Lamps, l => Assert.Equal(l.Position, l.Light.Position));
         Assert.Equal(rock - by, seal.Rock.Center);
         Assert.Equal(emblem - by, seal.Emblem);
-        // The sim's rock moved with it.
-        Assert.False(w.Clear(seal.Rock.Center, 0.3f));
+        // The sim's rock moved with it, once.
+        Assert.Equal(rocks, w.WeakRocks.Count);
+        Assert.Contains(seal.Rock, w.WeakRocks);
+    }
+
+    [Fact]
+    public void SeaArena_OpenedSealShiftsAndGoes()
+    {
+        var (w, origin, a) = World();
+        Add(w, origin, a, Clam);
+        var seal = w.Seals.Single();
+        w.DebugOpenSeal(seal);
+        int rocks = w.WeakRocks.Count;
+        w.ShiftWindow(new Vector2(18f, -6f));
+        Assert.Equal(rocks, w.WeakRocks.Count);
+        Assert.All(seal.Rock.Remains(), part => Assert.Contains(part, w.WeakRocks));
+        Assert.DoesNotContain(seal.Rock, w.WeakRocks);
+        w.RemoveSeaArena();
+        Assert.Equal(rocks - 2, w.WeakRocks.Count);
+        Assert.All(seal.Rock.Remains(), part => Assert.DoesNotContain(part, w.WeakRocks));
+    }
+
+    [Fact]
+    public void SeaArena_LifeBeforeItIsLetGo()
+    {
+        var (w, origin, a) = World();
+        for (float z = MathF.Ceiling(origin.Y / ReefField.Tile) * ReefField.Tile; z + ReefField.Tile <= origin.Y + 110f; z += ReefField.Tile)
+        for (float x = MathF.Ceiling(origin.X / ReefField.Tile) * ReefField.Tile; x + ReefField.Tile <= origin.X + 110f; x += ReefField.Tile)
+            w.AddSeaLife(new Vector2(x, z) - origin, new Vector2(x + ReefField.Tile, z + ReefField.Tile) - origin, new Vector2(x, z), null);
+        var centre = a.At - origin;
+        bool Inside(Vector2 p) => Vector2.Distance(p, centre) < a.Radius;
+        Assert.True(w.ReefFish.Any(f => Inside(f.Position)) || w.Anemones.Any(f => Inside(f.Position)), "nothing inside to let go");
+        Add(w, origin, a, Clam);
+        Assert.DoesNotContain(w.ReefFish, f => Inside(f.Position));
+        Assert.DoesNotContain(w.Anemones, f => Inside(f.Position));
+        Assert.DoesNotContain(w.Schools, s => Inside(s.Home));
+        Assert.DoesNotContain(w.Specks, s => Inside(s.Position));
+        Assert.DoesNotContain(w.DartTraps, t => Inside(t.Position));
+        // The rest keep their hosts.
+        Assert.All(w.ReefFish, f => Assert.True(f.Kind switch
+        {
+            ReefFishKind.Clownfish => f.Host >= 0 && f.Host < w.Anemones.Count,
+            ReefFishKind.Chromis => f.Host >= 0 && f.Host < w.Schools.Count,
+            _ => true,
+        }));
+    }
+
+    [Fact]
+    public void SeaArena_LeftWhileShudderingKeepsItsPearl()
+    {
+        var (w, origin, a) = World();
+        Add(w, origin, a, Clam);
+        var boss = w.Boss!;
+        var her = w.ArenaCenter + new Vector2(0f, 7f);
+        for (int i = 0; i < 3 * PlaneWorld.TickRate && boss.Stage != BossStage.Fight; i++)
+        {
+            w.Player.Position = w.Player.PrevPosition = her;
+            w.Step(default);
+        }
+        var pearlAt = boss.PearlAt;
+        int pearls = w.Pearls.Count;
+        w.DebugHurtBoss(boss.Hp + 1f);
+        Assert.True(boss.Freed && w.BossBattle);
+        w.RemoveSeaArena();
+        Assert.Equal(pearls + 1, w.Pearls.Count);
+        Assert.True(w.Pearls[^1].Placed);
+        Assert.Equal(pearlAt, w.Pearls[^1].Position);
+        Assert.True(w.ExitOpen);
+        Add(w, origin, a, Clam);
+        Assert.Null(w.Boss);
     }
 
     [Fact]

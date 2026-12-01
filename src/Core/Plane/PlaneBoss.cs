@@ -279,18 +279,26 @@ public sealed partial class PlaneWorld
     public void AddSeaArena(Vector2 at, float radius, WeakRock seal, Vector2 inSea, BossSpec spec)
     {
         if (_seaFreed.Contains(inSea)) return;
+        // (One arena per slice, so this should not happen; defensive, so two never share the one Boss.)
         if (_seaArena is not null) RemoveSeaArena();
         var s = new SecretSeal { Rock = seal, Facing = seal.Facing, Emblem = seal.Center + seal.Facing * seal.Thick };
         _seaArena = new SeaArena { At = at, Radius = radius, InSea = inSea, Seal = s };
         Seals.Add(s);
         _rocks.Add(seal);
+        // No other creature in the arena: whatever came in with its tiles before it goes.
+        ClearArena();
         SpawnBoss(spec);
     }
+
+    /// <summary>The life within the sea arena (and 2 m round it) let go: what came before it did, or wandered in.</summary>
+    void ClearArena() => DropWhere(p => NearArena(p, 2f));
 
     /// <summary>The sea arena left the window: its boss (a fight under way is forgotten), its shots, its seal and rock go.</summary>
     public void RemoveSeaArena()
     {
         if (_seaArena is not { } arena) return;
+        // Freed but still shuddering: its pearl, cleansed, is left where it sat before it goes (the reward is never lost).
+        if (Boss is { Freed: true } freed && BossBattle) Release(freed);
         foreach (var part in SealRocks(arena.Seal)) _rocks.Remove(part);
         Seals.Remove(arena.Seal);
         if (Boss is { } boss)
@@ -310,12 +318,10 @@ public sealed partial class PlaneWorld
     {
         if (_seaArena is not { } arena) return;
         arena.At -= by;
+        // (Its rock in the sim's rocks has moved with them all: ShiftSeaFeatures.)
         var seal = arena.Seal;
-        var parts = SealRocks(seal).ToList();
-        foreach (var part in parts) _rocks.Remove(part);
         seal.Rock = seal.Rock with { Center = seal.Rock.Center - by };
         seal.Emblem -= by;
-        _rocks.AddRange(SealRocks(seal));
         if (Boss is not { } boss) return;
         boss.Position -= by;
         boss.LeapFrom -= by;
@@ -396,6 +402,8 @@ public sealed partial class PlaneWorld
                     boss.Stage = BossStage.Banner;
                     boss.StageTime = 0f;
                     BossBattle = true;
+                    // (A sea arena's reef fish may have wandered in.)
+                    if (_seaArena is not null) ClearArena();
                     if (boss.Spec.Blockade) BarArena();
                     Events.Add(new PlaneEvent(PlaneEventType.BattleBegan, ArenaCenter, Vector2.Zero));
                     // The adventure's Drippus Prime wastes no time: it starts drawing the level's ink to it at once.

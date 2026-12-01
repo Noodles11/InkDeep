@@ -191,21 +191,27 @@ public sealed partial class PlaneWorld
     void DropOutside()
     {
         bool Out(Vector2 p) => p.X < 0f || p.Y < 0f || p.X > Map.Size || p.Y > Map.Size;
-        Fish.RemoveAll(f => Out(f.Position));
-        Murklings.RemoveAll(m => !m.Clinging && Out(m.Position));
-        DartTraps.RemoveAll(t => Out(t.Position));
         foreach (var c in Curtains.Where(c => Out(c.Rock.Center)).ToList())
         {
             _rocks.Remove(c.Rock);
             Curtains.Remove(c);
         }
-        foreach (var s in Specks.Where(s => Out(s.Position)).ToList())
+        DropWhere(Out);
+    }
+
+    /// <summary>The life lying where <paramref name="gone"/> says let go: fish, murklings, traps, specks, each anemone's or school's with it.</summary>
+    void DropWhere(Func<Vector2, bool> gone)
+    {
+        Fish.RemoveAll(f => gone(f.Position));
+        Murklings.RemoveAll(m => !m.Clinging && gone(m.Position));
+        DartTraps.RemoveAll(t => gone(t.Position));
+        foreach (var s in Specks.Where(s => gone(s.Position)).ToList())
         {
             Lights.Remove(s.Light);
             Specks.Remove(s);
         }
-        var anemones = Anemones.Select(a => Out(a.Position) ? -1 : 0).ToArray();
-        var schools = Schools.Select(sc => Out(sc.Home) ? -1 : 0).ToArray();
+        var anemones = Anemones.Select(a => gone(a.Position) ? -1 : 0).ToArray();
+        var schools = Schools.Select(sc => gone(sc.Home) ? -1 : 0).ToArray();
         int n = 0;
         for (int i = 0; i < anemones.Length; i++) if (anemones[i] == 0) anemones[i] = n++;
         n = 0;
@@ -214,7 +220,7 @@ public sealed partial class PlaneWorld
         {
             ReefFishKind.Clownfish => anemones[f.Host] < 0,
             ReefFishKind.Chromis => schools[f.Host] < 0,
-            _ => Out(f.Position),
+            _ => gone(f.Position),
         });
         foreach (var f in ReefFish)
             f.Host = f.Kind switch { ReefFishKind.Clownfish => anemones[f.Host], ReefFishKind.Chromis => schools[f.Host], _ => f.Host };
