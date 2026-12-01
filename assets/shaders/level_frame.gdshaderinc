@@ -124,12 +124,14 @@ float lf_reef_dissolved(vec3 world, vec2 frag) {
 // True where the dissolve drops this pixel: 15–25 % of it kept where fully dissolved, her layer's line mostly kept. The
 // threshold is the screen's, shared by every layer, so the gaps stay open through any stack of rock.
 bool lf_reef_dissolve(vec3 world, vec2 frag) {
+	// (The line first: it takes derivatives, kept out of the early return's branch.)
+	float line = lf_reef_line(world);
 	float d = lf_reef_dissolved(world, frag);
 	if (d <= 0.0) return false;
 	ivec2 size = textureSize(reef_dissolve_noise, 0);
 	float rank = texelFetch(reef_dissolve_noise, ivec2(frag) % size, 0).r;
 	float threshold = (rank * 255.0 + 0.5) / 256.0;
-	float coverage = max(mix(1.0, mix(0.15, 0.25, lf_reef_drift(frag)), d), lf_reef_line(world) * 0.72);
+	float coverage = max(mix(1.0, mix(0.15, 0.25, lf_reef_drift(frag)), d), line * 0.72);
 	return threshold >= coverage;
 }
 
