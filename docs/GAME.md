@@ -109,7 +109,7 @@ the reef was never being called home. It was being kept.
 - **Between open levels the dive is a sweep** (0.128.0, DIVE §3): the cut at her plane goes 21 m (a band) down
   through the reef volume, the reef rising past her so its walls change shape under the hatched cap, while she drifts
   to her landing; the level below then starts on the same tiles with the same image. Into and out of template levels
-  (a boss's arena, a haven) the dive is the iris as before.
+  (a boss's arena, a haven) the dive is the iris.
 - **What she keeps** (DIVE §2): her level, skills and freed folk always; what is banked (pearls and shells) between
   dives; what she carries since the last haven is lost if she dims.
 
@@ -347,8 +347,7 @@ emptied, it is freed, leaving a core of light.
   frame's screen-fixed grain is gone (it hid the parallax). The water's bending (her swells, the leaks' hot air, the
   currents, the wakes: topdown_post's `water_bend`) now bends the Lantern look too, 1.6 × (the hot air 2.5 × more). Her
   dash's afterimages move with the window (BellView.Shift: they were strewn across the jump, even ahead of her). The
-  cap's hatching is a lighter shade of the reef top's own paint, not lines of its own; (the dive's slide that cut the reef flat under it is
-  gone: since 0.128.0 the dive sweeps the volume, §5).
+  cap's hatching is a lighter shade of the reef top's own paint, not lines of its own.
 - **Only rock takes the reef's paint** (0.120.0, the Lantern look): the rock and floor shaders mark their pixels
   (roughness 0 in the normal buffer) and the post repaints only those; a crab, a clam's ribbed shell, a vase or any
   other object keeps the look its own shader gives it.

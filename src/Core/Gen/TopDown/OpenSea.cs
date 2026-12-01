@@ -72,8 +72,11 @@ public sealed class OpenSea
     /// every frame) lies within DiveReach. (The next slice merely open under her is not enough: its nearest landing can
     /// lie farther.)
     /// </summary>
-    public bool CanDive(Vector2 p) =>
-        ReefPlaces.Reachable(p, (long)ReefSeed, Slice + 1, _cutoff, DiveCells) is { } at && Vector2.Distance(at, p) <= DiveReach;
+    public bool CanDive(Vector2 p) => DiveLanding(p) is not null;
+
+    /// <summary>Her landing from a point if she may dive there (CanDive), else null: the very spot Landing gives.</summary>
+    public Vector2? DiveLanding(Vector2 p) =>
+        ReefPlaces.Reachable(p, (long)ReefSeed, Slice + 1, _cutoff, DiveCells) is { } at && Vector2.Distance(at, p) <= DiveReach ? at : null;
 
     /// <summary>The reef's calibrated cutoff (the field past it is rock), and this level's places and lair on its slice.</summary>
     public double Cutoff => _cutoff;

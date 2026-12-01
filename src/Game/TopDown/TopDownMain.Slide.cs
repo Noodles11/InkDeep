@@ -16,6 +16,8 @@ public partial class TopDownMain
     bool _sliding;
     Task<LevelShape>? _slideShape;
     System.Numerics.Vector2 _slideLanding;
+    /// <summary>Where a dive from her spot this frame would land (sea metres), as OpenSea.DiveLanding allowed it; null if it may not.</summary>
+    System.Numerics.Vector2? _diveLanding;
     /// <summary>The sweep's speed down (m/s).</summary>
     float _slideSpeed;
 
@@ -27,7 +29,8 @@ public partial class TopDownMain
     {
         DropBelowView();
         var at = (_diveHole >= 0 ? HoleCenter(_diveHole) : _world.Player.Position) + _seaW;
-        var landing = _slideLanding = Sea!.Landing(at);
+        // (The landing the dive was allowed by, within DiveReach; down a hole, the nearest to it.)
+        var landing = _slideLanding = _diveHole < 0 && _diveLanding is { } allowed ? allowed : Sea!.Landing(at);
         var seed = _seed;
         _slideSpeed = 0f;
         _slideShape = Task.Run(() => SeaShape(seed, next, landing));
@@ -50,11 +53,13 @@ public partial class TopDownMain
         if (_below is not null && _belowMap is { } belowMap) OctoShoots.Game.Fx.SunMap.Prepare(belowMap, OctoShoots.Game.Fx.SunLight.Direction);
         bool ready = _below is not null && _belowCorruption is null && _belowMap is { } made && OctoShoots.Game.Fx.SunMap.Ready(made);
         var reef = _level.Reef!;
+        // She gathers at the lip until the band below is in view whole (its tiles uploaded): no hole in the sweep.
+        bool held = reef.Depth == 0f && !reef.BandReady(Sea!.Slice + 1);
         // (reef_world.gd depth_step, a band's request: braked so it stops at the band's foot.)
-        float remaining = ReefField.Band - reef.Depth;
+        float remaining = held ? 0f : ReefField.Band - reef.Depth;
         float speed = Mathf.MoveToward(_slideSpeed, Mathf.Min(SweepSpeed, Mathf.Sqrt(2f * SweepAcceleration * remaining)), SweepAcceleration * dt);
         float step = (_slideSpeed + speed) * 0.5f * dt;
-        reef.Depth = step >= remaining - 1e-3f ? ReefField.Band : reef.Depth + step;
+        if (!held) reef.Depth = step >= remaining - 1e-3f ? ReefField.Band : reef.Depth + step;
         _slideSpeed = speed;
         float t = reef.Depth / ReefField.Band, k = Ease(t);
         if (ready && !_belowShaded && t > 0.5f) _belowShaded = OctoShoots.Game.Fx.SunMap.ShowAhead(_belowMap!, _belowOffset);

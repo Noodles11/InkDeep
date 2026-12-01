@@ -2746,7 +2746,8 @@ public partial class TopDownMain : Node3D
         if (held) _accumulator = 0;
         int steps = 0;
         bool dived = false;
-        _world.OpenBelow = _diveAnywhere && Sea is { } openSea && openSea.CanDive(_world.Player.Position + _seaW);
+        _diveLanding = _diveAnywhere && Sea is { } openSea ? openSea.DiveLanding(_world.Player.Position + _seaW) : null;
+        _world.OpenBelow = _diveLanding is not null;
         while (_accumulator >= PlaneWorld.Dt && steps < 8 && !dived)
         {
             float hpBefore = _world.Player.Hp;

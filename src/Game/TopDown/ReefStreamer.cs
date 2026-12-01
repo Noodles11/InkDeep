@@ -41,6 +41,8 @@ public partial class ReefStreamer : Node3D
     readonly Dictionary<(int X, int Z, int Band), Job> _jobs = new();
     readonly HashSet<(int X, int Z)> _columns = new();
     readonly Dictionary<(int X, int Z, int Band), float> _desired = new();
+    /// <summary>The wanted tiles in view now (at once visible were their band at her plane's depth).</summary>
+    readonly HashSet<(int X, int Z, int Band)> _inView = new();
     readonly List<(int X, int Z, int Band)> _queue = new();
     /// <summary>Tiles shown but to be built again (their places' nudges changed with the level: Rebase).</summary>
     readonly HashSet<(int X, int Z, int Band)> _stale = new();
@@ -76,6 +78,20 @@ public partial class ReefStreamer : Node3D
 
     /// <summary>A tile, if streamed and not waiting to be built again (a stale one lacks its level's nudges).</summary>
     public ReefTile? TileAt(int x, int z, int band) => !_stale.Contains((x, z, band)) && _tiles.TryGetValue((x, z, band), out var t) ? t.Tile : null;
+
+    /// <summary>Whether every wanted tile of a band in view is uploaded (not stale), as of the last plan: a dive may sweep into it.</summary>
+    public bool BandReady(int band)
+    {
+        if (_dirty) return false;
+        bool any = false;
+        foreach (var key in _inView)
+        {
+            if (key.Band != band) continue;
+            if (!_tiles.ContainsKey(key) || _stale.Contains(key)) return false;
+            any = true;
+        }
+        return any;
+    }
 
     /// <summary>A tile's decoration (in sea metres), kept while the tile is and shown only while its band is hers; freed at once if the tile is gone.</summary>
     public void ShowDecor(ReefTile t, Node3D decor)
@@ -211,6 +227,7 @@ public partial class ReefStreamer : Node3D
         _lastBounds.Clear();
         _lastBounds.AddRange(_bounds);
         _desired.Clear();
+        _inView.Clear();
         var outer = new Vector4I(int.MaxValue, int.MaxValue, int.MinValue, int.MinValue);
         for (int band = first; band <= last; band++)
         {
@@ -234,6 +251,7 @@ public partial class ReefStreamer : Node3D
             {
                 var offset = (new Vector2(x, z) + Vector2.One * 0.5f) * ReefField.Tile - bandCenter;
                 float timeXY = TimeUntilVisible(offset, reach, bandVelocity);
+                if (timeXY <= 0f) _inView.Add((x, z, _slice + band));
                 _desired[(x, z, _slice + band)] = Mathf.Max(timeXY, timeY) + 0.1f * (timeXY + timeY) + offset.Length() * 0.0007f;
             }
         }

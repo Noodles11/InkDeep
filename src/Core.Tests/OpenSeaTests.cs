@@ -251,6 +251,7 @@ public class OpenSeaTests
             if (!sea.CanDive(p)) continue;
             open++;
             Assert.True(Vector2.Distance(sea.Landing(p), p) <= OpenSea.DiveReach, $"{p} lands at {sea.Landing(p)}");
+            Assert.Equal(sea.DiveLanding(p), sea.Landing(p));
         }
         Assert.True(open > 40, $"only {open} of 400 diveable");
     }

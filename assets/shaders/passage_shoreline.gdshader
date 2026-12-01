@@ -9,13 +9,11 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled, 
 
 uniform float radius = 24.0;
 uniform float boundary_height = 0.0;
-uniform float slide = 0.0;
 instance uniform float see_floor = 0.0;
 
 varying vec3 world;
 
 void vertex() {
-	if (slide > 0.0) VERTEX.y = mix(VERTEX.y, CUSTOM0.x, slide);
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 

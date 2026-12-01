@@ -56,15 +56,16 @@ the level's (`SunMap.Build` takes it at once). So a level never shows lit and is
 lands, as it did while its shade was still being cast after she arrived.
 
 **Between open levels the dive is a sweep (0.128.0, `TopDownMain.Slide.cs`).** No iris: the cut at her plane sweeps a
-band (21 m) down through the reef volume, as the Reef Survey prototype dives (`reef_world.gd` `depth_step`, a 21 m
-request): it speeds up at 85 m/s² to 13 m/s and brakes to stop at the band's foot, about 1.8 s. The reef rises past
-her by as much (`ReefStreamer.Depth` lifts the tiles), so the walls change shape continuously under the hatched cap;
-the streamer keeps streaming with the depth (the band below is preloaded, the next wanted as the cut nears it). The
-sim is held; she drifts from where she dived to her landing (`OpenSea.Landing`, within 12 m: she may only dive where
-`OpenSea.CanDive` finds one), dipping a little; the level's life, the minimap and the arrows fade and the next depth's
-look blends in by how far the cut has gone. At the band's foot the level below is entered on the same tiles: the
-streamer is handed on (`LevelView.AdoptReef`), rebased a band down with its depth back to 0 in the same frame, so the
-image does not move. Into or out of a template level (a boss's arena, a haven) the dive is the iris above.
+band (21 m) down through the reef volume (once the band below's tiles in view are uploaded: she holds at the lip till
+then), as the Reef Survey prototype dives (`reef_world.gd` `depth_step`, a 21 m request): it speeds up at 85 m/s² to
+13 m/s and brakes to stop at the band's foot, about 1.8 s. The reef rises past her by as much (`ReefStreamer.Depth`
+lifts the tiles), so the walls change shape continuously under the hatched cap; the streamer keeps streaming with the
+depth (the band below is preloaded, the next wanted as the cut nears it). The sim is held; she drifts from where she
+dived to her landing (`OpenSea.Landing`, within 12 m: she may only dive where `OpenSea.CanDive` finds one), dipping a
+little; the level's life, the minimap and the arrows fade and the next depth's look blends in by how far the cut has
+gone. At the band's foot the level below is entered on the same tiles: the streamer is handed on
+(`LevelView.AdoptReef`), rebased a band down with its depth back to 0 in the same frame, so the image does not move.
+Into or out of a template level (a boss's arena, a haven) the dive is the iris above.
 
 ## 4. Havens
 
