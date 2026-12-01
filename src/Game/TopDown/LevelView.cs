@@ -1999,6 +1999,33 @@ public partial class LevelView : Node3D
         }
     }
 
+    /// <summary>
+    /// The generator's meadows and lone brain-coral bommies (TopDownGenerator.Decorate's rules, drawn as DecorItems draws
+    /// them) on a ground with no map of its own: a point to each 2 m cell, jittered, from the ground's seed.
+    /// </summary>
+    internal static void Meadows(DecorGround g, List<FloraItem> items)
+    {
+        uint seed = g.Salt ^ 0x3E5A71u;
+        float Hash(float x, float y, int k) => DecorHash(seed, x, y, k);
+        for (float cy = MathF.Floor(g.Lo.Y / 2f) * 2f; cy < g.Hi.Y; cy += 2f)
+            for (float cx = MathF.Floor(g.Lo.X / 2f) * 2f; cx < g.Hi.X; cx += 2f)
+            {
+                var p = new System.Numerics.Vector2(cx + 2f * Hash(cx, cy, 1), cy + 2f * Hash(cx, cy, 2));
+                if (p.X < g.Lo.X || p.Y < g.Lo.Y || p.X >= g.Hi.X || p.Y >= g.Hi.Y || g.Blocked(p, 1.5f)) continue;
+                float h = g.Height(p), roll = Hash(cx, cy, 3), slope = g.Gradient(p).Length();
+                FloraKind kind;
+                float big;
+                if (h < -4f && roll < 0.01f) (kind, big) = (FloraKind.BrainCoral, 2.2f);
+                else if (h < -0.5f && h > -6f && !(h < -4f && roll < 0.025f) && slope <= 0.25f && roll < 0.35f
+                    && TerrainNoise.Fbm(p.X * 0.05f, p.Y * 0.05f, seed, 3) > 0.2f) (kind, big) = (FloraKind.TurtleGrass, 1.6f);
+                else continue;
+                float scale = 0.7f + 0.7f * Hash(cx, cy, 4), yaw = Hash(cx, cy, 5) * Mathf.Tau;
+                float variant = Mathf.PosMod(yaw * 3.7f, 1f) < 0.42f ? 1f : 0f, bright = 0.88f + 0.24f * Mathf.PosMod(scale * 13.1f, 1f);
+                var basis = new Basis(Vector3.Up, yaw).Scaled(Vector3.One * scale * big);
+                items.Add(new FloraItem(kind, new Transform3D(basis, new Vector3(p.X, h, p.Y)), new Color(variant, bright, 1f, yaw / Mathf.Tau)));
+            }
+    }
+
     /// <summary>The depth's healthy reef palette on the flora (THEME-BIBLE §6.3); soft things sway like water.</summary>
     void PaintFlora(ReefLook look)
     {

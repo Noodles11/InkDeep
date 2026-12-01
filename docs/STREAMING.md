@@ -65,7 +65,9 @@ prototype's `reef_world.gd`; GAME.md §5, Open levels).
   worker, `--dbg-perf`'s `SPAN tile build`), its mesh arrays and density bytes readied there.
 - **Uploads:** at most 2 finished tiles a frame are uploaded (a mesh, and its density as a 27 × 162 `RF` texture for its
   cap); a build no longer wanted is let go. Each of her band's tiles then fills its part of the sim's window, brings its
-  places and grows its decoration on a worker.
+  places and grows its decoration on a worker (`LevelView.GrowSeaDecor`: the flora on the walls at her plane and The
+  Approach's set on the reef's surface below it, `ReefSurface.Height` sampled every 0.5 m; GAME.md), shown one tile a
+  frame (`SPAN ShowTileDecor`).
 - **A dive:** it waits until the band below's tiles in view are uploaded (`ReefStreamer.BandReady`), then the cut
   sweeps the band down (`ReefStreamer.Depth` 0 → 21 m, its tiles lifted by as much, the bands wanted and shown
   following the depth: DIVE.md §3); then the streamer goes on with the level below (`ReefStreamer.Rebase`): its tiles

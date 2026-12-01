@@ -54,28 +54,97 @@ internal sealed class DecorGround
     const float TileRise = 12f, TileLow = -2.3f, TileHigh = 3f;
 
     /// <summary>
-    /// An open level's tile (of her band): its ground the reef volume's density at her plane, risen into a wall where it
-    /// is rock (as the sim's window, OpenSea.Fill, but smooth), off the boss arena's disc, the places in it its places.
+    /// An open level's tile (of her band) at her plane: its ground the reef volume's density there, risen into a wall
+    /// where it is rock (as the sim's window, OpenSea.Fill, but smooth). For the flora on the walls where they break her plane.
+    /// </summary>
+    public static DecorGround Plane(OpenSea sea, ReefTile t)
+    {
+        var min = new Vector2(t.X, t.Z) * ReefField.Tile;
+        return Tile(sea, t, p =>
+        {
+            var g = new System.Numerics.Vector3(Math.Clamp((p.X - min.X) / ReefField.Cell, 0f, ReefField.TileCells), 0f, Math.Clamp((p.Y - min.Y) / ReefField.Cell, 0f, ReefField.TileCells));
+            return Math.Clamp(ReefMesher.Interpolate(t.Density, g) * TileRise, TileLow, TileHigh);
+        });
+    }
+
+    /// <summary>An open tile's surface heights' spacing (metres), and how many of them reach past its edges (the lattice's halo).</summary>
+    const float Sample = 0.5f;
+    const int Reach = 4;
+
+    /// <summary>
+    /// An open level's tile (of her band): its ground the reef's surface as the camera sees it (ReefSurface: the rock's top
+    /// below her plane, ReefSurface.Top where her plane is rock), sampled every half metre; off the boss arena's disc, the
+    /// places in it its places.
     /// </summary>
     public static DecorGround Of(OpenSea sea, ReefTile t)
     {
         var min = new Vector2(t.X, t.Z) * ReefField.Tile;
+        const int n = (int)(ReefField.Tile / Sample) + 2 * Reach + 1;
+        var heights = new float[n * n];
+        for (int j = 0; j < n; j++)
+            for (int i = 0; i < n; i++)
+                heights[j * n + i] = ReefSurface.Height(t.Density, (i - Reach) * Sample, (j - Reach) * Sample);
+        return Tile(sea, t, p => Bilinear(heights, n, (p - min) / Sample + new Vector2(Reach)));
+    }
+
+    /// <summary>A square grid of n by n values read between its points (q in grid units, held inside it).</summary>
+    static float Bilinear(float[] grid, int n, Vector2 q)
+    {
+        q = Vector2.Clamp(q, Vector2.Zero, new Vector2(n - 1.001f));
+        int i = (int)q.X, j = (int)q.Y;
+        float fx = q.X - i, fy = q.Y - j;
+        float Row(int r) => grid[r * n + i] * (1f - fx) + grid[r * n + i + 1] * fx;
+        return Row(j) * (1f - fy) + Row(j + 1) * fy;
+    }
+
+    static DecorGround Tile(OpenSea sea, ReefTile t, Func<Vector2, float> height)
+    {
+        var min = new Vector2(t.X, t.Z) * ReefField.Tile;
         var max = min + new Vector2(ReefField.Tile);
-        float Height(Vector2 p)
-        {
-            var g = new System.Numerics.Vector3(Math.Clamp((p.X - min.X) / ReefField.Cell, 0f, ReefField.TileCells), 0f, Math.Clamp((p.Y - min.Y) / ReefField.Cell, 0f, ReefField.TileCells));
-            return Math.Clamp(ReefMesher.Interpolate(t.Density, g) * TileRise, TileLow, TileHigh);
-        }
         var arena = sea.Arena;
         return new DecorGround
         {
-            Height = Height,
+            Height = height,
             Blocked = (p, m) => arena is not null && Vector2.Distance(arena.At, p) < arena.Radius + m,
             Places = sea.Places.In(min - new Vector2(8f), max + new Vector2(8f)).Select(q => (q.At, q.Radius)).ToList(),
             Lo = min,
             Hi = max,
             Salt = unchecked((uint)(sea.Seed ^ (sea.Seed >> 32))),
             Biome = sea.Biome,
+        };
+    }
+
+    /// <summary>
+    /// The same ground read against its own floor nearby (its height averaged within <paramref name="radius"/>), its rise
+    /// over that floor scaled by <paramref name="scale"/>, less <paramref name="sink"/>: the scatters' thresholds, made for
+    /// a template level's floor just under her plane, find an open level's rock tops and walls' feet at any depth. What
+    /// grows on it is set back on the true ground (lifted by the true height less this one where it stands).
+    /// </summary>
+    public DecorGround Relative(float radius, float scale, float sink)
+    {
+        const float step = 2f;
+        var lo = Lo - new Vector2(radius + 2f * step);
+        int n = (int)MathF.Ceiling((Hi.X - Lo.X + 2f * radius + 4f * step) / step) + 1, r = (int)MathF.Round(radius / step);
+        var raw = new float[n * n];
+        for (int j = 0; j < n; j++)
+            for (int i = 0; i < n; i++)
+                raw[j * n + i] = Height(lo + new Vector2(i, j) * step);
+        var floor = new float[n * n];
+        for (int j = 0; j < n; j++)
+            for (int i = 0; i < n; i++)
+            {
+                float sum = 0f;
+                int count = 0;
+                for (int b = Math.Max(0, j - r); b <= Math.Min(n - 1, j + r); b++)
+                    for (int a = Math.Max(0, i - r); a <= Math.Min(n - 1, i + r); a++, count++)
+                        sum += raw[b * n + a];
+                floor[j * n + i] = sum / count;
+            }
+        var height = Height;
+        return new DecorGround
+        {
+            Height = p => (height(p) - Bilinear(floor, n, (p - lo) / step)) * scale - sink,
+            Blocked = Blocked, Places = Places, Lo = Lo, Hi = Hi, Salt = Salt, Biome = Biome,
         };
     }
 }

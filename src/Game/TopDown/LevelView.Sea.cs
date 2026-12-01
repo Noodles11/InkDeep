@@ -24,18 +24,45 @@ public partial class LevelView
     /// <summary>A tile's decoration (its flora, its biome's things), grown on a worker.</summary>
     public sealed record SeaDecor(List<FloraItem> Flora, List<BiomePropView.Part> Props);
 
-    /// <summary>A tile's decoration, on its own ground at her plane in sea metres (the same every visit, meeting its neighbours'). Pure: any thread.</summary>
+    /// <summary>
+    /// A tile's decoration, in sea metres (the same every visit, meeting its neighbours'). Pure: any thread. The flora on
+    /// the walls where they break her plane, and The Approach's whole set (its scatter, gardens, meadows and bommies, its
+    /// biome's things) on the reef's surface below her plane, read against its floor nearby so the rock tops and the walls'
+    /// feet grow at any depth.
+    /// </summary>
     internal static SeaDecor GrowSeaDecor(OpenSea sea, ReefTile t)
     {
         var flora = new List<FloraItem>();
         if (OS.GetCmdlineUserArgs().Contains("--dbg-nodecor")) return new SeaDecor(flora, new List<BiomePropView.Part>());
-        var ground = DecorGround.Of(sea, t);
-        // (Its plants on the reef's sides at her plane alone, its things at their feet: there is no floor.)
-        var sides = ground.Keeping(p => ground.Height(p) is > -5f and < 2.2f && ground.Gradient(p).Length() > 0.9f);
+        var plane = DecorGround.Plane(sea, t);
+        var sides = plane.Keeping(p => plane.Height(p) is > -5f and < 2.2f && plane.Gradient(p).Length() > 0.9f);
         Scatter(sides, flora);
         if (ReefLook.Painted) Gardens(sides, flora);
-        return new SeaDecor(flora, BiomePropView.Scatter(ground.Keeping(p => ground.Height(p) is > -1.5f and < 0.5f)));
+        var surface = DecorGround.Of(sea, t);
+        var relative = surface.Relative(SeaFloorRadius, SeaFloorScale, SeaFloorSink);
+        // (Under her plane only, and not where no rock lies within the band.)
+        var ground = relative.Keeping(p => surface.Height(p) is < -0.5f and > -ReefField.Band + 0.5f);
+        int wall = flora.Count;
+        Scatter(ground, flora);
+        if (ReefLook.Painted) Gardens(ground, flora);
+        Meadows(ground, flora);
+        Vector3 Lift(Vector3 at)
+        {
+            var p = new System.Numerics.Vector2(at.X, at.Z);
+            return at + Vector3.Up * (surface.Height(p) - relative.Height(p));
+        }
+        for (int i = wall; i < flora.Count; i++)
+            flora[i] = flora[i] with { Transform = flora[i].Transform with { Origin = Lift(flora[i].Transform.Origin) } };
+        var props = BiomePropView.Scatter(ground).ConvertAll(q => q with { At = q.At with { Origin = Lift(q.At.Origin) } });
+        return new SeaDecor(flora, props);
     }
+
+    /// <summary>
+    /// How wide the reef's floor nearby is taken (metres), how much of a rise over it is read (gentler, as a template
+    /// level's ground), and how far under it the ground reads (negative: above, so level rock reads as a template level's
+    /// wall tops and grows its gardens, the hollows as its floor and grow its meadows and the walls' feet).
+    /// </summary>
+    const float SeaFloorRadius = 6f, SeaFloorScale = 0.7f, SeaFloorSink = -0.8f;
 
     /// <summary>A tile's decoration shown (once), kept by the reef's streamer with its tile: its flora in the level's flora skins, its things as made.</summary>
     public void ShowTileDecor(ReefTile t, SeaDecor decor, Node3D props)
@@ -48,6 +75,7 @@ public partial class LevelView
             return;
         }
         _flora.AddTo(node, decor.Flora);
+        if (OS.GetCmdlineUserArgs().Length > 0) GD.Print($"Tile decor {t.X},{t.Z}: {decor.Flora.Count} plants, {decor.Props.Count} parts");
         Reef.ShowDecor(t, node);
     }
 
