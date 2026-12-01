@@ -972,7 +972,7 @@ public sealed class OpenSea
     /// <summary>The sea's reef field at a point (sea metres), less its cutoff: above 0, a reef stands.</summary>
     float ReefAt(Vector2 p) => ReefAt(p, Slice);
 
-    float ReefAt(Vector2 p, int slice) => (float)(ReefField.Density(p.X / ReefField.Cell, p.Y / ReefField.Cell, (long)slice * ReefField.Steps, (long)ReefSeed) - _cutoff);
+    float ReefAt(Vector2 p, int slice) => (float)(ReefField.Density((long)Math.Floor(p.X / ReefField.Cell), (long)Math.Floor(p.Y / ReefField.Cell), (long)slice * ReefField.Steps, (long)ReefSeed) - _cutoff);
 
     /// <summary>Open water has no floor (its kelp beds none): the reef is a cut of the depth's band over the deep.</summary>
     public const bool NoFloor = true;
