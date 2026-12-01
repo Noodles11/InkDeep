@@ -153,6 +153,7 @@ public sealed class OpenSea
         _shift = (int)(Mix(ReefSeed, 0x5EA) % 4);
         _noise = (uint)(Mix(seed, 0xE40DE) >> 40);
         _cutoff = ReefField.Cutoff(ReefField.Calibration((long)ReefSeed), RockFraction);
+        Places = new ReefPlaces(seed, (long)ReefSeed, slice, _cutoff);
         float a = Mix(seed, 0x1A12) % 3600 / 3600f * MathF.Tau;
         Lair = ChunkOfCell(((int)MathF.Round(MathF.Cos(a) * LairCells), (int)MathF.Round(MathF.Sin(a) * LairCells)));
     }
@@ -986,6 +987,16 @@ public sealed class OpenSea
 
     readonly double _cutoff;
 
+    /// <summary>The reef's calibrated cutoff (the field past it is rock), and this level's places and lair on its slice.</summary>
+    public double Cutoff => _cutoff;
+    public readonly ReefPlaces Places;
+
+    /// <summary>Her start near a point: the nearest diveable water its own water reaches at her plane (ReefPlaces.Settle).</summary>
+    public Vector2 Start(Vector2 near) => ReefPlaces.Settle(near, (long)ReefSeed, Slice, _cutoff);
+
+    /// <summary>Where a dive from a point lands: as Start, on the level below.</summary>
+    public Vector2 Landing(Vector2 from) => ReefPlaces.Settle(from, (long)ReefSeed, Slice + 1, _cutoff);
+
     /// <summary>How far a way's gap in a wall reaches either side of its middle (metres).</summary>
     const float WayGap = 4f;
 
@@ -1022,22 +1033,28 @@ public sealed class OpenSea
     /// <summary>A hole down (as a template level's, TopDownGenerator.OpenHoles): the floor sags into it, its rim wavering, its lip rounding over into the drop.</summary>
     static void DigHole(Chunk chunk, Vector2 c, Rng rng)
     {
+        DigHole(chunk.Heights, chunk.Stride, chunk.Origin, c, rng, 0, 0, chunk.Stride, chunk.Rows);
+        chunk.Holes.Add(c);
+    }
+
+    /// <summary>DigHole over a grid of heights (row stride, its first sample at origin), only its samples in [i0, i1) × [j0, j1).</summary>
+    static void DigHole(float[] heights, int stride, Vector2 origin, Vector2 c, Rng rng, int i0, int j0, int i1, int j1)
+    {
         float p1 = rng.Range(0f, MathF.Tau), p2 = rng.Range(0f, MathF.Tau), stretch = rng.Range(0.08f, 0.16f);
         float Rim(float a) => HoleOpening * (1f + stretch * MathF.Sin(2f * a + p1) + 0.07f * MathF.Sin(3f * a + p2));
-        for (int j = 0; j < chunk.Rows; j++)
-        for (int i = 0; i < chunk.Stride; i++)
+        for (int j = j0; j < j1; j++)
+        for (int i = i0; i < i1; i++)
         {
-            int k = j * chunk.Stride + i;
-            float hgt = chunk.Heights[k];
+            int k = j * stride + i;
+            float hgt = heights[k];
             if (hgt > 0f) continue;
-            var d = chunk.Origin + new Vector2(i, j) - c;
+            var d = origin + new Vector2(i, j) - c;
             float beyond = d.Length() - Rim(MathF.Atan2(d.Y, d.X));
             if (beyond > HoleSlope) continue;
             float sag = hgt - HoleSag * Square(1f - Smooth(0f, HoleSlope, beyond));
             float drop = 1f - Smooth(-HoleLip, 0.4f, beyond);
-            chunk.Heights[k] = MathF.Min(hgt, sag + (LevelMap.ShaftBottom + 0.8f - sag) * drop);
+            heights[k] = MathF.Min(hgt, sag + (LevelMap.ShaftBottom + 0.8f - sag) * drop);
         }
-        chunk.Holes.Add(c);
     }
 
     // ───────────────────────── a window of the sea for the sim ─────────────────────────
@@ -1098,13 +1115,61 @@ public sealed class OpenSea
         return missing;
     }
 
+    /// <summary>
+    /// The sea as a level's map round a point (its window: <paramref name="origin"/> its corner, in whole metres), from
+    /// the reef volume at her plane: each 1 m sample interpolated over the lattice's tetrahedra (ReefMesher.Interpolate),
+    /// rock a wall (Top), water just under her plane where the plane a step down is rock there, else deeper; the lair's
+    /// hole dug in it. With <paramref name="only"/> (a tile of her band, just built), only the samples in that tile are
+    /// filled, from its density; the holes are always taken afresh.
+    /// </summary>
+    public void Fill(LevelMap map, Vector2 origin, ReefTile? only = null)
+    {
+        const int Cells = ReefField.TileCells, Tile = (int)ReefField.Tile;
+        int n = map.Samples, ox = (int)origin.X, oy = (int)origin.Y;
+        var lair = Places.Lair.At;
+        bool lairIn = lair.X - ox is > 4f and < LevelMap.Seeded - 4f && lair.Y - oy is > 4f and < LevelMap.Seeded - 4f;
+        for (int tz = FloorDiv(oy, Tile); tz <= FloorDiv(oy + n - 1, Tile); tz++)
+        for (int tx = FloorDiv(ox, Tile); tx <= FloorDiv(ox + n - 1, Tile); tx++)
+        {
+            if (only is not null && (only.X, only.Z) != (tx, tz)) continue;
+            var density = only?.Density ?? PlaneDensity(tx, tz);
+            int x0 = Math.Max(tx * Tile, ox), x1 = Math.Min(tx * Tile + Tile, ox + n), y0 = Math.Max(tz * Tile, oy), y1 = Math.Min(tz * Tile + Tile, oy + n);
+            for (int y = y0; y < y1; y++)
+            for (int x = x0; x < x1; x++)
+            {
+                var g = new Vector3(x / 2f - tx * Cells, 0f, y / 2f - tz * Cells);
+                map.Heights[(y - oy) * n + x - ox] = ReefMesher.Interpolate(density, g) >= 0f ? Top
+                    : ReefMesher.Interpolate(density, g + Vector3.UnitY) >= 0f ? -0.3f : -2.3f;
+            }
+            if (lairIn) DigHole(map.Heights, n, new Vector2(ox, oy), lair, new Rng(Mix(Seed, 0x1A13)), x0 - ox, y0 - oy, x1 - ox, y1 - oy);
+        }
+        map.Holes.Clear();
+        if (lairIn) map.Holes.Add(new MapHole { Shaft = new Shaft(lair - origin, Vector2.UnitX, 3f, 3f), Kind = OctoShoots.Core.Run.ReefKind.Boss });
+        map.Shaft = map.Holes.Count > 0 ? map.Holes[0].Shaft : new Shaft(new Vector2(-100f, -100f), Vector2.UnitX, 0.01f, 0.01f);
+    }
+
+    /// <summary>A tile's field at her plane and the one a step down (as ReefTile.Density holds them, the places' nudges in).</summary>
+    float[] PlaneDensity(int tx, int tz)
+    {
+        const int Cells = ReefField.TileCells;
+        long x0 = (long)tx * Cells, z0 = (long)tz * Cells, y0 = (long)Slice * ReefField.Steps;
+        var density = new float[ReefMesher.Points];
+        var patches = ReefField.Patches(x0, z0, y0, (long)ReefSeed, 1);
+        var nudges = Places.Nudges(x0, z0, 1);
+        for (int y = 0; y <= 1; y++)
+        for (int j = 0; j <= Cells; j++)
+        for (int i = 0; i <= Cells; i++)
+            density[ReefMesher.Index(i, j, y)] = ReefField.Sample(x0 + i, z0 + j, y0 + y, (long)ReefSeed, _cutoff, nudges, patches);
+        return density;
+    }
+
     // ───────────────────────── helpers ─────────────────────────
 
     static float Smooth(float a, float b, float x) => MathUtil.Smoothstep(MathUtil.Clamp01((x - a) / (b - a)));
     static float Square(float x) => x * x;
-    static float Unit(ulong h) => (h >> 40) * (1f / 16777216f);
+    internal static float Unit(ulong h) => (h >> 40) * (1f / 16777216f);
 
-    static ulong Mix(ulong seed, params ulong[] parts)
+    internal static ulong Mix(ulong seed, params ulong[] parts)
     {
         ulong h = seed ^ 0x9E3779B97F4A7C15UL;
         foreach (var p in parts)

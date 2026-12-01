@@ -525,6 +525,50 @@ public class OpenSeaTests
             if (seen.Add(k)) yield return k;
         }
     }
+
+    [Fact]
+    public void Fill_matches_tile_density()
+    {
+        var sea = new OpenSea(0xC0FFEEUL, Biome.SunlitReef, 77UL, 2);
+        const int tx = 1, tz = 1, Cells = ReefField.TileCells;
+        var tile = ReefMesher.Build(tx, tz, sea.Slice, (long)sea.ReefSeed, sea.Cutoff, sea.Places.Nudges(tx * Cells, tz * Cells, 1));
+        var origin = new Vector2(40f, 40f);
+        var map = new LevelMap();
+        var whole = new LevelMap();
+        sea.Fill(map, origin, tile);
+        sea.Fill(whole, origin);
+        int n = map.Samples, rock = 0, water = 0;
+        for (int y = 48; y < 96; y++)
+        for (int x = 48; x < 96; x++)
+        {
+            int k = (y - 40) * n + x - 40;
+            float d = ReefMesher.Interpolate(tile.Density, new Vector3((x - 48) / 2f, 0f, (y - 48) / 2f));
+            Assert.True(map.Heights[k] > 0f == d >= 0f, $"({x}, {y}): height {map.Heights[k]}, density {d}");
+            Assert.Equal(map.Heights[k], whole.Heights[k]);
+            if (d >= 0f) rock++; else water++;
+        }
+        Assert.True(rock > 0 && water > 0, $"{rock} rock, {water} water");
+    }
+
+    [Fact]
+    public void Landing_is_reachable_water()
+    {
+        var sea = new OpenSea(0xC0FFEEUL, Biome.SunlitReef, 77UL, 2);
+        double cutoff = sea.Cutoff;
+        long reef = (long)sea.ReefSeed;
+        float Raw(long i, long k, int s) => (float)(ReefField.Density(i, k, s * ReefField.Steps, reef) - cutoff);
+        bool Water(long i, long k) => Raw(i, k, 3) < 0f;
+        bool Diveable(long i, long k) => Water(i, k) && Raw(i, k, 4) < -0.05f && Water(i + 1, k) && Water(i - 1, k) && Water(i, k + 1) && Water(i, k - 1);
+        var rng = new Rng(99);
+        for (int i = 0; i < 50; i++)
+        {
+            var from = new Vector2(rng.Range(-300f, 300f), rng.Range(-300f, 300f));
+            var at = sea.Landing(from);
+            long x = (long)Math.Floor(at.X / ReefField.Cell), z = (long)Math.Floor(at.Y / ReefField.Cell);
+            Assert.True(Water(x, z), $"{from} lands at {at}, not water");
+            Assert.Equal(at, ReefReach.Nearest(at, Water, Diveable));
+        }
+    }
 }
 
 /// <summary>Timings, run with nothing else beside them (what they measure is the build, not the other tests).</summary>
