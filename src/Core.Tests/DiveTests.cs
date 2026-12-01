@@ -19,12 +19,10 @@ public class DiveTests
     }
 
     [Fact]
-    public void ANewJellysFirstDiveStartsInTheTutorial_OnceTutoredInDepthOne()
+    public void ANewJellysFirstDiveStartsInDepthOne()
     {
-        var jelly = new Jelly { Seed = "KELP7Q2Z" };
-        Assert.Equal(LevelId.First, Dives.StartOf(jelly));
-        jelly.Tutored = true;
-        Assert.Equal(LevelId.FirstRun, Dives.StartOf(jelly));
+        Assert.Equal(LevelId.FirstRun, Dives.StartOf(new Jelly { Seed = "KELP7Q2Z" }));
+        Assert.Equal(1, LevelId.FirstRun.ShownDepth);
     }
 
     [Fact]

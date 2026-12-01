@@ -121,7 +121,7 @@ public partial class DebugMenu : Control
         goButton.Pressed += () => GoTo?.Invoke(Selected, _fullHp.ButtonPressed);
         go.AddChild(goButton);
         var first = new Button { Text = "First level", CustomMinimumSize = new Vector2(120f, 34f) };
-        first.Pressed += () => GoTo?.Invoke(LevelId.First, _fullHp.ButtonPressed);
+        first.Pressed += () => GoTo?.Invoke(LevelId.FirstRun, _fullHp.ButtonPressed);
         go.AddChild(first);
         _fullHp = new CheckBox { Text = "Arrive cleansed", ButtonPressed = true };
         _fullHp.AddThemeColorOverride("font_color", Ink);

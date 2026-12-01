@@ -38,7 +38,7 @@ public partial class TopDownMain : Node3D
     /// <summary>Every game starts on a random seed (--seed= pins one, for verification).</summary>
     SeedCode _seed = SeedCode.NewRandom();
     /// <summary>The reef she is on: its holes lead down to the reefs below it (Run.DiveGraph).</summary>
-    LevelId _id = LevelId.First;
+    LevelId _id = LevelId.FirstRun;
     CombatView _combat = null!;
     BeamView _beam = null!;
     CoreView _cores = null!;
@@ -609,7 +609,7 @@ public partial class TopDownMain : Node3D
             string Value(string prefix) => arg[prefix.Length..];
             if (arg.StartsWith("--seed=") && SeedCode.TryParse(Value("--seed="), out var seed)) _seed = seed;
             else if (arg.StartsWith("--cycle=") && int.TryParse(Value("--cycle="), out int c)) _id = _id with { Cycle = Math.Max(1, c) };
-            else if (arg.StartsWith("--depth=") && int.TryParse(Value("--depth="), out int d)) _id = _id with { Depth = Math.Clamp(d, 1, LevelPlan.Depths) };
+            else if (arg.StartsWith("--depth=") && int.TryParse(Value("--depth="), out int d)) _id = _id with { Depth = Math.Clamp(d, LevelPlan.Tutorial + 1, LevelPlan.Depths) };
             else if (arg.StartsWith("--level=") && int.TryParse(Value("--level="), out int l)) _id = _id with { Level = Math.Clamp(l, 1, 5) };
             // Verification: the reef across that row of the dive's graph (from 0 at the left).
             else if (arg.StartsWith("--lane=") && int.TryParse(Value("--lane="), out int lane)) _id = _id with { Lane = Math.Max(0, lane) };
@@ -751,7 +751,7 @@ public partial class TopDownMain : Node3D
             _customSeed = OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--seed="));
             _recorder = new PlaneProfileRecorder(new Profile());
             // Verification of a dive (--dbg-dive): a jelly of its own, never saved.
-            if (OS.GetCmdlineUserArgs().Contains("--dbg-dive")) _jelly = new Jelly { Name = "Clementine", Seed = _seed.ToString(), Tutored = _id.Depth > LevelPlan.Tutorial };
+            if (OS.GetCmdlineUserArgs().Contains("--dbg-dive")) _jelly = new Jelly { Name = "Clementine", Seed = _seed.ToString() };
             // (--dbg-freed=tull,…: these of the bay's folk freed, home in the bay.)
             if (_jelly is not null) foreach (string id in _dbgFreed) _jelly.Freed.Add(id);
             return;
@@ -774,12 +774,8 @@ public partial class TopDownMain : Node3D
         _id = RunStart();
     }
 
-    /// <summary>Where a new run starts: in the tutorial until she has passed it once, then in Depth 1 (unless the settings replay it).</summary>
-    LevelId RunStart()
-    {
-        var view = _view ?? SettingsStore.LoadView();
-        return _recorder.Profile.TutorialPassed && !view.ReplayTutorial ? LevelId.FirstRun : LevelId.First;
-    }
+    /// <summary>Where a new run starts: Depth 1 (there is no tutorial).</summary>
+    static LevelId RunStart() => LevelId.FirstRun;
 
     /// <summary>Verification: the options with the boss `--boss=` names: queen, drippus, a concept, a neighbour (null: the game's own).</summary>
     PlaneOptions? DebugBoss()
@@ -1741,9 +1737,7 @@ public partial class TopDownMain : Node3D
                     if (SuspendedRun.FromReefKey(key) is { } reef) _reefs.Add(reef);
                 _resume = null;
             }
-            // The tutorial is not a run of its own: the run is counted when she dives out of it (TutorialPassed).
-            // The open reef has no runs to count.
-            _recorder.StartRun(_seed.ToString(), _customSeed, _run.Items, continuing || _id.IsTutorial);
+            _recorder.StartRun(_seed.ToString(), _customSeed, _run.Items, continuing);
         }
         _run.Level = _id;
         if (!InDiveCave) _reefs.Add(_id with { Haven = false });
@@ -3573,12 +3567,10 @@ public partial class TopDownMain : Node3D
         _hud.Diving = false;
         _holes.Visible = true;
         _diving = false;
-        bool leftTutorial = _id.IsTutorial && !_diveTo.IsTutorial;
         _id = _diveTo;
         _diveHole = -1;
         _holeShapes.Clear();
         _belowHole = -1;
-        if (leftTutorial) TutorialPassed();
         Timed("EnterLevel", () => EnterLevel(map, keepRun: true, 0, arrived));
         _minimap.Arrive();
         _arrows.Arrive();
@@ -3696,18 +3688,6 @@ public partial class TopDownMain : Node3D
             }
             ResetFade(child);
         }
-    }
-
-    /// <summary>
-    /// She dived out of the tutorial: it is passed (runs start below it from now on), and the run proper begins here —
-    /// its clock and totals from zero, with everything she gathered in the tutorial still hers.
-    /// </summary>
-    void TutorialPassed()
-    {
-        _recorder.Profile.TutorialPassed = true;
-        if (_jelly is { } jelly) jelly.Tutored = true;
-        ResetRunTotals();
-        if (_run is not null) _recorder.StartRun(_seed.ToString(), _customSeed, _run.Items, continuing: false);
     }
 
     /// <summary>Adds the level she is leaving to the run's totals.</summary>

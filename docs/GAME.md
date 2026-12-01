@@ -35,7 +35,7 @@ dives after her family through a reef poisoned by the Leak. Her light is everyth
 the corrupted, how she seals the leaks, and it is her life. Every pearl she swallows becomes part of her light; every
 creature she defeats is freed, not killed; every depth ends with a neighbour to bring home.
 
-The pillars, the tests and the voice are in the Theme Bible. The game in numbers: a dive is a tutorial and five depths
+The pillars, the tests and the voice are in the Theme Bible. The game in numbers: a dive is five depths
 of five rows of reefs; a reef takes a few minutes; a dive is saved at every reef.
 
 ## 2. The story
@@ -84,13 +84,14 @@ the reef was never being called home. It was being kept.
 ## 4. The dive
 
 - **A jelly is a save slot** (three on the title). Choosing one continues her dive or starts a new one (DIVE §1).
-- **The tutorial**, Depth 0, the Sunlit Shallows: two set reefs holding every kind of place, nothing explained in words.
-  Passed once, dives start in Depth 1.
+- **No tutorial** (0.130.0): every dive starts in Depth 1. The old tutorial depth (Depth 0, the Sunlit Shallows) is no
+  longer reached; its generator code remains, unused, and a dive saved there takes up in Depth 1. On an open level the
+  HUD's "dive" prompt shows wherever she may dive (`PlaneWorld.OpenBelow`).
 - **The depths:**
 
   | Depth | Reef | Its boss | State |
   |---|---|---|---|
-  | 0 | Sunlit Shallows | none (the open rift) | built (the tutorial) |
+  | 0 | Sunlit Shallows | none (the open rift) | removed (0.130.0: the old tutorial) |
   | 1 | Kelp Jungle | Grandmother Tull | built |
   | 2 | Sunken Galleon | Kip | built |
   | 3 | Coral Carnival | Fennel | built |

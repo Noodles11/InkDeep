@@ -61,8 +61,6 @@ public sealed class Jelly
     public SuspendedRun? Dive { get; set; }
     /// <summary>How many dives she has ended (a new one's seed comes from her own and this, Run.Dives.SeedOf).</summary>
     public int Dives { get; set; }
-    /// <summary>She has dived out of the tutorial: her dives start in Depth 1.</summary>
-    public bool Tutored { get; set; }
     /// <summary>When she was made and last played, as ISO 8601 local times.</summary>
     public string Made { get; set; } = "";
     public string Played { get; set; } = "";
@@ -151,11 +149,6 @@ public sealed class Profile
     public Dictionary<string, PearlRecord> Pearls { get; set; } = new();
     /// <summary>Per creature or boss id: how it has done against her.</summary>
     public Dictionary<string, CreatureRecord> Creatures { get; set; } = new();
-    /// <summary>
-    /// She has dived out of the tutorial (Depth 0) once: from now on runs start in Depth 1, unless the settings ask to
-    /// replay it.
-    /// </summary>
-    public bool TutorialPassed { get; set; }
     /// <summary>The last few seeds she played, newest first.</summary>
     public List<string> RecentSeeds { get; set; } = new();
 
@@ -247,7 +240,8 @@ public sealed class SuspendedRun
     /// <summary>The reef she is on, as the dive's graph has it (an older save's level: lane 0 of its row).</summary>
     public OctoShoots.Core.Gen.TopDown.LevelId Reef()
     {
-        int depth = Math.Clamp(Depth, OctoShoots.Core.Gen.TopDown.LevelPlan.Tutorial, OctoShoots.Core.Gen.TopDown.LevelPlan.Depths);
+        // (A dive saved in the old tutorial depth takes up in Depth 1.)
+        int depth = Math.Clamp(Depth, OctoShoots.Core.Gen.TopDown.LevelPlan.Tutorial + 1, OctoShoots.Core.Gen.TopDown.LevelPlan.Depths);
         var id = new OctoShoots.Core.Gen.TopDown.LevelId(Math.Max(1, Cycle), depth, Math.Clamp(Level, 1, OctoShoots.Core.Run.DiveGraph.RowsOf(depth))) { Lane = Math.Max(0, Lane), Branch = Math.Clamp(Branch, 0, 1) };
         return OctoShoots.Core.Run.SeedCode.TryParse(Seed, out var seed) ? OctoShoots.Core.Run.DiveGraph.Of(seed).Resolve(id) : id;
     }

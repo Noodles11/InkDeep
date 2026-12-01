@@ -357,8 +357,7 @@ public partial class JellyCard : Control
     {
         if (j.Dive is { } dive)
             return $"Depth {new OctoShoots.Core.Gen.TopDown.LevelId(dive.Cycle, dive.Depth, dive.Level).ShownDepth} · {TitleStyle.Hours(dive.Elapsed)}";
-        var start = j.Tutored ? OctoShoots.Core.Gen.TopDown.LevelId.FirstRun : OctoShoots.Core.Gen.TopDown.LevelId.First;
-        return $"Depth {start.ShownDepth} · new dive";
+        return $"Depth {OctoShoots.Core.Gen.TopDown.LevelId.FirstRun.ShownDepth} · new dive";
     }
 
     static string Played(Jelly j) =>

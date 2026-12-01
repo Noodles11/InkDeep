@@ -16,8 +16,8 @@ reef's map, zones, cave mouths in regions, homeward current, charts, lost light 
   on (its lane) and the reefs she has been on (`SuspendedRun.Lane`, `Reefs`).
 - **Its seed** comes from the jelly's own seed and how many dives she has ended (`Dives.SeedOf`), so every dive is a
   different reef.
-- **The tutorial.** A new jelly's first dive starts in the tutorial (Depth 0); once she has dived out of it
-  (`Jelly.Tutored`) her dives start in Depth 1.
+- **No tutorial** (0.130.0). Every dive, a new jelly's first included, starts in Depth 1 (`Dives.StartOf`,
+  `LevelId.FirstRun`).
 
 ## 2. What she keeps
 

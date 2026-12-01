@@ -105,7 +105,7 @@ public sealed class PlaneRun
     public float Hp { get; set; }
     /// <summary>Small shells, the currency: picked up in places and from every mob, spent in shops.</summary>
     public int Shells { get; set; }
-    public LevelId Level { get; set; } = LevelId.First;
+    public LevelId Level { get; set; } = LevelId.FirstRun;
 
     public float MaxHp => (Loadout.Stats.MaxHp + ExtraHp) * System.MathF.Pow(1f - CrabTuning.Cut, ArmCuts);
 

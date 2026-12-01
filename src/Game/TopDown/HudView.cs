@@ -384,7 +384,8 @@ public partial class HudView : Control
         SyncShells(dt);
         // Over a hole: how to dive, or why not yet (a template level's holes are open at any time: docs/proposals/CROSSOVER.md §3).
         bool anywhere = world.Map.DiveAnywhere;
-        bool over = world.OverShaft && !world.Defeated && !Diving;
+        // (On an open level, anywhere the reef below is open to a dive: OpenBelow.)
+        bool over = (world.OverShaft || anywhere && world.OpenBelow) && !world.Defeated && !Diving;
         if (over && anywhere)
         {
             _promptReady = true;

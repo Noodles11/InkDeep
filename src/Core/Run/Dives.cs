@@ -17,8 +17,8 @@ public static class Dives
         return SeedCode.FromValue(h);
     }
 
-    /// <summary>Where a new dive starts: the tutorial until she has passed it, then Depth 1.</summary>
-    public static LevelId StartOf(Jelly jelly) => jelly.Tutored ? LevelId.FirstRun : LevelId.First;
+    /// <summary>Where a new dive starts: Depth 1 (there is no tutorial).</summary>
+    public static LevelId StartOf(Jelly jelly) => LevelId.FirstRun;
 
     /// <summary>
     /// The neighbour waiting as a depth's boss (docs/DIVE.md §5): Depth 1 Grandmother Tull, then Kip, Fennel, Ottilie and
