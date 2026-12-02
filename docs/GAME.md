@@ -77,7 +77,9 @@ the reef was never being called home. It was being kept.
   springs, healing pearls, havens and a sealed leak cave. Full of corruption, she dims and the dive ends (DIVE §2).
 - **Her active pearl** is used with its own button and recharges; she carries one at a time.
 - **Controls:** move, aim, shoot (RT / click / arrows), beam on/off (RB / Ctrl), glow (unbound by default), dash, dive,
-  active pearl, review pearls, pause. (0.65.0 renamed the beam's and the shot's actions, so bindings saved for the old
+  active pearl, review pearls, pause; **tilt the camera** (0.138.0): C held and the mouse moved up or down, or Select
+  held and the right stick (the map Select holds open stays shut while it tilts), within 40° to overhead, kept for the
+  session (`CameraRig.Nudge`, `TiltOffset`; `--dbg-tilt=` for a verification run). (0.65.0 renamed the beam's and the shot's actions, so bindings saved for the old
   ones are left behind.) Every one can be rebound, on the
   keyboard and mouse and on a controller (`InputSetup`). Twin-stick aim on a controller.
 

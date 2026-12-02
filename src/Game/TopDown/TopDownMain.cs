@@ -628,6 +628,8 @@ public partial class TopDownMain : Node3D
             else if (arg == "--dbg-arena") _autopilot = _dbgExplore = _dbgArena = true;
             else if (arg == "--calm") _calm = true;
             else if (arg.StartsWith("--at=")) _startAt = Value("--at=");
+            // Verification: the camera tilted by hand this many degrees (CameraRig.Nudge).
+            else if (arg.StartsWith("--dbg-tilt=") && float.TryParse(Value("--dbg-tilt="), NumberStyles.Float, CultureInfo.InvariantCulture, out float tiltBy)) CameraRig.Nudge(tiltBy);
             else if (arg == "--autopilot") _autopilot = true;
             else if (arg == "--dbg-explore") _autopilot = _dbgExplore = true;
             else if (arg == "--dbg-closed") _dbgClosed = true;
@@ -4404,8 +4406,19 @@ public partial class TopDownMain : Node3D
             _debugPanel.Visible = _debugMap.Visible;
         }
         _f3Latched = f3;
+        // Select held, the right stick up or down: the camera tilts (and the map Select also holds open stays shut).
+        if (Input.IsActionPressed(InputSetup.TiltCamera))
+        {
+            float stick = Input.GetJoyAxis(_haptics.Device, JoyAxis.RightY);
+            if (_pad && !Paused && Mathf.Abs(stick) > 0.2f)
+            {
+                CameraRig.Nudge(-stick * TiltPerSecond * (float)GetProcessDeltaTime());
+                _tilting = true;
+            }
+        }
+        else _tilting = false;
         // The whole level's map (Tab / Select): in the adventure only with Sea Chart Nautilus, as the minimap.
-        if (!OS.GetCmdlineUserArgs().Contains("--map")) _fullMap.Visible = Input.IsActionPressed(InputSetup.Review) && !typing && HasMap;
+        if (!OS.GetCmdlineUserArgs().Contains("--map")) _fullMap.Visible = Input.IsActionPressed(InputSetup.Review) && !_tilting && !typing && HasMap;
     }
 
     /// <summary>
@@ -4646,6 +4659,9 @@ public partial class TopDownMain : Node3D
     public override void _Input(InputEvent e)
     {
         if (e is InputEventJoypadButton or InputEventJoypadMotion) _haptics.Device = e.Device;
+        // C held, the mouse moved: the camera tilts (up: nearer overhead).
+        if (e is InputEventMouseMotion tiltMove && !_pad && !Paused && _world is not null && Input.IsActionPressed(InputSetup.TiltCamera))
+            CameraRig.Nudge(-tiltMove.Relative.Y * TiltPerPixel);
         bool pad = e switch
         {
             InputEventJoypadButton => true,
@@ -4663,6 +4679,11 @@ public partial class TopDownMain : Node3D
         _pause.ShowHints();
         if (_transition == Transition.Waiting) _splash.Prompt(WaitPrompt());
     }
+
+    /// <summary>The camera's tilt by hand: degrees a pixel of the mouse, a second of the right stick held fully.</summary>
+    const float TiltPerPixel = 0.12f, TiltPerSecond = 45f;
+    /// <summary>Select is tilting the camera (the right stick moved while it is held): the map stays shut till it is let go.</summary>
+    bool _tilting;
 
     /// <summary>On the controller (from the last input; carried over from the title).</summary>
     bool _pad = InputSetup.UsingPad;

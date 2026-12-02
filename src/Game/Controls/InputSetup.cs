@@ -32,6 +32,7 @@ public static class InputSetup
 	public const string Dive = "dive";
 	public const string Active = "use_active";
 	public const string Review = "review_pearls";
+	public const string TiltCamera = "tilt_camera";
 	public const string Pause = "pause";
 	public const string Restart = "restart";
 	public const string DebugPanel = "debug_panel";
@@ -69,6 +70,8 @@ public static class InputSetup
 		new(Dive, "Dive down the shaft", "key:Shift", "button:X"),
 		new(Active, "Use the active pearl (first slot)", "key:F", "button:Y"),
 		new(Review, "Level map (hold)", "key:Tab", "button:Back"),
+		// Held with the mouse moved (up: nearer overhead) or the right stick: the camera's tilt (CameraRig.Nudge).
+		new(TiltCamera, "Tilt the camera (hold, with the mouse / right stick)", "key:C", "button:Back"),
 		// Esc always pauses (and cancels a rebind), so its key stays.
 		new(Pause, "Pause", "key:Escape", "button:Start", KeyLocked: true),
 		// The menus on a controller (the keyboard's are fixed: arrows, Enter, Esc). Rebindable for a pad Godot does not

@@ -23,7 +23,21 @@ public partial class CameraRig : Node3D
     /// Downward tilt from the horizontal: 60° (the older look); Flat (the crossover) tilted only a little, FlatTilt, so the
     /// rock's faces show a touch. The watercolour study is overhead.
     /// </summary>
-    public static float Tilt => ArtLook.IsWatercolour ? 90f : Flat ? FlatTilt : 60f;
+    public static float Tilt => ArtLook.IsWatercolour ? 90f : Mathf.Clamp((Flat ? FlatTilt : 60f) + TiltOffset, TiltLeast, 90f);
+
+    /// <summary>
+    /// The player's own change to the tilt (degrees, 0.138.0): held C and the mouse moved, or Select and the right stick
+    /// (TopDownMain.SyncTilt). Kept for the session, within TiltLeast to overhead.
+    /// </summary>
+    public static float TiltOffset { get; private set; }
+    public const float TiltLeast = 40f;
+
+    /// <summary>Tilts the camera by so many degrees (more: nearer overhead).</summary>
+    public static void Nudge(float degrees)
+    {
+        float base_ = Flat ? FlatTilt : 60f;
+        TiltOffset = Mathf.Clamp(TiltOffset + degrees, TiltLeast - base_, 90f - base_);
+    }
     const float Yaw = 0f;
     static Basis ViewBasis => Basis.FromEuler(new Vector3(-Mathf.DegToRad(Tilt), Yaw, 0f));
     public static Vector3 ScreenRight => ViewBasis.X;
