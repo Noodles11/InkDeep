@@ -318,7 +318,7 @@ public sealed partial class PlaneWorld
     /// She may dive now (DESIGN-TOPDOWN §4.6): over a hole that is open (its leak sealed), and no battle on. On a template
     /// level (docs/proposals/CROSSOVER.md §3): over any of its holes, at any time.
     /// </summary>
-    public bool CanDive => Map.DiveAnywhere ? (OverShaft || OpenBelow) && !Defeated : OverShaft && HoleOpen(HoleUnder) && !InBattle && !Defeated;
+    public bool CanDive => !Defeated && !Map.FinalArena && (Map.DiveAnywhere ? OverShaft || OpenBelow : OverShaft && HoleOpen(HoleUnder) && !InBattle);
 
     /// <summary>
     /// She may dive here besides a hole (an open level: the next slice of its reef is water under her), as the game reads
@@ -725,7 +725,7 @@ public sealed partial class PlaneWorld
     float _shieldPing;
 
     /// <summary>She is hurt, unless shielded, dashing or still in the grace after the last hit (at: where, if not at her: the red or the blue of her split light).</summary>
-    bool HurtPlayer(float damage, Vector2 dir, DamageSource source, Vector2? at = null)
+    bool HurtPlayer(float damage, Vector2 dir, DamageSource source, Vector2? at = null, int? pipHalves = null)
     {
         var p = Player;
         // In a haven's water nothing harms her.
@@ -739,7 +739,7 @@ public sealed partial class PlaneWorld
         if (p.DashInvulnerableTimer > 0f || p.HurtTimer > 0f) return false;
         damage *= HurtScale;
         // In light pips (LightPips): a hit takes whole half pips.
-        if (Run.Pips) damage = p.Hp - LightPips.Add(p.Hp, -LightPips.HitHalves(damage), Run.MaxHp);
+        if (Run.Pips) damage = p.Hp - LightPips.Add(p.Hp, -(pipHalves ?? LightPips.HitHalves(damage)), Run.MaxHp);
         p.Hp -= damage;
         Stats.DamageTaken += damage;
         p.HurtTimer = PlaneCombatTuning.PlayerHurtGrace;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using OctoShoots.Core.Bosses;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Plane;
 
@@ -236,7 +237,8 @@ public partial class BossView : Node3D
         _root.Visible = boss.Landed || boss.Stage == BossStage.Drop;
         float y = seat;
         // Drippus Prime does not drop in: it rises out of the arena's ink where it is (its rig swells it up).
-        bool rises = boss.Spec.Form == OctoShoots.Core.Bosses.BodyForm.Murkling;
+        bool bedrock = boss.Spec.Form == BodyForm.BedrockLeviathan;
+        bool rises = bedrock || boss.Spec.Form == BodyForm.Murkling;
         _shadow.Visible = boss.Stage == BossStage.Drop && !rises;
         if (boss.Stage == BossStage.Drop && !rises)
         {
@@ -246,6 +248,8 @@ public partial class BossView : Node3D
             _shadow.Scale = new Vector3(R * (0.3f + 0.7f * k), 1f, R * 0.88f * (0.3f + 0.7f * k));
             _shadowMat.AlbedoColor = new Color(0f, 0f, 0f, 0.15f + 0.4f * k);
         }
+        if (bedrock && boss.Stage == BossStage.Drop)
+            y -= (seat - RunFinale.Floor + 1.5f) * (1f - Mathf.SmoothStep(0f, 1f, boss.StageTime / BedrockBoss.RiseSeconds));
 
         // The shakes: a creak on the telegraph, a rattle in the stagger, a shudder when freed.
         float shake = 0f;
@@ -255,7 +259,7 @@ public partial class BossView : Node3D
         Vector3 jitter = shake > 0f ? new Vector3(Mathf.Sin(_time * 71f), 0f, Mathf.Cos(_time * 57f)) * shake : Vector3.Zero;
         // A squash on landing.
         float sinceLand = _time - _landedAt;
-        float squash = sinceLand < 0.35f ? 1f - 0.25f * Mathf.Sin(sinceLand / 0.35f * Mathf.Pi) : 1f;
+        float squash = !bedrock && sinceLand < 0.35f ? 1f - 0.25f * Mathf.Sin(sinceLand / 0.35f * Mathf.Pi) : 1f;
         // Freed, a clam leaps aside in one arc.
         if (boss.Stage == BossStage.Freed && boss.Spec.Form == OctoShoots.Core.Bosses.BodyForm.GiantClam && boss.Leap is > 0f and < 1f)
             y += 3.5f * Mathf.Sin(boss.Leap * Mathf.Pi);
@@ -264,7 +268,7 @@ public partial class BossView : Node3D
         _scale = Mathf.Lerp(1f, rig.TrueScale, Mathf.SmoothStep(0f, 1f, Mathf.Clamp((_time - _freedAt - 0.6f) / 1.5f, 0f, 1f)) * (boss.Freed ? 1f : 0f));
         _root.Position = new Vector3(boss.Position.X, y, boss.Position.Y) + jitter;
         _root.Scale = new Vector3(_scale / Mathf.Sqrt(squash), _scale * squash, _scale / Mathf.Sqrt(squash));
-        _root.Rotation = new Vector3(0f, -Mathf.Atan2(boss.Facing.Y, boss.Facing.X), 0f);
+        _root.Rotation = bedrock ? Vector3.Zero : new Vector3(0f, -Mathf.Atan2(boss.Facing.Y, boss.Facing.X), 0f);
 
         if (world.Events.Exists(e => e.Type == PlaneEventType.BossSnap)) _snapSlam = 0f;
         _snapSlam = Mathf.MoveToward(_snapSlam, 1f, dt / 0.35f);
@@ -317,7 +321,7 @@ public partial class BossView : Node3D
         }
         // Released, its cleansed pearl is the reward: the world's pearl takes its place where it sat, and it moves away
         // from under it.
-        _pearl.Visible = !(boss.Stage == BossStage.Freed && !world.BossBattle);
+        _pearl.Visible = bedrock ? _root.Visible : !(boss.Stage == BossStage.Freed && !world.BossBattle);
         if (_burst)
         {
             _burstLight.LightEnergy = Mathf.MoveToward(_burstLight.LightEnergy, 1.2f, dt * 10f);
@@ -381,7 +385,7 @@ public partial class BossView : Node3D
         float puff = sinceLand / 0.9f;
         for (int i = 0; i < _puffs.Length; i++)
         {
-            _puffs[i].Visible = puff is >= 0f and < 1f;
+            _puffs[i].Visible = !bedrock && puff is >= 0f and < 1f;
             if (!_puffs[i].Visible) continue;
             float a = i * Mathf.Tau / _puffs.Length + 0.3f;
             var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));

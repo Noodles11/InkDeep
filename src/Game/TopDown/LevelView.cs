@@ -69,7 +69,7 @@ public sealed class LevelShape
             if (map.Corridors[c].Roofed && LevelView.TunnelRoofSurface(map, map.Corridors[c]) is { } roof) shape.TunnelRoofs[c] = roof;
         foreach (var door in map.Mouths) shape.Doors.Add(LevelView.DoorSurfaces(map, door));
         if (map.Way is { } way) shape.Doors.Add(LevelView.DoorSurfaces(map, way));
-        if (!OS.GetCmdlineUserArgs().Contains("--dbg-nodecor")) LevelView.DecorItems(map, shape.Flora, shape.Rocks, shape.Glows);
+        if (!map.Barren && !OS.GetCmdlineUserArgs().Contains("--dbg-nodecor")) LevelView.DecorItems(map, shape.Flora, shape.Rocks, shape.Glows);
         return shape;
     }
 }
@@ -324,7 +324,7 @@ public partial class LevelView : Node3D
         _sandFall = null;
         _crackOpen = 0f;
         _crackFade = 1f;
-        if (map.HasBoss) ShowCover(map);
+        if (map.HasBoss && !map.FinalArena) ShowCover(map);
         ShowHoleCovers(map);
         if (!below) ShowCrack(map);
         _seaRoot = null;
@@ -1521,7 +1521,7 @@ public partial class LevelView : Node3D
     void ShowCrack(LevelMap map)
     {
         // A blue hole is plain water; only a boss level's exit is the Crack.
-        if (!map.HasBoss) return;
+        if (!map.HasBoss || map.FinalArena) return;
         var rift = map.Exit.Position;
         var floor = new Vector3(rift.X, -6f, rift.Y);
         AddChild(_crackLight = new OmniLight3D
@@ -1768,6 +1768,7 @@ public partial class LevelView : Node3D
         PoiKind.Exit when map.Station => "Current station",
         PoiKind.Exit when map.LeakCave && map.HasBoss => "The arena",
         PoiKind.Exit when map.LeakCave => "The leak",
+        PoiKind.Exit when map.FinalArena => "Bedrock Leviathan",
         PoiKind.Exit when map.HasBoss => "The Crack",
         PoiKind.Start when map.LeakCave => "Cave mouth",
         PoiKind.Start when map.Haven is not null => "Lantern post",

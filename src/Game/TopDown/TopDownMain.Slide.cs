@@ -29,6 +29,7 @@ public partial class TopDownMain
     /// <summary>Where a dive from her cell of the open level would land (DiveLanding's flood, once a cell), or null.</summary>
     System.Numerics.Vector2? DiveLandingHere()
     {
+        if (_map.SilentApproach) return _world.Player.Position + _seaW;
         if (!_diveAnywhere || Sea is not { } sea)
         {
             _diveLandingCell = default;

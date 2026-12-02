@@ -14,7 +14,7 @@ public enum BodyPlan { Bivalve, Echinoderm, Cnidarian, Gastropod, Ink, Reptile, 
 /// Tull's, Wrasse: Kip's, Seadragon: Fennel's, Octopus: Ottilie's, Dragonet: Bubbles's, docs/FOLK.md,
 /// authored, never rolled).
 /// </summary>
-public enum BodyForm { GiantClam, SeaStar, Urchin, MoonJelly, Siphonophore, SeaHare, Snail, Murkling, Turtle, Wrasse, Seadragon, Octopus, Dragonet }
+public enum BodyForm { GiantClam, SeaStar, Urchin, MoonJelly, Siphonophore, SeaHare, Snail, Murkling, Turtle, Wrasse, Seadragon, Octopus, Dragonet, BedrockLeviathan }
 
 /// <summary>
 /// The designed fight ideas (§4): every boss is one of these (TheBrood: Drippus Prime's; CleaningDance: Kip's, darting

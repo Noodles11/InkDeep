@@ -210,7 +210,7 @@ public partial class TopDownMain : Node3D
     const float FadeSeconds = 0.35f;
     /// <summary>The first splash waits for Enter or a click once the level is ready; the death splash
     /// waits first, then builds the new run.</summary>
-    bool _deathSplash;
+    bool _runEndSplash;
     bool _confirmLatched;
     /// <summary>The run so far, for the death splash.</summary>
     int _runMobs, _runShells, _runLeaks, _runCores;
@@ -610,6 +610,7 @@ public partial class TopDownMain : Node3D
             if (arg.StartsWith("--seed=") && SeedCode.TryParse(Value("--seed="), out var seed)) _seed = seed;
             else if (arg.StartsWith("--cycle=") && int.TryParse(Value("--cycle="), out int c)) _id = _id with { Cycle = Math.Max(1, c) };
             else if (arg.StartsWith("--depth=") && int.TryParse(Value("--depth="), out int d)) _id = _id with { Depth = Math.Clamp(d, LevelPlan.Tutorial + 1, LevelPlan.Depths) };
+            else if (arg.StartsWith("--run-depth=") && int.TryParse(Value("--run-depth="), out int runDepth)) _id = Crossover.AtDepth(Math.Clamp(runDepth, 1, Crossover.FinalDepth));
             else if (arg.StartsWith("--level=") && int.TryParse(Value("--level="), out int l)) _id = _id with { Level = Math.Clamp(l, 1, 5) };
             // Verification: the reef across that row of the dive's graph (from 0 at the left).
             else if (arg.StartsWith("--lane=") && int.TryParse(Value("--lane="), out int lane)) _id = _id with { Lane = Math.Max(0, lane) };
@@ -739,7 +740,7 @@ public partial class TopDownMain : Node3D
         }
         // The reef as the dive's graph has it (a haven where it is one), unless one is asked for.
         bool haven = _id.Haven;
-        _id = DiveGraph.Of(_seed).Resolve(_id);
+        _id = Crossover.IsApproach(_id) || Crossover.IsFinale(_id) ? Crossover.Normalize(_id) : DiveGraph.Of(_seed).Resolve(_id);
         if (haven) _id = _id with { Haven = true };
     }
 
@@ -846,6 +847,7 @@ public partial class TopDownMain : Node3D
             Lane = _id.Lane,
             Branch = _id.Branch,
             Haven = _id.Haven,
+            FinaleLayout = _map.Barren,
             Reefs = _reefs.Select(SuspendedRun.ReefKey).ToList(),
             Items = _run.Items.ToList(),
             Hp = _run.Hp,
@@ -958,7 +960,7 @@ public partial class TopDownMain : Node3D
     {
         var stats = new List<(string, string)> { ("Seed", seed.ToString() + (custom ? "  (seeded)" : "")) };
         if (resume is { } saved) stats.Add(("Carrying", $"{saved.Items.Count} pearls · {saved.Shells} shells · {CorruptionText(saved.Hp, saved.Items, catalog, tuning)}"));
-        splash.Fill(resume is not null ? "Back into the sea" : "The new dive", stats, id.ToString());
+        splash.Fill(resume is not null ? "Back into the sea" : "The new dive", stats, Crossover.Where(id));
     }
 
     /// <summary>
@@ -971,6 +973,7 @@ public partial class TopDownMain : Node3D
     /// <summary>The adventure's levels are abyss reefs (AbyssReef): no seabed outside the caves and tunnels.</summary>
     static LevelMap Abyss(LevelMap map)
     {
+        if (map.Barren) return map;
         if (PlaneOptions.Default.Adventure) map = AbyssReef.Apply(map);
         // The look prototype (--woven, docs/proposals/REEF-REDO-PROPOSAL.md): the walls give way to a woven reef of coral.
         return Woven ? WovenReef.Apply(map) : map;
@@ -1059,7 +1062,7 @@ public partial class TopDownMain : Node3D
     LevelState? Moment(bool levelOnly = false)
     {
         if (_run is null || (levelOnly ? _levelAnchors : _anchors) is null) return null;
-        if (_transition != Transition.None || _deathSplash || _diving || _world.Player.Hp <= 0f) return null;
+        if (_transition != Transition.None || _runEndSplash || _diving || _world.Player.Hp <= 0f) return null;
         try
         {
             return new LevelState
@@ -1670,7 +1673,7 @@ public partial class TopDownMain : Node3D
         // Continuing a run left mid-level: the moment it was left (restored once the level is made again).
         // Back from a dive's cave: the level as she left it (else a resumed run's moment).
         bool returning = _returnState is not null;
-        var moment = _returnState ?? (keepRun ? null : _resume?.State);
+        var moment = _returnState ?? (keepRun || map.Barren && _resume?.FinaleLayout != true ? null : _resume?.State);
         _returnState = null;
         if (!returning && !InDiveCave)
         {
@@ -1748,7 +1751,7 @@ public partial class TopDownMain : Node3D
         _world.RunBefore = _elapsed;
         AddSeaPlaces();
         // On an open level whose way on is another (the next slice of its reef), she may dive anywhere that is water under her.
-        _diveAnywhere = Sea is not null && Slides(DestinationOf(-1));
+        _diveAnywhere = Sea is not null && (_map.SilentApproach || Slides(DestinationOf(-1)));
         // (Her light as set by hand in the F1 menu, if it is.)
         _world.ManualLight = _manualLight;
         if (_dbgDiveClock > 0f) _world.DebugClockTo(_dbgDiveClock);
@@ -1829,7 +1832,7 @@ public partial class TopDownMain : Node3D
         _vaults.Show(_world);
         _relics.Show(_world);
         // (An open level's sea has none yet: its window moves.)
-        if (Sea is null) _props.Show(_map, ReefLook.Of(_map.Id));
+        if (Sea is null && !map.Barren) _props.Show(_map, ReefLook.Of(_map.Id));
         else
         {
             // (An open level's come with its tiles: TopDownMain.Sea.)
@@ -1899,11 +1902,11 @@ public partial class TopDownMain : Node3D
         var (title, where) = PlaceTitle();
         _hud.ShowTitle(title, where);
         // Heard through deeper water: more muffled.
-        _sfx.SetDepth(_id.ShownDepth);
+        _sfx.SetDepth(Crossover.DepthOf(_id));
         // The Tab map's title: the level's template (else what the arrival card calls it), and where it is.
         _fullMap.Title = title;
-        _fullMap.Subtitle = _id.ToString();
-        GD.Print($"Top-down level {_seed} {_id}{(_id.Lane > 0 ? $" (lane {_id.Lane})" : "")}: attempt {_map.Attempt + 1}, {ms} ms, {_map.Pois.Count} POIs{(_map.HasBoss ? ", boss" : "")}, {_map.Canopies.Count} canopy pieces, {_map.Decor.Count} decor{(_world.Options.Adventure ? $", {_world.Leaks.Count} leaks, {_world.ReefFish.Count} fish, {_world.Murklings.Count} murklings ({_world.Murklings.Count(m => m.Prime)} prime)" : "")}");
+        _fullMap.Subtitle = Crossover.Where(_id);
+        GD.Print($"Top-down level {_seed} {Crossover.Where(_id)}{(_id.Lane > 0 ? $" (lane {_id.Lane})" : "")}: attempt {_map.Attempt + 1}, {ms} ms, {_map.Pois.Count} POIs{(_map.HasBoss ? ", boss" : "")}, {_map.Canopies.Count} canopy pieces, {_map.Decor.Count} decor{(_world.Options.Adventure ? $", {_world.Leaks.Count} leaks, {_world.ReefFish.Count} fish, {_world.Murklings.Count} murklings ({_world.Murklings.Count(m => m.Prime)} prime)" : "")}");
         if (!InDiveCave) PrepareHoles();
     }
 
@@ -1919,10 +1922,11 @@ public partial class TopDownMain : Node3D
         if (InHavenPlace) return ("A haven", "Safe water: rest, trade, and bank what you carry");
         if (InLabyrinth) return ("A secret labyrinth", "Its reward lies at its heart");
         if (InDiveCave) return ("A leak cave", "Its water stings till its leak is sealed");
+        if (_map.SilentApproach || _map.FinalArena) return (ReefLook.Of(_id).Name, Crossover.Where(_id));
         // (A crossover level's place is its biome, CROSSOVER.md §8.)
         string place = _map.Templated ? Biomes.Name(_map.Biome) : ReefLook.For(_id.Depth).Name;
         string title = _map.Template is { Name.Length: > 0 } template ? template.Name : _id.Level == 1 ? place : $"Level {_id.Level}";
-        return (title, _id.Level == 1 ? $"{place} · {_id}" : _id.ToString());
+        return (title, _id.Level == 1 ? $"{place} · {Crossover.Where(_id)}" : Crossover.Where(_id));
     }
 
     /// <summary>
@@ -2169,12 +2173,13 @@ public partial class TopDownMain : Node3D
         {
             var hole = HoleCenter(at);
             var start = shape.Map.Start.Position;
-            _belowOffset = new Vector3(hole.X - start.X, -LevelMap.LevelDrop, hole.Y - start.Y);
+            float drop = shape.Map.FinalArena ? RunFinale.Drop : LevelMap.LevelDrop;
+            _belowOffset = new Vector3(hole.X - start.X, -drop, hole.Y - start.Y);
             _below.Place(_belowOffset, _origin + new Vector2(_belowOffset.X, _belowOffset.Z));
             _below.SetPortal(new Vector2(hole.X, hole.Y), BelowPortal, 2);
         }
         // Its corruption, laid out off the main thread: the floor's ink for the dive, the shards for when she lands.
-        if (PlaneOptions.Default.Corruption)
+        if (PlaneOptions.Default.Corruption && !shape.Map.Barren)
         {
             var map = _belowCorruptionMap = shape.Map;
             _belowCorruption = Task.Run(() =>
@@ -2644,7 +2649,7 @@ public partial class TopDownMain : Node3D
         SyncPointer();
         SyncHaptics(dt);
         // Banners run on game time: they wait while paused and under a splash.
-        if (!Paused && _transition == Transition.None && !_deathSplash)
+        if (!Paused && _transition == Transition.None && !_runEndSplash)
         {
             _achievementBanner.Step(dt);
             ItemDef? absorbing = null;
@@ -2747,7 +2752,7 @@ public partial class TopDownMain : Node3D
         bool dived = false;
         _diveLanding = DiveLandingHere();
         _world.OpenBelow = _diveLanding is not null;
-        while (_accumulator >= PlaneWorld.Dt && steps < 8 && !dived)
+        while (_accumulator >= PlaneWorld.Dt && steps < 8 && !dived && !_world.RunWon)
         {
             float hpBefore = _world.Player.Hp;
             long simStart = _perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
@@ -3187,6 +3192,12 @@ public partial class TopDownMain : Node3D
             BeginDying();
             return;
         }
+        if (_world.RunWon)
+        {
+            _boss.Sync(_world, dt);
+            BeginRunEnd(victory: true);
+            return;
+        }
         // A dive's leak cave: in by its mouth, out by its way (docs/DIVE.md §6).
         if (DiveCaveWay() is { } cave)
         {
@@ -3315,11 +3326,12 @@ public partial class TopDownMain : Node3D
         SyncPearlGlows();
         // The pause menu's close framing: nearer, and looking past her so she sits at the screen's left.
         float framing = _menuBlend * _menuBlend * (3f - 2f * _menuBlend);
-        _camera.Zoom = Mathf.Lerp(1f, MenuZoom, framing);
+        const float arenaZoom = 1.7f;
+        _camera.Zoom = Mathf.Lerp(_map.FinalArena ? arenaZoom : 1f, MenuZoom, framing);
         // In a fight the camera draws in on her (and so tells her of danger near that she cannot see yet); calm, it
         // stands back again. Not in a haven, nor while the pause menu frames her.
         // (Creatures round her never draw the camera in: only a boss's battle does.)
-        _camera.Tense(_world.Boss is { Stage: BossStage.Fight }, dt);
+        _camera.Tense(!_map.FinalArena && _world.Boss is { Stage: BossStage.Fight }, dt);
         // Dashing, the camera leads a little the way she dashes (quickly), and eases back once she is through.
         var dasher = _world.Player;
         var dashTo = dasher.IsDashing && dasher.Velocity.LengthSquared() > 0.01f && !Paused
@@ -3327,7 +3339,13 @@ public partial class TopDownMain : Node3D
         _dashLead = _dashLead.Lerp(dashTo, 1f - Mathf.Exp(-(dashTo == Vector3.Zero ? 2.2f : 9f) * dt));
         // (The camera follows her, never her beam.)
         var focus = Focus(alpha);
-        _camera.Track(focus, dt, look: CameraRig.ScreenRight * (MenuShift() * framing) + _dashLead);
+        var lead = _dashLead;
+        if (_map.FinalArena)
+        {
+            var centre = _world.ArenaCenter;
+            lead = (new Vector3(centre.X, focus.Y, centre.Y) - focus) * (1f - framing);
+        }
+        _camera.Track(focus, dt, look: CameraRig.ScreenRight * (MenuShift() * framing) + lead);
         _fisheye.TrackFocus(_camera.Camera, focus);
         // The wakes of all that swims (not while the game is held: the water stills behind them).
         if (!Paused) _wakes.Step(_world, dt, _world.Player.Position);
@@ -3441,7 +3459,7 @@ public partial class TopDownMain : Node3D
         _bell.Kick();
         _hud.Diving = true;
         _holes.Visible = false;
-        if (_captureDir is not null) GD.Print($"Dive begins at frame {_frame} from {_diveFrom + _seaW} (sea) to depth {_diveTo.Depth} level {_diveTo.Level} branch {_diveTo.Branch} ({Biomes.Of(_diveTo)})");
+        if (_captureDir is not null) GD.Print($"Dive begins at frame {_frame} from {_diveFrom + _seaW} (sea) to {Crossover.Where(_diveTo)} ({Biomes.Of(_diveTo)}){(_map.SilentApproach ? $" · {RunFinale.Drop} m descent" : "")}");
         // The level's life stays behind (only she goes down): it fades out with the iris (FadeLevelLife).
     }
 
@@ -3465,7 +3483,7 @@ public partial class TopDownMain : Node3D
             StepSlide(dt);
             return;
         }
-        _diveTime += dt;
+        _diveTime += _map.SilentApproach ? dt / RunFinale.DiveBands : dt;
         // The level below whole before she sinks (docs/DIVE.md): made, its corruption laid, its sun's shade cast. Till
         // then she holds at the lip; so it never shows lit and is then covered in shade as she arrives.
         if (_below is not null && _belowMap is { } belowMap) OctoShoots.Game.Fx.SunMap.Prepare(belowMap, OctoShoots.Game.Fx.SunLight.Direction);
@@ -3485,7 +3503,7 @@ public partial class TopDownMain : Node3D
         // The descent: in three pulses, each a quick lurch then a glide.
         float sink = Ease((t - 0.25f) / 0.95f);
         sink = Mathf.Clamp(sink + 0.04f * Mathf.Sin(Mathf.Clamp((t - 0.25f) / 0.95f, 0f, 1f) * Mathf.Pi * 3f), 0f, 1f);
-        float drop = sink * LevelMap.LevelDrop;
+        float drop = sink * (_map.SilentApproach ? RunFinale.Drop : LevelMap.LevelDrop);
         // A small rise as she gathers, before the stroke.
         float gather = Mathf.Sin(Mathf.Clamp(t / 0.25f, 0f, 1f) * Mathf.Pi) * 0.35f;
         _bell.DiveDepth = drop - gather;
@@ -3542,9 +3560,7 @@ public partial class TopDownMain : Node3D
         var arrived = _sliding ? _belowMap!.Start.Position : _diveFrom - new System.Numerics.Vector2(offset.X, offset.Z);
         _sliding = false;
         // (The reef's streamer goes on with the level below: its tiles are the same volume's.)
-        if (_level.Reef is { } reef) _below!.AdoptReef(reef);
-        // (Into an open level from one with no reef, a boss's or a haven: a fresh one, started as it is entered.)
-        else if (_belowShape?.Sea is not null) _below!.AdoptReef(new ReefStreamer());
+        if (_belowShape?.Sea is not null) _below!.AdoptReef(_level.Reef ?? new ReefStreamer());
         _level.QueueFree();
         _level = _below!;
         _level.Visible = true;
@@ -3707,14 +3723,19 @@ public partial class TopDownMain : Node3D
         _elapsed = 0f;
     }
 
-    /// <summary>The death splash: how far the run got, then a new run with a new seed.</summary>
-    void BeginDeath()
+    /// <summary>The final splash: the result and how far the run got, then a new run with a new seed.</summary>
+    void BeginRunEnd(bool victory = false)
     {
         ForgetDiveCaves();
         ResetMenu();
         _accumulator = 0;
         AddToRun();
-        _recorder.RunDied(_world, _runTime);
+        if (victory)
+        {
+            _recorder.RunWon(_world, _levelTime, _runTime);
+            Earned(_achievements.LevelCleared(_world));
+        }
+        else _recorder.RunDied(_world, _runTime);
         // The run is over: nothing to continue (a debug run leaves the save as it was).
         if (_persist && !_debugRun && _jelly is null)
         {
@@ -3727,7 +3748,7 @@ public partial class TopDownMain : Node3D
         int havens = _reefs.Count(r => graph.KindOf(r) == ReefKind.Haven);
         var stats = new List<(string, string)>
         {
-            ("Reached", _id.ToString()),
+            ("Reached", Crossover.Where(_id)),
             ("Time", $"{(int)time.TotalMinutes}:{time.Seconds:00}"),
             ("Reefs crossed", havens > 0 ? $"{_reefs.Count} · {havens} haven{(havens == 1 ? "" : "s")}" : $"{_reefs.Count}"),
             ("Leaks sealed", $"{_runLeaks}"),
@@ -3736,7 +3757,8 @@ public partial class TopDownMain : Node3D
             ("Pearls absorbed", $"{_run!.Items.Count}"),
             ("Seed", _seed.ToString()),
         };
-        _deathSplash = true;
+        _runEndSplash = true;
+        string? finaleTitle = victory ? "Dive complete" : _map.FinalArena ? "The Bedrock Leviathan ended the dive" : null;
         if (_jelly is { } diver)
         {
             // The dive is over (docs/DIVE.md §2): what she carried is lost; her level and what is banked are hers.
@@ -3746,9 +3768,12 @@ public partial class TopDownMain : Node3D
             stats.Insert(1, ("Lost", $"{found} pearls · {shells} shells"));
             stats.Insert(2, ("Kept", $"level {diver.Level} · {diver.Passives.Count} pearls · {diver.Shells} shells"));
             stats.RemoveAll(s => s.Item1 is "Pearls absorbed" or "Seed");
-            _splash.Fill($"The Leak dimmed {diver.Name}", stats, "Her next dive starts at the top of the reef.");
+            _splash.Fill(finaleTitle ?? $"The Leak dimmed {diver.Name}", stats,
+                victory ? $"{diver.Name} freed the Bedrock Leviathan." : "Her next dive starts at the top of the reef.");
         }
-        else _splash.Fill("The corruption took Clementine", stats, "Her meter filled with ink. Everything she carried is lost.");
+        else _splash.Fill(finaleTitle ?? "The corruption took Clementine", stats,
+            victory ? "Clementine freed the Bedrock Leviathan." : "Her meter filled with ink. Everything she carried is lost.");
+        if (_captureDir is not null) GD.Print($"{(victory ? "Dive complete" : "Dive failed")} at frame {_frame}");
         OpenSplash();
     }
 
@@ -3789,9 +3814,9 @@ public partial class TopDownMain : Node3D
             case Transition.FadingIn:
                 _splash.Modulate = new Color(1f, 1f, 1f, Mathf.Clamp(_transitionTime / FadeSeconds, 0f, 1f));
                 if (_transitionTime < FadeSeconds) return;
-                if (_deathSplash)
+                if (_runEndSplash)
                 {
-                    // Dead: read the page, then start over.
+                    // The run has ended. Wait for the player to choose where to go from the results.
                     _splash.Prompt(WaitPrompt());
                     _confirmLatched = true;
                     _transition = Transition.Waiting;
@@ -3805,12 +3830,12 @@ public partial class TopDownMain : Node3D
                 var task = _nextMap;
                 _nextMap = null;
                 if (task.IsFaulted) GD.PushError(task.Exception?.ToString());
-                else ShowLevel(task.Result, keepRun: !_deathSplash, (long)(_transitionTime * 1000f));
-                if (_deathSplash)
+                else ShowLevel(task.Result, keepRun: !_runEndSplash, (long)(_transitionTime * 1000f));
+                if (_runEndSplash)
                 {
                     // A new run: straight in.
                     if (_jelly is null) Say($"New run · seed {_seed}");
-                    _deathSplash = false;
+                    _runEndSplash = false;
                     _transition = Transition.FadingOut;
                 }
                 else
@@ -3823,7 +3848,7 @@ public partial class TopDownMain : Node3D
                 _transitionTime = 0f;
                 break;
             case Transition.Waiting:
-                if (_deathSplash && _persist && (Input.IsPhysicalKeyPressed(Key.Escape) || Input.IsActionPressed(InputSetup.MenuBack)))
+                if (_runEndSplash && _persist && (Input.IsPhysicalKeyPressed(Key.Escape) || Input.IsActionPressed(InputSetup.MenuBack)))
                 {
                     GoToTitle();
                     return;
@@ -3831,7 +3856,7 @@ public partial class TopDownMain : Node3D
                 if (!Confirmed()) return;
                 // The click that closes the splash must not fire a shot.
                 _fireBlocked = true;
-                if (_deathSplash && _jelly is { } diver)
+                if (_runEndSplash && _jelly is { } diver)
                 {
                     // Her next dive: a new reef from her seed, at the top, with what she has banked.
                     (_seed, _id, _) = DiveStart(diver);
@@ -3840,7 +3865,7 @@ public partial class TopDownMain : Node3D
                     _splash.Working("Shaping a new reef");
                     StartLoading();
                 }
-                else if (_deathSplash)
+                else if (_runEndSplash)
                 {
                     // A clean new game: new seed, the first level, no pearls or shells.
                     _seed = SeedCode.NewRandom();
@@ -3879,12 +3904,12 @@ public partial class TopDownMain : Node3D
             _pause.Sells = BayOpen(BayService.PearlCollector);
             // Her light in physical terms in this water (PlaneOptics.cs).
             _pause.LightCard = _world.Options.Optics ? (_world.HerLightPhysics, _world.Water.Name, _world.Rock.Name) : null;
-            _pause.Open(_world.Run, _catalog, _seed.ToString(), InDiveCave || _id.Haven ? PlaceTitle().Title : $"{_id} · {HudView.Clock(_elapsed)}", _world.Player.Hp, _achievementData);
+            _pause.Open(_world.Run, _catalog, _seed.ToString(), InDiveCave || _id.Haven ? PlaceTitle().Title : $"{Crossover.Where(_id)} · {HudView.Clock(_elapsed)}", _world.Player.Hp, _achievementData);
             FillPauseRequests();
             // The chart: what she can see below her, two rows more for each cartographer pearl.
             var flags = _world.Run.Loadout.Flags;
             int sight = 1 + (flags.Contains("minimap") ? 2 : 0) + (flags.Contains("landmarks") ? 2 : 0);
-            _pause.FillChart(InDiveCave || _map.Station && !_id.Haven ? null : DiveGraph.Of(_seed), _id, _reefs, sight);
+            _pause.FillChart(InDiveCave || _map.Barren || _map.Station && !_id.Haven ? null : DiveGraph.Of(_seed), _id, _reefs, sight);
             if (_pad) _pause.FocusFirst();
             if (_pauseTab >= 0) _pause.ShowTab(_pauseTab);
         }
@@ -4272,7 +4297,7 @@ public partial class TopDownMain : Node3D
         }
         MarkDebugRun();
         _run!.Hp = fullHp ? _run.MaxHp : Mathf.Min(_world.Player.Hp, _run.MaxHp);
-        _id = id;
+        _id = Crossover.Normalize(id);
         CloseDebug();
         Regenerate(keepRun: true);
         Say($"Debug: {_id}");
@@ -4648,7 +4673,7 @@ public partial class TopDownMain : Node3D
     string WaitPrompt()
     {
         string go = _pad ? InputSetup.Hint(InputSetup.MenuAccept) : "Enter or click", back = _pad ? InputSetup.Hint(InputSetup.MenuBack) : "Esc";
-        if (!_deathSplash) return $"Press {go} to continue";
+        if (!_runEndSplash) return $"Press {go} to continue";
         return _persist ? $"{go}: a new run  ·  {back}: back to the title" : $"Press {go} to start a new run";
     }
     readonly Haptics _haptics = new();
@@ -4688,7 +4713,7 @@ public partial class TopDownMain : Node3D
     /// </summary>
     void SyncHaptics(float dt)
     {
-        bool playing = _world is not null && !Paused && !_deathSplash && !_diving && _transition == Transition.None;
+        bool playing = _world is not null && !Paused && !_runEndSplash && !_diving && _transition == Transition.None;
         if (playing)
         {
             var flow = _world!.Director.FlowAt(_world.Player.Position, _world.Time);
@@ -4724,7 +4749,7 @@ public partial class TopDownMain : Node3D
     /// </summary>
     void SyncPointer()
     {
-        bool playing = _world is not null && !Paused && !_deathSplash && !_diving && _transition == Transition.None && !_autopilot;
+        bool playing = _world is not null && !Paused && !_runEndSplash && !_diving && _transition == Transition.None && !_autopilot;
         SyncCrosshair(playing);
         var mode = _pad ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
         if (Input.MouseMode != mode) Input.MouseMode = mode;
@@ -4868,7 +4893,7 @@ public partial class TopDownMain : Node3D
             input.Fire = _dbgShoot;
             return true;
         }
-        System.Numerics.Vector2? target = _world.Boss is { Stage: BossStage.Fight } queen ? queen.Position
+        System.Numerics.Vector2? target = _world.Boss is { Stage: BossStage.Fight } boss ? (_map.FinalArena ? boss.PearlAt : boss.Position)
             : _world.Mobs.Where(m => m.Alive).OrderBy(m => System.Numerics.Vector2.Distance(m.Position, from)).Select(m => (System.Numerics.Vector2?)m.Position).FirstOrDefault()
               // Else the nearest corrupted creature (not the wardens: what they guard).
               ?? _world.Murklings.Where(m => m.Alive && !m.Budding).Select(m => m.Position)

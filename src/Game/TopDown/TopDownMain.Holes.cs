@@ -37,7 +37,7 @@ public partial class TopDownMain
 
     /// <summary>A hole's middle.</summary>
     System.Numerics.Vector2 HoleCenter(int hole) =>
-        hole >= 0 && hole < _map.Holes.Count ? _map.Holes[hole].Shaft.Center : _map.Exit.Position;
+        _map.SilentApproach && _diving ? _diveFrom : hole >= 0 && hole < _map.Holes.Count ? _map.Holes[hole].Shaft.Center : _map.Exit.Position;
 
     /// <summary>Where a hole leads (a map without its list of holes: the graph's first exit).</summary>
     LevelId DestinationOf(int hole) =>
@@ -83,7 +83,7 @@ public partial class TopDownMain
     /// <summary>One reef below at a time, the hole nearest her first.</summary>
     void StartNextHoleShape()
     {
-        if (_holeShapes.Values.Any(t => !t.IsCompleted)) return;
+        if (_map.FinalArena || _holeShapes.Values.Any(t => !t.IsCompleted)) return;
         var her = _world?.Player.Position ?? _map.Start.Position;
         foreach (int i in Enumerable.Range(0, HoleCount).OrderBy(i => System.Numerics.Vector2.Distance(her, HoleCenter(i))))
         {
@@ -100,12 +100,13 @@ public partial class TopDownMain
     /// </summary>
     void StepHoles()
     {
-        if (InDiveCave) return;
+        if (InDiveCave || _map.FinalArena) return;
         StartNextHoleShape();
+        if (_map.SilentApproach && (!_diving || _below is not null)) return;
         // A template level shows the level below only once she dives, under where she is (it has no hole to show it through).
-        if (_map.Templated && !_map.HasBoss && _diveHole < 0) return;
-        int want = _diveHole >= 0 ? _diveHole : NearestHole();
-        if (want == _belowHole || _sliding || Slides(DestinationOf(want))) return;
+        if (!_map.SilentApproach && _map.Templated && !_map.HasBoss && _diveHole < 0) return;
+        int want = _map.SilentApproach || _diveHole >= 0 ? _diveHole : NearestHole();
+        if ((_below is not null && want == _belowHole) || _sliding || Slides(DestinationOf(want))) return;
         if (_belowHole >= 0 && _diveHole < 0
             && System.Numerics.Vector2.Distance(_world.Player.Position, HoleCenter(want)) + HoleSwitch > System.Numerics.Vector2.Distance(_world.Player.Position, HoleCenter(_belowHole)))
             return;

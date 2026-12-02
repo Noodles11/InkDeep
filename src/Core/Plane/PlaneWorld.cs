@@ -152,7 +152,7 @@ public enum PlaneEventType { JetStarted, DashStarted, HitWall, Shot, MobHit, Mob
     ClamOpened, PlaceRevealed, FastShotImpact }
 
 /// <summary>What hurt Clementine (the killing blow names what ended a run; saved by number, so Gloomvine stays though nothing deals it now).</summary>
-public enum DamageSource { None, PufferNeedle, PufferSpines, BossPearl, RoyalPearl, BossSnap, BossContact, Murkling, MurkShot, Gloomvine, Blightroot, Blotter, Thumpsquirt, Lashjaw, Curse, Hearthguard, Leak, LeakWater, Debris, Dart, Mantis }
+public enum DamageSource { None, PufferNeedle, PufferSpines, BossPearl, RoyalPearl, BossSnap, BossContact, Murkling, MurkShot, Gloomvine, Blightroot, Blotter, Thumpsquirt, Lashjaw, Curse, Hearthguard, Leak, LeakWater, Debris, Dart, Mantis, BossTentacle }
 
 /// <summary>
 /// Direction: for ShotPopped, the unit direction from the bubble's centre to where its film gave way. Size: a popped
@@ -191,7 +191,14 @@ public sealed partial class PlaneWorld
         _wasInHaven = map.InHaven(Player.Position);
         _rocks = new List<WeakRock>(map.WeakRocks);
         _bubbleRng = new Rng(map.Seed ^ 0xB0BB1EUL ^ ((ulong)map.Level << 24) ^ ((ulong)map.Depth << 32) ^ ((ulong)map.Attempt << 48));
-        Director = new ReefDirector(map, Options.Geysers);
+        Director = new ReefDirector(map, Options.Geysers && !map.Barren);
+        if (map.Barren)
+        {
+            Visited = new bool[map.Pois.Count];
+            Revealed = new bool[map.Pois.Count];
+            if (map.FinalArena) SpawnBoss(OctoShoots.Core.Bosses.BedrockBoss.Spec(map.Seed, map.Menace));
+            return;
+        }
         if (Options.OpenSea)
         {
             // (Its places come with their chunks: AddSeaPlace.)
@@ -269,7 +276,7 @@ public sealed partial class PlaneWorld
     public void Step(in PlaneInput input)
     {
         Events.Clear();
-        if (Defeated) return;
+        if (Defeated || RunWon) return;
         Tick++;
         // Her light's physics in this water first (PlaneOptics.cs, LIGHT-WORLD.md): her shots and her beam both take it.
         StepOptics();
@@ -412,7 +419,7 @@ public sealed partial class PlaneWorld
         StepChargeStones();
         StepAsh();
         StepCorruption();
-        if (Options.Adventure) StepAdventure();
+        if (Options.Adventure && !Map.Barren) StepAdventure();
         StepKnocks();
         StepSprings();
         StepFish();
@@ -424,7 +431,7 @@ public sealed partial class PlaneWorld
         StepHaven();
         StepDiveCave();
         // Light specks: gathered, drawn to her, dropped where her light freed something (PlaneSpecks.cs).
-        StepSpecks();
+        if (!Map.Barren) StepSpecks();
         // The plants answer the light on them (PlaneFlora.cs).
         StepFlora();
         // Shut clams opened by any light on them (PlaneClams.cs).

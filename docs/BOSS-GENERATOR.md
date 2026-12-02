@@ -10,8 +10,9 @@ how authored pieces combine, never from noise.
 
 ## 0. Rules above every roll
 
-- **Every boss holds a corrupted pearl.** Its only weak spot. On the freeing the pearl is cleansed (white), left
-  exactly where it sat, and the freed creature moves away from under it as true colour floods back over the arena.
+- **Every boss holds a corrupted pearl.** It is the only weak spot and turns white when cleansed. In an ordinary
+  arena the pearl stays exactly where it sat, and the freed creature moves away from it as true colour floods back.
+  The Bedrock Leviathan's cleansing ends the run in victory.
 - **Creatures look real, not cartoonish.** No faces, brows, crowns, eyes that glare or mouths that grin. Behaviour
   reads from the body: a shell opening, a bell contracting, a body creeping, an ink sac swelling.
 - **Corruption shows as mutation** (THEME-BIBLE §6.4): the Leak rewrites bodies — extra limbs, fused parts, ink
@@ -24,6 +25,9 @@ how authored pieces combine, never from noise.
 ## 1. Where bosses come from
 
 *(On the crossover branch the first depth's boss is Queen Clam, the reference roll: `BossRoster.For(…, crossover)`, GAME.md §14.)*
+
+Depth 11 always uses the authored Bedrock Leviathan. It rises from the centre of its cavern and attacks with eight
+sweeping arms. The sim and the rig share the same arm paths, and contact costs one full light pip.
 
 **Parked.** For now bosses are hardcoded, one per depth (`BossRoster`; DESIGN-TOPDOWN §12.2): every depth meets
 Drippus Prime (docs/CORRUPTION.md), scaled by Menace. It is authored, not generated: its body plan (Ink: a creature of

@@ -1,5 +1,6 @@
 using Godot;
 using OctoShoots.Core.Gen.TopDown;
+using OctoShoots.Core.Run;
 
 namespace OctoShoots.Game.TopDown;
 
@@ -103,7 +104,21 @@ public sealed record ReefLook
     /// depth's as it was.
     /// </summary>
     public static ReefLook Of(LevelId id) =>
-        !OctoShoots.Core.Run.Crossover.On || id.IsTutorial && id.Level >= OctoShoots.Core.Gen.TopDown.LevelStocking.TutorialLevels || id.Haven ? For(id.Depth) : ForBiome(OctoShoots.Core.Run.Biomes.Of(id), id.Depth);
+        !Crossover.On || id.IsTutorial && id.Level >= LevelStocking.TutorialLevels || id.Haven ? For(id.Depth)
+        : Crossover.IsFinale(id) ? Bedrock
+        : Crossover.IsApproach(id) ? SilentReef
+        : ForBiome(Biomes.Of(id), id.Depth);
+
+    static ReefLook SilentReef => For(LevelPlan.Depths) with
+    {
+        Name = "The Silent Reef", Rays = 0f, Caustics = 0.1f, SunEnergy = 0.24f, Saturation = 0.55f,
+    };
+
+    static ReefLook Bedrock => SilentReef with
+    {
+        Name = "Bedrock", WaterShallow = C("31455b"), WaterDeep = C("101d2d"), Murk = C("101925"),
+        Sand = C("5a5863"), Rock = C("393a49"), SunEnergy = 0.22f, AmbientEnergy = 0.65f, Caustics = 0f,
+    };
 
     static readonly System.Collections.Generic.Dictionary<(OctoShoots.Core.Run.Biome, int, bool), ReefLook> BiomeLooks = new();
 

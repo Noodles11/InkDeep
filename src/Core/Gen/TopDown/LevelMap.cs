@@ -346,6 +346,9 @@ public sealed class LevelMap
     public int Attempt;
     /// <summary>The exit is an arena round the Crack: the boss stands in it, and the Crack opens when she is freed.</summary>
     public bool HasBoss;
+    public bool SilentApproach;
+    public bool FinalArena;
+    public bool Barren => SilentApproach || FinalArena;
     /// <summary>The tutorial's open rift: the arena holds no boss, and the Crack stands open from the start.</summary>
     public bool Rift;
     /// <summary>Its share of a level's water (a dive's leak cave half, docs/DIVE.md §6): the validator's area and the way down scale with it.</summary>

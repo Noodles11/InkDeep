@@ -231,11 +231,13 @@ public sealed class SuspendedRun
     public int Branch { get; set; }
     /// <summary>That reef is a haven (docs/DIVE.md §4).</summary>
     public bool Haven { get; set; }
+    /// <summary>The saved moment uses the new layout for the run's last two depths.</summary>
+    public bool FinaleLayout { get; set; }
     /// <summary>The reefs of the dive's graph she has been on, each "cycle/depth/row/lane" (the chart's).</summary>
     public List<string> Reefs { get; set; } = new();
 
     /// <summary>Where the run stands, as the HUD names it.</summary>
-    public string Where => new OctoShoots.Core.Gen.TopDown.LevelId(Cycle, Depth, Level) { Haven = Haven }.ToString();
+    public string Where => OctoShoots.Core.Run.Crossover.Where(new OctoShoots.Core.Gen.TopDown.LevelId(Cycle, Depth, Level) { Haven = Haven });
 
     /// <summary>The reef she is on, as the dive's graph has it (an older save's level: lane 0 of its row).</summary>
     public OctoShoots.Core.Gen.TopDown.LevelId Reef()
@@ -243,6 +245,8 @@ public sealed class SuspendedRun
         // (A dive saved in the old tutorial depth takes up in Depth 1.)
         int depth = Math.Clamp(Depth, OctoShoots.Core.Gen.TopDown.LevelPlan.Tutorial + 1, OctoShoots.Core.Gen.TopDown.LevelPlan.Depths);
         var id = new OctoShoots.Core.Gen.TopDown.LevelId(Math.Max(1, Cycle), depth, Math.Clamp(Level, 1, OctoShoots.Core.Run.DiveGraph.RowsOf(depth))) { Lane = Math.Max(0, Lane), Branch = Math.Clamp(Branch, 0, 1) };
+        if (OctoShoots.Core.Run.Crossover.On && !Haven && (OctoShoots.Core.Run.Crossover.IsApproach(id) || OctoShoots.Core.Run.Crossover.IsFinale(id)))
+            return OctoShoots.Core.Run.Crossover.Normalize(id);
         return OctoShoots.Core.Run.SeedCode.TryParse(Seed, out var seed) ? OctoShoots.Core.Run.DiveGraph.Of(seed).Resolve(id) : id;
     }
 

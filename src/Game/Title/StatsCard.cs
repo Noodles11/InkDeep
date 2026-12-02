@@ -37,6 +37,7 @@ public partial class StatsCard : PanelContainer
         "royal_pearl" => "Queen Clam's royal pearl",
         "boss_snap" => "Queen Clam's snap",
         "boss_contact" => "Queen Clam's shell",
+        "boss_tentacle" => "The Bedrock Leviathan’s arms",
         _ => "Something unseen",
     };
 
@@ -94,6 +95,7 @@ public partial class StatsCard : PanelContainer
         groups.AddChild(Group("Runs", new()
         {
             ("Runs started", s.Runs.ToString("N0"), false),
+            ("Runs won", s.Wins.ToString("N0"), false),
             ("Levels cleared", s.RoomsCleared.ToString("N0"), false),
             ("Deaths", s.Deaths.ToString("N0"), false),
             ("Runs abandoned", s.Abandoned.ToString("N0"), false),

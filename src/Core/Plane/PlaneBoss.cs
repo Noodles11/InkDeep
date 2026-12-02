@@ -245,6 +245,7 @@ public sealed partial class PlaneBoss
 public sealed partial class PlaneWorld
 {
     public PlaneBoss? Boss { get; private set; }
+    public bool RunWon => Map.FinalArena && !Defeated && Boss is { Freed: true };
 
     /// <summary>
     /// The battle runs: from her coming into the arena until the boss is freed. The arena stays open — she may leave it,
@@ -391,6 +392,11 @@ public sealed partial class PlaneWorld
         var p = Player;
         boss.StageTime += Dt;
         boss.HitFlash -= Dt;
+        if (Map.FinalArena)
+        {
+            StepBedrockBoss(boss);
+            return;
+        }
         const float intro = PlaneBossTuning.DropDelay;
 
         switch (boss.Stage)
@@ -1195,6 +1201,7 @@ public sealed partial class PlaneWorld
     /// <remarks>Quiet (Firefly Squid's surge, which tells its hits summed): no hit event.</remarks>
     void DamageBoss(PlaneBoss boss, float damage, Vector2 dir, bool quiet = false)
     {
+        if (Map.FinalArena && Player.Hp <= 0f) return;
         if (boss.Stage != BossStage.Fight) return;
         boss.Hp -= damage;
         boss.LostThisAct += damage;
@@ -1296,5 +1303,11 @@ public sealed partial class PlaneWorld
         if (IsDrippus(boss)) FreeDrippus(boss);
         if (Corruption is { } field && ArenaArea is { } arena) field.Clear(arena.Cells);
         Events.Add(new PlaneEvent(PlaneEventType.BossDefeated, boss.Position, boss.Facing, ArenaRadius));
+        if (Map.FinalArena)
+        {
+            BossBattle = false;
+            Stats.BossesFreed++;
+            Events.Add(new PlaneEvent(PlaneEventType.BossFreed, boss.Position, Vector2.Zero));
+        }
     }
 }

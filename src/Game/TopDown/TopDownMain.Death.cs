@@ -6,7 +6,7 @@ namespace OctoShoots.Game.TopDown;
 /// Her light going out (docs/LIGHT-AND-GRAPH.md §2.1; the Theme Bible's freed, not killed): when her light is
 /// spent, the reef holds still round her while her beams fold away and her aura draws in; her bell goes out like a
 /// lamp; then what light she had leaves her, motes of it rising off her as her bell fades to nothing. Then the dive's
-/// summary (BeginDeath).
+/// summary (BeginRunEnd).
 /// </summary>
 public partial class TopDownMain
 {
@@ -67,7 +67,7 @@ public partial class TopDownMain
         _hud.Track(_world, _catalog, dt);
         if (t < DyingSeconds) return;
         _dying = false;
-        BeginDeath();
+        BeginRunEnd();
     }
 
     /// <summary>Her bell as it was before her light went out (a new run, under the splash).</summary>

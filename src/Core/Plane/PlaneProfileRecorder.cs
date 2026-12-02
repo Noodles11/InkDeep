@@ -55,6 +55,7 @@ public sealed class PlaneProfileRecorder
         DamageSource.RoyalPearl => "royal_pearl",
         DamageSource.BossSnap => "boss_snap",
         DamageSource.BossContact => "boss_contact",
+        DamageSource.BossTentacle => "boss_tentacle",
         DamageSource.Leak => "leak_arm",
         _ => "unknown",
     };
@@ -64,6 +65,7 @@ public sealed class PlaneProfileRecorder
     {
         DamageSource.PufferNeedle or DamageSource.PufferSpines => MobId,
         DamageSource.BossPearl or DamageSource.RoyalPearl or DamageSource.BossSnap or DamageSource.BossContact => QueenClamId,
+        DamageSource.BossTentacle => OctoShoots.Core.Bosses.BedrockBoss.Id,
         _ => null,
     };
 
@@ -104,6 +106,7 @@ public sealed class PlaneProfileRecorder
     public void Observe(PlaneWorld world)
     {
         var s = Profile.Stats;
+        string bossId = world.Map.FinalArena ? OctoShoots.Core.Bosses.BedrockBoss.Id : QueenClamId;
         if (!world.Defeated) s.PlaySeconds += PlaneWorld.Dt;
         foreach (string id in world.Discoveries)
             if (!Knows(Profile, id) && Profile.Discovered.Add(id)) _newEntries.Add(id);
@@ -146,8 +149,8 @@ public sealed class PlaneProfileRecorder
                     s.DamageDealt += e.Size;
                     break;
                 case PlaneEventType.BattleBegan:
-                    Profile.SeenBosses.Add(QueenClamId);
-                    Profile.Creature(QueenClamId).Encounters++;
+                    Profile.SeenBosses.Add(bossId);
+                    Profile.Creature(bossId).Encounters++;
                     break;
                 case PlaneEventType.BossLanded:
                     _landedTick = world.Tick;
@@ -155,13 +158,13 @@ public sealed class PlaneProfileRecorder
                 case PlaneEventType.BossDefeated when _landedTick >= 0:
                 {
                     double seconds = (world.Tick - _landedTick) * PlaneWorld.Dt;
-                    var record = Profile.Creature(QueenClamId);
+                    var record = Profile.Creature(bossId);
                     record.BestSeconds = record.BestSeconds <= 0 ? seconds : Math.Min(record.BestSeconds, seconds);
                     break;
                 }
                 case PlaneEventType.BossFreed:
                     s.BossesFreed++;
-                    Profile.Creature(QueenClamId).Defeated++;
+                    Profile.Creature(bossId).Defeated++;
                     break;
                 case PlaneEventType.PlayerHit:
                     s.DamageTaken += e.Size;
@@ -200,6 +203,13 @@ public sealed class PlaneProfileRecorder
         foreach (string id in world.Run.Items.Distinct()) Profile.Pearl(id).RunsLost++;
         s.LongestRunSeconds = Math.Max(s.LongestRunSeconds, runSeconds);
         CloseRoom(world);
+    }
+
+    public void RunWon(PlaneWorld world, double levelSeconds, double runSeconds)
+    {
+        Profile.Stats.Wins++;
+        Profile.Stats.LongestRunSeconds = Math.Max(Profile.Stats.LongestRunSeconds, runSeconds);
+        LevelCleared(world, levelSeconds);
     }
 
     /// <summary>The run was abandoned from the title (its saved room is never played on).</summary>

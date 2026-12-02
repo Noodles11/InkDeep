@@ -39,7 +39,8 @@ public partial class TopDownMain
 
     /// <summary>Whether a level is an open one: any crossover template level (a boss's too: its boss waits in the sea's arena) or the tutorial's rift.</summary>
     static bool OpenLevel(SeedCode seed, LevelId id) =>
-        !_dbgClosed && Crossover.On && !id.Haven && LevelPlan.For(seed, id, crossover: true) is var plan && (plan.Templated || plan.Rift);
+        Crossover.On && !id.Haven && !Crossover.IsFinale(id) && (Crossover.IsApproach(id)
+            || !_dbgClosed && LevelPlan.For(seed, id, crossover: true) is var plan && (plan.Templated || plan.Rift));
 
     /// <summary>
     /// Which slice of the run's one reef a level is (ReefField's y): one step down for each level from the run's start,
@@ -54,12 +55,14 @@ public partial class TopDownMain
     /// </summary>
     static LevelShape SeaShape(SeedCode seed, LevelId id, System.Numerics.Vector2? at = null)
     {
+        id = Crossover.Normalize(id);
         var plan = LevelPlan.For(seed, id, crossover: true);
+        bool silent = Crossover.IsApproach(id);
         // (Its reef the run's one volume, this level's slice of it: dived into at a spot, the level below lies under it.)
-        var sea = new OpenSea(new RunStreams(seed).TopDown(id, 0, "open sea").NextU64(), plan.Biome, reef: seed.Value, slice: SliceOf(id), arena: !plan.Rift);
+        var sea = new OpenSea(new RunStreams(seed).TopDown(id, 0, "open sea").NextU64(), plan.Biome, reef: seed.Value, slice: SliceOf(id), arena: !plan.Rift && !silent);
         var start = sea.Start(at ?? new System.Numerics.Vector2(OpenSea.Cell / 2f));
         var w = WindowFor(start);
-        var map = new LevelMap { Seed = seed.Value, Id = id, Templated = true, Biome = plan.Biome, Menace = plan.Menace, AreaScale = plan.AreaScale };
+        var map = new LevelMap { Seed = seed.Value, Id = id, Templated = true, Biome = plan.Biome, Menace = plan.Menace, AreaScale = plan.AreaScale, SilentApproach = silent };
         map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = start - w, Radius = 6f });
         map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = start - w, Radius = 6f });
         sea.Fill(map, w);
@@ -106,7 +109,7 @@ public partial class TopDownMain
         _seaBossFreed = false;
         // (Its slice's arena and the next's, which a dive's landing keeps out of, made on a worker if not yet: the first
         // CanDive does not wait on them. (A level loaded directly makes its own in SeaShape's Start, as part of its load.))
-        _ = Task.Run(() =>
+        if (!shape.Map.SilentApproach) _ = Task.Run(() =>
         {
             OctoShoots.Core.Gen.TopDown.ReefPlaces.ArenaOf((long)sea.ReefSeed, sea.Slice, sea.Cutoff);
             OctoShoots.Core.Gen.TopDown.ReefPlaces.ArenaOf((long)sea.ReefSeed, sea.Slice + 1, sea.Cutoff);
@@ -130,12 +133,12 @@ public partial class TopDownMain
     {
         if (Sea is not { } sea || tile.Band != sea.Slice || _diving) return;
         var (min, max) = TileRect(tile);
-        Timed("tile places", () =>
+        if (!_map.SilentApproach) Timed("tile places", () =>
         {
             foreach (var place in sea.Places.In(min, max))
                 if (_seaPlaced.Add(place.At)) _world.AddSeaPlace(place.Kind, place.At - _seaW, place.At);
         });
-        if (!_seaDecor.ContainsKey((tile.X, tile.Z))) _seaDecorWaiting[(tile.X, tile.Z)] = tile;
+        if (!_map.SilentApproach && !_seaDecor.ContainsKey((tile.X, tile.Z))) _seaDecorWaiting[(tile.X, tile.Z)] = tile;
         if (max.X - _seaW.X > 0f && max.Y - _seaW.Y > 0f && min.X - _seaW.X < LevelMap.Seeded && min.Y - _seaW.Y < LevelMap.Seeded)
         {
             Timed("tile Fill", () => sea.Fill(_map, _seaW, tile));
@@ -211,7 +214,7 @@ public partial class TopDownMain
     /// <summary>The places and life of the window come into the sim with the level, once its sim is made (its tiles' decoration as they stream in).</summary>
     void AddSeaPlaces()
     {
-        if (Sea is not { } sea) return;
+        if (Sea is not { } sea || _map.SilentApproach) return;
         // (The arena first: the places' life and light features keep out of it.)
         SyncSeaArena(entering: true);
         foreach (var place in sea.Places.In(_seaW, _seaW + new System.Numerics.Vector2(LevelMap.Seeded)))
@@ -223,7 +226,7 @@ public partial class TopDownMain
     /// <param name="entering">The level is being entered: the views EnterLevel shows itself after are left to it (shown twice was a hitch).</param>
     void AddSeaLife(bool moved = false, bool entering = false)
     {
-        if (Sea is not { } sea) return;
+        if (Sea is not { } sea || _map.SilentApproach) return;
         bool added = moved;
         const int Tile = (int)ReefField.Tile;
         int x0 = (int)Mathf.Floor(_seaW.X / Tile) - 1, z0 = (int)Mathf.Floor(_seaW.Y / Tile) - 1;

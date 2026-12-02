@@ -35,7 +35,7 @@ public static class Biomes
     };
 
     /// <summary>A level's biome: by its depth as the player counts them, and at a branch the way she chose.</summary>
-    public static Biome Of(LevelId id) => id.IsTutorial ? Biome.SunlitReef : id.ShownDepth switch
+    public static Biome Of(LevelId id) => id.IsTutorial ? Biome.SunlitReef : Crossover.IsFinale(id) ? Biome.Atlantis : id.ShownDepth switch
     {
         <= 1 => Biome.SunlitReef,
         2 => id.Branch == 1 ? Biome.Shipwreck : Biome.KelpForest,
@@ -54,8 +54,11 @@ public static class Biomes
     /// </summary>
     public static IReadOnlyList<LevelId> Exits(SeedCode seed, LevelId id)
     {
+        if (Crossover.IsApproach(id)) return new[] { Crossover.FinalReef };
+        if (Crossover.IsFinale(id)) return Array.Empty<LevelId>();
         var graph = DiveGraph.Of(seed);
         var first = graph.ExitsOf(id).OrderBy(e => graph.Node(e).X).ThenBy(e => e.Lane).First();
+        if (Crossover.IsApproach(first)) return new[] { Crossover.Normalize(first) };
         if (graph.KindOf(id) != ReefKind.Boss) return new[] { first with { Branch = id.Branch } };
         return Enumerable.Range(0, WaysBelow(id.ShownDepth)).Select(b => first with { Branch = b }).ToArray();
     }

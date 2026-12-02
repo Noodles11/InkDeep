@@ -169,8 +169,8 @@ the reef was never being called home. It was being kept.
     dive from (`ReefPlaces.Settle`, a flood over the field at her plane), never inside the boss arena's ring or cut
     off by it.
   - **Its boss arena** (`ReefPlaces.ArenaOf`, `OpenSea.Arena`; docs/superpowers/specs/2026-12-01-sea-arena-decor-design.md):
-    every open level but the tutorial's rift holds one, placed like a place but broader: about 90 m from the slice's
-    origin in a direction seeded by the reef and the slice, a clear disc of 15 m (`CaveLayout.ArenaRadius`) in a
+    every ordinary open level but the tutorial's rift holds one. Depth 10 is empty. The ordinary arena sits about
+    90 m from the slice's origin in a direction seeded by the reef and slice, a clear disc of 15 m (`CaveLayout.ArenaRadius`) in a
     16 m rock ring with one door, a water corridor from the door to diveable water outside, all made by the field's
     nudges. The door is shut by a boss seal (`ReefPlaces.SealOf`, `SealKind.Boss`), opened by her light as any boss
     seal. It comes into the sim once its disc and its seal lie in the window (`PlaneWorld.AddSeaArena`, before the
@@ -184,9 +184,8 @@ the reef was never being called home. It was being kept.
     arena's rim the window holds still; if it moves with a fight under way (she left it), the fight is forgotten and
     the boss is fresh when the arena comes back. The arena's "X" shows from the start until its boss is freed.
     Every shot in flight (hers and the boss's) is cleared when the window moves, except lobbed ink bombs (the boss's
-    `ArcBombs`) and murklings' shots, which move back with the window. There are **no boss levels** in the
-    crossover any more: a depth's former boss level (The Approach) is an open level like the rest, and the lair hole
-    that led down to it is gone.
+    `ArcBombs`) and murklings' shots, which move back with the window. The former boss levels are open sea. Depth 11
+    is the dedicated final arena (§7).
   - **The dive** (`TopDownMain.Slide.cs`, 0.128.0): on an open level whose way on is another she may dive wherever
     her landing on the level below lies within 12 m (`OpenSea.CanDive`, `DiveReach`; `PlaneWorld.OpenBelow`). The
     cut sweeps a band down through the volume (`ReefStreamer.Depth` 0 → 21 m, the reef rising by as much) with the
@@ -254,13 +253,16 @@ emptied, it is freed, leaving a core of light.
 
 ## 7. Bosses
 
-- **Every boss holds a corrupted pearl**, its only weak spot; beating it means finding the pearl and lighting it, often
-  only at certain moments. On defeat the pearl is cleansed, the arena washed clean, and the pearl becomes hers
-  (BOSS-GENERATOR §0, CLAUDE.md).
+- **Every boss holds a corrupted pearl**, its only weak spot. Lighting it cleanses the pearl and washes the arena clean.
+  The ordinary arenas leave the cleansed pearl as a reward (BOSS-GENERATOR §0, CLAUDE.md).
 - **The folk** (FOLK.md): the five neighbours as the Leak made them, one a depth, each fight built round finding her
   pearl (Tull's sigh, Kip's flank, Fennel hiding in the kelp, Ottilie shielding hers, Bubbles's ink sacs). Freed, each
   goes home to the haven and opens something there.
 - **Drippus Prime** (CORRUPTION): the Leak's own boss, a murkling prime grown huge; every birth costs it some of its body.
+- **The Bedrock Leviathan** (0.131.0): the crossover's final boss rises from the centre of Depth 11's cavern.
+  Eight tentacles sweep across the arena and contact costs one full light pip per hit, with the usual damage grace.
+  Its corrupted pearl stays exposed throughout the fight and has 3,200 HP. Cleansing it completes the run and records
+  a win. Losing the last light pip records a defeat. Enter Depth 11 via one 63 m descent from the empty Depth 10 reef.
 - **The boss generator** (BOSS-GENERATOR): rolls bosses within hard fairness budgets, with Queen Clam as its reference.
 - Each boss is met in a short cut-in (`BossIntro`), real animals, no cartoon faces.
 

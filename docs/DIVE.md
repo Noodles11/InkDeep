@@ -18,6 +18,12 @@ reef's map, zones, cave mouths in regions, homeward current, charts, lost light 
   different reef.
 - **No tutorial** (0.130.0). Every dive, a new jelly's first included, starts in Depth 1 (`Dives.StartOf`,
   `LevelId.FirstRun`).
+- **The crossover's finale** (0.131.0). Depths count continuously across the graph's internal cycles. Depth 10 is one
+  quiet stretch of open reef with no life or places. The player can dive from anywhere there. The descent to Depth 11
+  is 63 m, three times a normal open-sea descent, and lands at the edge of a single arena. Entering the arena starts
+  the fight with the Bedrock Leviathan. Freeing it ends the run in victory, and losing the last light pip ends it in
+  defeat. Both clear the suspended run and show the result. Use `--run-depth=10` or `--run-depth=11` to jump directly
+  to the approach or arena in a verification run.
 
 ## 2. What she keeps
 

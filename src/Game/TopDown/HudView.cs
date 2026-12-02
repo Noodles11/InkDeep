@@ -389,7 +389,7 @@ public partial class HudView : Control
         if (over && anywhere)
         {
             _promptReady = true;
-            _prompt = "dive";
+            _prompt = world.Map.SilentApproach ? "dive · Depth 11" : "dive";
         }
         else if (over)
         {
