@@ -63,6 +63,15 @@ public static class PlaneCombatTuning
     /// <summary>How long a mob flashes when a shot hits it.</summary>
     public const float HitFlash = 0.12f;
     public const float ShotInterval = 0.22f;
+    /// <summary>
+    /// What her shots' shape costs in rate (ShotDelay): each shot of a volley past the first, each 100 % more size, and an
+    /// explosive shot add this much of the plain wait; at most DelayMost times it.
+    /// </summary>
+    public const float DelayPerShot = 0.1f, DelayPerSize = 0.5f, DelayExplosive = 0.3f, DelayMost = 2.6f;
+
+    /// <summary>How many times the plain wait a volley of <paramref name="count"/> shots of this shape leaves before the next.</summary>
+    public static float ShotDelay(ShotSpec spec, int count, float size = 1f) => MathF.Min(DelayMost,
+        1f + DelayPerShot * Math.Max(0, count - 1) + DelayPerSize * MathF.Max(0f, spec.SizeMult * size - 1f) + (spec.Explosive ? DelayExplosive : 0f));
     public const float ShotDamage = 10f;
     /// <summary>
     /// A volley shares her light: its whole power grows only as its count to the power VolleyGrowth (2 shots ×1.23, 3 ×1.39,
@@ -414,8 +423,8 @@ public sealed partial class PlaneWorld
             }
             else if (p.Charge > 0f)
             {
-                p.ShotTimer = ShotInterval;
                 int thrown = Volley(p.Aim, p.Charge / PlaneCombatTuning.ChargeSeconds, from: HerBody);
+                Wait(thrown);
                 p.Charge = 0f;
                 Events.Add(new PlaneEvent(PlaneEventType.Shot, p.Position, p.Aim, thrown));
             }
@@ -429,10 +438,10 @@ public sealed partial class PlaneWorld
             else p.Spin = 0f;
             if (fire && p.ShotTimer <= 0f && aimed)
             {
-                p.ShotTimer = ShotInterval;
                 // Just short of a full charge: the full-charge pearl's own tricks (Pearl Necklace, Depth Charge) stay
                 // the held throw's.
                 int thrown = Volley(p.Aim, pearlStream ? p.Spin * PlaneCombatTuning.StreamCharge : 0f, from: HerBody);
+                Wait(thrown);
                 Events.Add(new PlaneEvent(PlaneEventType.Shot, p.Position, p.Aim, thrown));
             }
         }
@@ -775,6 +784,15 @@ public sealed partial class PlaneWorld
     /// <summary>The time to her next throw: her fire rate's, and quicker as Sardine Run's stream spins up.</summary>
     float ShotInterval => PlaneCombatTuning.ShotInterval / FireScale / (1f + (PlaneCombatTuning.MinigunMax - 1f) * Player.Spin);
 
+    /// <summary>Her wait after a volley of <paramref name="count"/> shots: the plain wait, longer the heavier her shots' shape (ShotDelay).</summary>
+    void Wait(int count)
+    {
+        Player.ShotTimer = Player.ShotWait = ShotInterval * PlaneCombatTuning.ShotDelay(Run.Loadout.Shot, count, Run.Loadout.Stats[Stat.ShotSize]);
+    }
+
+    /// <summary>How far her next shot has loaded since her last (0 just fired, 1 ready): the crosshair's gonads.</summary>
+    public float ShotLoad => Player.ShotWait <= 0f ? 1f : Math.Clamp(1f - Player.ShotTimer / Player.ShotWait, 0f, 1f);
+
     /// <summary>
     /// One volley along the aim: her loadout's shot count, fan or cone, and every flag on each shot. Charge (Pearl
     /// Diver, 0–1) makes each one bigger and harder.
@@ -789,6 +807,9 @@ public sealed partial class PlaneWorld
         var p = Player;
         var spec = Run.Loadout.Shot;
         int count = Math.Max(1, spec.Multishot) + (int)Run.Loadout.Stats[Stat.BubblesPerThrow] - 1;
+        // A shotgun's pellets (Hammerhead, as a gun): so many this volley, scattered at random across its cone.
+        bool pellets = Options.Gun && spec.Pellets > 0;
+        if (pellets) count = spec.Pellets + _bubbleRng.Int(Math.Max(0, spec.PelletsMax - spec.Pellets) + 1) + (int)Run.Loadout.Stats[Stat.BubblesPerThrow] - 1;
         float speed = PlaneCombatTuning.ShotSpeed * ShotSpeedScale;
         float damage = PlaneCombatTuning.ShotDamage * PlaneCombatTuning.VolleyShot(count) * spec.DamageMult * DamageScale * (1f + (PlaneCombatTuning.ChargeDamage - 1f) * charge);
         float radius = PlaneCombatTuning.ShotRadius * spec.SizeMult * Run.Loadout.Stats[Stat.ShotSize] * (1f + (PlaneCombatTuning.ChargeSize - 1f) * charge);
@@ -801,7 +822,8 @@ public sealed partial class PlaneWorld
         {
             // Wave shots all fly along the aim, weaving out of phase; the rest fan out (a cone spreads wider).
             float spread = spec.Pattern == ShotPattern.Cone ? spec.SpreadDeg * 1.6f : spec.SpreadDeg;
-            Vector2 dir = spec.Wave || count == 1 ? aim : Rotate(aim, (i - (count - 1) * 0.5f) * spread * MathUtil.Deg2Rad);
+            Vector2 dir = pellets ? Rotate(aim, _bubbleRng.Range(-1f, 1f) * GunTuning.PelletSpreadDeg * MathUtil.Deg2Rad)
+                : spec.Wave || count == 1 ? aim : Rotate(aim, (i - (count - 1) * 0.5f) * spread * MathUtil.Deg2Rad);
             // It leaves from a little inside her bell's rim, as if born in it.
             Vector2 at = (from ?? p.Position) + dir * (Radius * (Prism ? PrismTuning.Size : 1f) * 0.6f);
             bool lingers = Run.Loadout.Flags.Contains("mergeBubbles");

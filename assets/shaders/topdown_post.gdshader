@@ -431,6 +431,11 @@ uniform float study_hot_gain = 2.5;
 uniform float study_blur_below_most = 4.0;
 uniform float study_deep_dark = 0.55;
 uniform float study_deep_full = 14.0;
+// The reef volume's height at a glance (0.134.0, open levels): its rock lifted the higher it stands over her plane, by
+// study_height_lift at the top of the view (reef_view.y), so its mountains' tops stand out from the ground between them.
+uniform float study_height_lift = 1.55;
+global uniform float reef_volume;
+global uniform vec2 reef_view;
 
 // The Lantern look's paint at a point of the screen (h: its height over the swim level; the open deep's -40).
 vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec3 void_color, out float h) {
@@ -467,6 +472,8 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 	}
 	// The deeper, the darker.
 	paint *= mix(1.0, study_deep_dark, smoothstep(0.0, study_deep_full, study_focus_low - h));
+	// The higher, the brighter (the reef volume's).
+	if (reef_volume > 0.5) paint *= mix(1.0, study_height_lift, smoothstep(study_focus_low, reef_view.y, h));
 	// High near-camera ribs sit quietly at the edges and leave the playable band readable.
 	float peripheral = smoothstep(0.22, 0.50, abs(uv.y - 0.5));
 	return mix(paint, void_color * 0.9, 0.53 * peripheral * smoothstep(4.5, 11.0, h));

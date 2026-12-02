@@ -53,6 +53,12 @@ public sealed class ShotSpec
     public int Multishot { get; set; } = 1;
     public ShotPattern Pattern { get; set; } = ShotPattern.Fan;
     public float SpreadDeg { get; set; } = 8f;
+    /// <summary>
+    /// A shotgun (Hammerhead): her gun's volley (PlaneOptions.Gun) is Pellets to PelletsMax pellets, scattered at random
+    /// across its cone, in place of Multishot's even fan (her beam keeps the fan). Merging keeps the most.
+    /// </summary>
+    public int Pellets { get; set; }
+    public int PelletsMax { get; set; }
 
     public bool Homing { get; set; }
     public bool Pierce { get; set; }
@@ -97,6 +103,8 @@ public sealed class ShotSpec
         Multishot += o.Multishot - 1;
         if (o.Pattern != ShotPattern.Fan) Pattern = o.Pattern;
         if (o.Pattern != ShotPattern.Fan || o.Multishot > 1) SpreadDeg = o.SpreadDeg;
+        Pellets = System.Math.Max(Pellets, o.Pellets);
+        PelletsMax = System.Math.Max(PelletsMax, o.PelletsMax);
         Homing |= o.Homing;
         Pierce |= o.Pierce;
         Spectral |= o.Spectral;

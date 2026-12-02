@@ -53,6 +53,8 @@ public sealed class PlaneBody
     public bool Sprinting;
     public float Hp = PlaneCombatTuning.PlayerMaxHp;
     public float ShotTimer;
+    /// <summary>The wait set by her last shot (ShotTimer's start): how far she is from her next one (PlaneWorld.ShotLoad).</summary>
+    public float ShotWait;
     /// <summary>Sardine Run: how far the stream has spun up, 0 (her normal rate) → 1 (MinigunMax times as fast).</summary>
     public float Spin;
     public float HurtTimer;

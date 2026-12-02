@@ -199,4 +199,56 @@ public class GunTests
         Assert.All(pellets, s => Assert.True(s.Range < pistolRange * 0.7f));
         Assert.True(-Vector2.Dot(shotgun.Player.Velocity, aim) > pistolKick * 1.5f);
     }
+
+    [Fact]
+    public void The_Hammerhead_is_a_shotgun_of_ten_to_sixteen_short_pellets_that_kicks_her_back_hard()
+    {
+        for (int k = 0; k < 2; k++)
+        {
+            var w = World(true, "hammerhead");
+            var aim = OpenWay(w);
+            var plain = FireOne(World(true), aim);
+            FireOne(w, aim);
+            var pellets = w.Shots.Where(s => s.FromPlayer).ToList();
+            Assert.InRange(pellets.Count, 10, 16);
+            // Scattered at random within its cone, and short.
+            Assert.All(pellets, s => Assert.True(MathF.Acos(Math.Clamp(Vector2.Dot(Vector2.Normalize(s.Velocity), aim), -1f, 1f)) * 180f / MathF.PI
+                <= GunTuning.PelletSpreadDeg + GunTuning.Scatter + 0.5f));
+            Assert.All(pellets, s => Assert.True(s.Range < plain.Range * 0.6f));
+            // A real kick back against her aim.
+            Assert.True(Vector2.Dot(w.Player.Velocity, aim) < -GunTuning.RecoilMost);
+        }
+        // From volley to volley in one dive, the count varies.
+        var one = World(true, "hammerhead");
+        var way = OpenWay(one);
+        var seen = new System.Collections.Generic.HashSet<int>();
+        for (int v = 0; v < 8; v++)
+        {
+            one.Shots.Clear();
+            for (int i = 0; i < 300 && one.ShotLoad < 1f; i++) one.Step(default);
+            FireOne(one, way);
+            seen.Add(one.Shots.Count(s => s.FromPlayer));
+        }
+        Assert.True(seen.Count > 1, "the pellets vary from volley to volley");
+    }
+
+    [Fact]
+    public void A_heavier_shot_shape_fires_slower_and_her_next_shot_loads_from_nothing()
+    {
+        var spec = new ShotSpec();
+        Assert.Equal(1f, PlaneCombatTuning.ShotDelay(spec, 1));
+        Assert.True(PlaneCombatTuning.ShotDelay(spec, 3) > 1f);
+        Assert.True(PlaneCombatTuning.ShotDelay(new ShotSpec { SizeMult = 1.5f }, 1) > 1f);
+        Assert.True(PlaneCombatTuning.ShotDelay(spec, 13) > PlaneCombatTuning.ShotDelay(spec, 3));
+        Assert.True(PlaneCombatTuning.ShotDelay(spec, 99) <= PlaneCombatTuning.DelayMost);
+
+        var w = World(true, "hammerhead");
+        Assert.Equal(1f, w.ShotLoad);
+        FireOne(w, OpenWay(w));
+        Assert.True(w.ShotLoad < 0.1f);
+        // (A shotgun waits about twice a plain shot's wait.)
+        Assert.True(w.Player.ShotWait > PlaneCombatTuning.ShotInterval * 1.8f);
+        for (int i = 0; i < 300 && w.ShotLoad < 1f; i++) w.Step(default);
+        Assert.Equal(1f, w.ShotLoad);
+    }
 }

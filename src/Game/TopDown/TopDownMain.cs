@@ -4753,10 +4753,13 @@ public partial class TopDownMain : Node3D
         var mode = _pad ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
         if (Input.MouseMode != mode) Input.MouseMode = mode;
         bool cross = playing && !_pad;
+        // (Her gonads show her next shot loading: GonadCursor.UseLoading.)
+        float load = _world?.ShotLoad ?? 1f;
+        if (playing && _pad) _padCross.Texture = OctoShoots.Game.Fx.GonadCursor.Loading(load);
+        if (cross) OctoShoots.Game.Fx.GonadCursor.UseLoading(load);
         if (cross == _crosshairOn) return;
         _crosshairOn = cross;
-        if (cross) OctoShoots.Game.Fx.GonadCursor.Use();
-        else OctoShoots.Game.Fx.GonadCursor.Release();
+        if (!cross) OctoShoots.Game.Fx.GonadCursor.Release();
     }
     bool _crosshairOn;
 

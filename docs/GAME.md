@@ -150,7 +150,9 @@ the reef was never being called home. It was being kept.
   - **What is drawn**: the walls from 18 m below her plane to 16 m over it (`reef_view`), cut there by a cap (each
     tile's last quad, laid at that height by `topdown_ground`, its rock read from the tile's density texture) that the
     Lantern look hatches; her layer marked on the walls by a thin line in a lighter shade of the reef's own paint; rock
-    under her plane fading into the deep water over the view's lower half. Rock **over her plane** on the camera's side
+    under her plane fading into the deep water over the view's lower half. Its height reads at a glance (0.134.0): the
+    Lantern look's paint lifts rock the higher it stands over her plane, up to 1.55× at the view's top
+    (`topdown_post`'s `study_height_lift`), so mountains' tops stand out from the ground between them. Rock **over her plane** on the camera's side
     of her is hidden fully within 8 m of her axis, a blue-noise dither over its edge, out by 18 m (`lf_reef_dissolve`,
     `reef_volume` on), so she is always seen (0.133.0; before, all rock there, under her plane too, dissolved to a
     speckle). Her swimming layer and the rock under it always show; where the rock over it is hidden, the cut through
@@ -770,7 +772,14 @@ the tests of the dive still test the dive.
   a cone) make a **shotgun**, its pellets scattered ±4° and ±12% in speed, short (55% of the range), its kick 2.2× a
   plain shot's; a charged throw (Pearl Diver) is a **rifle** round, faster and farther (× 1 + 0.8 × the charge), shoving
   harder (× 1 + 2 × the charge), through what it hits once fully charged, its kick × 1 + 2.5 × the charge; the stream
-  (Sardine Run) a **machine gun**, each shot's kick a third of a plain one's. The look is the same bolt of light,
+  (Sardine Run) a **machine gun**, each shot's kick a third of a plain one's. **The Hammerhead is a real shotgun**
+  (0.134.0, `ShotSpec.Pellets`): each volley 10 to 16 pellets at random within ±14° of her aim, short (40% of the
+  range), and a hard kick back on her, 3.2 m/s, past `RecoilMost` (her beam keeps its 5-ray floodlight). **Her shots'
+  shape costs rate** (0.134.0, `PlaneCombatTuning.ShotDelay`): after a volley she waits the plain wait × (1 + 0.1 a
+  shot past the first + 0.5 a 100% of extra size + 0.3 if explosive), at most 2.6×, so a Hammerhead's 13 pellets wait
+  about 2.2×. **The crosshair shows it** (`GonadCursor.UseLoading`, `PlaneWorld.ShotLoad`): ready, its four gonads lit;
+  fired, all four fade to a faint dark, then each regains its colour in turn, clockwise from the top right, as her next
+  shot loads; the dot at its heart always lit (the controller's crosshair too). The look is the same bolt of light,
   stretched along its flight the faster it goes, its trail a tracer; each shot kicks the view a touch (no sparks
   sprayed from her at the muzzle since 0.112.3).
 - **Her light as physics (0.72.0, phase 1 of proposals/LIGHT-WORLD.md):** her light has a spectrum (red 640, green
