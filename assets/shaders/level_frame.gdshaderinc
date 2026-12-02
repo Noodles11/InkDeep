@@ -112,8 +112,10 @@ float lf_reef_drift(vec2 frag) {
 }
 
 // How dissolved a point is (0..1): ramping up ahead of her toward the camera, broader off her axis so she stays clear,
-// within a well round her axis.
+// within a well round her axis; only rock over her plane (the swimming layer and what lies under it always show, the
+// cut through the rock at her plane filled by its hatched cap: reef_plane_cap.gdshader).
 float lf_reef_dissolved(vec3 world, vec2 frag) {
+	if (world.y <= reef_plane_y + 0.02) return 0.0;
 	vec3 from = world - reef_player;
 	float ahead = dot(from, reef_camera_back);
 	if (ahead <= 0.0) return 0.0;
@@ -123,18 +125,16 @@ float lf_reef_dissolved(vec3 world, vec2 frag) {
 	return smoothstep(0.0, feather, ahead) * (1.0 - smoothstep(64.0, 324.0, dot(offset, offset)));
 }
 
-// True where the dissolve drops this pixel: 15–25 % of it kept where fully dissolved, her layer's line mostly kept. The
+// True where the dissolve drops this pixel: all of it where fully dissolved, dithered only over its feather. The
 // threshold is the screen's, shared by every layer, so the gaps stay open through any stack of rock.
 bool lf_reef_dissolve(vec3 world, vec2 frag) {
-	// (The line first: it takes derivatives, kept out of the early return's branch.)
-	float line = lf_reef_line(world);
 	float d = lf_reef_dissolved(world, frag);
 	if (d <= 0.0) return false;
+	if (d >= 0.999) return true;
 	ivec2 size = textureSize(reef_dissolve_noise, 0);
 	float rank = texelFetch(reef_dissolve_noise, ivec2(frag) % size, 0).r;
 	float threshold = (rank * 255.0 + 0.5) / 256.0;
-	float coverage = max(mix(1.0, mix(0.15, 0.25, lf_reef_drift(frag)), d), line * 0.72);
-	return threshold >= coverage;
+	return threshold >= 1.0 - d;
 }
 
 // True where something in front of her is cut away: its edge sharp (in the reef volume, dissolved).

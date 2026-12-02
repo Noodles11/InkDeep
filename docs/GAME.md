@@ -150,9 +150,13 @@ the reef was never being called home. It was being kept.
   - **What is drawn**: the walls from 18 m below her plane to 16 m over it (`reef_view`), cut there by a cap (each
     tile's last quad, laid at that height by `topdown_ground`, its rock read from the tile's density texture) that the
     Lantern look hatches; her layer marked on the walls by a thin line in a lighter shade of the reef's own paint; rock
-    under her plane fading into the deep water over the view's lower half. Rock on the camera's side of her dissolves
-    to a 15–25 % blue-noise speckle fully within 8 m of her axis, fading out by 18 m (`lf_reef_dissolve`, `reef_volume`
-    on), so she is always seen; the old cutout (`SeeThrough`) is not used on an open level.
+    under her plane fading into the deep water over the view's lower half. Rock **over her plane** on the camera's side
+    of her is hidden fully within 8 m of her axis, a blue-noise dither over its edge, out by 18 m (`lf_reef_dissolve`,
+    `reef_volume` on), so she is always seen (0.133.0; before, all rock there, under her plane too, dissolved to a
+    speckle). Her swimming layer and the rock under it always show; where the rock over it is hidden, the cut through
+    the reef at her plane shows the old cutout's hatched cap (`reef_plane_cap.gdshader`, a quad per tile at her plane,
+    its rock read from the tile's density): near-black, a grey fine-liner along its edge (the very edge the sim
+    collides with, the density at her plane: `OpenSea.Fill`) and bands of hatching along it.
   - **Streamed** (`ReefStreamer`, docs/STREAMING.md): tiles wanted by how soon each comes into view, built on workers
     and uploaded at most two a frame; one streamer serves a run of open levels, so a dive keeps its tiles.
   - **The sim's window:** the sim's map is a 110 m window onto the sea that follows her, filled from the volume's
@@ -200,10 +204,9 @@ the reef was never being called home. It was being kept.
     angle seeded by the reef and the slice (`OpenSea.WayDown`); where she dives picks the way (the first sector the
     first biome: Kelp Forest or Alien Wreckage, the second Shipwreck or Drowned Temple). The depths below keep that
     branch through the biome.
-  - **Her plane's line** (`reef_plane_line.gdshader`, 0.132.0): where the reef meets her plane, the very edge the sim
-    collides with (the density at her plane, `OpenSea.Fill`), is drawn as a thin pale line over the rock, read from
-    each tile's density as the cap is. The wall face there is turned from the camera or hidden by the rock above it,
-    so without it she would touch an edge she cannot see. It fades within 1.5 m of her.
+  - **The cut at her plane** (0.133.0, which replaced 0.132.0's pale line drawn over the rock): the rock over her plane
+    hidden round her, the reef's inside at her plane is filled with the hatched cap, its fine-liner the edge she
+    collides with (§5, What is drawn).
   - **Its creatures** (`PlaneWorld.AddSeaLife`): each 48 m tile, once it lies whole in the window, brings the reef's
     own fish at a chunk's old chance per area (×3.56, the tile's own roll rounding the count): anemones with their
     clownfish, tangs, chromis schools, pufferlings, at open spots apart from its place and from her, seeded by where it
@@ -403,8 +406,9 @@ emptied, it is freed, leaving a core of light.
   the camera's side of her is sliced off flat 0.5 m over her plane while it hides her, showing the cap inside all the
   rock: near-black, a grey fine-liner and bands of hatching along its edge.
 - **The reef volume's look** (0.127.0, open levels): the walls rise round her to a hatched cap 16 m over her plane and
-  fall 18 m below it into the deep water; the rock toward the camera dissolves to a speckle fully within 8 m of her axis, fading out by 18 m, its
-  edges dashed in; her layer is a thin pale line on the walls (§5, Open levels).
+  fall 18 m below it into the deep water; the rock over her plane toward the camera is hidden within 8 m of her axis
+  (dithered out by 18 m), and the cut at her plane is filled with the hatched cap; her layer is a thin pale line on the
+  walls (§5, Open levels).
 
 The [Lantern Passage visual study](VISUAL-STUDY.md) uses procedural chalk-matte reef textures and three lamp shapes, with the crossover's camera (merged in 0.114.0: its tilt and zoom, no yaw, no lead toward her beam). It runs on the same swim-plane simulation with its own light and Murkling tuning.
 
