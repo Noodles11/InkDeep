@@ -155,7 +155,9 @@ the reef was never being called home. It was being kept.
     under her plane fading into the deep water over the view's lower half. Its height reads at a glance (0.134.0): the
     Lantern look's paint lifts rock the higher it stands over her plane, up to 1.55× at the view's top
     (`topdown_post`'s `study_height_lift`), so mountains' tops stand out from the ground between them. Rock **over her plane** on the camera's side
-    of her is hidden fully within 8 m of her axis, a blue-noise dither over its edge, out by 18 m (`lf_reef_dissolve`,
+    of her is hidden only where it would hide her (0.139.0; 8 m round her axis, out by 18 m, before): fully within 1 m of
+    the line from the camera to her, more opaque the farther off it (a blue-noise dither), whole by 3.2 m
+    (`LF_CUT_CLEAR`, `LF_CUT_OPAQUE`; `lf_reef_dissolve`,
     `reef_volume` on), so she is always seen (0.133.0; before, all rock there, under her plane too, dissolved to a
     speckle). Her swimming layer and the rock under it always show; where the rock over it is hidden, the cut through
     the reef at her plane shows the old cutout's hatched cap (and, since 0.135.0, the hidden rock keeps its
@@ -416,8 +418,8 @@ emptied, it is freed, leaving a core of light.
   the camera's side of her is sliced off flat 0.5 m over her plane while it hides her, showing the cap inside all the
   rock: near-black, a grey fine-liner and bands of hatching along its edge.
 - **The reef volume's look** (0.127.0, open levels): the walls rise round her to a hatched cap 16 m over her plane and
-  fall 18 m below it into the deep water; the rock over her plane toward the camera is hidden within 8 m of her axis
-  (dithered out by 18 m), and the cut at her plane is filled with the hatched cap; her layer is a thin pale line on the
+  fall 18 m below it into the deep water; the rock over her plane between the camera and her is hidden within 1 m of
+  her line of sight, more opaque the farther off it, whole by 3.2 m, and the cut at her plane is filled with the hatched cap; her layer is a thin pale line on the
   walls (§5, Open levels).
 
 The [Lantern Passage visual study](VISUAL-STUDY.md) uses procedural chalk-matte reef textures and three lamp shapes, with the crossover's camera (merged in 0.114.0: its tilt and zoom, no yaw, no lead toward her beam). It runs on the same swim-plane simulation with its own light and Murkling tuning.

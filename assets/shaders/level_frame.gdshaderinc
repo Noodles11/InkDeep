@@ -105,24 +105,20 @@ float lf_reef_line(vec3 world) {
 	return 1.0 - smoothstep(0.36, 1.18, abs(h) / max(fwidth(h), 0.02));
 }
 
-// A slow drift of the noise across the screen (0..1), varying the dissolve's feather and coverage.
-float lf_reef_drift(vec2 frag) {
-	vec2 size = vec2(textureSize(reef_dissolve_noise, 0));
-	return texture(reef_dissolve_noise, frag / (size * 11.0) + vec2(0.37, 0.19)).r;
-}
+// How dissolved a point is (0..1): only rock over her plane that stands between the camera and her (the swimming layer
+// and what lies under it always show, the cut through the rock at her plane filled by its hatched cap:
+// reef_plane_cap.gdshader), ramping up ahead of her toward the camera; round her axis (0.139.0) fully cut within
+// LF_CUT_CLEAR metres of it, then more opaque the farther off it, whole again by LF_CUT_OPAQUE, so only what would hide
+// her is cut.
+const float LF_CUT_CLEAR = 1.0, LF_CUT_OPAQUE = 3.2;
 
-// How dissolved a point is (0..1): ramping up ahead of her toward the camera, broader off her axis so she stays clear,
-// within a well round her axis; only rock over her plane (the swimming layer and what lies under it always show, the
-// cut through the rock at her plane filled by its hatched cap: reef_plane_cap.gdshader).
 float lf_reef_dissolved(vec3 world, vec2 frag) {
 	if (world.y <= reef_plane_y + 0.02) return 0.0;
 	vec3 from = world - reef_player;
 	float ahead = dot(from, reef_camera_back);
 	if (ahead <= 0.0) return 0.0;
-	vec3 offset = from - ahead * reef_camera_back;
-	float feather = 0.9 + (3.4 + lf_reef_drift(frag) * 2.0) * smoothstep(25.0, 625.0, dot(offset, offset));
-	// (InkDeep's camera looks nearly straight down: all over her would go, so only a well round her axis does, 8–18 m.)
-	return smoothstep(0.0, feather, ahead) * (1.0 - smoothstep(64.0, 324.0, dot(offset, offset)));
+	float off = length(from - ahead * reef_camera_back);
+	return smoothstep(0.0, 0.9, ahead) * (1.0 - smoothstep(LF_CUT_CLEAR, LF_CUT_OPAQUE, off));
 }
 
 // True where the dissolve drops this pixel: all of it where fully dissolved, dithered only over its feather. The
