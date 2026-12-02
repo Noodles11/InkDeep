@@ -156,7 +156,8 @@ the reef was never being called home. It was being kept.
     of her is hidden fully within 8 m of her axis, a blue-noise dither over its edge, out by 18 m (`lf_reef_dissolve`,
     `reef_volume` on), so she is always seen (0.133.0; before, all rock there, under her plane too, dissolved to a
     speckle). Her swimming layer and the rock under it always show; where the rock over it is hidden, the cut through
-    the reef at her plane shows the old cutout's hatched cap (`reef_plane_cap.gdshader`, a quad per tile at her plane,
+    the reef at her plane shows the old cutout's hatched cap (and, since 0.135.0, the hidden rock keeps a faint
+    outline: a pixel-wide line in the cap's ink where its surface turns edge-on to the eye, `reef_outline`) (`reef_plane_cap.gdshader`, a quad per tile at her plane,
     its rock read from the tile's density): near-black, a grey fine-liner along its edge (the very edge the sim
     collides with, the density at her plane: `OpenSea.Fill`) and bands of hatching along it.
   - **Streamed** (`ReefStreamer`, docs/STREAMING.md): tiles wanted by how soon each comes into view, built on workers
@@ -774,7 +775,9 @@ the tests of the dive still test the dive.
   harder (× 1 + 2 × the charge), through what it hits once fully charged, its kick × 1 + 2.5 × the charge; the stream
   (Sardine Run) a **machine gun**, each shot's kick a third of a plain one's. **The Hammerhead is a real shotgun**
   (0.134.0, `ShotSpec.Pellets`): each volley 10 to 16 pellets at random within ±14° of her aim, short (40% of the
-  range), and a hard kick back on her, 3.2 m/s, past `RecoilMost` (her beam keeps its 5-ray floodlight). **Her shots'
+  range), and a hard kick back on her, 6 m/s since 0.135.0, past `RecoilMost` (her beam keeps its 5-ray floodlight);
+  since 0.135.0 it also lowers her fire rate stat to two thirds (`fireRate` × 0.667: half as long again between
+  volleys, and her beam's ticks slower by as much). **Her shots'
   shape costs rate** (0.134.0, `PlaneCombatTuning.ShotDelay`): after a volley she waits the plain wait × (1 + 0.1 a
   shot past the first + 0.5 a 100% of extra size + 0.3 if explosive), at most 2.6×, so a Hammerhead's 13 pellets wait
   about 2.2×. **The crosshair shows it** (`GonadCursor.UseLoading`, `PlaneWorld.ShotLoad`): ready, its four gonads lit;
@@ -873,7 +876,7 @@ the tests of the dive still test the dive.
   - **Its sounds** (`Sfx`, `audio/sfx/CREDITS.md`): a squish as her light strikes, a bloop as a murkling emerges
     (fainter the farther off), a swish as she dashes, a big bubble as a vault pops, a wet splat as an ink bomb lands.
     Since 0.86.0 her shots are heard one by one (`Sfx.PlayShots`): for each projectile of a volley a 0.32 s slice of
-    `audio/sfx/shots.mp3` from a random place in it, faded in and out, 25 ms apart, a touch apart in pitch, at −15 dB
+    `audio/sfx/shots.mp3` from a random place in it, faded in and out, 25 ms apart, a touch apart in pitch, at −8 dB (−15 before 0.135.0)
     (−3 dB more each time the count doubles); it replaces the recorded pops. A creature her light hits kicks
     (`kick-hit.mp3`, `Sfx.PlayKick`, −8 dB, in place of the squish, which bosses and vases keep), and one she defeats
     goes down (`mob-down.mp3`, `Sfx.PlayMobDown`, −6 dB); each at most once a step (0.87.0). The going-down is pitched
@@ -882,8 +885,8 @@ the tests of the dive still test the dive.
     biggest defeated that step sets it.
     **The sea's own sounds** (0.109.0), mastered to one loudness so each plays at 0 dB (events at −21 LUFS, like the
     recorded hits once their own volume is taken; her beam's switch −24; the danger loop −24 at full; her swimming −28;
-    the background −30, its swells evened out): the **background** (`bg_ambient.ogg`) loops always, from the title on
-    (`MusicManager`, on the master bus, outside the water's muffle); **her swimming** (`moving_ambient.ogg`,
+    the background −30, its swells evened out): the **background** (`bg_ambient.ogg`) loops always, from the title on, at −9 dB since 0.135.0
+    (`MusicManager.AmbientDb`, on the master bus, outside the water's muffle); **her swimming** (`moving_ambient.ogg`,
     `Sfx.Moving`) loops while she swims (over 0.6 m/s), from a random place in it each time she sets off, swelling in
     over a quarter second and dying away over 0.4 s; **the danger** (`danger_increase.ogg`, `Sfx.Danger`) loops from
     the first exclamation mark, louder with each (a quarter at the first, full at the most), following them over a few

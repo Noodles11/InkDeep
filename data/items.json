@@ -148,6 +148,7 @@
       "effects": [ { "trigger": "onKill", "action": "heal", "value": 3 } ] },
     { "id": "hammerhead", "name": "Hammerhead", "tagline": "Wide-angle view",
       "quality": 3, "pools": ["treasure", "boss"], "tags": ["predator"],
+      "stats": [ { "stat": "fireRate", "op": "mult", "value": 0.6667 } ],
       "shot": { "multishot": 5, "pattern": "cone", "spreadDeg": 5, "pellets": 10, "pelletsMax": 16 } },
     { "id": "rear_fin", "name": "Rear Fin", "tagline": "Eyes in the back of your mantle",
       "quality": 1, "pools": ["treasure", "shop"],

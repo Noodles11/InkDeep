@@ -41,7 +41,7 @@ public partial class Sfx : Node
     /// <summary>A creature struck by her (kick-hit.mp3), and a creature freed (mob-down.mp3).</summary>
     const string KickPath = "res://audio/sfx/kick-hit.mp3", DownPath = "res://audio/sfx/mob-down.mp3";
     AudioStream? _kick, _down;
-    const float ShotSlice = 0.32f, ShotFadeIn = 0.012f, ShotFadeOut = 0.14f, ShotStagger = 0.025f, ShotDb = -15f;
+    const float ShotSlice = 0.32f, ShotFadeIn = 0.012f, ShotFadeOut = 0.14f, ShotStagger = 0.025f, ShotDb = -8f;
     const int ShotVoices = 12;
     AudioStream? _shots;
     float _shotsLength;

@@ -8,6 +8,8 @@ render_mode cull_back;
 #include "res://assets/shaders/reef_surface.gdshaderinc"
 
 uniform bool debug_normals = false;
+/// The faint outline the rock cut away in front of her keeps (× the cap's ink, see_line).
+uniform float reef_outline = 0.3;
 /// The see floor (no longer laid: the cut never takes the floor).
 instance uniform float see_floor = 0.0;
 
@@ -161,7 +163,18 @@ float door_dark(vec3 p) {
 
 void fragment() {
 	// (Not from the sun's eye: the rock's shadows stay as they are.)
-	if (lf_portal_cut(world, FRAGCOORD.xy) || !IN_SHADOW_PASS && lf_see_cut(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) discard;
+	if (lf_portal_cut(world, FRAGCOORD.xy)) discard;
+	// Cut away in front of her; in the reef volume the hidden rock keeps a faint outline (0.135.0): where its surface
+	// turns edge-on to the eye, its silhouette, drawn as a faint line in the cap's ink (ghost).
+	// (How far from turning edge-on, in pixels: taken before any discard, so its derivatives hold.)
+	float facing = dot(normalize(world_normal), normalize(CAMERA_POSITION_WORLD - world));
+	float edge_px = abs(facing) / max(fwidth(facing), 1e-4);
+	float ghost = 0.0;
+	if (!IN_SHADOW_PASS && lf_see_cut(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) {
+		if (reef_volume < 0.5 || is_cap > 0.5) discard;
+		ghost = 1.0 - smoothstep(0.6, 1.6, edge_px);
+		if (ghost < 0.2) discard;
+	}
 	// The cap: unlit, inked, everywhere inside the rock at the cut's height (not from the sun's eye).
 	if (is_cap > 0.5) {
 		if (IN_SHADOW_PASS) discard;
@@ -267,6 +280,14 @@ void fragment() {
 		BACKLIGHT = vec3(0.0);
 		SPECULAR = 0.0;
 		ROUGHNESS = passage_clear_water ? 0.0 : 1.0;
+	}
+	if (ghost > 0.0) {
+		// (Unlit, flat; roughness between the rock's marks, so the post leaves it as drawn.)
+		ALBEDO = vec3(0.0);
+		EMISSION = see_line * reef_outline * ghost;
+		BACKLIGHT = vec3(0.0);
+		SPECULAR = 0.0;
+		ROUGHNESS = 0.5;
 	}
 	if (debug_normals) { ALBEDO = vec3(0.0); EMISSION = (s.normal * 0.5 + 0.5) * 0.6; }
 	}

@@ -39,6 +39,8 @@ public partial class MusicManager : Node
     const float SilenceDb = -60f;
     const string Folder = "res://audio/";
     const string AmbientPath = "res://audio/sfx/bg_ambient.ogg";
+    /// <summary>The sea's background's level (0.135.0: lowered from 0 dB, so her shots and the reef's sounds carry over it).</summary>
+    const float AmbientDb = -9f;
 
     AudioStreamPlayer _theme = null!, _dark = null!, _eerie = null!, _combat = null!;
     float _corruptionTarget, _corruptionCurrent;
@@ -65,7 +67,7 @@ public partial class MusicManager : Node
         if (ResourceLoader.Exists(AmbientPath) && GD.Load<AudioStream>(AmbientPath) is AudioStreamOggVorbis ambient)
         {
             ambient.Loop = true;
-            var player = new AudioStreamPlayer { Stream = ambient, Bus = "Master" };
+            var player = new AudioStreamPlayer { Stream = ambient, Bus = "Master", VolumeDb = AmbientDb };
             AddChild(player);
             player.Play();
         }

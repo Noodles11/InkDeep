@@ -31,7 +31,7 @@ public static class GunTuning
     public const float Scatter = 4f, Jitter = 0.12f, ShotgunRange = 0.55f, ShotgunKick = 2.2f;
     public const float RifleBoost = 0.8f, RifleKnock = 2f, RifleKick = 2.5f;
     public const float MachineKick = 0.35f;
-    public const float PelletSpreadDeg = 14f, PelletRange = 0.4f, PelletKick = 3.2f;
+    public const float PelletSpreadDeg = 14f, PelletRange = 0.4f, PelletKick = 6f;
 }
 
 public sealed partial class PlaneWorld

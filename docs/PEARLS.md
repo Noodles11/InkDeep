@@ -145,7 +145,7 @@ How her light leaves her.
 | **Sunbeam** | *A shaft of the surface, bottled* | Her beam becomes a lance: 160% as long, 50% as wide, carrying its light to its end | Once | ★★★★ | clam rooms, bosses, the whale |  |
 | **Double Helix** | *Twice the twist* | Splits the beam into 2 rays, each 62% of the beam; The beam's rays weave across her aim in a double helix | Once | ★★★ | clam rooms |  |
 | **Triple Tentacle** | *Why squirt once?* | Splits the beam into 3 rays, each 46% of the beam | Once | ★★★ | clam rooms, bosses |  |
-| **Hammerhead** | *Wide-angle view* | Opens the beam into a 5-ray floodlight, each 32% of the beam | Once | ★★★ | clam rooms, bosses |  |
+| **Hammerhead** | *Wide-angle view* | −33% beam tick rate; Opens the beam into a 5-ray floodlight, each 32% of the beam | Once | ★★★ | clam rooms, bosses |  |
 | **Rear Fin** | *Eyes in the back of your mantle* | A fainter beam shines out of her back too | Once | ★ | clam rooms, shops |  |
 
 ### Paths
