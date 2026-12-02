@@ -1,7 +1,7 @@
 // The reef's boundary at her plane on an open level (0.141.0; ReefStreamer, the plane cap's next pass): where the reef
 // meets her plane, the very edge the sim collides with (OpenSea.Fill, the density at her plane ≥ 0), drawn everywhere over
-// the rock that would hide it (no depth test): faint and thin where it lies in the dark, thicker and brighter where her
-// light falls on it (any of it: her aura or her beam, reef_show's reef_lit; her lamp, her_reach). Pale, never brighter
+// the rock that would hide it (no depth test): thin and faint toward the screen's edge, plainer the closer to her, and
+// thicker and brighter still where her light falls on it (any of it: her aura or her beam, reef_show's reef_lit; her lamp, her_reach). Pale, never brighter
 // than her.
 shader_type spatial;
 render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, blend_mix, shadows_disabled;
@@ -12,9 +12,13 @@ render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, blen
 
 uniform sampler2D density_field : filter_nearest, repeat_disable;
 uniform vec3 line_colour = vec3(0.86, 0.83, 0.74);
-/// Its width (pixels) and opacity in the dark, and in her full light.
-uniform vec2 line_px = vec2(1.0, 3.0);
-uniform vec2 line_alpha = vec2(0.28, 0.9);
+/// Its width (pixels) and opacity far from her (toward the screen's edge) and close by (line_near metres: from .x, full
+/// by .y); her light (any of it) thickens it by line_lit_px more and makes it line_lit_alpha more opaque.
+uniform vec2 line_px = vec2(0.8, 1.8);
+uniform vec2 line_alpha = vec2(0.18, 0.7);
+uniform vec2 line_near = vec2(4.0, 16.0);
+uniform float line_lit_px = 1.6;
+uniform float line_lit_alpha = 0.25;
 const float REEF_BAND = 21.0;
 
 varying vec3 grid_position;
@@ -57,11 +61,13 @@ void fragment() {
 	// (Its distance from the edge in pixels: the same weight at any zoom.)
 	float px = abs(density) / max(fwidth(density), 1e-5);
 	float lit = clamp(max(reef_lit(world, CAMERA_POSITION_WORLD), her_reach(world)), 0.0, 1.0);
-	float width = mix(line_px.x, line_px.y, lit);
+	// Thin toward the screen's edge, plainer the closer to her; thicker still in her light.
+	float near = 1.0 - smoothstep(line_near.x, line_near.y, distance(world.xz, reef_player.xz));
+	float width = mix(line_px.x, line_px.y, near) + line_lit_px * lit;
 	float line = 1.0 - smoothstep(width * 0.5, width * 0.5 + 1.0, px);
 	// (Kept off her: faded within a metre of her.)
 	line *= smoothstep(0.6, 1.2, distance(world.xz, reef_player.xz));
 	if (line <= 0.01) discard;
-	ALBEDO = line_colour * mix(0.7, 1.0, lit);
-	ALPHA = line * mix(line_alpha.x, line_alpha.y, lit);
+	ALBEDO = line_colour * mix(0.7, 1.0, max(near, lit));
+	ALPHA = line * min(1.0, mix(line_alpha.x, line_alpha.y, near) + line_lit_alpha * lit);
 }
