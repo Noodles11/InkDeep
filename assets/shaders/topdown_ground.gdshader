@@ -173,7 +173,9 @@ void fragment() {
 	float ghost = 0.0;
 	bool hidden = false;
 	if (!IN_SHADOW_PASS && lf_see_cut(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) {
-		if (reef_volume < 0.5) discard;
+		// (Only the cutout round her is outlined, not the high rock's half-fade; and only where water lies behind it,
+		// which the post decides: topdown_post's OUTLINE_TAG.)
+		if (reef_volume < 0.5 || lf_reef_dissolved(world, FRAGCOORD.xy) < 0.5) discard;
 		hidden = true;
 		if (is_cap < 0.5) {
 			ghost = 1.0 - smoothstep(1.4, 2.6, edge_px);
@@ -219,7 +221,8 @@ void fragment() {
 		NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 		if (ghost > 0.0) {
 			EMISSION = (vec3(1.0) - reef_water_deep) * reef_outline * ghost;
-			ROUGHNESS = 0.5;
+			// (Its tag for the post: topdown_post's OUTLINE_TAG.)
+			ROUGHNESS = 94.0 / 255.0;
 		}
 	} else {
 	// The reef volume's walls: only the band round her plane.
@@ -297,12 +300,12 @@ void fragment() {
 		ROUGHNESS = passage_clear_water ? 0.0 : 1.0;
 	}
 	if (ghost > 0.0) {
-		// (Unlit, flat; roughness between the rock's marks, so the post leaves it as drawn.)
+		// (Unlit, flat; tagged for the post by its roughness, topdown_post's OUTLINE_TAG, which keeps it as drawn.)
 		ALBEDO = vec3(0.0);
 		EMISSION = (vec3(1.0) - reef_water_deep) * reef_outline * ghost;
 		BACKLIGHT = vec3(0.0);
 		SPECULAR = 0.0;
-		ROUGHNESS = 0.5;
+		ROUGHNESS = 94.0 / 255.0;
 	}
 	if (debug_normals) { ALBEDO = vec3(0.0); EMISSION = (s.normal * 0.5 + 0.5) * 0.6; }
 	}

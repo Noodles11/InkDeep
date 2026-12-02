@@ -127,14 +127,20 @@ float lf_reef_dissolved(vec3 world, vec2 frag) {
 
 // True where the dissolve drops this pixel: all of it where fully dissolved, dithered only over its feather. The
 // threshold is the screen's, shared by every layer, so the gaps stay open through any stack of rock.
+// (0.137.0) Rock high over her plane is half-faded everywhere (LF_REEF_HIGH_FADE of it kept from LF_REEF_HIGH_FROM to
+// LF_REEF_HIGH_FULL metres over it), the cutout over that where she swims under it.
+const float LF_REEF_HIGH_FROM = 1.0, LF_REEF_HIGH_FULL = 4.0, LF_REEF_HIGH_FADE = 0.5;
+
 bool lf_reef_dissolve(vec3 world, vec2 frag) {
 	float d = lf_reef_dissolved(world, frag);
-	if (d <= 0.0) return false;
-	if (d >= 0.999) return true;
+	float high = smoothstep(LF_REEF_HIGH_FROM, LF_REEF_HIGH_FULL, world.y - reef_plane_y) * (1.0 - LF_REEF_HIGH_FADE);
+	float coverage = min(1.0 - d, 1.0 - high);
+	if (coverage >= 0.999) return false;
+	if (coverage <= 0.001) return true;
 	ivec2 size = textureSize(reef_dissolve_noise, 0);
 	float rank = texelFetch(reef_dissolve_noise, ivec2(frag) % size, 0).r;
 	float threshold = (rank * 255.0 + 0.5) / 256.0;
-	return threshold >= 1.0 - d;
+	return threshold >= coverage;
 }
 
 // True where something in front of her is cut away: its edge sharp (in the reef volume, dissolved).

@@ -190,7 +190,7 @@ uniform float wobble = 1.0;
 uniform int debug_view = 0;
 // The camera's tilt (CameraRig): how far south of a point what lies a metre under it shows (0.577 tilted 60°, 0 from
 // straight overhead), and how much a level disc is squashed up the screen (0.866; 1 overhead).
-uniform float look_slant = 0.577;
+uniform float look_slant = 0.977;
 uniform float look_squash = 0.866;
 
 void vertex() {
@@ -437,6 +437,9 @@ uniform float study_height_lift = 1.55;
 global uniform float reef_volume;
 global uniform vec2 reef_view;
 
+// The cutout's outline's roughness, in the buffer's 255ths (topdown_ground's ghost: 94/255).
+const float OUTLINE_TAG = 94.0;
+
 // The Lantern look's paint at a point of the screen (h: its height over the swim level; the open deep's -40).
 vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec3 void_color, out float h) {
 	float depth = texture(depth_tex, uv).r;
@@ -586,6 +589,17 @@ void fragment() {
 		// read through it, the hot air stronger (study_hot_gain) so it shows over the painted reef.
 		float swell_density, wake_glint;
 		vec2 suv = uv + water_bend(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE, study_hot_gain, swell_density, wake_glint) * study_bend_gain;
+		// The cutout's outline (topdown_ground's ghost, tagged by its roughness): drawn only over water. Over rock (a
+		// pixel a little way off either side of the line shows rock), the rock there is painted in its place.
+		if (abs(texture(passage_normals, suv).a * 255.0 - OUTLINE_TAG) < 0.5) {
+			vec2 px = 1.0 / VIEWPORT_SIZE;
+			for (int k = 0; k < 8; k++) {
+				float a = float(k) * 0.785398;
+				vec2 o = suv + vec2(cos(a), sin(a)) * px * 4.0;
+				if (abs(texture(passage_normals, o).a * 255.0 - OUTLINE_TAG) < 0.5) continue;
+				if (texture(depth_tex, o).r > 1e-6) { suv = o; break; }
+			}
+		}
 		vec3 paint = study_paint(suv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX, CAMERA_POSITION_WORLD, void_color, h0);
 		// Out of focus: the paint gathered from a disc round the pixel, as wide as the layer lies far from her plane
 		// (a spiral of taps, turned per pixel so no pattern shows).
