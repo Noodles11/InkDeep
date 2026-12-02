@@ -18,7 +18,7 @@ public class HazardTests
 
     static PlaneWorld World(int shownDepth, int branch, int level = 2)
     {
-        var id = new LevelId(1, shownDepth + LevelPlan.Tutorial, level) { Branch = branch };
+        var id = new LevelId(1, shownDepth, level) { Branch = branch };
         var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), id, crossover: true);
         var w = new PlaneWorld(map, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()), new PlaneOptions { Adventure = true });
         w.Murklings.Clear();
@@ -30,7 +30,7 @@ public class HazardTests
     [Fact]
     public void A_kelp_bed_s_tangle_slows_her_in_the_Kelp_Forest()
     {
-        var w = World(2, 0);
+        var w = World(3, 0);
         Assert.Equal(Biome.KelpForest, w.Map.Biome);
         var bed = w.Map.Kelp.OrderByDescending(b => b.Radius).First();
         float Pace(Vector2 at)
@@ -54,7 +54,7 @@ public class HazardTests
     [Fact]
     public void Debris_falls_where_she_is_heading_in_the_Shipwreck_and_hurts_her_under_it()
     {
-        var w = World(2, 1);
+        var w = World(3, 1);
         Assert.Equal(Biome.Shipwreck, w.Map.Biome);
         var at = w.Map.Start.Position;
         PlaneDebris? fell = null;
@@ -79,10 +79,10 @@ public class HazardTests
     [Fact]
     public void A_dart_trap_in_the_Ruins_fires_down_its_line_when_she_crosses_it()
     {
-        var w = World(3, 0);
+        var w = World(5, 0);
         Assert.Equal(Biome.SunkenRuins, w.Map.Biome);
         Assert.NotEmpty(w.DartTraps);
-        Assert.Empty(World(2, 0).DartTraps);
+        Assert.Empty(World(3, 0).DartTraps);
         var trap = w.DartTraps[0];
         trap.Rest = 0f;
         var at = trap.Position + trap.Facing * 4f;
@@ -101,7 +101,7 @@ public class HazardTests
     [Fact]
     public void The_Shipwreck_s_cannons_fire_at_a_creature_crossing_their_line_and_the_ball_strikes_it()
     {
-        var w = World(2, 1);
+        var w = World(3, 1);
         Assert.NotEmpty(w.DartTraps);
         Assert.All(w.DartTraps, t => Assert.True(t.Cannon));
         var gun = w.DartTraps[0];
@@ -128,7 +128,7 @@ public class HazardTests
     public void A_kelp_curtain_stops_her_till_her_beam_parts_it_and_it_closes_again()
     {
         PlaneWorld? w = null;
-        for (int level = 1; level <= 4 && (w is null || w.Curtains.Count == 0); level++) w = World(2, 0, level);
+        for (int level = 1; level <= 4 && (w is null || w.Curtains.Count == 0); level++) w = World(3, 0, level);
         Assert.NotEmpty(w!.Curtains);
         var c = w.Curtains[0];
         Assert.False(w.Clear(c.Rock.Center, 0.3f));
@@ -153,11 +153,13 @@ public class HazardTests
     [Fact]
     public void The_Ruins_have_amphorae_to_break_and_a_light_locked_door()
     {
-        var w = World(3, 0);
+        var w = World(5, 0);
         Assert.NotEmpty(w.Vases);
-        Assert.Empty(World(2, 1).Vases);
+        Assert.Empty(World(3, 1).Vases);
         bool door = false;
-        for (int level = 1; level <= 4 && !door; level++) door = World(3, 0, level).Seals.Exists(x => x.Kind == SealKind.Path);
+        // (Somewhere in the Ruins' two depths.)
+        for (int depth = 5; depth <= 6 && !door; depth++)
+        for (int level = 1; level <= 4 && !door; level++) door = World(depth, 0, level).Seals.Exists(x => x.Kind == SealKind.Path);
         Assert.True(door);
     }
 }

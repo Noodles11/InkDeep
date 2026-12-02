@@ -185,9 +185,8 @@ public sealed class ProfileStats
     /// <summary>0 until a room has been cleared.</summary>
     public double FastestRoomSeconds { get; set; }
     public int MostShellsInRoom { get; set; }
-    /// <summary>The furthest she has got: depth, then room within it.</summary>
+    /// <summary>The furthest depth she has reached.</summary>
     public int BestDepth { get; set; }
-    public int BestRoom { get; set; }
     /// <summary>What ended each run, by source id (see the sim's damage sources).</summary>
     public Dictionary<string, int> DeathsByCause { get; set; } = new();
 }
@@ -242,11 +241,10 @@ public sealed class SuspendedRun
     /// <summary>The reef she is on, as the dive's graph has it (an older save's level: lane 0 of its row).</summary>
     public OctoShoots.Core.Gen.TopDown.LevelId Reef()
     {
-        // (A dive saved in the old tutorial depth takes up in Depth 1.)
-        int depth = Math.Clamp(Depth, OctoShoots.Core.Gen.TopDown.LevelPlan.Tutorial + 1, OctoShoots.Core.Gen.TopDown.LevelPlan.Depths);
+        int depth = Math.Clamp(Depth, 1, OctoShoots.Core.Gen.TopDown.LevelPlan.Depths);
         var id = new OctoShoots.Core.Gen.TopDown.LevelId(Math.Max(1, Cycle), depth, Math.Clamp(Level, 1, OctoShoots.Core.Run.DiveGraph.RowsOf(depth))) { Lane = Math.Max(0, Lane), Branch = Math.Clamp(Branch, 0, 1) };
-        if (OctoShoots.Core.Run.Crossover.On && !Haven && (OctoShoots.Core.Run.Crossover.IsApproach(id) || OctoShoots.Core.Run.Crossover.IsFinale(id)))
-            return OctoShoots.Core.Run.Crossover.Normalize(id);
+        // (The crossover has no levels: its depth's start.)
+        if (OctoShoots.Core.Run.Crossover.On && !Haven) return OctoShoots.Core.Run.Crossover.Normalize(id);
         return OctoShoots.Core.Run.SeedCode.TryParse(Seed, out var seed) ? OctoShoots.Core.Run.DiveGraph.Of(seed).Resolve(id) : id;
     }
 

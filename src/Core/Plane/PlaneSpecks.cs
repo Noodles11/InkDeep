@@ -91,7 +91,7 @@ public sealed partial class PlaneWorld
     /// <summary>How many specks a level holds, and what each is worth for it (tidy: fewer, each worth the more, out of the quiet water).</summary>
     (int Want, float Worth) SpeckCount()
     {
-        int want = SpeckTuning.Scatter + SpeckTuning.PerDepth * Math.Max(0, Map.Depth - LevelPlan.Tutorial - 1);
+        int want = SpeckTuning.Scatter + SpeckTuning.PerDepth * Math.Max(0, Map.Depth - 1);
         if (!Options.Tidy) return (want, 1f);
         int fewer = Math.Max(1, (int)MathF.Round(want * TidyTuning.SpeckShare));
         return (fewer, want / (float)fewer);

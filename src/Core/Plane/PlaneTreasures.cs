@@ -50,7 +50,7 @@ public sealed partial class PlaneWorld
     /// <summary>A relic place: its depth's treasure, or (found already, or on its level once) a pearl.</summary>
     void RelicAt(Poi poi, Rng rng)
     {
-        int depth = Map.Depth - LevelPlan.Tutorial;
+        int depth = Map.Depth;
         string? id = (Map.Templated ? Run.TreasureCatalog?.InBiome(Map.Biome) : Run.TreasureCatalog?.AtDepth(depth))?.Id;
         if (id is not null && !Run.Treasures.Contains(id) && !Relics.Exists(r => r.Id == id))
         {

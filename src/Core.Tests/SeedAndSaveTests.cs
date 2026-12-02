@@ -194,10 +194,11 @@ public class SaveTests
         var dive = jelly.Dive!;
         Assert.Null(dive.State);
         Assert.Equal(30, dive.Shells);
-        // It takes up on the graph's reef at that row's lane 0 (a haven only where the graph has one).
+        // It takes up at the depth she saw (Depth 1: the old depth 2 counted the tutorial), at its start (lane 0).
+        Assert.Equal((1, 1, 1), (save.Run!.Depth, dive.Depth, dive.Level));
         var reef = dive.Reef();
         var graph = DiveGraph.Of(SeedCode.Parse("KELP7Q2Z"));
-        Assert.Equal(graph.Row(1, 2, 3)[0].Id, reef);
+        Assert.Equal(graph.Row(1, 1, 1)[0].Id, reef);
         Assert.Equal(graph.KindOf(reef) == ReefKind.Haven, reef.Haven);
     }
 
@@ -213,7 +214,8 @@ public class SaveTests
         var save = new SaveFile();
         save.Jellies.Add(new Jelly { Name = "Clementine", Dive = dive });
         var back = SaveCodec.Deserialize(SaveCodec.Serialize(save)).Jellies[0].Dive!;
-        Assert.Equal(at, back.Reef());
+        // (The crossover has no levels: its depth's start.)
+        Assert.Equal(Crossover.Normalize(at), back.Reef());
         Assert.Equal(new[] { LevelId.FirstRun, at with { Haven = false } }, back.Reefs.Select(k => SuspendedRun.FromReefKey(k)!.Value));
         Assert.Equal(4, back.LeaksSealed);
         Assert.Equal(9, back.CoresTaken);

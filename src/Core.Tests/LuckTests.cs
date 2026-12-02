@@ -16,7 +16,7 @@ public class LuckTests
     static readonly Lazy<ItemCatalog> Catalog = new(() =>
         ItemCatalog.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "items.json"))));
 
-    static readonly LevelId[] Levels = TestLevels.All(p => !p.Rift).ToArray();
+    static readonly LevelId[] Levels = TestLevels.All(p => true).ToArray();
 
     [Fact]
     public void Without_luck_every_plan_is_the_same()

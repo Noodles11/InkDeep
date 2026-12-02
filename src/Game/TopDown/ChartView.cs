@@ -57,7 +57,7 @@ public partial class ChartView : Control
                 }
             front = next.Distinct().ToList();
         }
-        _title = at.IsTutorial ? "The tutorial" : $"Depth {at.ShownDepth}{(at.Cycle > 1 ? $" · cycle {at.Cycle}" : "")}";
+        _title = $"Depth {at.Depth}{(at.Cycle > 1 ? $" · cycle {at.Cycle}" : "")}";
         QueueRedraw();
     }
 
@@ -78,7 +78,7 @@ public partial class ChartView : Control
         var at = _shown.ToDictionary(s => s.Node.Id with { Haven = false }, s => s.At);
         DrawString(font, new Vector2(4f, 18f), _title, HorizontalAlignment.Left, -1, 18, Gold);
         if (below.Count > 0)
-            DrawString(font, new Vector2(4f, Top + rows * RowGap - 18f), $"Depth {below[0].Id.ShownDepth}", HorizontalAlignment.Left, -1, 14, Faint);
+            DrawString(font, new Vector2(4f, Top + rows * RowGap - 18f), $"Depth {below[0].Id.Depth}", HorizontalAlignment.Left, -1, 14, Faint);
         bool Known(LevelId id) => _known.Contains(id with { Haven = false });
         // The holes.
         foreach (var (n, p) in _shown)

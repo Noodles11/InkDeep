@@ -16,7 +16,7 @@ public class DenTests
     [Fact]
     public void ADepthHasFiveLevelsTheBossOnTheLast()
     {
-        for (int depth = LevelPlan.Tutorial + 1; depth <= LevelPlan.Depths; depth++)
+        for (int depth = 1; depth <= LevelPlan.Depths; depth++)
         {
             Assert.Equal(5, LevelPlan.BossLevel(TestLevels.Seed, 1, depth));
             Assert.Equal(5, LevelPlan.DepthTemplates(TestLevels.Seed, 1, depth).Templates.Length);

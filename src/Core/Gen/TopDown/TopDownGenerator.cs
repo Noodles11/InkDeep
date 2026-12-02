@@ -299,14 +299,14 @@ public static partial class TopDownGenerator
             // Every attempt starts from the bare seabed at level −1.
             var map = new LevelMap
             {
-                Seed = streams.Seed.Value, Id = id, Attempt = attempt, HasBoss = plan.HasBoss, Rift = plan.Rift, Menace = plan.Menace,
+                Seed = streams.Seed.Value, Id = id, Attempt = attempt, HasBoss = plan.HasBoss, Menace = plan.Menace,
                 EntryFromArena = plan.EntryFromArena,
                 Template = plan.Template, Luck = luck, LeakCave = plan.LeakCave, Floor = plan.Floor, Floors = plan.Floors,
                 AreaScale = plan.AreaScale, Templated = plan.Templated, Biome = plan.Biome,
             };
             Array.Fill(map.Heights, -PathDepth);
             // The wall tops come from the reef prototype's terrain for this text (the run's first try: the seed itself).
-            string text = id == LevelId.First && attempt == 0 ? streams.Seed.ToString()
+            string text = id == LevelId.FirstRun && attempt == 0 ? streams.Seed.ToString()
                 : $"{streams.Seed} {id.Cycle}-{id.Depth}-{id.Level}{(id.Lane > 0 ? $"-L{id.Lane}" : "")}{(id.Branch > 0 ? $"-B{id.Branch}" : "")}-{attempt}";
             string? problem = Build(map, streams, plan, attempt, cosmeticSalt, text) ?? LevelValidator.Validate(map);
             log?.Invoke($"Top-down level {id} attempt {attempt + 1}: {problem ?? "ok"}");
@@ -786,7 +786,7 @@ public static partial class TopDownGenerator
     /// </summary>
     static void PlaceSeals(LevelMap map, LevelPlan plan, Rng rng)
     {
-        if (map.HasBoss && !map.Rift)
+        if (map.HasBoss)
         {
             // Every way into the arena: rays out from its middle, each to the rock (its wall); a run of rays that meet no
             // rock within ArenaOut past its rim is a way in. A wall across each, from the rock on one side of it to the
@@ -1090,7 +1090,7 @@ public static partial class TopDownGenerator
         {
             int i = y * map.Samples + x;
             if (map.Heights[i] >= Seabed) continue;
-            if ((map.HasBoss || map.Rift) && Vector2.Distance(new Vector2(x, y), rift.Position) < rift.Radius * 0.7f) continue;
+            if (map.HasBoss && Vector2.Distance(new Vector2(x, y), rift.Position) < rift.Radius * 0.7f) continue;
             bool under = true;
             for (int dy = -1; dy <= 1 && under; dy++)
             for (int dx = -1; dx <= 1; dx++)

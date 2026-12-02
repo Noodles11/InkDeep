@@ -18,7 +18,7 @@ public class GooTests
     /// <summary>A crossover level, and from her start the way to the nearest rock (and how far).</summary>
     static (PlaneWorld World, Vector2 Toward) AtAWall()
     {
-        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, 1 + LevelPlan.Tutorial, 2), crossover: true);
+        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, 1, 2), crossover: true);
         var w = new PlaneWorld(map, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()), new PlaneOptions { Adventure = true, Glow = false });
         w.Murklings.Clear();
         Vector2 best = Vector2.UnitX;

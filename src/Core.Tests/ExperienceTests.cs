@@ -23,7 +23,7 @@ public class ExperienceTests
         Assert.Equal(1, run.XpLevel);
         Assert.Equal(ExperienceTuning.FirstLevel - 1, run.Xp);
         Assert.Equal(1, run.Gain(1));
-        foreach (var id in new[] { OctoShoots.Core.Gen.TopDown.LevelId.First, OctoShoots.Core.Gen.TopDown.LevelId.FirstRun })
+        foreach (var id in new[] { OctoShoots.Core.Gen.TopDown.LevelId.FirstRun, OctoShoots.Core.Gen.TopDown.LevelId.FirstRun })
             Assert.True(new PlaneWorld(TestLevels.Get(id), new Tuning(), new PlaneRun(null, new Tuning()), new PlaneOptions { Adventure = true }).OpeningLevel);
         Assert.False(Level().OpeningLevel);
     }

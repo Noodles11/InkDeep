@@ -17,7 +17,7 @@ public class PlaneProfileRecorderTests
     static readonly Lazy<ItemCatalog> Catalog = new(() =>
         ItemCatalog.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "items.json"))));
 
-    static readonly Lazy<LevelMap> Shared = new(() => TopDownGenerator.Generate(new RunStreams(SeedCode.Parse("KELP7Q2Z")), LevelId.First));
+    static readonly Lazy<LevelMap> Shared = new(() => TopDownGenerator.Generate(new RunStreams(SeedCode.Parse("KELP7Q2Z")), LevelId.FirstRun));
 
     static (PlaneWorld World, PlaneProfileRecorder Recorder) Start(params string[] pearls)
     {
@@ -26,7 +26,7 @@ public class PlaneProfileRecorderTests
         var world = new PlaneWorld(Shared.Value, new Tuning(), run);
         var recorder = new PlaneProfileRecorder(new Profile());
         recorder.StartRun("KELP 7Q2Z", customSeed: false, run.Items, continuing: false);
-        recorder.EnterLevel(world, LevelId.First);
+        recorder.EnterLevel(world, LevelId.FirstRun);
         return (world, recorder);
     }
 
@@ -43,7 +43,6 @@ public class PlaneProfileRecorderTests
         Assert.Equal(1, r.Profile.Stats.Runs);
         Assert.Equal(0, r.Profile.Stats.SeededRuns);
         Assert.Equal("KELP 7Q2Z", r.Profile.RecentSeeds[0]);
-        Assert.Equal(1, r.Profile.Stats.BestRoom);
         r.StartRun("AAAA AAAA", customSeed: true, Array.Empty<string>(), continuing: false);
         r.StartRun("KELP 7Q2Z", customSeed: false, Array.Empty<string>(), continuing: false);
         Assert.Equal(new[] { "KELP 7Q2Z", "AAAA AAAA" }, r.Profile.RecentSeeds);

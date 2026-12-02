@@ -37,17 +37,16 @@ public partial class TopDownMain
     bool _dbgExplore;
     System.Numerics.Vector2? _dbgGoal;
 
-    /// <summary>Whether a level is an open one: any crossover template level (a boss's too: its boss waits in the sea's arena) or the tutorial's rift.</summary>
+    /// <summary>Whether a level is an open one: any crossover template level (a boss's too: its boss waits in the sea's arena).</summary>
     static bool OpenLevel(SeedCode seed, LevelId id) =>
         Crossover.On && !id.Haven && !Crossover.IsFinale(id) && (Crossover.IsApproach(id)
-            || !_dbgClosed && LevelPlan.For(seed, id, crossover: true) is var plan && (plan.Templated || plan.Rift));
+            || !_dbgClosed && LevelPlan.For(seed, id, crossover: true) is var plan && plan.Templated);
 
     /// <summary>
-    /// Which slice of the run's one reef a level is (ReefField's y): one step down for each level from the run's start,
-    /// so a level's reef is the one above's, a band deeper.
+    /// Which slice of the run's one reef a depth is (ReefField's y): one step down for each depth from the run's start,
+    /// so a depth's reef is the one above's, a band deeper.
     /// </summary>
-    static int SliceOf(LevelId id) =>
-        (id.Cycle - 1) * 1000 + (id.Depth <= LevelPlan.Tutorial ? 0 : LevelStocking.TutorialLevels + (id.Depth - LevelPlan.Tutorial - 1) * LevelStocking.LevelsPerDepth) + id.Level;
+    static int SliceOf(LevelId id) => Crossover.DepthOf(id);
 
     /// <summary>
     /// An open level made: its sea (seeded by the run and the level), her start (the reachable water nearest where she
@@ -59,7 +58,7 @@ public partial class TopDownMain
         var plan = LevelPlan.For(seed, id, crossover: true);
         bool silent = Crossover.IsApproach(id);
         // (Its reef the run's one volume, this level's slice of it: dived into at a spot, the level below lies under it.)
-        var sea = new OpenSea(new RunStreams(seed).TopDown(id, 0, "open sea").NextU64(), plan.Biome, reef: seed.Value, slice: SliceOf(id), arena: !plan.Rift && !silent);
+        var sea = new OpenSea(new RunStreams(seed).TopDown(id, 0, "open sea").NextU64(), plan.Biome, reef: seed.Value, slice: SliceOf(id), arena: !silent);
         var start = sea.Start(at ?? new System.Numerics.Vector2(OpenSea.Cell / 2f));
         var w = WindowFor(start);
         var map = new LevelMap { Seed = seed.Value, Id = id, Templated = true, Biome = plan.Biome, Menace = plan.Menace, AreaScale = plan.AreaScale, SilentApproach = silent };
@@ -394,7 +393,7 @@ public partial class TopDownMain
         if (_seaBossFreed || !InWindow(at, arena.Radius) || !InWindow(seal.Center, seal.Radius + seal.Thick + 2f) || inside || seal.Contains(her, 1.5f)) return;
         // (Its boss the depth's, as a boss level's, but varied by the level: a depth's levels meet different ones.)
         var spec = DebugBossSpec() ?? OctoShoots.Core.Bosses.BossRoster.For(_map.Seed ^ ((ulong)_id.Level * 0x9E3779B97F4A7C15UL), _id.Cycle,
-            System.Math.Max(1, _id.Depth - LevelPlan.Tutorial), crossover: true, biome: _map.Biome);
+            System.Math.Max(1, _id.Depth), crossover: true, biome: _map.Biome);
         _world.AddSeaArena(at, arena.Radius, seal, arena.At, spec);
         if (!_world.HasArena) return;
         StampSeaSeal(seal);

@@ -31,7 +31,7 @@ public class FolkTests
     {
         int depth = Array.FindIndex(Folk.All, n => n.Id == folk) + 1;
         var n = Folk.Get(folk)!;
-        var map = TopDownGenerator.Generate(new RunStreams(Seed), new LevelId(1, LevelPlan.Tutorial + depth, LevelStocking.LevelsPerDepth));
+        var map = TopDownGenerator.Generate(new RunStreams(Seed), new LevelId(1, depth, LevelStocking.LevelsPerDepth));
         var options = new PlaneOptions { Adventure = true, Boss = FolkBosses.For(folk, n.Level, map.Menace) };
         return new PlaneWorld(map, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()), options);
     }

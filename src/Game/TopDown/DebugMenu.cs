@@ -58,8 +58,8 @@ public partial class DebugMenu : Control
 
     ItemCatalog? _catalog;
     SeedCode _seed;
-    SpinBox _cycle = null!, _depth = null!, _level = null!;
-    Label _bossNote = null!, _where = null!;
+    SpinBox _cycle = null!, _depth = null!;
+    Label _where = null!;
     CheckBox _fullHp = null!, _floorFog = null!;
     VBoxContainer _pearlList = null!;
     readonly Dictionary<string, CheckBox> _pearls = new();
@@ -97,7 +97,7 @@ public partial class DebugMenu : Control
         box.AddThemeConstantOverride("separation", 10);
         _scroll.AddChild(box);
 
-        // Level: cycle, depth, level (up to that depth's boss level).
+        // Where: cycle and depth (a depth is one dive: no levels).
         box.AddChild(new HSeparator());
         box.AddChild(Caption("LEVEL", 13, Head));
         _where = Caption("", 14, Soft);
@@ -107,20 +107,14 @@ public partial class DebugMenu : Control
         box.AddChild(pick);
         _cycle = Spin(pick, "Cycle", 1, 9);
         _depth = Spin(pick, "Depth", 1, LevelPlan.Depths);
-        _level = Spin(pick, "Level", 1, 5);
-        _cycle.ValueChanged += _ => ClampLevel();
-        _depth.ValueChanged += _ => ClampLevel();
-        _level.ValueChanged += _ => ClampLevel();
-        _bossNote = Inline("", 14, Soft);
-        pick.AddChild(_bossNote);
 
         var go = new HBoxContainer();
         go.AddThemeConstantOverride("separation", 16);
         box.AddChild(go);
-        var goButton = new Button { Text = "Go to level", CustomMinimumSize = new Vector2(150f, 34f) };
+        var goButton = new Button { Text = "Go to depth", CustomMinimumSize = new Vector2(150f, 34f) };
         goButton.Pressed += () => GoTo?.Invoke(Selected, _fullHp.ButtonPressed);
         go.AddChild(goButton);
-        var first = new Button { Text = "First level", CustomMinimumSize = new Vector2(120f, 34f) };
+        var first = new Button { Text = "Depth 1", CustomMinimumSize = new Vector2(120f, 34f) };
         first.Pressed += () => GoTo?.Invoke(LevelId.FirstRun, _fullHp.ButtonPressed);
         go.AddChild(first);
         _fullHp = new CheckBox { Text = "Arrive cleansed", ButtonPressed = true };
@@ -279,7 +273,7 @@ public partial class DebugMenu : Control
             + $"In {_world.Water.Name}: reach x {l.Reach:0.00} · punch x {l.Punch:0.00} · halo x {l.Halo:0.00}";
     }
 
-    LevelId Selected => new((int)_cycle.Value, (int)_depth.Value, (int)_level.Value);
+    LevelId Selected => new((int)_cycle.Value, (int)_depth.Value, 1);
 
     /// <summary>Fills the menu from the run and slides it in.</summary>
     public void Open(PlaneRun run, ItemCatalog? catalog, SeedCode seed, LevelId current, bool floorFog, PlaneWorld world)
@@ -301,8 +295,6 @@ public partial class DebugMenu : Control
         _where.Text = $"Seed {seed} · now on {current}";
         _cycle.SetValueNoSignal(current.Cycle);
         _depth.SetValueNoSignal(current.Depth);
-        _level.SetValueNoSignal(current.Level);
-        ClampLevel();
         Refresh(run);
         _opening = true;
         Visible = true;
@@ -335,15 +327,6 @@ public partial class DebugMenu : Control
     public void Refresh(PlaneRun run)
     {
         foreach (var (id, check) in _pearls) check.SetPressedNoSignal(run.Items.Contains(id));
-    }
-
-    /// <summary>A depth's levels run up to its boss level (4 or 5, from the seed).</summary>
-    void ClampLevel()
-    {
-        int boss = LevelPlan.BossLevel(_seed, (int)_cycle.Value, (int)_depth.Value);
-        _level.MaxValue = boss;
-        if (_level.Value > boss) _level.SetValueNoSignal(boss);
-        _bossNote.Text = (int)_level.Value == boss ? $"boss level (of {boss})" : $"boss on level {boss}";
     }
 
     void BuildPearls()

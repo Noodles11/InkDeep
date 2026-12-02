@@ -10,14 +10,16 @@ reef's map, zones, cave mouths in regions, homeward current, charts, lost light 
 
 - **A jelly is a save slot.** The title's jellyfish cards (docs/TITLE-MENU.md) are the three slots. Choosing
   one continues her dive where it stands, or starts a new one.
-- **A dive** (`Jelly.Dive`, a `SuspendedRun`) runs Depth 1 to Depth 5 down a graph of reefs (`DiveGraph`,
-  docs/LIGHT-AND-GRAPH.md §6): five rows a depth, the boss alone on the fifth (in the crossover the fifth is an open level too, its boss met in its sea arena as on every open level, and where she dives in its sea picks the biome below at a fork: GAME.md §5), each reef 2–3 holes down to
-  reefs of the row below, then loops to the next cycle. It is saved at the start of every reef, with the reef she is
+- **A dive** (`Jelly.Dive`, a `SuspendedRun`) runs Depth 1 to Depth 11 in the crossover, one open level a depth, each
+  dive one depth down (`Biomes.Exits`; where she dives picks the biome below at a fork: GAME.md §4–5). The shelved dive
+  ran down a graph of reefs instead (`DiveGraph`, docs/LIGHT-AND-GRAPH.md §6): five rows a depth, the boss alone on the
+  fifth, each reef 2–3 holes down to reefs of the row below, then looping to the next cycle. It is saved at the start of every reef, with the reef she is
   on (its lane) and the reefs she has been on (`SuspendedRun.Lane`, `Reefs`).
 - **Its seed** comes from the jelly's own seed and how many dives she has ended (`Dives.SeedOf`), so every dive is a
   different reef.
-- **No tutorial** (0.130.0). Every dive, a new jelly's first included, starts in Depth 1 (`Dives.StartOf`,
-  `LevelId.FirstRun`).
+- **No tutorial, no levels** (0.130.0, 0.132.0). Every dive, a new jelly's first included, starts in Depth 1
+  (`Dives.StartOf`, `LevelId.FirstRun`), and the tutorial's code is gone. A dive saved before 0.132.0 takes up at the
+  depth she saw, at its start.
 - **The crossover's finale** (0.131.0). Depths count continuously across the graph's internal cycles. Depth 10 is one
   quiet stretch of open reef with no life or places. The player can dive from anywhere there. The descent to Depth 11
   is 63 m, three times a normal open-sea descent, and lands at the edge of a single arena. Entering the arena starts
@@ -86,8 +88,7 @@ A haven is a small safe sub-level behind a reef's mouth (`PoiKind.Haven`), as a 
 into the mouth at the end of its spur, left by its way out, back out of the mouth onto the reef.
 
 - **Where** (`LevelPlan.Havens`, `PlaceRules.Haven`): about a third of the reefs from a depth's second row (34%), and
-  always the first reef of each depth's second row, so every dive meets one; never on a boss's reef. The tutorial's
-  second level has one. (No reef of the dive's graph is a haven: Lantern Bay's hand-drawn reef is retired.)
+  always the first reef of each depth's second row, so every dive meets one; never on a boss's reef. (No reef of the dive's graph is a haven: Lantern Bay's hand-drawn reef is retired.)
 - **Its shape** (`HavenLayout`, 80 m square, mirrored at random): a gate chamber where her way in is cut, a lagoon in
   its middle with the shop's cave off its far side, a market nook and a nook with the Tide Fan either side; the mirror
   in the lagoon, a home for each neighbour round the water.
@@ -106,7 +107,7 @@ into the mouth at the end of its spur, left by its way out, back out of the mout
 
 *(On the crossover branch no neighbour waits at Depth 1: its boss is Queen Clam, GAME.md §14.)*
 
-The dive has five depths below the tutorial, and each one's boss (on its fifth level) is a neighbour as the Leak made
+The shelved dive has five depths, and each one's boss (on its fifth level) is a neighbour as the Leak made
 her (`Dives.FolkBossOf`, `TopDownMain.DiveBoss`, `FolkBosses`): Depth 1 Grandmother Tull, Depth 2 Kip, Depth 3 Fennel,
 Depth 4 Ottilie, Depth 5 Bubbles, each at her own level. Freeing her saves her as freed at once, unlocks her for every
 later haven, and from then on her depth's boss is the Leak's own, Drippus Prime.

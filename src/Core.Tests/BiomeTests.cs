@@ -11,63 +11,63 @@ using Xunit;
 namespace OctoShoots.Core.Tests;
 
 /// <summary>
-/// The crossover's route (docs/proposals/CROSSOVER.md §8, Run.Biomes): a biome a depth, the first depth's arena opening
-/// two ways down (the Kelp Forest and the Shipwreck Graveyard), the branch kept for the depth, both leading on to the
+/// The crossover's route (docs/proposals/CROSSOVER.md §8, Run.Biomes): two depths a biome, the dive from Depth 2 forking
+/// two ways down (the Kelp Forest and the Shipwreck Graveyard), the branch kept for the biome, both leading on to the
 /// Sunken Ruins; each biome's boss, creatures and treasure.
 /// </summary>
 public class BiomeTests
 {
     /// <summary>A level of a depth as the player counts them (1 the Sunlit Reef).</summary>
     static LevelId At(int shownDepth, int level, int branch = 0) =>
-        new LevelId(1, shownDepth + LevelPlan.Tutorial, level) { Branch = branch };
+        new LevelId(1, shownDepth, level) { Branch = branch };
 
     [Fact]
-    public void Each_depth_is_its_biome_and_the_second_branches()
+    public void Two_depths_a_biome_and_the_dives_from_Depth_2_and_6_fork()
     {
-        Assert.Equal(Biome.SunlitReef, Biomes.Of(LevelId.First));
-        Assert.Equal(Biome.SunlitReef, Biomes.Of(At(1, 3)));
-        Assert.Equal(Biome.KelpForest, Biomes.Of(At(2, 1)));
-        Assert.Equal(Biome.Shipwreck, Biomes.Of(At(2, 1, branch: 1)));
-        Assert.Equal(Biome.SunkenRuins, Biomes.Of(At(3, 2)));
-        Assert.Equal(Biome.AlienWreckage, Biomes.Of(At(4, 1)));
-        Assert.Equal(Biome.DrownedTemple, Biomes.Of(At(4, 1, branch: 1)));
-        Assert.Equal(Biome.Atlantis, Biomes.Of(At(5, 3)));
-        // The Ruins' arena branches again, to the Alien Wreckage and the Drowned Temple; both go on to Atlantis.
-        var below = Biomes.Exits(TestLevels.Seed, At(3, LevelStocking.LevelsPerDepth));
+        Assert.Equal(Biome.SunlitReef, Biomes.Of(LevelId.FirstRun));
+        Assert.Equal(Biome.SunlitReef, Biomes.Of(At(2, 1)));
+        Assert.Equal(Biome.KelpForest, Biomes.Of(At(3, 1)));
+        Assert.Equal(Biome.Shipwreck, Biomes.Of(At(4, 1, branch: 1)));
+        Assert.Equal(Biome.SunkenRuins, Biomes.Of(At(5, 1)));
+        Assert.Equal(Biome.SunkenRuins, Biomes.Of(At(6, 1)));
+        Assert.Equal(Biome.AlienWreckage, Biomes.Of(At(7, 1)));
+        Assert.Equal(Biome.DrownedTemple, Biomes.Of(At(8, 1, branch: 1)));
+        Assert.Equal(Biome.Atlantis, Biomes.Of(At(9, 1)));
+        Assert.Equal(Biome.Atlantis, Biomes.Of(At(11, 1)));
+        // The Ruins fork again, to the Alien Wreckage and the Drowned Temple; both go on to Atlantis.
+        var below = Biomes.Exits(TestLevels.Seed, At(6, 1));
         Assert.Equal(new[] { Biome.AlienWreckage, Biome.DrownedTemple }, below.Select(Biomes.Of));
-        Assert.Equal(Biome.Atlantis, Biomes.Of(Assert.Single(Biomes.Exits(TestLevels.Seed, At(4, LevelStocking.LevelsPerDepth, branch: 1)))));
+        Assert.Equal(Biome.Atlantis, Biomes.Of(Assert.Single(Biomes.Exits(TestLevels.Seed, At(8, 1, branch: 1)))));
     }
 
     [Fact]
-    public void Queen_Clams_arena_opens_one_way_to_each_biome_below_and_the_branch_is_kept_down_the_depth()
+    public void Every_dive_goes_a_depth_down_the_fork_s_branch_kept_through_its_biome()
     {
         var seed = TestLevels.Seed;
-        int boss = LevelStocking.LevelsPerDepth;
-        var below = Biomes.Exits(seed, At(1, boss));
-        Assert.Equal(2, below.Count);
+        var next = Assert.Single(Biomes.Exits(seed, At(1, 1)));
+        Assert.Equal((2, 1), (next.Depth, next.Level));
+        var below = Biomes.Exits(seed, At(2, 1));
         Assert.Equal(new[] { Biome.KelpForest, Biome.Shipwreck }, below.Select(Biomes.Of));
-        Assert.All(below, e => Assert.Equal(1, e.Level));
-        // Down the Shipwreck's levels its branch is kept, and its own boss leads one way on, to the Ruins.
-        var at = below[1];
-        for (int level = 1; level < boss; level++)
-        {
-            var next = Assert.Single(Biomes.Exits(seed, at));
-            Assert.Equal(1, next.Branch);
-            Assert.Equal(Biome.Shipwreck, Biomes.Of(next));
-            at = next;
-        }
-        Assert.Equal(boss, at.Level);
-        var ruins = Assert.Single(Biomes.Exits(seed, at));
+        Assert.All(below, e => Assert.Equal((3, 1), (e.Depth, e.Level)));
+        // Down the Shipwreck its branch is kept, then the Ruins (no branch of their own).
+        var wreck = Assert.Single(Biomes.Exits(seed, below[1]));
+        Assert.Equal((4, 1), (wreck.Depth, wreck.Branch));
+        Assert.Equal(Biome.Shipwreck, Biomes.Of(wreck));
+        var ruins = Assert.Single(Biomes.Exits(seed, wreck));
         Assert.Equal(Biome.SunkenRuins, Biomes.Of(ruins));
         Assert.Equal(0, ruins.Branch);
+        // The last dive: into the final arena, which leads nowhere.
+        var final = Assert.Single(Biomes.Exits(seed, At(10, 1)));
+        Assert.Equal(Crossover.FinalReef, final);
+        Assert.Empty(Biomes.Exits(seed, final));
     }
 
     [Fact]
     public void The_two_branches_are_different_levels()
     {
         var streams = new RunStreams(TestLevels.Seed);
-        var kelp = TopDownGenerator.Generate(streams, At(2, 1), crossover: true);
-        var wreck = TopDownGenerator.Generate(streams, At(2, 1, branch: 1), crossover: true);
+        var kelp = TopDownGenerator.Generate(streams, At(3, 1), crossover: true);
+        var wreck = TopDownGenerator.Generate(streams, At(3, 1, branch: 1), crossover: true);
         Assert.Equal(Biome.KelpForest, kelp.Biome);
         Assert.Equal(Biome.Shipwreck, wreck.Biome);
         Assert.False(kelp.Heights.SequenceEqual(wreck.Heights));
@@ -78,24 +78,24 @@ public class BiomeTests
     [Fact]
     public void A_branch_arena_s_Crack_is_two_vortices_each_to_its_biome()
     {
-        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), At(1, LevelStocking.LevelsPerDepth), crossover: true);
+        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), At(2, LevelStocking.LevelsPerDepth), crossover: true);
         Assert.True(map.HasBoss);
         Assert.Equal(2, map.Holes.Count);
         Assert.All(map.Holes, h => Assert.True(map.Shaft.Contains(h.Shaft.Center)));
         Assert.Equal(new[] { Biome.KelpForest, Biome.Shipwreck }, map.Holes.Select(h => Biomes.Of(h.To)));
         // (Not a branch: the Kelp Forest's arena has its one Crack.)
-        var kelp = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), At(2, LevelStocking.LevelsPerDepth), crossover: true);
+        var kelp = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), At(4, LevelStocking.LevelsPerDepth), crossover: true);
         var only = Assert.Single(kelp.Holes);
         Assert.Equal(Biome.SunkenRuins, Biomes.Of(only.To));
     }
 
     [Theory]
     [InlineData(Biome.SunlitReef, 1, "Queen Clam")]
-    [InlineData(Biome.KelpForest, 2, "Tull")]
-    [InlineData(Biome.Shipwreck, 2, "Kip")]
-    [InlineData(Biome.SunkenRuins, 3, "Ottilie")]
-    [InlineData(Biome.AlienWreckage, 4, "Dragonet")]
-    [InlineData(Biome.DrownedTemple, 4, "Fennel")]
+    [InlineData(Biome.KelpForest, 3, "Tull")]
+    [InlineData(Biome.Shipwreck, 3, "Kip")]
+    [InlineData(Biome.SunkenRuins, 5, "Ottilie")]
+    [InlineData(Biome.AlienWreckage, 7, "Dragonet")]
+    [InlineData(Biome.DrownedTemple, 7, "Fennel")]
     public void Each_biome_s_boss_holds_a_corrupted_pearl(Biome biome, int depth, string name)
     {
         var spec = BossRoster.For(TestLevels.Seed.Value, 1, depth, crossover: true, biome: biome);
@@ -110,7 +110,7 @@ public class BiomeTests
     public void A_biome_s_creatures_are_its_roster_s()
     {
         var streams = new RunStreams(TestLevels.Seed);
-        foreach (var (id, biome) in new[] { (At(2, 2), Biome.KelpForest), (At(2, 2, 1), Biome.Shipwreck), (At(3, 2), Biome.SunkenRuins) })
+        foreach (var (id, biome) in new[] { (At(3, 2), Biome.KelpForest), (At(3, 2, 1), Biome.Shipwreck), (At(5, 2), Biome.SunkenRuins) })
         {
             var map = TopDownGenerator.Generate(streams, id, crossover: true);
             var r = Biomes.Roster(biome);
@@ -156,7 +156,7 @@ public class BiomeTests
     public void Each_biome_s_levels_are_made_from_its_cells()
     {
         var streams = new RunStreams(TestLevels.Seed);
-        foreach (var (depth, branch) in new[] { (2, 0), (2, 1), (3, 0) })
+        foreach (var (depth, branch) in new[] { (3, 0), (3, 1), (5, 0) })
             for (int level = 1; level <= LevelStocking.LevelsPerDepth; level++)
             {
                 var map = TopDownGenerator.Generate(streams, At(depth, level, branch), crossover: true);
@@ -168,12 +168,12 @@ public class BiomeTests
 
     [Theory]
     [InlineData(1, 0)]
-    [InlineData(2, 0)]
-    [InlineData(2, 1)]
     [InlineData(3, 0)]
-    [InlineData(4, 0)]
-    [InlineData(4, 1)]
+    [InlineData(3, 1)]
     [InlineData(5, 0)]
+    [InlineData(7, 0)]
+    [InlineData(7, 1)]
+    [InlineData(9, 0)]
     public void Every_level_of_a_biome_is_built_only_from_that_biome_s_own_cells(int shownDepth, int branch)
     {
         var biome = Biomes.Of(At(shownDepth, 1, branch));
@@ -207,7 +207,7 @@ public class BiomeTests
     [Fact]
     public void A_saved_run_keeps_its_branch()
     {
-        var id = At(2, 3, branch: 1);
+        var id = At(3, 1, branch: 1);
         var saved = new SuspendedRun { Seed = TestLevels.Seed.ToString(), Cycle = id.Cycle, Depth = id.Depth, Level = id.Level, Lane = id.Lane, Branch = id.Branch };
         Assert.Equal(1, saved.Reef().Branch);
         Assert.Equal(Biome.Shipwreck, Biomes.Of(saved.Reef()));

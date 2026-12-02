@@ -17,13 +17,12 @@ static class TestLevels
     /// <summary>A level on the general rules alone (the tutorial's, or the default template's): what the mechanics tests assume.</summary>
     public static bool General(LevelPlan p) => p.Template is null || p.Template.Id == "default";
 
-    /// <summary>The seed's seeded reefs, from the tutorial on, row by row and lane by lane (Run.DiveGraph; no havens).</summary>
+    /// <summary>The seed's seeded reefs, from the first depth on, row by row and lane by lane (Run.DiveGraph; no havens).</summary>
     public static System.Collections.Generic.IEnumerable<LevelId> Reefs()
     {
         var graph = DiveGraph.Of(Seed);
-        for (int row = 1; row <= DiveGraph.RowsOf(LevelPlan.Tutorial); row++) yield return graph.Row(1, LevelPlan.Tutorial, row)[0].Id;
         for (int cycle = 1; cycle <= 2; cycle++)
-        for (int depth = LevelPlan.Tutorial + 1; depth <= LevelPlan.Depths; depth++)
+        for (int depth = 1; depth <= LevelPlan.Depths; depth++)
         for (int row = 1; row <= DiveGraph.RowsOf(depth); row++)
             foreach (var node in graph.Row(cycle, depth, row))
                 if (node.Kind != ReefKind.Haven) yield return node.Id;
@@ -47,7 +46,7 @@ static class TestLevels
     /// <summary>A level with a shop.</summary>
     /// <summary>A haven (docs/DIVE.md §4), which holds the shop: the k-th of a few made from the seed.</summary>
     public static LevelMap Haven(int k = 0) => Havens.GetOrAdd(k, i =>
-        TopDownGenerator.GenerateHaven(Seed, new LevelId(701, LevelPlan.Tutorial + 1 + i % 4, 1 + i), System.Numerics.Vector2.UnitX));
+        TopDownGenerator.GenerateHaven(Seed, new LevelId(701, 1 + i % 4, 1 + i), System.Numerics.Vector2.UnitX));
 
     static readonly ConcurrentDictionary<int, LevelMap> Havens = new();
 

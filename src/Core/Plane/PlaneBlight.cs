@@ -367,8 +367,7 @@ public sealed partial class PlaneWorld
         // The adventure's ink is in the water (InkDots), not on the ground: its field starts clean.
         var field = Corruption = Options.Adventure ? new CorruptionField() : CorruptionField.ForMap(Map);
         if (Options.Adventure) return;
-        // The tutorial's open rift has no arena to cleanse: its Crack is open from the start.
-        if (Map.HasBoss && !Map.Rift)
+        if (Map.HasBoss)
         {
             ArenaArea = new CorruptArea { Center = ArenaCenter, Radius = ArenaRadius, Arena = true, Cells = field.CellsWithin(ArenaCenter, ArenaRadius) };
             Areas.Add(ArenaArea);
@@ -786,7 +785,7 @@ public sealed partial class PlaneWorld
     MurkKind KindAt(float seed)
     {
         float roll = seed * 0.618034f % 1f;
-        float share = BlightTuning.VariantShare(Map.Id.ShownDepth);
+        float share = BlightTuning.VariantShare(Map.Id.Depth);
         return roll >= share ? MurkKind.Basic : roll < share * 0.5f ? MurkKind.Thrower : MurkKind.Hunter;
     }
 
@@ -911,7 +910,7 @@ public sealed partial class PlaneWorld
                 var at = CorruptionField.CellCentre(cell % CorruptionField.N, cell / CorruptionField.N);
                 if (field.Density[cell] < BlightTuning.BudDensity || Vector2.Distance(at, p.Position) < BlightTuning.BudClearance || !Clear(at, BlightTuning.MurkRadius)) continue;
                 // Now and then a prime (else a murkling), where the level still holds ink enough for it.
-                bool prime = Map.Id.ShownDepth >= 2 && _primesBorn < BlightTuning.PrimePerLevel && !Murklings.Any(x => x.Alive && x.Prime && x.Area == index)
+                bool prime = Map.Id.Depth >= 2 && _primesBorn < BlightTuning.PrimePerLevel && !Murklings.Any(x => x.Alive && x.Prime && x.Area == index)
                     && _blightRng.NextFloat() < BlightTuning.PrimeChance + BlightTuning.PrimeChancePerMenace * Menace
                     && Vector2.Distance(at, p.Position) > BlightTuning.PrimeClearance && Clear(at, BlightTuning.PrimeBody);
                 if ((prime ? Bud(at, index, prime: true) : null) is null && Bud(at, index) is null) continue;

@@ -253,8 +253,8 @@ public sealed partial class PlaneWorld
     /// PlaneSeals' BarArena; never a sea arena's).
     /// </summary>
     public bool BossBattle { get; private set; }
-    /// <summary>A boss arena on the level: a boss level's (not the tutorial's rift), or an open level's sea arena while it is in the window.</summary>
-    public bool HasArena => Map.HasBoss && !Map.Rift || _seaArena is not null;
+    /// <summary>A boss arena on the level: a boss level's, or an open level's sea arena while it is in the window.</summary>
+    public bool HasArena => Map.HasBoss || _seaArena is not null;
     public Vector2 ArenaCenter => _seaArena?.At ?? Map.Exit.Position;
     public float ArenaRadius => _seaArena?.Radius ?? Map.Exit.Radius;
 
@@ -343,14 +343,13 @@ public sealed partial class PlaneWorld
 
     /// <summary>
     /// Only a boss level has one: it waits on the Crack, which stays shut until it is freed. It is the roster's boss for
-    /// this loop's depth (BossRoster), unless the options name one. The tutorial's open rift has the arena but no boss,
-    /// and its Crack is open.
+    /// this loop's depth (BossRoster), unless the options name one.
     /// </summary>
     void PlaceBoss()
     {
         if (!HasArena) return;
         // (A template boss level is the crossover's: its roster, CROSSOVER.md §8.)
-        SpawnBoss(Options.Boss ?? BossRoster.For(Map.Seed, Map.Cycle, Math.Max(1, Map.Depth - LevelPlan.Tutorial), crossover: Map.Templated, biome: Map.Biome));
+        SpawnBoss(Options.Boss ?? BossRoster.For(Map.Seed, Map.Cycle, Math.Max(1, Map.Depth), crossover: Map.Templated, biome: Map.Biome));
         ExitOpen = false;
     }
 

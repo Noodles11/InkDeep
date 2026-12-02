@@ -58,7 +58,7 @@ public sealed partial class PlaneWorld
     public List<Den> Dens { get; } = new();
 
     /// <summary>
-    /// A den in every nave that holds no place (the tutorial's too), but for one in the arena or in a safe place's clean
+    /// A den in every nave that holds no place but for one in the arena or in a safe place's clean
     /// water; a template's absent kinds stay absent, and a quiet level's dens and the small naves' hold a single murkling.
     /// </summary>
     void PlaceDens(CorruptionField field)

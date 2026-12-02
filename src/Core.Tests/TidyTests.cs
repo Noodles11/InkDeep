@@ -22,8 +22,8 @@ public class TidyTests
 
     static PlaneWorld World(Biome biome, bool tidy, int level = 1)
     {
-        var (depth, branch) = biome switch { Biome.Shipwreck => (2, 1), Biome.DrownedTemple => (4, 1), Biome.Atlantis => (5, 0), _ => (1, 0) };
-        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, depth + LevelPlan.Tutorial, level) with { Branch = branch }, crossover: true);
+        var (depth, branch) = biome switch { Biome.Shipwreck => (3, 1), Biome.DrownedTemple => (7, 1), Biome.Atlantis => (9, 0), _ => (1, 0) };
+        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, depth, level) with { Branch = branch }, crossover: true);
         return new PlaneWorld(map, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()),
             new PlaneOptions { Adventure = true, Glow = false, Gun = true, Optics = true, Specks = true, Flora = true, Pockets = true, Fauna = true, Tidy = tidy });
     }

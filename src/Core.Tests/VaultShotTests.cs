@@ -22,7 +22,7 @@ public class VaultShotTests
         PlaneVault? popped = null;
         for (int level = 1; level <= 4 && popped is null; level++)
         {
-            var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, 1 + LevelPlan.Tutorial, level), crossover: true);
+            var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, 1, level), crossover: true);
             var w = new PlaneWorld(map, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()), new PlaneOptions { Adventure = true, Glow = false, Gun = true });
             w.Murklings.Clear();
             foreach (var vault in w.Vaults)

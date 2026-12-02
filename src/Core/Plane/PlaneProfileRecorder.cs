@@ -84,18 +84,14 @@ public sealed class PlaneProfileRecorder
     }
 
     /// <summary>
-    /// She is on a new level: the furthest reach (depths count on through the loops, the tutorial as 1 and only in the
-    /// first: the second pass's first depth is 8), and the pearls the level offers are now seen.
+    /// She is on a new depth: the furthest reach (depths count on through the loops: the second pass's first depth is 12),
+    /// and the pearls the level offers are now seen.
     /// </summary>
     public void EnterLevel(PlaneWorld world, LevelId level)
     {
         var s = Profile.Stats;
-        int depth = (level.Cycle - 1) * (LevelPlan.Depths - LevelPlan.Tutorial) + level.Depth;
-        if (depth > s.BestDepth || depth == s.BestDepth && level.Level > s.BestRoom)
-        {
-            s.BestDepth = depth;
-            s.BestRoom = level.Level;
-        }
+        int depth = (level.Cycle - 1) * LevelPlan.Depths + level.Depth;
+        if (depth > s.BestDepth) s.BestDepth = depth;
         foreach (var pearl in world.Pearls) Profile.SeenItems.Add(pearl.ItemId);
         foreach (var stand in world.Stands)
             if (stand.Kind == StandKind.Pearl) Profile.SeenItems.Add(stand.ItemId);

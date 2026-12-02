@@ -101,10 +101,10 @@ public sealed partial class PlaneWorld
             for (int i = Rolled(SeaFeature * PerTile, rng); i > 0; i--)
             {
                 Features = has[rng.Int(has.Count)];
-                if (Options.Optics && !Map.Rift) PlaceOpticWalls();
-                if (Options.Flora && !Map.Rift) PlaceFlora();
-                if (Options.Pockets && !Map.Rift) PlacePockets();
-                if (Options.Fauna && !Map.Rift) PlaceFauna();
+                if (Options.Optics) PlaceOpticWalls();
+                if (Options.Flora) PlaceFlora();
+                if (Options.Pockets) PlacePockets();
+                if (Options.Fauna) PlaceFauna();
             }
             float n = ChargeStoneCount / SeaTiles;
             PlaceChargeStones(min + new Vector2(2f), max - new Vector2(2f), (int)n + (rng.NextFloat() < n - (int)n ? 1 : 0), 300, rng);

@@ -191,7 +191,7 @@ public class PlaneCombatTests
         w.Player.Position = w.Player.PrevPosition = mob.Position + new Vector2(mob.Radius + 0.2f, 0f);
         float hp = w.Player.Hp;
         w.Step(default);
-        Assert.Equal(hp - PufferlingTuning.SpineDamage, w.Player.Hp);
+        Assert.Equal(hp - PufferlingTuning.SpineDamage * w.HurtScale, w.Player.Hp, 3);
         Assert.Contains(w.Events, e => e.Type == PlaneEventType.PlayerHit && e.Source == DamageSource.PufferSpines);
     }
 

@@ -609,9 +609,8 @@ public partial class TopDownMain : Node3D
             string Value(string prefix) => arg[prefix.Length..];
             if (arg.StartsWith("--seed=") && SeedCode.TryParse(Value("--seed="), out var seed)) _seed = seed;
             else if (arg.StartsWith("--cycle=") && int.TryParse(Value("--cycle="), out int c)) _id = _id with { Cycle = Math.Max(1, c) };
-            else if (arg.StartsWith("--depth=") && int.TryParse(Value("--depth="), out int d)) _id = _id with { Depth = Math.Clamp(d, LevelPlan.Tutorial + 1, LevelPlan.Depths) };
+            else if (arg.StartsWith("--depth=") && int.TryParse(Value("--depth="), out int d)) _id = _id with { Depth = Math.Clamp(d, 1, LevelPlan.Depths) };
             else if (arg.StartsWith("--run-depth=") && int.TryParse(Value("--run-depth="), out int runDepth)) _id = Crossover.AtDepth(Math.Clamp(runDepth, 1, Crossover.FinalDepth));
-            else if (arg.StartsWith("--level=") && int.TryParse(Value("--level="), out int l)) _id = _id with { Level = Math.Clamp(l, 1, 5) };
             // Verification: the reef across that row of the dive's graph (from 0 at the left).
             else if (arg.StartsWith("--lane=") && int.TryParse(Value("--lane="), out int lane)) _id = _id with { Lane = Math.Max(0, lane) };
             // (The crossover's branch, Biomes: --depth=3 --branch=1 is the Shipwreck Graveyard.)
@@ -740,7 +739,7 @@ public partial class TopDownMain : Node3D
         }
         // The reef as the dive's graph has it (a haven where it is one), unless one is asked for.
         bool haven = _id.Haven;
-        _id = Crossover.IsApproach(_id) || Crossover.IsFinale(_id) ? Crossover.Normalize(_id) : DiveGraph.Of(_seed).Resolve(_id);
+        _id = Crossover.On && !_id.Haven ? Crossover.Normalize(_id) : DiveGraph.Of(_seed).Resolve(_id);
         if (haven) _id = _id with { Haven = true };
     }
 
@@ -791,7 +790,7 @@ public partial class TopDownMain : Node3D
     OctoShoots.Core.Bosses.BossSpec? DebugBossSpec()
     {
         if (_dbgBoss is null) return null;
-        int depth = Math.Max(1, _map.Depth - LevelPlan.Tutorial);
+        int depth = Math.Max(1, _map.Depth);
         return _dbgBoss == "queen" ? OctoShoots.Core.Bosses.BossGenerator.QueenClam(_map.Seed, _map.Cycle, depth)
             : _dbgBoss is "drippus" || _dbgBoss.Equals(nameof(OctoShoots.Core.Bosses.BossConcept.TheBrood), StringComparison.OrdinalIgnoreCase)
                 ? OctoShoots.Core.Bosses.BossGenerator.DrippusPrime(_map.Seed, _map.Cycle, depth)
@@ -816,7 +815,7 @@ public partial class TopDownMain : Node3D
     PlaneOptions? DiveBoss()
     {
         // (The crossover's bosses are its biomes', CROSSOVER.md §8: BossRoster's, no neighbour waiting.)
-        if (!_map.HasBoss || _map.Rift || OctoShoots.Core.Run.Crossover.On || _jelly is not { } jelly || Dives.FolkBossOf(_id, jelly) is not { } folk || Folk.Get(folk) is not { } n
+        if (!_map.HasBoss || OctoShoots.Core.Run.Crossover.On || _jelly is not { } jelly || Dives.FolkBossOf(_id, jelly) is not { } folk || Folk.Get(folk) is not { } n
             || OctoShoots.Core.Bosses.FolkBosses.For(n.Id, n.Level, _map.Menace) is not { } spec) return null;
         var d = PlaneOptions.Default;
         return new PlaneOptions { Corruption = d.Corruption, Pufferlings = d.Pufferlings, Vases = d.Vases, Adventure = d.Adventure, Shots = d.Shots, Glow = d.Glow, BeamBurn = d.BeamBurn, Gun = d.Gun, FastShots = d.FastShots, RubyMurklings = d.RubyMurklings, SwitchableLight = d.SwitchableLight, Boss = spec };
@@ -889,7 +888,7 @@ public partial class TopDownMain : Node3D
     public static (SeedCode Seed, LevelId Id, float Luck) DiveStart(Jelly jelly) =>
         jelly.Dive is { } dive && SeedCode.TryParse(dive.Seed, out var seed) ? (seed, DiveLevel(dive), dive.Luck) : (Dives.SeedOf(jelly), Dives.StartOf(jelly), 0f);
 
-    /// <summary>A saved dive's reef (the tutorial's too).</summary>
+    /// <summary>A saved dive's reef.</summary>
     static LevelId DiveLevel(SuspendedRun dive) => dive.Reef();
 
     /// <summary>A dive's haven's map (data/maps/haven.json).</summary>

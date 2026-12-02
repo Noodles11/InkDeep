@@ -157,7 +157,7 @@ public partial class TopDownMain
     void NoteChainEvent(in PlaneEvent e)
     {
         if (_jelly is null) return;
-        string depth = Chains.DepthZone(_id.ShownDepth);
+        string depth = Chains.DepthZone(_id.Depth);
         if (e.Type == PlaneEventType.PrimeFreed) NoteChain(StepKind.Prime, zone: depth);
         else if (e.Type == PlaneEventType.LeakSealed) NoteChain(StepKind.Seal, zone: depth);
     }
@@ -173,11 +173,11 @@ public partial class TopDownMain
         // (A labyrinth is no find.)
         else if (InDiveCave)
         {
-            if (!InLabyrinth) NoteChain(StepKind.Find, zone: Chains.DepthZone(_id.ShownDepth));
+            if (!InLabyrinth) NoteChain(StepKind.Find, zone: Chains.DepthZone(_id.Depth));
         }
-        else if (!_id.IsTutorial)
+        else
         {
-            NoteChain(StepKind.Enter, zone: Chains.DepthZone(_id.ShownDepth));
+            NoteChain(StepKind.Enter, zone: Chains.DepthZone(_id.Depth));
             NoteChain(StepKind.Enter, zone: Chains.CycleZone(_id.Cycle));
         }
     }
@@ -191,7 +191,7 @@ public partial class TopDownMain
     IEnumerable<(System.Numerics.Vector2 At, Color Colour)> ChainMarks()
     {
         if (_jelly is not { } jelly || _id.Haven || InDiveCave) yield break;
-        string depth = Chains.DepthZone(_id.ShownDepth);
+        string depth = Chains.DepthZone(_id.Depth);
         if (!Chains.Active(jelly).Any(a => a.Step.Kind == StepKind.Find && a.Step.Zone == depth)) yield break;
         for (int i = 0; i < _map.Mouths.Count; i++)
             if (!_world.ShutMouths.Contains(i) && _map.LeakMouth(i)) yield return (_map.Mouths[i].At, ChainGold);

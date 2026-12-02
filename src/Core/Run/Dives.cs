@@ -26,8 +26,8 @@ public static class Dives
     /// </summary>
     public static string? FolkBossOf(LevelId id, Jelly jelly)
     {
-        int depth = id.ShownDepth;
-        if (id.Haven || id.IsTutorial || depth < 1 || depth > OctoShoots.Core.Plane.Folk.All.Length) return null;
+        int depth = id.Depth;
+        if (id.Haven || depth < 1 || depth > OctoShoots.Core.Plane.Folk.All.Length) return null;
         string folk = OctoShoots.Core.Plane.Folk.All[depth - 1].Id;
         return jelly.Freed.Contains(folk) ? null : folk;
     }

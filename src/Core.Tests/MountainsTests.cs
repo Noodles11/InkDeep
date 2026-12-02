@@ -20,7 +20,7 @@ public class MountainsTests
     [InlineData("CRABSHLL")]
     public void NoOpenFloorIsLeftThatSheCannotReach_AndWhatSheCouldReachStaysOpen(string seed)
     {
-        foreach (var id in new[] { LevelId.First, LevelId.FirstRun, new LevelId(1, 2, 3) })
+        foreach (var id in new[] { LevelId.FirstRun, LevelId.FirstRun, new LevelId(1, 2, 3) })
         {
             var map = TopDownGenerator.Generate(new RunStreams(SeedCode.Parse(seed)), id, log: s => { if (s.Contains("mountains")) _out.WriteLine(s); });
             var dist = LevelValidator.Distances(map, map.Start.Position);

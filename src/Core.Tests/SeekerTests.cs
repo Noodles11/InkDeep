@@ -213,8 +213,8 @@ public class SeekerTests
     [Fact]
     public void Depth_1_buds_basic_murklings_only_and_deeper_some_are_variants()
     {
-        var shallow = World(p => p.Id.ShownDepth == 1 && !p.HasBoss);
-        var deep = World(p => p.Id.ShownDepth == 5 && !p.HasBoss);
+        var shallow = World(p => p.Id.Depth == 1 && !p.HasBoss);
+        var deep = World(p => p.Id.Depth == 5 && !p.HasBoss);
         var kinds1 = Enumerable.Range(0, 60).Select(_ => BudAt(shallow, shallow.Player.Position)!.Kind).ToList();
         var kinds5 = Enumerable.Range(0, 60).Select(_ => BudAt(deep, deep.Player.Position)!.Kind).ToList();
         Assert.All(kinds1, k => Assert.Equal(MurkKind.Basic, k));

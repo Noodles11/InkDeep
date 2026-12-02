@@ -41,8 +41,8 @@ public partial class StatsCard : PanelContainer
         _ => "Something unseen",
     };
 
-    /// <summary>The furthest she has reached (BestDepth counts the tutorial as 1, so the depth she sees is one less).</summary>
-    public static string Reach(ProfileStats s) => s.BestDepth > 0 ? $"Depth {s.BestDepth - LevelPlan.Tutorial} · Level {s.BestRoom}" : "—";
+    /// <summary>The furthest depth she has reached.</summary>
+    public static string Reach(ProfileStats s) => s.BestDepth > 0 ? $"Depth {s.BestDepth}" : "—";
 
     public override void _Ready()
     {

@@ -41,7 +41,7 @@ public class PlaneCrabTests
         var crabs = TestLevels.All(_ => true).Select(id => LevelPlan.For(TestLevels.Seed, id)).Where(p => p.Crabs > 0).ToList();
         Assert.NotEmpty(crabs);
         Assert.All(crabs, p => Assert.False(p.HasBoss));
-        Assert.All(crabs, p => Assert.True(p.Id.Depth > LevelPlan.Tutorial + 1));
+        Assert.All(crabs, p => Assert.True(p.Id.Depth > 1));
         Assert.All(crabs.GroupBy(p => (p.Id.Cycle, p.Id.Depth)), g => Assert.Single(g));
     }
 

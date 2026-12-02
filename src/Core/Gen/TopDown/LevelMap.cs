@@ -349,8 +349,6 @@ public sealed class LevelMap
     public bool SilentApproach;
     public bool FinalArena;
     public bool Barren => SilentApproach || FinalArena;
-    /// <summary>The tutorial's open rift: the arena holds no boss, and the Crack stands open from the start.</summary>
-    public bool Rift;
     /// <summary>Its share of a level's water (a dive's leak cave half, docs/DIVE.md §6): the validator's area and the way down scale with it.</summary>
     public float AreaScale = 1f;
     public float Menace;
@@ -489,7 +487,7 @@ public sealed class LevelMap
     public List<CaveChamber> Chambers = new();
     /// <summary>The chambers off the main route, each with its place or its den.</summary>
     public List<Nave> Naves = new();
-    /// <summary>The level's template (null: the general rules alone, as in the tutorial).</summary>
+    /// <summary>The level's template (null: the general rules alone).</summary>
     public LevelTemplate? Template;
     public List<CaveSite> Caves = new();
     public List<Canopy> Canopies = new();
@@ -611,7 +609,6 @@ public sealed class LevelMap
         w.Write(Level);
         w.Write(Attempt);
         w.Write(HasBoss);
-        w.Write(Rift);
         w.Write(Menace);
         V(Shaft.Center);
         V(Shaft.Axis);

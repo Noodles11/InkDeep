@@ -20,10 +20,10 @@ public class FaunaTests
     {
         var (depth, branch) = biome switch
         {
-            Biome.KelpForest => (2, 0), Biome.Shipwreck => (2, 1), Biome.SunkenRuins => (3, 0),
-            Biome.AlienWreckage => (4, 0), Biome.DrownedTemple => (4, 1), Biome.Atlantis => (5, 0), _ => (1, 0),
+            Biome.KelpForest => (3, 0), Biome.Shipwreck => (3, 1), Biome.SunkenRuins => (5, 0),
+            Biome.AlienWreckage => (7, 0), Biome.DrownedTemple => (7, 1), Biome.Atlantis => (9, 0), _ => (1, 0),
         };
-        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, depth + LevelPlan.Tutorial, 2) with { Branch = branch }, crossover: true);
+        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, depth, 2) with { Branch = branch }, crossover: true);
         var w = new PlaneWorld(map, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()),
             new PlaneOptions { Adventure = true, Glow = false, Gun = true, Optics = true, Fauna = true });
         w.Murklings.Clear();

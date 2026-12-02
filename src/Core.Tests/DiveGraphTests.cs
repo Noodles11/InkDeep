@@ -13,13 +13,11 @@ public class DiveGraphTests
 {
     public static IEnumerable<object[]> Seeds => new[] { "KELP7Q2Z", "ABCD2345", "HAVENS23", "QQQQ2222", "REEF5TAR", "ZZZZ9999" }.Select(s => new object[] { s });
 
-    /// <summary>Every reef of the first two loops, depth by depth (with the tutorial's).</summary>
+    /// <summary>Every reef of the first two loops, depth by depth.</summary>
     static IEnumerable<DiveNode> Reefs(DiveGraph g, int cycles = 2)
     {
-        for (int row = 1; row <= DiveGraph.RowsOf(LevelPlan.Tutorial); row++)
-            foreach (var n in g.Row(1, LevelPlan.Tutorial, row)) yield return n;
         for (int cycle = 1; cycle <= cycles; cycle++)
-        for (int depth = LevelPlan.Tutorial + 1; depth <= LevelPlan.Depths; depth++)
+        for (int depth = 1; depth <= LevelPlan.Depths; depth++)
         for (int row = 1; row <= DiveGraph.RowsOf(depth); row++)
             foreach (var n in g.Row(cycle, depth, row)) yield return n;
     }
@@ -29,14 +27,12 @@ public class DiveGraphTests
     public void EachDepthIsFourRowsOfTwoToFourReefsThenItsBossAlone(string seed)
     {
         var g = DiveGraph.Of(SeedCode.Parse(seed));
-        Assert.Single(g.Row(1, LevelPlan.Tutorial, 1));
-        Assert.Single(g.Row(1, LevelPlan.Tutorial, 2));
         // Where every dive begins: one reef.
-        Assert.Single(g.Row(1, LevelPlan.Tutorial + 1, 1));
+        Assert.Single(g.Row(1, 1, 1));
         for (int cycle = 1; cycle <= 2; cycle++)
-        for (int depth = LevelPlan.Tutorial + 1; depth <= LevelPlan.Depths; depth++)
+        for (int depth = 1; depth <= LevelPlan.Depths; depth++)
         {
-            for (int row = cycle == 1 && depth == LevelPlan.Tutorial + 1 ? 2 : 1; row < DiveGraph.RowsOf(depth); row++)
+            for (int row = cycle == 1 && depth == 1 ? 2 : 1; row < DiveGraph.RowsOf(depth); row++)
                 Assert.InRange(g.Row(cycle, depth, row).Count, DiveTuning.MinLanes, DiveTuning.MaxLanes);
             var boss = Assert.Single(g.Row(cycle, depth, DiveGraph.RowsOf(depth)));
             Assert.Equal(ReefKind.Boss, boss.Kind);
@@ -51,7 +47,7 @@ public class DiveGraphTests
         var g = DiveGraph.Of(SeedCode.Parse(seed));
         foreach (var n in Reefs(g))
         {
-            if (n.Id != LevelId.First) Assert.NotEmpty(n.From);
+            if (n.Id != LevelId.FirstRun) Assert.NotEmpty(n.From);
             var exits = g.ExitsOf(n.Id);
             Assert.NotEmpty(exits);
             Assert.Equal(exits.Count, exits.Distinct().Count());
@@ -86,7 +82,7 @@ public class DiveGraphTests
         var code = SeedCode.Parse(seed);
         var g = DiveGraph.Of(code);
         for (int cycle = 1; cycle <= 2; cycle++)
-        for (int depth = LevelPlan.Tutorial + 1; depth <= LevelPlan.Depths; depth++)
+        for (int depth = 1; depth <= LevelPlan.Depths; depth++)
         {
             var rows = Enumerable.Range(1, DiveGraph.RowsOf(depth)).Select(r => g.Row(cycle, depth, r)).ToList();
             Assert.DoesNotContain(rows.SelectMany(r => r), n => n.Kind == ReefKind.Haven || n.Id.Haven);
@@ -101,7 +97,7 @@ public class DiveGraphTests
     {
         var code = SeedCode.Parse(seed);
         var g = DiveGraph.Of(code);
-        for (int depth = LevelPlan.Tutorial + 1; depth <= LevelPlan.Depths; depth++)
+        for (int depth = 1; depth <= LevelPlan.Depths; depth++)
         {
             var reefs = Enumerable.Range(1, 4).SelectMany(r => g.Row(1, depth, r)).ToList();
             Assert.Contains(reefs, n => n.Kind == ReefKind.Treasure);
@@ -123,7 +119,7 @@ public class DiveGraphTests
     [Fact]
     public void MenaceComesFromTheDepthAlone()
     {
-        var d1 = LevelPlan.Tutorial + 1;
+        var d1 = 1;
         Assert.Equal(0f, LevelPlan.MenaceOf(new LevelId(1, d1, 1)));
         Assert.Equal(LevelPlan.MenaceOf(new LevelId(1, d1, 2)), LevelPlan.MenaceOf(new LevelId(1, d1, 5)));
         Assert.True(LevelPlan.MenaceOf(new LevelId(1, d1 + 1, 1)) > LevelPlan.MenaceOf(new LevelId(1, d1, 5)));
@@ -151,7 +147,7 @@ public class DiveGraphTests
         var code = SeedCode.Parse(seed);
         var g = DiveGraph.Of(code);
         int checkedReefs = 0;
-        for (int depth = LevelPlan.Tutorial + 1; depth <= LevelPlan.Tutorial + 2; depth++)
+        for (int depth = 1; depth <= 2; depth++)
         for (int row = 1; row <= DiveGraph.RowsOf(depth); row++)
             foreach (var n in g.Row(1, depth, row))
             {

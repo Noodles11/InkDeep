@@ -47,7 +47,7 @@ public class HavenTests
     public void About_a_third_of_the_reefs_have_a_haven_and_none_a_shop_of_its_own_and_the_graph_has_no_haven_reefs()
     {
         int reefs = 0, havens = 0;
-        foreach (var id in TestLevels.All(p => !p.HasBoss && !p.Id.IsTutorial))
+        foreach (var id in TestLevels.All(p => !p.HasBoss))
         {
             var plan = LevelPlan.For(TestLevels.Seed, id);
             reefs++;

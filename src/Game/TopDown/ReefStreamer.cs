@@ -352,6 +352,27 @@ public partial class ReefStreamer : Node3D
         }
     }
 
+    static Shader? _lineShader;
+    static Shader LineShader => _lineShader ??= GD.Load<Shader>("res://assets/shaders/reef_plane_line.gdshader");
+    static ArrayMesh? _lineQuad;
+    /// <summary>A tile's flat quad (tile metres, 0 to Tile), laid at her plane by its shader.</summary>
+    static ArrayMesh LineQuad
+    {
+        get
+        {
+            if (_lineQuad is not null) return _lineQuad;
+            const float T = ReefField.Tile;
+            var arrays = new Godot.Collections.Array();
+            arrays.Resize((int)Mesh.ArrayType.Max);
+            arrays[(int)Mesh.ArrayType.Vertex] = new[] { new Vector3(0f, 0f, 0f), new Vector3(T, 0f, 0f), new Vector3(T, 0f, T), new Vector3(0f, 0f, T) };
+            arrays[(int)Mesh.ArrayType.Normal] = new[] { Vector3.Up, Vector3.Up, Vector3.Up, Vector3.Up };
+            arrays[(int)Mesh.ArrayType.Index] = new[] { 0, 2, 1, 0, 3, 2 };
+            _lineQuad = new ArrayMesh();
+            _lineQuad.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            return _lineQuad;
+        }
+    }
+
     void Attach((int X, int Z, int Band) key, Built built)
     {
         if (Perf) GD.Print($"SPAN tile build {built.Ms:0.0} ms");
@@ -373,6 +394,10 @@ public partial class ReefStreamer : Node3D
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             CustomAabb = new Aabb(new Vector3(0f, -ReefField.Band, 0f), new Vector3(ReefField.Tile, ReefField.Band, ReefField.Tile)),
         };
+        // Her plane's line (reef_plane_line.gdshader): the edge she collides with, over the rock that hides it.
+        var line = new ShaderMaterial { Shader = LineShader, RenderPriority = -1 };
+        line.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("density_field"), material.GetShaderParameter(OctoShoots.Game.Fx.SN.Of("density_field")));
+        node.AddChild(new MeshInstance3D { Mesh = LineQuad, MaterialOverride = line, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = node.CustomAabb });
         var (highest, lowest) = Visible();
         node.Visible = key.Band - _slice >= highest && key.Band - _slice <= lowest;
         AddChild(node);

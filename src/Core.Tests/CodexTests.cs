@@ -20,7 +20,7 @@ public class CodexTests
 
     static PlaneWorld World()
     {
-        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, 1 + LevelPlan.Tutorial, 2), crossover: true);
+        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, 1, 2), crossover: true);
         return new PlaneWorld(map, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()),
             new PlaneOptions { Adventure = true, Glow = false, Gun = true, Optics = true, Flora = true, Pockets = true, Fauna = true });
     }

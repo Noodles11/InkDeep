@@ -210,8 +210,8 @@ public partial class TitleMain : Node3D
         Engine.MaxFps = _captureDir is null ? _view.MaxFps : 0;
 
         // The first depth's water, and the one under it for the dive.
-        _look = ReefLook.Of(new LevelId(1, 1 + LevelPlan.Tutorial, 1));
-        _lookBelow = ReefLook.Of(new LevelId(1, 2 + LevelPlan.Tutorial, 1));
+        _look = ReefLook.Of(new LevelId(1, 1, 1));
+        _lookBelow = ReefLook.Of(new LevelId(1, 3, 1));
         _env = TopDownMain.MakeEnvironment(_look);
         AddChild(_env);
         ReefLook.SetExtent(WaterSize);
@@ -1000,7 +1000,7 @@ public partial class TitleMain : Node3D
                 Runs = 37, SeededRuns = 6, Deaths = 33, Abandoned = 3, Kills = 1284, RoomsCleared = 112, BossesFreed = 18,
                 BubblesThrown = 48210, FullBubbles = 31, BiggestVolley = 8, DamageDealt = 412880, DamageTaken = 9940,
                 ShellsCollected = 3904, ShellsSpent = 2610, PearlsAbsorbed = 166, UntouchableRooms = 4, PlaySeconds = 33120,
-                LongestRunSeconds = 2467, FastestRoomSeconds = 112, MostShellsInRoom = 74, BestDepth = 1, BestRoom = 6,
+                LongestRunSeconds = 2467, FastestRoomSeconds = 112, MostShellsInRoom = 74, BestDepth = 6,
                 DeathsByCause = new Dictionary<string, int> { ["mob_shot"] = 21, ["boss_pearl"] = 7, ["boss_snap"] = 3, ["royal_pearl"] = 2 },
             },
             Pearls = new Dictionary<string, PearlRecord>

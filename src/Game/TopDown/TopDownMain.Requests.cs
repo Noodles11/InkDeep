@@ -84,7 +84,7 @@ public partial class TopDownMain
         // Grandmother Tull ties the bay's troubles to the fan: none till she is home.
         if (_jelly is not { } jelly || _world is null || !BayOpen(BayService.TideFan)) return;
         // Its asks at the depth she is diving.
-        Requests.FillDive(jelly, System.Math.Max(1, 2 * _id.ShownDepth - 1), _world.Run.CanOffer, _catalog);
+        Requests.FillDive(jelly, System.Math.Max(1, 2 * _id.Depth - 1), _world.Run.CanOffer, _catalog);
     }
 
     /// <summary>A request as a drawer or the pause menu lists it (Enabled: for a carried one, done).</summary>

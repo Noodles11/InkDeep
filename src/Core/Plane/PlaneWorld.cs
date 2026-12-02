@@ -230,16 +230,16 @@ public sealed partial class PlaneWorld
         // A tidy level's few light features and its quiet water (PlaneTidy.cs).
         ChooseFeatures();
         // Mirror plates and lightglass (PlaneOpticWalls.cs).
-        if (Options.Optics && Map.Templated && !Map.Rift) PlaceOpticWalls();
+        if (Options.Optics && Map.Templated) PlaceOpticWalls();
         // Light specks through its water (PlaneSpecks.cs).
-        if (Options.Specks && !Map.Rift) PlaceSpecks();
+        if (Options.Specks) PlaceSpecks();
         PlaceSprings();
         // Plants that answer light and the light rooms (PlaneFlora.cs).
-        if (Options.Flora && Map.Templated && !Map.Rift) PlaceFlora();
+        if (Options.Flora && Map.Templated) PlaceFlora();
         // Local water (PlaneWaterPockets.cs).
-        if (Options.Pockets && Map.Templated && !Map.Rift) PlacePockets();
+        if (Options.Pockets && Map.Templated) PlacePockets();
         // The reef's animals that answer light (PlaneFauna.cs).
-        if (Options.Fauna && Map.Templated && !Map.Rift) PlaceFauna();
+        if (Options.Fauna && Map.Templated) PlaceFauna();
         PlaceChargeStones();
         PlaceSeals();
         if (Options.Corruption || adventure) PlaceCorruption();

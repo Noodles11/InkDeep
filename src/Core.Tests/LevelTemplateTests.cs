@@ -31,7 +31,8 @@ public class LevelTemplateTests
         foreach (string s in Seeds)
         {
             var seed = SeedCode.Parse(s);
-            for (int depth = LevelPlan.Tutorial + 1; depth <= LevelPlan.Depths; depth++)
+            // (The templates were drawn for the shelved dive's five depths.)
+            for (int depth = 1; depth <= 5; depth++)
             {
                 var (templates, treasures) = LevelPlan.DepthTemplates(seed, 1, depth);
                 // The same again (any level's plan is made on its own).
@@ -63,7 +64,7 @@ public class LevelTemplateTests
         {
             var seed = SeedCode.Parse(s);
             var streams = new RunStreams(seed);
-            for (int depth = LevelPlan.Tutorial + 1; depth <= LevelPlan.Depths; depth++)
+            for (int depth = 1; depth <= LevelPlan.Depths; depth++)
             for (int level = 1; level <= LevelPlan.BossLevel(seed, 1, depth); level++)
             foreach (var node in DiveGraph.Of(seed).Row(1, depth, level))
             {

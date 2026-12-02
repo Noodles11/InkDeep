@@ -57,19 +57,18 @@ public sealed class DiveNode
 }
 
 /// <summary>
-/// The dive as a layered graph of reefs (docs/LIGHT-AND-GRAPH.md §6), from the dive's seed alone. The tutorial
-/// is two reefs one wide; below it each depth has four rows of 2–4 reefs (the very first row of the dive one wide), each
+/// The shelved dive as a layered graph of reefs (docs/LIGHT-AND-GRAPH.md §6), from the dive's seed alone (the crossover
+/// keeps only its first rows' kinds: it has no levels). Each depth has four rows of 2–4 reefs (the very first row of the dive one wide), each
 /// reef 2–4 holes down into the row below (now and then a shortcut into the row after), and ends in its boss's reef,
-/// one wide, whose holes lead to every reef of the next depth's first row. Past the last depth the loop begins again
-/// below the tutorial. The generator keeps: every reef reached from above; every reef leading on to its depth's boss;
+/// one wide, whose holes lead to every reef of the next depth's first row. Past the last depth the loop begins again. The generator keeps: every reef reached from above; every reef leading on to its depth's boss;
 /// no two holes of a reef to the same reef; from every reef of a depth's first two rows a haven of the depth can be
 /// reached; no row (two wide or more) all havens. Built a depth at a time
 /// as it is asked for (each depth's havens hang on the routes above it), and kept per seed.
 /// </summary>
 public sealed class DiveGraph
 {
-    /// <summary>Rows in a depth: four of reefs and its boss's (the tutorial: two).</summary>
-    public static int RowsOf(int depth) => depth == LevelPlan.Tutorial ? LevelStocking.TutorialLevels : LevelStocking.LevelsPerDepth;
+    /// <summary>Rows in a depth: four of reefs and its boss's.</summary>
+    public static int RowsOf(int depth) => LevelStocking.LevelsPerDepth;
 
     static readonly Dictionary<ulong, DiveGraph> Graphs = new();
 
@@ -86,14 +85,13 @@ public sealed class DiveGraph
     readonly RunStreams _streams;
     readonly Dictionary<(int Cycle, int Depth, int Row, int Lane), DiveNode> _nodes = new();
     readonly Dictionary<(int Cycle, int Depth, int Row), List<DiveNode>> _rows = new();
-    /// <summary>The last depth built (cycle, depth), in dive order.</summary>
-    (int Cycle, int Depth) _built;
+    /// <summary>The last depth built (cycle, depth), in dive order: (1, 0) before the first.</summary>
+    (int Cycle, int Depth) _built = (1, 0);
 
     DiveGraph(SeedCode seed)
     {
         _seed = seed;
         _streams = new RunStreams(seed);
-        BuildTutorial();
     }
 
     /// <summary>The reef at this place of the graph (its lane past the row's last: the row's last).</summary>
@@ -111,7 +109,6 @@ public sealed class DiveGraph
     {
         lock (this)
         {
-            if (depth == LevelPlan.Tutorial) cycle = 1;
             row = Math.Clamp(row, 1, RowsOf(depth));
             Ensure(cycle, depth);
             return _rows[(cycle, depth, row)];
@@ -131,9 +128,9 @@ public sealed class DiveGraph
     public ReefKind KindOf(LevelId id) => Node(id).Kind;
 
     static (int Cycle, int Depth) Next(int cycle, int depth) =>
-        depth < LevelPlan.Depths ? (cycle, depth + 1) : (cycle + 1, LevelPlan.Tutorial + 1);
+        depth < LevelPlan.Depths ? (cycle, depth + 1) : (cycle + 1, 1);
 
-    static int Order(int cycle, int depth) => depth == LevelPlan.Tutorial ? 0 : (cycle - 1) * (LevelPlan.Depths - LevelPlan.Tutorial) + depth - LevelPlan.Tutorial;
+    static int Order(int cycle, int depth) => (cycle - 1) * LevelPlan.Depths + depth;
 
     void Ensure(int cycle, int depth)
     {
@@ -160,20 +157,6 @@ public sealed class DiveGraph
         to.From.Add(from.Id);
     }
 
-    /// <summary>The tutorial: two reefs, one wide; its rift's hole leads to where every dive begins.</summary>
-    void BuildTutorial()
-    {
-        int t = LevelPlan.Tutorial;
-        DiveNode? above = null;
-        for (int row = 1; row <= RowsOf(t); row++)
-        {
-            var node = Add(1, t, row, 0, 1);
-            if (above is not null) Link(above, node);
-            above = node;
-        }
-        _built = (1, t);
-    }
-
     /// <summary>One depth, below the one built last (whose boss's holes it joins); retried on a fresh stream if any rule breaks.</summary>
     void BuildDepth(int cycle, int depth)
     {
@@ -194,15 +177,16 @@ public sealed class DiveGraph
         }
     }
 
-    /// <summary>The reefs whose holes lead into this depth's first row: the boss's reef above (or the tutorial's rift).</summary>
+    /// <summary>The reefs whose holes lead into this depth's first row: the boss's reef above (none above the first).</summary>
     List<DiveNode> Above(int cycle, int depth)
     {
-        var prev = Order(cycle, depth) == 1 ? (1, LevelPlan.Tutorial) : PrevOf(cycle, depth);
+        if (Order(cycle, depth) == 1) return new List<DiveNode>();
+        var prev = PrevOf(cycle, depth);
         return _rows[(prev.Item1, prev.Item2, RowsOf(prev.Item2))];
     }
 
     static (int, int) PrevOf(int cycle, int depth) =>
-        depth > LevelPlan.Tutorial + 1 ? (cycle, depth - 1) : (cycle - 1, LevelPlan.Depths);
+        depth > 1 ? (cycle, depth - 1) : (cycle - 1, LevelPlan.Depths);
 
     bool TryDepth(Rng rng, int cycle, int depth, List<DiveNode> above)
     {
@@ -279,7 +263,7 @@ public sealed class DiveGraph
         return true;
     }
 
-    DiveNode NodeOf(LevelId id) => _nodes[(id.Depth == LevelPlan.Tutorial ? 1 : id.Cycle, id.Depth, id.Level, id.Lane)];
+    DiveNode NodeOf(LevelId id) => _nodes[(id.Cycle, id.Depth, id.Level, id.Lane)];
 
     /// <summary>Whether a reef has one of this kind straight above or below it on a route.</summary>
     bool NextTo(DiveNode node, ReefKind kind) =>

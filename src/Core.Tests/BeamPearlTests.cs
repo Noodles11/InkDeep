@@ -138,11 +138,11 @@ public class BeamPearlTests
     {
         var w = World("anglerfish_lure");
         var her = w.Map.Start.Position;
-        var shot = new PlaneShot { FromPlayer = true, Damage = PlaneCombatTuning.ShotDamage, Life = 100f, Range = 100f, Hover = 100f, Rest = 1f, Position = her };
+        var shot = new PlaneShot { FromPlayer = true, Damage = PlaneCombatTuning.ShotDamage, Life = 100f, Range = 100f, Hover = 100f, Rest = 1f, Position = her, Line = her };
         w.Shots.Add(shot);
         w.Step(default);
         var plain = World();
-        var other = new PlaneShot { FromPlayer = true, Damage = PlaneCombatTuning.ShotDamage, Life = 100f, Range = 100f, Hover = 100f, Rest = 1f, Position = her };
+        var other = new PlaneShot { FromPlayer = true, Damage = PlaneCombatTuning.ShotDamage, Life = 100f, Range = 100f, Hover = 100f, Rest = 1f, Position = her, Line = her };
         plain.Shots.Add(other);
         plain.Step(default);
         var lure = w.LightOf(shot)!;

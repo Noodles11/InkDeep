@@ -19,8 +19,8 @@ public class SurveyTests
 
     static PlaneWorld World(Biome biome, params string[] pearls)
     {
-        var (depth, branch) = biome switch { Biome.Atlantis => (5, 0), _ => (1, 0) };
-        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, depth + LevelPlan.Tutorial, 2) with { Branch = branch }, crossover: true);
+        var (depth, branch) = biome switch { Biome.Atlantis => (9, 0), _ => (1, 0) };
+        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, depth, 2) with { Branch = branch }, crossover: true);
         var run = new PlaneRun(Catalog.Value, new Tuning());
         foreach (var p in pearls) run.Add(p);
         var w = new PlaneWorld(map, new Tuning(), run,

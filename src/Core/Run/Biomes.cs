@@ -13,12 +13,12 @@ public enum Biome { SunlitReef, KelpForest, Shipwreck, SunkenRuins, AlienWreckag
 public sealed record Roster(EnemyKind[] Lone, EnemyKind[] Pack, EnemyKind[] Thrower, EnemyKind[] Ambusher, EnemyKind[] Guard);
 
 /// <summary>
-/// The crossover's route (docs/proposals/CROSSOVER.md §8): which biome a level is, where each level leads, and which
-/// boss waits in a biome's arena. Depth 1 is the Sunlit Reef; its boss's arena opens two vortices, to the Kelp Forest
-/// (branch 0) or the Shipwreck Graveyard (branch 1), and the branch she took holds for the whole depth
-/// (<see cref="LevelId.Branch"/>); both lead on to the Sunken Ruins (depth 3), whose arena branches again, to the Alien
-/// Wreckage (4a) or the Drowned Temple (4b); both lead on to Atlantis (depth 5, and the depths below it till the Crack
-/// is built).
+/// The crossover's route (docs/proposals/CROSSOVER.md §8): which biome a depth is, where each depth leads, and which
+/// boss waits in a biome's arena. Every dive goes a depth down, Depth 1 to 11, two depths a biome: Depths 1–2 the Sunlit
+/// Reef; the dive from Depth 2 forks (by where she dives, OpenSea.WayDown) to the Kelp Forest (branch 0) or the
+/// Shipwreck Graveyard (branch 1) for Depths 3–4, the branch kept (<see cref="LevelId.Branch"/>); Depths 5–6 the Sunken
+/// Ruins, whose dive from Depth 6 forks again, to the Alien Wreckage or the Drowned Temple (7–8); Depths 9–11 Atlantis
+/// (10 its empty approach, 11 the final arena).
 /// </summary>
 public static class Biomes
 {
@@ -34,33 +34,31 @@ public static class Biomes
         _ => "Sunlit Reef",
     };
 
-    /// <summary>A level's biome: by its depth as the player counts them, and at a branch the way she chose.</summary>
-    public static Biome Of(LevelId id) => id.IsTutorial ? Biome.SunlitReef : Crossover.IsFinale(id) ? Biome.Atlantis : id.ShownDepth switch
+    /// <summary>A depth's biome: by its depth, and at a branch the way she chose.</summary>
+    public static Biome Of(LevelId id) => Crossover.DepthOf(id) switch
     {
-        <= 1 => Biome.SunlitReef,
-        2 => id.Branch == 1 ? Biome.Shipwreck : Biome.KelpForest,
-        3 => Biome.SunkenRuins,
-        4 => id.Branch == 1 ? Biome.DrownedTemple : Biome.AlienWreckage,
+        <= 2 => Biome.SunlitReef,
+        <= 4 => id.Branch == 1 ? Biome.Shipwreck : Biome.KelpForest,
+        <= 6 => Biome.SunkenRuins,
+        <= 8 => id.Branch == 1 ? Biome.DrownedTemple : Biome.AlienWreckage,
         _ => Biome.Atlantis,
     };
 
-    /// <summary>How many ways a depth's boss arena opens down (2 at a branch: the first depth's, to 2a or 2b; the third's, to 4a or 4b).</summary>
-    public static int WaysBelow(int shownDepth) => shownDepth is 1 or 3 ? 2 : 1;
+    /// <summary>How many ways the dive from a depth forks (2 into a new biome with two: from Depth 2, and from Depth 6).</summary>
+    public static int WaysBelow(int depth) => depth is 2 or 6 ? 2 : 1;
 
     /// <summary>
-    /// Where a crossover level leads, in the order of its holes left to right: an ordinary level to the next row of its
-    /// depth (the graph's first exit, her branch kept); a boss level to the next depth's first level, once a way
-    /// (branch 0), or at a branch one way for each biome below it.
+    /// Where a crossover depth leads: the next depth, her branch kept, or where the dive forks one way for each biome
+    /// below (branch 0, then 1); the final arena leads nowhere.
     /// </summary>
     public static IReadOnlyList<LevelId> Exits(SeedCode seed, LevelId id)
     {
-        if (Crossover.IsApproach(id)) return new[] { Crossover.FinalReef };
         if (Crossover.IsFinale(id)) return Array.Empty<LevelId>();
-        var graph = DiveGraph.Of(seed);
-        var first = graph.ExitsOf(id).OrderBy(e => graph.Node(e).X).ThenBy(e => e.Lane).First();
-        if (Crossover.IsApproach(first)) return new[] { Crossover.Normalize(first) };
-        if (graph.KindOf(id) != ReefKind.Boss) return new[] { first with { Branch = id.Branch } };
-        return Enumerable.Range(0, WaysBelow(id.ShownDepth)).Select(b => first with { Branch = b }).ToArray();
+        int depth = Crossover.DepthOf(id);
+        var next = Crossover.Normalize(Crossover.AtDepth(depth + 1));
+        // (Her branch kept only while its biome has two.)
+        if (WaysBelow(depth) < 2) return new[] { Of(next with { Branch = 1 }) != Of(next) ? next with { Branch = id.Branch } : next };
+        return Enumerable.Range(0, WaysBelow(depth)).Select(b => next with { Branch = b }).ToArray();
     }
 
     /// <summary>The neighbour the Leak made a biome's boss (FolkBosses), or null for the depth's own (Queen Clam, Drippus Prime).</summary>

@@ -84,25 +84,27 @@ the reef was never being called home. It was being kept.
 ## 4. The dive
 
 - **A jelly is a save slot** (three on the title). Choosing one continues her dive or starts a new one (DIVE §1).
-- **No tutorial** (0.130.0): every dive starts in Depth 1. The old tutorial depth (Depth 0, the Sunlit Shallows) is no
-  longer reached; its generator code remains, unused, and a dive saved there takes up in Depth 1. On an open level the
-  HUD's "dive" prompt shows wherever she may dive (`PlaneWorld.OpenBelow`).
-- **The depths:**
+- **No tutorial, no levels** (0.130.0, 0.132.0): every dive starts in Depth 1, and every dive down goes one depth
+  deeper: a run is Depths 1 to 11, one open level each, the HUD naming only the depth (`LevelId.Depth` is the depth
+  the player sees; its `Level` is always 1 in the crossover). The tutorial and its generator code are gone. On an open
+  level the HUD's "dive" prompt shows wherever she may dive (`PlaneWorld.OpenBelow`). Saves from before (version 3)
+  take up at the depth she saw, at its start (`SaveCodec` 3 → 4).
+- **The depths** (`Run.Biomes`, `LevelPlan.Depths` = 11; Menace 0 at Depth 1 to 1 at Depth 11):
 
-  | Depth | Reef | Its boss | State |
-  |---|---|---|---|
-  | 0 | Sunlit Shallows | none (the open rift) | removed (0.130.0: the old tutorial) |
-  | 1 | Kelp Jungle | Grandmother Tull | built |
-  | 2 | Sunken Galleon | Kip | built |
-  | 3 | Coral Carnival | Fennel | built |
-  | 4 | Twilight Trench | Ottilie | built |
-  | 5 | The Abyss | Bubbles | built; its own creatures and the keystone's boss planned (§12) |
-  | 6 | The Tank | The Hand | **planned**: the finale and the ending (§12) |
+  | Depth | Biome | State |
+  |---|---|---|
+  | 1–2 | Sunlit Reef | built; the dive from Depth 2 forks (by where she dives) |
+  | 3–4 | Kelp Forest or Shipwreck Graveyard | built |
+  | 5–6 | Sunken Ruins | built; the dive from Depth 6 forks |
+  | 7–8 | Alien Wreckage or Drowned Temple | built |
+  | 9 | Atlantis | built |
+  | 10 | The Silent Reef (Atlantis's empty approach) | built (0.131.0) |
+  | 11 | Bedrock: the final arena, the Bedrock Leviathan | built (0.131.0) |
 
-  Once a neighbour is freed, her depth's boss from then on is the Leak's own, Drippus Prime. Until the Tank is built,
-  the dive loops after Depth 5 into the next cycle, Menace still rising; after the ending, the loop stays as the endless
-  mode.
-- **A depth is a graph of reefs** (LIGHT-AND-GRAPH §6): four rows of two to three reefs, then the boss's reef. Each reef
+  Every depth but 10 and 11 has a boss arena in its sea, its boss from the biome's roster (§7). The looks were drawn for
+  five depths: two depths share each (`ReefLook.For`).
+- **The shelved dive's depths** (not played while `Crossover.On`): a depth is a graph of reefs (LIGHT-AND-GRAPH §6),
+  four rows of two to three reefs, then the boss's reef, its bosses the neighbours (DIVE §5). Each reef
   has two to three holes down, each ringed in the colour of the reef it leads to (a plain reef, a clam room, a curse
   den, the boss). The pause menu's chart shows what she has seen of the graph.
 - **Havens** (DIVE §4): small safe sub-levels behind a third of the reefs' mouths, always bright, each with its shop
@@ -169,7 +171,7 @@ the reef was never being called home. It was being kept.
     dive from (`ReefPlaces.Settle`, a flood over the field at her plane), never inside the boss arena's ring or cut
     off by it.
   - **Its boss arena** (`ReefPlaces.ArenaOf`, `OpenSea.Arena`; docs/superpowers/specs/2026-12-01-sea-arena-decor-design.md):
-    every ordinary open level but the tutorial's rift holds one. Depth 10 is empty. The ordinary arena sits about
+    every depth's open level holds one but Depth 10's, which is empty. The ordinary arena sits about
     90 m from the slice's origin in a direction seeded by the reef and slice, a clear disc of 15 m (`CaveLayout.ArenaRadius`) in a
     16 m rock ring with one door, a water corridor from the door to diveable water outside, all made by the field's
     nudges. The door is shut by a boss seal (`ReefPlaces.SealOf`, `SealKind.Boss`), opened by her light as any boss
@@ -193,10 +195,15 @@ the reef was never being called home. It was being kept.
     to her landing (`OpenSea.Landing`), this level's life fades and the next depth's look blends in by how far it has
     gone. At 21 m the level below is entered on the same tiles (`LevelView.AdoptReef`, `ReefStreamer.Rebase` and
     Depth 0 in one frame), so no frame jumps.
-  - **Where a depth forks** (the last level of shown depths 1 and 3, one way down to each biome below:
+  - **Where the dive forks** (from Depth 2 and from Depth 6, one way down to each biome below:
     `Biomes.Exits`): the sea round the slice's origin is cut into as many equal sectors as there are ways, turned by an
     angle seeded by the reef and the slice (`OpenSea.WayDown`); where she dives picks the way (the first sector the
-    first biome: Kelp Forest or Alien Wreckage, the second Shipwreck or Drowned Temple). The level below keeps that branch.
+    first biome: Kelp Forest or Alien Wreckage, the second Shipwreck or Drowned Temple). The depths below keep that
+    branch through the biome.
+  - **Her plane's line** (`reef_plane_line.gdshader`, 0.132.0): where the reef meets her plane, the very edge the sim
+    collides with (the density at her plane, `OpenSea.Fill`), is drawn as a thin pale line over the rock, read from
+    each tile's density as the cap is. The wall face there is turned from the camera or hidden by the rock above it,
+    so without it she would touch an edge she cannot see. It fades within 1.5 m of her.
   - **Its creatures** (`PlaneWorld.AddSeaLife`): each 48 m tile, once it lies whole in the window, brings the reef's
     own fish at a chunk's old chance per area (×3.56, the tile's own roll rounding the count): anemones with their
     clownfish, tangs, chromis schools, pufferlings, at open spots apart from its place and from her, seeded by where it

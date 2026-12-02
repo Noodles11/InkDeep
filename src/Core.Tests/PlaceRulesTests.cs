@@ -34,7 +34,7 @@ public class PlaceRulesTests
     {
         var code = SeedCode.Parse(seed);
         var g = DiveGraph.Of(code);
-        for (int depth = LevelPlan.Tutorial + 1; depth <= LevelPlan.Depths; depth++)
+        for (int depth = 1; depth <= LevelPlan.Depths; depth++)
         for (int row = 1; row <= DiveGraph.RowsOf(depth); row++)
             foreach (var n in g.Row(1, depth, row).Where(n => n.Kind != ReefKind.Haven))
             {

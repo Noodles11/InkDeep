@@ -85,9 +85,13 @@ public sealed record ReefLook
 
     static readonly ReefLook?[] PaintedLooks = new ReefLook?[16];
 
-    /// <summary>A depth's look (1-based, as the code counts; the tutorial is 1).</summary>
+    /// <summary>
+    /// A depth's look (Depth 1 to 11). The looks were drawn for five depths below a tutorial (their "code" 2 to 6): two
+    /// depths share each, as two share a biome (Run.Biomes).
+    /// </summary>
     public static ReefLook For(int depth)
     {
+        depth = System.Math.Min(6, 2 + (System.Math.Max(1, depth) - 1) / 2);
         if (!Painted) return Drawn(depth);
         int at = System.Math.Clamp(depth, 0, PaintedLooks.Length - 1);
         if (PaintedLooks[at] is { } made) return made;
@@ -104,7 +108,7 @@ public sealed record ReefLook
     /// depth's as it was.
     /// </summary>
     public static ReefLook Of(LevelId id) =>
-        !Crossover.On || id.IsTutorial && id.Level >= LevelStocking.TutorialLevels || id.Haven ? For(id.Depth)
+        !Crossover.On || id.Haven ? For(id.Depth)
         : Crossover.IsFinale(id) ? Bedrock
         : Crossover.IsApproach(id) ? SilentReef
         : ForBiome(Biomes.Of(id), id.Depth);
@@ -170,7 +174,7 @@ public sealed record ReefLook
     };
 
     /// <summary>
-    /// The Sunlit Shallows as she swims them (Depth 1 and the tutorial, and the open reef's zone): the Shallows' own
+    /// The Sunlit Shallows as she swims them (Depths 1–2, and the open reef's zone): the Shallows' own
     /// palette, dimmed so the wide sand never washes out: a deeper turquoise, a toned-down sand and a softer sun, a little brighter than the
     /// bay's evening, so the characters stay the brightest things in it.
     /// </summary>

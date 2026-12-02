@@ -20,7 +20,7 @@ public sealed class SaveException : Exception
 /// </summary>
 public static class SaveCodec
 {
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
     public const string ExportPrefix = "INKD2:";
 
     /// <summary>Migration from version N to N+1, keyed by N. Add one whenever the format changes.</summary>
@@ -50,6 +50,29 @@ public static class SaveCodec
                 Forget(root["run"]);
                 if (root["jellies"] is JsonArray jellies)
                     foreach (var jelly in jellies) Forget(jelly?["dive"]);
+                return root;
+            },
+            // 3 → 4: no tutorial and no levels (0.132.0): depths count 1 to 11 from the first dive, one dive each. A run or
+            // dive saved before takes up at the depth she was in as she saw it (the old depth counted the tutorial as 1, five
+            // a loop), at its start, its moment and reefs forgotten; the furthest depth reached loses its tutorial too.
+            [3] = root =>
+            {
+                static void Renumber(JsonNode? run)
+                {
+                    if (run is not JsonObject o) return;
+                    int cycle = o["cycle"]?.GetValue<int>() ?? 1, depth = o["depth"]?.GetValue<int>() ?? 1;
+                    o["cycle"] = 1;
+                    o["depth"] = Math.Clamp((cycle - 1) * 5 + depth - 1, 1, 11);
+                    o["level"] = 1;
+                    o.Remove("state");
+                    o.Remove("lane");
+                    o.Remove("reefs");
+                }
+                Renumber(root["run"]);
+                if (root["jellies"] is JsonArray jellies)
+                    foreach (var jelly in jellies) Renumber(jelly?["dive"]);
+                if (root["profile"]?["stats"] is JsonObject stats && stats["bestDepth"] is { } best)
+                    stats["bestDepth"] = Math.Max(0, best.GetValue<int>() - 1);
                 return root;
             },
         };
