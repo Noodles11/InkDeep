@@ -48,6 +48,10 @@ public partial class TopDownMain
     /// </summary>
     static int SliceOf(LevelId id) => Crossover.DepthOf(id);
 
+    static OpenSea SeaFor(SeedCode seed, LevelId id, Biome biome) => new(
+        new RunStreams(seed).TopDown(id, 0, "open sea").NextU64(), biome, reef: seed.Value, slice: SliceOf(id),
+        arena: !Crossover.IsApproach(id), barren: Crossover.IsApproach(id));
+
     /// <summary>
     /// An open level made: its sea (seeded by the run and the level), her start (the reachable water nearest where she
     /// dived, or the sea's middle) and the sim's window round it, filled from the field. Pure: any thread.
@@ -58,14 +62,16 @@ public partial class TopDownMain
         var plan = LevelPlan.For(seed, id, crossover: true);
         bool silent = Crossover.IsApproach(id);
         // (Its reef the run's one volume, this level's slice of it: dived into at a spot, the level below lies under it.)
-        var sea = new OpenSea(new RunStreams(seed).TopDown(id, 0, "open sea").NextU64(), plan.Biome, reef: seed.Value, slice: SliceOf(id), arena: !silent);
+        var sea = SeaFor(seed, id, plan.Biome);
         var start = sea.Start(at ?? new System.Numerics.Vector2(OpenSea.Cell / 2f));
         var w = WindowFor(start);
         var map = new LevelMap { Seed = seed.Value, Id = id, Templated = true, Biome = plan.Biome, Menace = plan.Menace, AreaScale = plan.AreaScale, SilentApproach = silent };
         map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = start - w, Radius = 6f });
         map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = start - w, Radius = 6f });
         sea.Fill(map, w);
-        return new LevelShape { Map = map, Sea = sea, SeaOrigin = w };
+        var routes = silent ? System.Array.Empty<SeaRoute>() : SeaRoutes.Choose(map, w, start - w, sea.Seed,
+            sea.Places.In(w, w + new System.Numerics.Vector2(map.Size)), sea.Arena);
+        return new LevelShape { Map = map, Sea = sea, SeaOrigin = w, SeaArrival = new SeaPoint(start), SeaRoutes = routes };
     }
 
     /// <summary>How far past the window an open level's sun map reaches on every side (SunMap.Wide).</summary>
@@ -117,7 +123,7 @@ public partial class TopDownMain
         // (Its places' nudges on the bands round its plane, the one under it too (they reach the plane it shares with her
         // band): read when a tile is built, on its worker.)
         reef.Reset((long)sea.ReefSeed, sea.Cutoff, (x0, z0, band) =>
-            System.Math.Abs(band - sea.Slice) <= 1 ? sea.Places.Nudges(x0, z0, 1) : System.Array.Empty<ReefField.Nudge>(), sea.Slice);
+            System.Math.Abs(band - sea.Slice) <= 1 ? sea.Nudges(x0, z0, 1) : System.Array.Empty<ReefField.Nudge>(), sea.Slice);
         if (_seaHeard != reef)
         {
             reef.Uploaded += TileUploaded;
@@ -216,6 +222,7 @@ public partial class TopDownMain
         if (Sea is not { } sea || _map.SilentApproach) return;
         // (The arena first: the places' life and light features keep out of it.)
         SyncSeaArena(entering: true);
+        foreach (var route in _levelShape!.SeaRoutes) _world.AddSeaRoute(route, _seaW);
         foreach (var place in sea.Places.In(_seaW, _seaW + new System.Numerics.Vector2(LevelMap.Seeded)))
             if (_seaPlaced.Add(place.At)) _world.AddSeaPlace(place.Kind, place.At - _seaW, place.At);
         AddSeaLife(entering: true);
@@ -280,6 +287,7 @@ public partial class TopDownMain
         _memory.Shift(by);
         Timed("shift Place", () => _level.Place(Vector3.Zero, _origin));
         _level.SetSeaOrigin(_seaW);
+        MoveSeaLandmarks();
         Timed("shift SunMap", () => OctoShoots.Game.Fx.SunMap.Shifted(_map, OctoShoots.Game.Fx.SunLight.Direction, new Vector3(by.X, 0f, by.Y)));
         _seaSunStale = false;
         SyncSeaArena();

@@ -1,0 +1,323 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using OctoShoots.Core.Gen.TopDown;
+using OctoShoots.Game.Title;
+using SVec = System.Numerics.Vector2;
+
+namespace OctoShoots.Game.TopDown;
+
+public partial class SeaChartView : Control
+{
+    static readonly Color Ink = new("0b1922"), Water = new("294957"), Rock = new("162a32"), Fog = new("10222d"),
+        Line = new("537580"), Text = new("e2ece9"), Soft = new("a7c0c6"), Gold = new("ffd68c"), Cyan = new("8ee2d8");
+
+    public bool Expanded { get; init; }
+    public SeaChart? Chart { get; set; }
+    public ChartRoute? Route { get; set; }
+    public IReadOnlyDictionary<ChartCell, byte>? BelowTerrain { get; set; }
+    public SVec? Landing { get; set; }
+    public SVec Player { get; set; }
+    public SVec Heading { get; set; }
+    public string HereTitle { get; set; } = "";
+    public string BelowTitle { get; set; } = "";
+    public string BelowNote { get; set; } = "";
+    public string Alternate { get; set; } = "";
+    public float? ForkBearing { get; set; }
+    public bool Below { get; private set; }
+    public event Action? Changed;
+
+    SVec _pan;
+    float _range = 118f;
+    ChartMark? _selected;
+
+    public override void _Ready()
+    {
+        MouseFilter = MouseFilterEnum.Ignore;
+        if (Expanded) SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        else
+        {
+            SetAnchorsPreset(LayoutPreset.TopRight);
+            OffsetLeft = -228f;
+            OffsetRight = -18f;
+            OffsetTop = 18f;
+            OffsetBottom = 246f;
+        }
+    }
+
+    public void Open(SVec player)
+    {
+        Below = false;
+        _pan = SVec.Zero;
+        _range = 118f;
+        _selected = Chart?.Pin;
+        Player = player;
+        QueueRedraw();
+    }
+
+    public float MiniRange { get; set; } = 64f;
+    SVec Centre => Player + (Expanded ? _pan : SVec.Zero);
+    Rect2 Panel => Expanded ? new Rect2(24, 16, Math.Max(1f, Size.X - 48), Math.Max(1f, Size.Y - 32)) : new Rect2(Vector2.Zero, Size);
+    Rect2 Field => Expanded ? new Rect2(Panel.Position + new Vector2(16, 106), new Vector2(Math.Max(1f, Panel.Size.X - 32), Math.Max(1f, Panel.Size.Y - 174)))
+        : new Rect2(8, 34, Math.Max(1f, Size.X - 16), Math.Max(1f, Size.Y - 57));
+    float ScaleOnMap => Math.Min(Field.Size.X, Field.Size.Y) / (Expanded ? _range : MiniRange);
+    Vector2 Screen(SVec at)
+    {
+        var off = (at - Centre) * ScaleOnMap;
+        return Field.GetCenter() + new Vector2(off.X, off.Y);
+    }
+
+    SVec World(Vector2 point) => Centre + new SVec(point.X - Field.GetCenter().X, point.Y - Field.GetCenter().Y) / ScaleOnMap;
+
+    Rect2 Tab(bool deeper) => new(Panel.Position + new Vector2(deeper ? 112f : 16f, 50f), new Vector2(88f, 29f));
+
+    public void ShowBelow(bool below)
+    {
+        if (Below == below || below && BelowTitle.Length == 0) return;
+        Below = below;
+        Changed?.Invoke();
+        QueueRedraw();
+    }
+
+    public bool Handle(InputEvent e)
+    {
+        if (!Expanded || !Visible || Chart is null) return false;
+        if (e is InputEventMouseMotion motion && motion.ButtonMask.HasFlag(MouseButtonMask.Middle))
+        {
+            _pan -= new SVec(motion.Relative.X, motion.Relative.Y) / ScaleOnMap;
+        }
+        else if (e is InputEventMouseButton { Pressed: true } mouse)
+        {
+            if (mouse.ButtonIndex == MouseButton.Left && Tab(false).HasPoint(mouse.Position)) ShowBelow(false);
+            else if (mouse.ButtonIndex == MouseButton.Left && Tab(true).HasPoint(mouse.Position)) ShowBelow(true);
+            else if (mouse.ButtonIndex == MouseButton.Right) TogglePin(null);
+            else if (Field.HasPoint(mouse.Position) && mouse.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+            {
+                var anchor = World(mouse.Position);
+                _range = Math.Clamp(_range * (mouse.ButtonIndex == MouseButton.WheelUp ? 0.8f : 1.25f), 38f, 420f);
+                _pan += anchor - World(mouse.Position);
+            }
+            else if (mouse.ButtonIndex == MouseButton.Left && !Below && Field.HasPoint(mouse.Position))
+            {
+                var nearest = Destinations().Select(m => (Mark: m, At: MarkAt(m)))
+                    .Where(m => m.At is not null).OrderBy(m => m.At!.Value.DistanceSquaredTo(mouse.Position)).FirstOrDefault();
+                if (nearest.At is { } at && at.DistanceTo(mouse.Position) <= 23f) TogglePin(nearest.Mark);
+            }
+            else return false;
+        }
+        else if (e is InputEventKey { Pressed: true, Echo: false } key)
+        {
+            switch (key.PhysicalKeycode)
+            {
+                case Key.Q: ShowBelow(!Below); break;
+                case Key.Left when !Below: Select(-1); break;
+                case Key.Right when !Below: Select(1); break;
+                case Key.Enter when !Below: TogglePin(_selected); break;
+                case Key.Backspace: TogglePin(null); break;
+                default: return false;
+            }
+        }
+        else if (e.IsActionPressed(Controls.InputSetup.MenuTabLeft)) ShowBelow(false);
+        else if (e.IsActionPressed(Controls.InputSetup.MenuTabRight)) ShowBelow(true);
+        else if (e.IsActionPressed(Controls.InputSetup.MenuLeft) && !Below) Select(-1);
+        else if (e.IsActionPressed(Controls.InputSetup.MenuRight) && !Below) Select(1);
+        else if (e.IsActionPressed(Controls.InputSetup.MenuAccept) && !Below) TogglePin(_selected);
+        else if (e.IsActionPressed(Controls.InputSetup.MenuBack)) TogglePin(null);
+        else return false;
+        QueueRedraw();
+        return true;
+    }
+
+    IEnumerable<ChartMark> Destinations() => Chart?.Marks.Where(m => !m.Complete && m.Place != ChartPlace.Arrival) ?? Enumerable.Empty<ChartMark>();
+
+    void Select(int step)
+    {
+        var marks = Destinations().OrderBy(m => SVec.DistanceSquared(m.Point.Position, Player)).ToList();
+        if (marks.Count == 0) { _selected = null; return; }
+        int i = _selected is { } m ? marks.FindIndex(p => p.Point == m.Point && p.Place == m.Place) : -1;
+        i = i < 0 ? (step > 0 ? 0 : marks.Count - 1) : (i + step + marks.Count) % marks.Count;
+        _selected = marks[i];
+        if (!Field.Grow(-22f).HasPoint(Screen(marks[i].Point.Position))) _pan = marks[i].Point.Position - Player;
+    }
+
+    void TogglePin(ChartMark? mark)
+    {
+        if (mark is { } m) _selected = m;
+        if (Chart!.Pin is { } pin && mark is { } other && pin.Point == other.Point && pin.Place == other.Place) mark = null;
+        Chart.PinTo(mark);
+        Changed?.Invoke();
+    }
+
+    static string PlaceName(ChartPlace kind) => kind switch
+    {
+        ChartPlace.Arrival => "Arrival", ChartPlace.Spring => "Light spring", ChartPlace.GuardedPearl => "Guarded pearl", ChartPlace.Treasure => "Treasure clam",
+        ChartPlace.Cache => "Shell cache", ChartPlace.Shop => "Shop", ChartPlace.Shrine => "Shrine", ChartPlace.Crab => "Crab Deal", ChartPlace.Arena => "Boss arena", _ => "Light room",
+    };
+
+    static string Sign(ChartPlace kind) => kind switch
+    {
+        ChartPlace.Arrival => "·", ChartPlace.Spring => "+", ChartPlace.GuardedPearl => "!", ChartPlace.Treasure => "*", ChartPlace.Cache => "o",
+        ChartPlace.Shop => "$", ChartPlace.Shrine => "^", ChartPlace.Crab => "%", ChartPlace.Arena => "X", _ => "~",
+    };
+
+    static Color Tint(ChartPlace kind) => kind is ChartPlace.GuardedPearl or ChartPlace.Arena ? new Color("f6aa9c") : kind is ChartPlace.Spring or ChartPlace.LightRoom ? Cyan : Gold;
+
+    public override void _Draw()
+    {
+        if (Chart is null || Size.X < 64f || Size.Y < 64f) return;
+        if (Expanded) DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.01f, 0.028f, 0.044f, 0.88f));
+        var panel = Panel;
+        var field = Field;
+        DrawRect(panel, new Color(Ink, Expanded ? 0.98f : 0.9f));
+        DrawRect(field, Fog);
+        DrawWater(field, Below ? BelowTerrain : Chart.Soundings);
+        if (ForkBearing is { } turn) DrawFork(field, turn);
+        if (Below)
+        {
+            if (Landing is { } at && field.HasPoint(Screen(at))) Diamond(Screen(at), 8f, Cyan);
+        }
+        else
+        {
+            DrawTracks(field);
+            DrawMarks(field);
+        }
+        var you = Screen(Player);
+        if (field.Grow(-9f).HasPoint(you))
+        {
+            var forward = Heading.LengthSquared() > 0.04f ? new Vector2(Heading.X, Heading.Y).Normalized() : Vector2.Up;
+            if (Below) DrawArc(you, 6f, 0f, Mathf.Tau, 16, Gold, 1.5f, true);
+            else DrawColoredPolygon(new[] { you + forward * 9f, you - forward * 5f + forward.Orthogonal() * 5f, you - forward * 3f, you - forward * 5f - forward.Orthogonal() * 5f }, Gold);
+        }
+        Write(field.Position + new Vector2(8, 16), "N ↑", 12, Soft);
+        DrawRect(field, Line, false, 1f);
+        DrawHeader(panel);
+    }
+
+    void DrawHeader(Rect2 panel)
+    {
+        float w = panel.Size.X - 32f;
+        if (!Expanded)
+        {
+            Write(panel.Position + new Vector2(10, 23), HereTitle, 15, Text, panel.Size.X - 20);
+            string hint = Chart!.Pin is { } miniPin ? PinText(miniPin) : $"{Controls.InputSetup.Hint(Controls.InputSetup.Review)} · chart";
+            Write(panel.End - new Vector2(panel.Size.X - 10, 8), hint, 11, Soft, panel.Size.X - 20);
+            return;
+        }
+        Write(panel.Position + new Vector2(16, 33), "Dive chart", 24, Text);
+        foreach (bool deeper in new[] { false, true })
+        {
+            var tab = Tab(deeper);
+            DrawRect(tab, Below == deeper ? Water : Fog);
+            Write(tab.Position + new Vector2(12, 20), deeper ? "Below" : "Here", 15, deeper && BelowTitle.Length == 0 ? Line : Text);
+        }
+        Write(panel.Position + new Vector2(226, 70), Below ? BelowTitle : HereTitle, 16, Text, Math.Max(1, w - 208));
+        var note = Below ? BelowNote : Chart!.Pin is { } pin ? PinText(pin) : _selected is { } selected ? PlaceName(selected.Place) : "Select a landmark to pin it";
+        if (Below && Alternate.Length != 0) note += $" · Across the boundary: {Alternate}";
+        Write(panel.Position + new Vector2(16, 98), note, 13, Soft, w);
+        Write(panel.End - new Vector2(panel.Size.X - 16, 43), "Gold arrow  You     Dots  Your trail     Diamond  Landing or pin     + Spring     ! Guarded pearl", 13, Soft, w);
+        var hints = Controls.InputSetup.UsingPad ? "LB / RB  Depth view    D-pad  Landmark    A  Pin    B  Clear"
+            : "Q  Depth view    Click  Pin    Right click  Clear    Wheel  Zoom    Middle drag  Pan";
+        Write(panel.End - new Vector2(panel.Size.X - 16, 19), hints, 13, Soft, w);
+    }
+
+    string PinText(ChartMark mark)
+    {
+        float direct = SVec.Distance(Player, mark.Point.Position);
+        return Route is { ReachesDestination: true } route ? $"{PlaceName(mark.Place)} · {route.Distance:0} m by water"
+            : $"{PlaceName(mark.Place)} · {direct:0} m bearing";
+    }
+
+    void DrawWater(Rect2 field, IReadOnlyDictionary<ChartCell, byte>? soundings)
+    {
+        if (soundings is null) return;
+        var lo = ChartCell.Of(World(field.Position));
+        var hi = ChartCell.Of(World(field.End));
+        float width = ScaleOnMap * SeaChart.Cell;
+        for (int z = lo.Z; z <= hi.Z; z++)
+        for (int x = lo.X; x <= hi.X; x++)
+        {
+            var cell = new ChartCell(x, z);
+            if (!soundings.TryGetValue(cell, out byte mask)) continue;
+            var rect = new Rect2(Screen(cell.Centre) - Vector2.One * (width * 0.5f), Vector2.One * (width + 0.45f)).Intersection(field);
+            DrawRect(rect, (mask & SeaChart.Water) != 0 ? Water : Rock);
+        }
+    }
+
+    void DrawFork(Rect2 field, float turn)
+    {
+        var line = new SVec(MathF.Cos(turn), MathF.Sin(turn));
+        float extent = Centre.Length() + field.Size.Length() / ScaleOnMap + 1f;
+        var start = Screen(-line * extent);
+        var end = Screen(line * extent);
+        var corner = new[] { field.Position, new Vector2(field.End.X, field.Position.Y), field.End, new Vector2(field.Position.X, field.End.Y) };
+        var ends = new List<Vector2>();
+        for (int i = 0; i < corner.Length; i++)
+        {
+            var cut = Geometry2D.SegmentIntersectsSegment(start, end, corner[i], corner[(i + 1) % corner.Length]);
+            if (cut.VariantType == Variant.Type.Vector2) ends.Add(cut.AsVector2());
+        }
+        if (ends.Count > 1) DrawDashedLine(ends[0], ends[1], new Color(Cyan, 0.68f), 1.5f, 6f);
+    }
+
+    void DrawTracks(Rect2 field)
+    {
+        var trail = Chart!.Trail;
+        for (int i = Math.Max(0, trail.Count - 2048); i < trail.Count; i++)
+        {
+            var p = Screen(trail[i].Position);
+            if (field.Grow(-2f).HasPoint(p)) DrawCircle(p, Expanded ? 2f : 1.4f, new Color(Soft, 0.72f), true, -1f, true);
+        }
+        if (Route is not { } route) return;
+        for (int i = 1; i < route.Points.Count; i++)
+        {
+            var a = Screen(route.Points[i - 1]);
+            var b = Screen(route.Points[i]);
+            if (field.HasPoint(a) && field.HasPoint(b)) DrawLine(a, b, Cyan, Expanded ? 2.4f : 1.6f, true);
+        }
+    }
+
+    void DrawMarks(Rect2 field)
+    {
+        foreach (var mark in Chart!.Marks)
+        {
+            if (MarkAt(mark) is not { } p) continue;
+            bool pinned = IsPinned(mark);
+            var colour = mark.Complete ? Line : Tint(mark.Place);
+            bool selected = Expanded && _selected is { } picked && picked.Point == mark.Point && picked.Place == mark.Place;
+            if (pinned) Diamond(p, Expanded ? 11f : 9f, Cyan);
+            else if (mark.Lead || selected) DrawArc(p, 9f, 0f, Mathf.Tau, 18, colour, 1.2f, true);
+            DrawCircle(p, Expanded ? 7f : 6f, Ink, true, -1f, true);
+            Write(p + new Vector2(-4, 4), Sign(mark.Place), 12, colour);
+            if (Expanded && !mark.Complete && (mark.Lead || selected || pinned))
+            {
+                string text = PlaceName(mark.Place);
+                float textWidth = TitleStyle.Mono.GetStringSize(text, fontSize: 13).X;
+                float x = p.X + textWidth + 18f < field.End.X ? p.X + 15f : p.X - textWidth - 14f;
+                if (x >= field.Position.X + 2f) Write(new Vector2(x, p.Y + 4f), text, 13, Text, textWidth + 2f);
+            }
+        }
+    }
+
+    bool IsPinned(ChartMark mark) => Chart?.Pin is { } pin && pin.Point == mark.Point && pin.Place == mark.Place;
+
+    Vector2? MarkAt(ChartMark mark)
+    {
+        var field = Field;
+        var p = Screen(mark.Point.Position);
+        var inset = field.Grow(-12f);
+        if (inset.HasPoint(p)) return p;
+        if ((!mark.Lead || mark.Complete) && !IsPinned(mark)) return null;
+        var direction = p - field.GetCenter();
+        float fraction = Math.Min((inset.Size.X * 0.5f) / Math.Max(Math.Abs(direction.X), 0.001f), (inset.Size.Y * 0.5f) / Math.Max(Math.Abs(direction.Y), 0.001f));
+        return field.GetCenter() + direction * fraction;
+    }
+
+    void Diamond(Vector2 at, float radius, Color colour) => DrawPolyline(new[]
+    {
+        at + Vector2.Up * radius, at + Vector2.Right * radius, at + Vector2.Down * radius, at + Vector2.Left * radius, at + Vector2.Up * radius,
+    }, colour, 2f, true);
+
+    void Write(Vector2 point, string text, int size, Color colour, float width = -1f) =>
+        DrawString(TitleStyle.Mono, point, text, HorizontalAlignment.Left, width, size, colour);
+}

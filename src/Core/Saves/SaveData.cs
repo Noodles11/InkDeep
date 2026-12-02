@@ -232,6 +232,7 @@ public sealed class SuspendedRun
     public bool Haven { get; set; }
     /// <summary>The saved moment uses the new layout for the run's last two depths.</summary>
     public bool FinaleLayout { get; set; }
+    public OctoShoots.Core.Gen.TopDown.SeaPoint? SeaArrival { get; set; }
     /// <summary>The reefs of the dive's graph she has been on, each "cycle/depth/row/lane" (the chart's).</summary>
     public List<string> Reefs { get; set; } = new();
 
@@ -299,6 +300,7 @@ public sealed class LevelState
     public string World { get; set; } = "";
     /// <summary>The map's fog: what she has seen of the level (base64), and the places she has visited.</summary>
     public string Fog { get; set; } = "";
+    public OctoShoots.Core.Gen.TopDown.SeaChartState? SeaChart { get; set; }
     public List<int> Visited { get; set; } = new();
     /// <summary>Time on the level so far.</summary>
     public double LevelTime { get; set; }

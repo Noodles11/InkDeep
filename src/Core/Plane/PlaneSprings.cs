@@ -79,6 +79,7 @@ public static class LightSprings
 /// </summary>
 public sealed class LightSpring
 {
+    public bool RouteLandmark;
     public Vector2 Position;
     /// <summary>She is in it, and whether it is healing her this moment (she is not yet whole).</summary>
     public bool Bathing, Healing;

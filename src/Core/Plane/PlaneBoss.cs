@@ -272,6 +272,7 @@ public sealed partial class PlaneWorld
     SeaArena? _seaArena;
     /// <summary>The sea arenas (by where they lie in the sea) whose boss was freed this level: they never come back.</summary>
     readonly HashSet<Vector2> _seaFreed = new();
+    public bool SeaArenaCleared(Vector2 at) => _seaFreed.Contains(at);
 
     /// <summary>
     /// An open level's arena come into the window (window coordinates): its boss placed as on a boss level (the way on is

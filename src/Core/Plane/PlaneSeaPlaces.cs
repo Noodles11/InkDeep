@@ -18,20 +18,21 @@ public sealed partial class PlaneWorld
     /// pearl or murkling, a cache's shells, a shop's or a shrine's stands, a crab's deal, a relic (or a pearl if she has
     /// it). A hole is the map's own (OpenSea.Fill). Seeded by where it lies in the sea, so the same place holds the same.
     /// </summary>
-    public int AddSeaPlace(PoiKind kind, Vector2 at, Vector2 inSea)
+    public int AddSeaPlace(PoiKind kind, Vector2 at, Vector2 inSea, bool guarded = false)
     {
         // (Never in the arena: -1, nothing placed.)
         if (NearArena(at, 2f)) return -1;
         int pi = Map.Pois.Count;
-        var poi = new Poi { Kind = kind, Position = at, Radius = SeaPlaceRadius };
+        var poi = new Poi { Kind = kind, Position = at, Radius = SeaPlaceRadius, RouteLandmark = guarded };
         Map.Pois.Add(poi);
         Visited = Grown(Visited);
         Revealed = Grown(Revealed);
+        Revealed[pi] = guarded;
         var rng = new Rng(Map.Seed ^ 0x5EA9_1ACEUL ^ ((ulong)(uint)(int)MathF.Round(inSea.X) << 32) ^ (uint)(int)MathF.Round(inSea.Y));
         switch (kind)
         {
             case PoiKind.TreasureCave:
-                PlaceClam(pi, rng, rng);
+                PlaceClam(pi, rng, rng, guarded);
                 break;
             case PoiKind.ShellCache:
                 PlaceCache(poi);
@@ -51,6 +52,18 @@ public sealed partial class PlaneWorld
                 break;
         }
         return pi;
+    }
+
+    public void AddSeaRoute(SeaRoute route, Vector2 origin)
+    {
+        var at = route.At - origin;
+        if (route.Kind == SeaRouteKind.GuardedPearl)
+            AddSeaPlace(PoiKind.TreasureCave, at, route.At, guarded: true);
+        else
+        {
+            float pool = SpringTuning.Pool * (1f + LuckTuning.SpringPool(Map.Luck));
+            Springs.Add(new LightSpring { Position = at, Pool = pool, PoolMax = pool, RouteLandmark = true });
+        }
     }
 
     /// <summary>
@@ -169,6 +182,7 @@ public sealed partial class PlaneWorld
         }
         foreach (var e in Lights.All) e.Position -= by;
         foreach (var s in Specks) s.Position -= by;
+        foreach (var s in Springs) if (s.RouteLandmark) s.Position -= by;
         foreach (var t in DartTraps) t.Position -= by;
         foreach (var c in Curtains) c.Rock = c.Rock with { Center = c.Rock.Center - by };
         Darts.Clear();

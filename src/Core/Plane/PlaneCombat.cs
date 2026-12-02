@@ -295,11 +295,11 @@ public sealed partial class PlaneWorld
     }
 
     /// <summary>A clam at a place (PlaneClams.cs), shut: a pearl in it, or now and then a murkling.</summary>
-    void PlaceClam(int pi, Rng rng, Rng murk)
+    void PlaceClam(int pi, Rng rng, Rng murk, bool guarded = false)
     {
         var poi = Map.Pois[pi];
         bool full = Clams.Count(c => c.Pearl is not null) >= ClamTuning.MostPearls;
-        var clam = new PlaneClam { Position = poi.Position, Poi = pi, Murk = murk.NextFloat() < ClamTuning.MurkShare || full };
+        var clam = new PlaneClam { Position = poi.Position, Poi = pi, Guarded = guarded, Murk = !guarded && (murk.NextFloat() < ClamTuning.MurkShare || full) };
         Clams.Add(clam);
         if (clam.Murk) return;
         // (A template level's clam offers from the treasure pool: CROSSOVER.md §7.)

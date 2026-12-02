@@ -61,6 +61,7 @@ public partial class EdgeArrows : Control
     /// <summary>The places to show (world metres on her plane, each one's colour, sign, and how near counts as in it).</summary>
     /// <summary>The sign of a hole down (drawn as an arrow pointing down).</summary>
     public const string Down = "down";
+    public Rect2 Reserved { get; set; }
 
     public void SetTargets(IEnumerable<(System.Numerics.Vector2 At, Color Colour, string Sign, float Reach)> targets)
     {
@@ -133,6 +134,7 @@ public partial class EdgeArrows : Control
                 toEdge = Mathf.Max(0f, Mathf.Min(ex, ey));
             }
             place += way * _out * (toEdge + Inset + Radius * 2f + Pointer + 8f);
+            if (Reserved.Size.X > 0f && Reserved.Grow(Radius).HasPoint(place)) place.Y = Reserved.End.Y + Radius;
             // Growing as its place comes on the screen, shrinking as it leaves.
             _grown.TryGetValue(at, out float grown);
             grown = Mathf.MoveToward(grown, off ? 0f : 1f, dt / Grow);

@@ -155,21 +155,20 @@ the reef was never being called home. It was being kept.
     under her plane fading into the deep water over the view's lower half. Its height reads at a glance (0.134.0; both ways
     since 0.140.0): the Lantern look's paint lifts rock the higher it stands over her plane, up to 1.9× at the view's
     top, and darkens it the lower it lies under it, to 0.45× at the view's floor (`topdown_post`'s `study_height_lift`,
-    `study_height_sink`), so mountains' tops stand out from the deep. Rock **over her plane** on the camera's side
-    of her is hidden only where it would hide her (0.139.0; 8 m round her axis, out by 18 m, before): fully within 1 m of
-    the line from the camera to her, more opaque the farther off it (a blue-noise dither), whole by 3.2 m
-    (`LF_CUT_CLEAR`, `LF_CUT_OPAQUE`; `lf_reef_dissolve`,
-    `reef_volume` on), so she is always seen (0.133.0; before, all rock there, under her plane too, dissolved to a
-    speckle). Her swimming layer and the rock under it always show; where the rock over it is hidden, the cut through
-    the reef at her plane shows the old cutout's hatched cap (and, since 0.135.0, the hidden rock keeps its
-    outline, all round since 0.136.0: its silhouette, where its walls turn edge-on to the eye and along the rim of its
-    top cap, a line about two pixels wide in the water's inverse toned down, (1 − `reef_water_deep`) × `reef_outline`; since
-    0.137.0 only where water lies behind it: its pixels are tagged by their roughness, `OUTLINE_TAG`, and the post paints
-    the rock behind in their place wherever a pixel just off the line shows rock). **High rock is half-faded** (0.137.0,
-    `lf_reef_dissolve`): rock from 1 m over her plane, fully from 4 m, keeps only half its pixels (a blue-noise
-    dither) everywhere, the cutout taking the rest where she swims under it (`reef_plane_cap.gdshader`, a quad per tile at her plane,
-    its rock read from the tile's density): near-black, a grey fine-liner along its edge (the very edge the sim
-    collides with, the density at her plane: `OpenSea.Fill`) and bands of hatching along it.
+    `study_height_sink`), so mountains' tops stand out from the deep. Rock **over her plane** is half-faded everywhere
+    (0.141.0, `lf_reef_dissolve`): from her plane, fully by 1.5 m over it, it keeps only half its pixels (a blue-noise
+    dither), so she shows through its grain wherever she swims under it; nothing is cut out round her any more (the
+    cutout of 0.133.0–0.140.0 and its outline are gone). Her swimming layer and the rock under it always show; through
+    the grain the cut through the reef at her plane shows the old cutout's hatched cap (`reef_plane_cap.gdshader`, a
+    quad per tile at her plane, its rock read from the tile's density): near-black, a grey fine-liner along its edge and
+    bands of hatching along it. **The reef's boundary at her plane** (0.141.0, `reef_plane_line.gdshader`, the cap's
+    next pass), the very edge the sim collides with (the density at her plane: `OpenSea.Fill`), is drawn everywhere over
+    the rock: a faint thin pale line in the dark, thicker (1 → 3 px) and brighter wherever her light (aura, beam or
+    lamp) falls on it.
+  - **Water below her plane** (0.142.0, `topdown_post`): submerged reef softens and picks up a faint grain as it falls
+    away. The grain uses the same blue-noise ranks as the foreground, with a gentler change in brightness that leaves
+    the lower surfaces intact. Two slow layers of suspended silt tint the water, with more of the deeper layer exposed
+    over chasms. They stay in place as the reef streams and hold still with Reduced Motion.
   - **Streamed** (`ReefStreamer`, docs/STREAMING.md): tiles wanted by how soon each comes into view, built on workers
     and uploaded at most two a frame; one streamer serves a run of open levels, so a dive keeps its tiles.
   - **The sim's window:** the sim's map is a 110 m window onto the sea that follows her, filled from the volume's
@@ -187,6 +186,19 @@ the reef was never being called home. It was being kept.
   - **She is never trapped:** her start, every dive's landing and every place lie in water that reaches a spot she can
     dive from (`ReefPlaces.Settle`, a flood over the field at her plane), never inside the boss arena's ring or cut
     off by it.
+  - **Arrival routes** (0.141.0, `SeaRoutes`): the start of each inhabited reef opens with two marked leads, a light
+    spring by a stone arch and a pearl clam beneath a wreck mast. Placement searches swimmable routes from her actual
+    landing and favors separate bearings. The spring heals and repels murklings. The clam waits for its guard to be
+    freed, then opens in her light. Wreckage and stonework mark further clams, shops, and shrines as she swims.
+    Both arrival detours are optional, as is the arena. Depth 10 keeps its bare reef.
+  - **Dive chart** (0.141.0, `SeaChart`): the north-up minimap shows Clementine and the water she has charted near her,
+    with a trail and known landmarks in fixed sea coordinates. Hold the map control for Here and Below views. Click a
+    landmark to pin it, or select it with the D-pad and confirm. The chart routes the pin through charted water and
+    shows a bearing where the route is incomplete. Below shows local terrain, the projected arrival, and the biome
+    boundary on fork depths. The chart and pin are saved with the current reef.
+  - **Dive forecast** (0.141.0): the dive prompt shows the actual destination and a regional threat, plus usable
+    nearby healing when light is low. When rock blocks the landing the prompt explains why. The forecast gives
+    advice and leaves the existing dive rules in place.
   - **Its boss arena** (`ReefPlaces.ArenaOf`, `OpenSea.Arena`; docs/superpowers/specs/2026-12-01-sea-arena-decor-design.md):
     every depth's open level holds one but Depth 10's, which is empty. The ordinary arena sits about
     90 m from the slice's origin in a direction seeded by the reef and slice, a clear disc of 15 m (`CaveLayout.ArenaRadius`) in a
@@ -218,9 +230,8 @@ the reef was never being called home. It was being kept.
     angle seeded by the reef and the slice (`OpenSea.WayDown`); where she dives picks the way (the first sector the
     first biome: Kelp Forest or Alien Wreckage, the second Shipwreck or Drowned Temple). The depths below keep that
     branch through the biome.
-  - **The cut at her plane** (0.133.0, which replaced 0.132.0's pale line drawn over the rock): the rock over her plane
-    hidden round her, the reef's inside at her plane is filled with the hatched cap, its fine-liner the edge she
-    collides with (§5, What is drawn).
+  - **The cut at her plane** (0.133.0): the reef's inside at her plane is filled with the hatched cap, seen through the
+    half-faded rock over it, and its edge is drawn over everything, bold in her light (0.141.0; §5, What is drawn).
   - **Its creatures** (`PlaneWorld.AddSeaLife`): each 48 m tile, once it lies whole in the window, brings the reef's
     own fish at a chunk's old chance per area (×3.56, the tile's own roll rounding the count): anemones with their
     clownfish, tangs, chromis schools, pufferlings, at open spots apart from its place and from her, seeded by where it
@@ -420,8 +431,8 @@ emptied, it is freed, leaving a core of light.
   the camera's side of her is sliced off flat 0.5 m over her plane while it hides her, showing the cap inside all the
   rock: near-black, a grey fine-liner and bands of hatching along its edge.
 - **The reef volume's look** (0.127.0, open levels): the walls rise round her to a hatched cap 16 m over her plane and
-  fall 18 m below it into the deep water; the rock over her plane between the camera and her is hidden within 1 m of
-  her line of sight, more opaque the farther off it, whole by 3.2 m, and the cut at her plane is filled with the hatched cap; her layer is a thin pale line on the
+  fall 18 m below it into the deep water; the rock over her plane is half-faded everywhere (she shows through its
+  grain), the cut at her plane is filled with the hatched cap, and its edge is drawn over everything, bold in her light; her layer is a thin pale line on the
   walls (§5, Open levels).
 
 The [Lantern Passage visual study](VISUAL-STUDY.md) uses procedural chalk-matte reef textures and three lamp shapes, with the crossover's camera (merged in 0.114.0: its tilt and zoom, no yaw, no lead toward her beam). It runs on the same swim-plane simulation with its own light and Murkling tuning.
@@ -869,7 +880,7 @@ the tests of the dive still test the dive.
     count beside it at the shells' size; her shells under the row. The old bell gauge stays dormant.
   - Arrows at the screen's edges point to places off screen in their colours (`EdgeArrows`,
     `TopDownMain.Arrows.cs`): rooms, caches, shrines, light springs, and the boss's arena while its boss waits. They
-    replace the minimap in the crossover. Since 0.92.0 only the boss's arena and the shop show from the start; every
+    supplement the dive chart in the crossover. The boss arena, nearest shop and two arrival leads show from the start; every
     other place (a cache, a clam, a shrine, a den, a crab's deal, a haven, a hole down, a light room, a light spring) only once she
     has been there (`PlaneWorld.Visited`, `LightRoom.Found`, `LightSpring.Found`) or (0.93.0) a school of fish in her
     light has shown it her (`PlaneWorld.Revealed`; a secret too, "?", until she has been in), and none once it is done

@@ -19,6 +19,7 @@ public enum PoiKind { Start, ShellCache, Exit, Shop, Secret, CurseDen, TreasureC
 
 public sealed class Poi
 {
+    public bool RouteLandmark;
     public PoiKind Kind;
     public Vector2 Position;
     /// <summary>Radius of the open ground (or cave) the place occupies.</summary>

@@ -38,6 +38,8 @@ public sealed class LevelShape
     /// <summary>An open level's sea (its map a window onto it, its corner at SeaOrigin): no ground of its own, its reef streamed (ReefStreamer).</summary>
     public OpenSea? Sea { get; init; }
     public System.Numerics.Vector2 SeaOrigin { get; init; }
+    public SeaPoint? SeaArrival { get; init; }
+    public IReadOnlyList<SeaRoute> SeaRoutes { get; init; } = Array.Empty<SeaRoute>();
 
     /// <summary>Pure work on the map: safe to run on any thread.</summary>
     public static LevelShape Prepare(LevelMap map)

@@ -28,6 +28,9 @@ global uniform float reef_caustics;
 global uniform float reef_saturation;
 global uniform float reef_vignette;
 global uniform float reef_fog;
+global uniform float reef_volume;
+global uniform float reef_plane_y;
+global uniform sampler2D reef_dissolve_noise : filter_nearest, repeat_enable;
 /// Clementine's bell in world space and her glow pool's radius; how strong her glow on the floor is (BellView).
 global uniform vec4 her_glow;
 global uniform float her_glow_strength;
@@ -242,6 +245,30 @@ float value_noise(vec2 p) {
 	return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 
+// Two layers of suspended silt, projected at different heights so they separate as the camera tilts. Each fades in
+// only where there's enough water between the swim plane and the first surface the ray hits.
+vec3 reef_water_layers(vec3 color, vec3 origin, vec3 ray, float gap, vec3 tint, vec2 frag) {
+	float across = smoothstep(0.9, 6.0, gap);
+	float deep = smoothstep(6.0, 17.0, gap);
+	float down = 1.0 / min(ray.y, -0.001);
+	vec2 surface = origin.xz + ray.xz * (reef_plane_y - origin.y) * down + world_origin;
+	vec2 shift = -ray.xz * down;
+	float t = TIME * wobble;
+	vec2 near = surface + shift * 3.5 + vec2(-0.25, 0.11) * t;
+	vec2 far = surface + shift * 12.0 + vec2(0.14, 0.09) * t;
+	float swell = value_noise(far * vec2(0.17, 0.29) + 71.0);
+	vec2 streak = vec2(near.x + 0.7 * near.y, near.y + 1.8 * swell);
+	float silt = value_noise(streak * vec2(0.32, 0.83));
+	float near_haze = across * (smoothstep(0.18, 0.85, silt) - 0.5);
+	float far_haze = deep * (smoothstep(0.15, 0.83, swell) - 0.5);
+	color = max(color + tint * (0.28 * near_haze + 0.48 * far_haze), vec3(0.0));
+
+	// Use the foreground's blue-noise ranks as a fine change in value. Keep the deeper surfaces fully visible.
+	ivec2 size = textureSize(reef_dissolve_noise, 0);
+	float rank = texelFetch(reef_dissolve_noise, ivec2(frag) % size, 0).r;
+	return color * (1.0 + (rank - 0.5) * 0.22 * across);
+}
+
 // A fish's vague shadow at this point of its own depth, 0..1: one soft shape for them all, a long body bending as it swims
 // and a fanned tail beating behind it, in units of its length (nose +0.5).
 float fish_shadow(vec2 p, vec4 fish, vec4 way) {
@@ -436,7 +463,6 @@ uniform float study_deep_full = 14.0;
 // lies under it, by study_height_sink at the view's floor (reef_view.x down), so its tops stand out from the deep.
 uniform float study_height_lift = 1.9;
 uniform float study_height_sink = 0.45;
-global uniform float reef_volume;
 global uniform vec2 reef_view;
 
 // The Lantern look's paint at a point of the screen (h: its height over the swim level; the open deep's -40).
@@ -580,6 +606,8 @@ void fragment() {
 	float h = world.y - swim_level;
 	// Nothing drawn (reverse-Z far plane): the open deep.
 	bool open_deep = depth <= 1e-6;
+	bool reef_water_fx = reef_volume > 0.5 && floor_fog;
+	float reef_gap = open_deep ? reef_view.x : reef_plane_y - world.y;
 	if (painted_study && debug_view == 0) {
 		float menace = clamp(reef_menace * 1.2, 0.0, 1.0);
 		vec3 void_color = study_sea() * 0.45;
@@ -594,17 +622,30 @@ void fragment() {
 		// (a spiral of taps, turned per pixel so no pattern shows).
 		float off = open_deep ? 0.0 : h0 < study_focus_low ? study_focus_low - h0 : max(h0 - study_focus_high, 0.0);
 		float radius = h0 < study_focus_low ? min(off * study_blur_below_px, study_blur_below_most) : min(off * study_blur_px, study_blur_most);
+		float plane = reef_plane_y - swim_level;
+		float lower_focus = reef_water_fx && !open_deep ? smoothstep(0.9, 10.0, plane - h0) : 0.0;
+		radius += 2.0 * lower_focus;
 		if (radius > 0.75) {
 			const int TAPS = 8;
 			float turn = 6.2831853 * fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 			vec3 sum = paint;
+			float total = 1.0;
 			for (int i = 0; i < TAPS; i++) {
 				float a = float(i) * 2.3999632 + turn;
 				vec2 o = vec2(cos(a), sin(a)) * radius * sqrt((float(i) + 0.5) / float(TAPS)) / VIEWPORT_SIZE;
 				float ht;
-				sum += study_paint(suv + o, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX, CAMERA_POSITION_WORLD, void_color, ht);
+				vec3 tap = study_paint(suv + o, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX, CAMERA_POSITION_WORLD, void_color, ht);
+				// Keep the foreground from bleeding into the softer water seen through its dither.
+				float weight = 1.0 - smoothstep(0.0, 0.25, lower_focus) * smoothstep(plane - 0.3, plane, ht);
+				sum += tap * weight;
+				total += weight;
 			}
-			paint = sum / float(TAPS + 1);
+			paint = sum / total;
+		}
+		if (reef_water_fx && reef_gap > 0.9) {
+			vec3 cam, ray;
+			view_ray(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, cam, ray);
+			paint = reef_water_layers(paint, cam, ray, reef_gap, void_color, FRAGCOORD.xy);
 		}
 		// A compact glow is visible around her bell even over a floor beyond the lamp's reach.
 		// Integrate only the water above the swimming plane, stopping at any nearer surface.
@@ -667,6 +708,7 @@ void fragment() {
 	lod += peak_blur * peak;
 	// Watercolour: the walls stay crisp at every height; all that lies under her plane runs soft, wet into wet.
 	if (paper) lod = paper_blur * smoothstep(0.5, 4.0, below);
+	if (reef_water_fx && !open_deep && (reef_art == 0 || reef_art == 5)) lod += 0.65 * smoothstep(0.9, 10.0, reef_gap);
 	vec3 col = blurred(suv, lod);
 	// Blasts' marks: inside each, the picture smeared in toward its middle (a zoom blur), strongest at its heart,
 	// softening out to its rim and fading as it ages — painterly, never a bright disc.
@@ -991,6 +1033,11 @@ void fragment() {
 		// (Everything dithered, her light too: dither_scope 2.)
 		if (dither > 0.0 && dither_scope >= 2) inked = mix(inked, dither_world(inked, wp), dither * dither_strength);
 		col = mix(col, inked, ink_look);
+	}
+
+	if (reef_water_fx && reef_gap > 0.9 && (reef_art == 0 || reef_art == 5)) {
+		vec3 tint = mix(reef_water_deep, INK_WATER, ink_look);
+		col = reef_water_layers(col, cam, ray, reef_gap, tint, FRAGCOORD.xy);
 	}
 
 	// Vignette, oval to the screen, tinted by the deep water; heavier as the depths darken (and for the drawn look's

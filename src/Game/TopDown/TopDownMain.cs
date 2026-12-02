@@ -611,6 +611,7 @@ public partial class TopDownMain : Node3D
             else if (arg.StartsWith("--cycle=") && int.TryParse(Value("--cycle="), out int c)) _id = _id with { Cycle = Math.Max(1, c) };
             else if (arg.StartsWith("--depth=") && int.TryParse(Value("--depth="), out int d)) _id = _id with { Depth = Math.Clamp(d, 1, LevelPlan.Depths) };
             else if (arg.StartsWith("--run-depth=") && int.TryParse(Value("--run-depth="), out int runDepth)) _id = Crossover.AtDepth(Math.Clamp(runDepth, 1, Crossover.FinalDepth));
+            else if (arg == "--map-below") _dbgChartBelow = true;
             // Verification: the reef across that row of the dive's graph (from 0 at the left).
             else if (arg.StartsWith("--lane=") && int.TryParse(Value("--lane="), out int lane)) _id = _id with { Lane = Math.Max(0, lane) };
             // (The crossover's branch, Biomes: --depth=3 --branch=1 is the Shipwreck Graveyard.)
@@ -849,6 +850,7 @@ public partial class TopDownMain : Node3D
             Branch = _id.Branch,
             Haven = _id.Haven,
             FinaleLayout = _map.Barren,
+            SeaArrival = _levelShape?.SeaArrival,
             Reefs = _reefs.Select(SuspendedRun.ReefKey).ToList(),
             Items = _run.Items.ToList(),
             Hp = _run.Hp,
@@ -985,9 +987,9 @@ public partial class TopDownMain : Node3D
     static bool? _woven;
     readonly OctoShoots.Game.Fx.FlowField _flow = new();
 
-    Task<LevelShape> Shape(LevelId id, bool background = false) => Shape(_seed, id, Luck, background);
+    Task<LevelShape> Shape(LevelId id, bool background = false) => Shape(_seed, id, Luck, background, id == _id ? _resume?.SeaArrival : null);
 
-    public static Task<LevelShape> Shape(SeedCode seed, LevelId id, float luck, bool background = false)
+    public static Task<LevelShape> Shape(SeedCode seed, LevelId id, float luck, bool background = false, SeaPoint? seaArrival = null)
     {
         // A dive's haven: Lantern Bay's water, the same every time (docs/DIVE.md §4), its holes to the reefs below it.
         if (id.Haven)
@@ -998,7 +1000,7 @@ public partial class TopDownMain : Node3D
             return Task.Run(() => LevelShape.Prepare(TopDownGenerator.FromHand(hand, asLevel: id, exits: exits, kinds: exits.Select(graph.KindOf).ToList())));
         }
         // An open level: its sea, only round her start (TopDownMain.Sea.cs).
-        if (OpenLevel(seed, id)) return Task.Run(() => SeaShape(seed, id));
+        if (OpenLevel(seed, id)) return Task.Run(() => SeaShape(seed, id, seaArrival?.Position));
         var streams = new RunStreams(seed);
         // Its sub-levels made with it (docs/LIGHT-AND-GRAPH.md §7).
         return Task.Run(() =>
@@ -1070,6 +1072,7 @@ public partial class TopDownMain : Node3D
             {
                 World = Convert.ToBase64String(_world.SaveState(levelOnly ? _levelAnchors! : _anchors!)),
                 Fog = _fog.Save(),
+                SeaChart = UsesSeaChart ? _chart.Save(ChartOrigin) : null,
                 Visited = _visited.ToList(),
                 LevelTime = _levelTime,
                 Items = _run.Items.ToList(),
@@ -1107,9 +1110,22 @@ public partial class TopDownMain : Node3D
     /// <summary>Puts the level back at the moment it was left; false (and the level as it starts) if that cannot be done.</summary>
     bool RestoreMoment(LevelState moment)
     {
+        if (Sea is not null && moment.SeaChart is null)
+        {
+            // Older sea saves have no recorded arrival or window origin. Keep the saved loadout at the reef's start.
+            var carried = _run!.Items.ToList();
+            foreach (string item in moment.Items)
+            {
+                if (!carried.Remove(item) && _catalog?.Contains(item) == true) _run.Add(item);
+            }
+            _run.Hp = _world.Player.Hp = Mathf.Clamp(moment.Hp, 0f, _run.MaxHp);
+            _run.Shells = moment.Shells;
+            return false;
+        }
         try
         {
             _world.LoadState(_anchors!, Convert.FromBase64String(moment.World));
+            if (moment.SeaChart is { } chart) RestoreSeaChart(chart);
             if (_world.Options.SwitchableLight) _lampMode = _world.Lamp;
             // Synergies she had by then are not news either.
             foreach (string id in _run!.Loadout.Synergies) _announced.Add(id);
@@ -1276,6 +1292,7 @@ public partial class TopDownMain : Node3D
             ShowDetail = false, EdgesOnly = true, ArrowScale = 1.3f, ArrowColor = new Color(1f, 0.72f, 0.35f),
         };
         layer.AddChild(_fullMap);
+        MakeSeaChart(layer);
         // Her arrow on both maps follows her colour.
         void Arrows()
         {
@@ -1495,7 +1512,7 @@ public partial class TopDownMain : Node3D
             _seed = parsed;
         }
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var shape = _id.Haven ? Shape(_id).Result : OpenLevel(_seed, _id) ? SeaShape(_seed, _id) : LevelShape.Prepare(Abyss(TopDownGenerator.Generate(new RunStreams(_seed), _id, luck: Luck, crossover: Crossover.On)));
+        var shape = _id.Haven ? Shape(_id).Result : OpenLevel(_seed, _id) ? SeaShape(_seed, _id, _resume?.SeaArrival?.Position) : LevelShape.Prepare(Abyss(TopDownGenerator.Generate(new RunStreams(_seed), _id, luck: Luck, crossover: Crossover.On)));
         ShowLevel(shape, keepRun, watch.ElapsedMilliseconds);
     }
 
@@ -1750,6 +1767,7 @@ public partial class TopDownMain : Node3D
         EnterSea();
         _world = new PlaneWorld(_map, _tuning, _run, InDiveCave ? DiveCaveOptions(_map) : Sea is not null ? SeaOptions() : DebugBoss() ?? DiveBoss());
         _world.RunBefore = _elapsed;
+        EnterSeaChart();
         AddSeaPlaces();
         // On an open level whose way on is another (the next slice of its reef), she may dive anywhere that is water under her.
         _diveAnywhere = Sea is not null && (_map.SilentApproach || Slides(DestinationOf(-1)));
@@ -1838,6 +1856,7 @@ public partial class TopDownMain : Node3D
         {
             // (An open level's come with its tiles: TopDownMain.Sea.)
             _props.SetLook(ReefLook.Of(_map.Id));
+            ShowSeaLandmarks();
         }
         _puffers.Show(_world);
         _reefFish.Show(_world);
@@ -2746,7 +2765,7 @@ public partial class TopDownMain : Node3D
         }
         // The pause menu holds the sea still (and the clock): only the views go on, so she still moves in place.
         StepMenu(dt);
-        bool held = Paused;
+        bool held = Paused || _readingChart;
         _accumulator += delta;
         if (held) _accumulator = 0;
         int steps = 0;
@@ -3216,6 +3235,7 @@ public partial class TopDownMain : Node3D
 
         // The readouts first (her meter, the boss's bar, the clock), so they follow the world whatever the views do.
         _hud.Elapsed = _elapsed;
+        SyncSeaNavigation(dt);
         _hud.Track(_world, _catalog, dt);
         float health = _world.Run.MaxHp > 0f ? _world.Player.Hp / _world.Run.MaxHp : 0f;
         _minimap.SetHealth(health);
@@ -3446,6 +3466,8 @@ public partial class TopDownMain : Node3D
         Earned(_achievements.LevelCleared(_world));
         AddToRun();
         _diving = true;
+        SetSeaReview(false);
+        _seaMini.Hide();
         // (The sun's shade stays this level's till she sinks; then the level below's, cast ahead: StepDive.)
         _belowShaded = false;
         _diveTime = 0f;
@@ -4394,7 +4416,11 @@ public partial class TopDownMain : Node3D
         }
         _escLatched = esc;
         _backLatched = back;
-        if (Paused) return;
+        if (Paused)
+        {
+            SetSeaReview(false);
+            return;
+        }
         bool typing = _seedField.HasFocus();
         bool r = Input.IsPhysicalKeyPressed(Key.R) && !typing;
         if (r && !_rLatched) Regenerate(fromField: true);
@@ -4418,7 +4444,10 @@ public partial class TopDownMain : Node3D
         }
         else _tilting = false;
         // The whole level's map (Tab / Select): in the adventure only with Sea Chart Nautilus, as the minimap.
-        if (!OS.GetCmdlineUserArgs().Contains("--map")) _fullMap.Visible = Input.IsActionPressed(InputSetup.Review) && !_tilting && !typing && HasMap;
+        bool reviewing = Input.IsActionPressed(InputSetup.Review) && !_tilting && !typing;
+        bool debugMap = OS.GetCmdlineUserArgs().Any(arg => arg is "--map" or "--map-below");
+        SetSeaReview(UsesSeaChart && (reviewing || debugMap));
+        _fullMap.Visible = !UsesSeaChart && (debugMap || reviewing && HasMap);
     }
 
     /// <summary>
@@ -4670,14 +4699,16 @@ public partial class TopDownMain : Node3D
             InputEventMouseMotion mm => mm.Relative.LengthSquared() < 9f && _pad,
             _ => _pad,
         };
-        if (pad == _pad) return;
-        _pad = pad;
-        InputSetup.UsingPad = pad;
-        SyncPointer();
-        if (pad && _pause.Visible) _pause.FocusFirst();
-        // The key hints on screen follow the device in use.
-        _pause.ShowHints();
-        if (_transition == Transition.Waiting) _splash.Prompt(WaitPrompt());
+        if (pad != _pad)
+        {
+            _pad = pad;
+            InputSetup.UsingPad = pad;
+            SyncPointer();
+            if (pad && _pause.Visible) _pause.FocusFirst();
+            _pause.ShowHints();
+            if (_transition == Transition.Waiting) _splash.Prompt(WaitPrompt());
+        }
+        if (_readingChart && _seaReview.Handle(e)) GetViewport().SetInputAsHandled();
     }
 
     /// <summary>The camera's tilt by hand: degrees a pixel of the mouse, a second of the right stick held fully.</summary>
@@ -4769,7 +4800,7 @@ public partial class TopDownMain : Node3D
     /// </summary>
     void SyncPointer()
     {
-        bool playing = _world is not null && !Paused && !_runEndSplash && !_diving && _transition == Transition.None && !_autopilot;
+        bool playing = _world is not null && !Paused && !_readingChart && !_runEndSplash && !_diving && _transition == Transition.None && !_autopilot;
         SyncCrosshair(playing);
         var mode = _pad ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
         if (Input.MouseMode != mode) Input.MouseMode = mode;

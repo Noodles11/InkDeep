@@ -59,6 +59,19 @@ public partial class LevelView
         for (int i = sides; i < flora.Count; i++)
             flora[i] = flora[i] with { Transform = flora[i].Transform with { Origin = Lift(flora[i].Transform.Origin) } };
         var props = BiomePropView.Scatter(ground).ConvertAll(q => q with { At = q.At with { Origin = Lift(q.At.Origin) } });
+        foreach (var poi in sea.Places.In(min, min + new System.Numerics.Vector2(ReefField.Tile)))
+        {
+            var key = poi.Kind switch { PoiKind.TreasureCave => "keel", PoiKind.Shop => "yard", PoiKind.Shrine => "broken-arch", _ => null };
+            if (key is null) continue;
+            var at = poi.At + new System.Numerics.Vector2(2.5f, 2f);
+            if (at.X >= min.X + ReefField.Tile || at.Y >= min.Y + ReefField.Tile || Exact(at) is not (< -0.5f and > -ReefField.Band + 0.5f)) at = poi.At;
+            float floor = Exact(at);
+            if (floor is < -0.5f and > -ReefField.Band + 0.5f)
+            {
+                var basis = key == "yard" ? new Basis(Vector3.Forward, 0.25f) : new Basis(Vector3.Up, 0.45f);
+                props.Add(new(key, new Transform3D(basis, new Vector3(at.X, floor + (key == "yard" ? 1.4f : 0f), at.Y))));
+            }
+        }
         return new SeaDecor(flora, props, (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
     }
 

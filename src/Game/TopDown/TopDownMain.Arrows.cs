@@ -39,6 +39,26 @@ public partial class TopDownMain
 
     IEnumerable<(System.Numerics.Vector2 At, Color Colour, string Sign, float Reach)> ArrowTargets()
     {
+        if (UsesSeaChart && _chart.Pin is { } pin)
+        {
+            var player = _world.Player.Position + ChartOrigin;
+            var target = pin.Point.Position;
+            if (_chartedRoute is { Points.Count: > 1 } route)
+            {
+                // Keep the aim point on this side of a bend until Clementine has rounded it.
+                target = route.Points[1];
+                foreach (var point in route.Points.Skip(1))
+                {
+                    float distance = System.Numerics.Vector2.Distance(player, point);
+                    if (distance > 13f) break;
+                    int steps = System.Math.Max(1, (int)System.MathF.Ceiling(distance));
+                    if (Enumerable.Range(1, steps).Any(i => !_world.Clear(System.Numerics.Vector2.Lerp(player, point, (float)i / steps) - ChartOrigin, _world.Radius))) break;
+                    target = point;
+                }
+            }
+            yield return (target - ChartOrigin, new Color(0.56f, 0.89f, 0.85f), ">", 2f);
+            yield break;
+        }
         // (An open level shows the nearest shop she has not been to from the start, not every shop of its endless sea.)
         int nearestShop = -1;
         if (Sea is not null)
@@ -66,7 +86,7 @@ public partial class TopDownMain
             }
             bool found = poi.Kind == PoiKind.Shop && (Sea is null || i == nearestShop) || shown || i < _world.Visited.Length && _world.Visited[i];
             if (!found || _world.PoiDone(i)) continue;
-            yield return (poi.Position, LevelView.PoiColor(poi.Kind), Sign(poi.Kind), Mathf.Max(poi.Radius, SpringReach));
+            yield return (poi.Position, LevelView.PoiColor(poi.Kind), poi.RouteLandmark ? "!" : Sign(poi.Kind), Mathf.Max(poi.Radius, SpringReach));
         }
         // Its boss arena: shown from the start, until its boss is freed.
         if (Sea?.Arena is { } arena && !_seaBossFreed) yield return (arena.At - _seaW, ReefKinds.Colour(ReefKind.Boss), "X", 3f);
@@ -75,14 +95,15 @@ public partial class TopDownMain
             if (room.Found && !room.Opened) yield return (room.Centre, LightRoomColour, "~", FloraTuning.Ring + 1f);
         // Her light springs: where she heals and grows ("+"), once she has found one (before, it lies faint on the floor).
         foreach (var sp in _world.Springs)
-            if (sp.Found && (!sp.Spent || _world.Run.Energy > 0f)) yield return (sp.Position, SpringColour, "+", SpringReach);
+            if ((sp.Found || sp.RouteLandmark) && (!sp.Spent || _world.Run.Energy > 0f)) yield return (sp.Position, SpringColour, "+", SpringReach);
     }
 
     /// <summary>The arrows each frame (the crossover's, in place of the minimap).</summary>
     void SyncArrows(float dt)
     {
-        _arrows.Visible = OctoShoots.Core.Run.Crossover.On && !InLabyrinth;
+        _arrows.Visible = OctoShoots.Core.Run.Crossover.On && !InLabyrinth && !_readingChart;
         if (!_arrows.Visible) return;
+        _arrows.Reserved = _seaMini.Visible ? new Rect2(_seaMini.Position, _seaMini.Size) : default;
         _arrows.SetTargets(ArrowTargets().ToList());
         _arrows.Sync(_camera.Camera, Mathf.Max(_hudRoot.Scale.X, 0.01f), dt, _bell.GlobalPosition);
     }

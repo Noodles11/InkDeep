@@ -24,6 +24,8 @@ public sealed class PlaneClam
     public int Poi;
     public PlanePearl? Pearl;
     public bool Murk, Open;
+    public bool Guarded;
+    public Murkling? Guard;
     /// <summary>Seconds since it opened (the view's lid).</summary>
     public float Opened;
 }
@@ -42,6 +44,17 @@ public sealed partial class PlaneWorld
             if (c.Open)
             {
                 c.Opened += Dt;
+                continue;
+            }
+            if (c.Guarded && c.Guard is not { Alive: false })
+            {
+                if (Vector2.DistanceSquared(c.Position, Player.Position) <= 17f * 17f && (c.Guard is null || !Murklings.Contains(c.Guard)))
+                {
+                    var direction = SafeNormalize(Player.Position - c.Position);
+                    var ahead = c.Position + direction * 2.5f;
+                    c.Guard = Bud(Clear(ahead, 0.6f) ? ahead : c.Position, -1, drink: false, born: true);
+                    if (c.Guard is { } guard) { guard.Home = c.Position; guard.HomeRadius = 9f; }
+                }
                 continue;
             }
             if (LightAt(c.Position) < ClamTuning.Touch) continue;
