@@ -81,11 +81,12 @@ public partial class TopDownMain
         _slideSpeed = speed;
         float t = reef.Depth / ReefField.Band, k = Ease(t);
         if (ready && !_belowShaded && t > 0.5f) _belowShaded = OctoShoots.Game.Fx.SunMap.ShowAhead(_belowMap!, _belowOffset);
-        // She drifts to her landing (the sim is held), dipping and turning a little as the reef rises past her.
+        // She drifts to her landing (the sim is held), dipping as the reef rises past her: head-down from the first fifth
+        // of the sweep (0.140.0), righting herself over its last.
         _world.Player.Position = _diveFrom + (_slideLanding - _seaW - _diveFrom) * k;
         float dip = Mathf.Sin(Mathf.Pi * t);
         _bell.DiveDepth = dip * 1.2f;
-        _bell.DiveTurn = dip * 0.5f;
+        _bell.DiveTurn = Mathf.SmoothStep(0f, 0.2f, t) * (1f - Mathf.SmoothStep(0.85f, 1f, t));
         _bell.Sync(_world, 1f, dt);
         SyncLantern();
         var her = _world.Player.Position;

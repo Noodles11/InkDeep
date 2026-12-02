@@ -648,7 +648,7 @@ public partial class BellView : Node3D
         var at = GlobalPosition;
         _glowRadius = 3f * Mathf.Sqrt(Mathf.Max(glow, 0.1f));
         RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_glow"), new Vector4(at.X, at.Y, at.Z, _glowRadius));
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_glow_strength"), CastsLight ? (1f - DiveTurn) * (0.9f + 0.1f * _pulse) : 0f);
+        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_glow_strength"), CastsLight ? (1f - 0.5f * DiveTurn) * (0.9f + 0.1f * _pulse) : 0f);
     }
 
     float _glowRadius = 3f;

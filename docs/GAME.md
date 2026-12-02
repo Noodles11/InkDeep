@@ -152,9 +152,10 @@ the reef was never being called home. It was being kept.
   - **What is drawn**: the walls from 18 m below her plane to 16 m over it (`reef_view`), cut there by a cap (each
     tile's last quad, laid at that height by `topdown_ground`, its rock read from the tile's density texture) that the
     Lantern look hatches; her layer marked on the walls by a thin line in a lighter shade of the reef's own paint; rock
-    under her plane fading into the deep water over the view's lower half. Its height reads at a glance (0.134.0): the
-    Lantern look's paint lifts rock the higher it stands over her plane, up to 1.55× at the view's top
-    (`topdown_post`'s `study_height_lift`), so mountains' tops stand out from the ground between them. Rock **over her plane** on the camera's side
+    under her plane fading into the deep water over the view's lower half. Its height reads at a glance (0.134.0; both ways
+    since 0.140.0): the Lantern look's paint lifts rock the higher it stands over her plane, up to 1.9× at the view's
+    top, and darkens it the lower it lies under it, to 0.45× at the view's floor (`topdown_post`'s `study_height_lift`,
+    `study_height_sink`), so mountains' tops stand out from the deep. Rock **over her plane** on the camera's side
     of her is hidden only where it would hide her (0.139.0; 8 m round her axis, out by 18 m, before): fully within 1 m of
     the line from the camera to her, more opaque the farther off it (a blue-noise dither), whole by 3.2 m
     (`LF_CUT_CLEAR`, `LF_CUT_OPAQUE`; `lf_reef_dissolve`,
@@ -204,7 +205,8 @@ the reef was never being called home. It was being kept.
     Every shot in flight (hers and the boss's) is cleared when the window moves, except lobbed ink bombs (the boss's
     `ArcBombs`) and murklings' shots, which move back with the window. The former boss levels are open sea. Depth 11
     is the dedicated final arena (§7).
-  - **The dive** (`TopDownMain.Slide.cs`, 0.128.0): on an open level whose way on is another she may dive wherever
+  - **The dive** (`TopDownMain.Slide.cs`, 0.128.0; since 0.140.0 she turns head-down over the sweep's first fifth
+    and rights herself over its last, `BellView.DiveTurn`, her glow kept at half): on an open level whose way on is another she may dive wherever
     her landing on the level below lies within 12 m (`OpenSea.CanDive`, `DiveReach`; `PlaneWorld.OpenBelow`). The
     cut sweeps a band down through the volume (`ReefStreamer.Depth` 0 → 21 m, the reef rising by as much) with the
     prototype's profile (13 m/s top speed, 85 m/s², braked to stop at the band's foot), the sim held, while she drifts
