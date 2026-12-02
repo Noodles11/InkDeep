@@ -355,6 +355,8 @@ public partial class ReefStreamer : Node3D
     static Shader? _capShader;
     static Shader CapShader => _capShader ??= GD.Load<Shader>("res://assets/shaders/reef_plane_cap.gdshader");
     static ArrayMesh? _capQuad;
+    static Shader? _lineShader;
+    static Shader LineShader => _lineShader ??= GD.Load<Shader>("res://assets/shaders/reef_plane_line.gdshader");
     /// <summary>A tile's flat quad (tile metres, 0 to Tile), laid at her plane by its shader.</summary>
     static ArrayMesh CapQuad
     {
@@ -397,6 +399,10 @@ public partial class ReefStreamer : Node3D
         // The cut at her plane (reef_plane_cap.gdshader): the rock's hatched inside where the rock over her plane is hidden.
         var cap = new ShaderMaterial { Shader = CapShader };
         cap.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("density_field"), material.GetShaderParameter(OctoShoots.Game.Fx.SN.Of("density_field")));
+        // Its boundary over everything (reef_plane_line.gdshader): faint in the dark, bold in her light.
+        var line = new ShaderMaterial { Shader = LineShader, RenderPriority = 1 };
+        line.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("density_field"), material.GetShaderParameter(OctoShoots.Game.Fx.SN.Of("density_field")));
+        cap.NextPass = line;
         node.AddChild(new MeshInstance3D { Mesh = CapQuad, MaterialOverride = cap, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = node.CustomAabb });
         var (highest, lowest) = Visible();
         node.Visible = key.Band - _slice >= highest && key.Band - _slice <= lowest;

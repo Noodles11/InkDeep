@@ -8,8 +8,6 @@ render_mode cull_back;
 #include "res://assets/shaders/reef_surface.gdshaderinc"
 
 uniform bool debug_normals = false;
-/// The outline the rock cut away in front of her keeps: the water's inverse (1 − reef_water_deep) times this.
-uniform float reef_outline = 0.22;
 /// The see floor (no longer laid: the cut never takes the floor).
 instance uniform float see_floor = 0.0;
 
@@ -164,24 +162,8 @@ float door_dark(vec3 p) {
 void fragment() {
 	// (Not from the sun's eye: the rock's shadows stay as they are.)
 	if (lf_portal_cut(world, FRAGCOORD.xy)) discard;
-	// Cut away in front of her; in the reef volume the hidden rock keeps its outline (0.135.0, all round since 0.136.0):
-	// its silhouette, where its walls turn edge-on to the eye and along its top cap's rim, a line about two pixels wide
-	// in the water's inverse, toned down (ghost; reef_outline).
-	// (How far from turning edge-on, in pixels: taken before any discard, so its derivatives hold.)
-	float facing = dot(normalize(world_normal), normalize(CAMERA_POSITION_WORLD - world));
-	float edge_px = abs(facing) / max(fwidth(facing), 1e-4);
-	float ghost = 0.0;
-	bool hidden = false;
-	if (!IN_SHADOW_PASS && lf_see_cut(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) {
-		// (Only the cutout round her is outlined, not the high rock's half-fade; and only where water lies behind it,
-		// which the post decides: topdown_post's OUTLINE_TAG.)
-		if (reef_volume < 0.5 || lf_reef_dissolved(world, FRAGCOORD.xy) < 0.5) discard;
-		hidden = true;
-		if (is_cap < 0.5) {
-			ghost = 1.0 - smoothstep(1.4, 2.6, edge_px);
-			if (ghost < 0.2) discard;
-		}
-	}
+	// Cut away in front of her (in the reef volume: the rock over her plane half-faded, level_frame's lf_reef_dissolve).
+	if (!IN_SHADOW_PASS && lf_see_cut(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) discard;
 	// The cap: unlit, inked, everywhere inside the rock at the cut's height (not from the sun's eye).
 	if (is_cap > 0.5) {
 		if (IN_SHADOW_PASS) discard;
@@ -197,33 +179,15 @@ void fragment() {
 			into = min(density / max(slope, 1e-3), CAP_DEPTH);
 		}
 		float d_px = into * ppm;
-		// Hidden: only its rim, the top of the hidden rock's outline.
-		if (hidden) {
-			if (is_volume_cap < 0.5) discard;
-			ghost = 1.0 - smoothstep(1.6, 2.8, d_px);
-			if (ghost < 0.2) discard;
-		}
 		// The fine-liner along its edge, wavering a little; the hatching inside.
 		float liner = 1.0 - smoothstep(see_ink_px * (0.75 + 0.5 * see_hash(floor(world.xz * 0.5))) * 0.5, see_ink_px + 0.5, d_px);
 		float ink = max(liner, 0.85 * see_hatch(world.xz, into, ppm));
 		ALBEDO = vec3(0.0);
 		EMISSION = mix(see_cap, see_line, ink);
-		if (is_volume_cap > 0.5 && reef_volume > 0.5) {
-			// Dissolved, murked toward the deep water with its contour dashed in (as the walls).
-			float gone = lf_reef_dissolved(world, FRAGCOORD.xy);
-			float dash = smoothstep(0.49, 0.59, sin(dot(FRAGCOORD.xy, vec2(0.36, 0.22))));
-			float contour = 1.0 - smoothstep(0.0, 0.021, density);
-			EMISSION = mix(EMISSION, mix(reef_water_deep * 0.4, EMISSION, 0.7) + see_line * contour * dash, gone);
-		}
 		BACKLIGHT = vec3(0.0);
 		SPECULAR = 0.0;
 		ROUGHNESS = 1.0;
 		NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-		if (ghost > 0.0) {
-			EMISSION = (vec3(1.0) - reef_water_deep) * reef_outline * ghost;
-			// (Its tag for the post: topdown_post's OUTLINE_TAG.)
-			ROUGHNESS = 94.0 / 255.0;
-		}
 	} else {
 	// The reef volume's walls: only the band round her plane.
 	if (reef_volume > 0.5 && (world.y < reef_plane_y - reef_view.x || world.y > reef_plane_y + reef_view.y)) discard;
@@ -269,15 +233,6 @@ void fragment() {
 	s.emission = mix(s.emission, reef_water_deep * 0.4, mist * 0.8);
 	s.caustic *= 1.0 - mist;
 	if (reef_volume > 0.5 && !IN_SHADOW_PASS) {
-		// The dissolved rock murked toward the deep water, its contour seen edge-on dashed in.
-		float gone = lf_reef_dissolved(world, FRAGCOORD.xy);
-		if (gone > 0.0) {
-			float dash = smoothstep(0.49, 0.59, sin(dot(FRAGCOORD.xy, vec2(0.36, 0.22))));
-			float contour = 1.0 - smoothstep(0.07, 0.29, abs(dot(normalize(world_normal), reef_camera_back)));
-			vec3 murk = mix(reef_water_deep, s.albedo, 0.7) + reef_rock * 0.5 * contour * dash;
-			s.albedo = mix(s.albedo, murk, gone);
-			s.emission = mix(s.emission, mix(reef_water_deep * 0.4, s.emission, 0.7), gone);
-		}
 		// Her layer's line, over the murk: the rock a little brighter there, no hue of its own.
 		float line = 0.6 * lf_reef_line(world);
 		s.albedo = mix(s.albedo, reef_rock * 1.6, line);
@@ -298,14 +253,6 @@ void fragment() {
 		BACKLIGHT = vec3(0.0);
 		SPECULAR = 0.0;
 		ROUGHNESS = passage_clear_water ? 0.0 : 1.0;
-	}
-	if (ghost > 0.0) {
-		// (Unlit, flat; tagged for the post by its roughness, topdown_post's OUTLINE_TAG, which keeps it as drawn.)
-		ALBEDO = vec3(0.0);
-		EMISSION = (vec3(1.0) - reef_water_deep) * reef_outline * ghost;
-		BACKLIGHT = vec3(0.0);
-		SPECULAR = 0.0;
-		ROUGHNESS = 94.0 / 255.0;
 	}
 	if (debug_normals) { ALBEDO = vec3(0.0); EMISSION = (s.normal * 0.5 + 0.5) * 0.6; }
 	}

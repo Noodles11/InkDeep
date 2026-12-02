@@ -105,34 +105,16 @@ float lf_reef_line(vec3 world) {
 	return 1.0 - smoothstep(0.36, 1.18, abs(h) / max(fwidth(h), 0.02));
 }
 
-// How dissolved a point is (0..1): only rock over her plane that stands between the camera and her (the swimming layer
-// and what lies under it always show, the cut through the rock at her plane filled by its hatched cap:
-// reef_plane_cap.gdshader), ramping up ahead of her toward the camera; round her axis (0.139.0) fully cut within
-// LF_CUT_CLEAR metres of it, then more opaque the farther off it, whole again by LF_CUT_OPAQUE, so only what would hide
-// her is cut.
-const float LF_CUT_CLEAR = 1.0, LF_CUT_OPAQUE = 3.2;
-
-float lf_reef_dissolved(vec3 world, vec2 frag) {
-	if (world.y <= reef_plane_y + 0.02) return 0.0;
-	vec3 from = world - reef_player;
-	float ahead = dot(from, reef_camera_back);
-	if (ahead <= 0.0) return 0.0;
-	float off = length(from - ahead * reef_camera_back);
-	return smoothstep(0.0, 0.9, ahead) * (1.0 - smoothstep(LF_CUT_CLEAR, LF_CUT_OPAQUE, off));
-}
-
-// True where the dissolve drops this pixel: all of it where fully dissolved, dithered only over its feather. The
-// threshold is the screen's, shared by every layer, so the gaps stay open through any stack of rock.
-// (0.137.0) Rock high over her plane is half-faded everywhere (LF_REEF_HIGH_FADE of it kept from LF_REEF_HIGH_FROM to
-// LF_REEF_HIGH_FULL metres over it), the cutout over that where she swims under it.
-const float LF_REEF_HIGH_FROM = 1.0, LF_REEF_HIGH_FULL = 4.0, LF_REEF_HIGH_FADE = 0.5;
+// True where the dissolve drops this pixel: rock over her plane is half-faded everywhere (LF_REEF_HIGH_FADE of it kept,
+// from LF_REEF_HIGH_FROM to LF_REEF_HIGH_FULL metres over it: a blue-noise dither, its threshold the screen's, shared by
+// every layer, so the gaps stay open through any stack of rock). She shows through that grain wherever she swims under
+// it (0.141.0: no cutout round her any more); her swimming layer and what lies under it always show, the cut through the
+// rock at her plane filled by its hatched cap (reef_plane_cap.gdshader).
+const float LF_REEF_HIGH_FROM = 0.0, LF_REEF_HIGH_FULL = 1.5, LF_REEF_HIGH_FADE = 0.5;
 
 bool lf_reef_dissolve(vec3 world, vec2 frag) {
-	float d = lf_reef_dissolved(world, frag);
-	float high = smoothstep(LF_REEF_HIGH_FROM, LF_REEF_HIGH_FULL, world.y - reef_plane_y) * (1.0 - LF_REEF_HIGH_FADE);
-	float coverage = min(1.0 - d, 1.0 - high);
+	float coverage = 1.0 - smoothstep(LF_REEF_HIGH_FROM, LF_REEF_HIGH_FULL, world.y - reef_plane_y) * (1.0 - LF_REEF_HIGH_FADE);
 	if (coverage >= 0.999) return false;
-	if (coverage <= 0.001) return true;
 	ivec2 size = textureSize(reef_dissolve_noise, 0);
 	float rank = texelFetch(reef_dissolve_noise, ivec2(frag) % size, 0).r;
 	float threshold = (rank * 255.0 + 0.5) / 256.0;

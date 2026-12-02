@@ -1,5 +1,5 @@
-// The cut through the reef at her plane on an open level (ReefStreamer): where the occlusion takes the rock over her
-// plane away (level_frame's lf_reef_dissolved), the rock's inside at her plane shows as the cave chart was inked, as the
+// The cut through the reef at her plane on an open level (ReefStreamer): where the occlusion's grain lets it through
+// the rock over her plane (level_frame's lf_reef_dissolve), the rock's inside at her plane shows as the cave chart was inked, as the
 // old cutout's cap: solid near-black, a fine-liner along its edge (the very edge the sim collides with: the density at
 // her plane, OpenSea.Fill) and bundles of hatching strokes in a band inside it. A flat quad per tile, laid at her plane
 // in the band that holds it, its rock read from the tile's density lattice as the volume's top cap is (topdown_ground's
