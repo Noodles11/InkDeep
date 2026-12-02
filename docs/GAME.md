@@ -156,8 +156,9 @@ the reef was never being called home. It was being kept.
     of her is hidden fully within 8 m of her axis, a blue-noise dither over its edge, out by 18 m (`lf_reef_dissolve`,
     `reef_volume` on), so she is always seen (0.133.0; before, all rock there, under her plane too, dissolved to a
     speckle). Her swimming layer and the rock under it always show; where the rock over it is hidden, the cut through
-    the reef at her plane shows the old cutout's hatched cap (and, since 0.135.0, the hidden rock keeps a faint
-    outline: a pixel-wide line in the cap's ink where its surface turns edge-on to the eye, `reef_outline`) (`reef_plane_cap.gdshader`, a quad per tile at her plane,
+    the reef at her plane shows the old cutout's hatched cap (and, since 0.135.0, the hidden rock keeps its
+    outline, all round since 0.136.0: its silhouette, where its walls turn edge-on to the eye and along the rim of its
+    top cap, a line about two pixels wide in the water's inverse toned down, (1 − `reef_water_deep`) × `reef_outline`) (`reef_plane_cap.gdshader`, a quad per tile at her plane,
     its rock read from the tile's density): near-black, a grey fine-liner along its edge (the very edge the sim
     collides with, the density at her plane: `OpenSea.Fill`) and bands of hatching along it.
   - **Streamed** (`ReefStreamer`, docs/STREAMING.md): tiles wanted by how soon each comes into view, built on workers

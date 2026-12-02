@@ -11,10 +11,10 @@ config_version=5
 [application]
 
 config/name="Ink Deep Visual Study"
-config/use_custom_user_dir=true
-config/custom_user_dir_name="Ink Deep Visual Study"
 config/description="Ink Deep: a top-down action roguelite in a darkening ocean."
 run/main_scene="res://src/Game/Title/TitleMain.tscn"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Ink Deep Visual Study"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 
 [autoload]
@@ -44,12 +44,10 @@ passage_ink={
 "type": "bool",
 "value": false
 }
-
 reef_art={
 "type": "int",
 "value": 6
 }
-
 her_body={
 "type": "vec3",
 "value": Vector3(1, 0.549, 0.259)
