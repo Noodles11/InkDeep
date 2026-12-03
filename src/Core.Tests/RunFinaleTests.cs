@@ -49,7 +49,7 @@ public class RunFinaleTests
 
     static PlaneWorld Arena()
     {
-        var map = TopDownGenerator.Generate(new RunStreams(Seed), Crossover.FinalReef, crossover: true);
+        var map = TopDownGenerator.Generate(new RunStreams(Seed), Crossover.FinalReef);
         var tuning = new Tuning();
         return new PlaneWorld(map, tuning, new PlaneRun(null, tuning) { Pips = true }, new PlaneOptions { Gun = true, Adventure = true, Optics = true });
     }

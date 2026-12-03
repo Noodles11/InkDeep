@@ -18,7 +18,7 @@ public class GunTests
 
     static PlaneWorld World(bool gun, params string[] pearls)
     {
-        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, 1, 2), crossover: true);
+        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, 1, 2));
         var run = new PlaneRun(Catalog.Value, new Tuning());
         foreach (var p in pearls) run.Add(p);
         var w = new PlaneWorld(map, new Tuning(), run, new PlaneOptions { Adventure = true, Glow = false, Gun = gun });

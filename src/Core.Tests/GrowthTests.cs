@@ -19,9 +19,11 @@ public class GrowthTests
 
     static PlaneWorld World()
     {
-        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, 1, 2), crossover: true);
+        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, 1, 2));
         var w = new PlaneWorld(map, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()),
             new PlaneOptions { Adventure = true, Glow = false, Gun = true, Optics = true, Specks = true });
+        // (0.154.0: her light alone only wears them down; here it frees them, as these tests are about the rest.)
+        w.LightShare = 1f;
         w.Murklings.Clear();
         return w;
     }

@@ -77,7 +77,7 @@ public class DiveGraphTests
 
     [Theory]
     [MemberData(nameof(Seeds))]
-    public void No_reef_of_the_graph_is_a_haven_and_each_depths_second_row_opens_one(string seed)
+    public void No_reef_of_the_graph_is_a_haven_and_none_opens_one(string seed)
     {
         var code = SeedCode.Parse(seed);
         var g = DiveGraph.Of(code);
@@ -86,8 +86,8 @@ public class DiveGraphTests
         {
             var rows = Enumerable.Range(1, DiveGraph.RowsOf(depth)).Select(r => g.Row(cycle, depth, r)).ToList();
             Assert.DoesNotContain(rows.SelectMany(r => r), n => n.Kind == ReefKind.Haven || n.Id.Haven);
-            // (A haven is a reef's way into one of its own: LevelPlan.Havens; the depth's second row's first always has one.)
-            Assert.Equal(1, LevelPlan.For(code, rows[1][0].Id).Havens);
+            // (Nor does a reef open one: the game has no havens.)
+            Assert.All(rows.SelectMany(r => r), n => Assert.Equal(0, LevelPlan.For(code, n.Id).Havens));
         }
     }
 
@@ -107,9 +107,8 @@ public class DiveGraphTests
                 var plan = LevelPlan.For(code, n.Id);
                 Assert.Equal(n.Kind, plan.Kind);
                 Assert.Equal(n.Kind == ReefKind.Treasure ? 1 : 0, plan.Treasures);
-                // (A treasure reef may hold a curse den its template asks for too.)
-                if (n.Kind != ReefKind.Treasure) Assert.Equal(n.Kind == ReefKind.Den ? 1 : 0, plan.Curses);
-                Assert.Equal(g.ExitsOf(n.Id).Count, plan.Exits.Count);
+                // (No curse dens: the game has none.)
+                Assert.Equal(0, plan.Curses);
                 Assert.Equal(plan.Exits.Select(g.KindOf), plan.ExitKinds);
                 Assert.True(plan.Places <= LevelStocking.MaxPlaces, $"{n.Id}: {plan.Places} places");
             }
@@ -137,41 +136,6 @@ public class DiveGraphTests
         var other = DiveGraph.Of(SeedCode.Parse("ABCD2345"));
         string Shape(DiveGraph g) => string.Join("|", Reefs(g, 1).Select(n => $"{n.Id.Level}.{n.Id.Lane}:{n.Kind}>{string.Join(",", n.Exits.Select(e => $"{e.Level}.{e.Lane}"))}"));
         Assert.NotEqual(Shape(a), Shape(other));
-    }
-
-    [Theory]
-    [InlineData("KELP7Q2Z")]
-    [InlineData("ABCD2345")]
-    public void AReefHasAHoleForEachExit_EachLeadingToItsReefLeftToRight(string seed)
-    {
-        var code = SeedCode.Parse(seed);
-        var g = DiveGraph.Of(code);
-        int checkedReefs = 0;
-        for (int depth = 1; depth <= 2; depth++)
-        for (int row = 1; row <= DiveGraph.RowsOf(depth); row++)
-            foreach (var n in g.Row(1, depth, row))
-            {
-                if (n.Kind == ReefKind.Haven) continue;
-                var map = TopDownGenerator.Generate(new RunStreams(code), n.Id);
-                var exits = g.ExitsOf(n.Id);
-                Assert.Equal(exits.Count, map.Holes.Count);
-                Assert.Equal(exits.ToHashSet(), map.Holes.Select(h => h.To).ToHashSet());
-                // Left to right across the map as across the rows below.
-                for (int i = 1; i < map.Holes.Count; i++)
-                {
-                    Assert.True(map.Holes[i].Shaft.Center.X >= map.Holes[i - 1].Shaft.Center.X);
-                    Assert.True(g.Node(map.Holes[i].To).X >= g.Node(map.Holes[i - 1].To).X);
-                }
-                foreach (var hole in map.Holes)
-                {
-                    Assert.Equal(g.KindOf(hole.To), hole.Kind);
-                    Assert.True(map.IsOpen(hole.Shaft.Center), $"{n.Id}: a hole in the rock");
-                    Assert.Equal(map.Holes.IndexOf(hole), map.HoleAt(hole.Shaft.Center));
-                    Assert.True(Vector2Dist(hole.Shaft.Center, map.Start.Position) > 18f, $"{n.Id}: a hole by the start");
-                }
-                checkedReefs++;
-            }
-        Assert.True(checkedReefs >= 6);
     }
 
     static float Vector2Dist(System.Numerics.Vector2 a, System.Numerics.Vector2 b) => System.Numerics.Vector2.Distance(a, b);

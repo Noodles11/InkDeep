@@ -30,7 +30,7 @@ public class OpticWallTests
         {
             Biome.Shipwreck => (3, 1), Biome.AlienWreckage => (7, 0), Biome.DrownedTemple => (7, 1), Biome.Atlantis => (9, 0), _ => (1, 0),
         };
-        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, depth, level) with { Branch = branch }, crossover: true);
+        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, depth, level) with { Branch = branch });
         var run = new PlaneRun(Catalog.Value, new Tuning());
         foreach (var p in pearls) run.Add(p);
         var w = new PlaneWorld(map, new Tuning(), run, new PlaneOptions { Adventure = true, Glow = false, Gun = true, Optics = true, SwitchableLight = switchableLight });

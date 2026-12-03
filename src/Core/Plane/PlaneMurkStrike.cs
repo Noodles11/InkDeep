@@ -21,6 +21,8 @@ public static class MurkStrikeTuning
     public const float DashReach = 6f, DashSpeed = 15f, DashSeconds = 0.38f, DashEvery = 2.2f;
     public const float DashDamage = 7f, Knock = 11f, Bounce = 4f;
     public const float SuckReach = 8f, SuckSpeed = 3f, SuckLeast = 0.3f, SuckShove = 8f;
+    /// <summary>(0.155.0) A murkling clinging to her circles her this far off her body (m), this fast round her (m/s).</summary>
+    public const float ClingGap = 0.9f, ClingSpin = 1.4f;
 }
 
 public sealed partial class PlaneWorld
@@ -43,7 +45,7 @@ public sealed partial class PlaneWorld
         var dir = SafeNormalize(to);
         // (Woken by her light and locked on her, it knows where she is; else, where she has no glow, PlaneOptions.Glow
         // off, it sees her only by a light of hers.)
-        bool sees = !InHaven && (m.LockedLight is not null
+        bool sees = (m.LockedLight is not null
             || !Unseen && !Charmed(m) && d < m.Sense && (Options.Glow || SeekLight(m.Position, m.Sense) is { } l && l.Owner == Her));
         if (m.Grade == MurkGrade.Elite)
         {
@@ -119,7 +121,7 @@ public sealed partial class PlaneWorld
         var p = Player;
         if (m.Grade == MurkGrade.Lesser)
         {
-            if (p.ShieldTimer <= 0f && p.DashInvulnerableTimer <= 0f && !InHaven && Clingers < BlightTuning.MaxClingers)
+            if (p.ShieldTimer <= 0f && p.DashInvulnerableTimer <= 0f && Clingers < BlightTuning.MaxClingers)
             {
                 m.Clinging = true;
                 m.Dash = m.Windup = 0f;

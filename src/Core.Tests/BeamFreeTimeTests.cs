@@ -23,6 +23,8 @@ public class BeamFreeTimeTests
     {
         var plan = TestLevels.Find(p => p.Id.Depth == 1 && !p.HasBoss);
         var w = new PlaneWorld(TestLevels.Get(plan), new Tuning(), new PlaneRun(Catalog.Value, new Tuning()), new PlaneOptions { Adventure = true, Shots = false, InkMurklings = false });
+        // (0.154.0: her light alone only wears them down; here it frees them, as these tests are about the rest.)
+        w.LightShare = 1f;
         w.Murklings.Clear();
         var her = w.Map.Start.Position;
         Vector2 d = Vector2.UnitX;

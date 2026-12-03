@@ -18,7 +18,7 @@ public class DangerTests
     static PlaneWorld World(int shownDepth)
     {
         var id = new LevelId(1, shownDepth, 2);
-        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), id, crossover: true);
+        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), id);
         return new PlaneWorld(map, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()), new PlaneOptions { Adventure = true });
     }
 
@@ -63,7 +63,7 @@ public class DangerTests
     [Fact]
     public void Without_her_glow_dark_and_quiet_she_is_unseen_but_her_beam_draws_them()
     {
-        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, 1, 2), crossover: true);
+        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, 1, 2));
         float Closed(bool beam)
         {
             var w = new PlaneWorld(map, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()), new PlaneOptions { Adventure = true, Glow = false });

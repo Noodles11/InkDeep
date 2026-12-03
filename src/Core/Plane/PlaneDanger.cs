@@ -29,7 +29,7 @@ public static class DangerTuning
 public sealed partial class PlaneWorld
 {
     /// <summary>Whether this level's murklings come out of the dark (a crossover level: no leaks, no ink to bud from).</summary>
-    bool DarkMurklings => Options.Adventure && Options.InkMurklings && Map.Templated && Map.Haven is null;
+    bool DarkMurklings => Options.Adventure && Options.InkMurklings && Map.Templated;
 
     /// <summary>The run's play time before this level (seconds): the danger's clock runs on from it, not from naught each level.</summary>
     public float RunBefore;
@@ -63,7 +63,7 @@ public sealed partial class PlaneWorld
     /// </summary>
     void StepDarkMurklings()
     {
-        if (!DarkMurklings || Defeated || BossBattle || InHaven) return;
+        if (!DarkMurklings || Defeated || BossBattle) return;
         _darkBud -= Dt * (1f + DangerTuning.RateStep * Danger);
         if (_darkBud > 0f) return;
         _darkBud = MurkRosterTuning.BudEvery / (1f + MurkRosterTuning.BudPerMenace * Menace);

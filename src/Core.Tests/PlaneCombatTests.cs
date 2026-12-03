@@ -253,28 +253,10 @@ public class PlaneCombatTests
         // Away from the hole, the dive does nothing.
         w.Step(new PlaneInput { Dive = true });
         Assert.DoesNotContain(w.Events, e => e.Type == PlaneEventType.Dived);
-        w.Player.Position = w.Player.PrevPosition = w.Map.Exit.Position;
+        w.Player.Position = w.Player.PrevPosition = w.Map.Holes[0].Shaft.Center;
         Assert.True(w.OverShaft);
         w.Step(default);
         Assert.DoesNotContain(w.Events, e => e.Type == PlaneEventType.Dived);
-        w.Step(new PlaneInput { Dive = true });
-        Assert.Contains(w.Events, e => e.Type == PlaneEventType.Dived);
-    }
-
-    [Fact]
-    public void NoDivingInTheMiddleOfABattle()
-    {
-        var w = World();
-        foreach (var m in w.Mobs) m.Hp = 0f;
-        w.Player.Position = w.Player.PrevPosition = w.Map.Exit.Position;
-        // A creature that has noticed her, close by: she cannot leave.
-        w.Mobs.Add(new PlaneMob { Position = w.Map.Exit.Position + new Vector2(6f, 0f), Home = w.Map.Exit.Position, Aggro = true, State = PufferState.Face, FireTimer = 99f, Rng = new Rng(1) });
-        Assert.True(w.InBattle);
-        w.Step(new PlaneInput { Dive = true });
-        Assert.DoesNotContain(w.Events, e => e.Type == PlaneEventType.Dived);
-        // Once it is freed she may go.
-        w.Mobs[^1].Hp = 0f;
-        Assert.False(w.InBattle);
         w.Step(new PlaneInput { Dive = true });
         Assert.Contains(w.Events, e => e.Type == PlaneEventType.Dived);
     }

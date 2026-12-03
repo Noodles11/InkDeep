@@ -370,7 +370,7 @@ public sealed partial class PlaneWorld
     /// What the leaks still hold shut: in a leak cave (and off the reefs), those left of LeaksToClear; on a reef, 1 till
     /// the first of its leaks is sealed (and with it a hole open), 0 after.
     /// </summary>
-    public int LeaksLeft => Map.LeakCave || Map.Station || Map.Holes.Count == 0 && !Options.Adventure
+    public int LeaksLeft => Map.Holes.Count == 0 && !Options.Adventure
         ? Math.Max(Math.Min(AdventureTuning.LeaksToClear, Leaks.Count) - (Leaks.Count - LeaksOpen), 0)
         : Leaks.Count == 0 || Leaks.Exists(v => v.Sealed) ? 0 : 1;
 
@@ -385,8 +385,7 @@ public sealed partial class PlaneWorld
         PlaceLeaks();
         PlaceCurrents();
         PlaceInk(Dots);
-        if (Map.LeakCave) PlaceCaveMurklings();
-        else PlaceReefMurklings(Dots);
+        PlaceReefMurklings(Dots);
         // (A crossover level has no leaks: its murklings come out of the dark, PlaneDanger.cs.)
         PlaceDarkMurklings();
         ExitOpen = Leaks.Count == 0 && Boss is null;
@@ -401,19 +400,7 @@ public sealed partial class PlaneWorld
     {
         // A hand-drawn map holds none of its own, nor a labyrinth.
         // (Nor a crossover level: its holes are open from the start.)
-        if (Map.Station || Map.Labyrinth || Map.DiveAnywhere) return;
-        if (Map.LeakCave)
-        {
-            // (A floor above its deepest holds a hole down there instead; a great cave's deepest, its boss in place of a
-            // leak to be seen.)
-            if (!Map.HoleDown)
-            {
-                var leak = NewLeak(Map.Exit.Position);
-                leak.Hidden = Map.HasBoss && Boss is not null;
-                Leaks.Add(leak);
-            }
-            return;
-        }
+        if (Map.Labyrinth || Map.DiveAnywhere) return;
         if (Map.Holes.Count == 0)
         {
             if (!Map.HasBoss && Map.Shaft.HalfWidth > 0.1f) Leaks.Add(NewLeak(Map.Shaft.Center));
@@ -434,7 +421,7 @@ public sealed partial class PlaneWorld
     public bool HoleOpen(int hole)
     {
         if (hole < 0 || hole >= Map.Holes.Count) return Map.Holes.Count == 0 && ExitOpen;
-        if (IsCrack(hole) || !Options.Adventure || Map.LeakCave || Map.Station) return ExitOpen;
+        if (IsCrack(hole) || !Options.Adventure) return ExitOpen;
         return !Leaks.Exists(v => !v.Sealed && Map.HoleAt(v.Position) == hole);
     }
 
@@ -487,7 +474,7 @@ public sealed partial class PlaneWorld
                 reach.Enqueue(next, far + 1f + AdventureTuning.PuddleRagged * _inkRng.NextFloat());
             }
         }
-        float share = Map.LeakCave ? MathF.Max(ReefTuning.CaveInk, AdventureTuning.StartInk(Menace)) : AdventureTuning.StartInk(Menace);
+        float share = AdventureTuning.StartInk(Menace);
         int size = Math.Min((int)MathF.Round(share * dots.Open.Count(o => o)), water.Count);
         for (int i = 0; i < size; i++)
         {
@@ -508,7 +495,7 @@ public sealed partial class PlaneWorld
         StepReturn(dots);
         StepGauges(dots);
         StepFlounders(dots);
-        StepCaveMurklings(dots);
+        
         StepReefMurklings(dots);
         StepDarkMurklings();
         dots.Regrow(Tick, AdventureTuning.Regrow * Dt);
@@ -747,60 +734,20 @@ public sealed partial class PlaneWorld
         if (!drunk) v.Wave = 0f;
         Events.Add(new PlaneEvent(drunk ? PlaneEventType.LeakDrunk : PlaneEventType.LeakSealed, v.Position, Vector2.UnitY, LeaksLeft));
         if (wakes && LeaksLeft == 0 && Currents.Count > 0) Events.Add(new PlaneEvent(PlaneEventType.MainCurrentWoke, v.Position, Vector2.UnitY));
-        if (Map.LeakCave) DissolveAsh(v.Position);
         if (drunk) return;
         Stats.LeaksSealed++;
-        if (Options.DiveCave) RewardDiveCave(v);
-        // Her reward: shells burst out of it (in a leak cave, out in a ring clear of the upwelling that rises where it was,
-        // so taking them never carries her out of the cave).
+        // Her reward: shells burst out of it.
         for (int i = 0; i < AdventureTuning.LeakShells; i++)
         {
             float a = _drops.Range(0f, MathF.Tau);
             var dir = new Vector2(MathF.Cos(a), MathF.Sin(a));
-            var at = v.Position;
-            if (Map.LeakCave)
-            {
-                at = v.Position + dir * _drops.Range(AdventureTuning.ShellsClear, AdventureTuning.ShellsClear + 1.5f);
-                for (int k = 0; k < 4 && !Clear(at, 0.3f); k++) at = Vector2.Lerp(at, v.Position + dir * AdventureTuning.ShellsClear, 0.5f);
-            }
-            Shells.Add(new PlaneShell { Position = at, Velocity = dir * (Map.LeakCave ? _drops.Range(0.5f, 1.5f) : _drops.Range(3f, 6f)) });
-        }
-        if (Map.LeakCave)
-        {
-            // A great cave's way waits for its boss too (PlaneBoss's Release opens it once both are done).
-            if (LeaksLeft > 0 || ExitOpen || Boss is { Freed: false }) return;
-            ExitOpen = true;
-            Events.Add(new PlaneEvent(PlaneEventType.ExitOpened, Map.Exit.Position, Vector2.Zero));
-            return;
+            Shells.Add(new PlaneShell { Position = v.Position, Velocity = dir * _drops.Range(3f, 6f) });
         }
         // On a reef: the hole under it opens (only that one), the way down open by it. (A boss's Crack stays its boss's.)
         int hole = Map.HoleAt(v.Position);
         var opened = hole >= 0 ? Map.Holes[hole].Shaft.Center : Map.Shaft.Center;
         if (!Map.HasBoss) ExitOpen = true;
         Events.Add(new PlaneEvent(PlaneEventType.ExitOpened, opened, Vector2.Zero, hole));
-    }
-
-    /// <summary>
-    /// A dive's leak cave (docs/DIVE.md §6): while its leak is open the Leak's water drinks her light, a steady drain at
-    /// any depth; sealed, it stops at once.
-    /// </summary>
-    void StepDiveCave()
-    {
-        if (!Options.DiveCave || !CaveLeakOpen) return;
-        Drain(DiveCaveTuning.Sting * Dt, DamageSource.LeakWater);
-    }
-
-    /// <summary>Its leak sealed: she is healed whole, and a pearl she could be offered rises beside it, clear of its upwelling.</summary>
-    void RewardDiveCave(PlaneLeak v)
-    {
-        Player.Hp = Run.MaxHp;
-        var offer = PlaneRun.InPlay.Where(id => Run.CanOffer(id) && Pearls.All(q => q.ItemId != id)).ToList();
-        if (offer.Count == 0) return;
-        var toHer = Player.Position - v.Position;
-        var dir = toHer.LengthSquared() > 1e-4f ? Vector2.Normalize(toHer) : Vector2.UnitY;
-        var at = v.Position + dir * (AdventureTuning.ShellsClear + 0.8f);
-        for (int k = 0; k < 4 && !Clear(at, 0.4f); k++) at = Vector2.Lerp(at, v.Position, 0.3f);
-        Pearls.Add(new PlanePearl { ItemId = Run.Pick(offer, _drops), Position = at, Placed = true });
     }
 
     /// <summary>Verification: this leak (or the first open one) sealed at once.</summary>

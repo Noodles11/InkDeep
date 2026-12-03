@@ -102,7 +102,6 @@ public partial class TopDownMain
         FadeLevelLife(new Vector2(her.X, her.Y), 1000f, stay);
         _level.FadeCrack(stay);
         _corruption.Fade(stay);
-        _minimap.DiveOut(k);
         _arrows.DiveOut(k);
         _damage.Tick(dt);
         _hud.Elapsed = _elapsed;

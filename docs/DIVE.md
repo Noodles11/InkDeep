@@ -1,5 +1,9 @@
 # The dive
 
+> **Since 0.156.0 the crossover is the only mode** (GAME.md §14). This page's havens (§4), leak caves, labyrinths,
+> requests and chains (§7), experience and skill points, and the dive chart are removed from the code; what it says of
+> them is history. Jellies, what she keeps and the camera still hold.
+
 The game is a dive: generated levels, one after another, deeper and deeper. Each level's hole opens when its leak is
 sealed, and swimming over it sinks her into the next level. There is no open map. Lantern Bay's folk are met in havens,
 calm levels that come now and then between the others. This replaces the open reef and the region maps of

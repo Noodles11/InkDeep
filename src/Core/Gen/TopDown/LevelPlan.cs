@@ -94,11 +94,6 @@ public sealed class LevelPlan
     public Biome Biome { get; private set; }
     /// <summary>Its own kind in the graph.</summary>
     public ReefKind Kind { get; init; }
-    /// <summary>A leak cave (LevelMap.LeakCave): no way down, one leak where it would be.</summary>
-    public bool LeakCave { get; init; }
-    /// <summary>A leak cave's floor (from 1) and how many it has (LevelMap.Floor, Floors).</summary>
-    public int Floor { get; init; } = 1;
-    public int Floors { get; init; } = 1;
 
     public int Places => Treasures + Secrets + Curses + Shops + Caches + Crabs + Havens + Shrines + Relics + (HasBoss ? 1 : 0);
     /// <summary>The level's template (docs/archive/LEVEL-TEMPLATES-PROPOSAL.md).</summary>
@@ -129,20 +124,19 @@ public sealed class LevelPlan
     public static float MenaceOf(LevelId id) => ((id.Cycle - 1) * Depths + id.Depth - 1) / (float)(Depths - 1);
 
     /// <param name="luck">Her luck (LuckTuning): a chance of a clam room on a level without one.</param>
-    /// <param name="crossover">
-    /// The crossover's rules (docs/proposals/CROSSOVER.md §11, Run.Crossover): no havens, no leak caves or curse dens,
-    /// no secret rooms, and its levels (but a leak cave) built from cell templates (Templated).
-    /// Everything else is rolled exactly as the dive rolls it, from the same streams.
-    /// </param>
-    public static LevelPlan For(SeedCode seed, LevelId id, float luck = 0f, bool crossover = false)
+    /// <remarks>
+    /// The game's rules (the crossover, docs/proposals/CROSSOVER.md §11, Run.Crossover) over the dive graph's roll: no
+    /// havens, no curse dens, no secret rooms, and its levels built from cell templates (Templated). Everything else is
+    /// rolled from the dive graph's streams, so the levels stay the same.
+    /// </remarks>
+    public static LevelPlan For(SeedCode seed, LevelId id, float luck = 0f)
     {
         var plan = DivePlan(seed, id, luck);
-        if (!crossover) return plan;
         plan.Havens = 0;
         plan.Curses = 0;
         // (A secret room's labyrinth is a second layer: the crossover has none, CROSSOVER.md §3.)
         plan.Secrets = 0;
-        plan.Templated = !plan.LeakCave;
+        plan.Templated = true;
         // Its biome and where it leads (CROSSOVER.md §8): the next row of its depth, or from a boss's arena the next
         // depth, one way for each biome below.
         plan.Biome = Biomes.Of(plan.Id);
@@ -328,39 +322,4 @@ public sealed class LevelPlan
             if (boss < 3 || picked.Distinct().Count() >= 3 || attempt >= 12) return (picked, treasures);
         }
     }
-
-    /// <summary>
-    /// A leak cave's plan (docs/DIVE.md §6): the general level's shape, no shop, no crab, no boss, no clam room
-    /// and no shell cache; now and then a secret or a curse den off its main path (and, as on any level, maybe a light
-    /// spring); the Menace its region gives it.
-    /// </summary>
-    /// <param name="floor">Which of its floors (from 1; each its own layout), and how many it has: a floor above the last
-    /// ends in a hole down instead of the leak, and each floor down is meaner (FloorMenace more).</param>
-    /// <param name="boss">A great cave (docs/FOLK.md): its deepest floor's dead end is a boss's arena,
-    /// its leak in the middle.</param>
-    public static LevelPlan ForCave(SeedCode seed, LevelId id, float menace, int floor = 1, int floors = 1, bool boss = false, float areaScale = 1f)
-    {
-        var streams = new RunStreams(seed);
-        if (floor > 1) id = id with { Cycle = id.Cycle + FloorCycles * (floor - 1) };
-        var rng = streams.Plan(id);
-        return new LevelPlan
-        {
-            Id = id,
-            HasBoss = boss && floor >= floors,
-            Secrets = PlaceRules.Rolls(PoiKind.Secret, 1, rng) ? 1 : 0,
-            // (No curse den, nor a cave within the cave.)
-            Curses = 0,
-            Menace = menace + FloorMenace * (floor - 1),
-            Template = LevelTemplates.Get("default"),
-            LeakCave = true,
-            Floor = floor,
-            Floors = Math.Max(floors, floor),
-            AreaScale = areaScale,
-        };
-    }
-
-    /// <summary>A deeper floor of a cave counts as a level of its own: its id's cycle this many on per floor.</summary>
-    public const int FloorCycles = 100;
-    /// <summary>Each floor down a cave adds this to its Menace.</summary>
-    public const float FloorMenace = 0.1f;
 }

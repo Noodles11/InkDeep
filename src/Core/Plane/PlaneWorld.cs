@@ -93,10 +93,8 @@ public enum PlaneEventType { JetStarted, DashStarted, HitWall, Shot, MobHit, Mob
     GeyserFizz, GeyserSpray, GeyserEnded, VaseHit, VaseBroken, FullBubbleFreed,
     BlightrootDrank, BlightrootInflate, GuardiansWoke, BlightrootPulse, BlightrootBurst, MurklingBud, MurklingEmerged, MurklingBurst, MurklingThrow, MurklingWindup, MurklingDash, ThumpWindup, ThumpLeap, ThumpLand, ThumpRoll, ThumpBurst, Warded, WardenFreed, LashWindup, LashOut, LashCatch, LashSwallow, LashBite, LashStun, LashFreed, SealLit, SealOpened, SealClosed, FishStruck, FishTurned, FishFreed,
     MurklingCling, BlightrootSwing, BlightrootSlam, CrackOpened, CrustBroken, PlayerDrained, SpringEntered, SpringCleansed, SpringSpent, BlotterBorn, BlotterBurst, DenCleared, ShotOut, BombThrown, BombSplash, MurkShotLanded, MurkShotBurst, BossLeap, PearlTouched, PearlShattered,
-    CurseEndReached, CurseLaugh, CurseCleared, FountainSpout, Cavitation, Necklace, SchoolPoints, EchoFlare, FireflyDrunk, Frenzy,
+    Cavitation, Necklace, SchoolPoints, EchoFlare, FireflyDrunk, Frenzy,
     BattleBegan, BossLanded, BossVolley, BossTelegraph, BossPulse, BossSacBurst, BossExposed, BossMutates, BossClosed, BossHit, BossStagger, BossSnapWarning, BossSnap, BossDefeated, BossFreed, BossReach, BossBloom,
-    /// <summary>Experience: gained (Size: how much), and a level reached (Size: the new level).</summary>
-    XpGained, LevelUp,
     /// <summary>Her colours (PlaneColour.cs): a frost-stilled creature shattered by ember, a creature freed in sunfire bursting (Size: the reach).</summary>
     ColourShatter, ColourSunfire,
     /// <summary>A trio of charge stones all glowing at once: its cache of shells bursts up between them (Size: how many).</summary>
@@ -107,7 +105,7 @@ public enum PlaneEventType { JetStarted, DashStarted, HitWall, Shot, MobHit, Mob
     /// way; Size: 1 where the arm was free to bend, 0 stapled); a murkling prime freed (Size: the school it let out); the
     /// way down opened; an anemone turned (Size: its scale).
     /// </summary>
-    DotCleared, DotEaten, DotGathered, LeakTied, LeakUntied, LeakSealed, LeakDrunk, LeakArmStruck, PrimeFreed, HavenEntered, HavenLeft, MainCurrentWoke, DealRefused, DealStruck, ClawCut, LastLight, ExitOpened, AnemoneTurned,
+    DotCleared, DotEaten, DotGathered, LeakTied, LeakUntied, LeakSealed, LeakDrunk, LeakArmStruck, PrimeFreed, MainCurrentWoke, DealRefused, DealStruck, ClawCut, LastLight, ExitOpened, AnemoneTurned,
     /// <summary>The adventure's Inkwarden: struck, it rouses (rolls its spikes out); it fires a spike (Direction: its way).</summary>
     WardenRoused, WardenSpike,
     /// <summary>Drippus Prime: a murkling born out of it (Direction: its way out); its near side dimpling to bounce her (Direction: toward her); the bounce (at its skin; Direction: the way she is flung).</summary>
@@ -159,8 +157,7 @@ public enum DamageSource { None, PufferNeedle, PufferSpines, BossPearl, RoyalPea
 /// <summary>
 /// Direction: for ShotPopped, the unit direction from the bubble's centre to where its film gave way. Size: a popped
 /// bubble's radius; an ink blast's radius (InkBlast); the bubbles in a volley (Shot); the damage dealt
-/// or taken (MobHit, MobDefeated, BossHit, PlayerHit); HP healed (ActiveUsed by Whale Song); the reward
-/// (CurseEndReached, as a CurseReward); 0 otherwise. For FountainSpout, Direction is the way the shell flies. Source: what
+/// or taken (MobHit, MobDefeated, BossHit, PlayerHit); HP healed (ActiveUsed by Whale Song); 0 otherwise. Source: what
 /// hurt her (PlayerHit, PlayerDefeated).
 /// </summary>
 /// <param name="Health">A creature defeated (MobDefeated): its full health (its corruption meter's Max); 0 otherwise.</param>
@@ -190,7 +187,6 @@ public sealed partial class PlaneWorld
         // In a leak cave she comes in by its way out, from the dark at its back.
         Player.Position = Player.PrevPosition = map.Way?.Inside ?? map.Start.Position;
         Player.Hp = Run.Hp;
-        _wasInHaven = map.InHaven(Player.Position);
         _rocks = new List<WeakRock>(map.WeakRocks);
         _bubbleRng = new Rng(map.Seed ^ 0xB0BB1EUL ^ ((ulong)map.Level << 24) ^ ((ulong)map.Depth << 32) ^ ((ulong)map.Attempt << 48));
         Director = new ReefDirector(map, Options.Geysers && !map.Barren);
@@ -204,7 +200,7 @@ public sealed partial class PlaneWorld
         if (Options.OpenSea)
         {
             // (Its places come with their chunks: AddSeaPlace.)
-            PlaceCurse();
+            PlaceVisits();
             Revealed = new bool[Map.Pois.Count];
             PlaceShells();
             // Its corruption: murklings out of the dark round her, as on any crossover level (no leaks, no ink).
@@ -220,7 +216,7 @@ public sealed partial class PlaneWorld
         PlaceHazards();
         PlaceStartCave();
         bool adventure = Options.Adventure;
-        PlaceCurse();
+        PlaceVisits();
         PlaceShop();
         PlaceShrines();
         PlaceCrab();
@@ -247,8 +243,6 @@ public sealed partial class PlaneWorld
         if (Options.Corruption || adventure) PlaceCorruption();
         if (adventure) PlaceAdventure();
         // The reef's zones: its murkling packs.
-        PlaceAsh();
-        PlaceExperience();
     }
 
     public LevelMap Map { get; }
@@ -419,19 +413,15 @@ public sealed partial class PlaneWorld
         // Murklings as big as their corruption (shrunk by her light, grown back in the dark).
         StepMurkSizes();
         StepChargeStones();
-        StepAsh();
         StepCorruption();
         if (Options.Adventure && !Map.Barren) StepAdventure();
         StepKnocks();
         StepSprings();
         StepFish();
         StepReefFish();
-        StepCurse();
+        StepVisits();
         StepEconomy();
-        StepExperience();
         StepPushWave();
-        StepHaven();
-        StepDiveCave();
         // Light specks: gathered, drawn to her, dropped where her light freed something (PlaneSpecks.cs).
         if (!Map.Barren) StepSpecks();
         // The plants answer the light on them (PlaneFlora.cs).

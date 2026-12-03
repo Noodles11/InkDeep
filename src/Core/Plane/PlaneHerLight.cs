@@ -29,6 +29,11 @@ public static class HerLightTuning
     public const float LightOnlyBurn = 0.2f;
     public const float BeamDots = 0.5f;
     public const float Dazzle = 0.8f, Rearm = 2f;
+    /// <summary>
+    /// (0.154.0) Her light (her beam, her shots' lanterns, her pools) only wears a creature down: it takes at most this
+    /// share of its corruption meter. Her shots striking it (CorruptionMeter.Hit) are what free it.
+    /// </summary>
+    public const float LightShare = 0.3f;
     /// <summary>Her light's reach on a cave's walls (× √ her glow stat): the ash within it, in sight of her, clears (AshTuning).</summary>
     public const float Reach = 6f;
 }
@@ -76,6 +81,8 @@ public sealed partial class PlaneWorld
 
     /// <summary>Tests: false turns her shots' burn and dazzle off, to watch a creature or a shot on its own.</summary>
     public bool LightBurns { get; set; } = true;
+    /// <summary>How much of a creature's meter her light may take (HerLightTuning.LightShare; 1: all of it, freeing it).</summary>
+    public float LightShare { get; set; } = HerLightTuning.LightShare;
 
     /// <summary>How far her own light reaches on a cave's walls now (Lantern Pearl: farther).</summary>
     public float LightReach => HerLightTuning.Reach * MathF.Sqrt(MathF.Max(Run.Loadout.Stats[Stat.Glow], 0.1f));
@@ -137,7 +144,7 @@ public sealed partial class PlaneWorld
             // Her knockback is her beam's light pressure: it is pushed away from her while it is in it (held steady
             // against the knock's easing off).
             Press(ref m.Knock, LightPressure(m, m.Position, m.Radius));
-            if (n == 0 || Guarded(m.Position) || !m.Corruption.Sear(m.Trait == MurkTrait.None ? burn * n : TraitBurn(m, burn * n))) continue;
+            if (n == 0 || Guarded(m.Position) || !m.Corruption.Sear(m.Trait == MurkTrait.None ? burn * n : TraitBurn(m, burn * n), LightShare)) continue;
             Events.Add(new PlaneEvent(PlaneEventType.MobDefeated, m.Position, Vector2.Zero, burn, Health: m.Corruption.Max));
             BurstMurkling(m, ember: true);
             FreedInColour(m, m.Position);
@@ -147,7 +154,7 @@ public sealed partial class PlaneWorld
             var w = Inkwardens[i];
             if (!w.Alive) continue;
             float n = Touch(w, w.Position, 0f, WardenTuning.Radius);
-            if (n == 0 || !w.Corruption.Sear(burn * n)) continue;
+            if (n == 0 || !w.Corruption.Sear(burn * n, LightShare)) continue;
             Events.Add(new PlaneEvent(PlaneEventType.MobDefeated, w.Position, Vector2.Zero, burn, Health: w.Corruption.Max));
             FreeWarden(w);
             FreedInColour(w, w.Position);
@@ -157,7 +164,7 @@ public sealed partial class PlaneWorld
             // A Hearthguard lies on its bed under her plane: a shot's light finds it as it passes over it.
             if (!f.Corrupted || f.Freed) continue;
             float n = Touch(f, f.Position, FlounderTuning.Bed(Map, f.Home) - LevelMap.SwimBand, FlounderTuning.Radius);
-            if (n == 0 || Guarded(f.Position) || !f.Corruption.Sear(burn * n)) continue;
+            if (n == 0 || Guarded(f.Position) || !f.Corruption.Sear(burn * n, LightShare)) continue;
             Events.Add(new PlaneEvent(PlaneEventType.MobDefeated, FlounderSeen(f), Vector2.Zero, burn, Health: f.Corruption.Max));
             FreeFlounder(f);
             FreedInColour(f, f.Position);
@@ -170,7 +177,7 @@ public sealed partial class PlaneWorld
                 if (!b.Alive || b.Rise > 0f) continue;
                 float n = Touch(b, b.Position, 0f, BlotterTuning.Radius, dazzles: false);
                 Press(ref b.Knock, LightPressure(b, b.Position, BlotterTuning.Radius));
-                if (n == 0 || Guarded(b.Position) || !b.Corruption.Sear(burn * n)) continue;
+                if (n == 0 || Guarded(b.Position) || !b.Corruption.Sear(burn * n, LightShare)) continue;
                 Events.Add(new PlaneEvent(PlaneEventType.MobDefeated, b.Position, Vector2.Zero, burn, Health: b.Corruption.Max));
                 BurstBlotter(b, field);
                 FreedInColour(b, b.Position);
@@ -180,7 +187,7 @@ public sealed partial class PlaneWorld
                 var t = Thumpsquirts[i];
                 if (!t.Alive || t.Airborne) continue;
                 float n = Touch(t, t.Position, 0f, ThumpTuning.Radius, dazzles: false);
-                if (n == 0 || Guarded(t.Position) || !t.Corruption.Sear(burn * n)) continue;
+                if (n == 0 || Guarded(t.Position) || !t.Corruption.Sear(burn * n, LightShare)) continue;
                 Events.Add(new PlaneEvent(PlaneEventType.MobDefeated, t.Position, Vector2.Zero, burn, Health: t.Corruption.Max));
                 BurstThump(t);
                 FreedInColour(t, t.Position);
@@ -189,14 +196,14 @@ public sealed partial class PlaneWorld
             {
                 if (!l.Alive) continue;
                 float n = Touch(l, l.Position, 0f, LashTuning.Head, dazzles: false);
-                if (n == 0 || Guarded(l.Position) || !l.Corruption.Sear(burn * n)) continue;
+                if (n == 0 || Guarded(l.Position) || !l.Corruption.Sear(burn * n, LightShare)) continue;
                 if (l.Phase == 2) Events.Add(new PlaneEvent(PlaneEventType.MobDefeated, l.Position, Vector2.Zero, burn, Health: l.Corruption.Max));
                 BreakLashjaw(l);
             }
             // An emptied Blightroot bursts on its own next step (its sac stands high on its pole).
             foreach (var root in Blightroots)
                 if (root.Alive && Touch(root, root.Position, 1.9f, BlightTuning.SacRadius, dazzles: false) is var n and > 0 && !Guarded(root.Position))
-                    root.Corruption.Sear(burn * n);
+                    root.Corruption.Sear(burn * n, LightShare);
         }
         // A boss burns only where it lies open to the light (its pearl, or Drippus Prime's whole body), by its own rule for
         // her beam (PlaneBossLight.cs), and is never dazzled.

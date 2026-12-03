@@ -148,7 +148,14 @@ public partial class BlightView
     /// <summary>The flash laid over every mesh of a creature (none at 0).</summary>
     void LayFlash(Node node, float flash)
     {
-        if (node is GeometryInstance3D g)
+        // (0.155.0) A ruby murkling's shell takes the fill in its own shader (its bend and tear kept, its core left out:
+        // BlightView.DrawRubyMurkling flashes the core a lumen's colour on top).
+        if (node is GeometryInstance3D rg && _rubyMurkling is not null && rg.MaterialOverride == _rubyMurkling)
+        {
+            rg.MaterialOverlay = null;
+            rg.SetInstanceShaderParameter("hit", flash);
+        }
+        else if (node is GeometryInstance3D g)
         {
             g.MaterialOverlay = flash > 0f ? _flashMat : null;
             if (flash > 0f) g.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("hit_flash"), flash);

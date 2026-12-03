@@ -81,34 +81,6 @@ public class AdventureTests
     }
 
     [Fact]
-    public void A_level_starts_with_leaks_fish_and_no_creatures()
-    {
-        foreach (bool boss in new[] { false, true })
-        {
-            var w = World(boss);
-            // One over each of its holes (a boss's Crack has none).
-            Assert.Equal(w.Map.Holes.Count - (boss ? 1 : 0), w.Leaks.Count);
-            Assert.False(w.ExitOpen);
-            Assert.Empty(w.Murklings);
-            Assert.Empty(w.Blightroots);
-            Assert.Empty(w.Blotters);
-            Assert.Empty(w.Lashjaws);
-            Assert.Empty(w.Thumpsquirts);
-            Assert.Empty(w.Inkwardens);
-            // A boss level holds its boss in its arena (Drippus Prime), and nothing else of the war.
-            Assert.Equal(boss, w.Boss is not null);
-            Assert.True(w.ReefFish.Count > 35, $"only {w.ReefFish.Count} fish");
-            Assert.True(w.Dots!.Count > 0);
-            // Every leak floats over a hole, in open water.
-            foreach (var v in w.Leaks)
-            {
-                Assert.True(w.Clear(v.Position, 0.3f));
-                Assert.True(w.Map.HoleAt(v.Position) >= 0);
-            }
-        }
-    }
-
-    [Fact]
     public void An_abyss_reef_drops_its_floor_and_its_anemones_grow_on_shelves()
     {
         var id = TestLevels.Find(p => p.Id.Depth == 2 && !p.HasBoss);
@@ -147,172 +119,12 @@ public class AdventureTests
     }
 
     [Fact]
-    public void Ink_cleared_comes_back_from_its_leak_and_sealing_it_dissolves_its_ink()
-    {
-        var w = World();
-        w.ReefFish.Clear();
-        w.Anemones.Clear();
-        var dots = w.Dots!;
-        var v = w.Leaks[0];
-        bool Own(int i) => dots.Source[i] == 0;
-        int before = dots.Live.Count(Own);
-        Assert.True(before > 10);
-        foreach (int i in dots.Live.Where(Own).ToArray()) dots.Remove(i);
-        Assert.Equal(0, dots.Live.Count(Own));
-        // Nothing for a moment, then it flows back, nearest the leak first.
-        Run(w, 12);
-        Assert.Equal(0, dots.Live.Count(Own));
-        Run(w, 2 * PlaneWorld.TickRate);
-        var back = dots.Live.Where(Own).ToList();
-        Assert.NotEmpty(back);
-        Assert.All(back, i => Assert.True(dots.Parent[i] < 0 || dots.Has(dots.Parent[i]), "out from the leak"));
-        Run(w, 14 * PlaneWorld.TickRate);
-        Assert.True(dots.Live.Count(Own) >= before * 0.95f, "it all comes back");
-        int others = dots.Count - dots.Live.Count(Own);
-        // Sealed, its ink goes for good; the other leaks' stays.
-        w.DebugSealLeak(v);
-        Run(w, 5 * PlaneWorld.TickRate);
-        Assert.Equal(0, dots.Live.Count(Own));
-        Assert.True(dots.Count >= others * 0.9f);
-        Run(w, 3 * PlaneWorld.TickRate);
-        Assert.Equal(0, dots.Live.Count(Own));
-    }
-
-    [Fact]
     public void Only_a_leak_heals()
     {
         var meter = new CorruptionMeter(36f);
         meter.Hit(10f);
         for (int i = 0; i < 600; i++) meter.Step(PlaneWorld.Dt);
         Assert.Equal(26f, meter.Value);
-    }
-
-    [Fact]
-    public void Staying_near_staples_its_arms_one_after_another_and_left_alone_the_staples_snap()
-    {
-        var w = World();
-        w.ReefFish.Clear();
-        // (No pufferfish to fill on its ink and turn warden over it.)
-        w.Fish.Clear();
-        var v = w.Leaks[0];
-        Assert.Equal(AdventureTuning.LeakArms, v.Arms.Length);
-        Shine(w, v, v.Needed * 0.5f);
-        int staples = v.Staples;
-        Assert.InRange(staples, v.StapleCount / 2 - 2, v.StapleCount / 2 + 1);
-        // Arm after arm, from the disc out: the first arms all stapled, the rest none (but the one under way).
-        Assert.Equal(v.StaplesPerArm, v.StapledOn(0));
-        Assert.Equal(0, v.StapledOn(v.Arms.Length - 1));
-        Assert.False(v.Sealed);
-        w.Player.Position = w.Player.PrevPosition = w.Map.Start.Position;
-        // She stops: after a grace, a staple snaps out every StapleDrain seconds.
-        int snapped = 0;
-        for (int i = 0; i < (AdventureTuning.LeakHold + AdventureTuning.StapleDrain * 2.5f) * PlaneWorld.TickRate; i++)
-        {
-            Run(w, 1);
-            snapped += w.Events.Count(e => e.Type == PlaneEventType.LeakUntied);
-        }
-        Assert.InRange(snapped, 2, 3);
-        Assert.True(v.Staples < staples);
-    }
-
-    [Fact]
-    public void Its_arms_grow_with_menace_and_longer_arms_take_more_staples_and_longer()
-    {
-        Assert.Equal(AdventureTuning.LeakArmBase, AdventureTuning.LeakArmLength(0f), 3);
-        Assert.True(AdventureTuning.LeakArmLength(1f) > AdventureTuning.LeakArmLength(0.4f));
-        Assert.Equal(AdventureTuning.LeakArmLength(1f), AdventureTuning.LeakArmLength(3f), 3);
-        Assert.True(AdventureTuning.StaplesPerArm(AdventureTuning.LeakArmLength(1f)) > AdventureTuning.StaplesPerArm(AdventureTuning.LeakArmLength(0f)));
-        var w = World();
-        var v = w.Leaks[0];
-        Assert.Equal(AdventureTuning.StaplesPerArm(AdventureTuning.LeakArmLength(w.Menace)), v.StaplesPerArm);
-        Assert.Equal(AdventureTuning.StapleSeconds * v.StapleCount, v.Needed, 3);
-        // Each arm reaches out its length from the disc's rim.
-        foreach (var arm in v.Arms)
-            Assert.InRange(Vector2.Distance(arm.Points[0], arm.Points[^1]), arm.Length * 0.7f, arm.Length + 0.01f);
-    }
-
-    [Fact]
-    public void Its_arms_wiggle_until_stapled_and_sting_her_where_they_are_free()
-    {
-        var w = World();
-        w.ReefFish.Clear();
-        w.Murklings.Clear();
-        var v = w.Leaks[0];
-        var arm = v.Arms[0];
-        var tip = arm.Points[^1];
-        Run(w, PlaneWorld.TickRate);
-        Assert.True(Vector2.Distance(tip, arm.Points[^1]) > 0.01f, "a free arm drifts");
-        // Touching a free stretch: she is stung and thrown off.
-        var on = (arm.Points[^2] + arm.Points[^1]) * 0.5f;
-        w.Player.Position = w.Player.PrevPosition = on;
-        w.Player.Hp = 100f;
-        w.Step(default);
-        Assert.Contains(w.Events, e => e.Type == PlaneEventType.PlayerHit && e.Source == DamageSource.Leak);
-        Assert.True(w.Player.Hp < 100f);
-
-        // Its first arm stapled all along: it holds still, and touching it does nothing.
-        v.Light = v.StaplesPerArm * AdventureTuning.StapleSeconds + 0.01f;
-        v.Since = 0f;
-        w.Player.Position = w.Player.PrevPosition = w.Map.Start.Position;
-        Run(w, 1);
-        var held = arm.Points.ToArray();
-        for (int i = 0; i < PlaneWorld.TickRate / 2; i++)
-        {
-            v.Since = 0f;
-            Run(w, 1);
-        }
-        Assert.All(held.Zip(arm.Points), q => Assert.True(Vector2.Distance(q.First, q.Second) < 1e-4f));
-        // (Past her grace after the sting, her light kept on it so it does not heal.)
-        for (int i = 0; i < 2 * PlaneWorld.TickRate; i++)
-        {
-            v.Since = 0f;
-            Run(w, 1);
-        }
-        w.Player.Position = w.Player.PrevPosition = (arm.Points[^2] + arm.Points[^1]) * 0.5f;
-        w.Player.Hp = 100f;
-        v.Since = 0f;
-        w.Step(default);
-        Assert.DoesNotContain(w.Events, e => e.Type == PlaneEventType.PlayerHit && e.Source == DamageSource.Leak);
-    }
-
-    [Fact]
-    public void A_shot_that_meets_a_free_arm_pops_on_it_and_bends_it_away()
-    {
-        var w = World();
-        w.ReefFish.Clear();
-        w.Murklings.Clear();
-        var v = w.Leaks[0];
-        var arm = v.Arms[2];
-        var mid = (arm.Points[^3] + arm.Points[^2]) * 0.5f;
-        var across = Vector2.Normalize(new Vector2(-(arm.Points[^2] - arm.Points[^3]).Y, (arm.Points[^2] - arm.Points[^3]).X));
-        var from = mid + across * 1.2f;
-        var shot = new PlaneShot { Position = from, Line = from, Velocity = -across * 20f, Life = 1f, FromPlayer = true, Damage = 10f, Range = 10f, Hover = 1f };
-        w.Shots.Add(shot);
-        w.Player.Position = w.Player.PrevPosition = w.Map.Start.Position;
-        for (int i = 0; i < 10 && shot.Life > 0f; i++) Run(w, 1);
-        Assert.True(shot.Life <= 0f, "it popped on the arm");
-        Assert.NotEqual(0f, arm.KickSpeed + arm.Kick);
-    }
-
-    [Fact]
-    public void Every_level_starts_part_inked_out_of_its_leaks_the_more_the_deeper()
-    {
-        PlaneWorld At(int depth) => new(TestLevels.Get(TestLevels.Find(p => p.Id.Depth == depth && !p.HasBoss)), new Tuning(), new PlaneRun(Catalog.Value, new Tuning()), Adventure);
-        Assert.Equal(0.15f, AdventureTuning.StartInk(0f), 3);
-        Assert.Equal(0.95f, AdventureTuning.StartInk(1f), 3);
-        Assert.Equal(0.95f, AdventureTuning.StartInk(3f), 3);
-        float last = 0f;
-        foreach (int depth in new[] { 2, 4, 6 })
-        {
-            var w = At(depth);
-            float share = w.Dots!.Count / (float)w.Dots.Open.Count(o => o);
-            float want = AdventureTuning.StartInk(w.Menace);
-            Assert.True(share <= want + 0.01f && share >= want - 0.02f, $"depth {depth}: {w.Dots.Count} of {w.Dots.Open.Count(o => o)} water, {share:P0} for {want:P0}");
-            Assert.True(share > last);
-            last = share;
-            // All of it belongs to a leak.
-            Assert.All(w.Dots.Live, i => Assert.True(w.Dots.Source[i] >= 0));
-        }
     }
 
     [Fact]
@@ -340,39 +152,6 @@ public class AdventureTests
     }
 
     [Fact]
-    public void A_leak_lies_over_every_hole_and_one_sealed_opens_the_hole_under_it()
-    {
-        foreach (var id in TestLevels.All(_ => true))
-        {
-            var w = new PlaneWorld(TestLevels.Get(id), new Tuning(), new PlaneRun(Catalog.Value, new Tuning()), Adventure);
-            for (int i = 0; i < w.Map.Holes.Count; i++)
-            {
-                if (w.IsCrack(i)) continue;
-                Assert.True(w.Leaks.Count(v => w.Map.HoleAt(v.Position) == i) == 1, $"{id}: hole {i}");
-                Assert.False(w.HoleOpen(i), $"{id}: hole {i} open with its leak");
-            }
-        }
-        // Sealing one opens its hole alone, and that is enough to dive down it.
-        var plain = new PlaneWorld(TestLevels.Get(TestLevels.Find(p => !p.HasBoss && p.Exits.Count > 1)), new Tuning(), new PlaneRun(Catalog.Value, new Tuning()), Adventure);
-        plain.Murklings.Clear();
-        var first = plain.Leaks[0];
-        int hole = plain.Map.HoleAt(first.Position);
-        Assert.False(plain.ExitOpen);
-        plain.DebugSealLeak(first);
-        Assert.True(plain.HoleOpen(hole));
-        Assert.True(plain.ExitOpen);
-        Assert.Contains(plain.Events, e => e.Type == PlaneEventType.ExitOpened && (int)e.Size == hole);
-        for (int i = 0; i < plain.Map.Holes.Count; i++)
-            if (i != hole) Assert.False(plain.HoleOpen(i));
-        Assert.True(plain.LeaksOpen > 0, "not every leak need be sealed");
-        plain.Player.Position = plain.Player.PrevPosition = plain.Map.Holes[hole].Shaft.Center;
-        Assert.True(plain.CanDive);
-        int other = Enumerable.Range(0, plain.Map.Holes.Count).First(i => i != hole);
-        plain.Player.Position = plain.Player.PrevPosition = plain.Map.Holes[other].Shaft.Center;
-        Assert.False(plain.CanDive);
-    }
-
-    [Fact]
     public void A_volley_shares_her_light()
     {
         Assert.Equal(1f, PlaneCombatTuning.VolleyPower(1), 3);
@@ -390,27 +169,6 @@ public class AdventureTests
             w.DebugSealLeak(v);
             Assert.Equal(before + AdventureTuning.LeakShells, w.Shells.Count);
         }
-    }
-
-    [Fact]
-    public void A_leak_seals_in_her_light_with_no_shots_a_staple_at_a_time()
-    {
-        var w = World();
-        // (No pufferfish to fill on its ink and turn warden over it.)
-        w.Fish.Clear();
-        var v = w.Leaks[0];
-        Assert.Equal(AdventureTuning.StapleSeconds * v.StapleCount, v.Needed, 3);
-        Shine(w, v, v.Needed * 0.8f);
-        Assert.False(v.Sealed);
-        float lit = v.Light;
-        w.Player.Position = w.Player.PrevPosition = w.Map.Start.Position;
-        Run(w, 3 * PlaneWorld.TickRate);
-        Assert.True(v.Light < lit, "it heals once she leaves");
-        Shine(w, v, v.Needed + 0.5f);
-        Assert.True(v.Sealed);
-        // (The hole under it open: enough to go on.)
-        Assert.True(w.ExitOpen);
-        Assert.True(w.HoleOpen(w.Map.HoleAt(v.Position)));
     }
 
     [Fact]
@@ -801,37 +559,7 @@ public class AdventureTests
     }
 
     [Fact]
-    public void An_inkwarden_guards_the_leaks_in_its_reach()
-    {
-        var w = World();
-        var v = w.Leaks[0];
-        var puffer = w.Fish[0];
-        // (Only this one: no other turns warden on its own.)
-        w.Fish.RemoveAll(f => f != puffer);
-        puffer.Position = v.Position + new Vector2(3f, 0f);
-        puffer.Ink = 1f;
-        Run(w, 1);
-        var warden = w.Inkwardens.Single();
-        Assert.Contains(w.GuardedBy(warden), at => at == v.Position);
-        bool warded = false;
-        for (int i = 0; i < 30; i++)
-        {
-            Shine(w, v, 1f / PlaneWorld.TickRate);
-            warded |= w.Events.Exists(e => e.Type == PlaneEventType.Warded);
-        }
-        Assert.False(v.Sealed);
-        Assert.True(v.Light < 0.3f, "her light is turned aside");
-        Assert.True(warded);
-        // Freed, it guards no more.
-        warden.Corruption.Value = 0.5f;
-        w.DebugBurst(warden.Position, 0.5f, 10f);
-        Run(w, 1);
-        Shine(w, v, v.Needed + 1f);
-        Assert.True(v.Sealed);
-    }
-
-    [Fact]
-    public void Her_oral_arm_trails_her_stings_what_it_touches_and_grows_with_her_skills()
+    public void Her_oral_arm_trails_her_stings_what_it_touches_and_grows_with_her_health()
     {
         var w = Bare();
         var her = OpenSpot(w);
@@ -858,12 +586,9 @@ public class AdventureTests
         Assert.True(m.Corruption.Value < full);
         Assert.True(w.Arm.Count >= 2);
 
-        // Its length is her max HP, and every skill point spent adds to that.
+        // Its length follows her max HP.
         Assert.Equal(AdventureTuning.ArmBase, w.ArmLength, 3);
-        w.Run.Points = 3;
-        for (int i = 0; i < 3; i++) Assert.True(w.SpendSkill(OctoShoots.Core.Items.Stat.Damage));
-        Assert.Equal(AdventureTuning.ArmLength(100f + 3 * ExperienceTuning.HpPerPoint), w.ArmLength, 3);
-        Assert.True(w.ArmLength > AdventureTuning.ArmBase);
+        Assert.True(AdventureTuning.ArmLength(130f) > AdventureTuning.ArmBase);
         Assert.Equal(AdventureTuning.ArmMax, AdventureTuning.ArmLength(1000f), 3);
         Assert.Equal(AdventureTuning.ArmMin, AdventureTuning.ArmLength(10f), 3);
     }

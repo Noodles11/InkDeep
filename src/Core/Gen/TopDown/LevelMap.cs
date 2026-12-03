@@ -353,34 +353,8 @@ public sealed class LevelMap
     /// <summary>Its share of a level's water (a dive's leak cave half, docs/DIVE.md §6): the validator's area and the way down scale with it.</summary>
     public float AreaScale = 1f;
     public float Menace;
-    /// <summary>
-    /// A haven's water on a hand-drawn map (HandLayout.Haven: Lantern Bay, in a corner of the reef), the box it fills:
-    /// nothing harms her in it, and coming into it heals her whole. Null where there is none.
-    /// </summary>
-    public (Vector2 Min, Vector2 Max)? Haven;
-    /// <summary>Whether a point lies in the haven's water (or within <paramref name="margin"/> of it).</summary>
-    public bool InHaven(Vector2 p, float margin = 0f) =>
-        Haven is { } h && p.X >= h.Min.X - margin && p.Y >= h.Min.Y - margin && p.X <= h.Max.X + margin && p.Y <= h.Max.Y + margin;
-    /// <summary>How far outside the haven's water a point lies (0 inside it, ∞ where there is none).</summary>
-    public float OutOfHaven(Vector2 p)
-    {
-        if (Haven is not { } h) return float.PositiveInfinity;
-        float dx = MathF.Max(MathF.Max(h.Min.X - p.X, p.X - h.Max.X), 0f), dy = MathF.Max(MathF.Max(h.Min.Y - p.Y, p.Y - h.Max.Y), 0f);
-        return MathF.Sqrt(dx * dx + dy * dy);
-    }
-    /// <summary>A hand-drawn map's name (HandLayout.Title), or empty for a seeded level.</summary>
-    public string Title = "";
-    /// <summary>A hand-drawn map (a dive's haven): it holds no leaks and no main current of its own.</summary>
-    public bool Station;
-    /// <summary>The depth whose look it takes, when not its own depth's (HandLayout.Look).</summary>
+    /// <summary>The depth whose look it takes, when not its own depth's (a labyrinth's).</summary>
     public int? LookDepth;
-    /// <summary>
-    /// A leak cave (docs/DIVE.md §6): one floor of it. Its deepest floor holds its one
-    /// leak, at the dead end of its main path where a way down would be, and no shaft; a floor above it holds a hole
-    /// there instead (HoleDown), down to the next. Its first floor's way in (Way) is in its start chamber's wall; she
-    /// comes down into a deeper floor's start from above.
-    /// </summary>
-    public bool LeakCave;
     /// <summary>
     /// A crossover level built from cell templates (docs/proposals/CROSSOVER.md §2, CaveLayout.FromTemplates): but a
     /// boss's, its ways down are its holes (Hole places, LevelPlan.DiveHoles), open from the start.
@@ -405,12 +379,6 @@ public sealed class LevelMap
     public List<Vector2> PoiMarks = new();
     /// <summary>A template level's bubble vaults' marks (CROSSOVER.md §5.1): in open water, by a wall.</summary>
     public List<Vector2> VaultMarks = new();
-    /// <summary>A leak cave's level (what its leak is worth, how strong its creatures are); 0 elsewhere.</summary>
-    public int CaveLevel;
-    /// <summary>A leak cave's floor (from 1) and how many it has; its floors above the last end in a hole down (a shaft).</summary>
-    public int Floor = 1, Floors = 1;
-    /// <summary>A leak cave's floor with a hole down to the next where its leak would be.</summary>
-    public bool HoleDown => LeakCave && Floor < Floors;
     /// <summary>
     /// A region's cave mouths, openings in its walls: swimming into one takes her into what lies behind it, its kind in
     /// MouthKinds (the same index): a leak cave (LeakCave), or a secret room's labyrinth (Secret), its mouth sealed by a
@@ -430,10 +398,6 @@ public sealed class LevelMap
     public bool Labyrinth;
     /// <summary>A leak cave's way out, the opening she came in by (in its start chamber's wall); null elsewhere.</summary>
     public Doorway? Way;
-    /// <summary>The bay's Tide Fan (HandLayout.Fan): where it stands, at the foot of its rock. Null elsewhere.</summary>
-    public Vector2? Fan;
-    /// <summary>The floor kept bare round the fan's rock (metres).</summary>
-    public const float FanClear = 3.5f;
     public bool EntryFromArena;
     /// <summary>Where the floor gives way to the level below: its first hole (the Exit's; Holes[0] when it has holes).</summary>
     public Shaft Shaft;

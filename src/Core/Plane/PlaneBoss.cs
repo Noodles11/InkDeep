@@ -349,8 +349,7 @@ public sealed partial class PlaneWorld
     void PlaceBoss()
     {
         if (!HasArena) return;
-        // (A template boss level is the crossover's: its roster, CROSSOVER.md §8.)
-        SpawnBoss(Options.Boss ?? BossRoster.For(Map.Seed, Map.Cycle, Math.Max(1, Map.Depth), crossover: Map.Templated, biome: Map.Biome));
+        SpawnBoss(Options.Boss ?? BossRoster.For(Map.Seed, Map.Cycle, Math.Max(1, Map.Depth), biome: Map.Biome));
         ExitOpen = false;
     }
 
@@ -513,8 +512,8 @@ public sealed partial class PlaneWorld
         // (the leaks hold only the reef's other holes). An open level's arena gates nothing.
         if (_seaArena is null && Options.Adventure)
         {
-            ExitOpen = !Map.LeakCave || LeaksLeft == 0;
-            if (ExitOpen) Events.Add(new PlaneEvent(PlaneEventType.ExitOpened, Map.Exit.Position, Vector2.Zero, -1));
+            ExitOpen = true;
+            Events.Add(new PlaneEvent(PlaneEventType.ExitOpened, Map.Exit.Position, Vector2.Zero, -1));
         }
         else if (_seaArena is null)
         {
@@ -525,14 +524,6 @@ public sealed partial class PlaneWorld
         var boss_ = offer.Where(id => Run.Catalog!.TryGet(id, out var item) && item.Pools.Contains("boss")).ToList();
         var pick = boss_.Count > 0 ? boss_ : offer;
         var pearlAt = boss.PearlAt;
-        // In a great cave, its reward lies clear of the upwelling that rises where its leak was.
-        if (Map.LeakCave && Vector2.Distance(pearlAt, ArenaCenter) < AdventureTuning.ShellsClear)
-        {
-            var off = SafeNormalize(pearlAt - ArenaCenter);
-            if (off == Vector2.Zero) off = SafeNormalize(Player.Position - ArenaCenter);
-            if (off == Vector2.Zero) off = Vector2.UnitY;
-            pearlAt = ArenaCenter + off * AdventureTuning.ShellsClear;
-        }
         boss.LeapFrom = boss.Position;
         if (IsDrippus(boss)) ReleaseSwallowed(boss);
         else if (boss.Spec.Form == BodyForm.GiantClam)

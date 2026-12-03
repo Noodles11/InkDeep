@@ -39,8 +39,8 @@ public partial class TopDownMain
 
     /// <summary>Whether a level is an open one: any crossover template level (a boss's too: its boss waits in the sea's arena).</summary>
     static bool OpenLevel(SeedCode seed, LevelId id) =>
-        Crossover.On && !id.Haven && !Crossover.IsFinale(id) && (Crossover.IsApproach(id)
-            || !_dbgClosed && LevelPlan.For(seed, id, crossover: true) is var plan && plan.Templated);
+        !id.Haven && !Crossover.IsFinale(id) && (Crossover.IsApproach(id)
+            || !_dbgClosed && LevelPlan.For(seed, id) is var plan && plan.Templated);
 
     /// <summary>
     /// Which slice of the run's one reef a depth is (ReefField's y): one step down for each depth from the run's start,
@@ -60,7 +60,7 @@ public partial class TopDownMain
     static LevelShape SeaShape(SeedCode seed, LevelId id, float luck, System.Numerics.Vector2? at = null)
     {
         id = Crossover.Normalize(id);
-        var plan = LevelPlan.For(seed, id, crossover: true);
+        var plan = LevelPlan.For(seed, id);
         bool silent = Crossover.IsApproach(id);
         // (Its reef the run's one volume, this level's slice of it: dived into at a spot, the level below lies under it.)
         var sea = SeaFor(seed, id, plan.Biome);
@@ -402,7 +402,7 @@ public partial class TopDownMain
         if (_seaBossFreed || !InWindow(at, arena.Radius) || !InWindow(seal.Center, seal.Radius + seal.Thick + 2f) || inside || seal.Contains(her, 1.5f)) return;
         // (Its boss the depth's, as a boss level's, but varied by the level: a depth's levels meet different ones.)
         var spec = DebugBossSpec() ?? OctoShoots.Core.Bosses.BossRoster.For(_map.Seed ^ ((ulong)_id.Level * 0x9E3779B97F4A7C15UL), _id.Cycle,
-            System.Math.Max(1, _id.Depth), crossover: true, biome: _map.Biome);
+            System.Math.Max(1, _id.Depth), biome: _map.Biome);
         _world.AddSeaArena(at, arena.Radius, seal, arena.At, spec);
         if (!_world.HasArena) return;
         StampSeaSeal(seal);

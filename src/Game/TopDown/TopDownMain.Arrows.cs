@@ -26,7 +26,6 @@ public partial class TopDownMain
     /// <summary>A place's sign on its emblem (the cubes' signs: "$" a shop, "*" a treasure cave, "o" a shell cache, "%" a crab's deal).</summary>
     static string Sign(PoiKind kind) => kind switch
     {
-        PoiKind.Haven => "+",
         PoiKind.TreasureCave => "*",
         PoiKind.Shop => "$",
         PoiKind.ShellCache => "o",
@@ -101,7 +100,7 @@ public partial class TopDownMain
     /// <summary>The arrows each frame (the crossover's, in place of the minimap).</summary>
     void SyncArrows(float dt)
     {
-        _arrows.Visible = OctoShoots.Core.Run.Crossover.On && !InLabyrinth && !_readingChart;
+        _arrows.Visible = !_readingChart;
         if (!_arrows.Visible) return;
         _arrows.Reserved = _seaMini.Visible ? new Rect2(_seaMini.Position, _seaMini.Size) : default;
         _arrows.SetTargets(ArrowTargets().ToList());

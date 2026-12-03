@@ -131,34 +131,4 @@ public class LabyrinthTests
         Assert.True(nearest < 2.5f, $"{nearest} m short of its way out; stopped at {w.Player.Position}, course {guide.Course[0]}..{guide.Course[^1]} n={guide.Course.Count}, flow there {w.CurrentAt(w.Player.Position)}");
     }
 
-    [Fact]
-    public void A_secret_room_on_the_reef_is_a_mouth_sealed_by_an_X_wall_and_holds_nothing_itself()
-    {
-        int found = 0;
-        foreach (var id in TestLevels.All(p => p.Secrets > 0).Take(4))
-        {
-            var map = TestLevels.Get(id);
-            int k = map.MouthKinds.IndexOf(PoiKind.Secret);
-            Assert.True(k >= 0, $"{id} has no secret mouth");
-            Assert.Equal(map.Mouths.Count, map.MouthKinds.Count);
-            Assert.False(map.LeakMouth(k));
-            var door = map.Mouths[k];
-            var seal = map.WeakRocks.Single(r => r.Kind == SealKind.Secret && !r.Fake);
-            // In front of the threshold, across it.
-            Assert.True(seal.Contains(door.At - door.Into * 0.5f));
-            Assert.True(seal.Contains(door.At - door.Into * 0.5f + door.Across * Doorway.HalfWidth));
-            var w = new PlaneWorld(map, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()), new PlaneOptions { Adventure = true });
-            var poi = map.Pois.Single(p => p.Kind == PoiKind.Secret).Position;
-            Assert.DoesNotContain(w.Shells, s => Vector2.Distance(s.Position, poi) < 5f);
-            // Shut: she cannot swim in; its wall down, the mouth takes her.
-            var sealView = w.Seals.Single(x => x.Kind == SealKind.Secret && !x.Rock.Fake);
-            Assert.False(w.Clear(door.At - door.Into * 0.4f, w.Radius));
-            w.DebugOpenSeal(sealView);
-            Assert.True(w.Clear(door.At - door.Into * 0.4f, w.Radius));
-            w.Player.Position = w.Player.PrevPosition = door.At + door.Into * (ReefTuning.MouthIn + 0.5f);
-            Assert.Equal(k, w.AtMouth());
-            found++;
-        }
-        Assert.True(found > 0);
-    }
 }

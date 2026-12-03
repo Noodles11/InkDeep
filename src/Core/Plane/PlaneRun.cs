@@ -225,63 +225,6 @@ public sealed class PlaneRun
         return true;
     }
 
-    /// <summary>Experience (DESIGN-TOPDOWN §2.6): toward the next level, the level she is, and the skill points she has not spent yet.</summary>
-    public int Xp { get; set; }
-    public int XpLevel { get; set; } = 1;
-    public int Points { get; set; }
-    /// <summary>Her skill points, spent: how many on each modifier.</summary>
-    public Dictionary<OctoShoots.Core.Items.Stat, int> Skills { get; } = new();
-
-    /// <summary>How many skill points she has spent in all (each adds a little max HP, whatever it went on).</summary>
-    public int Upgrades => Skills.Values.Sum();
-
-    /// <summary>The experience it takes to reach the next level.</summary>
-    public int XpNeeded => ExperienceTuning.Need(XpLevel);
-
-    /// <summary>
-    /// Gains experience; every level it reaches is a skill point. Returns how many levels. Held, her first level-up cannot
-    /// come yet: it stops just short of it.
-    /// </summary>
-    public int Gain(int xp, bool hold = false)
-    {
-        int levels = 0;
-        Xp += xp;
-        if (hold && XpLevel == 1) Xp = System.Math.Min(Xp, XpNeeded - 1);
-        while (Xp >= XpNeeded)
-        {
-            Xp -= XpNeeded;
-            XpLevel++;
-            Points++;
-            levels++;
-        }
-        return levels;
-    }
-
-    /// <summary>Spends a skill point on a modifier (more max HP comes filled).</summary>
-    public bool Spend(OctoShoots.Core.Items.Stat stat)
-    {
-        if (Points <= 0 || !OctoShoots.Core.Plane.Skills.All(Tuning).Any(s => s.Stat == stat)) return false;
-        Points--;
-        Skills[stat] = Skills.GetValueOrDefault(stat) + 1;
-        float max = MaxHp;
-        Rebuild();
-        Hp = System.MathF.Min(Hp + System.MathF.Max(MaxHp - max, 0f), MaxHp);
-        return true;
-    }
-
-    /// <summary>
-    /// The Dusk Dance (Bubbles's, docs/FOLK.md §8.3): every skill point she has spent comes back to lay
-    /// again (and the max HP they gave goes with them). Returns how many.
-    /// </summary>
-    public int Relearn()
-    {
-        int back = Upgrades;
-        Points += back;
-        Skills.Clear();
-        Rebuild();
-        Hp = System.MathF.Min(Hp, MaxHp);
-        return back;
-    }
 
     public void Add(string itemId)
     {
@@ -303,13 +246,12 @@ public sealed class PlaneRun
         return true;
     }
 
-    /// <summary>Rebuilds the loadout after her skill points were set from outside (a resumed save).</summary>
+    /// <summary>Rebuilds the loadout after what she grew was set from outside (a resumed save).</summary>
     public void Refresh() => Rebuild();
 
-    void Rebuild() => Loadout = Loadout.Build(Catalog, Items, Tuning, OctoShoots.Core.Plane.Skills.Mods(Skills, Tuning)
-        .Append(new StatMod { Stat = Stat.MaxHp, Op = StatOp.Add, Value = ExperienceTuning.HpPerPoint * Upgrades })
+    void Rebuild() => Loadout = Loadout.Build(Catalog, Items, Tuning,
         // (What she has grown with her light's energy: her health, her swim and her dash, PlaneGrowth.cs.)
-        .Concat(GrowthTuning.Mods(this)), pearlStats: true);
+        GrowthTuning.Mods(this), pearlStats: true);
 
     /// <summary>
     /// The achievements earned (the profile's, shared: one earned mid-run unlocks its pearl from then on). Locked pearls

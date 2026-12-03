@@ -154,12 +154,14 @@ public sealed class CorruptionMeter
 
     /// <summary>
     /// Her light's steady burn (PlaneHerLight.cs): this much off, not counted as a hit (no flash, no rousing, its clock
-    /// running on). True when it empties the meter.
+    /// running on). (0.154.0) It takes at most <paramref name="share"/> of the meter (PlaneWorld.LightShare): her shots'
+    /// hits must do the rest, so it empties it only when the share is the whole.
     /// </summary>
-    public bool Sear(float light)
+    public bool Sear(float light, float share = 1f)
     {
-        if (Empty || light <= 0f) return false;
-        Value = MathF.Max(0f, Value - light);
+        float floor = Max * (1f - MathF.Min(MathF.Max(share, 0f), 1f));
+        if (Empty || light <= 0f || Value <= floor) return false;
+        Value = MathF.Max(floor, Value - light);
         return Empty;
     }
 
@@ -500,7 +502,7 @@ public sealed partial class PlaneWorld
     void Drain(float amount, DamageSource source)
     {
         var p = Player;
-        if (Defeated || InHaven || amount <= 0f || p.ShieldTimer > 0f || p.DashInvulnerableTimer > 0f) return;
+        if (Defeated || amount <= 0f || p.ShieldTimer > 0f || p.DashInvulnerableTimer > 0f) return;
         // (The curse den's dark, and a dive's leak cave's water, drain the same at any depth.)
         if (source is not (DamageSource.Curse or DamageSource.LeakWater)) amount *= HurtScale;
         p.Hp -= amount;
@@ -527,19 +529,24 @@ public sealed partial class PlaneWorld
     /// <summary>Verification and tests: a murkling (or a prime) freed now.</summary>
     public void DebugFreeMurkling(Murkling m) => BurstMurkling(m, ember: true);
 
-    void BurstOnCorruption(Vector2 at, float reach, float light, bool cleanse = true)
+    void BurstOnCorruption(Vector2 at, float reach, float light, bool cleanse = true,
+        Func<object, Vector2, float, float>? damageAt = null)
     {
-        if (Corruption is not { } field) return;
+        var field = Corruption;
+        if (field is null && damageAt is null) return;
         if (cleanse)
         {
-            field.Cleanse(at, reach, 0.9f);
+            field?.Cleanse(at, reach, 0.9f);
             LightDots(at, reach, 0.9f * AdventureTuning.BurstBite);
         }
+        float Amount(object target, Vector2 center, float size) => damageAt?.Invoke(target, center, size) ?? light;
         // Over a copy of each list: freeing one may change them.
         foreach (var m in Murklings.ToArray())
         {
             if (!m.Alive || m.Clinging || Vector2.Distance(m.Position, at) > reach + m.Radius) continue;
-            float dealt = Ward(m, m.Position, light);
+            float amount = Amount(m, m.Position, m.Radius);
+            if (amount <= 0f) continue;
+            float dealt = Ward(m, m.Position, amount);
             bool emptied = dealt > 0f && m.Corruption.Hit(dealt);
             Events.Add(new PlaneEvent(emptied ? PlaneEventType.MobDefeated : PlaneEventType.MobHit, m.Position, Vector2.Zero, dealt, Health: m.Corruption.Max));
             if (emptied) BurstMurkling(m, ember: true);
@@ -547,16 +554,20 @@ public sealed partial class PlaneWorld
         foreach (var b in Blotters.ToArray())
         {
             if (!b.Alive || b.Rise > 0f || !b.Touches(at, reach)) continue;
+            float amount = Amount(b, b.Position, BlotterTuning.Radius);
+            if (amount <= 0f) continue;
             b.SinceStruck = 0f;
-            float dealt = Ward(b, b.Position, light);
+            float dealt = Ward(b, b.Position, amount);
             bool emptied = dealt > 0f && b.Corruption.Hit(dealt);
             Events.Add(new PlaneEvent(emptied ? PlaneEventType.MobDefeated : PlaneEventType.MobHit, b.Position, Vector2.Zero, dealt, Health: b.Corruption.Max));
-            if (emptied) BurstBlotter(b, field);
+            if (emptied && field is not null) BurstBlotter(b, field);
         }
         foreach (var l in Lashjaws)
         {
             if (!l.Alive || Vector2.Distance(l.Position, at) > reach + LashTuning.Head) continue;
-            float dealt = Ward(l, l.Position, light);
+            float amount = Amount(l, l.Position, LashTuning.Head);
+            if (amount <= 0f) continue;
+            float dealt = Ward(l, l.Position, amount);
             bool emptied = dealt > 0f && l.Corruption.Hit(dealt);
             Events.Add(new PlaneEvent(emptied && l.Phase == 2 ? PlaneEventType.MobDefeated : PlaneEventType.MobHit, l.Position, Vector2.Zero, dealt, Health: l.Corruption.Max));
             if (emptied) BreakLashjaw(l);
@@ -564,19 +575,24 @@ public sealed partial class PlaneWorld
         foreach (var w in Inkwardens)
         {
             if (!w.Alive || Vector2.Distance(w.Position, at) > reach + WardenTuning.Radius) continue;
-            bool emptied = w.Corruption.Hit(light);
-            Events.Add(new PlaneEvent(emptied ? PlaneEventType.MobDefeated : PlaneEventType.MobHit, w.Position, Vector2.Zero, light, Health: w.Corruption.Max));
+            float amount = Amount(w, w.Position, WardenTuning.Radius);
+            if (amount <= 0f) continue;
+            bool emptied = w.Corruption.Hit(amount);
+            Events.Add(new PlaneEvent(emptied ? PlaneEventType.MobDefeated : PlaneEventType.MobHit, w.Position, Vector2.Zero, amount, Health: w.Corruption.Max));
             if (emptied) FreeWarden(w);
         }
         foreach (var f in Flounders)
         {
             if (!f.Corrupted || Vector2.Distance(f.Position, at) > reach + FlounderTuning.Radius) continue;
-            HitFlounder(f, Ward(f, f.Position, light), Vector2.Zero);
+            float amount = Amount(f, f.Position, FlounderTuning.Radius);
+            if (amount > 0f) HitFlounder(f, Ward(f, f.Position, amount), Vector2.Zero);
         }
         foreach (var t in Thumpsquirts.ToArray())
         {
             if (!t.Alive || t.Airborne || Vector2.Distance(t.Position, at) > reach + ThumpTuning.Radius) continue;
-            float dealt = Ward(t, t.Position, light);
+            float amount = Amount(t, t.Position, ThumpTuning.Radius);
+            if (amount <= 0f) continue;
+            float dealt = Ward(t, t.Position, amount);
             bool emptied = dealt > 0f && t.Corruption.Hit(dealt);
             Events.Add(new PlaneEvent(emptied ? PlaneEventType.MobDefeated : PlaneEventType.MobHit, t.Position, Vector2.Zero, dealt, Health: t.Corruption.Max));
             if (emptied) BurstThump(t);
@@ -585,7 +601,9 @@ public sealed partial class PlaneWorld
         {
             if (!root.Alive || Vector2.Distance(root.Position, at) > reach + BlightTuning.SacRadius) continue;
             // Emptied, it bursts on its own next step.
-            float dealt = Ward(root, root.Position, light);
+            float amount = Amount(root, root.Position, BlightTuning.SacRadius);
+            if (amount <= 0f) continue;
+            float dealt = Ward(root, root.Position, amount);
             if (dealt > 0f) root.Corruption.Hit(dealt);
             Events.Add(new PlaneEvent(PlaneEventType.MobHit, root.Position, Vector2.Zero, dealt));
         }
@@ -594,7 +612,6 @@ public sealed partial class PlaneWorld
     /// <summary>One of her bubbles popped: its light cleanses after combat.</summary>
     void LightReleased(PlaneShot shot)
     {
-        ClearAsh(shot);
         if (Corruption is null || !shot.FromPlayer) return;
         _pops.Add((shot.Position, shot.Bubbles, shot.Dim));
     }
@@ -848,7 +865,7 @@ public sealed partial class PlaneWorld
                 return;
             }
             // On her: it clings, unless her shield or her dash keeps it off, or she has as many on her as can hold.
-            if (p.ShieldTimer <= 0f && p.DashInvulnerableTimer <= 0f && !InHaven && Clingers < BlightTuning.MaxClingers)
+            if (p.ShieldTimer <= 0f && p.DashInvulnerableTimer <= 0f && Clingers < BlightTuning.MaxClingers)
             {
                 m.Clinging = true;
                 m.Light = null;
@@ -936,6 +953,12 @@ public sealed partial class PlaneWorld
             }
             if (m.Clinging)
             {
+                // (0.155.0) It circles her close as it drinks her light (its tube to her: BlightView), ClingGap off her
+                // body, ClingSpin m/s round her, its way round from its seed.
+                float orbit = Radius + m.Radius + MurkStrikeTuning.ClingGap;
+                var round = m.ClingOffset.LengthSquared() > 1e-6f ? Vector2.Normalize(m.ClingOffset) : Vector2.UnitX;
+                float spin = (m.Seed % 2f < 1f ? 1f : -1f) * MurkStrikeTuning.ClingSpin / orbit;
+                m.ClingOffset = Rotate(round, spin * Dt) * orbit;
                 m.Position = p.Position + m.ClingOffset;
                 Drain(m.ClingDrain * Dt, DamageSource.Murkling);
                 continue;
@@ -1283,7 +1306,7 @@ public sealed partial class PlaneWorld
             }
             Corruption?.Release(matter);
             // In a leak cave, the school it swallowed comes out with it and swims home (docs/archive/QUESTS-PROPOSAL.md §3.2).
-            int school = Map.LeakCave ? ReleaseSchool(m.Position) : 0;
+            int school = 0;
             Events.Add(new PlaneEvent(PlaneEventType.PrimeFreed, m.Position, Vector2.Zero, school));
             if (damage > 0f) Events.Add(new PlaneEvent(PlaneEventType.MobDefeated, m.Position, Vector2.Zero, damage, Health: m.Corruption.Max));
             return;

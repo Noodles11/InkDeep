@@ -125,7 +125,7 @@ public class PlaneEconomyTests
 
     /// <summary>The first shop level whose shop rolled a pearl.</summary>
     static PlaneWorld WorldWithShopPearl() => Enumerable.Range(0, 12)
-        .Select(k => new PlaneWorld(TestLevels.Haven(k), new Tuning(), new PlaneRun(Catalog.Value, new Tuning())))
+        .Select(k => new PlaneWorld(TestLevels.Shop(k), new Tuning(), new PlaneRun(Catalog.Value, new Tuning())))
         .First(w => w.Stands.Any(s => s.Kind == StandKind.Pearl));
 
     [Fact]
@@ -134,12 +134,12 @@ public class PlaneEconomyTests
         int shops = 0;
         for (int k = 0; k < 6; k++)
         {
-            var w = new PlaneWorld(TestLevels.Haven(k), new Tuning(), new PlaneRun(Catalog.Value, new Tuning()));
+            var w = new PlaneWorld(TestLevels.Shop(k), new Tuning(), new PlaneRun(Catalog.Value, new Tuning()));
             shops++;
             Assert.Single(w.Stands, s => s.Kind == StandKind.Health);
             var pearls = w.Stands.Where(s => s.Kind == StandKind.Pearl).ToList();
             Assert.InRange(pearls.Count, 0, 1);
-            Assert.All(pearls, s => Assert.Equal(PlaneEconomyTuning.PearlPrice, s.Price));
+            Assert.All(pearls, s => Assert.Equal(PlaneEconomyTuning.PriceOf(w.Run.QualityOf(s.ItemId)), s.Price));
         }
         Assert.True(shops > 0);
     }
@@ -158,7 +158,7 @@ public class PlaneEconomyTests
         Assert.Contains(w.Events, e => e.Type == PlaneEventType.CannotAfford);
         Assert.False(pearl.Sold);
 
-        w.Run.Shells = PlaneEconomyTuning.PearlPrice + 3;
+        w.Run.Shells = pearl.Price + 3;
         w.Step(default);
         Assert.True(pearl.Sold);
         Assert.Equal(3, w.Run.Shells);

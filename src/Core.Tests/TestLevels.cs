@@ -43,17 +43,16 @@ static class TestLevels
             if (match(LevelPlan.For(Seed, id))) yield return id;
     }
 
-    /// <summary>A level with a shop.</summary>
-    /// <summary>A haven (docs/DIVE.md §4), which holds the shop: the k-th of a few made from the seed.</summary>
-    public static LevelMap Haven(int k = 0) => Havens.GetOrAdd(k, i =>
-        TopDownGenerator.GenerateHaven(Seed, new LevelId(701, 1 + i % 4, 1 + i), System.Numerics.Vector2.UnitX));
+    /// <summary>A level with a shop (a template level's room cell, LevelPlan.CrossoverShop): the k-th of the seed's.</summary>
+    public static LevelMap Shop(int k = 0) => Shops.GetOrAdd(k, i =>
+        TopDownGenerator.Generate(new RunStreams(Seed), All(p => p.Shops > 0).Skip(i).First()));
 
-    static readonly ConcurrentDictionary<int, LevelMap> Havens = new();
+    static readonly ConcurrentDictionary<int, LevelMap> Shops = new();
 
-    public static LevelMap WithShop() => Haven();
+    public static LevelMap WithShop() => Shop();
 
     /// <summary>A level with exactly one treasure room, and the level after it.</summary>
-    public static LevelMap OneTreasure() => Get(Find(p => p.Treasures == 1 && !p.HasBoss));
+    public static LevelMap OneTreasure() => Get(Find(p => p.Treasures == 1 && p.Relics == 0 && !p.HasBoss));
 
     public static LevelMap After(LevelMap map) => Get(DiveGraph.Of(Seed).ExitsOf(map.Id)[0]);
 }

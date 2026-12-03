@@ -84,93 +84,9 @@ public static partial class TopDownGenerator
     /// <param name="cosmeticSalt">Test hook: changes only the cosmetic stream (decoration), to prove it never touches gameplay.</param>
     /// <param name="background">Made while she plays (the level below): on one thread, leaving the rest to the game.</param>
     /// <param name="luck">Her luck as she comes to the level (LuckTuning): it may add a clam room, bring a spring.</param>
-    /// <param name="crossover">The crossover's rules for the level's plan (LevelPlan.For).</param>
-    public static LevelMap Generate(RunStreams streams, LevelId id, Action<string>? log = null, string cosmeticSalt = "", bool background = false, float luck = 0f, bool crossover = false) =>
-        crossover && Crossover.IsFinale(id) ? RunFinale.Arena(streams.Seed)
-            : Generate(streams, LevelPlan.For(streams.Seed, id, luck, crossover), log, cosmeticSalt, luck);
-
-    /// <summary>
-    /// A leak cave (docs/DIVE.md §6): a seeded level from its own plan (LevelPlan.ForCave), its leak at the dead
-    /// end of the main path where the way down would be.
-    /// </summary>
-    /// <param name="into">
-    /// The way she swam into the mouth she comes in by: the cave's way in is cut in a wall the other way, so she comes out
-    /// of it still swimming the way she went (in by a mouth on the right, out of the cave's left wall). Null: a wall
-    /// facing the camera.
-    /// </param>
-    /// <param name="floor">Which of its floors (from 1), and how many it has (docs/DIVE.md §6): only its first
-    /// floor has a way in; she comes down into a deeper one from the hole above.</param>
-    /// <param name="boss">A great cave: its deepest floor ends in a boss's arena round its leak (LevelPlan.ForCave).</param>
-    public static LevelMap GenerateCave(SeedCode seed, LevelId id, float menace, int level, Vector2? into = null, int floor = 1, int floors = 1, bool boss = false, float areaScale = 1f)
-    {
-        var map = Generate(new RunStreams(seed), LevelPlan.ForCave(seed, id, menace, floor, floors, boss, areaScale), null, "", 0f);
-        map.CaveLevel = level;
-        if (floor > 1) return map;
-        CutWayIn(map, into);
-        return map;
-    }
-
-    /// <summary>
-    /// A haven behind a reef's mouth (docs/DIVE.md §4): its own small layout (HavenLayout) built as a hand-drawn map is,
-    /// all of it haven water, its way in cut as a cave's is, going the way she swam into the mouth.
-    /// </summary>
-    public static LevelMap GenerateHaven(SeedCode seed, LevelId id, Vector2? into = null)
-    {
-        var map = FromHand(HavenLayout.Make(seed, id), asLevel: id);
-        CutWayIn(map, into);
-        return map;
-    }
-
-    /// <summary>A sub-level's way in and out (Map.Way), cut near its start (GenerateCave's rule).</summary>
-    static void CutWayIn(LevelMap map, Vector2? into)
-    {
-        // Its way in and out: an opening in its start chamber's wall (where that wall has no room, the nearest wall along
-        // the way in that has), the closest to the way wanted sought first, near the start. Coming in by a mouth, the way
-        // she swam is kept to before the start is: any wall in the water round it that has room. At the last, any wall
-        // anywhere along the way in.
-        var toward = into is { } went ? -Vector2.Normalize(went) : CameraWard;
-        var path = LevelValidator.ShortestPath(map, map.Start.Position, map.Exit.Position, clearance: 1f);
-        var facings = into is null ? DoorFacings : WayFacings;
-        for (int f = 0; f < facings.Length && map.Way is null; f++)
-        {
-            bool last = f == facings.Length - 1;
-            if (into is not null && !last)
-            {
-                map.Way = CutDoorwayNear(map, map.Start.Position, toward, facings[f]);
-                continue;
-            }
-            float far = last ? float.MaxValue : DoorFromStart;
-            map.Way = CutDoorway(map, map.Start.Position, StartRadius + DoorReach, toward, facings[f]);
-            for (int i = 4; i < path.Count && Vector2.Distance(path[i], map.Start.Position) < far && map.Way is null; i += 4)
-                map.Way = CutDoorway(map, path[i], DoorReach, toward, facings[f]);
-        }
-    }
-
-    /// <summary>How far from a cave's start the water is searched for a wall going the way wanted (metres), and how much each metre from it counts against a wall.</summary>
-    const float WayNear = 24f, WayFar = 0.4f;
-
-    /// <summary>
-    /// The opening best placed going the way wanted, sought from the water all round a point (every 2 m within WayNear),
-    /// the nearer the point the better; cut, or null where no wall there has room.
-    /// </summary>
-    static Doorway? CutDoorwayNear(LevelMap map, Vector2 at, Vector2 toward, float least)
-    {
-        (Doorway Door, Vector2 Edge, float Score)? best = null;
-        for (float y = -WayNear; y <= WayNear; y += 2f)
-        for (float x = -WayNear; x <= WayNear; x += 2f)
-        {
-            var from = at + new Vector2(x, y);
-            float off = new Vector2(x, y).Length();
-            if (off > WayNear || !Inside(map, from, 1f) || !map.IsOpen(from)) continue;
-            if (FindDoorway(map, from, DoorReach, toward, least) is not { } found) continue;
-            float score = found.Score + WayFar * off;
-            if (best is { } held && held.Score <= score) continue;
-            best = (found.Door, found.Edge, score);
-        }
-        if (best is not { } cut) return null;
-        CarveDoorway(map, cut.Door, cut.Edge);
-        return cut.Door;
-    }
+    public static LevelMap Generate(RunStreams streams, LevelId id, Action<string>? log = null, string cosmeticSalt = "", bool background = false, float luck = 0f) =>
+        Crossover.IsFinale(id) ? RunFinale.Arena(streams.Seed)
+            : Generate(streams, LevelPlan.For(streams.Seed, id, luck), log, cosmeticSalt, luck);
 
     /// <summary>How far past a chamber's middle (a cave's start) or a drawn mouth's point a wall is looked for to cut an opening in.</summary>
     const float DoorReach = 10f;
@@ -181,10 +97,6 @@ public static partial class TopDownGenerator
     /// then within a right angle, then any.
     /// </summary>
     static readonly float[] DoorFacings = { 0.45f, -0.3f, -1.01f };
-    /// <summary>The same for a cave's way in, the way she swam wanted closely first (within about 30°).</summary>
-    static readonly float[] WayFacings = { 0.85f, 0.45f, -0.3f, -1.01f };
-    /// <summary>A leak cave's way out is sought no further along its way in from its start than this (metres).</summary>
-    const float DoorFromStart = 16f;
     /// <summary>
     /// An opening's threshold lies this far into the wall from the water's edge; the rock round its passage is lowered over
     /// DoorBand beside its open width; rock must stand that wide beside it and DoorBehind past its back; and the rock round
@@ -301,7 +213,7 @@ public static partial class TopDownGenerator
             {
                 Seed = streams.Seed.Value, Id = id, Attempt = attempt, HasBoss = plan.HasBoss, Menace = plan.Menace,
                 EntryFromArena = plan.EntryFromArena,
-                Template = plan.Template, Luck = luck, LeakCave = plan.LeakCave, Floor = plan.Floor, Floors = plan.Floors,
+                Template = plan.Template, Luck = luck,
                 AreaScale = plan.AreaScale, Templated = plan.Templated, Biome = plan.Biome,
             };
             Array.Fill(map.Heights, -PathDepth);
@@ -330,85 +242,6 @@ public static partial class TopDownGenerator
             log?.Invoke($"Top-down level {id}: attempt {attempt + 1} failed: {problem}");
         }
         throw new InvalidOperationException($"No valid top-down level for {id} after {MaxAttempts} attempts: {string.Join("; ", reasons.Distinct())}");
-    }
-
-    /// <summary>
-    /// A map drawn by hand (<see cref="HandLayout"/>, docs/archive/RPG-PROPOSAL.md §2): its cave as drawn, then the seeded level's
-    /// own stages on it — the rock, its rooms, arches and passes, the decoration and the kelp — but no seals, pickups or
-    /// spawns. A haven has no shaft, but a dive's haven its hole (HandLayout.Hole). One attempt: a map that cannot be built
-    /// is a mistake in the map. <paramref name="asLevel"/>: the level it counts as, when not its own (a dive's haven, the
-    /// level it stands before).
-    /// </summary>
-    /// <param name="exits">A dive's haven: where its holes lead (its gate's and each Hole place's, as many as it has
-    /// exits; the rest of its Hole places stay floor), and what each reef is.</param>
-    public static LevelMap FromHand(HandLayout hand, Action<string>? log = null, LevelId? asLevel = null,
-        IReadOnlyList<LevelId>? exits = null, IReadOnlyList<OctoShoots.Core.Run.ReefKind>? kinds = null)
-    {
-        if (!SeedCode.TryParse(hand.Seed, out var seed)) throw new InvalidOperationException($"The map {hand.Name} has no seed code ({hand.Seed})");
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        void Done(string what) => log?.Invoke($"{hand.Name}: {what} by {clock.ElapsedMilliseconds} ms");
-        var streams = new RunStreams(seed);
-        var id = asLevel ?? hand.Id;
-        Rng Stage(string name) => streams.TopDown(hand.Id, 0, name);
-        var map = new LevelMap(hand.Size)
-        {
-            Seed = seed.Value, Id = id, Menace = hand.Menace, Title = hand.Title, Station = true, LookDepth = hand.Look,
-            Haven = hand.Haven is { } h ? (new Vector2(h.X0, h.Y0), new Vector2(h.X1, h.Y1)) : null,
-        };
-        Array.Fill(map.Heights, -PathDepth);
-        uint noiseSeed = (uint)(Stage("noise").NextU64() >> 32);
-        var (cave, why) = CaveLayout.FromHand(hand, Stage("cave"), RadiusOf);
-        if (cave is null) throw new InvalidOperationException($"The map {hand.Name} cannot be built: {why}");
-        // (Only as many further holes as it has exits past its gate's; without a dive's exits, none.)
-        int further = hand.Hole && exits is not null ? Math.Max(0, exits.Count - 1) : 0;
-        for (int k = cave.Places.Count - 1, seen = cave.Places.Count(p => p.Kind == PoiKind.Hole); k >= 0; k--)
-            if (cave.Places[k].Kind == PoiKind.Hole && seen-- > further) cave.Places.RemoveAt(k);
-        var spurDirs = new Dictionary<int, Vector2>();
-        RecordCave(map, cave, StartRadius, StartRadius, spurDirs);
-        Done("cave");
-        var strata = new WallStrata(Stage("strata"));
-        var tops = RaiseCaveWalls(map, cave.Open, hand.Seed, Stage("topo"), strata);
-        Done("walls");
-        if (BuildFeatures(map, Stage("features"), spurDirs, strata) is { } problem)
-            throw new InvalidOperationException($"The map {hand.Name} cannot be built: {problem}");
-        Done("features");
-        FlattenSeabed(map);
-        SoftenSlopes(map, Stage("slopes"), strata);
-        Done("slopes");
-        // Its exit is a current station, not a way down (a dive's haven: its hole, as a seeded level's).
-        if (hand.Hole)
-        {
-            CutShaft(map, Stage("shaft"));
-            if (exits is not null) LeadHoles(map, exits, kinds ?? exits.Select(_ => OctoShoots.Core.Run.ReefKind.Reef).ToArray());
-        }
-        else map.Shaft = NoShaft;
-        ClampHeights(map);
-        RoofShortcuts(map);
-        SealWalls(map, tops, strata);
-        DropIdleSeals(map);
-        Done("seal walls");
-        Decorate(map, Stage("cosmetic"), noiseSeed, strata);
-        Done("decor");
-        PlaceKelp(map, Stage("kelp"));
-        Done("kelp");
-        ClearSeals(map);
-        Mountains.Fill(map);
-        Done("mountains");
-        foreach (var bed in map.Kelp)
-            for (int k = bed.Roots.Count - 1; k >= 0; k--)
-                if (map.HeightAt(bed.Roots[k]) > LevelMap.BlockHeight - 0.2f)
-                {
-                    bed.Roots.RemoveAt(k);
-                    bed.Lengths.RemoveAt(k);
-                }
-        map.Kelp.RemoveAll(bed => bed.Roots.Count < KelpLeast);
-        // The Tide Fan's rock stands on bare floor: nothing grows or stands over it.
-        if (hand.Fan is { } fan)
-        {
-            map.Fan = new Vector2(fan.X, fan.Y);
-            ClearAround(map, map.Fan.Value, LevelMap.FanClear);
-        }
-        return map;
     }
 
     /// <summary>No decor and no kelp within so far of a point.</summary>
@@ -447,11 +280,9 @@ public static partial class TopDownGenerator
         if (features is not null) return features;
         FlattenSeabed(map);
         SoftenSlopes(map, Stage("slopes"), strata);
-        // A leak cave's deepest floor has no way down: its leak lies where the shaft would be (a floor above it, a hole).
         // A template level's ways down are its holes (DiveHoles): openings in its floor she may dive down at any time.
         // (A template boss level keeps its Crack: the vortex down, open once the boss is freed.)
-        if (map.LeakCave && !map.HoleDown) map.Shaft = NoShaft;
-        else if (map.DiveAnywhere)
+        if (map.DiveAnywhere)
         {
             if (OpenHoles(map, Stage("shaft"), plan) is { } none) return none;
         }

@@ -30,10 +30,6 @@ public partial class BlightView : Node3D
 
     readonly List<Root> _roots = new();
     readonly List<MeshInstance3D> _murks = new(), _throws = new();
-    /// <summary>The murkling each body was last drawn for (a far one keeps its look only while it is still the same one).</summary>
-    readonly List<Murkling?> _murkFor = new();
-    /// <summary>Murklings farther than this from her are off the screen (metres).</summary>
-    const float Drawn = 50f;
     /// <summary>A sealed leak's wave of her light running out (TopDownMain.Showcase): its middle and its front's radius (null: none).</summary>
     public (System.Numerics.Vector2 At, float Radius)? Wave { get; set; }
     /// <summary>How near its front a murkling is touched by it (m), and how long it shows after (s).</summary>
@@ -132,22 +128,14 @@ public partial class BlightView : Node3D
 
     void SyncMurklings(PlaneWorld world, float dt)
     {
+        PullCount = 0;
         while (_murks.Count < world.Murklings.Count)
         {
             var m = new MeshInstance3D { Mesh = _sphere, MaterialOverride = _orb, CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
             AddChild(m);
             _murks.Add(m);
-            _murkFor.Add(null);
         }
-        while (!world.Options.RubyMurklings && _lenses.Count < _murks.Count)
-        {
-            // (The water bent and whirling round it: murk_hole.)
-            _lensMat ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/murk_hole.gdshader") };
-            var lens = new MeshInstance3D { Mesh = _lensDisc, MaterialOverride = _lensMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
-            AddChild(lens);
-            _lenses.Add(lens);
-        }
-        while (world.Options.RubyMurklings && _rubyCores.Count < _murks.Count)
+        while (_rubyCores.Count < _murks.Count)
         {
             // (Its core, a light mote over its shell: LightMote, 0.153.0.)
             var core = LightMote.Make();
@@ -158,169 +146,13 @@ public partial class BlightView : Node3D
         {
             var view = _murks[i];
             view.Visible = i < world.Murklings.Count;
-            if (!view.Visible && i < _lenses.Count) _lenses[i].Visible = false;
             if (!view.Visible && i < _rubyCores.Count) _rubyCores[i].Visible = false;
+            if (!view.Visible && i < _rubyRipples.Count && _rubyRipples[i] is { } gone)
+                foreach (var r in gone) r.Visible = false;
+            if (!view.Visible && i < _rubyTubes.Count && _rubyTubes[i] is { } tube) tube.Visible = false;
             if (!view.Visible) continue;
             var m = world.Murklings[i];
-            if (world.Options.RubyMurklings)
-            {
-                if (i < _lenses.Count) _lenses[i].Visible = false;
-                DrawRubyMurkling(m, view, _rubyCores[i], dt);
-                continue;
-            }
-            view.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
-            // Far off the screen (the open reef's far packs, asleep): it keeps the look it was last drawn with.
-            bool far = System.Numerics.Vector2.DistanceSquared(m.Position, world.Player.Position) > Drawn * Drawn;
-            if (far && ReferenceEquals(_murkFor[i], m))
-            {
-                if (_bodies.TryGetValue(m, out var kept)) kept.Seen = true;
-                continue;
-            }
-            _murkFor[i] = m;
-            // Its own liquid body (BlightView.Murklings): its material carries its shape and its holes.
-            var body = BodyOf(m);
-            view.MaterialOverride = body.Material;
-            // Seen only where her light falls on it (her_reveal; each murkling's body has its own material).
-            body.Material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("hidden"), 1f);
-            // (0.151.0) A faint line round it in the reef boundary's hue, seen even in the dark.
-            body.Material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("outline"), MurkOutline);
-            // Her beam shows it only if one reaches it (a body in the way shades it).
-            bool beamSees = world.BeamSees(m, m.Position, m.Radius);
-            body.Material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("beam_seen"), beamSees ? 1f : 0f);
-            // A lit charge stone's light shows it too, as much as it glows.
-            // (And a light speck's faint light, near one: PlaneSpecks.cs.)
-            float chargeSees = Mathf.Max(world.ChargeStoneSees(m.Position, m.Radius), world.SpeckSees(m.Position, m.Radius));
-            body.Material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("charge_seen"), chargeSees);
-            // Light on its core shows all of it (eased in quickly, out a little slower).
-            bool core = world.CoreLit(m, m.Position);
-            body.Core = Mathf.MoveToward(body.Core, core ? 1f : 0f, dt * (core ? 6f : 3f));
-            body.Material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("core_seen"), body.Core);
-            // A sealed leak's wave of her light shows it as its front passes over it, fading out a moment after.
-            if (Wave is { } wave && Mathf.Abs(System.Numerics.Vector2.Distance(m.Position, wave.At) - wave.Radius) < WaveTouch) body.Waved = 1f;
-            else body.Waved = Mathf.MoveToward(body.Waved, 0f, dt / WaveShows);
-            body.Material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("wave_seen"), body.Waved);
-            // Her light's colour on it, and frost's chill (docs/LIGHT-AND-GRAPH.md §10).
-            var colourOn = world.ColourOn(m);
-            body.Colour = Mathf.MoveToward(body.Colour, colourOn != LightHue.None ? 1f : 0f, dt * (colourOn != LightHue.None ? 8f : 2f));
-            if (colourOn != LightHue.None) body.ColourHue = colourOn;
-            var tint = OctoShoots.Game.Fx.LightColour.Of(body.ColourHue);
-            body.Material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("colour_lit"), new Color(tint.R, tint.G, tint.B, body.Colour));
-            body.Material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("chill"), world.ChillOf(m));
-            float auraReach = world.Aura.Shining ? world.Aura.Range * 0.9f + m.Radius : 0f;
-            body.Shown = !m.Budding && (body.Core > 0.3f || body.Waved > 0.15f || chargeSees > 0.3f
-                || System.Numerics.Vector2.Distance(m.Position, world.Aura.Position) < auraReach || beamSees);
-            SenseUnseen(world, m, body, dt);
-            StepBody(m, body, dt);
-            float y = LevelMap.SwimBand + 0.08f * Mathf.Sin(_time * 2.3f + m.Seed);
-            float scale = m.Radius;
-            // A lesser one carries a dim ember in its fish's old colour, so it shows what it was.
-            float ember = m.Lesser ? 0.7f : m.Prime ? 0.75f : 0.45f;
-            // Shrunk toward its core by her light, the core's glow fills more of it (PlaneMurkSize.cs).
-            if (m.Sized) ember += 0.55f * (1f - m.Corruption.Fraction);
-            view.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("ember_tint"), m.Fish is { } fish ? FishEmber(fish.Kind) : m.Prime ? Kin.Tint(Kin.PrimeCore) : new Color(0f, 0f, 0f, 0f));
-            if (m.Budding)
-            {
-                // Budding: a blob swelling low over the floor as the ink is sucked into it (StartGather's dots, on the
-                // same clock); once it is all in, it rises to her plane.
-                float k = 1f - m.Bud / m.BudTotal;
-                float grow = BlobGrowth(k);
-                float rise = Mathf.Clamp((k - GatherIn) / (1f - GatherIn), 0f, 1f);
-                float e = rise * rise * (3f - 2f * rise);
-                y = Mathf.Lerp(BlobHeight(Floor(m.Position), m.Radius, k), y, e);
-                // (Only seen where light falls on it: in the dark it gathers unseen, and is known by the ripple it rises with.)
-                body.BudSeen = Mathf.MoveToward(body.BudSeen, core ? 1f : 0f, dt * 4f);
-                scale *= grow * body.BudSeen;
-                ember = 0.05f + 0.4f * e;
-            }
-            else if (m.Clinging)
-            {
-                // Clinging: it drinks her light, its stolen ember brightening.
-                scale *= 0.75f;
-                ember = 0.9f + 0.3f * Mathf.Sin(_time * 9f + m.Seed);
-            }
-            // Throwing: the slingshot bend back, the snap forward with the piece swelling out of its front, and once it
-            // has flown, a wobble back to round.
-            float pull = 0f, bud = 0f;
-            if (!m.Budding && !m.Clinging)
-            {
-                if (m.Windup > 0f)
-                {
-                    float draw = Mathf.Max(m.WindupTotal - BlightTuning.SnapSeconds, 1e-3f);
-                    if (m.Windup > BlightTuning.SnapSeconds)
-                    {
-                        float k = Mathf.Clamp((m.WindupTotal - m.Windup) / draw, 0f, 1f);
-                        pull = -(1f - (1f - k) * (1f - k));
-                        bud = 0.25f * k;
-                    }
-                    else
-                    {
-                        float s = 1f - m.Windup / BlightTuning.SnapSeconds;
-                        pull = Mathf.Lerp(-1f, 1f, s * s);
-                        bud = 0.25f + 0.75f * s;
-                    }
-                }
-                else if (m.ThrowAge < 0.7f)
-                {
-                    float t = m.ThrowAge;
-                    pull = Mathf.Exp(-7f * t) * Mathf.Cos(24f * t);
-                    bud = 0.6f * (1f - Mathf.SmoothStep(0f, 0.08f, t));
-                }
-            }
-            // (A sized one throws itself, not a piece of itself: no knob swells out of its front.)
-            if (m.Sized) bud = 0f;
-            view.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("aim"), new Vector3(m.Aim.X, 0f, m.Aim.Y));
-            // The adventure's kinds: a spiked one (a blue tang), a tadpole (a clownfish) with its tail out behind.
-            bool adventure = world.Options.Adventure && m.Fish is not null;
-            const bool spiked = false, tadpole = false;
-            view.Mesh = _sphere;
-            view.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("spikes"), 0f);
-            view.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("tadpole"), tadpole && !m.Clinging ? 1f : 0f);
-            if (m.Velocity.LengthSquared() > 0.04f)
-                view.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("swim"), new Vector3(m.Velocity.X, 0f, m.Velocity.Y).Normalized());
-            view.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("pull"), pull);
-            view.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("bud"), bud);
-            view.Position = new Vector3(m.Position.X, y, m.Position.Y);
-            // Drawing the bend is an effort: the whole body trembles across its aim.
-            if (pull < 0f) view.Position += new Vector3(-m.Aim.Y, 0f, m.Aim.X) * Mathf.Sin(_time * 55f + m.Seed) * 0.035f * -pull;
-            // In her light's current: pressed back from it a little, shuddering against it (BlightView.Burn.cs).
-            bool pressed = !m.Budding && world.LitFrom(m) is { } light && System.Numerics.Vector2.DistanceSquared(m.Position, light) > 0.04f;
-            if (pressed)
-            {
-                var way = m.Position - world.LitFrom(m)!.Value;
-                body.PressWay = new Vector3(way.X, 0f, way.Y).Normalized();
-            }
-            body.Pressed = Mathf.MoveToward(body.Pressed, pressed ? 1f : 0f, dt * (pressed ? 7f : 3f));
-            if (body.Pressed > 0f)
-            {
-                float shudder = 0.55f + 0.45f * Mathf.Sin(_time * PressShudder + m.Seed * 5f);
-                var across = new Vector3(-body.PressWay.Z, 0f, body.PressWay.X);
-                view.Position += (body.PressWay * PressBack * shudder + across * 0.012f * Mathf.Sin(_time * PressShudder * 1.3f + m.Seed)) * body.Pressed;
-            }
-            // Flung at her: its body drawn out along its dash, narrower across (its volume kept), easing back to round.
-            body.Stretch = Mathf.MoveToward(body.Stretch, m.Dash > 0f ? 1f : 0f, dt * (m.Dash > 0f ? 14f : 6f));
-            if (body.Stretch > 0.01f && m.Velocity.LengthSquared() > 0.25f)
-            {
-                var a = new Vector3(m.Velocity.X, 0f, m.Velocity.Y).Normalized();
-                float k = 1f + DashStretch * body.Stretch, across = 1f / Mathf.Sqrt(k);
-                float extra = (k - across) * scale;
-                view.Basis = new Basis(Vector3.Right * across * scale + a * extra * a.X, Vector3.Up * across * scale + a * extra * a.Y, Vector3.Back * across * scale + a * extra * a.Z);
-            }
-            else view.Basis = Basis.Identity.Scaled(Vector3.One * scale);
-            // An elite one drawing her in: the water pulled in to it, ring after ring, for as long as it pulls.
-            if (m.Sucking)
-            {
-                body.Suck -= dt;
-                if (body.Suck <= 0f)
-                {
-                    body.Suck = SuckEvery;
-                    Swells?.AddInward(new Vector2(m.Position.X, m.Position.Y), 1.1f, (MurkStrikeTuning.SuckReach + m.Radius) / 2.6f, SuckLife);
-                }
-            }
-            else body.Suck = 0f;
-            view.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("seed"), m.Seed);
-            view.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("ember"), ember);
-            view.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("fade"), 1f);
-            Hole(world, m, body, view, _lenses[i], scale, colourOn, dt);
+            DrawRubyMurkling(m, view, _rubyCores[i], i, dt);
         }
 
         while (_throws.Count < world.MurkShots.Count)
@@ -397,19 +229,16 @@ public partial class BlightView : Node3D
     // ───────────────────────── a hit's give ─────────────────────────
 
     /// <summary>
-    /// Her light strikes a corrupted body (the way it went, from her): a murkling's liquid body dents where it struck and
-    /// rings back, a Blightroot's head the same and pushed back on its pole — the harder, the more of its meter the hit took.
+    /// Her light strikes a corrupted body (the way it went, from her): a Blightroot's head dents where it struck, rings
+    /// back and is pushed back on its pole — the harder, the more of its meter the hit took.
     /// </summary>
     public void Struck(PlaneWorld world, System.Numerics.Vector2 at, System.Numerics.Vector2 dir)
     {
         var back = new Vector3(-dir.X, 0f, -dir.Y).Normalized();
         static float Share(CorruptionMeter meter) => Mathf.Clamp(meter.LastHit / Mathf.Max(meter.Max, 1f), 0.05f, 1f);
         foreach (var mk in world.Murklings)
-            if (mk.Alive && System.Numerics.Vector2.Distance(mk.Position, at) < 2f)
-            {
-                if (!world.Options.RubyMurklings) Dent(BodyOf(mk), back, Share(mk.Corruption));
-                return;
-            }
+            // (A murkling struck there takes the hit itself: no Blightroot near it dents.)
+            if (mk.Alive && System.Numerics.Vector2.Distance(mk.Position, at) < 2f) return;
         foreach (var root in world.Blightroots)
             if (root.Alive && System.Numerics.Vector2.Distance(root.Position, at) < 1.6f)
             {
@@ -561,24 +390,6 @@ public partial class BlightView : Node3D
                 LeaveFreedSquirt(e.Position);
                 break;
             }
-            case PlaneEventType.MurklingBud:
-            {
-                if (_lastWorld?.Options.RubyMurklings == true) break;
-                // The ink it drinks is sucked into it from the very cells it drinks (a prime's bud is the long one).
-                bool prime = e.Size > BlightTuning.BudSeconds + 0.1f;
-                var budAt = e.Position;
-                var bud = _lastWorld?.Murklings.Find(m => m.Alive && m.Budding && m.Position == budAt);
-                StartGather(e.Position, e.Direction.X, e.Direction.Y, e.Size, prime, bud?.Draw,
-                    BlightTuning.MurkRadius * (prime ? BlightTuning.PrimeScale : 1f));
-                break;
-            }
-            case PlaneEventType.MurklingEmerged:
-                if (_lastWorld?.Options.RubyMurklings == true) break;
-                // Born: the water over it wavers as the air over a hot road does, lit or not: two rings of it, a quick wide
-                // one and a slower, closer one.
-                Swells?.AddRing(new Vector2(e.Position.X, e.Position.Y), 1.1f, 1.2f, 1.1f, snap: 3f);
-                Swells?.AddRing(new Vector2(e.Position.X, e.Position.Y), 0.7f, 0.6f, 1.6f, snap: 2.5f);
-                break;
             case PlaneEventType.MurklingBurst:
                 // Freed: it implodes (BlightView.Murklings: Implode; a prime's, Drippus Prime's brood's the same, Direction.Y
                 // its size). Where its ember blooms, the floor's own cleansing shows it.
@@ -608,47 +419,6 @@ public partial class BlightView : Node3D
     public const float SenseReach = 13f, RippleFar = 1.5f, RippleNear = 0.55f, Rearm = 4f;
     /// <summary>An unseen murkling has come within her sensing, here.</summary>
     public event System.Action<System.Numerics.Vector2>? Sensed;
-
-    void SenseUnseen(PlaneWorld world, Murkling m, MurkBody body, float dt)
-    {
-        var her = world.Player.Position;
-        float d = System.Numerics.Vector2.Distance(m.Position, her);
-        bool sensed = !body.Shown && !m.Budding && m.Alive && !world.Defeated && d < SenseReach + m.Radius;
-        if (!sensed)
-        {
-            body.Unsensed += dt;
-            if (body.Unsensed > Rearm) body.Heard = false;
-            body.Ripple = 0f;
-            return;
-        }
-        body.Unsensed = 0f;
-        if (!body.Heard)
-        {
-            body.Heard = true;
-            Sensed?.Invoke(m.Position);
-        }
-        body.Ripple -= dt;
-        if (body.Ripple <= 0f)
-        {
-            float near = 1f - Mathf.Clamp((d - m.Radius) / SenseReach, 0f, 1f);
-            body.Ripple = Mathf.Lerp(RippleFar, RippleNear, near);
-            // (Seen as the game's moving water is: the water shoved out round it in a shimmer, like the air over a hot road.)
-            // (Its wake shows it moving: WakeField. No ripple of its own.)
-        }
-        // Drinking her unseen: her light leaves her toward it.
-        if (m.Clinging)
-        {
-            var from = new Vector3(her.X, LevelMap.SwimBand + 0.3f, her.Y);
-            var to = new Vector3(m.Position.X, LevelMap.SwimBand, m.Position.Y);
-            var way = to - from;
-            float len = Mathf.Max(way.Length(), 0.05f);
-            int n = (int)(18f * dt) + (_motes.RandRange(0f, 1f) < 18f * dt % 1f ? 1 : 0);
-            var gold = OctoShoots.Game.Fx.HerColor.Light;
-            for (int k = 0; k < n; k++)
-                _motes.Emit(from + _motes.RandDir() * 0.25f, way / len * _motes.RandRange(1.6f, 2.8f) + _motes.RandDir() * 0.3f, len / 2.2f + 0.15f,
-                    _motes.RandRange(0.04f, 0.07f), 0.015f, gold with { A = 0.95f }, gold with { A = 0f }, drag: 0.4f, buoyancy: 0f);
-        }
-    }
 
     void AddRipple(System.Numerics.Vector2 at, float y, float from, float to, float life, Color tint)
     {

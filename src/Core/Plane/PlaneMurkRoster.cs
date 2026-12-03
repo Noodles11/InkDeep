@@ -40,7 +40,7 @@ public static class MurkRosterTuning
 public sealed partial class PlaneWorld
 {
     /// <summary>Whether this reef buds the adventure's murklings out of its ink (not a haven, a station or a labyrinth).</summary>
-    bool InkMurklings => Options.Adventure && Options.InkMurklings && !Map.LeakCave && !Map.Station && !Map.Labyrinth && Map.Haven is null;
+    bool InkMurklings => Options.Adventure && Options.InkMurklings && !Map.Labyrinth;
 
     /// <summary>How much bigger a budded murkling grows with the Menace (the adventure's; 1 elsewhere).</summary>
     float MurkGrowth => Options.Adventure && Options.InkMurklings ? MathF.Min(1f + MurkRosterTuning.SizePerMenace * Menace, MurkRosterTuning.MostGrowth) : 1f;
@@ -108,7 +108,7 @@ public sealed partial class PlaneWorld
     /// <summary>While a leak of the reef is open, murklings bud out of its ink near her (never a prime, 0.152.0).</summary>
     void StepReefMurklings(InkDots dots)
     {
-        if (!InkMurklings || LeaksOpen == 0 || Defeated || BossBattle || InHaven) return;
+        if (!InkMurklings || LeaksOpen == 0 || Defeated || BossBattle) return;
         _reefBud -= Dt;
         if (_reefBud > 0f) return;
         _reefBud = MurkRosterTuning.BudEvery / (1f + MurkRosterTuning.BudPerMenace * Menace);

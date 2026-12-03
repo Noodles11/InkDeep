@@ -18,9 +18,6 @@ namespace OctoShoots.Core.Tests;
 /// </summary>
 public class FolkTests
 {
-    static readonly Lazy<HandLayout> Haven = new(() =>
-        HandLayout.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "maps", "haven.json"))));
-
     static readonly Lazy<ItemCatalog> Catalog = new(() =>
         ItemCatalog.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "items.json"))));
 
@@ -114,19 +111,6 @@ public class FolkTests
         Assert.Equal(2, boss.Phase);
         Assert.Equal(before + 6, w.Murklings.Count(m => m.Alive && m.Lesser));
         Assert.Equal(new[] { BossAttack.Ring, BossAttack.Dart, BossAttack.Dart }, PlaneWorld.ActNow(boss));
-    }
-
-    [Fact]
-    public void AServiceOpensOnlyOnceItsNeighbourIsHome()
-    {
-        var jelly = new Jelly();
-        Assert.False(Folk.Opens(jelly, BayService.TideFan));
-        jelly.Freed.Add("tull");
-        Assert.True(Folk.Opens(jelly, BayService.TideFan));
-        // A service whose neighbour has no boss yet is open as it always was.
-        foreach (var service in Enum.GetValues<BayService>().Where(s => Folk.Opener(s) is null))
-            Assert.True(Folk.Opens(new Jelly(), service));
-        Assert.Equal("Grandmother Tull has gone home to Lantern Bay", Folk.HomeCaption(Folk.Get("tull")!));
     }
 
     [Fact]
@@ -251,76 +235,9 @@ public class FolkTests
     }
 
     [Fact]
-    public void TheDuskDanceGivesBackEverySkillPointSpent()
-    {
-        var run = new PlaneRun(Catalog.Value, new Tuning()) { Points = 3 };
-        var stat = Skills.All(new Tuning()).First().Stat;
-        Assert.True(run.Spend(stat));
-        Assert.True(run.Spend(stat));
-        float max = run.MaxHp;
-        Assert.Equal(2, run.Relearn());
-        Assert.Equal(3, run.Points);
-        Assert.Empty(run.Skills);
-        Assert.True(run.MaxHp < max);
-        Assert.True(run.Hp <= run.MaxHp);
-    }
-
-    [Fact]
-    public void FennelKeepsTheShellsSheLeavesWithHim()
-    {
-        var jelly = new Jelly();
-        var run = new PlaneRun(Catalog.Value, new Tuning()) { Shells = 40 };
-        BroodBed.Leave(jelly, run);
-        Assert.Equal(0, run.Shells);
-        Assert.Equal(40, jelly.Banked);
-        run.Shells = 5;
-        BroodBed.TakeBack(jelly, run);
-        Assert.Equal(45, run.Shells);
-        Assert.Equal(0, jelly.Banked);
-    }
-
-    [Fact]
-    public void EachNeighboursChainBeginsOnceSheIsHome_ItsStepsInTurn_TheLastPayingHerActivePearl()
-    {
-        var jelly = new Jelly();
-        Assert.Empty(Chains.Active(jelly));
-        jelly.Freed.Add("tull");
-        var (chain, step, _) = Assert.Single(Chains.Active(jelly));
-        Assert.Equal("tull", chain.Folk);
-        Assert.Equal(StepKind.Enter, step.Kind);
-        // Out of order, nothing moves; in order, step by step.
-        Assert.Empty(Chains.Note(jelly, StepKind.Find, zone: Chains.DepthZone(2)));
-        Assert.Empty(Chains.Note(jelly, StepKind.Enter, zone: Chains.DepthZone(3)));
-        Assert.Equal(StepKind.Enter, Chains.Active(jelly).Single().Step.Kind);
-        Chains.Note(jelly, StepKind.Enter, zone: Chains.DepthZone(2));
-        Assert.Equal(StepKind.Prime, Chains.Active(jelly).Single().Step.Kind);
-        Chains.Note(jelly, StepKind.Prime, zone: Chains.DepthZone(1));
-        Chains.Note(jelly, StepKind.Prime, zone: Chains.DepthZone(2));
-        Assert.Equal(1, Chains.Active(jelly).Single().Count);
-        Chains.Note(jelly, StepKind.Prime, zone: Chains.DepthZone(2));
-        Assert.Empty(Chains.Note(jelly, StepKind.Find, zone: Chains.DepthZone(3)));
-        var done = Chains.Note(jelly, StepKind.Find, zone: Chains.DepthZone(2));
-        Assert.Equal("tull", Assert.Single(done).Folk);
-        Assert.Empty(Chains.Active(jelly));
-        Assert.True(Chains.Done(jelly, Chains.Of("tull")!));
-        // Every chain pays an active pearl, and names no place on a map (a dive has none: docs/DIVE.md §7).
-        foreach (var c in Chains.All)
-        {
-            Assert.NotNull(Folk.Get(c.Folk));
-            Assert.Contains(c.Pearl, PlaneRun.PortedPearls);
-            Assert.True(Catalog.Value.TryGet(c.Pearl, out var pearl) && pearl.Kind == ItemKind.Active, $"{c.Pearl} is an active pearl");
-            Assert.DoesNotContain(c.Steps, s => s.Kind == StepKind.Mouth || s.Kind == StepKind.Find && s.Zone is null);
-        }
-        // Tull's late line is hers once the Carnival's neighbour is home.
-        var tull = Folk.Get("tull")!;
-        Assert.DoesNotContain(Enumerable.Range(0, 8), v => Folk.Line(tull, v) == tull.Late);
-        Assert.Contains(Enumerable.Range(0, 8), v => Folk.Line(tull, v, late: true) == tull.Late);
-    }
-
-    [Fact]
     public void InkCloudLosesHerToTheLeaksCreatures_ConchHornShakesThemOffAndAway()
     {
-        var map = TopDownGenerator.GenerateCave(Seed, new LevelId(1001, 1, 4), 0.2f, 2);
+        var map = TopDownGenerator.Generate(new RunStreams(Seed), new LevelId(1, 1, 2));
         var run = new PlaneRun(Catalog.Value, new Tuning());
         run.Add("ink_cloud");
         var w = new PlaneWorld(map, new Tuning(), run, new PlaneOptions { Adventure = true });

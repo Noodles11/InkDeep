@@ -19,6 +19,8 @@ public class HerLightTests
     {
         var plan = TestLevels.Find(p => p.Id.Depth == 2 && !p.HasBoss);
         var w = new PlaneWorld(TestLevels.Get(plan), new Tuning(), new PlaneRun(Catalog.Value, new Tuning()), new PlaneOptions { Adventure = true });
+        // (0.154.0: her light alone only wears them down; here it frees them, as these tests are about the rest.)
+        w.LightShare = 1f;
         w.ReefFish.Clear();
         w.Anemones.Clear();
         w.Schools.Clear();
@@ -114,6 +116,22 @@ public class HerLightTests
         // Kept in it, it is freed.
         for (int i = 0; i < (full / HerLightTuning.Burn + 1f) * PlaneWorld.TickRate && lit.Alive; i++) Step(w, (lit, near), (dark, far));
         Assert.False(lit.Alive);
+    }
+
+    [Fact]
+    public void Her_light_alone_only_wears_a_creature_down_her_shots_free_it()
+    {
+        var w = Bare();
+        w.LightShare = HerLightTuning.LightShare;
+        if (Beside(w, 2.5f) is not { } near) return;
+        Shot(w);
+        var m = Murkling(w, near);
+        float full = m.Corruption.Value;
+        for (int i = 0; i < (full / HerLightTuning.Burn + 2f) * PlaneWorld.TickRate; i++) Step(w, (m, near));
+        Assert.True(m.Alive);
+        Assert.Equal(full * (1f - HerLightTuning.LightShare), m.Corruption.Value, 2);
+        // A hit of hers takes off what her light cannot.
+        Assert.True(m.Corruption.Hit(full));
     }
 
     [Fact]

@@ -15,7 +15,7 @@ public class PlanePearlEffectTests
     static readonly Lazy<ItemCatalog> Catalog = new(() =>
         ItemCatalog.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "items.json"))));
 
-    static readonly Lazy<LevelMap> Room = new(TestLevels.OneTreasure);
+    static readonly Lazy<LevelMap> Room = new(() => TestLevels.Get(TestLevels.Find(p => p.Treasures == 1 && !p.HasBoss)));
 
     /// <summary>A world on a quiet level (no mobs unless a test adds them) with these pearls.</summary>
     static PlaneWorld World(params string[] pearls)

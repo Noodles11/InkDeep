@@ -15,11 +15,19 @@ public class PlaneWorldTests
 
     static PlaneWorld World() => new(Shared.Value, new Tuning());
 
-    /// <summary>Along the first corridor, away from the start: open water for a good while.</summary>
+    /// <summary>The way from her start with the longest run of open water.</summary>
     static Vector2 DownTheCorridor(PlaneWorld w)
     {
-        var c = w.Map.Corridors.First(c => c.Kind == CorridorKind.Main);
-        return Vector2.Normalize(c.Points[6] - c.Points[0]);
+        Vector2 best = Vector2.UnitX;
+        float longest = -1f;
+        for (int k = 0; k < 64; k++)
+        {
+            var dir = new Vector2(MathF.Cos(k * MathF.Tau / 64f), MathF.Sin(k * MathF.Tau / 64f));
+            float d = 0f;
+            while (d < 80f && w.Clear(w.Player.Position + dir * (d + 0.5f), w.Radius)) d += 0.5f;
+            if (d > longest) (longest, best) = (d, dir);
+        }
+        return best;
     }
 
     static void Hold(PlaneWorld w, Vector2 move, int ticks, bool dash = false)
@@ -142,15 +150,6 @@ public class PlaneWorldTests
     }
 
     [Fact]
-    public void WeakRockPlugsTheSecretCave()
-    {
-        // A level with a secret (the tutorial's first always has one).
-        var w = new PlaneWorld(TestLevels.Get(TestLevels.Find(p => p.Secrets > 0)), new Tuning());
-        var rock = w.WeakRocks.First();
-        Assert.False(w.Clear(rock.Center, w.Radius));
-    }
-
-    [Fact]
     public void ALongSealedWallOpensOnlyAGateInItsMiddle()
     {
         var map = TestLevels.All(p => p.HasBoss).Select(TestLevels.Get).First(m => m.WeakRocks.Any(r => r.Gate < r.Radius));
@@ -163,60 +162,6 @@ public class PlaneWorldTests
         Assert.True(w.Clear(rock.Center, 0.4f));
         Assert.False(w.Clear(rock.Center + rock.Across * (rock.Radius - 0.6f), 0.4f));
         Assert.False(w.Clear(rock.Center - rock.Across * (rock.Radius - 0.6f), 0.4f));
-    }
-
-    [Fact]
-    public void ASealsLightDrainsWhenHerHitsStopComing()
-    {
-        var w = new PlaneWorld(TestLevels.Get(TestLevels.Find(p => p.Secrets > 0)), new Tuning());
-        var seal = w.Seals.First();
-        for (int k = 0; k < 3; k++) w.DebugStrikeSeal();
-        Assert.Equal(3, seal.Hits);
-        // Held a moment, then drained away.
-        for (int i = 0; i < (int)(SealTuning.Hold * 60f) - 5; i++) w.Step(default);
-        Assert.Equal(3, seal.Hits);
-        for (int i = 0; i < 120; i++) w.Step(default);
-        Assert.Equal(0, seal.Hits);
-        Assert.False(seal.Open);
-        Assert.False(w.Clear(seal.Rock.Center, w.Radius));
-    }
-
-    [Fact]
-    public void HerLightOnTheEmblemFillsItAndTheSealCrumbles()
-    {
-        var w = new PlaneWorld(TestLevels.Get(TestLevels.Find(p => p.Secrets > 0)), new Tuning());
-        // (Nothing in the way of her shots.)
-        w.Mobs.Clear();
-        // (One with open water before its emblem, to shoot it from.)
-        var seal = w.Seals.First(s => w.Clear(s.Emblem + s.Facing * 1.2f, 0.3f) && w.LineOfSight(s.Emblem + s.Facing * 1.2f, s.Emblem));
-        Assert.False(w.Clear(seal.Rock.Center, w.Radius));
-        // A shot flying into the emblem from the canyon side: whatever its damage, it counts once.
-        var seen = new System.Collections.Generic.List<PlaneEventType>();
-        void Shoot(Vector2 aimAt, float damage)
-        {
-            var from = aimAt + seal.Facing * 1.2f;
-            w.Shots.Add(new PlaneShot { Position = from, Line = from, Velocity = -seal.Facing * 12f, Life = 1f, FromPlayer = true, Damage = damage, Radius = 0.2f });
-            for (int i = 0; i < 12; i++)
-            {
-                w.Step(default);
-                seen.AddRange(w.Events.Select(e => e.Type));
-            }
-        }
-        // Striking the seal far from its emblem (its back, inside the cave) does nothing.
-        var back = seal.Rock.Center - seal.Facing * (seal.Rock.Radius - 0.2f);
-        w.Shots.Add(new PlaneShot { Position = back - seal.Facing * 1.2f, Line = back, Velocity = seal.Facing * 12f, Life = 1f, FromPlayer = true, Damage = 10f, Radius = 0.2f });
-        for (int i = 0; i < 12; i++) w.Step(default);
-        Assert.Equal(0, seal.Hits);
-        for (int k = 0; k < SealTuning.Hits - 1; k++) Shoot(seal.Emblem, k == 0 ? 500f : 10f);
-        Assert.Equal(SealTuning.Hits - 1, seal.Hits);
-        Assert.False(seal.Open);
-        if (seal.Rock.Cave >= 0) Assert.Contains(w.SealedCaves, c => c == seal.Rock.Cave);
-        Shoot(seal.Emblem, 10f);
-        Assert.True(seal.Open);
-        Assert.Contains(PlaneEventType.SealOpened, seen);
-        Assert.Equal(SealTuning.Hits, seen.Count(t => t == PlaneEventType.SealLit));
-        Assert.True(w.Clear(seal.Rock.Center, w.Radius), "the way in is open");
-        Assert.DoesNotContain(w.SealedCaves, c => c == seal.Rock.Cave);
     }
 
     [Fact]

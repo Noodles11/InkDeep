@@ -738,7 +738,7 @@ public sealed partial class PlaneWorld
     {
         var p = Player;
         // In a haven's water nothing harms her.
-        if (Defeated || InHaven) return false;
+        if (Defeated) return false;
         if (p.ShieldTimer > 0f)
         {
             if (_shieldPing <= 0f) Events.Add(new PlaneEvent(PlaneEventType.ShieldBlocked, p.Position, dir));

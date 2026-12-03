@@ -27,49 +27,37 @@ public class CrossoverTests
     {
         foreach (var id in Ids)
         {
-            var plan = LevelPlan.For(TestLevels.Seed, id, crossover: true);
+            var plan = LevelPlan.For(TestLevels.Seed, id);
             Assert.Equal(0, plan.Havens);
             Assert.Equal(0, plan.Curses);
         }
     }
 
     [Fact]
-    public void The_dive_still_plans_havens_and_leak_caves()
-    {
-        var plans = Ids.Select(id => LevelPlan.For(TestLevels.Seed, id)).ToList();
-        Assert.Contains(plans, p => p.Havens > 0);
-        Assert.Contains(plans, p => p.Curses > 0);
-    }
-
-    [Fact]
-    public void Everything_else_is_planned_as_the_dive_plans_it()
+    public void A_levels_plan_is_the_same_every_time_with_no_secret_room_and_leads_to_the_next_reefs()
     {
         foreach (var id in Ids)
         {
-            var dive = LevelPlan.For(TestLevels.Seed, id);
-            var cross = LevelPlan.For(TestLevels.Seed, id, crossover: true);
-            Assert.Equal(dive.Id, cross.Id);
-            Assert.Equal(dive.HasBoss, cross.HasBoss);
-            Assert.Equal(dive.Treasures, cross.Treasures);
-            Assert.Equal(0, cross.Secrets);
-            Assert.Equal(dive.Crabs, cross.Crabs);
-            Assert.True(cross.Shops >= dive.Shops);
-            Assert.Equal(dive.Caches, cross.Caches);
-            // (Its way on is the crossover's route, Biomes: the next depth.)
-            Assert.Equal(Biomes.Exits(TestLevels.Seed, id), cross.Exits);
-            Assert.Equal(dive.Menace, cross.Menace);
+            var plan = LevelPlan.For(TestLevels.Seed, id);
+            var again = LevelPlan.For(TestLevels.Seed, id);
+            Assert.Equal(plan.Treasures, again.Treasures);
+            Assert.Equal(plan.Shops, again.Shops);
+            Assert.Equal(plan.Caches, again.Caches);
+            Assert.Equal(0, plan.Secrets);
+            Assert.Equal(Biomes.Exits(TestLevels.Seed, id), plan.Exits);
         }
     }
 
     [Fact]
     public void A_crossover_level_is_made_without_a_haven_or_leak_cave_mouth()
     {
-        // (A level whose dive plan holds both, so the crossover really takes them away.)
-        var id = Ids.FirstOrDefault(i => LevelPlan.For(TestLevels.Seed, i) is { Havens: > 0 } or { Curses: > 0 });
-        Assert.NotEqual(default, id);
-        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), id, crossover: true);
-        Assert.DoesNotContain(map.Pois, p => p.Kind is PoiKind.Haven or PoiKind.LeakCave);
-        Assert.DoesNotContain(map.MouthKinds, k => k is PoiKind.Haven or PoiKind.LeakCave);
+        foreach (var id in Ids.Take(8))
+        {
+            Assert.Equal(0, LevelPlan.For(TestLevels.Seed, id) is { } plan ? plan.Havens + plan.Curses : -1);
+            var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), id);
+            Assert.DoesNotContain(map.Pois, p => p.Kind is PoiKind.Haven or PoiKind.LeakCave or PoiKind.CurseDen);
+            Assert.DoesNotContain(map.MouthKinds, k => k is PoiKind.Haven or PoiKind.LeakCave or PoiKind.CurseDen);
+        }
     }
 
     static readonly Lazy<ItemCatalog> Catalog = new(() =>
@@ -80,7 +68,7 @@ public class CrossoverTests
         new[] { TestLevels.Seed, SeedCode.Parse("REEF22XY") }
             .SelectMany(seed => new[] { 1, 3, 5, 7, 9 }
                 .Select(depth => new LevelId(1, depth, 1 + depth % 4))
-                .Select(id => TopDownGenerator.Generate(new RunStreams(seed), id, crossover: true)))
+                .Select(id => TopDownGenerator.Generate(new RunStreams(seed), id)))
             .ToArray());
 
     [Fact]
@@ -100,9 +88,8 @@ public class CrossoverTests
     {
         foreach (var id in Ids)
         {
-            var plan = LevelPlan.For(TestLevels.Seed, id, crossover: true);
+            var plan = LevelPlan.For(TestLevels.Seed, id);
             Assert.True(plan.Templated);
-            Assert.False(LevelPlan.For(TestLevels.Seed, id).Templated);
         }
     }
 
@@ -153,12 +140,12 @@ public class CrossoverTests
     public void A_template_level_is_the_same_from_the_same_seed()
     {
         var id = new LevelId(1, 2, 2);
-        var a = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), id, crossover: true);
-        var b = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), id, crossover: true);
+        var a = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), id);
+        var b = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), id);
         Assert.Equal(a.Heights, b.Heights);
         Assert.Equal(a.MobMarks, b.MobMarks);
         Assert.Equal(a.Pois.Select(p => (p.Kind, p.Position)), b.Pois.Select(p => (p.Kind, p.Position)));
-        var other = TopDownGenerator.Generate(new RunStreams(SeedCode.Parse("REEF22XY")), id, crossover: true);
+        var other = TopDownGenerator.Generate(new RunStreams(SeedCode.Parse("REEF22XY")), id);
         Assert.NotEqual(a.Heights, other.Heights);
     }
 
@@ -187,7 +174,7 @@ public class CrossoverTests
     [Fact]
     public void A_template_level_has_one_to_three_holes_down_each_further_one_rarer()
     {
-        var plans = Ids.Select(id => LevelPlan.For(TestLevels.Seed, id, crossover: true)).Where(p => p.Templated).ToList();
+        var plans = Ids.Select(id => LevelPlan.For(TestLevels.Seed, id)).Where(p => p.Templated).ToList();
         Assert.All(plans.Where(p => p.HasBoss), p => Assert.Equal(0, p.DiveHoles));
         var free = plans.Where(p => !p.HasBoss).ToList();
         Assert.All(free, p => Assert.InRange(p.DiveHoles, 1, 3));
@@ -218,11 +205,11 @@ public class CrossoverTests
     [Fact]
     public void Some_template_levels_hold_a_shop_in_a_room_cell()
     {
-        var plans = Ids.Select(id => LevelPlan.For(TestLevels.Seed, id, crossover: true)).Where(p => p.Templated).ToList();
+        var plans = Ids.Select(id => LevelPlan.For(TestLevels.Seed, id)).Where(p => p.Templated).ToList();
         Assert.Contains(plans, p => p.Shops == 1);
         Assert.All(plans, p => Assert.True(p.Places <= LevelStocking.MaxPlaces));
         var id = plans.First(p => p.Shops == 1).Id;
-        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), id, crossover: true);
+        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), id);
         var shop = Assert.Single(map.Pois, p => p.Kind == PoiKind.Shop);
         Assert.True(shop.Cave >= 0, "the shop has no cave");
     }
@@ -328,8 +315,8 @@ public class CrossoverTests
     [Fact]
     public void A_light_shrine_gives_a_fine_pearl_for_two_pips_and_never_her_last_light()
     {
-        var plan = Ids.Concat(Ids.Select(i => i with { Cycle = 2 })).Select(id => LevelPlan.For(TestLevels.Seed, id, crossover: true)).First(p => p.Shrines == 1);
-        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), plan.Id, crossover: true);
+        var plan = Ids.Concat(Ids.Select(i => i with { Cycle = 2 })).Select(id => LevelPlan.For(TestLevels.Seed, id)).First(p => p.Shrines == 1);
+        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), plan.Id);
         var poi = Assert.Single(map.Pois, p => p.Kind == PoiKind.Shrine);
         Assert.True(LevelValidator.DistanceAt(LevelValidator.Distances(map, map.Start.Position), poi.Position) < float.PositiveInfinity);
 
@@ -356,7 +343,7 @@ public class CrossoverTests
     }
 
     static readonly Lazy<LevelMap> BossMap = new(() =>
-        TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), Ids.First(id => LevelPlan.For(TestLevels.Seed, id, crossover: true).HasBoss), crossover: true));
+        TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), Ids.First(id => LevelPlan.For(TestLevels.Seed, id).HasBoss)));
 
     [Fact]
     public void A_template_boss_level_ends_in_a_sealed_round_arena_round_the_Crack()
@@ -379,8 +366,7 @@ public class CrossoverTests
     [Fact]
     public void The_first_depth_s_boss_is_Queen_Clam()
     {
-        Assert.Equal("Queen Clam", OctoShoots.Core.Bosses.BossRoster.For(TestLevels.Seed.Value, 1, 1, crossover: true).Name);
-        Assert.NotEqual("Queen Clam", OctoShoots.Core.Bosses.BossRoster.For(TestLevels.Seed.Value, 1, 1).Name);
+        Assert.Equal("Queen Clam", OctoShoots.Core.Bosses.BossRoster.For(TestLevels.Seed.Value, 1, 1).Name);
         var w = new PlaneWorld(BossMap.Value, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()));
         if (BossMap.Value.Depth == 1) Assert.Equal("Queen Clam", w.Boss!.Spec.Name);
         Assert.False(w.CanDive);
@@ -448,19 +434,19 @@ public class CrossoverTests
         for (int depth = 1; depth < LevelPlan.Depths; depth++)
         {
             var levels = Enumerable.Range(1, LevelStocking.LevelsPerDepth)
-                .Where(level => LevelPlan.For(seed, new LevelId(1, depth, level), crossover: true).Relics == 1).ToList();
+                .Where(level => LevelPlan.For(seed, new LevelId(1, depth, level)).Relics == 1).ToList();
             int only = Assert.Single(levels);
             Assert.InRange(only, 2, LevelStocking.LevelsPerDepth - 1);
         }
         var id = new LevelId(1, 1, LevelPlan.RelicLevel(TestLevels.Seed, new LevelId(1, 1, 1)));
-        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), id, crossover: true);
+        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), id);
         var relic = Assert.Single(map.Pois, p => p.Kind == PoiKind.Relic);
         Assert.True(float.IsFinite(LevelValidator.DistanceAt(LevelValidator.Distances(map, map.Start.Position), relic.Position)));
         Assert.True(Vector2.Distance(relic.Position, map.Start.Position) >= PlaceRules.FromStart);
     }
 
     static LevelMap RelicMap() => TopDownGenerator.Generate(new RunStreams(TestLevels.Seed),
-        new LevelId(1, 1, LevelPlan.RelicLevel(TestLevels.Seed, new LevelId(1, 1, 1))), crossover: true);
+        new LevelId(1, 1, LevelPlan.RelicLevel(TestLevels.Seed, new LevelId(1, 1, 1))));
 
     [Fact]
     public void She_finds_a_treasure_by_touching_it_and_once_found_its_place_holds_a_pearl()
@@ -488,7 +474,7 @@ public class CrossoverTests
     [Fact]
     public void The_start_cave_holds_her_treasures_the_altar_offers_three_pearls_and_she_takes_one()
     {
-        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), LevelId.FirstRun, crossover: true);
+        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), LevelId.FirstRun);
         var bare = new PlaneRun(Catalog.Value, new Tuning()) { Pips = true };
         var run = new PlaneRun(Catalog.Value, new Tuning()) { Pips = true, TreasureCatalog = TreasureData.Value };
         run.BeginWithTreasures(Treasures.Known);

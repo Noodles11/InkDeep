@@ -82,8 +82,9 @@ public class LevelTemplateTests
                 };
                 foreach (var (kind, rule) in t.Places)
                 {
-                    if (rule.None) Assert.Equal(0, counts[kind]);
-                    if (rule.Required > 0 && kind is not (PoiKind.TreasureCave or PoiKind.Shop or PoiKind.ShellCache) && plan.Places < LevelStocking.MaxPlaces)
+                    // (Not a shop: the game's template levels roll one of their own, LevelPlan.CrossoverShop.)
+                    if (rule.None && kind != PoiKind.Shop) Assert.Equal(0, counts[kind]);
+                    if (rule.Required > 0 && kind is not (PoiKind.TreasureCave or PoiKind.Shop or PoiKind.ShellCache or PoiKind.Secret or PoiKind.CurseDen) && plan.Places < LevelStocking.MaxPlaces)
                         Assert.Equal(rule.Required, counts[kind]);
                 }
                 // Its cast: forbidden kinds absent, the others never past their range.

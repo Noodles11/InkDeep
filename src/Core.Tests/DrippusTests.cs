@@ -43,10 +43,10 @@ public class DrippusTests
     }
 
     [Fact]
-    public void EveryDepthMeetsDrippusPrime_AndItRisesOutOfTheArenasInk()
+    public void EveryDepthAfterTheFirstMeetsDrippusPrime_AndItRisesOutOfTheArenasInk()
     {
-        for (int depth = 1; depth <= 6; depth++) Assert.Equal(BossConcept.TheBrood, BossRoster.For(1UL, 1, depth).Concept);
-        Assert.True(BossRoster.For(1UL, 1, 5).Hp > BossRoster.For(1UL, 1, 1).Hp);
+        for (int depth = 2; depth <= 6; depth++) Assert.Equal(BossConcept.TheBrood, BossRoster.For(1UL, 1, depth).Concept);
+        Assert.True(BossRoster.For(1UL, 1, 5).Hp > BossRoster.For(1UL, 1, 2).Hp);
         var w = World(corruption: true);
         float before = w.Corruption!.At(w.ArenaCenter);
         var boss = Begin(w);

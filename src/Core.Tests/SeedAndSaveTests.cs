@@ -208,7 +208,7 @@ public class SaveTests
         var seed = SeedCode.Parse("KELP7Q2Z");
         var graph = DiveGraph.Of(seed);
         var at = graph.Row(1, 2, 3).Last().Id;
-        var dive = new SuspendedRun { Seed = seed.ToString(), Cycle = at.Cycle, Depth = at.Depth, Level = at.Level, Lane = at.Lane, Haven = at.Haven, LeaksSealed = 4, CoresTaken = 9 };
+        var dive = new SuspendedRun { Seed = seed.ToString(), Cycle = at.Cycle, Depth = at.Depth, Level = at.Level, Lane = at.Lane, LeaksSealed = 4, CoresTaken = 9 };
         dive.Reefs.Add(SuspendedRun.ReefKey(LevelId.FirstRun));
         dive.Reefs.Add(SuspendedRun.ReefKey(at));
         var save = new SaveFile();

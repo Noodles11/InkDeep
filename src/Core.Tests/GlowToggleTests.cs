@@ -73,19 +73,4 @@ public class GlowToggleTests
         Assert.True(m.Clinging || m.Light?.Owner == w.Her);
     }
 
-    [Fact]
-    public void Dark_her_inner_light_seals_no_leak()
-    {
-        var w = World();
-        var v = w.Leaks[0];
-        var at = new[] { 1f, -1f }.Select(k => v.Position + new Vector2(0f, k * (AdventureTuning.LeakSealReach - 1f)))
-            .Concat(new[] { 1f, -1f }.Select(k => v.Position + new Vector2(k * (AdventureTuning.LeakSealReach - 1f), 0f))).First(q => w.Map.IsOpen(q));
-        w.Inkwardens.Clear();
-        Hold(w, at, new PlaneInput { ToggleGlow = true });
-        for (int i = 0; i < 2 * PlaneWorld.TickRate; i++) Hold(w, at, default);
-        Assert.Equal(0f, v.Light);
-        Hold(w, at, new PlaneInput { ToggleGlow = true });
-        for (int i = 0; i < 2 * PlaneWorld.TickRate; i++) Hold(w, at, default);
-        Assert.True(v.Light > 0f);
-    }
 }

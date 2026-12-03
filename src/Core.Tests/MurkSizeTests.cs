@@ -19,6 +19,8 @@ public class MurkSizeTests
     static PlaneWorld World()
     {
         var w = new PlaneWorld(TestLevels.Get(TestLevels.Find(p => TestLevels.General(p) && !p.HasBoss && p.Id.Level > 1)), new Tuning(), new PlaneRun(Catalog.Value, new Tuning()), War);
+        // (0.154.0: her light alone only wears them down; here it frees them, as these tests are about the rest.)
+        w.LightShare = 1f;
         foreach (var area in w.Areas) area.Spent = true;
         w.Murklings.Clear();
         w.Blotters.Clear();
@@ -185,6 +187,18 @@ public class MurkSizeTests
         for (int i = 0; i < 4 * PlaneWorld.TickRate && !m.Clinging; i++) w.Step(new PlaneInput());
         Assert.True(m.Clinging);
         Assert.Empty(w.MurkShots);
+        // (0.155.0) Clinging, it circles her close.
+        w.Player.Hp = 100f;
+        w.Step(new PlaneInput());
+        var first = Vector2.Normalize(m.Position - w.Player.Position);
+        for (int i = 0; i < PlaneWorld.TickRate && m.Clinging; i++)
+        {
+            w.Player.Hp = 100f;
+            w.Step(new PlaneInput());
+        }
+        Assert.True(m.Clinging);
+        Assert.Equal(w.Radius + m.Radius + MurkStrikeTuning.ClingGap, Vector2.Distance(m.Position, w.Player.Position), 2);
+        Assert.True(Vector2.Dot(first, Vector2.Normalize(m.Position - w.Player.Position)) < 0.95f);
     }
 
     [Fact]

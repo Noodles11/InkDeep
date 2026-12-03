@@ -1574,7 +1574,7 @@ public partial class LevelView : Node3D
     void ShowHoleCovers(LevelMap map)
     {
         _holeCovers.Clear();
-        if (map.LeakCave || map.Station || map.DiveAnywhere) return;
+        if (map.DiveAnywhere) return;
         foreach (var hole in map.Holes)
         {
             var sh = hole.Shaft;
@@ -1767,13 +1767,8 @@ public partial class LevelView : Node3D
     /// <summary>A place's name on this level: a boss level's exit is the Crack; the open reef's exits and starts have their own.</summary>
     public static string PlaceName(LevelMap map, PoiKind kind) => kind switch
     {
-        PoiKind.Exit when map.Station => "Current station",
-        PoiKind.Exit when map.LeakCave && map.HasBoss => "The arena",
-        PoiKind.Exit when map.LeakCave => "The leak",
         PoiKind.Exit when map.FinalArena => "Bedrock Leviathan",
         PoiKind.Exit when map.HasBoss => "The Crack",
-        PoiKind.Start when map.LeakCave => "Cave mouth",
-        PoiKind.Start when map.Haven is not null => "Lantern post",
         _ => PlaceName(kind),
     };
 

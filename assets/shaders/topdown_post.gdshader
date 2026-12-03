@@ -137,6 +137,9 @@ uniform vec2 current_origin = vec2(0.0);
 // The leaks (AdventureView): where each is on her plane (x, z) and how open (0..1).
 uniform vec3 leaks[8];
 uniform int leak_count = 0;
+// The elite murklings drawing her in (BlightView.Pulls, 0.154.0): where (x, z), how far they reach (m) and how hard (0..1).
+uniform vec4 pulls[4];
+uniform int pull_count = 0;
 // The ways down (x, z, radius of its opening, how much): below each one's rim there is no seabed, only water; down a
 // template level's holes the ground fades into it as it falls.
 uniform vec4 holes[4];
@@ -557,7 +560,7 @@ vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float sw
 	vec2 shift = vec2(0.0);
 	swell_density = 0.0;
 	wake_glint = 0.0;
-	if (swell_count > 0 || current_count > 0 || leak_count > 0 || wake_on > 0.5) {
+	if (swell_count > 0 || current_count > 0 || leak_count > 0 || pull_count > 0 || wake_on > 0.5) {
 		vec3 cam, ray;
 		view_ray(uv, ip, iv, cam, ray);
 		vec3 sp = cam + ray * ((swim_level + 0.4 - cam.y) / min(ray.y, -1e-3));
@@ -603,6 +606,23 @@ vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float sw
 			if (dot(d, d) > 4.0) continue;
 			float hot = (1.0 - smoothstep(0.35, 1.1, length(d))) * leaks[i].z;
 			shift += (eddy * 0.9 + vec2(0.0, sin(TIME * 5.0 + sp.x * 3.0) * 0.12)) * hot * 0.6 * hot_gain / 25.6 * vec2(vp.y / vp.x, 1.0);
+		}
+		// An elite murkling's pull (0.154.0): hot air drawn in to it, as a radial current running inward, in waves. Its
+		// eddies are sampled along each ray out from it, sliding in as the water does, so nothing seams round it.
+		for (int i = 0; i < pull_count; i++) {
+			vec4 pl = pulls[i];
+			vec2 d = sp.xz - pl.xy;
+			float r = length(d);
+			if (r > pl.z || pl.w <= 0.0) continue;
+			vec2 out_dir = d / max(r, 1e-3);
+			vec2 m = out_dir * (r + TIME * 1.8) * 1.4;
+			float pa = value_noise(m * 0.9 + 3.7 + vec2(0.0, TIME * 0.3));
+			float pb = value_noise(m * 1.05 + 19.1 - vec2(TIME * 0.3, 0.0));
+			float pf = value_noise(m * 2.6 + 41.3);
+			vec2 pbend = vec2(pa - 0.5, pb - 0.5) + (pf - 0.5) * vec2(0.55, -0.55) - out_dir * 0.35;
+			float wave = 0.45 + 0.55 * pow(0.5 + 0.5 * sin((r + TIME * 3.2) * 2.2), 2.0);
+			float mask = (1.0 - smoothstep(pl.z * 0.55, pl.z, r)) * smoothstep(0.2, 1.0, r) * pl.w * wave;
+			shift += pbend * 1.1 * mask / 25.6 * vec2(vp.y / vp.x, 1.0);
 		}
 		// The currents: the picture wavers, like the air over a hot road, bent by eddies of denser water rolling down the
 		// course with the flow and boiling as they go. It only bends: the water stays as bright as it is.

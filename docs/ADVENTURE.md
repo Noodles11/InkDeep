@@ -1,5 +1,8 @@
 # The adventure
 
+> **Since 0.156.0** (GAME.md §14) the game's levels place no leaks: its murklings come out of the dark. The leak, its
+> staples and seals below are kept in the sim only for its tests; its leak caves are removed.
+
 How the adventure (branch `m3-adventure`) plays: the reef is being poisoned from **leaks** floating over its holes; the poison
 spreads as ink dots through the water, and the **murklings** she fights bud out of it; she opens a way on by **sealing
 a leak** (the hole under it opens), and what she frees is freed, not killed (THEME-BIBLE).
@@ -207,15 +210,13 @@ Rare rooms where an old crab trades its best pearls for a share of her. The sim 
 - **Hidden behind a fake wall:** plain rock, no carving. Her shots burst on it, and she simply swims through (it gives way
   as she touches it). Its clues: a thread of bubbles from the seam and a faint clicking, both within 14 m. Nothing but her
   opens it, and the room shows on the map only once she has been in it.
-- **The deal:** two pearls, one of them found only here. She stays at one for 1.5 s while a ring fills (leaving cancels),
+- **The deal:** up to two different quality 3 or 4 shot pearls. She stays at one for 1.5 s while a ring fills (leaving cancels),
   and the other crumbles. Its description floats by it.
 - **The price:** when the pearl is absorbed the crab's claw cuts her arms: 25% of her max HP gone for the run. It cannot
   kill her, and it is refused if it would leave less than 40.
 - **Her max HP is her arm's length:** 3.2 m at 100, in proportion, between 1.5 m and 6.5 m. The cut shortens the sting and
   the health arm on the gauge alike. Every skill point spent adds 6 max HP.
-- **The crab's own pearls:** Severed Nerve (a strand circles her, stinging as her arm does), Molten Carapace (under half
-  health her shots pierce and do 60% more), Last Light (once a level, a killing blow leaves her at 1 HP in a flood of light),
-  Claw Tithe (each cut she has taken adds 25% damage).
+- **Stock** follows the collectible shot roster in [PEARLS.md](PEARLS.md). Older crab pearls still load from saves.
 
 ## 8. Her light
 
@@ -279,8 +280,11 @@ what burn the corrupted. Caves are dark. The sim is in `src/Core/Plane/PlaneHerL
   - **Where:** any corrupted creature with some of its body within a shot's light (3.4 m for a plain shot, × √ its
     share of a plain shot's damage, as its lamp is drawn), with nothing solid between it and the shot. A Hearthguard
     on its bed under her plane burns as a shot passes over it.
-  - **Burn:** it loses 3 corruption a second for each shot lighting it (× her damage stat), and is freed when none is
-    left. It adds to the shot's hit: what she fires at burns as the light flies past and hangs over it.
+  - **Burn:** it loses 3 corruption a second for each shot lighting it (× her damage stat). It adds to the shot's hit:
+    what she fires at burns as the light flies past and hangs over it.
+  - **Only a share** (0.154.0, `HerLightTuning.LightShare`, `PlaneWorld.LightShare`): her light (her beam, her shots'
+    light, her pools) takes at most 30% of a creature's corruption meter and never frees it. Her shots striking it do
+    the rest: it is the shooting that frees them.
   - **Not a hit:** the burn is steady. No flash, no damage numbers, and it does not rouse an Inkwarden. A guarding
     Inkwarden turns the burn aside as it turns her shots.
   - **Bosses:** a boss burns only where it lies open to the light (its pearl, or Drippus Prime's whole body).

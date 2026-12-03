@@ -26,6 +26,8 @@ public class BeamTests
             ? new PlaneWorld(map, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()),
                 new PlaneOptions { Adventure = true, Glow = false, SwitchableLight = true, RubyMurklings = true, Specks = specks })
             : World(map);
+        // (0.154.0: her light alone only wears them down; here it frees them, as these tests are about the rest.)
+        w.LightShare = 1f;
         w.ReefFish.Clear();
         w.Anemones.Clear();
         w.Schools.Clear();
@@ -291,33 +293,6 @@ public class BeamTests
     }
 
     [Fact]
-    public void The_beam_seals_a_leak_from_beyond_her_inner_lights_reach()
-    {
-        var w = Bare();
-        w.Inkwardens.Clear();
-        // (No murkling in the way to take the beam.)
-        w.Murklings.Clear();
-        // A leak, and a spot 9 m off it in open water with a clear line to it: past her inner light's reach.
-        Vector2 her = default;
-        var v = w.Leaks.FirstOrDefault(l => Enumerable.Range(0, 24).Select(i => l.Position + new Vector2(MathF.Cos(i * 0.26f), MathF.Sin(i * 0.26f)) * 9f)
-            .FirstOrDefault(q => w.Clear(q, 0.8f) && w.LineOfSight(q, l.Position)) is var q && q != default && (her = q) == q);
-        Assert.NotNull(v);
-        v!.Sealed = false;
-        var way = Vector2.Normalize(v.Position - her);
-        void Shine()
-        {
-            w.Player.Position = w.Player.PrevPosition = her;
-            w.Player.Velocity = Vector2.Zero;
-            w.Player.Hp = 100f;
-            w.Step(new PlaneInput { Aim = way, Beam = true });
-        }
-        for (int i = 0; i < PlaneWorld.TickRate; i++) Shine();
-        Assert.True(v.Light > 0f);
-        for (int i = 0; i < 60 * PlaneWorld.TickRate && !v.Sealed; i++) Shine();
-        Assert.True(v.Sealed);
-    }
-
-    [Fact]
     public void Held_on_a_murkling_the_beam_dazzles_it_once_not_for_ever()
     {
         var w = Bare();
@@ -360,28 +335,4 @@ public class BeamTests
         }
     }
 
-    [Fact]
-    public void The_beam_held_on_a_sealed_walls_carving_fills_it_with_light()
-    {
-        foreach (var id in TestLevels.All(p => p.Secrets > 0 && !p.HasBoss).Take(12))
-        {
-            var w = World(TestLevels.Get(id));
-            foreach (var seal in w.Seals.Where(s => s.Kind == SealKind.Secret && !s.Open && !s.Rock.Fake))
-            {
-                var her = seal.Emblem + seal.Facing * 3f;
-                if (!w.Clear(her, 0.6f)) continue;
-                for (int i = 0; i < 2 * PlaneWorld.TickRate && !seal.Open; i++)
-                {
-                    w.Player.Position = w.Player.PrevPosition = her;
-                    w.Player.Velocity = Vector2.Zero;
-                    w.Player.Hp = 100f;
-                    w.Step(new PlaneInput { Aim = -seal.Facing, Beam = true });
-                }
-                if (seal.Hits == 0 && !seal.Open) continue;
-                Assert.True(seal.Open || seal.Hits >= 2 * HerLightTuning.BeamShots - 1, $"{seal.Hits} hits");
-                return;
-            }
-        }
-        Assert.Fail("no sealed wall the beam could be held on");
-    }
 }

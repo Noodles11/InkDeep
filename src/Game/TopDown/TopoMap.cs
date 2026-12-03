@@ -57,14 +57,17 @@ public partial class TopoMap : Control
     public FogOfWar? Seen;
     /// <summary>Light springs (docs/CORRUPTION.md), and whether she is bathing in one.</summary>
     public readonly List<(System.Numerics.Vector2 At, bool Bathing)> Springs = new();
-    /// <summary>Places the requests she carries name (a cave mouth, the Tide Fan with one to untie): ringed in its colour.</summary>
-    public readonly List<(System.Numerics.Vector2 At, Color Colour)> Marks = new();
-    /// <summary>
-    /// The minimap's pointers: a mark beyond the round map's edge shows as an arrow at its rim, in the mark's colour,
-    /// pointing the way to it, its tip PointerRadius pixels out from the middle.
-    /// </summary>
-    public bool Pointers;
-    public float PointerRadius;
+    /// <summary>Copies the world's light springs onto the map (it shows no enemies and no corruption).</summary>
+    public void FillSprings(OctoShoots.Core.Plane.PlaneWorld world)
+    {
+        Springs.Clear();
+        // A spent spring is gone from the map too.
+        foreach (var sp in world.Springs)
+            if (!sp.Spent && sp.Found) Springs.Add((sp.Position, sp.Bathing));
+        // The main current shows once it runs (Sea Chart Nautilus remembers every current).
+        Current = world.Currents.Find(c => c.Strength > 0f && !c.Holds)?.Course;
+    }
+
     /// <summary>Short notes on places, shown once she has charted them (a cave mouth's level: "Lv 8").</summary>
     public readonly List<(System.Numerics.Vector2 At, string Text)> Notes = new();
     /// <summary>The main current's course while it runs: a faint line to the way down.</summary>
@@ -216,32 +219,6 @@ public partial class TopoMap : Control
         QueueRedraw();
     }
 
-    /// <summary>
-    /// Each mark past the minimap's edge: an arrow of her own marker's shape, in the mark's colour (its ring's, its
-    /// request's), pointing the way to it, its tip just inside the rim as the north mark is (marks in the same direction
-    /// stand side by side along the rim rather than on top of one another).
-    /// </summary>
-    void DrawPointers()
-    {
-        var mid = Size * 0.5f;
-        const float k = 1.25f;
-        var placed = new List<float>();
-        foreach (var (at, colour) in Marks)
-        {
-            Vector2 to = P(at) - mid;
-            // (A mark whose ring still shows inside the map needs no pointer.)
-            if (to.Length() < PointerRadius - 14f) continue;
-            float ang = to.Angle();
-            for (int tries = 0; tries < 8 && placed.Exists(a => Mathf.Abs(Mathf.AngleDifference(a, ang)) < 0.16f); tries++) ang += 0.16f;
-            placed.Add(ang);
-            Vector2 f = Vector2.FromAngle(ang), s = new Vector2(-f.Y, f.X);
-            Vector2 p = mid + f * (PointerRadius - 8f * k);
-            var arrow = new[] { p + f * 8f * k, p - f * 5f * k + s * 5f * k, p - f * 2f * k, p - f * 5f * k - s * 5f * k };
-            DrawColoredPolygon(arrow, colour);
-            DrawPolyline(arrow.Append(arrow[0]).ToArray(), Colors.Black, 1.5f * k * 0.9f, true);
-        }
-    }
-
     public override void _Draw()
     {
         if (_map is null || Size.X < 1f) return;
@@ -311,12 +288,6 @@ public partial class TopoMap : Control
             bool shown = Visited.Contains(i) || Landmarks && poi.Kind is not (PoiKind.Secret or PoiKind.CrabDeal or PoiKind.Relic);
             if (!shown) continue;
             Vector2 p = P(poi.Position);
-            // A leak cave's dead end is its leak, not a way down: the leak's purple asterisk.
-            if (poi.Kind == PoiKind.Exit && map.LeakCave)
-            {
-                DrawLeakMark(p, EmblemScale);
-                continue;
-            }
             if (poi.Kind is PoiKind.Exit or PoiKind.Hole && ShowDetail)
             {
                 Color col = LevelView.PoiColor(poi.Kind);
@@ -326,14 +297,6 @@ public partial class TopoMap : Control
             DrawEmblem(poi.Kind, p, font, EmblemScale);
         }
 
-        // What her requests name: a ring in the request's colour, ink-edged.
-        foreach (var (at, colour) in Marks)
-        {
-            Vector2 q = P(at);
-            DrawArc(q, 13f * EmblemScale, 0f, Mathf.Tau, 32, Ink, 5f * EmblemScale, true);
-            DrawArc(q, 13f * EmblemScale, 0f, Mathf.Tau, 32, colour, 2.6f * EmblemScale, true);
-        }
-        if (Pointers) DrawPointers();
         foreach (var (at, text) in Notes)
         {
             if (Fog is { } charted && charted.At(at) < 0.5f) continue;
@@ -426,21 +389,6 @@ public partial class TopoMap : Control
     /// the evacuation sign (a figure running out of a door, on a green plate), the shop a dollar, a clam room a pearl in
     /// an open clam, a shell cache a shell, a curse den a spider, a secret a question mark.
     /// </summary>
-    /// <summary>A leak on the map: a purple five-armed star (a brittle star's), ink-edged, with a pale heart.</summary>
-    void DrawLeakMark(Vector2 p, float k)
-    {
-        var purple = new Color(0.72f, 0.36f, 1f);
-        for (int pass = 0; pass < 2; pass++)
-            for (int i = 0; i < 5; i++)
-            {
-                float a = -Mathf.Pi * 0.5f + i * Mathf.Tau / 5f;
-                var d = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 9f * k;
-                DrawLine(p, p + d, pass == 0 ? Ink : purple, (pass == 0 ? 5.5f : 3f) * k, true);
-            }
-        DrawCircle(p, 3f * k, Ink);
-        DrawCircle(p, 2.2f * k, new Color(0.92f, 0.82f, 1f));
-    }
-
     void DrawEmblem(PoiKind kind, Vector2 p, Font font, float k)
     {
         if (kind is PoiKind.Exit or PoiKind.Hole)

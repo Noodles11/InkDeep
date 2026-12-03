@@ -272,6 +272,13 @@ public partial class CameraRig : Node3D
         _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("leak_count"), count);
     }
 
+    /// <summary>The elite murklings' pulls (BlightView.Pulls): hot air drawn in to each.</summary>
+    public void SetPulls(Vector4[] pulls, int count)
+    {
+        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("pulls"), pulls);
+        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("pull_count"), count);
+    }
+
     /// <summary>The currents' shimmer (CurrentView): the map of them over her plane, and each one's roll and strength.</summary>
     public void SetCurrents(Texture2D? map, Vector2[] flows, int count, float span = OctoShoots.Core.Gen.TopDown.LevelMap.Seeded)
     {

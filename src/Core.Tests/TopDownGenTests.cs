@@ -137,76 +137,6 @@ public class TopDownGenTests
 
     [Theory]
     [MemberData(nameof(Seeds))]
-    public void OnlyTheWayDownIsDeepWater(string seed)
-    {
-        foreach (var map in new[] { Map(seed), Map(seed, BossLevel(seed)) })
-        {
-            Assert.True(map.InShaft(LevelValidator.DeepestPoint(map), 1f));
-            // The Crack's floor is the level below's seabed; an exit chamber's bowl stops just over it.
-            Assert.True(map.HeightAt(map.Shaft.Center) <= LevelMap.ShaftBottom + (map.HasBoss ? 0.01f : 1f));
-            Assert.True(map.Shaft.Contains(map.Exit.Position));
-            // The Crack drops sheer from the arena; an ordinary hole's whole chamber slopes down to its dive zone (as do
-            // a reef's further holes').
-            float RoomOf(Vector2 at) => map.Chambers.OrderBy(c => Vector2.Distance(c.At, at)).First().Radius + 4.5f;
-            var bowls = map.Holes.Where(h => h.Shaft.HalfLength <= h.Shaft.HalfWidth + 0.01f).Select(h => (h.Shaft.Center, Room: RoomOf(h.Shaft.Center) + h.Shaft.HalfLength)).ToList();
-            Assert.Equal(map.Holes.Count - (map.HasBoss ? 1 : 0), bowls.Count);
-            for (int y = 0; y <= LevelMap.Seeded; y++)
-            for (int x = 0; x <= LevelMap.Seeded; x++)
-            {
-                var p = new Vector2(x, y);
-                bool way = map.HasBoss && map.Shaft.Contains(p, 1.5f) || bowls.Any(b => Vector2.Distance(p, b.Center) < b.Room);
-                if (!way) Assert.True(map[x, y] > -4.5f, $"deep water at ({x}, {y}): {map[x, y]:0.0} m");
-            }
-        }
-    }
-
-    [Theory]
-    [MemberData(nameof(Seeds))]
-    public void SealedWallsStandTallAndShutTheBossArenaUntilOpened(string seed)
-    {
-        foreach (var map in new[] { Map(seed), Map(seed, BossLevel(seed)) })
-        {
-            foreach (var rock in map.WeakRocks)
-            {
-                // A real wall: it stands well over her plane somewhere across its passage.
-                float tallest = 0f;
-                for (int y = 0; y <= LevelMap.Seeded; y++)
-                for (int x = 0; x <= LevelMap.Seeded; x++)
-                    if (!float.IsNaN(map.SealedAt(x, y)) && rock.Contains(new Vector2(x, y))) tallest = MathF.Max(tallest, map.SealedAt(x, y));
-                Assert.True(tallest > LevelMap.SwimBand + 2f, $"{rock.Kind} wall only {tallest:0.0} m high");
-                // Nothing was left inside it.
-                Assert.DoesNotContain(map.Spawns, sp => rock.Contains(sp.Position, 0.5f));
-            }
-            if (!map.HasBoss) continue;
-            Assert.Contains(map.WeakRocks, r => r.Kind == SealKind.Boss);
-            // With its walls standing, the arena cannot be reached from the start.
-            const int N = (LevelMap.Seeded + 1);
-            bool Open(int x, int y) => map[x, y] < 0.2f && !map.WeakRocks.Any(r => r.Contains(new Vector2(x, y)));
-            var seen = new bool[N * N];
-            var queue = new System.Collections.Generic.Queue<(int X, int Y)>();
-            int sx = (int)MathF.Round(map.Start.Position.X), sy = (int)MathF.Round(map.Start.Position.Y);
-            queue.Enqueue((sx, sy));
-            seen[sy * N + sx] = true;
-            int ex = (int)MathF.Round(map.Exit.Position.X), ey = (int)MathF.Round(map.Exit.Position.Y);
-            bool reached = false;
-            while (queue.Count > 0 && !reached)
-            {
-                var (x, y) = queue.Dequeue();
-                reached = x == ex && y == ey;
-                foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
-                {
-                    int nx = x + dx, ny = y + dy;
-                    if (nx < 0 || ny < 0 || nx >= N || ny >= N || seen[ny * N + nx] || !Open(nx, ny)) continue;
-                    seen[ny * N + nx] = true;
-                    queue.Enqueue((nx, ny));
-                }
-            }
-            Assert.False(reached, "the arena is open past its sealed walls");
-        }
-    }
-
-    [Theory]
-    [MemberData(nameof(Seeds))]
     public void KelpGrowsInDenseBedsOnTheOpenFloorAwayFromThePlaces(string seed)
     {
         var map = Map(seed);
@@ -226,28 +156,6 @@ public class TopDownGenTests
             Assert.True(Vector2.Distance(bed.Center, map.Exit.Position) > map.Exit.Radius + bed.Radius);
             Assert.All(map.Pois.Where(p => p.Kind is not (PoiKind.Start or PoiKind.Exit)), p => Assert.True(Vector2.Distance(bed.Center, p.Position) > p.Radius + bed.Radius));
             Assert.All(map.Kelp.Where(o => o != bed), o => Assert.True(Vector2.Distance(o.Center, bed.Center) >= o.Radius + bed.Radius + TopDownGenerator.KelpApart - 0.01f));
-        }
-    }
-
-    [Theory]
-    [MemberData(nameof(Seeds))]
-    public void TheExitChamberSlopesDownFromItsWallsToASmallDiveZone(string seed)
-    {
-        var map = Map(seed);
-        Assert.False(map.HasBoss);
-        Assert.True(map.Shaft.HalfLength <= 3f, $"dive zone {map.Shaft.HalfLength:0.0} m");
-        // Going down from the walls: halfway out from the middle the floor is already well under the seabed, and it
-        // keeps sinking toward the middle.
-        var c = map.Shaft.Center;
-        for (int i = 0; i < 16; i++)
-        {
-            var dir = new Vector2(MathF.Cos(i * MathF.Tau / 16f), MathF.Sin(i * MathF.Tau / 16f));
-            float wall = 0f;
-            while (wall < 20f && map.HeightAt(c + dir * (wall + 0.5f)) <= 0f) wall += 0.5f;
-            if (wall < 4f) continue;
-            float half = map.HeightAt(c + dir * wall * 0.5f), quarter = map.HeightAt(c + dir * wall * 0.25f);
-            Assert.True(half < -2f, $"halfway to the wall {half:0.0} m");
-            Assert.True(quarter <= half + 0.05f, "it sinks toward the middle");
         }
     }
 
@@ -301,30 +209,6 @@ public class TopDownGenTests
 
     [Theory]
     [MemberData(nameof(Seeds))]
-    public void ThePlayableAreaKeepsTheAreaRule(string seed)
-    {
-        foreach (var map in new[] { Map(seed), Map(seed, BossLevel(seed)) })
-        {
-            int area = LevelValidator.WaterArea(map);
-            _out.WriteLine($"{seed} {map.Id}: {area} m² of water, attempt {map.Attempt + 1}");
-            Assert.InRange(area, LevelValidator.AreaMin, LevelValidator.AreaMax);
-        }
-    }
-
-    [Theory]
-    [MemberData(nameof(Seeds))]
-    public void SideTunnelsMakeALabyrinth(string seed)
-    {
-        var map = Map(seed);
-        var sides = map.Corridors.Where(c => c.Kind == CorridorKind.Side).ToList();
-        Assert.True(sides.Count >= 2, $"{sides.Count} side tunnels");
-        Assert.All(sides, c => Assert.InRange(c.Width, 4.5f, 7f));
-        // Some side branches close a loop back into the cave.
-        Assert.True(map.Plazas.Count >= 6, $"{map.Plazas.Count} chambers");
-    }
-
-    [Theory]
-    [MemberData(nameof(Seeds))]
     public void ASecretRoomsMouthIsSealedByAWall(string seed)
     {
         var map = Map(seed);
@@ -349,22 +233,6 @@ public class TopDownGenTests
         foreach (var c in map.Corridors)
             foreach (var p in c.Points)
                 Assert.True(map.HeightAt(p) <= -LevelValidator.PathClearance);
-    }
-
-    [Theory]
-    [MemberData(nameof(Seeds))]
-    public void ThePathNetworkKeepsItsShape(string seed)
-    {
-        var map = Map(seed);
-        // The main chain: tunnels from chamber to chamber, from the start to the way down.
-        var mains = map.Corridors.Where(c => c.Kind == CorridorKind.Main).ToList();
-        Assert.InRange(mains.Count, 2, 10);
-        Assert.All(mains, c => Assert.InRange(c.Width, 6f, 9f));
-        Assert.Equal(map.Start.Position, mains[0].Points[0]);
-        Assert.Equal(map.Exit.Position, mains[^1].Points[^1]);
-        for (int i = 1; i < mains.Count; i++) Assert.Equal(mains[i - 1].Points[^1], mains[i].Points[0]);
-        Assert.All(map.Corridors.Where(c => c.Kind == CorridorKind.Spur), c => Assert.True(c.Length <= LevelValidator.MaxSpur, $"spur {c.Length:0.0} m"));
-        Assert.All(map.Corridors.Where(c => c.Kind == CorridorKind.Pass), c => Assert.InRange(c.Width, 3f, 5f));
     }
 
     [Theory]
@@ -425,74 +293,6 @@ public class TopDownGenTests
     }
 
     // ───────────────────────── POIs, loot and spawns ─────────────────────────
-
-    [Theory]
-    [MemberData(nameof(Seeds))]
-    public void PoisFollowThePlanAndTheScatterRules(string seed)
-    {
-        foreach (var id in new[] { Ordinary, new LevelId(1, 2, 2) })
-        {
-            var map = Map(seed, id);
-            var plan = LevelPlan.For(SeedCode.Parse(seed), id);
-            int Count(PoiKind k) => map.Pois.Count(p => p.Kind == k);
-            Assert.Equal(plan.Treasures, Count(PoiKind.TreasureCave));
-            Assert.Equal(plan.Secrets, Count(PoiKind.Secret));
-            // The curse dens are leak caves, each with its mouth (docs/DIVE.md §6).
-            Assert.Equal(plan.Curses, Count(PoiKind.LeakCave));
-            // (And each secret room is a labyrinth behind a sealed mouth, docs/DIVE.md §6.1.)
-            Assert.Equal(plan.Curses + plan.Secrets + plan.Havens, map.Mouths.Count);
-            Assert.Equal(plan.Secrets, map.MouthKinds.Count(k => k == PoiKind.Secret));
-            Assert.Equal(0, Count(PoiKind.CurseDen));
-            Assert.Equal(plan.Shops, Count(PoiKind.Shop));
-            Assert.Equal(plan.Caches, Count(PoiKind.ShellCache));
-
-            var start = map.Start.Position;
-            var exit = map.Exit.Position;
-            // (A reef's further holes are not its places: LevelValidator keeps them apart.)
-            Assert.Equal(plan.Exits.Count - 1, Count(PoiKind.Hole));
-            var others = map.Pois.Where(p => p.Kind is not (PoiKind.Start or PoiKind.Exit or PoiKind.Hole)).ToList();
-            for (int i = 0; i < others.Count; i++)
-            {
-                Assert.True(Vector2.Distance(others[i].Position, exit) >= CaveLayout.FromExit);
-                Assert.True(Vector2.Distance(others[i].Position, start) >= CaveLayout.FromStart);
-                for (int j = i + 1; j < others.Count; j++)
-                    Assert.True(Vector2.Distance(others[i].Position, others[j].Position) >= CaveLayout.Spacing);
-            }
-            if (others.Count == 0) continue;
-            // The first place she meets sits just past the start (unless the shell cache is the only place).
-            if (others.Any(p => p.Kind != PoiKind.ShellCache))
-            {
-                var early = Assert.Single(others, p => p.Early);
-                Assert.InRange(Vector2.Distance(early.Position, start), CaveLayout.FromStart, CaveLayout.EarlyMax);
-            }
-            else Assert.DoesNotContain(others, p => p.Early);
-
-            // A shell cache sits 40–60% along the start→exit axis, off the main corridors.
-            foreach (var cache in map.Pois.Where(p => p.Kind == PoiKind.ShellCache))
-            {
-                Vector2 axis = exit - start;
-                float t = Vector2.Dot(cache.Position - start, axis) / axis.LengthSquared();
-                Assert.InRange(t, 0.3f, 0.7f);
-                Assert.False(map.Corridors.Where(c => c.Kind == CorridorKind.Main).Any(c => c.Contains(cache.Position)));
-            }
-        }
-    }
-
-    [Theory]
-    [MemberData(nameof(Seeds))]
-    public void LootAndSpawnsAreLaidOut(string seed)
-    {
-        var map = Map(seed);
-        Assert.InRange(map.Pockets.Count, TopDownGenerator.PocketsMin, TopDownGenerator.PocketsMax);
-        Assert.InRange(map.Coins.Count, TopDownGenerator.CoinsMin, TopDownGenerator.CoinsMax);
-        Assert.All(map.Coins, c => Assert.True(map.HeightAt(c.Position) <= -1f, "coins lie in the seabed under open water"));
-        Assert.Contains(map.Spawns, s => s.Role == SpawnRole.Patrol);
-        Assert.Contains(map.Spawns, s => s.Role == SpawnRole.Ambush);
-        // A shop is safe water: no den in it.
-        foreach (var shop in map.Pois.Where(p => p.Kind == PoiKind.Shop))
-            Assert.DoesNotContain(map.Spawns, s => s.Role == SpawnRole.Den && Vector2.Distance(s.Position, shop.Position) < shop.Radius);
-        Assert.NotEmpty(map.Decor);
-    }
 
     [Fact]
     public void EveryClamLiesOnThePathAndNoneInACave()

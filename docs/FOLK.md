@@ -1,5 +1,8 @@
 # The bay's folk: five neighbours who come home
 
+> **Since 0.156.0** (GAME.md §14) the neighbours are bosses only: the havens they went home to, the services they
+> opened there, their bay talk and their chains are removed from the code. Their fights (below) still hold.
+
 The five neighbours of Lantern Bay, as the Leak made them and as they are at home. **Every neighbour is a boss first:**
 each is the boss of one depth of the dive (docs/DIVE.md §5) until she is freed; freed, she goes home to Lantern Bay (the
 havens, docs/DIVE.md §4) and opens something there. This page holds each one's design; §12 is how they are built. They

@@ -23,9 +23,11 @@ public class FaunaTests
             Biome.KelpForest => (3, 0), Biome.Shipwreck => (3, 1), Biome.SunkenRuins => (5, 0),
             Biome.AlienWreckage => (7, 0), Biome.DrownedTemple => (7, 1), Biome.Atlantis => (9, 0), _ => (1, 0),
         };
-        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, depth, 2) with { Branch = branch }, crossover: true);
+        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, depth, 2) with { Branch = branch });
         var w = new PlaneWorld(map, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()),
             new PlaneOptions { Adventure = true, Glow = false, Gun = true, Optics = true, Fauna = true });
+        // (0.154.0: her light alone only wears them down; here it frees them, as these tests are about the rest.)
+        w.LightShare = 1f;
         w.Murklings.Clear();
         return w;
     }

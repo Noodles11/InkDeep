@@ -43,7 +43,7 @@ public partial class TopDownMain
     LevelId DestinationOf(int hole) =>
         hole >= 0 && hole < _map.Holes.Count && _map.Holes[hole].To != default ? _map.Holes[hole].To
         // (The crossover's way on keeps her branch: Biomes.)
-        : Crossover.On ? WayDown(Biomes.Exits(_seed, _id)) : DiveGraph.Of(_seed).ExitsOf(_id)[0];
+        : WayDown(Biomes.Exits(_seed, _id));
 
     /// <summary>
     /// Of a crossover level's ways down, the one she takes: the first, but on an open level that forks (a depth's last,
@@ -100,7 +100,7 @@ public partial class TopDownMain
     /// </summary>
     void StepHoles()
     {
-        if (InDiveCave || _map.FinalArena) return;
+        if (_map.FinalArena) return;
         StartNextHoleShape();
         if (_map.SilentApproach && (!_diving || _below is not null)) return;
         // A template level shows the level below only once she dives, under where she is (it has no hole to show it through).

@@ -114,7 +114,7 @@ public sealed record ReefLook
     /// depth's as it was.
     /// </summary>
     public static ReefLook Of(LevelId id) =>
-        !Crossover.On || id.Haven ? For(id.Depth)
+        id.Haven ? For(id.Depth)
         : Crossover.IsFinale(id) ? Bedrock
         : Crossover.IsApproach(id) ? SilentReef
         : ForBiome(Biomes.Of(id), id.Depth);

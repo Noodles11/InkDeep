@@ -85,7 +85,7 @@ public partial class TopDownMain : Node3D
     BiomePropView _props = null!;
     OctoShoots.Game.Fx.Fisheye _fisheye = null!;
     /// <summary>The crossover's ink look (docs/proposals/CROSSOVER.md §12); --no-ink shows the painted look for comparison.</summary>
-    bool InkLook => OctoShoots.Core.Run.Crossover.On && !OS.GetCmdlineUserArgs().Contains("--no-ink");
+    bool InkLook => !OS.GetCmdlineUserArgs().Contains("--no-ink");
     /// <summary>(--treasures=pearl_altar,…: these found already, for the run.)</summary>
     string[] _dbgTreasures = Array.Empty<string>();
     PlaneAchievements _achievements = null!;
@@ -116,12 +116,10 @@ public partial class TopDownMain : Node3D
     BossView _boss = null!;
     PufferlingView _puffers = null!;
     ReefFishView _reefFish = null!;
-    CurseDenView _curseDen = null!;
     ClamRoomView _clamRooms = null!;
     SealView _seals = null!;
     SurgeView _surgeView = null!;
     GeyserView _geysers = null!;
-    CurseDarkness _dark = null!;
     /// <summary>
     /// The level-up (DESIGN-TOPDOWN §2.6): once a skill point waits and she is out of the fight, the game stops (she
     /// still moves in place) while the camera closes in on her at the screen's left; the drawer slides in; a point
@@ -132,12 +130,9 @@ public partial class TopDownMain : Node3D
     /// <summary>How close the level-up brings the camera (a share of its usual distance), and where she sits across the screen.</summary>
     const float MenuZoom = 0.33f, MenuAt = 0.3f, MenuIn = 0.5f, MenuOut = 0.35f;
     LowHealthVeil _lowHealth = null!;
-    bool _inCurse;
     /// <summary>A boss level's Crack: 0 sealed under sand → 1 open (the sand drains over CrackOpenSeconds once it opens).</summary>
     float _crackOpen;
     const float CrackOpenSeconds = 3f;
-    /// <summary>Verification: `--curse=nothing|fountain|pearl|teleport` sets what the curse den's end holds.</summary>
-    CurseReward? _dbgCurse;
     /// <summary>Verification: `--dbg-goto=level` takes the debug menu's "Go to level" (this depth) a second into the run.</summary>
     int _dbgGoTo;
     readonly BellView[] _prismBells = { new() { Part = 0 }, new() { Part = 1 } };
@@ -155,8 +150,6 @@ public partial class TopDownMain : Node3D
     /// </summary>
     bool _dbgBurn;
     (System.Numerics.Vector2 At, System.Numerics.Vector2 Swim)? _dbgBurnHold;
-    /// <summary>Verification (--dbg-requests): the jelly takes two ribbons off the Tide Fan at the start, the first done.</summary>
-    bool _dbgRequests;
     /// <summary>Verification (--pause-tab=n): the pause menu opens on that tab.</summary>
     int _pauseTab = -1;
     bool _autoFire, _autoActive, _dbgPop, _startPaused, _dbgBossLevel, _dbgGeyser, _dbgShells, _dbgMurkFish, _dbgThrow;
@@ -164,11 +157,6 @@ public partial class TopDownMain : Node3D
     string? _dbgBoss;
     string[] _dbgFreed = Array.Empty<string>();
     float? _startHp, _dbgLuck;
-    /// <summary>Verification (`--xp=n`): experience she starts the run with.</summary>
-    int _startXp;
-    /// <summary>Verification (`--dbg-levelup`): the drawer's first choice made for her, a moment after it opens.</summary>
-    readonly bool _dbgLevelUp = OS.GetCmdlineUserArgs().Contains("--dbg-levelup");
-    float _spendIn;
     string[] _startPearls = Array.Empty<string>();
     HudView _hud = null!;
     HealthBars _bars = null!;
@@ -187,7 +175,6 @@ public partial class TopDownMain : Node3D
     readonly LightMemory _memory = new();
     CameraRig _camera = null!;
     DebugMapOverlay _debugMap = null!;
-    MinimapView _minimap = null!;
     TopoMap _fullMap = null!;
     readonly HashSet<int> _visited = new();
     readonly FogOfWar _fog = new();
@@ -224,7 +211,7 @@ public partial class TopDownMain : Node3D
     /// <summary>The run's play time so far (sim time: still while paused or diving), for the HUD clock.</summary>
     float _elapsed;
     bool _fireBlocked;
-    bool Paused => _pause.Visible || _fanMenu.Visible || _folkMenu.Visible || _growth.Visible || _debug.Visible || _menuBlend > 0f;
+    bool Paused => _pause.Visible || _growth.Visible || _debug.Visible || _menuBlend > 0f;
     /// <summary>F1: the debug menu (level jump, pearls). Once used, the run is neither saved nor recorded.</summary>
     DebugMenu _debug = null!;
     bool _f1Latched, _debugRun;
@@ -246,8 +233,6 @@ public partial class TopDownMain : Node3D
     // The corruption (docs/CORRUPTION.md): its shards and creatures, the live texture, and the shards being laid out.
     CorruptionView _corruption = null!;
     BlightView _blight = null!;
-    /// <summary>A cave's wall ash (docs/ADVENTURE.md §8).</summary>
-    AshView _ash = null!;
     AdventureView _adventure = null!;
     readonly OctoShoots.Game.Fx.WaterSwells _swells = new();
     readonly OctoShoots.Game.Fx.DeepShoals _shoals = new();
@@ -255,7 +240,6 @@ public partial class TopDownMain : Node3D
     InkVapour _vapour = null!;
     /// <summary>Her health last frame: a rise is corruption cleared, which steams off her.</summary>
     float _lastHp = -1f;
-    CleanseMeter _cleanse = null!;
     /// <summary>The HUD's root: its parts laid out on a 1080-line screen, scaled to the window.</summary>
     Control _hudRoot = null!;
     /// <summary>
@@ -388,6 +372,10 @@ public partial class TopDownMain : Node3D
     /// there; her beam on the middle one for its first 2.5 s, then off (it grows back).
     /// </summary>
     bool _dbgMurks, _dbgTough, _dbgStrike;
+    /// <summary>Verification: how long her light waits before she shines it on the tough murklings (s).</summary>
+    const float DbgCalm = 1.5f;
+    /// <summary>She reveals the map's fog this far round her (metres), over a soft edge this wide.</summary>
+    const float RevealSoft = 10f, RevealRadius = 150f / 2f / 3f - 2.5f + RevealSoft / 2f;
 
     /// <summary>The wakes of everything that swims (WakeField).</summary>
     readonly OctoShoots.Game.Fx.WakeField _wakes = new();
@@ -455,10 +443,10 @@ public partial class TopDownMain : Node3D
         // Lantern Passage switches lamp shapes. The original style keeps a faint aura while the beam shines.
         PlaneOptions.Default = new PlaneOptions
         {
-            Adventure = true, RubyMurklings = VisualStudy.Active, SwitchableLight = VisualStudy.Active,
-            Shots = true, Glow = !VisualStudy.Active || !Crossover.On, Gun = Crossover.On, FastShots = VisualStudy.Active,
-            Optics = Crossover.On, Specks = Crossover.On, Flora = Crossover.On, Pockets = Crossover.On, Fauna = Crossover.On, Tidy = Crossover.On,
-            BeamBurn = Crossover.On ? HerLightTuning.LightOnlyBurn : 1f,
+            Adventure = true, RubyMurklings = true, SwitchableLight = true,
+            Shots = true, Glow = false, Gun = true, FastShots = true,
+            Optics = true, Specks = true, Flora = true, Pockets = true, Fauna = true, Tidy = true,
+            BeamBurn = HerLightTuning.LightOnlyBurn,
         };
         // The bundled fonts: Nunito is every screen's default (THEME-BIBLE §6.8).
         TitleStyle.InstallDefaultFont();
@@ -536,8 +524,6 @@ public partial class TopDownMain : Node3D
         AddChild(_puffers);
         _reefFish = new ReefFishView { Visible = !OS.GetCmdlineUserArgs().Contains("--dbg-nofish") };
         AddChild(_reefFish);
-        _curseDen = new CurseDenView();
-        AddChild(_curseDen);
         _clamRooms = new ClamRoomView();
         AddChild(_clamRooms);
         _seals = new SealView();
@@ -552,22 +538,18 @@ public partial class TopDownMain : Node3D
         // An unseen murkling coming near is heard from where it is (docs/CORRUPTION.md, "Sensing the unseen").
         _blight.Sensed += at => _sfx.PlayAt("gurgle", new Vector3(at.X, LevelMap.SwimBand, at.Y), -9f, 0.12f);
         AddChild(_blight);
-        _ash = new AshView();
-        AddChild(_ash);
         _adventure = new AdventureView { Steam = (at, dir, k) => _combat.Steam(at, dir, k) };
         AddChild(_adventure);
         _springs = new SpringView();
         AddChild(_springs);
         _portals = new PortalView();
         AddChild(_portals);
-        _fanView = new FanView();
-        AddChild(_fanView);
         _vapour = new InkVapour();
         AddChild(_vapour);
         _blight.Vapour = _vapour;
         // The crossover's view: straight down, orthographic (docs/proposals/CROSSOVER.md §13).
         // (Verification: `--dbg-tilted` keeps the dive's tilted perspective, to compare the two.)
-        CameraRig.Flat = Crossover.On && !OS.GetCmdlineUserArgs().Contains("--dbg-tilted");
+        CameraRig.Flat = !OS.GetCmdlineUserArgs().Contains("--dbg-tilted");
         _camera = new CameraRig();
         AddChild(_camera);
         _snow = new MarineSnow(VisualStudy.Active ? 240 : 900, new Vector3(22f, 7f, 17f), 0.11f);
@@ -616,15 +598,7 @@ public partial class TopDownMain : Node3D
             else if (arg.StartsWith("--lane=") && int.TryParse(Value("--lane="), out int lane)) _id = _id with { Lane = Math.Max(0, lane) };
             // (The crossover's branch, Biomes: --depth=3 --branch=1 is the Shipwreck Graveyard.)
             else if (arg.StartsWith("--branch=") && int.TryParse(Value("--branch="), out int branch)) _id = _id with { Branch = Math.Clamp(branch, 0, 1) };
-            // Verification: the haven before that level (docs/DIVE.md §4).
-            else if (arg == "--dbg-haven") _id = _id with { Haven = true };
             // Verification: that many seconds into a dive's leak cave, she is taken back out of it (docs/DIVE.md §6).
-            else if (arg.StartsWith("--dbg-cavein=") && float.TryParse(Value("--dbg-cavein="), NumberStyles.Float, CultureInfo.InvariantCulture, out float cin)) _dbgCaveIn = cin;
-            else if (arg.StartsWith("--dbg-mazein=") && float.TryParse(Value("--dbg-mazein="), NumberStyles.Float, CultureInfo.InvariantCulture, out float mzin)) _dbgMazeIn = mzin;
-            else if (arg.StartsWith("--dbg-havenin=") && float.TryParse(Value("--dbg-havenin="), NumberStyles.Float, CultureInfo.InvariantCulture, out float hvin)) _dbgHavenIn = hvin;
-            else if (arg.StartsWith("--dbg-mazeout=") && float.TryParse(Value("--dbg-mazeout="), NumberStyles.Float, CultureInfo.InvariantCulture, out float mzout)) _dbgMazeOut = mzout;
-            else if (arg.StartsWith("--dbg-caverounds=") && int.TryParse(Value("--dbg-caverounds="), out int rounds)) _dbgCaveRounds = rounds;
-            else if (arg.StartsWith("--dbg-caveback=") && float.TryParse(Value("--dbg-caveback="), NumberStyles.Float, CultureInfo.InvariantCulture, out float back)) _dbgCaveBack = back;
             else if (arg == "--dive") _autoDive = true;
             else if (arg == "--dbg-arena") _autopilot = _dbgExplore = _dbgArena = true;
             else if (arg == "--calm") _calm = true;
@@ -678,7 +652,6 @@ public partial class TopDownMain : Node3D
             else if (arg.StartsWith("--boss=")) _dbgBoss = Value("--boss=");
             else if (arg == "--boss-level") _dbgBossLevel = true;
             else if (arg.StartsWith("--dbg-goto=") && int.TryParse(Value("--dbg-goto="), out int gotoLevel)) _dbgGoTo = gotoLevel;
-            else if (arg.StartsWith("--curse=") && Enum.TryParse<CurseReward>(Value("--curse="), true, out var reward)) _dbgCurse = reward;
             else if (arg.StartsWith("--award=")) _debugAward = Value("--award=");
             else if (arg.StartsWith("--dbg-say=")) _debugSay = Value("--dbg-say=");
             else if (arg.StartsWith("--dbg-free=")) _dbgFree = float.Parse(Value("--dbg-free="), System.Globalization.CultureInfo.InvariantCulture);
@@ -711,7 +684,6 @@ public partial class TopDownMain : Node3D
                 float F(int i) => float.Parse(hand[i], CultureInfo.InvariantCulture);
                 _manualLight = new LightSettings { Spectrum = new Spectrum(F(0), F(1), F(2)), Power = F(3), Coherence = F(4), Width = F(5), PulseHz = F(6) };
             }
-            else if (arg == "--dbg-requests") _dbgRequests = true;
             else if (arg.StartsWith("--dbg-freed=")) _dbgFreed = Value("--dbg-freed=").Split(',', StringSplitOptions.RemoveEmptyEntries);
             else if (arg.StartsWith("--treasures=")) _dbgTreasures = Value("--treasures=").Split(',', StringSplitOptions.RemoveEmptyEntries);
             else if (arg == "--dbg-burn") _dbgBurn = true;
@@ -723,7 +695,6 @@ public partial class TopDownMain : Node3D
             }
             // Verification: as on a controller from the start (its key hints).
             else if (arg == "--dbg-pad") InputSetup.UsingPad = _pad = true;
-            else if (arg.StartsWith("--xp=") && int.TryParse(Value("--xp="), out int xp)) _startXp = xp;
             else if (arg == "--showcase") _dbgShowcase = true;
             else if (arg == "--dbg-glowoff") _dbgGlowOff = true;
             else if (arg == "--dbg-charge") _dbgChargeStones = true;
@@ -742,10 +713,8 @@ public partial class TopDownMain : Node3D
                 foreach (string f in Value("--frames=").Split(','))
                     if (int.TryParse(f, out int n)) _captureFrames.Enqueue(n);
         }
-        // The reef as the dive's graph has it (a haven where it is one), unless one is asked for.
-        bool haven = _id.Haven;
-        _id = Crossover.On && !_id.Haven ? Crossover.Normalize(_id) : DiveGraph.Of(_seed).Resolve(_id);
-        if (haven) _id = _id with { Haven = true };
+        // (The crossover has no levels: its depth's start.)
+        _id = Crossover.Normalize(_id);
     }
 
     /// <summary>What the title screen asked for: the chosen jelly's dive.</summary>
@@ -806,24 +775,11 @@ public partial class TopDownMain : Node3D
                 : null;
     }
 
-    /// <summary>
-    /// A dive's boss level: the neighbour waiting there as the Leak made her (docs/DIVE.md §5), at her own level; null for
-    /// the depth's own boss.
-    /// </summary>
     /// <summary>An open level's sim: her and the water, her shots and glow as ever, the murklings out of the dark, the specks (its other light features not yet).</summary>
     static PlaneOptions SeaOptions()
     {
         var d = PlaneOptions.Default;
         return new PlaneOptions { OpenSea = true, Corruption = false, Adventure = d.Adventure, InkMurklings = d.InkMurklings, Specks = d.Specks, Tidy = d.Tidy, Optics = d.Optics, Flora = d.Flora, Pockets = d.Pockets, Fauna = d.Fauna, Shots = d.Shots, Glow = d.Glow, BeamBurn = d.BeamBurn, Gun = d.Gun, FastShots = d.FastShots, RubyMurklings = d.RubyMurklings, SwitchableLight = d.SwitchableLight };
-    }
-
-    PlaneOptions? DiveBoss()
-    {
-        // (The crossover's bosses are its biomes', CROSSOVER.md §8: BossRoster's, no neighbour waiting.)
-        if (!_map.HasBoss || OctoShoots.Core.Run.Crossover.On || _jelly is not { } jelly || Dives.FolkBossOf(_id, jelly) is not { } folk || Folk.Get(folk) is not { } n
-            || OctoShoots.Core.Bosses.FolkBosses.For(n.Id, n.Level, _map.Menace) is not { } spec) return null;
-        var d = PlaneOptions.Default;
-        return new PlaneOptions { Corruption = d.Corruption, Pufferlings = d.Pufferlings, Vases = d.Vases, Adventure = d.Adventure, Shots = d.Shots, Glow = d.Glow, BeamBurn = d.BeamBurn, Gun = d.Gun, FastShots = d.FastShots, RubyMurklings = d.RubyMurklings, SwitchableLight = d.SwitchableLight, Boss = spec };
     }
 
     /// <summary>Saves the run as it stands at the start of this level (continuing puts her back here).</summary>
@@ -850,7 +806,6 @@ public partial class TopDownMain : Node3D
             Level = _id.Level,
             Lane = _id.Lane,
             Branch = _id.Branch,
-            Haven = _id.Haven,
             FinaleLayout = _map.Barren,
             SeaArrival = _levelShape?.SeaArrival,
             Reefs = _reefs.Select(SuspendedRun.ReefKey).ToList(),
@@ -859,10 +814,6 @@ public partial class TopDownMain : Node3D
             ArmCuts = _run.ArmCuts,
             Shells = _run.Shells,
             ActiveCharge = _run.ActiveCharge,
-            Xp = _run.Xp,
-            XpLevel = _run.XpLevel,
-            Points = _run.Points,
-            Skills = _run.Skills.ToDictionary(k => k.Key.ToString(), k => k.Value),
             Energy = _run.Energy,
             Growth = _run.Growth.ToDictionary(k => k.Key.ToString(), k => k.Value),
             Luck = _map.Luck,
@@ -897,37 +848,12 @@ public partial class TopDownMain : Node3D
     /// <summary>A saved dive's reef.</summary>
     static LevelId DiveLevel(SuspendedRun dive) => dive.Reef();
 
-    /// <summary>A dive's haven's map (data/maps/haven.json).</summary>
-    const string HavenMap = "haven";
-
-    /// <summary>
-    /// A haven reached (docs/DIVE.md §4): all she carries is banked, hers for good, dim as she may later.
-    /// </summary>
-    void BankDive(Jelly jelly, bool quiet = false)
-    {
-        if (_run is null) return;
-        int found = _run.Items.Count(id => !jelly.Passives.Contains(id));
-        jelly.Passives = _run.Items.ToList();
-        jelly.Shells = _run.Shells;
-        if (found > 0 && !quiet) Say($"Safe in the haven: {found} pearl{(found == 1 ? "" : "s")} and {_run.Shells} shells banked");
-    }
-
-    /// <summary>In a haven: whatever has changed of what she carries (bought, absorbed, paid) is banked and saved.</summary>
-    void KeepBanked(Jelly jelly)
-    {
-        if (_run is null) return;
-        bool same = _run.Shells == jelly.Shells && _run.Items.SequenceEqual(jelly.Passives);
-        if (same) return;
-        BankDive(jelly, quiet: true);
-        if (_jellySaved && !_debugRun) GameSave.Write();
-    }
 
     /// <summary>The loading page as a jelly dives: her level, where the dive stands, what she has banked.</summary>
     public static void FillDiveSplash(LoadingSplash splash, Jelly jelly, LevelId id)
     {
         var stats = new List<(string, string)>
         {
-            ("Level", $"{jelly.Level}"),
             (jelly.Dive is null ? "Diving to" : "Back down to", id.ToString()),
             ("Banked", $"{jelly.Passives.Count} pearls · {jelly.Shells} shells"),
         };
@@ -935,17 +861,13 @@ public partial class TopDownMain : Node3D
     }
 
     /// <summary>
-    /// Her dive as it stands (docs/DIVE.md §2): her level, experience and skills are hers at once; the dive itself, with
-    /// all she carries, saved at its level's start, or (ended) gone, and her next dive a new one.
+    /// Her dive as it stands (docs/DIVE.md §2): what she grew is hers at once; the dive itself, with all she carries,
+    /// saved at its level's start, or (ended) gone, and her next dive a new one.
     /// </summary>
     void SaveDive(Jelly jelly, bool ended)
     {
         if (_run is null) return;
-        jelly.Level = _run.XpLevel;
-        jelly.Xp = _run.Xp;
-        jelly.Points = _run.Points;
-        jelly.Skills = _run.Skills.ToDictionary(k => k.Key.ToString(), k => k.Value);
-        // (Her energy and her growth are hers for good, as her skills are.)
+        // (Her energy and her growth are hers for good.)
         jelly.Energy = _run.Energy;
         jelly.Growth = _run.Growth.ToDictionary(k => k.Key.ToString(), k => k.Value);
         if (ended)
@@ -972,8 +894,8 @@ public partial class TopDownMain : Node3D
     /// A level made and readied for showing, off the main thread (both steps are pure work on data). The level below is
     /// made in the <paramref name="background"/>, on one thread, so the game keeps its frame rate.
     /// </summary>
-    /// <summary>The maps (the minimap and the whole level's on Tab / Select) show: always, but in the adventure only once she has absorbed Sea Chart Nautilus.</summary>
-    bool HasMap => !InLabyrinth && (!_world.Options.Adventure || _world.Run.Loadout.Flags.Contains("minimap"));
+    /// <summary>The whole level's map (on Tab / Select) shows only once she has absorbed Sea Chart Nautilus.</summary>
+    bool HasMap => _world.Run.Loadout.Flags.Contains("minimap");
 
     /// <summary>The adventure's levels are abyss reefs (AbyssReef): no seabed outside the caves and tunnels.</summary>
     static LevelMap Abyss(LevelMap map)
@@ -993,24 +915,10 @@ public partial class TopDownMain : Node3D
 
     public static Task<LevelShape> Shape(SeedCode seed, LevelId id, float luck, bool background = false, SeaPoint? seaArrival = null)
     {
-        // A dive's haven: Lantern Bay's water, the same every time (docs/DIVE.md §4), its holes to the reefs below it.
-        if (id.Haven)
-        {
-            var hand = LoadMap(HavenMap);
-            var graph = DiveGraph.Of(seed);
-            var exits = graph.ExitsOf(id).OrderBy(e => graph.Node(e).X).ToList();
-            return Task.Run(() => LevelShape.Prepare(TopDownGenerator.FromHand(hand, asLevel: id, exits: exits, kinds: exits.Select(graph.KindOf).ToList())));
-        }
         // An open level: its sea, only round her start (TopDownMain.Sea.cs).
         if (OpenLevel(seed, id)) return Task.Run(() => SeaShape(seed, id, luck, seaArrival?.Position));
         var streams = new RunStreams(seed);
-        // Its sub-levels made with it (docs/LIGHT-AND-GRAPH.md §7).
-        return Task.Run(() =>
-        {
-            var shape = LevelShape.Prepare(Abyss(TopDownGenerator.Generate(streams, id, background: background, luck: luck, crossover: Crossover.On)));
-            PrepareCaves(seed, shape);
-            return shape;
-        });
+        return Task.Run(() => LevelShape.Prepare(Abyss(TopDownGenerator.Generate(streams, id, background: background, luck: luck))));
     }
 
     /// <summary>
@@ -1048,8 +956,7 @@ public partial class TopDownMain : Node3D
     /// </summary>
     void SaveMoment()
     {
-        // A jelly's dive keeps the moment on her (docs/DIVE.md §1); in a leak cave, the level's start is what is kept.
-        if (InDiveCave) return;
+        // A jelly's dive keeps the moment on her (docs/DIVE.md §1).
         if (!_persist || _debugRun || (_jelly is { } diver ? diver.Dive : GameSave.Current.Run) is not { } saved) return;
         if (saved.Cycle != _id.Cycle || saved.Depth != _id.Depth || saved.Level != _id.Level || saved.Lane != _id.Lane || saved.Branch != _id.Branch) return;
         saved.State = Moment();
@@ -1064,15 +971,15 @@ public partial class TopDownMain : Node3D
     }
 
     /// <summary>This very moment of the level (null while she is dying, diving or between levels, or if it cannot be saved).</summary>
-    LevelState? Moment(bool levelOnly = false)
+    LevelState? Moment()
     {
-        if (_run is null || (levelOnly ? _levelAnchors : _anchors) is null) return null;
+        if (_run is null || _anchors is null) return null;
         if (_transition != Transition.None || _runEndSplash || _diving || _world.Player.Hp <= 0f) return null;
         try
         {
             return new LevelState
             {
-                World = Convert.ToBase64String(_world.SaveState(levelOnly ? _levelAnchors! : _anchors!)),
+                World = Convert.ToBase64String(_world.SaveState(_anchors)),
                 Fog = _fog.Save(),
                 SeaChart = UsesSeaChart ? _chart.Save(ChartOrigin) : null,
                 Visited = _visited.ToList(),
@@ -1185,9 +1092,9 @@ public partial class TopDownMain : Node3D
     /// </summary>
     ReefLook Look => _map is { } map ? LookAt(map, _world?.Player.Position ?? map.Start.Position) : ReefLook.Of(_id);
 
-    /// <summary>A level's own look: a leak cave's dark, a haven's bay evening, else its depth's.</summary>
+    /// <summary>A level's own look: a hand-drawn map's depth's, else its own.</summary>
     static ReefLook LookOf(LevelMap map) =>
-        map.LeakCave ? ReefLook.Cave : map.Haven is not null ? ReefLook.Bay : map.LookDepth is { } shown ? ReefLook.For(shown) : ReefLook.Of(map.Id);
+        map.LookDepth is { } shown ? ReefLook.For(shown) : ReefLook.Of(map.Id);
 
     static ReefLook LookAt(LevelMap map, System.Numerics.Vector2 p) => LookOf(map);
 
@@ -1249,12 +1156,9 @@ public partial class TopDownMain : Node3D
     {
         // The view bent slightly toward its edges, over the whole 3D picture, under everything drawn on the screen.
         AddChild(_fisheye = new OctoShoots.Game.Fx.Fisheye());
-        // The curse den's dark: over the reef, under the HUD.
+        // Her low health: a violet veil closing in, over the reef, under the HUD.
         var darkLayer = new CanvasLayer { Layer = 1 };
         AddChild(darkLayer);
-        _dark = new CurseDarkness();
-        darkLayer.AddChild(_dark);
-        // Her low health: a violet veil closing in, over the reef (and the curse's dark), under the HUD.
         _lowHealth = new LowHealthVeil { ReducedMotion = _view.ReducedMotion };
         darkLayer.AddChild(_lowHealth);
         var layer = new CanvasLayer { Layer = 2 };
@@ -1280,13 +1184,9 @@ public partial class TopDownMain : Node3D
         layer.AddChild(_hudRoot);
         // (Under the rest of the HUD.)
         _hudRoot.AddChild(_hud);
-        _minimap = new MinimapView();
-        _hudRoot.AddChild(_minimap);
         // The crossover's arrows at the screen's edges, in place of the minimap (TopDownMain.Arrows.cs).
         _arrows = new EdgeArrows();
         _hudRoot.AddChild(_arrows);
-        _cleanse = new CleanseMeter();
-        _hudRoot.AddChild(_cleanse);
         // Tab: the whole level on one sheet, drawn by the minimap's rules (wall edges, fog, places only once spotted).
         _fullMap = new TopoMap
         {
@@ -1295,13 +1195,8 @@ public partial class TopDownMain : Node3D
         };
         layer.AddChild(_fullMap);
         MakeSeaChart(layer);
-        // Her arrow on both maps follows her colour.
-        void Arrows()
-        {
-            var arrow = OctoShoots.Game.Fx.HerColor.Light.Lerp(OctoShoots.Game.Fx.HerColor.Body, 0.35f);
-            _minimap.ArrowColor = arrow;
-            _fullMap.ArrowColor = arrow;
-        }
+        // Her arrow on the map follows her colour.
+        void Arrows() => _fullMap.ArrowColor = OctoShoots.Game.Fx.HerColor.Light.Lerp(OctoShoots.Game.Fx.HerColor.Body, 0.35f);
         Arrows();
         OctoShoots.Game.Fx.HerColor.Changed += Arrows;
         TreeExiting += () => OctoShoots.Game.Fx.HerColor.Changed -= Arrows;
@@ -1329,16 +1224,6 @@ public partial class TopDownMain : Node3D
         _pause = new PauseMenu();
         pauseLayer.AddChild(_pause);
         _pause.ResumePressed += Resume;
-        _pause.SkillChosen += ChooseSkill;
-        // The open reef, in Lantern Bay: her slots changed, a pearl sold; her jelly keeps it at once.
-        _pause.PearlSold += id =>
-        {
-            if (!_world.Run.Sell(id)) return;
-            _world.Player.Hp = Mathf.Min(_world.Player.Hp, _world.Run.MaxHp);
-            _sfx.PlayPitched("pop", 1.4f, -10f);
-            KeepJelly();
-            _pause.FillPearls(_world.Run, _catalog);
-        };
         // The upgrade drawer at a light spring: her light's energy laid on what she grows (PlaneGrowth.cs).
         _growth = new GrowthMenu();
         pauseLayer.AddChild(_growth);
@@ -1349,9 +1234,6 @@ public partial class TopDownMain : Node3D
             _sfx.PlayPitched("synergy", 1.1f, -6f);
             _hud.Track(_world, _catalog, 0f);
         };
-        // The bay's Tide Fan and the requests she carries.
-        BuildRequests(pauseLayer);
-        BuildFolk(pauseLayer);
         _splash = new LoadingSplash();
         pauseLayer.AddChild(_splash);
         _pause.RestartPressed += () =>
@@ -1480,13 +1362,6 @@ public partial class TopDownMain : Node3D
         if (_persist) GameSave.Write();
     }
 
-    /// <summary>A map drawn by hand (data/maps/&lt;name&gt;.json).</summary>
-    static HandLayout LoadMap(string name)
-    {
-        using var file = FileAccess.Open($"res://data/maps/{name}.json", FileAccess.ModeFlags.Read);
-        return HandLayout.FromJson(file.GetAsText());
-    }
-
     static ItemCatalog? LoadCatalog()
     {
         try
@@ -1514,7 +1389,7 @@ public partial class TopDownMain : Node3D
             _seed = parsed;
         }
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var shape = _id.Haven ? Shape(_id).Result : OpenLevel(_seed, _id) ? SeaShape(_seed, _id, Luck, _resume?.SeaArrival?.Position) : LevelShape.Prepare(Abyss(TopDownGenerator.Generate(new RunStreams(_seed), _id, luck: Luck, crossover: Crossover.On)));
+        var shape = OpenLevel(_seed, _id) ? SeaShape(_seed, _id, Luck, _resume?.SeaArrival?.Position) : LevelShape.Prepare(Abyss(TopDownGenerator.Generate(new RunStreams(_seed), _id, luck: Luck)));
         ShowLevel(shape, keepRun, watch.ElapsedMilliseconds);
     }
 
@@ -1691,16 +1566,7 @@ public partial class TopDownMain : Node3D
         _map = map;
         _levelTime = 0f;
         // Continuing a run left mid-level: the moment it was left (restored once the level is made again).
-        // Back from a dive's cave: the level as she left it (else a resumed run's moment).
-        bool returning = _returnState is not null;
-        var moment = _returnState ?? (keepRun || map.Barren && _resume?.FinaleLayout != true ? null : _resume?.State);
-        _returnState = null;
-        if (!returning && !InDiveCave)
-        {
-            _caveMouth = -1;
-            // A new reef: its caves as they were made.
-            _caveStates.Clear();
-        }
+        var moment = keepRun || map.Barren && _resume?.FinaleLayout != true ? null : _resume?.State;
         // The look where she arrives (her world is the last place's still).
         ApplyLook(Look);
         // Where the sun reaches into this level's water (its god rays and caustics end at the rock that shades them).
@@ -1713,7 +1579,7 @@ public partial class TopDownMain : Node3D
             ResetRunTotals();
             _reefs.Clear();
             _announced.Clear();
-            _run = new PlaneRun(_catalog, _tuning) { Pips = OctoShoots.Core.Run.Crossover.On };
+            _run = new PlaneRun(_catalog, _tuning) { Pips = true };
             // Her earned achievements are the run's unlocks (the profile's own set: one earned mid-run applies at once).
             _run.Unlocked = _recorder.Profile.Achievements;
             _achievements = new PlaneAchievements(_recorder.Profile, _customSeed);
@@ -1732,8 +1598,6 @@ public partial class TopDownMain : Node3D
             _run.BeginWithTreasures(found, startCave: _resume is null);
             if (_startHp is { } hp) _run.Hp = hp;
             _startHp = null;
-            if (_startXp > 0) _run.Gain(_startXp);
-            _startXp = 0;
             bool continuing = _resume is not null;
             if (_resume is { } saved)
             {
@@ -1741,11 +1605,6 @@ public partial class TopDownMain : Node3D
                 foreach (string id in saved.Items)
                     if (_catalog?.Contains(id) == true) _run.Add(id);
                 _run.ArmCuts = saved.ArmCuts;
-                _run.Xp = saved.Xp;
-                _run.XpLevel = Math.Max(saved.XpLevel, 1);
-                _run.Points = saved.Points;
-                foreach (var (name, n) in saved.Skills)
-                    if (Enum.TryParse<OctoShoots.Core.Items.Stat>(name, out var stat) && n > 0) _run.Skills[stat] = n;
                 LoadGrowth(saved.Energy, saved.Growth);
                 _run.Refresh();
                 _run.Hp = Mathf.Min(saved.Hp, _run.MaxHp);
@@ -1763,11 +1622,9 @@ public partial class TopDownMain : Node3D
             _recorder.StartRun(_seed.ToString(), _customSeed, _run.Items, continuing);
         }
         _run.Level = _id;
-        if (!InDiveCave) _reefs.Add(_id with { Haven = false });
-        // Waking in a haven (Lantern Bay): she is healed whole.
-        if (map.InHaven(arriveAt ?? map.Start.Position)) _run.Hp = _run.MaxHp;
+        _reefs.Add(_id);
         EnterSea();
-        _world = new PlaneWorld(_map, _tuning, _run, InDiveCave ? DiveCaveOptions(_map) : Sea is not null ? SeaOptions() : DebugBoss() ?? DiveBoss());
+        _world = new PlaneWorld(_map, _tuning, _run, Sea is not null ? SeaOptions() : DebugBoss());
         _world.RunBefore = _elapsed;
         EnterSeaChart();
         AddSeaPlaces();
@@ -1779,35 +1636,12 @@ public partial class TopDownMain : Node3D
         ShowMouths();
         if (_captureDir is not null)
             foreach (var door in map.Way is { } way ? map.Mouths.Append(way) : map.Mouths) GD.Print($"Ride door at {door.At} into {door.Into}");
-        // A reef's haven: what it offers besides its shop (a pick of what she has unlocked).
-        PickHavenOffers();
-        _fanView.Show(map);
-        _folkView.Show(map, _id.Haven ? LoadMap(HavenMap) : InHavenPlace ? HavenLayout.Make(_seed, map.Id) : null, _jelly);
-        _ashSeen = 0;
-        // A haven: new troubles tied on the Tide Fan.
-        if (InHavenPlace && map.Fan is not null && BayOpen(BayService.TideFan)) FillFan();
-        if (_dbgRequests && _jelly is { } asked)
-        {
-            _dbgRequests = false;
-            FillFan();
-            for (int i = 0; i < RequestTuning.Places && asked.Carried.Count < RequestTuning.Carry; i++) Requests.Take(asked, Requests.Dive, i);
-            if (asked.Carried.Count > 0) asked.Carried[0].Progress = asked.Carried[0].Goal;
-            if (map.Fan is not null) FillFan();
-        }
         // A flounder's patch is open sand: no coral head of the view's scatter on it.
         _level.KeepClear(_world.Flounders.Select(f => f.Home), 2.2f);
-        // Nor round the Tide Fan's rock.
-        if (map.Fan is { } fanAt) _level.KeepClear(new[] { fanAt }, LevelMap.FanClear);
         _anchors = _world.SaveAnchors(_recorder.Profile, _achievements, _recorder);
-        // (In a cave too: a cave she leaves unsealed is kept as she left it.)
-        _levelAnchors = _world.SaveLevelAnchors(_recorder.Profile);
         // Synergies she came in with (a resumed run, debug pearls) are not news.
         foreach (string id in _run.Loadout.Synergies) _announced.Add(id);
-        if (arriveAt is { } at)
-        {
-            _world.Player.Position = _world.Player.PrevPosition = at;
-            _world.SettleHaven();
-        }
+        if (arriveAt is { } at) _world.Player.Position = _world.Player.PrevPosition = at;
         if (_calm)
         {
             _world.Mobs.Clear();
@@ -1816,12 +1650,6 @@ public partial class TopDownMain : Node3D
         // Verification: the level's first geyser sprays a second from now (8 s).
         if (_dbgGeyser && _world.Director.Geysers.Count > 0)
             _world.Director.Inject(new ReefEvent { Kind = ReefEventKind.GeyserSpray, Start = _world.Time + 1f, Duration = GeyserTuning.Warn + 8f, Geyser = 0 });
-        if (_dbgCurse is { } forced && _world.Curse is { } den && den.Reward != forced)
-        {
-            _world.Pearls.RemoveAll(q => q.Position == den.End);
-            den.Reward = forced;
-            if (forced == CurseReward.Pearl) _world.Pearls.Add(new PlanePearl { ItemId = PlaneRun.PortedPearls[0], Position = den.End, Placed = true });
-        }
         EnterShowcase();
         if (_dbgChargeStones)
             foreach (var crystal in _world.ChargeStones) crystal.Charge = ChargeStoneTuning.MaxGlow;
@@ -1834,10 +1662,8 @@ public partial class TopDownMain : Node3D
         _recorder.EnterLevel(_world, _id);
         // Back at the moment she left (the save keeps it, should she leave again before saving anew); else the level's
         // start is saved.
-        if (moment is not null && !(returning ? RestoreLevel(moment, arriveAt) : RestoreMoment(moment))) moment = null;
-        if (InHavenPlace && _jelly is { } banker) BankDive(banker);
-        if (!returning) NoteDiveChains();
-        if (moment is null && !InDiveCave) SaveRun();
+        if (moment is not null && !RestoreMoment(moment)) moment = null;
+        if (moment is null) SaveRun();
         if (_dbgMoment > 0f && _dbgMomentStart is null) _dbgMomentStart = RunRecord();
         _combat.Show(_world, _catalog, fresh);
         _currents.Clear(_camera);
@@ -1862,7 +1688,6 @@ public partial class TopDownMain : Node3D
         }
         _puffers.Show(_world);
         _reefFish.Show(_world);
-        _curseDen.Show(_world);
         // Verification: `--clam-pearl=<id>` lays that pearl in the level's clam rooms.
         if (OS.GetCmdlineUserArgs().FirstOrDefault(x => x.StartsWith("--clam-pearl=")) is { } clamPearl)
             foreach (var pearl in _world.Pearls)
@@ -1879,8 +1704,6 @@ public partial class TopDownMain : Node3D
             _holeOpen.Add(_world.HoleOpen(i) ? 1f : 0f);
             _level.SetHoleOpen(i, _holeOpen[i]);
         }
-        _dark.Clear();
-        _inCurse = false;
         _combat.Visible = _boss.Visible = _puffers.Visible = true;
         _damage.Clear();
         _springHealed = 0f;
@@ -1889,7 +1712,6 @@ public partial class TopDownMain : Node3D
         _boss.Show(_world);
         if (_bossHp is { } bossHp && _world.Boss is { } queen) queen.Hp = bossHp;
         _debugMap.SetMap(_map);
-        _minimap.SetMap(_map, _world.SealedCaves);
         // The Tab map spans the whole level, however big.
         _fullMap.MetresAcross = _map.Size + 4f;
         _fullMap.Center = new System.Numerics.Vector2(_map.Size / 2f);
@@ -1897,24 +1719,13 @@ public partial class TopDownMain : Node3D
         // Places are unknown ("?") until visited; she starts at the start.
         _visited.Clear();
         _visited.Add(_map.Pois.IndexOf(_map.Start));
-        _minimap.SetVisited(_visited);
         _fog.Reset(map.Samples);
         if (moment is not null)
         {
             foreach (int place in moment.Visited) _visited.Add(place);
-            _minimap.SetVisited(_visited);
             _fog.Load(moment.Fog);
             _levelTime = (float)moment.LevelTime;
         }
-        // A haven (Lantern Bay) is her home water: its whole chart and every place in it known from the start.
-        if (_map.Haven is { } haven)
-        {
-            _fog.RevealBox(haven.Min, haven.Max, 6f);
-            for (int i = 0; i < _map.Pois.Count; i++)
-                if (_map.InHaven(_map.Pois[i].Position)) _visited.Add(i);
-            _minimap.SetVisited(_visited);
-        }
-        _minimap.SetFog(_fog);
         _fullMap.Fog = _fog;
         _fullMap.Seen = _fog;
         _fullMap.Visited = _visited;
@@ -1929,7 +1740,7 @@ public partial class TopDownMain : Node3D
         _fullMap.Title = title;
         _fullMap.Subtitle = Crossover.Where(_id);
         GD.Print($"Top-down level {_seed} {Crossover.Where(_id)}{(_id.Lane > 0 ? $" (lane {_id.Lane})" : "")}: attempt {_map.Attempt + 1}, {ms} ms, {_map.Pois.Count} POIs{(_map.HasBoss ? ", boss" : "")}, {_map.Canopies.Count} canopy pieces, {_map.Decor.Count} decor{(_world.Options.Adventure ? $", {_world.Leaks.Count} leaks, {_world.ReefFish.Count} fish, {_world.Murklings.Count} murklings ({_world.Murklings.Count(m => m.Prime)} prime)" : "")}");
-        if (!InDiveCave) PrepareHoles();
+        PrepareHoles();
     }
 
     /// <summary>
@@ -1940,10 +1751,6 @@ public partial class TopDownMain : Node3D
     /// </summary>
     (string Title, string Where) PlaceTitle()
     {
-        if (_id.Haven) return ("Lantern Bay", _id.ToString());
-        if (InHavenPlace) return ("A haven", "Safe water: rest, trade, and bank what you carry");
-        if (InLabyrinth) return ("A secret labyrinth", "Its reward lies at its heart");
-        if (InDiveCave) return ("A leak cave", "Its water stings till its leak is sealed");
         if (_map.SilentApproach || _map.FinalArena) return (ReefLook.Of(_id).Name, Crossover.Where(_id));
         // (A crossover level's place is its biome, CROSSOVER.md §8.)
         string place = _map.Templated ? Biomes.Name(_map.Biome) : ReefLook.For(_id.Depth).Name;
@@ -1968,11 +1775,6 @@ public partial class TopDownMain : Node3D
         bool fresh = jelly.Played.Length == 0 && jelly.Passives.Count == 0;
         foreach (string id in fresh ? PlaneRun.StartingPearls : jelly.Passives.ToArray())
             if (_catalog?.Contains(id) == true) _run.Add(id);
-        _run.Xp = jelly.Xp;
-        _run.XpLevel = Math.Max(jelly.Level, 1);
-        _run.Points = jelly.Points;
-        foreach (var (name, n) in jelly.Skills)
-            if (Enum.TryParse<OctoShoots.Core.Items.Stat>(name, out var stat) && n > 0) _run.Skills[stat] = n;
         LoadGrowth(jelly.Energy, jelly.Growth);
         _run.Refresh();
         _run.Hp = _run.MaxHp;
@@ -2053,7 +1855,6 @@ public partial class TopDownMain : Node3D
             float stay = 1f - Ease(t / 1.2f);
             FadeLevelLife(from, radius, stay);
             _corruption.Fade(stay);
-            _minimap.DiveOut(Ease(t / 0.9f));
             _arrows.DiveOut(Ease(t / 0.9f));
         }
         _hud.Elapsed = _elapsed;
@@ -2079,12 +1880,9 @@ public partial class TopDownMain : Node3D
         if (_arriveDoor is { } outOf) _rideDir = -outOf.Into;
         _bell.DiveDepth = _arriveDoor is null ? -LevelMap.LevelDrop : 0f;
         ShowLevel(shape, keepRun: true, (long)(t * 1000f), landing?.At);
-        // Out of a sealed cave's mouth: it stands open till she is out, then closes behind her.
         _closeBehind = -1;
-        DiveCaveArrived();
         foreach (var view in LevelLife) ResetFade(view);
         ResetFade(_level);
-        _minimap.Arrive();
         _arrows.Arrive();
         _portalsArmed = false;
         _arriving = true;
@@ -2224,7 +2022,6 @@ public partial class TopDownMain : Node3D
             _level.SetCorruption(null);
             _corruption.Show(null, null);
             _blight.Show(_world);
-            _ash.Show(_world);
             _adventure.Show(_world);
             _crab.Show(_world);
             _springs.Show(_world);
@@ -2233,7 +2030,6 @@ public partial class TopDownMain : Node3D
         _corruptTex = new CorruptionTexture(field);
         _level.SetCorruption(_corruptTex.Texture);
         _blight.Show(_world);
-        _ash.Show(_world);
         _adventure.Show(_world);
         _crab.Show(_world);
         _springs.Show(_world);
@@ -2268,9 +2064,9 @@ public partial class TopDownMain : Node3D
         _lastHp = hp;
         _vapour.Tick(dt, _camera.Camera);
         _blight.Sync(_world, dt, _camera.Camera);
+        _camera.SetPulls(_blight.Pulls, _blight.PullCount);
         _bars.Visible = _hudRoot.Visible;
         _bars.Sync(_world, _camera.Camera, _blight);
-        _ash.Sync(_world, dt, _camera.Camera);
         _adventure.Sync(_world, dt, _camera);
         _crab.Sync(_world, dt);
         // A regular way down has no seabed; on the dive itself the level below takes over.
@@ -2283,9 +2079,7 @@ public partial class TopDownMain : Node3D
             _world.Leaks[0].Since = 0f;
         }
         _springs.Sync(dt, _camera.Camera, Focus(alpha) with { Y = LevelMap.SwimBand }, _world);
-        _cleanse.Track(_world, dt);
-        MinimapView.FillSprings(_fullMap, _world);
-        _minimap.SetSprings(_world);
+        _fullMap.FillSprings(_world);
     }
 
     /// <summary>Verification: start somewhere interesting.</summary>
@@ -2310,10 +2104,6 @@ public partial class TopDownMain : Node3D
             // Over a reef's holes left to right (hole0 the leftmost), or a few metres south of one (rim0…).
             _ when where is { } w0 && w0.StartsWith("hole") && int.TryParse(w0[4..], out int k) && k >= 0 && k < _map.Holes.Count => _map.Holes[k].Shaft.Center,
             _ when where is { } w1 && w1.StartsWith("rim") && int.TryParse(w1[3..], out int r) && r >= 0 && r < _map.Holes.Count => _map.Holes[r].Shaft.Center + new System.Numerics.Vector2(0f, 7f),
-            // At the Tide Fan's foot (its drawer opens).
-            "fan" => _map.Fan + new System.Numerics.Vector2(0f, 1f),
-            // Just south of it, the fan and its ribbons in view.
-            "fan-near" => _map.Fan + new System.Numerics.Vector2(0f, 4.5f),
             // Six metres out from a region's first cave mouth, or a leak cave's way out (with --dbg-steer she swims into it).
             "mouth" => _map.Mouths.Count > 0 ? _map.Mouths[0].At - _map.Mouths[0].Into * 6f : null,
             "way" => _map.Way is { } way ? way.At - way.Into * 6f : null,
@@ -2441,9 +2231,6 @@ public partial class TopDownMain : Node3D
             "clam-pearl" => _world.Clams.Select(c => (System.Numerics.Vector2?)c.Position).FirstOrDefault(),
             "mob" => _world.Mobs.Select(m => (System.Numerics.Vector2?)(m.Position + new System.Numerics.Vector2(0f, 7f))).FirstOrDefault(q => q is { } v && _world.Clear(v, 0.6f)),
             // Outside the curse den's mouth, halfway down its tunnel, and at its end.
-            "curse" => _world.Curse is { } c ? _map.Caves[_map.Pois[c.Poi].Cave].Mouth + _map.Caves[_map.Pois[c.Poi].Cave].Facing * 2.5f : null,
-            "curse-deep" => _world.Curse is { } cd ? cd.Line[cd.Line.Count / 2] : null,
-            "curse-end" => _world.Curse is { } ce ? ce.End : null,
             // The open water nearest the west rim, to look past the square's edge.
             // Beside the first anemone, its clownfish in view.
             "fish" => _world.Anemones.Select(a => (System.Numerics.Vector2?)(a.Position + new System.Numerics.Vector2(0f, 3f))).FirstOrDefault(q => q is { } v && _world.Clear(v, 0.6f)),
@@ -2458,7 +2245,6 @@ public partial class TopDownMain : Node3D
         };
         if (at is not { } p) return;
         _world.Player.Position = _world.Player.PrevPosition = p;
-        _world.SettleHaven();
         if (where == "gate")
         {
             var toward = _world.ArenaCenter - p;
@@ -2799,10 +2585,6 @@ public partial class TopDownMain : Node3D
                 })));
             }
             Earned(_achievements.Observe(_world));
-            // The curse den's dark closing round her: a low drone.
-            bool cursed = _world.CurseDarkDepth > CurseTuning.Inside;
-            if (cursed && !_inCurse) _sfx.Play("curse_enter", -4f, 0f);
-            _inCurse = cursed;
             // Healing from any source shows as a green number: the HP she gained beyond the hits she took this step.
             float taken = 0f;
             foreach (var e in _world.Events)
@@ -2831,19 +2613,10 @@ public partial class TopDownMain : Node3D
                 if (e.Type == PlaneEventType.MobDefeated) downHealth = Mathf.Max(downHealth, e.Health);
             foreach (var e in _world.Events)
             {
-                NoteRequest(e);
-                NoteChainEvent(e);
                 _blight.OnEvent(e);
                 _adventure.OnEvent(_world, e);
                 _crab.OnEvent(_world, e);
                 _seals.OnEvent(_world, e);
-                // A level reached: her gonads pulse, on her and on the HUD, until the point is spent in the pause menu.
-                // (The crossover shelves skill points: no level to announce.)
-                if (e.Type == PlaneEventType.LevelUp && !Crossover.On)
-                {
-                    Say($"Level {(int)e.Size}! A skill point waits in the pause menu");
-                    _sfx.PlayPitched("synergy", 1.25f, -6f);
-                }
                 // Any explosion (hers, a creature's, the reef's): the screen shakes and the controller kicks, by its size and
                 // how near her it went off.
                 if (Blast(e) is float power) Explode(e.Position, power);
@@ -2882,7 +2655,6 @@ public partial class TopDownMain : Node3D
                     if (e.Type == PlaneEventType.MobHit) _blight.Struck(_world, e.Position, through);
                 }
                 CorruptionEvent(e);
-                CurseEvent(e);
                 if (e.Type == PlaneEventType.Dived) dived = true;
                 // The boss level's current rises (docs/proposals/CROSSOVER.md §4): a long rumble, and she is told.
                 else if (e.Type == PlaneEventType.TideRose)
@@ -2893,8 +2665,6 @@ public partial class TopDownMain : Node3D
                     Say("The current rises: it pulls everything toward the arena");
                 }
                 else if (e.Type == PlaneEventType.TideDissolved) _sfx.PlayAt("gurgle", new Vector3(e.Position.X, LevelMap.SwimBand, e.Position.Y), -6f, 0.15f);
-                // A dive's leak cave sealed: the Leak's pull turns, an upwelling where the leak was carries her up and out.
-                else if (e.Type == PlaneEventType.LeakSealed && InDiveCave) _portals.Upwell(_map.Exit.Position);
                 else if (e.Type == PlaneEventType.PlayerDefeated) dived = false;
                 else if (e.Type == PlaneEventType.PearlTouched)
                 {
@@ -3190,8 +2960,7 @@ public partial class TopDownMain : Node3D
                 else if (e.Type == PlaneEventType.BossFreed)
                 {
                     _camera.Shake(0.4f);
-                    if (_world.Boss?.Spec.Folk is not null) FolkFreed();
-                    else Say($"{_world.Boss?.Spec.Name ?? PlaneBossTuning.Name} is freed!");
+                    Say($"{_world.Boss?.Spec.Name ?? PlaneBossTuning.Name} is freed!");
                 }
             }
         }
@@ -3220,15 +2989,6 @@ public partial class TopDownMain : Node3D
             BeginRunEnd(victory: true);
             return;
         }
-        // A dive's leak cave: in by its mouth, out by its way (docs/DIVE.md §6).
-        if (DiveCaveWay() is { } cave)
-        {
-            BeginDiveRide(cave);
-            return;
-        }
-        // The Tide Fan's requests: its drawer at its foot, what she does in the caves, the ribbons and the maps' marks.
-        StepRequests();
-        StepFolk(dt);
         // In a light spring with energy to lay: the upgrade drawer (PlaneGrowth.cs) when she presses the action button
         // (0.149.0; no longer opened on her way in), its prompt on the HUD meanwhile.
         if (_growthAsked && _world.CanGrow && !_pause.IsOpen && !_debug.Visible) OpenGrowth();
@@ -3242,8 +3002,6 @@ public partial class TopDownMain : Node3D
         SyncSeaNavigation(dt);
         _hud.Track(_world, _catalog, dt);
         float health = _world.Run.MaxHp > 0f ? _world.Player.Hp / _world.Run.MaxHp : 0f;
-        _minimap.SetHealth(health);
-        _minimap.SetExperience(_world.Run.Xp / (float)Math.Max(_world.Run.XpNeeded, 1), _world.Run.XpLevel, _world.Run.Points > 0);
         _lowHealth.Sync(health, dt);
         // Each view on its own: one that fails is reported (once) and the rest carry on.
         bool glowOn = _world.Options.SwitchableLight ? _world.Aura.Shining : _world.Options.Glow;
@@ -3334,7 +3092,6 @@ public partial class TopDownMain : Node3D
             {
                 _adventure.OnEvent(_world, _world.Events[i]);
                 CorruptionEvent(_world.Events[i]);
-                if (_world.Events[i].Type == PlaneEventType.LeakSealed && InDiveCave) _portals.Upwell(_map.Exit.Position);
             }
         }
         if (_dbgSeal > 0 && _world.Time >= 1f)
@@ -3375,7 +3132,6 @@ public partial class TopDownMain : Node3D
         // The wakes of all that swims (not while the game is held: the water stills behind them).
         if (!Paused) _wakes.Step(_world, dt, _world.Player.Position);
         _camera.SetWakes(_wakes);
-        _dark.Sync(_world, _camera.Camera, _bell.GlobalPosition, dt);
         // The cutout (inkdeep-cubes' rule, level_frame's lf_see_cut): no wall drawn but one that may be. In a sub-level on
         // at once while rock hides her and SeeHoldSeconds after, then off at once. (Not while she pushes into the reef's
         // soft edge: she rises over the rock there, PlaneGoo.cs.) An open level's reef volume dissolves on the camera's side
@@ -3387,9 +3143,6 @@ public partial class TopDownMain : Node3D
             _seeThrough = hidden ? SeeHoldSeconds : Mathf.Max(0f, _seeThrough - dt);
             _level.SeeThrough(_bell.GlobalPosition, SeeThroughRadius, _dbgNoCarve || _seeThrough <= 0f ? 0f : 1f, orthoRay ?? Vector3.Zero);
         }
-        // In the curse den's dark her own light is dimmed too, to about half.
-        _bell.Dim = 1f - 0.475f * _dark.Amount;
-        _minimap.Blackout = _dark.Amount;
         // The water she stirs (FlowField): her wake, and the creatures'; soft things bend in it.
         _flow.Follow(Focus(alpha));
         _flow.Stir(_world.Player.Position, _world.Player.Velocity, 1.3f + 0.12f * _world.Player.Velocity.Length(), 0.55f);
@@ -3426,27 +3179,15 @@ public partial class TopDownMain : Node3D
         }
         var p = _world.Player;
         _debugMap.SetPlayer(_world.Player.Position);
-        _minimap.Track(p.Position, p.Velocity);
         // Lantern Pearl: a brighter glow shows more of the level around her.
         float glow = _world.Run.Loadout.Stats[Stat.Glow];
-        // In the curse den's dark she learns nothing of the map.
-        if (_dark.Amount < 0.5f) _fog.Reveal(p.Position, MinimapView.RevealRadius * (1f + 0.5f * (glow - 1f)), MinimapView.RevealSoft);
-        // Brass Compass: every place on both maps (secret rooms stay hidden).
-        _minimap.Landmarks = _fullMap.Landmarks = _world.Run.Loadout.Flags.Contains("landmarks");
-        // The adventure: the minimap only with Sea Chart Nautilus, and never a ring round it (the gonad gauge says those).
-        bool adventure = _world.Options.Adventure;
-        _minimap.Visible = HasMap && !OctoShoots.Core.Run.Crossover.On;
+        _fog.Reveal(p.Position, RevealRadius * (1f + 0.5f * (glow - 1f)), RevealSoft);
+        // Brass Compass: every place on the map (secret rooms stay hidden).
+        _fullMap.Landmarks = _world.Run.Loadout.Flags.Contains("landmarks");
         SyncArrows(dt);
-        _minimap.Plain = adventure;
-        _cleanse.Visible = !adventure;
-        // Entering a place names it under the minimap.
+        // The places she has been to.
         var inside = _map.Pois.Where(poi => _map.Shown(poi) && System.Numerics.Vector2.Distance(poi.Position, p.Position) <= poi.Radius + 1.5f)
             .OrderBy(poi => System.Numerics.Vector2.Distance(poi.Position, p.Position)).FirstOrDefault();
-        // The start needs no name under the map, and a treasure's hiding place keeps its secret.
-        bool named = inside is not null && inside.Kind is not (PoiKind.Start or PoiKind.Relic);
-        // (A leak cave's dead end is its leak: named in the leak's purple, as its asterisk on the maps.)
-        var placeColour = !named ? Colors.White : inside!.Kind == PoiKind.Exit && _map.LeakCave ? new Color(0.72f, 0.36f, 1f) : LevelView.PoiColor(inside!.Kind);
-        _minimap.ShowPlace(named ? LevelView.PlaceName(_map, inside!.Kind) : null, placeColour);
         if (inside is not null) _visited.Add(_map.Pois.IndexOf(inside));
         // The Tab map: the whole screen, framing the level's outline.
         _fullMap.Frame(new Rect2(Vector2.Zero, GetViewport().GetVisibleRect().Size));
@@ -3481,8 +3222,8 @@ public partial class TopDownMain : Node3D
         var next = _diveTo = DestinationOf(_diveHole);
         _sliding = Slides(next);
         if (_sliding) BeginSlide(next);
-        _lookFrom = _id.Haven ? ReefLook.Bay : ReefLook.Of(_id);
-        _lookTo = next.Haven ? ReefLook.Bay : ReefLook.Of(next);
+        _lookFrom = ReefLook.Of(_id);
+        _lookTo = ReefLook.Of(next);
         _bell.Kick();
         _hud.Diving = true;
         _holes.Visible = false;
@@ -3566,7 +3307,6 @@ public partial class TopDownMain : Node3D
         _level.FadeCrack(stay);
         _corruption.Fade(stay);
         // The minimap dives too: it zooms in on her and fades away (the new level's fades in once she is down).
-        _minimap.DiveOut(Ease(t / 0.9f));
         _arrows.DiveOut(Ease(t / 0.9f));
         _damage.Tick(dt);
         _hud.Elapsed = _elapsed;
@@ -3615,7 +3355,6 @@ public partial class TopDownMain : Node3D
         _holeShapes.Clear();
         _belowHole = -1;
         Timed("EnterLevel", () => EnterLevel(map, keepRun: true, 0, arrived));
-        _minimap.Arrive();
         _arrows.Arrive();
         foreach (var view in LevelLife) ResetFade(view);
         Route();
@@ -3631,9 +3370,9 @@ public partial class TopDownMain : Node3D
     /// </summary>
     IEnumerable<Node> LevelLife => new Node[]
     {
-        _crab, _combat, _puffers, _reefFish, _curseDen, _clamRooms, _geysers, _boss, _damage, _currents, _vases, _vaults, _relics, _abyss,
-        _kelp, _chargeStones, _cores, _lamps, _motes, _seals, _surgeView, _blight, _ash, _adventure, _springs, _portals,
-        _fanView, _vapour,
+        _crab, _combat, _puffers, _reefFish, _clamRooms, _geysers, _boss, _damage, _currents, _vases, _vaults, _relics, _abyss,
+        _kelp, _chargeStones, _cores, _lamps, _motes, _seals, _surgeView, _blight, _adventure, _springs, _portals,
+        _vapour,
     };
 
     /// <summary>
@@ -3753,7 +3492,6 @@ public partial class TopDownMain : Node3D
     /// <summary>The final splash: the result and how far the run got, then a new run with a new seed.</summary>
     void BeginRunEnd(bool victory = false)
     {
-        ForgetDiveCaves();
         ResetMenu();
         _accumulator = 0;
         AddToRun();
@@ -3771,13 +3509,11 @@ public partial class TopDownMain : Node3D
         }
         var time = TimeSpan.FromSeconds(_runTime);
         // The dive's summary: how deep, how far across the reefs, what she set right.
-        var graph = DiveGraph.Of(_seed);
-        int havens = _reefs.Count(r => graph.KindOf(r) == ReefKind.Haven);
         var stats = new List<(string, string)>
         {
             ("Reached", Crossover.Where(_id)),
             ("Time", $"{(int)time.TotalMinutes}:{time.Seconds:00}"),
-            ("Reefs crossed", havens > 0 ? $"{_reefs.Count} · {havens} haven{(havens == 1 ? "" : "s")}" : $"{_reefs.Count}"),
+            ("Reefs crossed", $"{_reefs.Count}"),
             ("Leaks sealed", $"{_runLeaks}"),
             ("Light freed", $"{_runMobs} creatures · {_runCores} cores taken"),
             ("Shells collected", $"{_runShells}"),
@@ -3926,17 +3662,10 @@ public partial class TopDownMain : Node3D
         if (_pause.IsOpen) Resume();
         else if (!_debug.Visible)
         {
-            _pause.Trade = _world.InHaven;
             _pause.Restartable = _jelly is null;
-            _pause.Sells = BayOpen(BayService.PearlCollector);
             // Her light in physical terms in this water (PlaneOptics.cs).
             _pause.LightCard = _world.Options.Optics ? (_world.HerLightPhysics, _world.Water.Name, _world.Rock.Name) : null;
-            _pause.Open(_world.Run, _catalog, _seed.ToString(), InDiveCave || _id.Haven ? PlaceTitle().Title : $"{Crossover.Where(_id)} · {HudView.Clock(_elapsed)}", _world.Player.Hp, _achievementData);
-            FillPauseRequests();
-            // The chart: what she can see below her, two rows more for each cartographer pearl.
-            var flags = _world.Run.Loadout.Flags;
-            int sight = 1 + (flags.Contains("minimap") ? 2 : 0) + (flags.Contains("landmarks") ? 2 : 0);
-            _pause.FillChart(InDiveCave || _map.Barren || _map.Station && !_id.Haven ? null : DiveGraph.Of(_seed), _id, _reefs, sight);
+            _pause.Open(_world.Run, _catalog, _seed.ToString(), $"{Crossover.Where(_id)} · {HudView.Clock(_elapsed)}", _world.Player.Hp, _achievementData);
             if (_pad) _pause.FocusFirst();
             if (_pauseTab >= 0) _pause.ShowTab(_pauseTab);
         }
@@ -3963,25 +3692,6 @@ public partial class TopDownMain : Node3D
             if (syn is null) continue;
             _sfx.Play("synergy", -2f, 0f);
             _combat.Shockwave(_world.Player.Position, 3f, 0.6f);
-        }
-    }
-
-    /// <summary>The curse den's moments (DESIGN-TOPDOWN §4.2): the laugh as its curse is sprung, the fountain, getting out.</summary>
-    void CurseEvent(in PlaneEvent e)
-    {
-        switch (e.Type)
-        {
-            case PlaneEventType.CurseLaugh:
-                _sfx.Play("curse_laugh", -1f, 0f);
-                break;
-            case PlaneEventType.FountainSpout:
-                _sfx.PlayAt("spout", new Vector3(e.Position.X, LevelMap.SwimBand, e.Position.Y), -2f);
-                break;
-            case PlaneEventType.CurseCleared:
-                // Out of its dark: the den is done.
-                _sfx.PlayPitched("bell_ring", 1.3f, -10f);
-                Say("Out of the curse");
-                break;
         }
     }
 
@@ -4017,11 +3727,11 @@ public partial class TopDownMain : Node3D
                 _sfx.PlayPitched("pop", 0.35f, -2f);
                 _sfx.PlayPitched("bell_ring", 0.85f, -6f);
                 // (No count: a leak sealed opens the hole under it, and that is enough to go on.)
-                Say(InDiveCave ? "Leak sealed · its upwelling carries you out" : "Leak sealed · the hole under it opens");
+                Say("Leak sealed · the hole under it opens");
                 break;
             case PlaneEventType.ExitOpened:
                 _sfx.PlayPitched("bell_ring", 0.6f, -4f);
-                if (InDiveCave || _map.HasBoss && e.Size < 0f) Say("The way down is open");
+                if (_map.HasBoss && e.Size < 0f) Say("The way down is open");
                 break;
             case PlaneEventType.DealRefused:
                 _sfx.PlayPitched("pop", 0.5f, -8f);
@@ -4222,7 +3932,6 @@ public partial class TopDownMain : Node3D
                 _sfx.PlayPitched("pop", 0.35f, -2f);
                 _sfx.PlayPitched("bell_ring", 0.9f, -6f);
                 _sfx.PlaySecret();
-                _minimap.SetMap(_map, _world.SealedCaves);
                 _fullMap.SetMap(_map, _world.SealedCaves);
                 break;
             case PlaneEventType.SealClosed:
@@ -4348,22 +4057,7 @@ public partial class TopDownMain : Node3D
     /// <summary>The pause menu's close framing: the camera closes in as the drawer slides in, and eases back as it slides away.</summary>
     void StepMenu(float dt)
     {
-        _menuBlend = _pause.IsOpen || _fanMenu.IsOpen || _folkMenu.IsOpen || _growth.IsOpen ? Mathf.Min(1f, _menuBlend + dt / MenuIn) : Mathf.Max(0f, _menuBlend - dt / MenuOut);
-        if (!_dbgLevelUp || _world.Run.Points <= 0) return;
-        // Verification (--dbg-levelup): the menu opens and spends her points, one every 1.2 s.
-        if (!_pause.IsOpen) TogglePause();
-        _spendIn += dt;
-        if (_spendIn <= 1.2f) return;
-        _spendIn = 0f;
-        ChooseSkill(OctoShoots.Core.Items.Stat.MaxHp);
-    }
-
-    /// <summary>A modifier chosen on the level-up tab: the point is spent and the tab shows it.</summary>
-    void ChooseSkill(OctoShoots.Core.Items.Stat stat)
-    {
-        if (!_world.SpendSkill(stat)) return;
-        _sfx.PlayPitched("bell_ring", 1.3f, -6f);
-        _pause.Refill(_world.Run);
+        _menuBlend = _pause.IsOpen || _growth.IsOpen ? Mathf.Min(1f, _menuBlend + dt / MenuIn) : Mathf.Max(0f, _menuBlend - dt / MenuOut);
     }
 
     /// <summary>A new level, a restart or her end: the menu is gone and the camera back at once.</summary>
@@ -4371,8 +4065,6 @@ public partial class TopDownMain : Node3D
     {
         _menuBlend = 0f;
         _pause.Shut();
-        _fanMenu.Shut();
-        _folkMenu.Shut();
         _growth.Close();
         _camera.Zoom = 1f;
     }
@@ -4392,18 +4084,8 @@ public partial class TopDownMain : Node3D
         // Esc or Start pauses and resumes; B also resumes (and closes the debug menu).
         bool esc = Input.IsActionPressed(InputSetup.Pause);
         bool back = Input.IsActionPressed(InputSetup.MenuBack);
-        // The Tide Fan's drawer: Esc and B leave it.
-        if (_fanMenu.IsOpen)
-        {
-            if (esc && !_escLatched || back && !_backLatched) CloseFan();
-        }
-        // A neighbour's drawer: Esc and B leave it.
-        else if (_folkMenu.IsOpen)
-        {
-            if (esc && !_escLatched || back && !_backLatched) CloseFolkMenu();
-        }
         // The upgrade drawer: Esc and B leave it (what is not kept goes back).
-        else if (_growth.IsOpen)
+        if (_growth.IsOpen)
         {
             if (esc && !_escLatched || back && !_backLatched) CloseGrowth();
         }
@@ -4638,8 +4320,6 @@ public partial class TopDownMain : Node3D
             _growthAsked = true;
             input.UseActive = false;
         }
-        // (In a labyrinth there are no actives: she finds its heart, or swims back out by its way.)
-        if (InLabyrinth) input.UseActive = false;
         _activeLatched = use;
         if (AutoFire(ref input)) return input;
         bool held = Input.IsActionPressed(InputSetup.Fire);
@@ -4908,7 +4588,7 @@ public partial class TopDownMain : Node3D
             }
             _world.Player.Velocity = System.Numerics.Vector2.Zero;
             input.Aim = _dbgRowWay;
-            input.Beam = _dbgTough ? (_world.Time - ExperienceTuning.CalmSeconds) % 5f < 2.5f : _world.Time < ExperienceTuning.CalmSeconds + 0.2f + 2.5f;
+            input.Beam = _dbgTough ? (_world.Time - DbgCalm) % 5f < 2.5f : _world.Time < DbgCalm + 0.2f + 2.5f;
             return true;
         }
         if (_dbgShadow)

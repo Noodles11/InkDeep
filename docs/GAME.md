@@ -4,9 +4,10 @@ The one current design of the whole game, as it is built, and the decided plan f
 Every other document goes into one part of it in detail. Where two documents disagree, the order of trust is: **this
 page**, then the system documents (§0), then DESIGN-TOPDOWN.md, then anything in `archive/`.
 
-> **The `inkdeep-crossover` branch** is rebuilding the game as the crossover of
-> [proposals/CROSSOVER.md](proposals/CROSSOVER.md). What is built of it so far is in §14; the rest of this page still
-> describes the dive the crossover starts from.
+> **The crossover is the game** ([proposals/CROSSOVER.md](proposals/CROSSOVER.md), §14). Since 0.156.0 it is its only
+> mode: the shelved dive's havens, leak caves, curse dens, requests and chains, experience and skill points, its chart
+> and its hand-drawn maps are gone from the code, and `Run.Crossover.On` with them. Where this page or a system document
+> still names one of them, it is history, not the game.
 
 ## 0. The documents
 
@@ -15,10 +16,10 @@ page**, then the system documents (§0), then DESIGN-TOPDOWN.md, then anything i
 | **GAME.md** (this page) | The whole game in brief, and the decisions that bind the rest. |
 | [THEME-BIBLE.md](THEME-BIBLE.md) | The guideline: theme, pillars, lore, look, sound, voice, and the theme tests every idea must pass. |
 | [LIGHT-AND-GRAPH.md](LIGHT-AND-GRAPH.md) | Light as life: her aura and beam, what light does, charge stones, murklings hunting light; the dive as a graph of reefs; places and sub-levels. |
-| [DIVE.md](DIVE.md) | Jellies (save slots), what she keeps and loses, the camera, havens, folk as depth bosses, leak caves, labyrinths, requests and chains. |
+| [DIVE.md](DIVE.md) | Jellies (save slots), what she keeps and loses, the camera; its havens, leak caves, requests and chains are removed (0.156.0). |
 | [ADVENTURE.md](ADVENTURE.md) | Leaks, the ink, fish that turn, corrupted fish, the abyss reef, her oral arm and the HUD's gauge, Crab Deals. |
 | [CORRUPTION.md](CORRUPTION.md) | The corruption war: every corrupted creature, meters and corruption rings, Drippus Prime, Queen Clam, light springs, her corruption meter. |
-| [FOLK.md](FOLK.md) | The five neighbours: who they are, their boss fights, their homecoming, what each opens in the haven, their chains. |
+| [FOLK.md](FOLK.md) | The five neighbours: who they are and their boss fights (their haven services and chains are removed, 0.156.0). |
 | [PEARLS.md](PEARLS.md) | Every pearl, synergy and transformation, how a pearl's look is derived, the crab's pearls. |
 | [BOSS-GENERATOR.md](BOSS-GENERATOR.md) | The rules every boss keeps, and the generator that rolls bosses. |
 | [TITLE-MENU.md](TITLE-MENU.md) | The title screen, its cards, statistics, the Sea-pedia, saves and settings. |
@@ -66,7 +67,8 @@ the reef was never being called home. It was being kept.
     real light: rock, the seabed and every creature's body stop it and cast shadows (VISUAL-SHOWCASE). In the
     crossover it is mostly a light to see by: it shows what the glow showed (the creatures in the dark, what a bubble
     vault holds), dazzles what it falls on and burns creatures at a fifth of its strength (`PlaneOptions.BeamBurn`,
-    `HerLightTuning.LightOnlyBurn`), but burns a boss's open pearl in full;
+    `HerLightTuning.LightOnlyBurn`), but burns a boss's open pearl in full. Her light only wears creatures down: it
+    takes at most 30% of a meter and never frees one; her shots do (0.154.0, ADVENTURE §8);
   - her **bubble shots** (since 0.65.0 the right trigger, a mouse click, or the arrow keys, which aim and shoot at once;
     back since 0.57.0, as before 0.13.0): thrown
     bubbles of light that ease out, rest and merge, each a small lantern burning the corrupted it lights; her attack;
@@ -74,7 +76,7 @@ the reef was never being called home. It was being kept.
     crossover its toggle has no default button).
 - **Her life is her light.** What hurts her corrupts her; her corruption meter is the minimap's bezel and the gauge on
   the HUD. Murklings drink her light. It comes back from cores (the light freed creatures leave), light orbs, light
-  springs, healing pearls, havens and a sealed leak cave. Full of corruption, she dims and the dive ends (DIVE §2).
+  springs and healing pearls. Full of corruption, she dims and the dive ends (DIVE §2).
 - **Her active pearl** is used with its own button and recharges; she carries one at a time.
 - **Controls:** move, aim, shoot (RT / click / arrows), beam on/off (RB / Ctrl), glow (unbound by default), dash, dive,
   active pearl, review pearls, pause; **tilt the camera** (0.138.0): C held and the mouse moved up or down, or Select
@@ -105,26 +107,23 @@ the reef was never being called home. It was being kept.
 
   Every depth but 10 and 11 has a boss arena in its sea, its boss from the biome's roster (§7). The looks were drawn for
   five depths: two depths share each (`ReefLook.For`).
-- **The shelved dive's depths** (not played while `Crossover.On`): a depth is a graph of reefs (LIGHT-AND-GRAPH §6),
-  four rows of two to three reefs, then the boss's reef, its bosses the neighbours (DIVE §5). Each reef
-  has two to three holes down, each ringed in the colour of the reef it leads to (a plain reef, a clam room, a curse
-  den, the boss). The pause menu's chart shows what she has seen of the graph.
-- **Havens** (DIVE §4): small safe sub-levels behind a third of the reefs' mouths, always bright, each with its shop
-  and a pick of the services she has unlocked. Entering one heals her whole and banks everything she carries.
+- **The dive's reef graph** (`Run.DiveGraph`) is kept only as the roll every level's plan is drawn from
+  (`LevelPlan.For`), so the levels stay the same; its havens are never planned and nothing shows the graph (the pause
+  menu's chart is gone, 0.156.0).
 - **Between open levels the dive is a sweep** (0.128.0, DIVE §3): the cut at her plane goes 21 m (a band) down
   through the reef volume, the reef rising past her so its walls change shape under the hatched cap, while she drifts
-  to her landing; the level below then starts on the same tiles with the same image. Into and out of template levels
-  (a boss's arena, a haven) the dive is the iris.
-- **What she keeps** (DIVE §2): her level, skills and freed folk always; what is banked (pearls and shells) between
-  dives; what she carries since the last haven is lost if she dims.
+  to her landing; the level below then starts on the same tiles with the same image. Into and out of a boss's arena
+  the dive is the iris.
+- **What she keeps** (DIVE §2): her treasures and freed folk always; her pearls and shells for the run.
 
 ## 5. A reef
 
 - **Its leak** (ADVENTURE §1): a brittle star of ink over the shut hole, seen only in light. Its ink spreads as dots
   through the water, and murklings bud out of it (ADVENTURE §4). Sealing it with her light opens every hole of the reef, sends
-  a wave of light out that dissolves the ink and briefly shows the corrupted it touches, and pays her experience.
-- **Its places** (LIGHT-AND-GRAPH §7): secrets (sealed walls with labyrinths behind), shops, shell caches, Crab Deals,
-  clams, leak caves (sub-levels with their own leak, harmful until sealed) and the holes. A template gives each reef
+  a wave of light out that dissolves the ink and briefly shows the corrupted it touches. (The game's levels place no
+  leaks: its murklings come out of the dark, §14. The sim keeps the leak for its tests.)
+- **Its places** (LIGHT-AND-GRAPH §7): shops, shell caches, Crab Deals, clams, light shrines and the holes (no secret
+  rooms, leak caves or curse dens in the game). A template gives each reef
   its subject and cast (DESIGN-TOPDOWN §4.8).
 - **Its light**: light springs where she heals, charge stones (40 to a level, 7 m apart) any light of hers lights
   (her beam or her glow) and that **stay lit for good** (0.113.0, `ChargeStone.Kept`: never fading, nothing drinking
@@ -304,7 +303,12 @@ emptied, it is freed, leaving a core of light.
   wears a faint pixel-wide outline in the reef boundary's hue; they wear no ring. Only the black shell squashes and
   stretches: its core of light stays put and the same size, dithered as if caught behind the shell (0.152.0). Its
   core looks just like a lumen and wanders like one while it sleeps, turning red only as her light wakes it or once it
-  has her for its target; swum into blind, a sleeping one wakes on her and strikes her (0.153.0).
+  has her for its target; swum into blind, a sleeping one wakes on her and strikes her (0.153.0). Its outline turns
+  the core's red with it and ripples out three times as it goes red; its wind-up is the old slingshot (a C bent back
+  from her), its dash a tear drop thick toward her with a dithered tail; an elite's pull is hot air drawn in to it
+  (0.154.0). One clinging to her circles her close, drinking her light through a tube of dithered black specks
+  streaming to her with a thin line of her light streaming back up its middle, its core wiggling; struck, only its
+  shell takes her light's fill, its core flashing a lumen's colour on top (0.155.0).
 - **Kept, switched off** (CORRUPTION; ADVENTURE §3–4): the war's creatures (Blightroots, Blotters, Thumpsquirts,
   Inkwardens, Lashjaws, their dens) and the fish that turn (spiked, tadpole and shoal murklings, Hearthguards).
 - **Planned** (proposals/DEEP-FISH-PROPOSAL.md): two fish of their own for each depth.
@@ -379,21 +383,18 @@ emptied, it is freed, leaving a core of light.
   - Her energy and growth are saved with her dive and with her jelly, as her skills are.
   - `--dbg-grow=N` opens the drawer with N energy; `--dbg-lay=Power,Blue,…` clicks its rows. Tests: `GrowthTests`.
 
-- **Pearls are swallowed, for good**, in a short ritual, and circle her bell (PEARLS). 72 are designed and 41 work on the
-  plane; 13 are actives (she carries one). A pearl looks like what it does: its colour from its strongest effect, an
-  icon engraved for its kind (`PearlKey`).
-- **Found** in clams, shops, labyrinths, boss pearls, Crab Deals (paid in health), request rewards and the folk's
-  chains. **Achievements** unlock pearls into the pools (DESIGN-TOPDOWN §8).
+- **Pearls are swallowed** in a short ritual and circle her bell. The collectible twelve each have their own
+  procedural engraving (`PearlKey`) and shot caption. Older pearl IDs still load from saves.
 - **On her beam**: fire rate is its tick rate, shot speed its carry, knockback its light pressure; pearls split it into
   rays, a helix, a floodlight (proposals/BEAM-PEARLS-PLAN.md has the rest of the carry-over).
 - **Her light's colours** (LIGHT-AND-GRAPH §10): Fire Coral, Glowing Moss and Frost Kelp tint her light ember, bloom and
   frost; a split beam deals them across its rays, and where they meet on a creature they mix as light does (sunfire,
   shatter, lull, daybreak), each mix doing more. Coloured light colours charge stones.
-- **Her light's paths on rock** (LIGHT-AND-GRAPH §11): Mirror Scale bounces it, Mitosis forks it, Boomerang Shrimp
+- **Her light's paths on rock** (LIGHT-AND-GRAPH §11): Ricochet Rounds bounces it, Split Rounds forks it, Boomerang Shrimp
   sends it back along its way, Ghost Jelly takes it through thin walls; the rays born take each other's words where
   they land (Cathedral, Hall of Mirrors), always with less light than arrived.
-- **Her light's rhythms** (LIGHT-AND-GRAPH §12): held steady her beam focuses (Pearl Diver), held long it spins up
-  (Sardine Run), held on a creature it snaps (Pistol Shrimp Claw), and Glow Burst makes it beat; Pearl Necklace, Depth
+- **Her light's rhythms** (LIGHT-AND-GRAPH §12): held steady her beam focuses (Charge Rifle), held long it spins up
+  (Spin-Up Machine Gun), held on a creature it snaps (Concussion Rounds), and Glow Burst makes it beat; Pearl Necklace, Depth
   Charge and String of Pearls name where they meet.
 - **Her light's paths in the open** (LIGHT-AND-GRAPH §13): it leans toward creatures (Anglerfish Lure), flares
   (Starfish Arm), leaves pools of light that burn on, painting the reef (Bubble Coral), and arcs (Electric Eel Tail);
@@ -407,15 +408,13 @@ emptied, it is freed, leaving a core of light.
   they meet; the lantern forms (three pearls of a tag) re-theme her light: Kraken Form's crown, Neon Rave's seven
   colours in turn, Coral Reef's mending afterlight, Shark Mode's hot beam and Frenzy, Pirate's gilded light; and the
   crab's Black Sun, whose shadows burn.
-- **The catalogue** (docs/PEARLS.md, generated from it): 61 pearls in play, each a word of her light's grammar
-  (shape, path, colour, rhythm, echo, glow), a plain stat, an active or the crab's; 14 constellations and 5 lantern
-  forms, each announcing itself. The pause menu's Stats tab reads her light back in those words above her numbers
-  (beam reach and width, tick rate, carry); the Sea-pedia lists the pearls by kind.
+- **The catalogue** (docs/PEARLS.md) lists the current pickups, starting abilities and dormant entries.
+  The Sea-pedia tracks the twelve collectible pearls.
 
 ## 9. Growth and the jelly
 
-- **Experience** (DESIGN-TOPDOWN §2.6) comes from setting things right: cleansing a level's corruption (a step every
-  tenth), freeing fish, freeing bosses. Each level is a **skill point**, laid on one of her modifiers in the pause menu.
+- **She grows with her light's energy** (§8, `PlaneGrowth.cs`), laid at a light spring. Experience and skill points
+  are gone (0.156.0; an old save's are ignored).
 - **Her look**: a new save is made on the title's jelly card (`LookForm`): no name to give (since 0.111.0 every save is
   Clementine's, its card named by its place, "Save 1" to "Save 3", and showing where her dive stands: its depth and
   its time so far, or the depth the next begins at), and since 0.121.0 nothing to choose: she wears the default gonads (`JellyLook`); nothing changes them (the haven's mirror is gone since 0.123.0). **Her colours are not picked
@@ -425,14 +424,10 @@ emptied, it is freed, leaving a core of light.
   the warm pool under her follow. Her plain warm gold light gives the tangerine she always had. Old saves' colours are
   not worn, and `data/clementine_color.cfg` and the F1 menu's colour pickers are gone.
 
-## 10. The folk, the requests, the chains
+## 10. The folk
 
-- **The folk** (FOLK.md): Grandmother Tull opens the Tide Fan, Kip nothing since the mirror went (0.123.0), Fennel the Brood Bed (shells left with him
-  are never lost), Ottilie the shell shop, Bubbles the Dusk Dance (skill points laid anew). Freed folk never fight for
-  her. Each speaks a line or two from her home; Clementine never speaks.
-- **Requests** (DIVE §7): the Tide Fan ties asks for the depth she is diving (seal leaks, free a prime, seal a
-  leak cave, wash ash); she carries two and unties them at the next haven.
-- **Chains**: each freed neighbour's short quest, its last step paying her active pearl.
+- **The folk** (FOLK.md) are bosses only: freed, a neighbour goes home and is never fought again. Their homecoming
+  services in the haven, the Tide Fan's requests and their chains were removed with the haven (0.156.0).
 
 ## 11. On the screen
 
@@ -467,15 +462,15 @@ emptied, it is freed, leaving a core of light.
 The [Lantern Passage visual study](VISUAL-STUDY.md) uses procedural chalk-matte reef textures and three lamp shapes, with the crossover's camera (merged in 0.114.0: its tilt and zoom, no yaw, no lead toward her beam). It runs on the same swim-plane simulation with its own light and Murkling tuning.
 
 - **The HUD** (DESIGN-TOPDOWN §9, ADVENTURE §6): top left, Clementine seen from above with her four oral arms as her
-  stats (health, inner light, the active pearl's charge, experience) and her shells beside her; top right the minimap,
-  its bezel her corruption meter; top centre a dot per leak. Messages slide down from the top edge. Nothing else stays on
+  stats (health, inner light, the active pearl's charge) and her shells beside her (§14, `HudView.DrawBars`); top right
+  the sea's minimap. Messages slide down from the top edge. Nothing else stays on
   the screen.
 - **On the reef**: corruption rings round the corrupted she can see; the pearl she is absorbing on its own card.
 - **Readable at a glance** (VISUAL-SHOWCASE, "The order of the eye"): outside her light the reef is grey and quiet and
   never outshines her; what she
   cannot see near her troubles the water and is heard (CORRUPTION, "Sensing the unseen"). A wholly cleansed reef gets
   its full colour back.
-- **The pause menu**: Level up, Stats, Pearls, Achievements, Requests, Chart.
+- **The pause menu**: Stats, Pearls, Achievements (0.156.0).
 - **The title** (TITLE-MENU): the three jellies over a live sea; statistics; the Sea-pedia; settings.
 - **The codex** (0.89.0, TITLE-MENU §4.4): the Sea-pedia's places, creatures, bosses, reef life, plants, waters and
   stones, and biomes, each entry locked until she first finds it in play (enters the place, faces the creature, sees
@@ -512,9 +507,20 @@ The [Lantern Passage visual study](VISUAL-STUDY.md) uses procedural chalk-matte 
 
 ## 14. The crossover, built so far
 
-The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). The game runs with its switch
-(`Run.Crossover.On`); the sim takes it as a parameter (`LevelPlan.For`, `TopDownGenerator.Generate`: `crossover`), so
-the tests of the dive still test the dive.
+The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). Since 0.156.0 it is the only mode: the
+switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
+and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
+
+- **0.156.0, one mode:** removed the dive's havens (and the hand-drawn map loader, `HandLayout`, Lantern Bay's
+  `data/maps/haven.json`), leak caves, curse dens, the Tide Fan's requests and the folk's chains, experience and skill
+  points (the pause menu's Level up tab, the HUD's old bell gauge), the dive chart tab, the minimap view (`MinimapView`),
+  the ash, the folk's bay talk, the haven's fan and their save fields (old saves still load; their fields are skipped),
+  the liquid murkling body's drawing path (`BlightView`'s lenses, `murk_hole.gdshader`: the game's murklings are ruby)
+  and the `RequestRibbons` view setting. Kept on purpose: `--visual-style=original`, `--no-ink`, `--dbg-tilted` (launch
+  flags for comparison); the sim's `PlaneOptions` switches its tests set (`RubyMurklings`, `Glow`, `InkMurklings`,
+  `Adventure`); and, still in the code though the game's levels never reach them, the leak and its staples and seals,
+  the secret rooms' labyrinths, the dive generator's non-template caves, the ride doors of region mouths and the dive
+  graph (whose roll the plans keep).
 
 - **Step 1 (0.49.0), shelving:** the game's camera is straight down and orthographic (`CameraRig.Flat`), framing
   the same ground the tilted one did at her (`--dbg-tilted` brings the tilted view back for comparison); the title's
@@ -600,7 +606,7 @@ the tests of the dive still test the dive.
   and a gurgle) and adds 4% of the boss's own light to its corruption, to at most 60% more; a fish just leaves. It
   stops when the boss is freed; the Crack then opens as before and is the way down (the **vortex**, restyled with the
   ink look). The HUD's ring turns to a swirl of ink once the current runs, and she is told ("The current rises").
-  **Queen Clam** is the first depth's boss (`BossRoster.For(…, crossover)`; no neighbour waits there), so the first
+  **Queen Clam** is the first depth's boss (`BossRoster.For`; no neighbour waits there), so the first
   depth plays through: four template levels with the dive clock, then her arena, then the next depth. Not done: the
   current is not drawn yet (only what it carries moves), and the second vortex at a branch waits for the depths'
   branches (step 7).
@@ -819,7 +825,7 @@ the tests of the dive still test the dive.
     little light;
   - **murklings as small black holes**: a lightless body, a photon ring and the water bent and whirling round it while
     her light is on it, its core in her light's colour, its ink peeling off toward her and burning away, the water drawn
-    in as it regrows, an implosion when freed (`murk_hole.gdshader`);
+    in as it regrows, an implosion when freed (`murk_hole.gdshader`; the liquid body and its lens are gone since 0.156.0, the murklings ruby);
   - her beam strips the corruption off what it lights in layers of violet brackets (no longer shimmering the water);
   - a murkling's birth shows only where light falls on it, rising with a hot-air ripple of the water.
   (Not brought over: the cube branch's camera changes and its own cube-reef systems.)

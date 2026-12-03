@@ -541,11 +541,10 @@ public class CorruptionTests
     }
 
     [Fact]
-    public void AboutHalfTheLevelsHaveALightSpringThatWashesHerCorruptionAway()
+    public void EveryLevelButABossesHasALightSpringThatWashesHerCorruptionAway()
     {
         var ids = TestLevels.All(_ => true).Take(16).ToList();
-        int with = ids.Count(id => LightSprings.Of(TestLevels.Get(id)).Count > 0);
-        Assert.InRange(with, 3, 13);
+        Assert.All(ids.Where(id => !LevelPlan.For(TestLevels.Seed, id).HasBoss), id => Assert.Single(LightSprings.Of(TestLevels.Get(id))));
         var map = TestLevels.Get(ids.First(id => LightSprings.Of(TestLevels.Get(id)).Count > 0));
         var w = World(map);
         Quiet(w);
@@ -959,8 +958,9 @@ public class CorruptionTests
         var w = Level(p => TestLevels.General(p) && !p.HasBoss && p.Id.Level > 1);
         Quiet(w);
         var her = w.Player.Position;
-        var at = her + new Vector2(0f, -7f);
-        Assert.True(w.Clear(at, 1f) && w.Clear(her, 1f));
+        var at = Enumerable.Range(0, 16).Select(k => her + 7f * new Vector2(MathF.Sin(k * MathF.Tau / 16f), -MathF.Cos(k * MathF.Tau / 16f)))
+            .First(p => w.Clear(p, 1f) && w.Clear(Vector2.Lerp(her, p, 0.5f), 1f));
+        Assert.True(w.Clear(her, 1f));
         var t = new Thumpsquirt { Position = at, Seed = 1f };
         w.Thumpsquirts.Add(t);
         var seen = new System.Collections.Generic.List<PlaneEventType>();

@@ -55,7 +55,7 @@ public sealed partial class PlaneWorld
         var p = Player;
         var to = p.Position - murk.Position;
         float d = to.Length();
-        if (InHaven || d >= murk.Radius + Radius) return;
+        if (d >= murk.Radius + Radius) return;
         var dir = SafeNormalize(to);
         murk.IlluminationTicks = MurklingWakeTicks;
         murk.Activated = true;

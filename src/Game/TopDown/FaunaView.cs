@@ -35,8 +35,6 @@ public partial class FaunaView : Node3D
 
     readonly Dictionary<PlaneFauna, Shown> _shown = new();
     readonly HashSet<PlaneFauna> _seen = new();
-    readonly Dictionary<Murkling, Node3D> _traits = new();
-    readonly HashSet<Murkling> _traitSeen = new();
     float _time;
 
     const float Swim = LevelMap.SwimBand - 0.25f;
@@ -76,8 +74,6 @@ public partial class FaunaView : Node3D
     {
         foreach (var s in _shown.Values) s.Root.QueueFree();
         _shown.Clear();
-        foreach (var t in _traits.Values) t.QueueFree();
-        _traits.Clear();
     }
 
     Shown Make(PlaneWorld world, PlaneFauna f)
@@ -208,59 +204,6 @@ public partial class FaunaView : Node3D
                 _shown[f].Root.QueueFree();
                 _shown.Remove(f);
             }
-        SyncTraits(world, blight);
     }
 
-    void SyncTraits(PlaneWorld world, BlightView blight)
-    {
-        _traitSeen.Clear();
-        foreach (var m in world.Murklings)
-        {
-            if (world.Options.RubyMurklings || m.Trait == MurkTrait.None || !m.Alive) continue;
-            _traitSeen.Add(m);
-            if (!_traits.TryGetValue(m, out var v)) _traits[m] = v = MakeTrait(m);
-            v.Visible = blight.Shown(m) && !m.Budding;
-            v.Position = new Vector3(m.Position.X, LevelMap.SwimBand, m.Position.Y);
-            float r = m.Radius;
-            v.Scale = Vector3.One * r;
-            if (m.Trait == MurkTrait.ChitinMirror) v.Rotation = new Vector3(0f, -m.Shell, 0f);
-        }
-        List<Murkling>? gone = null;
-        foreach (var m in _traits.Keys)
-            if (!_traitSeen.Contains(m)) (gone ??= new()).Add(m);
-        if (gone is null) return;
-        foreach (var m in gone)
-        {
-            _traits[m].QueueFree();
-            _traits.Remove(m);
-        }
-    }
-
-    Node3D MakeTrait(Murkling m)
-    {
-        // (Unit-sized, scaled by its radius each frame.)
-        var (mesh, mat) = m.Trait switch
-        {
-            // A glassy half-shell (a hemisphere laid on its side, its dome toward the shell's facing).
-            MurkTrait.ChitinMirror => ((Mesh)new SphereMesh { Radius = 1.08f, Height = 1.08f, IsHemisphere = true, RadialSegments = 24, Rings = 8 },
-                new StandardMaterial3D { AlbedoColor = new Color(0.75f, 0.8f, 0.85f, 0.45f), Metallic = 0.9f, Roughness = 0.05f, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, CullMode = BaseMaterial3D.CullModeEnum.Disabled }),
-            // A crystal skin over its whole body.
-            MurkTrait.Refractor => (new SphereMesh { Radius = 1.15f, Height = 2.3f },
-                new StandardMaterial3D { AlbedoColor = new Color(0.8f, 0.85f, 0.9f, 0.18f), Roughness = 0.02f, Metallic = 0.3f, Transparency = BaseMaterial3D.TransparencyEnum.Alpha }),
-            // A thin rim in the band it lets through.
-            MurkTrait.BandWard => (new TorusMesh { InnerRadius = 1.05f, OuterRadius = 1.15f },
-                new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = m.Ward switch { LightHue.Red => new Color(0.9f, 0.25f, 0.2f, 0.7f), LightHue.Green => new Color(0.3f, 0.9f, 0.4f, 0.7f), _ => new Color(0.3f, 0.5f, 1f, 0.7f) }, Transparency = BaseMaterial3D.TransparencyEnum.Alpha }),
-            // A grey, ashen fringe.
-            _ => (new TorusMesh { InnerRadius = 1f, OuterRadius = 1.35f, RingSegments = 6 },
-                new StandardMaterial3D { AlbedoColor = new Color(0.35f, 0.35f, 0.35f, 0.5f), Roughness = 1f, Transparency = BaseMaterial3D.TransparencyEnum.Alpha }),
-        };
-        var holder = new Node3D();
-        holder.AddChild(new MeshInstance3D
-        {
-            Mesh = mesh, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            RotationDegrees = m.Trait == MurkTrait.ChitinMirror ? new Vector3(0f, 0f, -90f) : Vector3.Zero,
-        });
-        AddChild(holder);
-        return holder;
-    }
 }

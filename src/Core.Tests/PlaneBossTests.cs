@@ -119,12 +119,12 @@ public class PlaneBossTests
     }
 
     [Fact]
-    public void EveryDepthMeetsDrippusPrimeTougherTheDeeper()
+    public void EveryDepthAfterTheFirstMeetsDrippusPrimeTougherTheDeeper()
     {
-        var bosses = Enumerable.Range(1, 6).Select(d => OctoShoots.Core.Bosses.BossRoster.For(7UL, 1, d)).ToList();
+        var bosses = Enumerable.Range(2, 5).Select(d => OctoShoots.Core.Bosses.BossRoster.For(7UL, 1, d)).ToList();
         Assert.All(bosses, b => Assert.Equal("Drippus Prime", b.Name));
         Assert.All(bosses, b => Assert.True(b.Blockade));
-        Assert.Equal(DrippusTuning.Meter, bosses[0].Hp);
+        Assert.True(bosses[0].Hp >= DrippusTuning.Meter);
         for (int i = 1; i < bosses.Count; i++) Assert.True(bosses[i].Hp > bosses[i - 1].Hp);
     }
 

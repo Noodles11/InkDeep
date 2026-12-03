@@ -118,7 +118,7 @@ public sealed partial class PlaneWorld
             if (poi.Kind == PoiKind.Secret && !Map.Labyrinth) continue;
             if (poi.Kind == PoiKind.Secret && SecretHoldsPearl(Map.Seed, Map.Depth, Map.Level, Map.Attempt, pi))
             {
-                var offer = PlaneRun.PortedPearls.Where(id => Run.CanOffer(id) && Pearls.All(q => q.ItemId != id)).ToList();
+                var offer = Run.Offer("secret", Pearls.Select(q => q.ItemId));
                 if (offer.Count > 0)
                 {
                     var pick = new Rng(SecretSeed(Map.Seed, Map.Depth, Map.Level, Map.Attempt, pi) ^ 0x9E37UL);
@@ -167,8 +167,7 @@ public sealed partial class PlaneWorld
     {
         Vector2 side = new(-facing.Y, facing.X);
         // (A template level's shop offers from the shop pool, priced by quality: CROSSOVER.md §7.)
-        var offer = Map.Templated ? Run.Offer("shop", Pearls.Select(q => q.ItemId))
-            : PlaneRun.PortedPearls.Where(id => Run.CanOffer(id) && Pearls.All(q => q.ItemId != id)).ToList();
+        var offer = Run.Offer("shop", Pearls.Select(q => q.ItemId));
         Vector2 Slot(int i) => shop.Position + side * ((i - (PlaneEconomyTuning.Slots - 1) * 0.5f) * 2.4f) - facing * 0.8f;
         if (offer.Count > 0 && rng.NextFloat() < PlaneEconomyTuning.PearlOffered)
         {

@@ -234,7 +234,9 @@ other creature in the arena. Boss projectiles are ink and her light cannot clear
 
 **Cut or shelve** (they belong to a long saved dive, not a 40-minute run): havens, requests, chains, the mirror,
 **experience and skill points**, the dive graph, the reef director, leaks and leak caves, labyrinths. The healthy
-reef fish stay as decoration in the start cave and shops.
+reef fish stay as decoration in the start cave and shops. *(Done, 0.156.0: havens, requests, chains, experience and
+skill points and leak caves are cut from the code (GAME.md §14); the dive graph is kept as the plans' roll, and the leak
+and labyrinth code stays in the sim, unreached by the game's levels.)*
 
 **Keep and adapt:**
 

@@ -27,12 +27,8 @@ public sealed class Jelly
 {
     public string Name { get; set; } = "";
     public JellyLook Look { get; set; } = new();
-    /// <summary>Her level and the experience toward the next; only sealing leaks gives experience.</summary>
+    /// <summary>Her level (an older save's; nothing raises it now).</summary>
     public int Level { get; set; } = 1;
-    public int Xp { get; set; }
-    /// <summary>Skill points not yet spent, and the points spent (by stat name): the only way her stats change.</summary>
-    public int Points { get; set; }
-    public Dictionary<string, int> Skills { get; set; } = new();
     /// <summary>Her light's energy not yet laid, and what she has grown with it (by GrowthStat name): PlaneGrowth.cs.</summary>
     public float Energy { get; set; }
     public Dictionary<string, float> Growth { get; set; } = new();
@@ -46,17 +42,8 @@ public sealed class Jelly
     public HashSet<string> Freed { get; set; } = new();
     /// <summary>The treasures she has found (docs/proposals/CROSSOVER.md §5.2): kept for good, waiting at the start of every run.</summary>
     public HashSet<string> Treasures { get; set; } = new();
-    /// <summary>Her progress through each freed neighbour's key quest chain (Chains): the step she is on, and how far along it.</summary>
-    public Dictionary<string, List<int>> Chains { get; set; } = new();
     /// <summary>Her world's seed code: every leak cave is grown from it.</summary>
     public string Seed { get; set; } = "";
-    /// <summary>
-    /// The Tide Fan's requests (docs/archive/QUESTS-PROPOSAL.md): per region, the ribbons tied on it (a place each, null where
-    /// one was taken), the requests she carries, and how many ribbons have ever been tied for each region.
-    /// </summary>
-    public Dictionary<string, List<Request?>> Fan { get; set; } = new();
-    public List<Request> Carried { get; set; } = new();
-    public Dictionary<string, int> Tied { get; set; } = new();
     /// <summary>Her dive under way (docs/DIVE.md §1), as it stood at the start of its level; null between dives.</summary>
     public SuspendedRun? Dive { get; set; }
     /// <summary>How many dives she has ended (a new one's seed comes from her own and this, Run.Dives.SeedOf).</summary>
@@ -66,30 +53,6 @@ public sealed class Jelly
     public string Played { get; set; } = "";
     /// <summary>Her time played on the open reef (seconds): the clock the shut mouths reopen by.</summary>
     public double PlaySeconds { get; set; }
-}
-
-/// <summary>
-/// One request off the Tide Fan (docs/archive/QUESTS-PROPOSAL.md §3): what it asks (Kind: seal, prime, den or ash), in which
-/// region and (seal, den) behind which mouth, its level, who tied it (an index into its kind's posters), what it pays
-/// (a passive pearl or none, silver shells, experience), and how far along it is.
-/// </summary>
-public sealed class Request
-{
-    public string Kind { get; set; } = "";
-    public string Region { get; set; } = "";
-    public int Mouth { get; set; } = -1;
-    public int Level { get; set; } = 1;
-    public int Poster { get; set; }
-    public string? Pearl { get; set; }
-    public int Shells { get; set; }
-    public int Xp { get; set; }
-    public int Goal { get; set; } = 1;
-    public int Progress { get; set; }
-    /// <summary>Its number among the ribbons ever tied for its region.</summary>
-    public int Number { get; set; }
-
-    [System.Text.Json.Serialization.JsonIgnore]
-    public bool Done => Progress >= Goal;
 }
 
 /// <summary>How she looks (docs/GAME.md §9): every colour as #RRGGBB, any colour the player likes.</summary>
@@ -228,8 +191,6 @@ public sealed class SuspendedRun
     public int Lane { get; set; }
     /// <summary>The crossover's branch she took at the arena above (LevelId.Branch; an older save's: 0).</summary>
     public int Branch { get; set; }
-    /// <summary>That reef is a haven (docs/DIVE.md §4).</summary>
-    public bool Haven { get; set; }
     /// <summary>The saved moment uses the new layout for the run's last two depths.</summary>
     public bool FinaleLayout { get; set; }
     public OctoShoots.Core.Gen.TopDown.SeaPoint? SeaArrival { get; set; }
@@ -237,16 +198,15 @@ public sealed class SuspendedRun
     public List<string> Reefs { get; set; } = new();
 
     /// <summary>Where the run stands, as the HUD names it.</summary>
-    public string Where => OctoShoots.Core.Run.Crossover.Where(new OctoShoots.Core.Gen.TopDown.LevelId(Cycle, Depth, Level) { Haven = Haven });
+    public string Where => OctoShoots.Core.Run.Crossover.Where(new OctoShoots.Core.Gen.TopDown.LevelId(Cycle, Depth, Level));
 
     /// <summary>The reef she is on, as the dive's graph has it (an older save's level: lane 0 of its row).</summary>
     public OctoShoots.Core.Gen.TopDown.LevelId Reef()
     {
         int depth = Math.Clamp(Depth, 1, OctoShoots.Core.Gen.TopDown.LevelPlan.Depths);
         var id = new OctoShoots.Core.Gen.TopDown.LevelId(Math.Max(1, Cycle), depth, Math.Clamp(Level, 1, OctoShoots.Core.Run.DiveGraph.RowsOf(depth))) { Lane = Math.Max(0, Lane), Branch = Math.Clamp(Branch, 0, 1) };
-        // (The crossover has no levels: its depth's start.)
-        if (OctoShoots.Core.Run.Crossover.On && !Haven) return OctoShoots.Core.Run.Crossover.Normalize(id);
-        return OctoShoots.Core.Run.SeedCode.TryParse(Seed, out var seed) ? OctoShoots.Core.Run.DiveGraph.Of(seed).Resolve(id) : id;
+        // (The game has no levels: its depth's start. An older save's haven comes back as its depth's start too.)
+        return OctoShoots.Core.Run.Crossover.Normalize(id);
     }
 
     /// <summary>A reef as the save keeps it, and back.</summary>
@@ -265,11 +225,6 @@ public sealed class SuspendedRun
     public int Shells { get; set; }
     /// <summary>How charged her active pearl was (0–1).</summary>
     public float ActiveCharge { get; set; } = 1f;
-    /// <summary>Her experience: toward the next level, her level, unspent skill points, and the points spent (by stat name).</summary>
-    public int Xp { get; set; }
-    public int XpLevel { get; set; } = 1;
-    public int Points { get; set; }
-    public Dictionary<string, int> Skills { get; set; } = new();
     /// <summary>Her light's energy not yet laid, and what she has grown with it (by GrowthStat name): PlaneGrowth.cs.</summary>
     public float Energy { get; set; }
     public Dictionary<string, float> Growth { get; set; } = new();

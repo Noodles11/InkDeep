@@ -55,27 +55,6 @@ public class PlaneCurrentTests
         }
     }
 
-    [Fact]
-    public void ALeakDoesNotPush()
-    {
-        var w = World();
-        var v = w.Leaks[0];
-        foreach (float d in new[] { 0.5f, 3f, 8f })
-            Assert.Equal(Vector2.Zero, w.CurrentAt(v.Position + new Vector2(d, 0f), main: false));
-    }
-
-    [Fact]
-    public void NoCreatureGetsUnderALeak()
-    {
-        var w = World();
-        var v = w.Leaks[0];
-        var fish = w.ReefFish[0];
-        fish.Position = v.Position;
-        var at = fish.Position;
-        Run(w, 0.1f);
-        Assert.True(Vector2.Distance(fish.Position, v.Position) >= AdventureTuning.LeakClear - 0.5f);
-    }
-
     static (PlaneWorld World, PlaneBoss Boss) AtTheBoss(float share)
     {
         var w = World(boss: true);

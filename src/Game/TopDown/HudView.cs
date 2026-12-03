@@ -92,8 +92,6 @@ public partial class HudView : Control
     /// length and width (root → tip); the shell counter's size beside the bell.</summary>
     static readonly Vector2 BellAt = new(Margin + 64f, Margin + 50f);
     const float BellRadius = 42f, ArmTop = 30f, ArmGap = 17f, ArmLength = 150f, ArmRoot = 10f, ArmTip = 6.5f, GaugeShell = 22f;
-    ColorRect _bell = null!;
-    ShaderMaterial _bellLook = null!;
     float _lastCharge = 1f, _used;
     /// <summary>
     /// The open reef's second and third slots (docs/archive/RPG-PROPOSAL.md §5.2): small pearls right of her bell, their charge
@@ -129,9 +127,6 @@ public partial class HudView : Control
             },
         });
         _counterShell = ShellMesh();
-        _bellLook = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/hud_bell.gdshader") };
-        _bell = new ColorRect { Material = _bellLook, MouseFilter = MouseFilterEnum.Ignore, Visible = false, Position = BellAt - Vector2.One * BellRadius, Size = Vector2.One * BellRadius * 2f };
-        AddChild(_bell);
     }
 
     MeshInstance3D ShellMesh()
@@ -320,47 +315,21 @@ public partial class HudView : Control
         _energyPulse = Mathf.Max(0f, _energyPulse - dt * 2.5f);
         _time += dt;
         _adventure = world.Options.Adventure;
-        // (The crossover's plain bars, in place of her bell's arms.)
-        _plain = OctoShoots.Core.Run.Crossover.On;
         Danger = world.Danger;
         if (_adventure)
         {
             float max = Mathf.Max(world.Run.MaxHp, 1f);
-            _maxShare = Mathf.MoveToward(_maxShare, AdventureTuning.ArmLength(max) / AdventureTuning.ArmBase, dt);
-            float health = Mathf.Clamp(world.Player.Hp / max, 0f, 1f);
-            if (health < _health - 1e-4f)
-            {
-                _hurt = 1f;
-                // The lost piece frays off her arm.
-                _frays.Add((health, _healthShown, 0f));
-                _healthShown = health;
-            }
-            _health = health;
-            _healthShown = Mathf.MoveToward(_healthShown, _health, dt * 0.8f);
-            // Her light in pips (docs/proposals/CROSSOVER.md §6): beads of light down her first arm.
-            _pips = world.Run.Pips;
+            // Her light in pips (docs/proposals/CROSSOVER.md §6).
             int halves = OctoShoots.Core.Plane.LightPips.Halves(world.Player.Hp);
             if (halves < _halves) _pipLost = 1f;
             _halves = halves;
             _maxHalves = OctoShoots.Core.Plane.LightPips.MaxHalves(world.Run.MaxHp);
             _pipLost = Mathf.MoveToward(_pipLost, 0f, dt * 2f);
-            _hurt = Mathf.MoveToward(_hurt, 0f, dt * 2.5f);
-            _xpFull = world.Run.Points > 0 && !OctoShoots.Core.Run.Crossover.On;
-            _xpShare = _xpFull ? 1f : Mathf.Clamp(world.Run.Xp / (float)Mathf.Max(world.Run.XpNeeded, 1), 0f, 1f);
-            _xpLevel = world.Run.XpLevel;
             _active = world.Run.Active?.Active is not null ? world.Run.Active : null;
             _charge = _active is null ? 0f : world.Run.ActiveCharge;
             if (_active is not null && _lastCharge >= 1f && _charge < 1f) _used = 1f;
             _lastCharge = _active is null ? 1f : _charge;
             _used = Mathf.MoveToward(_used, 0f, dt * 2.5f);
-            for (int i = _frays.Count - 1; i >= 0; i--)
-            {
-                var f = _frays[i];
-                f.Age += dt;
-                if (f.Age > FrayTime) _frays.RemoveAt(i);
-                else _frays[i] = f;
-            }
-            SyncBell();
             if (_shells > 0) _shellsSeen = true;
         }
         _titleAge += dt;
@@ -430,7 +399,7 @@ public partial class HudView : Control
     {
         if (Danger <= 0) return;
         const int fs = 26;
-        var start = _plain ? ShellIcon + new Vector2(70f, 9f) : BellAt + new Vector2(BellRadius + 16f, 40f);
+        var start = ShellIcon + new Vector2(70f, 9f);
         float shake = 0.7f + 0.9f * Danger;
         var col = new Color(1f, 0.38f, 0.26f);
         for (int i = 0; i < Danger; i++)
@@ -506,7 +475,7 @@ public partial class HudView : Control
             Outlined(TitleStyle.Mono, new Vector2(Margin + 6f, HudBell.Y + 54f), status, 14, ink);
             return;
         }
-        var c = _plain ? HpDot(Mathf.Max(1, (_maxHalves + 1) / 2)) + new Vector2(6f, 0f) : ShellIcon + new Vector2(0f, 40f);
+        var c = HpDot(Mathf.Max(1, (_maxHalves + 1) / 2)) + new Vector2(6f, 0f);
         float k = _energyPulse * _energyPulse;
         float tw = 0.75f + 0.25f * Mathf.Sin(_time * 3.1f);
         DrawCircle(c, 13f * (1f + 0.4f * k), new Color(1f, 0.85f, 0.5f, (0.18f + 0.3f * k) * tw));
@@ -514,13 +483,12 @@ public partial class HudView : Control
         Outlined(font, c + new Vector2(16f, 7f), $"{_energy:0.#}", (int)(19f * (1f + 0.3f * k)), new Color(1f, 0.93f, 0.78f));
     }
 
-    Vector2 ShellIcon => _adventure ? _plain ? HpDot(0) + new Vector2(GaugeShell * 0.5f - 9f, 30f) : BellAt + new Vector2(BellRadius + 26f, -4f)
+    Vector2 ShellIcon => _adventure ? HpDot(0) + new Vector2(GaugeShell * 0.5f - 9f, 30f)
         : new(Margin + 12f, Size.Y - Margin - 22f);
 
     // ───────────────────────── the plain bars (the crossover) ─────────────────────────
 
     /// <summary>The crossover's HUD: plain bars, top left, in place of her bell and its arms.</summary>
-    bool _plain;
     /// <summary>The HUD bell (its middle, its radius), her health's beads (their spacing), the pearl (pixels across).</summary>
     static readonly float HudBellRadius = VisualStudy.Active ? 20f : 40f;
     static readonly float DotStep = VisualStudy.Active ? 14f : 24f;
@@ -544,7 +512,7 @@ public partial class HudView : Control
             _pearl = new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.5f, Height = 1f, RadialSegments = 32, Rings = 16 }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
             _shellView.AddChild(_pearl);
         }
-        _pearl.Visible = _adventure && _plain && _active is not null;
+        _pearl.Visible = _adventure && _active is not null;
         if (!_pearl.Visible) return;
         if (_pearlShown != _active)
         {
@@ -687,210 +655,6 @@ public partial class HudView : Control
     /// <summary>A flight's progress along its arc: it leaps off, then speeds in to the counter.</summary>
     static float FlightEase(float t) => t * t * (3f - 2f * t) * 0.6f + t * t * 0.4f;
 
-    /// <summary>Her bell on the HUD: the active pearl's colours and pattern filling it (none: clear glass).</summary>
-    void SyncBell()
-    {
-        _bell.Visible = _adventure && !_plain;
-        var look = _active?.Pearl;
-        _bellLook.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("has_pearl"), look is not null);
-        if (look is { Colors.Count: > 0 })
-        {
-            Color C(int i) => Color.FromHtml(look.Colors[Mathf.Min(i, look.Colors.Count - 1)]);
-            _bellLook.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("c0"), C(0));
-            _bellLook.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("c1"), C(1));
-            _bellLook.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("c2"), C(2));
-            _bellLook.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("icon"), (int)look.Icon);
-        }
-        _bellLook.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("ready"), _active is not null && _charge >= 1f ? 1f : 0f);
-        _bellLook.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("flash"), _used);
-        _bellLook.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("points"), _xpFull ? 1f : 0f);
-    }
-
-    /// <summary>
-    /// Her light pips (docs/proposals/CROSSOVER.md §6): beads of her warm light strung down her first arm, a half
-    /// pip a lit half bead; the empty ones dark glass. The last pip breathes when it is all she has; the arm flashes as
-    /// one is lost.
-    /// </summary>
-    void DrawPips()
-    {
-        int pips = Mathf.Max(1, (_maxHalves + 1) / 2);
-        const int N = 30;
-        for (int k = 0; k < N; k++)
-        {
-            float f0 = k / (float)N, f1 = (k + 1f) / N;
-            DrawLine(ArmAt(0, f0), ArmAt(0, f1), new Color(0f, 0f, 0f, 0.42f), 4f, true);
-            DrawLine(ArmAt(0, f0), ArmAt(0, f1), new Color(0.3f, 0.26f, 0.2f, 0.5f), 2f, true);
-        }
-        var light = new Color(1f, 0.88f, 0.62f);
-        bool last = _halves <= 2;
-        float breath = last ? 0.5f + 0.5f * Mathf.Sin(_time * 5f) : 0f;
-        for (int k = 0; k < pips; k++)
-        {
-            var c = ArmAt(0, (k + 0.9f) / (pips + 0.4f));
-            float r = 7.5f;
-            DrawCircle(c, r + 2f, new Color(0f, 0f, 0f, 0.5f));
-            DrawCircle(c, r, new Color(0.06f, 0.06f, 0.08f, 0.85f));
-            int lit = Mathf.Clamp(_halves - 2 * k, 0, 2);
-            var fill = light.Lerp(Colors.White, 0.35f * breath);
-            if (lit == 2) DrawCircle(c, r - 1f, fill);
-            else if (lit == 1)
-            {
-                // The half bead: lit on the side toward her bell.
-                var half = new Vector2[17];
-                for (int j = 0; j <= 16; j++)
-                {
-                    float a = Mathf.Pi + Mathf.Pi * j / 16f;
-                    half[j] = c + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (r - 1f);
-                }
-                DrawColoredPolygon(half, fill);
-            }
-            if (lit > 0) DrawCircle(c + new Vector2(-2f, -2.5f), 1.6f, new Color(1f, 1f, 1f, 0.75f));
-            DrawArc(c, r, 0f, Mathf.Tau, 20, new Color(1f, 0.9f, 0.7f, 0.35f + 0.5f * _pipLost), 1.2f, true);
-        }
-    }
-
-    /// <summary>How long a frayed piece of health's arm takes to drift off and fade.</summary>
-    const float FrayTime = 0.7f;
-
-    /// <summary>
-    /// Her arms under her bell: health (warm white-gold, ragged and pulsing when low, a hit fraying the lost piece off),
-    /// the active pearl's charge (its own colour, breathing when ready; curled up and dim without one), experience (amber,
-    /// growing, pulsing with a point to spend; her level at its foot). Her shells beside the bell.
-    /// </summary>
-    void DrawGauge(Font font)
-    {
-        float pulse = 0.5f + 0.5f * Mathf.Sin(_time * 4f);
-        bool low = _healthShown < 0.25f;
-        var health = low ? new Color(1f, 0.88f, 0.62f).Lerp(new Color(1f, 0.42f, 0.58f), 0.4f + 0.4f * pulse) : new Color(1f, 0.88f, 0.62f);
-        if (_pips) DrawPips();
-        else
-        {
-            Arm(0, _healthShown, health, _hurt, low ? 1f : 0f);
-            foreach (var (from, to, age) in _frays) Fray(0, from, to, age / FrayTime, health);
-        }
-        if (_active is not null)
-        {
-            var pearl = OctoShoots.Game.Fx.PearlMaterials.GlowColor(_active);
-            bool ready = _charge >= 1f;
-            Arm(1, _charge, ready ? pearl.Lerp(Colors.White, 0.3f * pulse) : pearl * 0.85f, ready ? 0.25f * pulse : 0f, 0f);
-        }
-        else Curled(1);
-        var xp = _xpFull ? new Color(1f, 0.85f, 0.45f).Lerp(Colors.White, 0.4f * pulse) : new Color(1f, 0.72f, 0.3f);
-        Arm(2, _xpShare, xp, _xpFull ? 0.3f * pulse : 0f, 0f);
-
-        // The signs at the arms' feet: a heart, a pearl, her level.
-        SignHeart(Foot(0), health);
-        SignPearl(Foot(1), _active is not null ? OctoShoots.Game.Fx.PearlMaterials.GlowColor(_active) : new Color(0.6f, 0.62f, 0.66f, 0.6f));
-        var lv = _xpLevel.ToString();
-        var ls = font.GetStringSize(lv, HorizontalAlignment.Left, -1, 15);
-        Outlined(font, Foot(2) + new Vector2(-ls.X * 0.5f, 5f), lv, 15, xp);
-
-        // Her shells beside the bell (the shell itself is drawn in 3D over this).
-        if (_shellsSeen || _flights.Count > 0)
-        {
-            float k2 = _pulse * _pulse;
-            var at = ShellIcon;
-            if (k2 > 0.01f) DrawCircle(at, 14f * (1f + 0.35f * k2), new Color(1f, 0.8f, 0.55f, 0.4f * k2));
-            if (_ring > 0.01f) DrawArc(at, 12f * (1.3f + 2.2f * (1f - _ring)), 0f, Mathf.Tau, 40, new Color(1f, 0.92f, 0.7f, 0.8f * _ring * _ring), 2.5f * _ring + 0.5f, true);
-            string count = Mathf.Max(_shells - InFlight, 0).ToString();
-            int fs = (int)(19f * (1f + 0.3f * k2));
-            Outlined(font, at + new Vector2(16f, 7f + 2f * k2), count, fs, new Color(1f, 0.9f, 0.8f).Lerp(new Color(1f, 1f, 0.75f), k2));
-        }
-    }
-
-    /// <summary>Where arm i hangs from (under the bell), and the point of it f (0 root → 1 its full length), swaying a little.</summary>
-    static Vector2 ArmRootOf(int i) => BellAt + new Vector2((i - 1f) * ArmGap, ArmTop);
-
-    Vector2 ArmAt(int i, float f) =>
-        ArmRootOf(i) + new Vector2(Mathf.Sin(_time * 1.3f + i * 1.9f + f * 3.2f) * 3.2f * f, f * ArmSpan(i));
-
-    Vector2 Foot(int i) => ArmRootOf(i) + new Vector2(0f, ArmSpan(i) + 14f);
-
-    /// <summary>An arm's length on the gauge: the health arm's is her max HP, the way her arms' are in the water.</summary>
-    float ArmSpan(int i) => i == 0 ? ArmLength * _maxShare : ArmLength;
-    float _maxShare = 1f;
-
-    static float ArmWidth(float f) => Mathf.Lerp(ArmRoot, ArmTip, f);
-
-    /// <summary>
-    /// One arm: its faint track the whole length, then its fill as long as the stat, a lighter core line down it, a
-    /// rounded tip; a flash over it (a hit, a stat ready), ragged edges when it is low.
-    /// </summary>
-    void Arm(int i, float share, Color fill, float flash, float ragged)
-    {
-        const int N = 30;
-        for (int k = 0; k < N; k++)
-        {
-            float f0 = k / (float)N, f1 = (k + 1f) / N;
-            DrawLine(ArmAt(i, f0), ArmAt(i, f1), new Color(0f, 0f, 0f, 0.42f), ArmWidth(f0) + 3f, true);
-            DrawLine(ArmAt(i, f0), ArmAt(i, f1), new Color(fill.R * 0.3f, fill.G * 0.3f, fill.B * 0.35f, 0.45f), ArmWidth(f0), true);
-        }
-        share = Mathf.Clamp(share, 0f, 1f);
-        if (share > 0.004f)
-        {
-            int n = Mathf.Max(2, (int)(N * share));
-            for (int k = 0; k < n; k++)
-            {
-                float f0 = share * k / n, f1 = share * (k + 1f) / n;
-                float jag = ragged > 0f ? 1f + 0.35f * Mathf.Sin(f0 * 90f + _time * 20f) * ragged : 1f;
-                DrawLine(ArmAt(i, f0), ArmAt(i, f1), fill, ArmWidth(f0) * jag, true);
-                DrawLine(ArmAt(i, f0), ArmAt(i, f1), fill.Lerp(Colors.White, 0.55f) with { A = fill.A * 0.8f }, 2f, true);
-            }
-            DrawCircle(ArmAt(i, share), ArmWidth(share) * 0.5f, fill);
-        }
-        if (flash > 0.01f)
-            for (int k = 0; k < N; k++)
-            {
-                float f0 = k / (float)N, f1 = (k + 1f) / N;
-                DrawLine(ArmAt(i, f0), ArmAt(i, f1), new Color(1f, 0.85f, 1f, 0.55f * flash), ArmWidth(f0) + 4f, true);
-            }
-    }
-
-    /// <summary>A piece of an arm frayed off by a hit: it drifts out sideways, breaking into flecks, and fades.</summary>
-    void Fray(int i, float from, float to, float k, Color fill)
-    {
-        if (to <= from) return;
-        float fade = 1f - k;
-        var off = new Vector2(10f + 26f * k, 6f * k);
-        const int n = 8;
-        for (int j = 0; j < n; j++)
-        {
-            float f0 = Mathf.Lerp(from, to, j / (float)n), f1 = Mathf.Lerp(from, to, (j + 0.7f) / n);
-            float scatter = (j % 2 == 0 ? 1f : -0.6f) * 10f * k;
-            var a = ArmAt(i, f0) + off + new Vector2(scatter, 0f);
-            var b = ArmAt(i, f1) + off + new Vector2(scatter, 0f);
-            DrawLine(a, b, fill with { A = 0.85f * fade }, ArmWidth(f0) * (1f - 0.6f * k), true);
-        }
-    }
-
-    /// <summary>No active pearl: its arm curled up short under the bell, dim.</summary>
-    void Curled(int i)
-    {
-        var root = ArmRootOf(i);
-        var col = new Color(0.6f, 0.62f, 0.66f, 0.45f);
-        DrawLine(root, root + new Vector2(0f, 12f), col, ArmRoot * 0.8f, true);
-        DrawArc(root + new Vector2(5f, 14f), 5f, Mathf.Pi * 0.2f, Mathf.Pi * 1.4f, 12, col, ArmTip * 0.8f, true);
-        // Its track, very faint, so the place reads.
-        for (int k = 0; k < 20; k++)
-            DrawLine(ArmAt(i, k / 20f), ArmAt(i, (k + 1f) / 20f), new Color(0f, 0f, 0f, 0.18f), ArmWidth(k / 20f), true);
-    }
-
-    void SignHeart(Vector2 c, Color col)
-    {
-        DrawCircle(c + new Vector2(-2.6f, -1.5f), 3.2f, new Color(0f, 0f, 0f, 0.5f));
-        DrawCircle(c + new Vector2(2.6f, -1.5f), 3.2f, new Color(0f, 0f, 0f, 0.5f));
-        DrawCircle(c + new Vector2(-2.6f, -1.5f), 2.5f, col);
-        DrawCircle(c + new Vector2(2.6f, -1.5f), 2.5f, col);
-        DrawColoredPolygon(new[] { c + new Vector2(-5f, -0.5f), c + new Vector2(5f, -0.5f), c + new Vector2(0f, 5.5f) }, col);
-    }
-
-    void SignPearl(Vector2 c, Color col)
-    {
-        DrawCircle(c, 5.5f, new Color(0f, 0f, 0f, 0.5f));
-        DrawCircle(c, 4.5f, col);
-        DrawCircle(c + new Vector2(-1.4f, -1.4f), 1.4f, new Color(1f, 1f, 1f, 0.8f));
-    }
-
     public override void _Draw()
     {
         var font = ThemeDB.FallbackFont;
@@ -941,8 +705,7 @@ public partial class HudView : Control
 
         if (_adventure)
         {
-            if (_plain) DrawBars(font);
-            else DrawGauge(font);
+            DrawBars(font);
             DrawDanger(font);
         }
         if (_energyShown && !Diving) DrawEnergy(font);

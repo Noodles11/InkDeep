@@ -56,13 +56,6 @@ public sealed partial class PlaneWorld
             var emblem = rock.Thick > 0f ? rock.Center + facing * rock.Thick : rock.Center + facing * rock.Radius * SealTuning.EmblemOut;
             var seal = new SecretSeal { Rock = rock, Facing = facing, Emblem = emblem };
             Seals.Add(seal);
-            // A great cave's arena holds its only leak: its walls stand open, rising behind her only while its boss fights.
-            if (rock.Kind == SealKind.Boss && Map.LeakCave)
-            {
-                seal.Open = true;
-                _rocks.Remove(rock);
-                _rocks.AddRange(rock.Remains());
-            }
         }
     }
 
@@ -91,13 +84,6 @@ public sealed partial class PlaneWorld
         foreach (var seal in Seals)
         {
             if (seal.Open || seal.Barred || seal.Rock.Fake || !seal.Rock.Contains(at, 0.3f) || Vector2.Distance(at, seal.Emblem) > SealTuning.Reach) continue;
-            // (A great cave's arena waits for its leak; a reef's leaks hold only its holes.)
-            if (seal.Kind == SealKind.Boss && Map.LeakCave && LeaksLeft > 0)
-            {
-                // (The beam held on it says so once a second, not every step.)
-                if (!quiet || Tick % 60 == 0) Events.Add(new PlaneEvent(PlaneEventType.SealRefused, seal.Emblem, seal.Facing, LeaksLeft));
-                return;
-            }
             seal.Since = seal.DrainClock = 0f;
             seal.Credit += light;
             if (seal.Credit < 0.999f) return;

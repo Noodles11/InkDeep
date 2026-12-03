@@ -44,8 +44,6 @@ public static class LightSprings
         var places = map.Pois.Where(p => p.Kind is not (PoiKind.Start or PoiKind.Exit)).ToList();
         foreach (var at in candidates)
         {
-            // None in a haven's water: coming home to it heals her whole.
-            if (map.InHaven(at, SpringTuning.FromStart)) continue;
             if (Vector2.Distance(at, map.Start.Position) < SpringTuning.FromStart) continue;
             if (Vector2.Distance(at, map.Exit.Position) < map.Exit.Radius + SpringTuning.FromExit) continue;
             if (map.InShaft(at, 4f) || places.Any(p => Vector2.Distance(at, p.Position) < p.Radius + 5f)) continue;

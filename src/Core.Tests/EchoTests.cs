@@ -21,6 +21,8 @@ public class EchoTests
         var run = new PlaneRun(Catalog.Value, new Tuning());
         foreach (string id in pearls) run.Add(id);
         var w = new PlaneWorld(TestLevels.Get(TestLevels.Find(p => TestLevels.General(p) && !p.HasBoss && p.Id.Level > 1)), new Tuning(), run, War);
+        // (0.154.0: her light alone only wears them down; here it frees them, as these tests are about the rest.)
+        w.LightShare = 1f;
         foreach (var area in w.Areas) area.Spent = true;
         w.Murklings.Clear();
         w.Blotters.Clear();

@@ -66,8 +66,8 @@ public class BiomeTests
     public void The_two_branches_are_different_levels()
     {
         var streams = new RunStreams(TestLevels.Seed);
-        var kelp = TopDownGenerator.Generate(streams, At(3, 1), crossover: true);
-        var wreck = TopDownGenerator.Generate(streams, At(3, 1, branch: 1), crossover: true);
+        var kelp = TopDownGenerator.Generate(streams, At(3, 1));
+        var wreck = TopDownGenerator.Generate(streams, At(3, 1, branch: 1));
         Assert.Equal(Biome.KelpForest, kelp.Biome);
         Assert.Equal(Biome.Shipwreck, wreck.Biome);
         Assert.False(kelp.Heights.SequenceEqual(wreck.Heights));
@@ -78,13 +78,13 @@ public class BiomeTests
     [Fact]
     public void A_branch_arena_s_Crack_is_two_vortices_each_to_its_biome()
     {
-        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), At(2, LevelStocking.LevelsPerDepth), crossover: true);
+        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), At(2, LevelStocking.LevelsPerDepth));
         Assert.True(map.HasBoss);
         Assert.Equal(2, map.Holes.Count);
         Assert.All(map.Holes, h => Assert.True(map.Shaft.Contains(h.Shaft.Center)));
         Assert.Equal(new[] { Biome.KelpForest, Biome.Shipwreck }, map.Holes.Select(h => Biomes.Of(h.To)));
         // (Not a branch: the Kelp Forest's arena has its one Crack.)
-        var kelp = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), At(4, LevelStocking.LevelsPerDepth), crossover: true);
+        var kelp = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), At(4, LevelStocking.LevelsPerDepth));
         var only = Assert.Single(kelp.Holes);
         Assert.Equal(Biome.SunkenRuins, Biomes.Of(only.To));
     }
@@ -98,7 +98,7 @@ public class BiomeTests
     [InlineData(Biome.DrownedTemple, 7, "Fennel")]
     public void Each_biome_s_boss_holds_a_corrupted_pearl(Biome biome, int depth, string name)
     {
-        var spec = BossRoster.For(TestLevels.Seed.Value, 1, depth, crossover: true, biome: biome);
+        var spec = BossRoster.For(TestLevels.Seed.Value, 1, depth, biome: biome);
         Assert.Contains(name, spec.Name);
         Assert.True(spec.PearlRadius > 0f);
         // (Nobody's neighbour in the crossover: freeing her sends no one home.)
@@ -112,7 +112,7 @@ public class BiomeTests
         var streams = new RunStreams(TestLevels.Seed);
         foreach (var (id, biome) in new[] { (At(3, 2), Biome.KelpForest), (At(3, 2, 1), Biome.Shipwreck), (At(5, 2), Biome.SunkenRuins) })
         {
-            var map = TopDownGenerator.Generate(streams, id, crossover: true);
+            var map = TopDownGenerator.Generate(streams, id);
             var r = Biomes.Roster(biome);
             var allowed = r.Lone.Concat(r.Pack).Concat(r.Thrower).Concat(r.Ambusher).Concat(r.Guard).ToHashSet();
             Assert.NotEmpty(map.Spawns);
@@ -159,7 +159,7 @@ public class BiomeTests
         foreach (var (depth, branch) in new[] { (3, 0), (3, 1), (5, 0) })
             for (int level = 1; level <= LevelStocking.LevelsPerDepth; level++)
             {
-                var map = TopDownGenerator.Generate(streams, At(depth, level, branch), crossover: true);
+                var map = TopDownGenerator.Generate(streams, At(depth, level, branch));
                 Assert.True(map.Templated);
                 Assert.Equal(Biomes.Of(At(depth, level, branch)), map.Biome);
                 Assert.Null(LevelValidator.Validate(map));
@@ -182,7 +182,7 @@ public class BiomeTests
         foreach (var seed in new[] { TestLevels.Seed, SeedCode.FromValue(0xC0FFEEUL), SeedCode.FromValue(0xBEEF42UL) })
             for (int level = 1; level <= LevelStocking.LevelsPerDepth; level++)
             {
-                var map = TopDownGenerator.Generate(new RunStreams(seed), At(shownDepth, level, branch), crossover: true);
+                var map = TopDownGenerator.Generate(new RunStreams(seed), At(shownDepth, level, branch));
                 Assert.NotEmpty(map.Cells);
                 Assert.All(map.Cells, name => Assert.True(own.Contains(name) || rooms.Contains(name), $"{biome} level {level} uses the cell '{name}'"));
             }
@@ -195,11 +195,11 @@ public class BiomeTests
     public void A_dive_anywhere_level_shows_no_way_down_but_a_boss_level_shows_its_Crack()
     {
         var streams = new RunStreams(TestLevels.Seed);
-        var level = TopDownGenerator.Generate(streams, At(1, 2), crossover: true);
+        var level = TopDownGenerator.Generate(streams, At(1, 2));
         Assert.True(level.DiveAnywhere);
         Assert.All(level.Pois.Where(p => p.Kind == PoiKind.Exit), p => Assert.False(level.Shown(p)));
         Assert.Contains(level.Pois, p => p.Kind != PoiKind.Exit && level.Shown(p));
-        var boss = TopDownGenerator.Generate(streams, At(1, LevelStocking.LevelsPerDepth), crossover: true);
+        var boss = TopDownGenerator.Generate(streams, At(1, LevelStocking.LevelsPerDepth));
         Assert.False(boss.DiveAnywhere);
         Assert.Contains(boss.Pois, p => p.Kind == PoiKind.Exit && boss.Shown(p));
     }

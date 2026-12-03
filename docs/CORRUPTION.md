@@ -279,6 +279,8 @@ it `PlaneHeart`. She takes one only when corrupted at all; otherwise it waits.
   as she moves (at most every 6 ticks; at once when she jumps) and when a sealed wall opens or shuts. It heads for the
   farthest cell up to 14 steps along the way that it can reach in a straight line, so it rounds corners rather than
   hugging every step. (A pufferling only goes after her while it sees her.)
+- *(Gone since 0.156.0: the game draws every murkling ruby, below; the liquid body and its black-hole lens survive only
+  as a Blightroot's head, `murkling.gdshader`. What follows is its history.)*
 - **Its body is liquid** (`BlightView.Murklings`, `murkling.gdshader`; every kind, lesser ones and primes and Drippus
   Prime's brood alike): a drop of ink adrift like mercury in no gravity. Twelve points round it each stand out of round
   or in on a spring back to round (its surface tension), lightly damped so it rings, pulled toward their neighbours (a
@@ -355,12 +357,25 @@ it `PlaneHeart`. She takes one only when corrupted at all; otherwise it waits.
   one that meets her sticks to her and drinks her light as a clinging seeker does; a **regular** one strikes her (7)
   and knocks her away at 11 m/s for each metre of its radius, bouncing back off her. An **elite** one never dashes: it
   holds where it is and, within 8 m of its body and in sight, draws her in, 3 m/s at its body, 30% of that at the edge
-  of its reach; touching it hurts (6) and shoves her back out, and she is never drawn inside it. Drawn: the wind-up
-  squashes it along its aim, drawn back and trembling; the snap swells it forward; the dash draws it out 1.9 times
-  along its way, narrower across; an elite's pull draws the water in to it, ring after ring (`WaterSwells.AddInward`,
-  every 0.3 s). Every murkling body wears a faint line about a pixel wide round its silhouette in the reef boundary's
-  hue away from her (`outline` in `murkling_ruby.gdshader` and `murkling.gdshaderinc`). Primes and the turned fish
+  of its reach; touching it hurts (6) and shoves her back out, and she is never drawn inside it. Drawn (0.154.0,
+  `murkling_ruby.gdshaderinc`): the wind-up is the slingshot the liquid murklings threw with, bent back away from her
+  into a C, its middle hauled back and its tips reaching toward her, trembling, then snapping forward; flung, it is a
+  tear drop, round and thick at the front toward her, drawn out behind into a tapering tail whose end dissolves in an
+  ordered dither as it flies. An elite's pull is hot air drawn in to it (the post pass's `pulls`, from
+  `BlightView.Pulls`): a radial current running inward in waves, out to its reach, eased in and out with the pull.
+  Every murkling body wears a faint line about a pixel wide round its silhouette in the reef boundary's hue away from
+  her (`outline` in `murkling_ruby.gdshaderinc` and `murkling.gdshaderinc`); a ruby murkling's turns the red of its
+  core as its core reddens, and as it turns fully red the outline ripples out three times (`murkling_ripple.gdshader`:
+  a red copy of it grown to 1.25× with an ease-out over 0.5 s and fading, 0.18 s apart). Primes and the turned fish
   keep their ways.
+- **Clinging, it circles her** (0.155.0, `MurkStrikeTuning.ClingGap`, `ClingSpin`): a murkling stuck to her draining
+  her (a lesser one's dash, a seeker's cling, a turned fish) circles her 0.9 m off her body at 1.4 m/s, its way round
+  from its seed. Drawn (`murk_tube.gdshader`): a tube from it to her, flat on her plane, under its shell and under her:
+  a ray of black specks of ink streaming to her, and down its middle a thinner line of specks of her light streaming
+  back into it, both ordered-dithered; its core wiggles inside its shell as it drinks.
+- **Struck** (0.155.0): her light's fill (`hit_flash`) takes only a ruby murkling's shell (`hit` in
+  `murkling_ruby.gdshaderinc`, its bend and tear kept); its core shows a lumen's pure colour for a moment (0.3 s),
+  brighter, drawn over the fill.
 - **Its core is caught inside its shell** (0.152.0): only the black shell (`murkling_ruby.gdshader`) bends, squashes
   and stretches. The core never moves with it or scales: it stays at the murkling's place in the world, whatever the
   shell's size or shape, cut off at the shell's nearest edge. Budding, it fades in rather than grows.

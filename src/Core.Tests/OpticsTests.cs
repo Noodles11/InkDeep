@@ -24,7 +24,7 @@ public class OpticsTests
             Biome.AlienWreckage => (7, 0), Biome.DrownedTemple => (7, 1), Biome.Atlantis => (9, 0), _ => (1, 0),
         };
         var id = new LevelId(1, depth, 2) with { Branch = branch };
-        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), id, crossover: true);
+        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), id);
         Assert.Equal(biome, map.Biome);
         var w = new PlaneWorld(map, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()),
             new PlaneOptions { Adventure = true, Glow = false, Gun = true, Optics = optics });

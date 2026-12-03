@@ -42,11 +42,6 @@ public sealed class PlaneOptions
     /// </summary>
     public bool FishTurn;
     /// <summary>
-    /// A dive's leak cave (docs/DIVE.md §6): the Leak's water harms her while its leak is open (DiveCaveTuning.Sting);
-    /// sealing it heals her whole and leaves a pearl. Her way out is open the whole time.
-    /// </summary>
-    public bool DiveCave;
-    /// <summary>
     /// Her shots (PlaneInput.Fire: the thrown bubbles of light, the charged pearl, Firefly Squid's surge). On in the game
     /// (since 0.57.0, as before 0.13.0): her attack, while her beam lights the way. On here by default too.
     /// </summary>

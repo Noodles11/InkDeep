@@ -234,7 +234,7 @@ public sealed partial class PlaneWorld
         }
         // A leak cave has no main current: she swims back out herself, whenever she likes (docs/DIVE.md §6). (A cave that
         // keeps her in till its leak is sealed has water pouring in through its way out, from its back out into the cave.)
-        if (Map.Way is { } way && !Options.DiveCave)
+        if (Map.Way is { } way)
         {
             var hold = new PlaneCurrent { Speed = CurrentTuning.HoldSpeed, HalfStart = Doorway.HalfWidth + 0.3f, HalfEnd = Doorway.HalfWidth + 1f, Strength = 1f, Holds = true };
             hold.Lay(new List<Vector2> { way.Back + way.Into * 0.5f, way.At, way.At - way.Into * CurrentTuning.HoldOut });
@@ -289,7 +289,7 @@ public sealed partial class PlaneWorld
     {
         if (Currents.Count == 0 && Leaks.Count == 0) return;
         foreach (var c in Currents)
-            c.Strength = c.Holds ? MathUtil.MoveToward(c.Strength, CaveLeakOpen ? 1f : 0f, Dt / CurrentTuning.HoldFade)
+            c.Strength = c.Holds ? MathUtil.MoveToward(c.Strength, 0f, Dt / CurrentTuning.HoldFade)
                 : c.Guides ? MathUtil.MoveToward(c.Strength, LabyrinthSolved ? 1f : 0f, Dt / CurrentTuning.MainRise)
                 : c.Strength;
         var p = Player;
