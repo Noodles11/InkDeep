@@ -34,7 +34,7 @@ public static class PearlKey
         // Each colour once, by its whole weight (first named first on a tie).
         var colors = parts.GroupBy(p => p.Color).Select((g, i) => (g.Key, W: g.Sum(p => p.Weight), i))
             .OrderByDescending(c => c.W).ThenBy(c => c.i).Select(c => c.Key).Take(3).ToList();
-        var look = new PearlLook { Icon = family };
+        var look = new PearlLook { Icon = ShotIcon(item.Id) ?? family };
         switch (colors.Count)
         {
             case 1:
@@ -49,6 +49,23 @@ public static class PearlKey
         }
         return look;
     }
+
+    static PearlIcon? ShotIcon(string id) => id switch
+    {
+        "hammerhead" => PearlIcon.Shotgun,
+        "triple_tentacle" => PearlIcon.TriShot,
+        "double_helix" => PearlIcon.Helix,
+        "sardine_run" => PearlIcon.MachineGun,
+        "pearl_diver" => PearlIcon.Rifle,
+        "mirror_scale" => PearlIcon.Ricochet,
+        "swordfish_bill" => PearlIcon.Piercing,
+        "cannonball" => PearlIcon.Heavy,
+        "deep_lens" => PearlIcon.Longshot,
+        "mitosis" => PearlIcon.Split,
+        "pistol_shrimp" => PearlIcon.Concussion,
+        "grenade_launcher" => PearlIcon.Grenade,
+        _ => null,
+    };
 
     /// <summary>Everything a pearl does that helps her, as colours, families and weights, in the order it is listed.</summary>
     public static List<Part> Parts(ItemDef item)
@@ -105,6 +122,8 @@ public static class PearlKey
             {
                 case "minigun": Add(FireRate, PearlIcon.Chevron, 1.5f); break;
                 case "cavitation": Add(FireRate, PearlIcon.Chevron, 1.5f); break;
+                case "heavyRounds": Add(Knockback, PearlIcon.Chevron, 2f); break;
+                case "grenadeLauncher": Add(Damage, PearlIcon.Chevron, 1.5f); break;
                 case "magnet" or "richCaches" or "richDrops": Add(Luck, PearlIcon.Nautilus); break;
                 case "landmarks" or "minimap": Add(Wayfinding, PearlIcon.Nautilus); break;
                 case "linger": Add(Range, PearlIcon.Chevron, 1.5f); break;

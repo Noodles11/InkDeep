@@ -7,7 +7,7 @@
     { "id": "big_bubble_energy", "title": "Big Bubble Energy", "tone": "candy", "pearl": "starfish_arm",
       "line": "Fifteen bubbles walked into a fish. Only the bubbles walked out.",
       "hint": "Free a foe at full health with one hit of a full bubble (15 merged)." },
-    { "id": "bubble_bath", "title": "Bubble Bath", "tone": "candy", "pearl": "mitosis",
+    { "id": "bubble_bath", "title": "Bubble Bath", "tone": "candy",
       "line": "Ten at once. Clementine is no longer a jellyfish. She is a jacuzzi.",
       "hint": "Throw 10 or more bubbles in one volley." },
     { "id": "shucked_in_fifteen", "title": "Shucked in Fifteen", "tone": "dark", "pearl": "giant_squid_eye",

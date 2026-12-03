@@ -15,12 +15,13 @@ public static class PearlWords
     /// <summary>The kind of a pearl: the first that fits, in the order of the enum's own reading (a colour before a shape).</summary>
     public static PearlKind Kind(ItemDef item)
     {
-        if (item.Pools.Contains("crab")) return PearlKind.Crab;
+        if (item.Pools.Count == 1 && item.Pools.Contains("crab")) return PearlKind.Crab;
         if (item.Kind == ItemKind.Active) return PearlKind.Active;
         var s = item.Shot;
         var flags = item.Flags;
         if (s is { } c && (c.Ember > 0 || c.Bloom > 0 || c.Frost > 0)) return PearlKind.Colour;
-        if (s is { } sh && (sh.Multishot > 1 || sh.Wave || sh.Rear || sh.Laser || sh.Spiral || sh.Pattern == ShotPattern.Kraken8)) return PearlKind.Shape;
+        if (flags.Contains("grenadeLauncher") || s is { } sh && (sh.Multishot > 1 || sh.Wave || sh.Rear || sh.Laser || sh.Spiral || sh.Pattern == ShotPattern.Kraken8))
+            return PearlKind.Shape;
         if ((s?.Charge ?? false) || flags.Contains("minigun") || flags.Contains("cavitation")) return PearlKind.Rhythm;
         if ((s?.Explosive ?? false) || item.Effects.Any(e => e.Action == EffectAction.Shards || (e.Trigger == Trigger.OnKill && e.Action == EffectAction.Heal)))
             return PearlKind.Echo;

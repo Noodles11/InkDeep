@@ -36,18 +36,17 @@ public partial class SeaPediaCard : PanelContainer
     }
 
     /// <summary>
-    /// Every pearl in play (the reef's and the crab's), by its kind in her light's grammar (PearlWords: shapes, paths,
-    /// colours, rhythms, echoes, glow, stats, actives, the crab's), in the catalogue's order within each.
+    /// Every collectible shot pearl, grouped by the kind of shot effect it has.
     /// </summary>
     public static IReadOnlyList<string> PearlsInPlay(ItemCatalog? catalog)
     {
-        var all = PlaneRun.PortedPearls.Concat(PlaneRun.CrabPearls).ToList();
+        var all = PlaneRun.InPlay;
         if (catalog is null) return all;
         return all.Select((id, i) => (id, i, kind: catalog.TryGet(id, out var item) ? PearlWords.Kind(item) : PearlKind.Stat))
             .OrderBy(x => x.kind).ThenBy(x => x.i).Select(x => x.id).ToList();
     }
 
-    public static int PearlsFound(Profile p) => PlaneRun.PortedPearls.Concat(PlaneRun.CrabPearls).Count(id => p.SeenItems.Contains(id));
+    public static int PearlsFound(Profile p) => PlaneRun.InPlay.Count(id => p.SeenItems.Contains(id));
     /// <summary>Codex entries found (all of them, or one section's).</summary>
     public static int EntriesFound(Profile p, CodexSection? section = null) =>
         Codex.All.Count(e => (section is null || e.Section == section) && PlaneProfileRecorder.Knows(p, e.Id));
@@ -73,7 +72,7 @@ public partial class SeaPediaCard : PanelContainer
         tabs.AddThemeConstantOverride("h_separation", 10);
         tabs.AddThemeConstantOverride("v_separation", 8);
         box.AddChild(tabs);
-        _pearlTab = DrawerStyle.Button($"Pearls  {PearlsFound(_profile)} / {PlaneRun.PortedPearls.Length + PlaneRun.CrabPearls.Length}", 15);
+        _pearlTab = DrawerStyle.Button($"Pearls  {PearlsFound(_profile)} / {PlaneRun.InPlay.Length}", 15);
         _pearlTab.Pressed += () => ShowTab(null);
         tabs.AddChild(_pearlTab);
         foreach (var section in Enum.GetValues<CodexSection>())
@@ -233,7 +232,7 @@ public partial class SeaPediaCard : PanelContainer
         if (state == Known.Unknown || item is null)
         {
             names.AddChild(TitleStyle.Text("Not found yet", 28, DrawerStyle.Text, TitleStyle.Display));
-            names.AddChild(Wrapped(PlaneRun.CrabPearls.Contains(id) ? "Only the crab trades it, in a Crab Deal." : "Find it in a clam room, a shop, or on a freed boss.", 15, DrawerStyle.Soft, width: 230f));
+            names.AddChild(Wrapped("Find it in a clam room, a shop, or on a freed boss.", 15, DrawerStyle.Soft, width: 230f));
             return;
         }
         names.AddChild(TitleStyle.Text(item.Name, 30, DrawerStyle.Text, TitleStyle.Display));
@@ -241,7 +240,7 @@ public partial class SeaPediaCard : PanelContainer
         // Its kind in her light's grammar (PearlWords).
         names.AddChild(Chip(PearlWords.Name(PearlWords.Kind(item)).ToUpperInvariant(), DrawerStyle.Gold, DrawerStyle.OnGold));
         if (state == Known.Seen) names.AddChild(Chip("SEEN, NOT TAKEN", DrawerStyle.TileHover, DrawerStyle.Soft));
-        foreach (string line in ItemCaption.Describe(item)) _detail.AddChild(Wrapped("+ " + line, 16, DrawerStyle.Text, TitleStyle.BodyBold));
+        foreach (string line in ItemCaption.Describe(item)) _detail.AddChild(Wrapped(line, 16, DrawerStyle.Text, TitleStyle.BodyBold));
         _detail.AddChild(Wrapped("Found in: " + (PlaneRun.StartingPearls.Contains(id) ? "every run's start" : string.Join(", ", item.Pools.Select(PearlWords.Pool))), 14, DrawerStyle.Soft));
         _detail.AddChild(new HSeparator());
         var r = _profile.Pearls.GetValueOrDefault(id) ?? new PearlRecord();

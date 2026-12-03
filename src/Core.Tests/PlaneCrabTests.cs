@@ -58,14 +58,17 @@ public class PlaneCrabTests
     }
 
     [Fact]
-    public void TwoPearls_OneOnlyTheCrabHas_AndLeavingCancelsTheHold()
+    public void TwoDistinctRareShotPearls_AndLeavingCancelsTheHold()
     {
         var w = World();
         var deals = w.Stands.Where(s => s.Kind == StandKind.Deal).ToList();
         Assert.Equal(2, deals.Count);
-        Assert.Contains(deals[0].ItemId, PlaneRun.CrabPearls);
-        Assert.DoesNotContain(deals[1].ItemId, PlaneRun.CrabPearls);
-        Assert.Empty(PlaneRun.CrabPearls.Intersect(PlaneRun.PortedPearls));
+        Assert.NotEqual(deals[0].ItemId, deals[1].ItemId);
+        Assert.All(deals, deal =>
+        {
+            Assert.Contains(deal.ItemId, PlaneRun.InPlay);
+            Assert.True(w.Run.QualityOf(deal.ItemId) >= 3);
+        });
         Hold(w, deals[0].Position, CrabTuning.HoldSeconds * 0.5f);
         Assert.True(deals[0].Hold > 0f);
         Hold(w, w.Map.Start.Position, 0.1f);

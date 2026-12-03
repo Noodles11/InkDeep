@@ -31,12 +31,16 @@ public class GrowthTests
     [Fact]
     public void Only_the_shot_pearls_are_offered()
     {
-        Assert.All(PlaneRun.InPlay, id => Assert.Contains(id, PlaneRun.ShotPearls));
+        Assert.Equal(12, PlaneRun.InPlay.Distinct().Count());
         Assert.DoesNotContain("fire_coral", PlaneRun.InPlay);
         Assert.DoesNotContain("coral_crown", PlaneRun.InPlay);
+        Assert.Contains("grenade_launcher", PlaneRun.InPlay);
         var run = new PlaneRun(Catalog.Value, new Tuning());
         foreach (var place in new[] { "treasure", "shop", "secret", "shrine", "boss" })
             Assert.All(run.Offer(place, Array.Empty<string>()), id => Assert.Contains(id, PlaneRun.ShotPearls));
+        Assert.Contains("triple_tentacle", run.Offer("shop", Array.Empty<string>()));
+        Assert.Contains("mitosis", run.Offer("shop", Array.Empty<string>()));
+        Assert.Equal(12, PlaneRun.InPlay.Select(id => Catalog.Value[id].Pearl!.Icon).Distinct().Count());
     }
 
     [Fact]

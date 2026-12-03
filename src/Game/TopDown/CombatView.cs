@@ -634,20 +634,23 @@ void fragment() {
         public Node3D Node = null!;
         public StandardMaterial3D Flash = null!;
         public MeshInstance3D Core = null!;
+        public MeshInstance3D? Ring;
+        public StandardMaterial3D? RingMaterial;
         public float Age, Reach, Life;
     }
 
     readonly List<Shock> _shocks = new();
+    readonly TorusMesh _shockRing = new() { InnerRadius = 0.96f, OuterRadius = 1f, Rings = 48, RingSegments = 6 };
 
     /// <summary>
     /// Pistol Shrimp Claw: the bubble collapses with a bang. The water is shoved out in a ripple of hot air (the currents'
     /// and the dash's shimmer) racing to the blast's reach, with a hard flash at its heart and a bloom of light on the
     /// water. (Pearl Necklace's burst is the same, smaller.)
     /// </summary>
-    public void Shockwave(System.Numerics.Vector2 at, float reach, float life = 0.38f)
+    public void Shockwave(System.Numerics.Vector2 at, float reach, float life = 0.38f, bool visibleRing = false, bool refract = true)
     {
         AddBloom(at, 1.4f, 0.5f, Mathf.Min(reach, 4f));
-        Swells?.AddRing(new Vector2(at.X, at.Y), 1.6f, reach / 2.6f, life + 0.2f, snap: 5f);
+        if (refract) Swells?.AddRing(new Vector2(at.X, at.Y), 1.6f, reach / 2.6f, life + 0.2f, snap: 5f);
         var node = new Node3D { Position = new Vector3(at.X, LevelMap.SwimBand, at.Y) };
         AddChild(node);
         var flash = new StandardMaterial3D
@@ -659,7 +662,23 @@ void fragment() {
         };
         var core = new MeshInstance3D { Mesh = _unitSphere, MaterialOverride = flash, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         node.AddChild(core);
-        _shocks.Add(new Shock { Node = node, Flash = flash, Core = core, Reach = reach, Life = life });
+        var shock = new Shock { Node = node, Flash = flash, Core = core, Reach = reach, Life = life };
+        if (visibleRing)
+        {
+            shock.RingMaterial = new StandardMaterial3D
+            {
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                AlbedoColor = new Color(1f, 0.8f, 0.43f, 0f),
+            };
+            shock.Ring = new MeshInstance3D
+            {
+                Mesh = _shockRing, MaterialOverride = shock.RingMaterial,
+                Scale = Vector3.One * 0.15f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            node.AddChild(shock.Ring);
+        }
+        _shocks.Add(shock);
     }
 
     /// <summary>An active pearl was used: Whale Song sends three soft rings of sound out from her (the shield is drawn on her).</summary>
@@ -1118,7 +1137,7 @@ void fragment() {
         _seenNext.Clear();
         for (int i = 0; i < _shots.Count; i++)
         {
-            bool used = i < world.Shots.Count;
+            bool used = i < world.Shots.Count && world.Shots[i].Life > 0f;
             _shots[i].Visible = used;
             _halos[i].Visible = false;
             _lamps[i].Visible = false;
@@ -1153,6 +1172,7 @@ void fragment() {
                 float mote = Mathf.Min(0.58f * (1f + 0.1f * (shot.Bubbles - 1)), 1.5f) * (charged ? 1.5f : 1f) * drawn
                     // Room for its pearls' marks: the dividing cell (Mitosis), the star (Starfish Arm).
                     * (shot.Split || shot.Grow ? 1.6f : 1f);
+                if (shot.IsGrenade) mote = 1.25f * drawn;
                 _shots[i].Mesh = _spark;
                 _shots[i].Scale = Vector3.One * mote;
                 // A gun's shot (PlaneGun.cs) stretched along its flight, the faster the longer: a bolt of light.
@@ -1187,6 +1207,12 @@ void fragment() {
                 float ember = shot.Rest > 0f ? 0.78f + 0.22f * Mathf.Sin(_time * 2.4f + seed * 9f) : 1f;
                 float light = (charged ? Mathf.Max(CoreLight(shot.Bubbles), 0.75f) : CoreLight(shot.Bubbles)) * ember * (1f + 0.5f * pulse) * shot.Dim;
                 float warmth = charged ? Mathf.Max(Warmth(shot.Bubbles), 0.5f) : Warmth(shot.Bubbles);
+                if (shot.IsGrenade)
+                {
+                    warmth = 0.8f;
+                    if (shot.GrenadeArmed)
+                        light *= 1.15f + 0.75f * Mathf.Max(0f, 1f - (shot.Age - GrenadeTuning.ArmTime) * 11f);
+                }
                 _shots[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("seed"), seed);
                 _shots[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("ink"), 0f);
                 // (In her light's colour, as her beam is: ShotTint.)
@@ -1203,7 +1229,7 @@ void fragment() {
                 _shots[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("twin"), shot.Split ? 1f : 0f);
                 _shots[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("points"), shot.Grow ? 5f : 4f);
                 _shots[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("spin"), shot.Boomerang ? 9f : 1f);
-                _shots[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("pearl"), Mathf.Clamp((shot.Charged - 0.25f) / 0.75f, 0f, 1f));
+                _shots[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("pearl"), shot.IsGrenade ? 1f : Mathf.Clamp((shot.Charged - 0.25f) / 0.75f, 0f, 1f));
                 float strength = Mathf.Clamp(light * 1.4f, 0.35f, 1.2f) * (shot.Explosive ? 1.25f : 1f);
                 _trails.Feed(shot, _shots[i].Position, warmth, strength, TrailStyle(shot), hue.Lerp(new Color(1f, 0.95f, 0.84f), !tinted ? warmth : warmth * 0.3f));
                 Shed(shot, _shots[i].Position, heading, speed, mote, warmth, light);
@@ -1338,6 +1364,13 @@ void fragment() {
             float f = Mathf.Clamp(1f - s.Age / 0.12f, 0f, 1f);
             s.Core.Scale = Vector3.One * (0.25f + 0.5f * (1f - f)) * Mathf.Min(s.Reach, 3f) * 0.5f;
             s.Flash.AlbedoColor = new Color(1f, 1f, 1f, 0.9f * f);
+            if (s.Ring is { } ring && s.RingMaterial is { } material)
+            {
+                float t = s.Age / s.Life;
+                float eased = 1f - (1f - t) * (1f - t);
+                ring.Scale = Vector3.One * Mathf.Lerp(0.15f, s.Reach, eased);
+                material.AlbedoColor = new Color(1f, 0.8f, 0.43f, 0.65f * (1f - t));
+            }
         }
 
         // Whale Song: rings of sound swell out and fade.

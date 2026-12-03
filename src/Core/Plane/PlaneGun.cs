@@ -42,7 +42,7 @@ public sealed partial class PlaneWorld
         if (!Options.Gun || first >= Shots.Count) return;
         int count = Shots.Count - first;
         bool pellets = Run.Loadout.Shot.Pellets > 0 && count > 1;
-        bool shotgun = count > 1 && !Run.Loadout.Shot.Wave, rifle = charge > 0.05f, machine = Run.Loadout.Flags.Contains("minigun");
+        bool shotgun = pellets || count > 1 && !Run.Loadout.Shot.Wave, rifle = charge > 0.05f, machine = Run.Loadout.Flags.Contains("minigun");
         for (int i = first; i < Shots.Count; i++)
         {
             var s = Shots[i];

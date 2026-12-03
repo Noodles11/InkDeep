@@ -200,6 +200,11 @@ public sealed class PlaneShot
     /// <summary>A gun's shot (PlaneGun.cs): straight at Speed0 to Range, then out; its shove on a creature, × the bubbles' (1 for a bubble).</summary>
     public bool Gun;
     public bool Fast;
+    internal GrenadeFlight? Grenade;
+    public bool IsGrenade => Grenade is not null;
+    public bool GrenadeArmed => IsGrenade && Age >= GrenadeTuning.ArmTime;
+    internal HeavyImpact? HeavyImpact;
+    internal bool SplitSpent, RicochetSplitSpent;
     internal (Vector2 From, Vector2 At)? PendingObstacle;
     public float Knock = 1f;
     /// <summary>How long a bubble has hovered (drifting below BubbleStop), and how long it will before it pops.</summary>
@@ -407,7 +412,8 @@ public sealed partial class PlaneWorld
         // String of Pearls (Sardine Run + Pearl Diver): no holding to charge — the stream fires as Sardine Run's does,
         // and each shot is a pearl charged as far as the stream has spun up.
         bool pearlStream = Run.Loadout.Has("string_of_pearls");
-        if (Run.Loadout.Flags.Contains("surge")) StepSurge(fire && aimed);
+        if (GrenadeMode && LightSurge is not null) StepSurge(false);
+        if (Run.Loadout.Flags.Contains("surge") && !GrenadeMode) StepSurge(fire && aimed);
         else if (Run.Loadout.Shot.Charge && !pearlStream)
         {
             // Pearl Diver: held, the next throw charges; let go, it flies.
@@ -436,6 +442,7 @@ public sealed partial class PlaneWorld
             if (Run.Loadout.Flags.Contains("minigun"))
                 p.Spin = fire && aimed ? MathF.Min(1f, p.Spin + Dt / PlaneCombatTuning.SpinUp) : MathF.Max(0f, p.Spin - Dt / PlaneCombatTuning.SpinDown);
             else p.Spin = 0f;
+            if (p.Spin < 0.999f) _grenadeStream = 0;
             if (fire && p.ShotTimer <= 0f && aimed)
             {
                 // Just short of a full charge: the full-charge pearl's own tricks (Pearl Necklace, Depth Charge) stay
@@ -475,6 +482,11 @@ public sealed partial class PlaneWorld
 
         foreach (var shot in Shots)
         {
+            if (shot.Grenade is { } grenade)
+            {
+                if (shot.Life > 0f) StepGrenade(shot, grenade);
+                continue;
+            }
             if (shot.FromPlayer)
             {
                 var was = shot.Position;
@@ -519,7 +531,6 @@ public sealed partial class PlaneWorld
                     if (!shot.Pierce && !shot.Boomerang)
                     {
                         Pop(shot, mob.Position - shot.Position);
-                        SplitBubble(shot, SafeNormalize(shot.Velocity), mob);
                     }
                     if (shot.Life <= 0f) break;
                 }
@@ -531,6 +542,7 @@ public sealed partial class PlaneWorld
                 if (HurtPlayer(shot.Damage, shot.Velocity, source, struck) && shot.Royal) p.SlowTimer = PlaneBossTuning.SlowSeconds;
             }
         }
+        ResolveGrenadeBursts();
         // Halves split off during the step join now (the shots were being walked).
         Shots.AddRange(_spawned);
         _spawned.Clear();
@@ -787,8 +799,12 @@ public sealed partial class PlaneWorld
     /// <summary>Her wait after a volley of <paramref name="count"/> shots: the plain wait, longer the heavier her shots' shape (ShotDelay).</summary>
     void Wait(int count)
     {
-        Player.ShotTimer = Player.ShotWait = ShotInterval * PlaneCombatTuning.ShotDelay(Run.Loadout.Shot, count, Run.Loadout.Stats[Stat.ShotSize]);
+        float delay = ShotInterval * PlaneCombatTuning.ShotDelay(Run.Loadout.Shot, count, Run.Loadout.Stats[Stat.ShotSize]);
+        if (_lastVolleyGrenades) delay = MathF.Max(delay, 0.42f);
+        Player.ShotTimer = Player.ShotWait = delay;
     }
+
+    bool _lastVolleyGrenades;
 
     /// <summary>How far her next shot has loaded since her last (0 just fired, 1 ready): the crosshair's gonads.</summary>
     public float ShotLoad => Player.ShotWait <= 0f ? 1f : Math.Clamp(1f - Player.ShotTimer / Player.ShotWait, 0f, 1f);
@@ -804,26 +820,35 @@ public sealed partial class PlaneWorld
     int Volley(Vector2 aim, float charge = 0f, Vector2? from = null, PrismHue hue = PrismHue.None, float? reach = null)
     {
         LastVolleyDamage = 0f;
+        _lastVolleyGrenades = false;
         var p = Player;
         var spec = Run.Loadout.Shot;
+        bool minigun = Has("minigun"), cavitation = Has("cavitation"), heavy = Has("heavyRounds");
+        bool pellets = Options.Gun && spec.Pellets > 0;
+        bool triShot = Run.Loadout.Copies.ContainsKey("triple_tentacle");
+        if (minigun) aim = Rotate(aim, _bubbleRng.Range(-1f, 1f) * PlaneCombatTuning.MinigunJitterDeg * MathUtil.Deg2Rad);
+        _volleys++;
+        if (LaunchGrenades(minigun))
+            return GrenadeVolleyAt(aim, from ?? p.Position, charge, hue, triShot, pellets, spec.Wave, heavy);
+        var impact = heavy ? new HeavyImpact() : null;
         int count = Math.Max(1, spec.Multishot) + (int)Run.Loadout.Stats[Stat.BubblesPerThrow] - 1;
         // A shotgun's pellets (Hammerhead, as a gun): so many this volley, scattered at random across its cone.
-        bool pellets = Options.Gun && spec.Pellets > 0;
         if (pellets) count = spec.Pellets + _bubbleRng.Int(Math.Max(0, spec.PelletsMax - spec.Pellets) + 1) + (int)Run.Loadout.Stats[Stat.BubblesPerThrow] - 1;
         float speed = PlaneCombatTuning.ShotSpeed * ShotSpeedScale;
         float damage = PlaneCombatTuning.ShotDamage * PlaneCombatTuning.VolleyShot(count) * spec.DamageMult * DamageScale * (1f + (PlaneCombatTuning.ChargeDamage - 1f) * charge);
         float radius = PlaneCombatTuning.ShotRadius * spec.SizeMult * Run.Loadout.Stats[Stat.ShotSize] * (1f + (PlaneCombatTuning.ChargeSize - 1f) * charge);
-        bool minigun = Run.Loadout.Flags.Contains("minigun"), cavitation = Run.Loadout.Flags.Contains("cavitation");
-        // Sardine Run: the stream strays a little off her aim, shot by shot.
-        if (minigun) aim = Rotate(aim, _bubbleRng.Range(-1f, 1f) * PlaneCombatTuning.MinigunJitterDeg * MathUtil.Deg2Rad);
-        _volleys++;
         int first = Shots.Count;
         for (int i = 0; i < count; i++)
         {
             // Wave shots all fly along the aim, weaving out of phase; the rest fan out (a cone spreads wider).
             float spread = spec.Pattern == ShotPattern.Cone ? spec.SpreadDeg * 1.6f : spec.SpreadDeg;
-            Vector2 dir = pellets ? Rotate(aim, _bubbleRng.Range(-1f, 1f) * GunTuning.PelletSpreadDeg * MathUtil.Deg2Rad)
-                : spec.Wave || count == 1 ? aim : Rotate(aim, (i - (count - 1) * 0.5f) * spread * MathUtil.Deg2Rad);
+            float angle = count == 1 || spec.Wave && !triShot ? 0f : (i - (count - 1) * 0.5f) * spread;
+            if (pellets)
+            {
+                float jitter = _bubbleRng.Range(-1f, 1f);
+                angle = triShot ? ((i % 3) - 1) * spread + jitter * GunTuning.PelletSpreadDeg / 3f : jitter * GunTuning.PelletSpreadDeg;
+            }
+            Vector2 dir = Rotate(aim, angle * MathUtil.Deg2Rad);
             // It leaves from a little inside her bell's rim, as if born in it.
             Vector2 at = (from ?? p.Position) + dir * (Radius * (Prism ? PrismTuning.Size : 1f) * 0.6f);
             bool lingers = Run.Loadout.Flags.Contains("mergeBubbles");
@@ -844,6 +869,7 @@ public sealed partial class PlaneWorld
                 Grow = spec.Grow,
                 Explosive = spec.Explosive,
                 Cavitation = cavitation,
+                HeavyImpact = impact,
                 Split = spec.Split,
                 Lingers = lingers,
                 Charged = charge,
@@ -975,7 +1001,11 @@ public sealed partial class PlaneWorld
     float HitDamage(PlaneShot shot, object? on = null, Vector2 at = default)
     {
         // (Her light's colours act on what it hits, as her beam's do: PlaneOptics' ShotColour.)
-        if (on is not null) ShotColour(on, shot.Light, at);
+        if (on is not null)
+        {
+            ShotColour(on, shot.Light, at);
+            ShotImpact(shot, on);
+        }
         float damage = shot.Damage * GrowFactor(shot);
         var spec = Run.Loadout.Shot;
         if (spec.CritChance > 0f && _bubbleRng.NextFloat() < spec.CritChance) damage *= spec.CritMult;
@@ -985,18 +1015,39 @@ public sealed partial class PlaneWorld
     /// <summary>Bubbles split off this step (Mitosis), added once the shots have all been walked.</summary>
     readonly List<PlaneShot> _spawned = new();
 
+    void ShotImpact(PlaneShot shot, object? target = null)
+    {
+        if (shot.HeavyImpact is { Spent: false } impact)
+        {
+            impact.Spent = true;
+            ShoveWave(shot.Position, GrenadeTuning.HeavyImpactRadius, GrenadeTuning.HeavyImpactKnock);
+            Events.Add(new PlaneEvent(PlaneEventType.HeavyImpact, shot.Position, Vector2.Zero, GrenadeTuning.HeavyImpactRadius));
+        }
+        SplitBubble(shot, SafeNormalize(shot.Velocity), target);
+    }
+
     /// <summary>
     /// Mitosis: a bubble that has just popped on something splits into two halves flying on either side of
     /// <paramref name="heading"/> (its way on: on through a foe, off a wall). The foe it popped on is not hit again by them.
     /// </summary>
-    void SplitBubble(PlaneShot shot, Vector2 heading, PlaneMob? spare = null)
+    void SplitBubble(PlaneShot shot, Vector2 heading, object? spare = null, bool ricochet = false)
     {
         if (!shot.Split || !shot.FromPlayer) return;
+        if (ricochet)
+        {
+            if (shot.RicochetSplitSpent) return;
+            shot.RicochetSplitSpent = true;
+        }
+        else
+        {
+            if (shot.SplitSpent) return;
+            shot.SplitSpent = true;
+        }
         if (heading == Vector2.Zero) heading = Player.Aim;
         float speed = MathF.Max(PlaneCombatTuning.SplitSpeed, shot.Velocity.Length());
         int volley = ++_volleys;
         // Pearl Necklace (Pearl Diver + Mitosis): a full-charge pearl bursts into a ring all round; otherwise two halves.
-        bool necklace = shot.Charged >= 0.99f && Run.Loadout.Has("pearl_necklace");
+        bool necklace = !ricochet && shot.Charged >= 0.99f && Run.Loadout.Has("pearl_necklace");
         var turns = necklace
             ? Enumerable.Range(0, PlaneCombatTuning.NecklaceCount).Select(i => MathF.Tau * i / PlaneCombatTuning.NecklaceCount).ToArray()
             : new[] { -PlaneCombatTuning.SplitAngleDeg * MathUtil.Deg2Rad, PlaneCombatTuning.SplitAngleDeg * MathUtil.Deg2Rad };
@@ -1016,19 +1067,20 @@ public sealed partial class PlaneWorld
                 Range = PlaneCombatTuning.SplitRange,
                 Life = PlaneCombatTuning.ShotLife,
                 FromPlayer = true,
-                Gun = shot.Fast,
-                Fast = shot.Fast,
-                Light = shot.Fast ? shot.Light : LightHue.None,
-                Damage = shot.Damage * GrowFactor(shot) * 0.5f,
+                Gun = shot.Gun,
+                Fast = shot.Fast || shot.IsGrenade && Options.FastShots,
+                Light = shot.Light,
+                Damage = shot.Damage * GrowFactor(shot) * (necklace ? 1f / PlaneCombatTuning.NecklaceCount : 0.5f),
                 Radius = radius,
                 BaseRadius = radius,
                 Volley = volley,
-                Explosive = shot.Explosive,
-                Cavitation = shot.Cavitation,
+                Explosive = !shot.IsGrenade && shot.Explosive,
+                Cavitation = !shot.IsGrenade && shot.Cavitation,
                 Lingers = shot.Lingers,
                 Hover = Hover(shot.Lingers),
             };
-            if (spare is not null) half.Hit = new HashSet<PlaneMob> { spare };
+            if (spare is PlaneMob mob) half.Hit = new HashSet<PlaneMob> { mob };
+            else half.Struck = spare;
             _spawned.Add(half);
         }
     }
@@ -1053,18 +1105,24 @@ public sealed partial class PlaneWorld
     /// </summary>
     static bool Reaches(PlaneShot shot, Vector2 at, float radius)
     {
-        float reach = radius + shot.Radius;
-        Vector2 from = float.IsNaN(shot.From.X) ? shot.Position : shot.From, d = shot.Position - from, f = from - at;
-        float c = f.LengthSquared() - reach * reach;
-        if (c <= 0f) return true;
-        float a = d.LengthSquared();
-        if (a < 1e-9f) return false;
-        float b = 2f * Vector2.Dot(f, d), disc = b * b - 4f * a * c;
-        if (disc < 0f) return false;
-        float t = (-b - MathF.Sqrt(disc)) / (2f * a);
-        if (t < 0f || t > 1f) return false;
-        shot.Position = from + d * t;
+        if (shot.IsGrenade) return false;
+        Vector2 from = float.IsNaN(shot.From.X) ? shot.Position : shot.From;
+        if (ContactAlong(from, shot.Position, at, radius + shot.Radius) is not { } entry) return false;
+        if (entry > 0f) shot.Position = Vector2.Lerp(from, shot.Position, entry);
         return true;
+    }
+
+    static float? ContactAlong(Vector2 from, Vector2 to, Vector2 at, float reach)
+    {
+        Vector2 d = to - from, f = from - at;
+        float c = f.LengthSquared() - reach * reach;
+        if (c <= 0f) return 0f;
+        float a = d.LengthSquared();
+        if (a < 1e-9f) return null;
+        float b = 2f * Vector2.Dot(f, d), disc = b * b - 4f * a * c;
+        if (disc < 0f) return null;
+        float t = (-b - MathF.Sqrt(disc)) / (2f * a);
+        return t is >= 0f and <= 1f ? t : null;
     }
 
     /// <summary>
@@ -1086,9 +1144,8 @@ public sealed partial class PlaneWorld
         !Map.IsOpen(at) || _rocks.Any(r => r.Contains(at)) || VaseAt(at, radius) is not null || OpticWalls.Count > 0 && OpticAt(at) is not null;
 
     // The fast step stops on the near side of an obstacle. Resolve the contact after the normal swept creature hits.
-    Vector2 FastShotEnd(PlaneShot shot, Vector2 next)
+    Vector2 FastShotEnd(PlaneShot shot, Vector2 next, Vector2 origin)
     {
-        Vector2 origin = shot.Line;
         bool blocked = ShotBlocked(next, shot.Radius);
         if (OpticWalls.Count > 0 && OpticCrossed(origin, next, out var crossing) is not null)
         {
@@ -1109,7 +1166,6 @@ public sealed partial class PlaneWorld
 
     void FinishFastShots()
     {
-        if (!Options.FastShots) return;
         foreach (var shot in Shots)
         {
             if (!shot.Fast || shot.Life <= 0f) continue;
@@ -1122,6 +1178,7 @@ public sealed partial class PlaneWorld
             if (shot.Life > 0f && shot.Traveled + 0.0001f >= shot.Range) Pop(shot);
         }
         Shots.RemoveAll(s => s.Fast && s.Life <= 0f);
+        ResolveGrenadeBursts();
         Shots.AddRange(_spawned);
         _spawned.Clear();
     }
@@ -1223,7 +1280,7 @@ public sealed partial class PlaneWorld
         if (shot.Fast) distance = MathF.Min(distance, MathF.Max(0f, shot.Range - shot.Traveled));
         Vector2 next = FirstBlocked(shot.Line, shot.Line + dir * distance, shot.Radius);
         if (shot.Fast)
-            next = FastShotEnd(shot, next);
+            next = FastShotEnd(shot, next, shot.Line);
         else if (ResolveShotObstacle(shot, dir, shot.Line, next))
             return;
         float flown = shot.Traveled;
@@ -1279,12 +1336,15 @@ public sealed partial class PlaneWorld
                     SplitBubble(shot, SafeNormalize(dir - 2f * Vector2.Dot(dir, wall) * wall));
                     return true;
                 }
-                if (shot.BouncesLeft > 0) shot.BouncesLeft--;
+                bool guaranteed = shot.BouncesLeft > 0;
+                if (guaranteed) shot.BouncesLeft--;
                 // Off the rock face: reflect about the slope's normal (uphill = into the wall).
                 Vector2 n = Map.Gradient(next);
                 n = n.LengthSquared() > 1e-6f ? Vector2.Normalize(n) : dir;
                 if (Vector2.Dot(shot.Velocity, n) > 0f) shot.Velocity -= 2f * Vector2.Dot(shot.Velocity, n) * n;
                 else shot.Velocity = -shot.Velocity;
+                if (guaranteed && Run.Loadout.Has("cathedral"))
+                    SplitBubble(shot, SafeNormalize(shot.Velocity), ricochet: true);
                 return true;
             }
         }
@@ -1298,6 +1358,16 @@ public sealed partial class PlaneWorld
     void Pop(PlaneShot shot, Vector2? toward = null)
     {
         if (shot.Life < -100f) return;
+        if (shot.Grenade is { } grenade)
+        {
+            if (shot.GrenadeArmed) QueueGrenadeBurst(shot);
+            else
+            {
+                grenade.Parked = true;
+                shot.Velocity = Vector2.Zero;
+            }
+            return;
+        }
         shot.Life = -1000f;
         Vector2 at = toward is { } t ? SafeNormalize(t) : Vector2.Zero;
         if (at == Vector2.Zero)
@@ -1325,6 +1395,7 @@ public sealed partial class PlaneWorld
         float damage = shot.Damage * GrowFactor(shot) * PlaneCombatTuning.CavitationDamage * (depth ? PlaneCombatTuning.DepthChargeDamage : 1f);
         var at = shot.Position;
         Events.Add(new PlaneEvent(PlaneEventType.Cavitation, at, Vector2.Zero, reach));
+        if (Options.Gun) ShoveWave(at, reach, depth ? 3f : 1.5f);
         BurstOnCorruption(at, reach, damage, cleanse: false);
         foreach (var mob in Mobs)
             if (mob.Alive && Vector2.Distance(mob.Position, at) < reach + mob.Radius)

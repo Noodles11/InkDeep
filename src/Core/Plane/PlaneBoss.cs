@@ -1141,12 +1141,13 @@ public sealed partial class PlaneWorld
         }
         foreach (var sac in boss.Sacs)
         {
-            if (!sac.Alive || !Reaches(shot, boss.SacAt(sac), PlaneBossTuning.SacRadius * (0.6f + sac.Site.Size))) continue;
+            if (!sac.Alive || shot.Struck == sac || !Reaches(shot, boss.SacAt(sac), PlaneBossTuning.SacRadius * (0.6f + sac.Site.Size))) continue;
             DamageSac(boss, sac, HitDamage(shot), shot.Velocity);
+            ShotImpact(shot, sac);
             Pop(shot, boss.SacAt(sac) - shot.Position);
             return true;
         }
-        if (boss.Open && Reaches(shot, boss.PearlAt, boss.Spec.PearlRadius))
+        if (boss.Open && shot.Struck != boss && Reaches(shot, boss.PearlAt, boss.Spec.PearlRadius))
         {
             // A shielded pearl, held behind the body: a shot coming through the body to it is stopped by the body
             // (all but in the window, when the pearl is lifted up out of its arms).
@@ -1158,6 +1159,7 @@ public sealed partial class PlaneWorld
             }
             // The crust absorbs most of a shot's light while it holds (each layer a sixth).
             DamageBoss(boss, HitDamage(shot) * (1f - 0.17f * boss.Crust), shot.Velocity);
+            ShotImpact(shot, boss);
             Pop(shot, boss.PearlAt - shot.Position);
             return true;
         }
@@ -1180,12 +1182,23 @@ public sealed partial class PlaneWorld
     }
 
     /// <summary>A blast of her light (Starburst Gland, a cavitation) at a point: it bursts sacs and strikes an open pearl within reach.</summary>
-    void BlastBoss(Vector2 at, float reach, float damage)
+    void BlastBoss(Vector2 at, float reach, float damage, Func<object, Vector2, float, float>? damageAt = null)
     {
         if (Boss is not { Stage: BossStage.Fight } boss) return;
+        if (damageAt is not null && (boss.Hidden || boss.Aloft)) return;
         foreach (var sac in boss.Sacs)
-            if (sac.Alive && Vector2.Distance(boss.SacAt(sac), at) < reach + PlaneBossTuning.SacRadius) DamageSac(boss, sac, damage, boss.SacAt(sac) - at);
-        if (boss.Open && Vector2.Distance(boss.LightAt, at) < reach + boss.LightReach) DamageBoss(boss, damage, boss.LightAt - at);
+        {
+            var center = boss.SacAt(sac);
+            if (!sac.Alive || Vector2.Distance(center, at) >= reach + PlaneBossTuning.SacRadius) continue;
+            float amount = damageAt?.Invoke(sac, center, PlaneBossTuning.SacRadius) ?? damage;
+            if (amount > 0f) DamageSac(boss, sac, amount, center - at);
+        }
+        if (!boss.Open || Vector2.Distance(boss.LightAt, at) >= reach + boss.LightReach) return;
+        if (damageAt is not null && boss.Spec.Shielded && boss.Act != BossAct.Window
+            && Vector2.Dot(SafeNormalize(boss.LightAt - at), SafeNormalize(boss.LightAt - boss.Position)) > 0.3f) return;
+        float pearlDamage = damageAt?.Invoke(boss, boss.LightAt, boss.LightReach) ?? damage;
+        if (damageAt is not null) pearlDamage *= 1f - 0.17f * boss.Crust;
+        if (pearlDamage > 0f) DamageBoss(boss, pearlDamage, boss.LightAt - at);
     }
 
     /// <summary>Her light hurts the boss through its pearl; past each phase threshold it staggers into the next phase; at none it is freed.</summary>

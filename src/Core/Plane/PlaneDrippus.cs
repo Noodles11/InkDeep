@@ -217,13 +217,14 @@ public sealed partial class PlaneWorld
     /// </summary>
     bool ShotHitsDrippus(PlaneBoss boss, PlaneShot shot)
     {
-        if (!Reaches(shot, boss.Position, boss.Radius * DrippusTuning.Body)) return false;
+        if (shot.Struck == boss || !Reaches(shot, boss.Position, boss.Radius * DrippusTuning.Body)) return false;
         var from = shot.Position - boss.Position;
         float a = MathF.Atan2(from.Y, from.X);
         bool through = boss.Tears.Any(t => t.Age < DrippusTuning.TearClose && MathF.Abs(AngleBetween(t.Angle, a)) < DrippusTuning.TearWidth);
         float damage = HitDamage(shot) * (1f - 0.17f * boss.Crust) * (through ? DrippusTuning.Through : 1f);
         Tear(boss, a, damage);
         DamageBoss(boss, damage, shot.Velocity);
+        ShotImpact(shot, boss);
         Pop(shot, boss.Position - shot.Position);
         return true;
     }

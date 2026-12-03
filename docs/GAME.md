@@ -330,17 +330,14 @@ emptied, it is freed, leaving a core of light.
 
 ## 8. Pearls and builds
 
-- **Only the shot pearls are in play (0.77.0).** The pearls offered anywhere (`PlaneRun.InPlay`, from `ShotPearls`) are
-  only those that change her shots:
-  - how many fly at once and their spread: Triple Tentacle, Hammerhead, Double Helix, Plankton Swarm;
-  - their size, damage, speed and range: Shark Tooth, Pufferfish Pout, Cuttlebone, Cannonball, Whale Lung;
-  - their shove: Captain's Hook;
-  - critical hits: Giant Squid Eye;
-  - how the gun fires: Sardine Run, a machine gun; Pearl Diver, a rifle;
-  - how many they pass through or bounce off: Swordfish Bill, Mirror Scale.
-
-  Every other pearl stays in the code, dormant: never offered, found or dealt (the F1 menu can still switch one on).
-  Her light's own characteristics grow from light specks instead (below).
+- **Twelve shot pearls are collectible (0.157.0).** Scatter Shotgun, Tri-Shot, Helix Shot, Spin-Up Machine Gun,
+  Charge Rifle, Ricochet Rounds, Piercing Rounds, Heavy Rounds, Longshot Lens, Split Rounds, Concussion Rounds,
+  and Grenade Launcher. Clams, shops, bosses, shrines and the crab use the same roster (`PlaneRun.InPlay`).
+  Tide Pulse and Sea Chart Nautilus are granted at the start. See [PEARLS.md](PEARLS.md) for effects and combinations.
+- **Grenade Launcher.** A fast light round slows, arms with a flash and detonates on armed contact or at the end of
+  its fuse. The damage falls off from the center, the pressure wave pushes creatures away, and solid walls block the
+  blast. Scatter Shotgun spreads three smaller grenades. A full Charge Rifle round travels farther and has a wider,
+  stronger blast. With both, a quick release spreads three and full charge fires one. See `PlaneGrenades.cs`.
 - **Light specks and growth (0.77.0)** (`PlaneSpecks.cs`, `PlaneGrowth.cs`; `PlaneOptions.Specks`, on in the
   crossover):
   - **Lumens** (0.116.0; the specks' light, a lumen a unit of energy): each she holds unspent makes her light 1%

@@ -100,9 +100,10 @@ public sealed class ShotSpec
 
     public void MergeFrom(ShotSpec o)
     {
+        if (o.Multishot > 1)
+            SpreadDeg = Multishot == 1 ? o.SpreadDeg : System.Math.Max(SpreadDeg, o.SpreadDeg);
         Multishot += o.Multishot - 1;
         if (o.Pattern != ShotPattern.Fan) Pattern = o.Pattern;
-        if (o.Pattern != ShotPattern.Fan || o.Multishot > 1) SpreadDeg = o.SpreadDeg;
         Pellets = System.Math.Max(Pellets, o.Pellets);
         PelletsMax = System.Math.Max(PelletsMax, o.PelletsMax);
         Homing |= o.Homing;
@@ -197,7 +198,11 @@ public sealed class ActiveSpec
 }
 
 /// <summary>The icon engraved on a pearl, for the kind of thing it does (PearlKey; pearl_engraving.gdshaderinc, in this order).</summary>
-public enum PearlIcon { Arrow, Chevron, Shield, Nautilus, Feather, Swirl, Star }
+public enum PearlIcon
+{
+    Arrow, Chevron, Shield, Nautilus, Feather, Swirl, Star,
+    Shotgun, TriShot, Helix, MachineGun, Rifle, Ricochet, Piercing, Heavy, Longshot, Split, Concussion, Grenade,
+}
 
 public sealed class PearlLook
 {

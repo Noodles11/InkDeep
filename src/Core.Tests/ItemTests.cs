@@ -17,7 +17,7 @@ public class ItemTests
     [Fact]
     public void CatalogLoadsTheFullSet()
     {
-        Assert.Equal(78, Catalog.Items.Count);
+        Assert.Equal(79, Catalog.Items.Count);
         Assert.Equal(14, Catalog.Synergies.Count);
         Assert.Equal(5, Catalog.Transformations.Count);
         Assert.Equal(13, Catalog.Items.Count(i => i.Kind == ItemKind.Active));
@@ -123,8 +123,8 @@ public class ItemTests
     [InlineData("whale_song", "Heals 35 HP; recharges in 40s")]
     [InlineData("lamprey_mouth", "What her light frees sends its core of light flying to her, worth 3 more")]
     [InlineData("whale_lung", "+14% beam width")]
-    [InlineData("hammerhead", "Opens the beam into a 5-ray floodlight, each 32% of the beam")]
-    [InlineData("triple_tentacle", "Splits the beam into 3 rays, each 46% of the beam")]
+    [InlineData("hammerhead", "Fire 10–16 short-range pellets in a wide spread with heavy recoil.")]
+    [InlineData("triple_tentacle", "Fire three shots in a narrow fan. With a shotgun, split the spread into three lanes.")]
     [InlineData("barnacle_armor", "+30 foam HP")]
     public void CaptionsListRealNumbers(string item, string line)
     {
@@ -157,10 +157,10 @@ public class ItemTests
             Assert.Null(item.Unlock);
         }
 
-        var everythingButMitosis = Catalog.Items.Where(i => i.Id != "mitosis").Select(i => i.Id).ToHashSet();
-        Assert.Null(ItemPools.Draw(Catalog, "treasure", new Rng(2), none, everythingButMitosis));
-        var drawn = ItemPools.Draw(Catalog, "treasure", new Rng(2), new HashSet<string> { "bubble_bath" }, everythingButMitosis);
-        Assert.Equal("mitosis", drawn?.Id);
+        var everythingButEye = Catalog.Items.Where(i => i.Id != "giant_squid_eye").Select(i => i.Id).ToHashSet();
+        Assert.Null(ItemPools.Draw(Catalog, "treasure", new Rng(2), none, everythingButEye));
+        var drawn = ItemPools.Draw(Catalog, "treasure", new Rng(2), new HashSet<string> { "shucked_in_fifteen" }, everythingButEye);
+        Assert.Equal("giant_squid_eye", drawn?.Id);
     }
 
     [Fact]

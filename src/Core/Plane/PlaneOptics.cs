@@ -386,8 +386,8 @@ public sealed partial class PlaneWorld
     /// <summary>A shot flew from <paramref name="before"/> to <paramref name="after"/> metres: the water takes its share of its power.</summary>
     void ShotThroughWater(PlaneShot shot, float before, float after)
     {
-        if (!Options.Optics || after <= before) return;
-        shot.Damage *= ShotKept(after) / ShotKept(before);
+        if (after <= before) return;
+        if (Options.Optics) shot.Damage *= ShotKept(after) / ShotKept(before);
         // Lens of the Deep: her shots focus as they fly, harder the farther they go.
         if (Run.Loadout.Flags.Contains("deepLens")) shot.Damage *= PearlOpticsTuning.Lens(after) / PearlOpticsTuning.Lens(before);
     }

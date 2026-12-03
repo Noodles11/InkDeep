@@ -2688,6 +2688,17 @@ public partial class TopDownMain : Node3D
                     _camera.Shake(0.04f + 0.2f * big);
                     _haptics.Pulse(0.05f + 0.6f * big, 0.5f * big, 0.04f + 0.12f * big);
                 }
+                else if (e.Type == PlaneEventType.GrenadeBurst)
+                {
+                    bool reduced = _view.ReducedMotion;
+                    float force = Mathf.Clamp(e.Size / GrenadeTuning.Radius, 0.6f, 1.6f);
+                    _combat.Shockwave(e.Position, e.Size, 0.46f, visibleRing: reduced, refract: !reduced);
+                    _sfx.PlayAt("snap", new Vector3(e.Position.X, LevelMap.SwimBand, e.Position.Y), -5f);
+                    if (_view.CameraShake && !reduced) _camera.Shake(0.11f * force);
+                    _haptics.Pulse(0.28f * force, 0.2f * force, 0.09f);
+                }
+                else if (e.Type == PlaneEventType.HeavyImpact)
+                    _combat.Shockwave(e.Position, e.Size, 0.23f, visibleRing: _view.ReducedMotion, refract: !_view.ReducedMotion);
                 else if (e.Type == PlaneEventType.SchoolPoints)
                 {
                     // A school gathers into an arrow: a soft rising chime. What it means she finds out herself (no hints).

@@ -13,7 +13,7 @@ public sealed class AchievementDef
     public string Line { get; set; } = "";
     /// <summary>The line's flavour on the banner: "candy" or "dark".</summary>
     public string Tone { get; set; } = "candy";
-    /// <summary>The pearl it unlocks.</summary>
+    /// <summary>The pearl it unlocks, if it has one.</summary>
     public string Pearl { get; set; } = "";
     /// <summary>How to earn it (shown while it is unearned).</summary>
     public string Hint { get; set; } = "";
@@ -40,7 +40,7 @@ public sealed class AchievementCatalog
     public bool TryGet(string id, out AchievementDef achievement) => _byId.TryGetValue(id, out achievement!);
 
     /// <summary>
-    /// Reads the file and checks it: ids unique, every pearl in the item catalog and unlocked by exactly this
+    /// Reads the file and checks it: ids unique, each reward pearl in the item catalog and unlocked by exactly this
     /// achievement (its items.json `unlock`), and no pearl unlocked twice.
     /// </summary>
     public static AchievementCatalog FromJson(string json, ItemCatalog items)
@@ -48,11 +48,15 @@ public sealed class AchievementCatalog
         var model = JsonSerializer.Deserialize<FileModel>(json, ItemCatalog.Json) ?? throw new InvalidOperationException("achievements.json is empty");
         var problems = new List<string>();
         foreach (var dup in model.Achievements.GroupBy(a => a.Id).Where(g => g.Count() > 1)) problems.Add($"achievement {dup.Key} listed twice");
-        foreach (var dup in model.Achievements.GroupBy(a => a.Pearl).Where(g => g.Count() > 1)) problems.Add($"pearl {dup.Key} unlocked twice");
+        foreach (var dup in model.Achievements.Where(a => !string.IsNullOrEmpty(a.Pearl)).GroupBy(a => a.Pearl).Where(g => g.Count() > 1))
+            problems.Add($"pearl {dup.Key} unlocked twice");
         foreach (var a in model.Achievements)
         {
-            if (!items.TryGet(a.Pearl, out var pearl)) problems.Add($"{a.Id}: no pearl {a.Pearl}");
-            else if (pearl.Unlock != a.Id) problems.Add($"{a.Id}: pearl {a.Pearl} waits for '{pearl.Unlock}', not this achievement");
+            if (!string.IsNullOrEmpty(a.Pearl))
+            {
+                if (!items.TryGet(a.Pearl, out var pearl)) problems.Add($"{a.Id}: no pearl {a.Pearl}");
+                else if (pearl.Unlock != a.Id) problems.Add($"{a.Id}: pearl {a.Pearl} waits for '{pearl.Unlock}', not this achievement");
+            }
             if (string.IsNullOrWhiteSpace(a.Title) || string.IsNullOrWhiteSpace(a.Line) || string.IsNullOrWhiteSpace(a.Hint)) problems.Add($"{a.Id}: title, line and hint are required");
         }
         if (problems.Count > 0) throw new InvalidOperationException("achievements.json: " + string.Join("; ", problems));

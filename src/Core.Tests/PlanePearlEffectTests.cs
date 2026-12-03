@@ -261,6 +261,7 @@ public class PlanePearlEffectTests
         w.Shots.Clear();
         for (int i = 0; i < PlaneWorld.TickRate; i++) w.Step(new PlaneInput { Aim = aim });
         var red = w.PrismParts[0].Position;
+        p.Hp = 100f;
         w.Shots.Add(new PlaneShot { Position = red, Line = red, Velocity = Vector2.UnitX * 0.01f, Life = 1f, Needle = true, Damage = 8f, Radius = 0.18f });
         w.Step(new PlaneInput { Aim = aim });
         Assert.Equal(92f, p.Hp, 2);

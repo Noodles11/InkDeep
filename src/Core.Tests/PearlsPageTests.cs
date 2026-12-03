@@ -62,19 +62,19 @@ public class PearlsPageTests
     public static string Render()
     {
         var c = Catalog.Value;
-        var inPlay = new HashSet<string>(PlaneRun.PortedPearls);
+        var inPlay = new HashSet<string>(PlaneRun.InPlay);
         var sb = new StringBuilder();
         sb.AppendLine(Begin);
         sb.AppendLine();
         var played = c.Items.Where(i => inPlay.Contains(i.Id)).ToList();
-        var designed = c.Items.Where(i => !inPlay.Contains(i.Id) && PearlWords.Kind(i) != PearlKind.Crab).ToList();
-        var crab = c.Items.Where(i => PearlWords.Kind(i) == PearlKind.Crab).ToList();
-        sb.AppendLine("| Kind | In play | Designed, not yet in play |");
+        var starting = c.Items.Where(i => PlaneRun.StartingPearls.Contains(i.Id)).ToList();
+        var designed = c.Items.Where(i => !inPlay.Contains(i.Id) && !starting.Contains(i)).ToList();
+        sb.AppendLine("| Kind | Collectible | Dormant |");
         sb.AppendLine("|---|---|---|");
         foreach (var (kind, heading, _) in Kinds)
             sb.AppendLine($"| {heading} | {played.Count(i => PearlWords.Kind(i) == kind)} | {designed.Count(i => PearlWords.Kind(i) == kind)} |");
-        sb.AppendLine($"| The crab's | {crab.Count} | |");
-        sb.AppendLine($"| **All** | **{played.Count + crab.Count}** | **{designed.Count}** |");
+        sb.AppendLine($"| The crab's former exclusives | 0 | {designed.Count(i => PearlWords.Kind(i) == PearlKind.Crab)} |");
+        sb.AppendLine($"| **All** | **{played.Count}** | **{designed.Count}** |");
         foreach (var (kind, heading, line) in Kinds)
         {
             var these = played.Where(i => PearlWords.Kind(i) == kind).ToList();
@@ -90,13 +90,13 @@ public class PearlsPageTests
                 sb.AppendLine($"| **{i.Name}** | *{Cell(i.Tagline)}* | {Effect(i)} | {Stacks(i)} | {Stars(i.Quality)} | {Found(i)} | {i.Unlock ?? ""} |");
         }
         sb.AppendLine();
-        sb.AppendLine("### The crab's pearls");
+        sb.AppendLine("### Starting abilities");
         sb.AppendLine();
-        sb.AppendLine("Found only in a Crab Deal (docs/ADVENTURE.md §7), at the price of a quarter of her max HP.");
+        sb.AppendLine("Granted when a new run starts.");
         sb.AppendLine();
         sb.AppendLine("| Pearl | Tagline | What it does |");
         sb.AppendLine("|---|---|---|");
-        foreach (var i in crab) sb.AppendLine($"| **{i.Name}** | *{Cell(i.Tagline)}* | {Effect(i)} |");
+        foreach (var i in starting) sb.AppendLine($"| **{i.Name}** | *{Cell(i.Tagline)}* | {Effect(i)} |");
         sb.AppendLine();
         sb.AppendLine("### Constellations");
         sb.AppendLine();
@@ -119,15 +119,14 @@ public class PearlsPageTests
         sb.AppendLine("|---|---|---|---|");
         foreach (var t in c.Transformations)
         {
-            var with = c.Items.Where(i => i.Tags.Contains(t.Tag) && inPlay.Contains(i.Id)).Select(i => i.Name);
-            // (Its numbers beside it: its stats and flags; a form that is only a shape says it all in its line.)
+            var with = c.Items.Where(i => i.Tags.Contains(t.Tag)).Select(i => i.Name);
             string numbers = t.Stats.Count + t.Flags.Count + t.Effects.Count > 0 ? Effect(t) : "";
             sb.AppendLine($"| **{t.Name}** | {t.Count} of: {string.Join(", ", with)} | {Cell(t.Description)} | {numbers} |");
         }
         sb.AppendLine();
-        sb.AppendLine("### Designed, not yet in play");
+        sb.AppendLine("### Dormant catalogue");
         sb.AppendLine();
-        sb.AppendLine("In the catalogue (their numbers load and are tested), but not yet offered on the reef.");
+        sb.AppendLine("Loadable in existing saves and available in the debug menu.");
         sb.AppendLine();
         sb.AppendLine("| Pearl | Kind | Tagline | What it does | Quality |");
         sb.AppendLine("|---|---|---|---|---|");

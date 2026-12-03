@@ -34,7 +34,7 @@ public sealed partial class PlaneWorld
     /// <summary>The way out of its room.</summary>
     public Vector2 CrabFacing { get; private set; } = Vector2.UnitY;
 
-    /// <summary>A Crab Deal room: the crab, and two pearls to choose between, one of them only ever found here.</summary>
+    /// <summary>A Crab Deal room: the crab and up to two rare shot pearls.</summary>
     void PlaceCrab()
     {
         var room = Map.Pois.FirstOrDefault(p => p.Kind == PoiKind.CrabDeal);
@@ -50,13 +50,13 @@ public sealed partial class PlaneWorld
     {
         if (Run.Catalog is not { } catalog) return;
         var side = new Vector2(-facing.Y, facing.X);
-        var rare = PlaneRun.CrabPearls.Where(id => catalog.TryGet(id, out _) && !Run.Items.Contains(id)).ToList();
         var best = PlaneRun.InPlay.Where(id => Run.CanOffer(id) && catalog.TryGet(id, out var item) && item.Quality >= 3).ToList();
-        var offers = new List<string>();
-        if (rare.Count > 0) offers.Add(rare[rng.Int(rare.Count)]);
-        if (best.Count > 0) offers.Add(Run.Pick(best, rng));
-        for (int i = 0; i < offers.Count; i++)
-            Stands.Add(new ShopStand { Kind = StandKind.Deal, ItemId = offers[i], Position = room.Position + side * (i == 0 ? -CrabTuning.Slot : CrabTuning.Slot) });
+        for (int i = 0; i < 2 && best.Count > 0; i++)
+        {
+            string item = Run.Pick(best, rng);
+            best.Remove(item);
+            Stands.Add(new ShopStand { Kind = StandKind.Deal, ItemId = item, Position = room.Position + side * (i == 0 ? -CrabTuning.Slot : CrabTuning.Slot) });
+        }
     }
 
     ShopStand? _refused;

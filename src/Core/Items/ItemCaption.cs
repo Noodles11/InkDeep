@@ -36,6 +36,7 @@ public static class ItemCaption
 
     public static List<string> Describe(EffectBundle bundle)
     {
+        if (bundle is ItemDef item && ShotCaption(item.Id) is { } shotCaption) return new() { shotCaption };
         var lines = new List<string>();
         // (Not the shots' own hover: her shots are off, her beam her one light.)
         foreach (var m in bundle.Stats) if (m.Stat is not (Stat.BubbleHover or Stat.BubbleCapacity or Stat.BubbleRegrow)) lines.Add(StatLine(m));
@@ -45,6 +46,23 @@ public static class ItemCaption
         if (bundle is ItemDef { Active: { } a }) lines.Add(ActiveLine(a));
         return lines;
     }
+
+    static string? ShotCaption(string id) => id switch
+    {
+        "hammerhead" => "Fire 10–16 short-range pellets in a wide spread with heavy recoil.",
+        "triple_tentacle" => "Fire three shots in a narrow fan. With a shotgun, split the spread into three lanes.",
+        "double_helix" => "Fire two shots that weave around your aim.",
+        "sardine_run" => "Hold fire to accelerate a stream of light rounds.",
+        "pearl_diver" => "Hold fire to charge, then release a fast long-range round. Full charge pierces.",
+        "mirror_scale" => "Shots gain a guaranteed ricochet off a wall. Each copy adds another.",
+        "swordfish_bill" => "Shots pierce creatures and can hit targets behind them.",
+        "cannonball" => "Fire heavier rounds. The first hit of a volley sends out a shove wave.",
+        "deep_lens" => $"Shots gain {Pct(PearlOpticsTuning.LensPerMetre)} damage per metre traveled, up to ×{N(PearlOpticsTuning.LensMost)}.",
+        "mitosis" => "On impact, a round splits into two weaker shots.",
+        "pistol_shrimp" => "Rounds give a small pressure burst when they pop.",
+        "grenade_launcher" => "Fire light grenades that slow, flash, and burst with heavy damage and a knockback ripple.",
+        _ => null,
+    };
 
     static string N(float v) => v.ToString("0.##", Inv);
 

@@ -29,19 +29,21 @@ public class PlaneAchievementTests
     }
 
     [Fact]
-    public void TheFiveAchievementsEachUnlockOnePortedPearl()
+    public void AnAchievementMayBeEarnedWithoutLockingAPearl()
     {
         var all = Catalog.Value.All;
         Assert.Equal(new[] { Achievements.BigBubbleEnergy, Achievements.BubbleBath, Achievements.ShuckedInFifteen, Achievements.Untouchable, Achievements.HermitHoarder },
             all.Select(a => a.Id));
-        Assert.Equal(all.Count, all.Select(a => a.Pearl).Distinct().Count());
-        foreach (var a in all)
+        Assert.Empty(all.Single(a => a.Id == Achievements.BubbleBath).Pearl);
+        var rewards = all.Where(a => a.Pearl.Length > 0).ToArray();
+        Assert.Equal(4, rewards.Select(a => a.Pearl).Distinct().Count());
+        foreach (var a in rewards)
         {
             Assert.Contains(a.Pearl, PlaneRun.PortedPearls);
             Assert.Equal(a.Id, Items.Value[a.Pearl].Unlock);
         }
         // The rest of the ported pearls are the basic set: open from the first run.
-        var locked = all.Select(a => a.Pearl).ToHashSet();
+        var locked = rewards.Select(a => a.Pearl).ToHashSet();
         Assert.All(PlaneRun.PortedPearls.Where(id => !locked.Contains(id)), id => Assert.Null(Items.Value[id].Unlock));
     }
 
@@ -55,14 +57,14 @@ public class PlaneAchievementTests
     [Fact]
     public void LockedPearlsAreNeverOfferedUntilTheirAchievementIsEarned()
     {
-        var locked = Catalog.Value.All.Select(a => a.Pearl).ToHashSet();
+        var locked = Catalog.Value.All.Where(a => a.Pearl.Length > 0).Select(a => a.Pearl).ToHashSet();
         var run = new PlaneRun(Items.Value, new Tuning());
         Assert.All(locked, id => Assert.False(run.CanOffer(id)));
         Assert.True(run.CanOffer("triple_tentacle"));
         // Earned mid-run, it is offered from then on.
         run.Unlocked.Add(Achievements.Untouchable);
         Assert.True(run.CanOffer("lucky_sea_glass"));
-        Assert.False(run.CanOffer("mitosis"));
+        Assert.True(run.CanOffer("mitosis"));
 
         // Over many levels, no locked pearl turns up in a treasure room or shop.
         foreach (var id in TestLevels.All(p => !p.HasBoss).Take(12))

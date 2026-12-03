@@ -181,10 +181,11 @@ public sealed partial class PlaneWorld
     }
 
     /// <summary>Ink Sac: a blast breaks every pot it reaches.</summary>
-    void BlastVases(Vector2 at, float reach)
+    void BlastVases(Vector2 at, float reach, bool blocked = false)
     {
         foreach (var v in Vases)
-            if (!v.Broken && Vector2.Distance(v.Position, at) < reach + v.Radius) BreakVase(v, v.Position - at);
+            if (!v.Broken && Vector2.Distance(v.Position, at) < reach + v.Radius && (!blocked || BlastPathOpen(at, v.Position)))
+                BreakVase(v, v.Position - at);
     }
 
     /// <summary>
