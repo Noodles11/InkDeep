@@ -1,17 +1,17 @@
-// An unlit black sphere with a ruby core. It is composited over the water lighting.
+// A ruby murkling's shell: black, light-drinking, with a faint line of the reef border's hue round its silhouette. It
+// bends and flexes (its wind-up, its dash: the mesh's own squash and stretch). Its core is not drawn here (0.153.0):
+// it is a light mote of its own (light_mote.gdshader, drawn over the shell at the murkling's place, never stretched),
+// the same as a lumen's, so a murkling whose shell is not seen looks like one.
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled, fog_disabled;
 
-instance uniform float wake = 0.0;
+uniform float outline = 0.4;
+uniform float outline_bright = 0.62;
+global uniform vec3 reef_grade;
 
 void fragment() {
 	float facing = max(dot(normalize(NORMAL), VIEW), 0.0);
-	float off = sqrt(max(1.0 - facing * facing, 0.0));
-	float radius = mix(0.105, 0.243, wake);
-	float heart = exp(-pow(off / radius, 2.0) * 2.0);
-	float spill = exp(-pow(off / (radius * 1.65), 2.0) * 2.2);
-	vec3 ruby = vec3(0.91, 0.017, 0.104);
-	vec3 center = mix(ruby, vec3(1.0, 0.29, 0.31), wake * 0.77);
-	ALBEDO = center * heart * mix(0.15, 2.55, wake) + ruby * spill * mix(0.03, 0.20, wake);
+	float sil = 1.0 - smoothstep(0.8, 2.0, facing / max(fwidth(facing), 1e-4));
+	ALBEDO = reef_grade / max(max(reef_grade.r, max(reef_grade.g, reef_grade.b)), 1e-3) * outline_bright * outline * sil;
 	ALPHA = 1.0;
 }

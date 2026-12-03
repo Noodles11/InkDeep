@@ -63,13 +63,12 @@ public static class BlightTuning
     /// </summary>
     public const float Ink = 3.6f, GatherRadius = 1.2f;
     /// <summary>
-    /// A murkling prime: a rare bud (PrimeChance + PrimeChancePerMenace × Menace), at most one alive per area and
-    /// PrimePerLevel a level, at least PrimeClearance metres from her, never from guards. It drinks PrimeInk
-    /// (twelve murklings' worth) over PrimeBud seconds into a body PrimeScale times a murkling's (colliding as PrimeBody).
+    /// A murkling prime: never a chance bud (0.152.0), only placed: a cave's guard (PlaneReef) or a template's prime, at
+    /// least PrimeClearance metres from her start. It drinks PrimeInk (twelve murklings' worth) over PrimeBud seconds into
+    /// a body PrimeScale times a murkling's (colliding as PrimeBody). It alone throws and rams.
     /// </summary>
-    public const float PrimeChance = 0.06f, PrimeChancePerMenace = 0.04f, PrimeInk = Ink * 12f, PrimeClearance = 10f, PrimeBud = 2f;
+    public const float PrimeInk = Ink * 12f, PrimeClearance = 10f, PrimeBud = 2f;
     public const float PrimeScale = 5f, PrimeBody = 1.4f;
-    public const int PrimePerLevel = 2;
     /// <summary>
     /// A prime's stats against a murkling's: meter ×PrimeMeter; contact and throws ×PrimeHit (its drop PrimeHit times as
     /// big, splashing PrimeSplash on fish); sense and throw range ×PrimeReach; pace ×PrimeSpeed; its wind-up
@@ -108,7 +107,7 @@ public static class BlightTuning
     public const float ShakeLight = 10f, ShakeSpeed = 9f, ShakeSeconds = 0.7f;
     /// <summary>
     /// The murklings' kinds by depth (docs/LIGHT-AND-GRAPH.md §3.2): this share of those budding are variants
-    /// (half throwers, half hunters), the rest basic; Depth 1 has basic murklings only, and no primes.
+    /// (throwers), the rest basic; Depth 1 has basic murklings only.
     /// </summary>
     public static float VariantShare(int depth) => depth switch { <= 1 => 0f, 2 => 0.2f, 3 => 0.35f, 4 => 0.45f, _ => 0.55f };
     /// <summary>A basic murkling takes hold of a light that is not hers (a shot, a plant, a decoy) within this of it.</summary>
@@ -244,16 +243,17 @@ public sealed class Murkling
     /// <summary>How far it senses her (and fish), and how far it throws.</summary>
     public float Sense => Prime ? BlightTuning.Sense * BlightTuning.PrimeReach : BlightTuning.Sense;
     public float ThrowRange => Prime ? BlightTuning.ThrowRange * BlightTuning.PrimeReach : BlightTuning.ThrowRange;
-    /// <summary>A murkling hunting the reef's fish while she is away: the one it is after, and when it looks again.</summary>
-    public PlaneReefFish? Prey;
-    public float PreyTimer;
     /// <summary>
-    /// Winding up a throw (seconds left, out of WindupTotal; 0 when not), which way it aims, and the fish it throws at
-    /// (null: at her). ThrowAge counts the seconds since its last throw left it (the view's recoil).
+    /// Winding up a throw or a dash (seconds left, out of WindupTotal; 0 when not), and which way it aims (at her). ThrowAge counts the seconds since its last throw left it (the view's recoil).
     /// </summary>
     public float Windup, WindupTotal, ThrowAge = 10f;
     public Vector2 Aim;
-    public PlaneReefFish? WindupPrey;
+    /// <summary>A sized murkling flung at her (seconds of its dash left: PlaneMurkStrike.cs), and an elite one drawing her in this step.</summary>
+    public float Dash;
+    public bool Sucking;
+    /// <summary>Where a dormant one wanders round (where it first slept), and a turn of its way after it meets rock (StepDormant).</summary>
+    public Vector2? Haunt;
+    public float Turn;
     /// <summary>Budding out of the ground (counting down; above zero it is not yet out).</summary>
     public float Bud = BlightTuning.BudSeconds;
     public int Area = -1;
@@ -291,11 +291,11 @@ public sealed class Murkling
 }
 
 /// <summary>
-/// What a murkling is (docs/LIGHT-AND-GRAPH.md §3): a basic one only seeks light and drinks it; a thrower also
-/// throws ink at her; a hunter hunts the reef's fish while she is away (its throws turn them). A prime (Murkling.Prime)
-/// does all of it, and a lesser murkling (a turned fish) keeps its own ways.
+/// What a murkling is (docs/LIGHT-AND-GRAPH.md §3): a basic one only seeks light and drinks it; a thrower goes for her
+/// as its grade says (PlaneMurkStrike.cs). Only a prime (Murkling.Prime) throws ink (its throws turn the fish they hit),
+/// and a lesser murkling (a turned fish) keeps its own ways. (0.152.0: no hunters.)
 /// </summary>
-public enum MurkKind { Basic, Thrower, Hunter, Shoal }
+public enum MurkKind { Basic, Thrower, Shoal }
 
 /// <summary>A basic murkling's state: holding still and scanning, swimming to a light, feeding on one, shaken off one.</summary>
 public enum MurkState { Searching, Approaching, Attached, Released }
@@ -353,8 +353,6 @@ public sealed partial class PlaneWorld
     public int LesserClingers => Murklings.Count(m => m.Alive && m.Clinging && m.Lesser);
 
     Rng _blightRng = null!;
-    /// <summary>Murkling primes budded this level (at most PrimePerLevel).</summary>
-    int _primesBorn;
     readonly List<(Vector2 At, int Bubbles, float Dim)> _pops = new();
     float _linger, _drained, _drainedBefore, _drainClock, _drainIdle;
     DamageSource _drainSource;
@@ -786,7 +784,7 @@ public sealed partial class PlaneWorld
     {
         float roll = seed * 0.618034f % 1f;
         float share = BlightTuning.VariantShare(Map.Id.Depth);
-        return roll >= share ? MurkKind.Basic : roll < share * 0.5f ? MurkKind.Thrower : MurkKind.Hunter;
+        return roll >= share ? MurkKind.Basic : MurkKind.Thrower;
     }
 
     /// <summary>Tests: the light a murkling here would seek.</summary>
@@ -909,11 +907,7 @@ public sealed partial class PlaneWorld
                 int cell = area.Cells[_blightRng.Int(area.Cells.Count)];
                 var at = CorruptionField.CellCentre(cell % CorruptionField.N, cell / CorruptionField.N);
                 if (field.Density[cell] < BlightTuning.BudDensity || Vector2.Distance(at, p.Position) < BlightTuning.BudClearance || !Clear(at, BlightTuning.MurkRadius)) continue;
-                // Now and then a prime (else a murkling), where the level still holds ink enough for it.
-                bool prime = Map.Id.Depth >= 2 && _primesBorn < BlightTuning.PrimePerLevel && !Murklings.Any(x => x.Alive && x.Prime && x.Area == index)
-                    && _blightRng.NextFloat() < BlightTuning.PrimeChance + BlightTuning.PrimeChancePerMenace * Menace
-                    && Vector2.Distance(at, p.Position) > BlightTuning.PrimeClearance && Clear(at, BlightTuning.PrimeBody);
-                if ((prime ? Bud(at, index, prime: true) : null) is null && Bud(at, index) is null) continue;
+                if (Bud(at, index) is null) continue;
                 break;
             }
         }
@@ -921,6 +915,7 @@ public sealed partial class PlaneWorld
         foreach (var m in Murklings)
         {
             if (!m.Alive) continue;
+            m.Sucking = false;
             if (Options.RubyMurklings) UpdateMurklingLight(m);
             if (m.Budding)
             {
@@ -936,8 +931,7 @@ public sealed partial class PlaneWorld
             }
             if (Options.RubyMurklings && m.LockedLight is null)
             {
-                m.Target = m.Position;
-                m.Velocity = Vector2.Zero;
+                StepDormant(m);
                 continue;
             }
             if (m.Clinging)
@@ -966,7 +960,7 @@ public sealed partial class PlaneWorld
             if (m.Shaken > 0f)
             {
                 m.Shaken -= Dt;
-                m.Windup = 0f;
+                m.Windup = m.Dash = 0f;
                 m.Velocity = MoveToward(m.Velocity, Vector2.Zero, BlightTuning.ShakeSpeed * 1.2f * Dt);
                 Move(ref m.Position, ref m.Velocity, m.Body, report: false);
                 continue;
@@ -974,11 +968,12 @@ public sealed partial class PlaneWorld
             // Dazzled by her light: it stops dead, and lets go of a throw it was winding up.
             if (Dazzled(m))
             {
-                m.Windup = 0f;
-                m.WindupPrey = null;
+                m.Windup = m.Dash = 0f;
                 m.Velocity = Vector2.Zero;
                 continue;
             }
+            // A sized one in reach of her dashes at her, or draws her in (PlaneMurkStrike.cs).
+            if ((m.LockedLight is null || m.LockedLight.Owner == Her) && StepStrike(m)) continue;
             if (m.LockedLight is { } locked && (locked.Owner != Her || m.Seeker))
             {
                 StepSeeker(m, locked);
@@ -1014,19 +1009,9 @@ public sealed partial class PlaneWorld
             if (her && m.LockedLight is null && (Unseen || Charmed(m)) || lost) dist = float.MaxValue;
             // After her, round the rock rather than into it (a bait bubble it goes straight at).
             Vector2 wish = m.LockedLight is not null || dist < m.Sense ? her ? WayToHer(m.Position) : SafeNormalize(to) : Vector2.Zero;
-            // She is away: a den's murkling drifts home into its nave (DenTuning.Leash); else it hunts the reef's fish,
-            // keeping a throw's distance from the one it is after.
+            // She is away: a den's murkling drifts home into its nave (DenTuning.Leash).
             bool away = m.LockedLight is null && her && dist >= m.Sense;
             if (away && m.Home is { } home && Vector2.Distance(m.Position, home) > m.HomeRadius) wish = SafeNormalize(home - m.Position) * 0.6f;
-            bool hunts = m.Prime || m.Kind == MurkKind.Hunter, throwsAtHer = m.Prime || m.Kind == MurkKind.Thrower;
-            var prey = hunts && away && (m.Home is not { } h2 || Vector2.Distance(m.Position, h2) <= m.HomeRadius) ? Prey(m) : null;
-            float preyDist = 0f;
-            if (prey is not null)
-            {
-                var toPrey = prey.Position - m.Position;
-                preyDist = toPrey.Length();
-                wish = SafeNormalize(toPrey) * (preyDist > MurkFishTuning.Keep + 1f ? 1f : preyDist < MurkFishTuning.Keep - 1f ? -0.6f : 0f);
-            }
             // A wobble off the line, as if the dark were reluctant.
             wish += new Vector2(MathF.Sin(Time * 1.7f + m.Seed), MathF.Cos(Time * 1.3f + m.Seed * 2f)) * 0.35f;
             float pace = (BlightTuning.MurkSpeed + BlightTuning.MurkSpeedPerMenace * Menace) * (m.Windup > 0f ? BlightTuning.WindupSlow : 1f) * (m.Prime ? BlightTuning.PrimeSpeed : 1f)
@@ -1052,14 +1037,13 @@ public sealed partial class PlaneWorld
                 }
                 continue;
             }
-            // It throws at her when she is near and in sight (or at the fish it hunts), winding up first.
+            // Only a prime throws (0.152.0): at her when she is near and in sight, winding up first.
             m.ThrowAge += Dt;
             if (m.Windup > 0f) StepWindup(m);
             else
             {
                 m.ThrowTimer -= Dt;
-                if (throwsAtHer && her && dist < m.ThrowRange && m.ThrowTimer <= 0f && LineOfSight(m.Position, p.Position)) BeginThrow(m, null);
-                else if (prey is not null && preyDist < m.ThrowRange && m.ThrowTimer <= 0f && LineOfSight(m.Position, prey.Position)) BeginThrow(m, prey);
+                if (m.Prime && her && dist < m.ThrowRange && m.ThrowTimer <= 0f && LineOfSight(m.Position, p.Position)) BeginThrow(m);
             }
         }
 
@@ -1140,12 +1124,11 @@ public sealed partial class PlaneWorld
         Events.Add(new PlaneEvent(PlaneEventType.MurkShotBurst, s.Position, SafeNormalize(s.Velocity)));
     }
 
-    /// <summary>A throw begins: it bends back away from its target (at her, or at a fish), the telegraph.</summary>
-    void BeginThrow(Murkling m, PlaneReefFish? prey)
+    /// <summary>A throw (or a sized one's dash) begins: it bends back away from her, the telegraph.</summary>
+    void BeginThrow(Murkling m)
     {
         m.ThrowTimer = BlightTuning.ThrowEvery / (1f + BlightTuning.ThrowRatePerMenace * Menace) * _blightRng.Range(0.8f, 1.2f);
         m.WindupTotal = m.Windup = (m.Prime ? BlightTuning.PrimeWindup : BlightTuning.WindupSeconds) / (1f + BlightTuning.WindupPerMenace * Menace);
-        m.WindupPrey = prey;
         m.Aim = AimOf(m);
         Events.Add(new PlaneEvent(PlaneEventType.MurklingWindup, m.Position, m.Aim, m.WindupTotal));
     }
@@ -1153,18 +1136,16 @@ public sealed partial class PlaneWorld
     /// <summary>Its aim follows the target while it bends back; the snap forward is locked; at its end the piece flies.</summary>
     void StepWindup(Murkling m)
     {
-        if (m.WindupPrey is { Huntable: false })
-        {
-            // The fish it meant is gone (turning, freed, hidden): it lets the bend go.
-            m.Windup = 0f;
-            m.WindupPrey = null;
-            return;
-        }
         m.Windup -= Dt;
         if (m.Windup > BlightTuning.SnapSeconds) m.Aim = AimOf(m);
         if (m.Windup > 0f) return;
         m.Windup = 0f;
-        m.WindupPrey = null;
+        // (A sized one throws itself, not a piece of itself: PlaneMurkStrike.cs.)
+        if (m.Sized)
+        {
+            LaunchDash(m);
+            return;
+        }
         m.ThrowAge = 0f;
         float speed = BlightTuning.ThrowSpeed + BlightTuning.ThrowSpeedPerMenace * Menace;
         var at = m.Position + m.Aim * m.Radius;
@@ -1180,13 +1161,8 @@ public sealed partial class PlaneWorld
         Events.Add(new PlaneEvent(PlaneEventType.MurklingThrow, m.Position, m.Aim));
     }
 
-    /// <summary>Which way a winding-up murkling aims: at her, or at its fish, led a little to where it is swimming.</summary>
-    Vector2 AimOf(Murkling m)
-    {
-        if (m.WindupPrey is not { } prey) return SafeNormalize(Player.Position - m.Position);
-        float speed = BlightTuning.ThrowSpeed + BlightTuning.ThrowSpeedPerMenace * Menace;
-        return SafeNormalize(prey.Position + prey.Velocity * (Vector2.Distance(prey.Position, m.Position) / speed) - m.Position);
-    }
+    /// <summary>Which way a winding-up murkling aims: at her.</summary>
+    Vector2 AimOf(Murkling m) => SafeNormalize(Player.Position - m.Position);
 
     /// <summary>
     /// A murkling (or a prime) buds here, made of the nearest ink (<paramref name="drink"/>): null when the level no
@@ -1216,7 +1192,6 @@ public sealed partial class PlaneWorld
             m.Radius = BlightTuning.MurkRadius * BlightTuning.PrimeScale;
             m.Body = BlightTuning.PrimeBody;
             m.Bud = m.BudTotal = BlightTuning.PrimeBud;
-            _primesBorn++;
         }
         m.Draw = draught;
         (_budLater ? _madeLater : Murklings).Add(m);

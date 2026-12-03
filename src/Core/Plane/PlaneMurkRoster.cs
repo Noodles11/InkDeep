@@ -13,8 +13,11 @@ namespace OctoShoots.Core.Plane;
 /// </summary>
 public static class MurkRosterTuning
 {
-    /// <summary>A budding murkling's kind: this share basic, this thrower, the rest a shoal (a prime is its own roll).</summary>
-    public const float BasicShare = 0.5f, ThrowerShare = 0.3f;
+    /// <summary>
+    /// A budding murkling's kind: this share basic, the rest a thrower (a prime is its own roll). (0.151.0: no more
+    /// shoals ringing her, and a thrower no longer throws: it dashes at her, PlaneMurkStrike.cs.)
+    /// </summary>
+    public const float BasicShare = 0.5f;
     /// <summary>A budded murkling's full size × (1 + SizePerMenace × Menace), at most × MostGrowth: bigger, and its corruption with it.</summary>
     public const float SizePerMenace = 0.5f, MostGrowth = 1.8f;
     /// <summary>A shoal's school: ShoalLeast + ShoalPerMenace × Menace murklings, each with this share of a murkling's meter.</summary>
@@ -49,8 +52,7 @@ public sealed partial class PlaneWorld
     MurkKind RosterKind(float seed)
     {
         float roll = seed * 0.618034f % 1f;
-        return roll < MurkRosterTuning.BasicShare ? MurkKind.Basic
-            : roll < MurkRosterTuning.BasicShare + MurkRosterTuning.ThrowerShare ? MurkKind.Thrower : MurkKind.Shoal;
+        return roll < MurkRosterTuning.BasicShare ? MurkKind.Basic : MurkKind.Thrower;
     }
 
     /// <summary>A shoal murkling, small and quick, one of a school (Swarm).</summary>
@@ -95,9 +97,7 @@ public sealed partial class PlaneWorld
             if (Vector2.Distance(at, Map.Start.Position) < MurkRosterTuning.FromStart || !Clear(at, BlightTuning.MurkRadius * MurkGrowth)) continue;
             if (NearArena(at, 4f)) continue;
             if (Map.InShaft(at, 2f) || Murklings.Any(m => Vector2.Distance(m.Position, at) < MurkRosterTuning.Spacing)) continue;
-            bool prime = _primesBorn < BlightTuning.PrimePerLevel
-                && _blightRng.NextFloat() < BlightTuning.PrimeChance + BlightTuning.PrimeChancePerMenace * Menace && Clear(at, BlightTuning.PrimeBody);
-            BudRoster(at, prime, born: true);
+            BudRoster(at, prime: false, born: true);
             placed++;
         }
         _reefBud = MurkRosterTuning.BudEvery * 0.5f;
@@ -105,7 +105,7 @@ public sealed partial class PlaneWorld
 
     float _reefBud;
 
-    /// <summary>While a leak of the reef is open, murklings bud out of its ink near her (and now and then a prime).</summary>
+    /// <summary>While a leak of the reef is open, murklings bud out of its ink near her (never a prime, 0.152.0).</summary>
     void StepReefMurklings(InkDots dots)
     {
         if (!InkMurklings || LeaksOpen == 0 || Defeated || BossBattle || InHaven) return;
@@ -121,13 +121,9 @@ public sealed partial class PlaneWorld
             float d = Vector2.Distance(at, her);
             if (d < MurkRosterTuning.BudNear || d > MurkRosterTuning.BudFar || !Clear(at, BlightTuning.MurkRadius * MurkGrowth)) continue;
             if (NearArena(at, 2f)) continue;
-            bool prime = _primesBorn < BlightTuning.PrimePerLevel && !Murklings.Any(x => x.Alive && x.Prime)
-                && _blightRng.NextFloat() < BlightTuning.PrimeChance + BlightTuning.PrimeChancePerMenace * Menace
-                && d > BlightTuning.PrimeClearance && Clear(at, BlightTuning.PrimeBody);
-            BudRoster(at, prime, born: false);
+            BudRoster(at, prime: false, born: false);
             // It is made of the reef's ink: the dots round it go into it.
-            float r = BlightTuning.GatherRadius * (prime ? MathF.Sqrt(BlightTuning.PrimeInk / BlightTuning.Ink) : 1f);
-            foreach (int cell in dots.Live.Where(c => Vector2.Distance(InkDots.Centre(c), at) < r).ToList()) dots.Remove(cell);
+            foreach (int cell in dots.Live.Where(c => Vector2.Distance(InkDots.Centre(c), at) < BlightTuning.GatherRadius).ToList()) dots.Remove(cell);
             return;
         }
     }

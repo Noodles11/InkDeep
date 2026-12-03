@@ -40,7 +40,7 @@ public partial class CombatView : Node3D
     /// <summary>The stands' price tags: shown only while Clementine is inside the shop.</summary>
     readonly List<Node3D> _prices = new();
     StandardMaterial3D? _heart;
-    static ImageTexture? _tagTexture;
+    static ImageTexture? _tagTexture, _lightTagTexture;
     readonly List<Poi> _shops = new();
     StandardMaterial3D _herShot = null!, _theirShot = null!;
     Mesh _needleMesh = null!;
@@ -227,7 +227,8 @@ public partial class CombatView : Node3D
     /// <summary>A price tag's size against its first (twice since 0.119.0, its price read at a glance).</summary>
     const float TagScale = 2f;
 
-    static Node3D PriceTag(string price)
+    /// <param name="light">Priced in her light (a shrine's): a bead of her light on the card instead of the shell.</param>
+    static Node3D PriceTag(string price, bool light = false)
     {
         var tag = new Node3D { Visible = false, Scale = Vector3.One * TagScale };
         var at = new Vector3(0.95f, -0.55f, 0.65f);
@@ -247,7 +248,7 @@ public partial class CombatView : Node3D
         });
         tag.AddChild(new Sprite3D
         {
-            Texture = _tagTexture ??= TagTexture(),
+            Texture = light ? _lightTagTexture ??= TagTexture(true) : _tagTexture ??= TagTexture(false),
             PixelSize = 0.0125f,
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
             NoDepthTest = true,
@@ -269,8 +270,8 @@ public partial class CombatView : Node3D
         return tag;
     }
 
-    /// <summary>The tag card: rounded, cream, with a punched hole on the left and a scallop shell on the right.</summary>
-    static ImageTexture TagTexture()
+    /// <summary>The tag card: rounded, cream, with a punched hole on the left and a scallop shell on the right (or a bead of her light).</summary>
+    static ImageTexture TagTexture(bool light)
     {
         const int w = 96, h = 44;
         var img = Image.CreateEmpty(w, h, false, Image.Format.Rgba8);
@@ -288,6 +289,14 @@ public partial class CombatView : Node3D
             float hole = new Vector2(x - 12f, y - h / 2f).Length();
             if (hole < 4f) continue;
             Color c = d > 7.5f || hole < 5.5f ? edge : card;
+            if (light)
+            {
+                // Her light: a warm bead with a bright core, as the HUD's pips.
+                float b = new Vector2(x - 75f, y - h / 2f).Length();
+                if (b < 11f) c = b > 9.5f ? edge : new Color(1f, 0.78f, 0.42f).Lerp(new Color(1f, 0.98f, 0.9f), 1f - b / 9.5f);
+                img.SetPixel(x, y, c);
+                continue;
+            }
             // The shell: a fan of ribs, hinge at the bottom.
             var rel = new Vector2(x - 75f, y - 32f);
             float r = rel.Length(), ang = Mathf.Atan2(rel.X, -rel.Y);
@@ -336,7 +345,7 @@ public partial class CombatView : Node3D
         // A light shrine: its old stone under the pearl (CROSSOVER.md §5), and what it asks is her light, not shells.
         if (stand.Kind == StandKind.Shrine) AddChild(ShrineStone(stand.Position));
         var tag = PriceTag(stand.Kind == StandKind.Deal ? $"-{Mathf.RoundToInt(CrabTuning.Cut * 100f)}% HP"
-            : stand.Kind == StandKind.Shrine ? $"{stand.Price / 2} light" : stand.Price.ToString());
+            : stand.Kind == StandKind.Shrine ? (stand.Price / 2).ToString() : stand.Price.ToString(), light: stand.Kind == StandKind.Shrine);
         node.AddChild(tag);
         _prices.Add(tag);
         AddChild(node);
@@ -757,10 +766,28 @@ void fragment() {
         _pops.Add(new PopFx { Node = node, Shell = shell, Drops = drops, DropAt = place, DropVel = vel, DropBorn = born, Impact = impact, Radius = radius, Light = bubbles > 0 ? CoreLight(bubbles) : 0f });
     }
 
-    public void TracerImpact(System.Numerics.Vector2 at, System.Numerics.Vector2 toward)
+    /// <summary>
+    /// A fast shot goes out: where it struck something (hit: rock, a creature, a pot) it bursts in a spray of sparks of
+    /// its light thrown back off what it struck (0.149.0); where it only ran out, two motes of dust.
+    /// </summary>
+    public void TracerImpact(System.Numerics.Vector2 at, System.Numerics.Vector2 toward, bool hit = false)
     {
         var point = new Vector3(at.X, LevelMap.SwimBand + 0.035f, at.Y);
         var back = new Vector3(-toward.X, 0.2f, -toward.Y);
+        if (hit)
+        {
+            Color hot = new(1f, 0.93f, 0.74f), gold = new(1f, 0.66f, 0.28f), ember = new(0.9f, 0.3f, 0.12f, 0f);
+            for (int i = 0; i < 16; i++)
+            {
+                float a = _fireworks.RandRange(0f, Mathf.Tau);
+                var scatter = new Vector3(Mathf.Cos(a), _fireworks.RandRange(0.1f, 0.6f), Mathf.Sin(a));
+                var dir = (back * 0.9f + scatter).Normalized();
+                _fireworks.Emit(point, dir * _fireworks.RandRange(2f, 5.5f), _fireworks.RandRange(0.18f, 0.42f),
+                    _fireworks.RandRange(0.07f, 0.13f), 0.01f, i % 4 == 0 ? hot : gold, ember, drag: 6f);
+            }
+            AddBloom(at, 0.5f, 0.18f, 0.9f);
+            return;
+        }
         for (int i = 0; i < 2; i++)
         {
             float a = _dust.RandRange(0f, Mathf.Tau);
@@ -1057,8 +1084,11 @@ void fragment() {
         visual.MaterialOverride = material;
         visual.SetInstanceShaderParameter("tracer_axis", new Vector4(heading.X, 0f, heading.Z, length));
         visual.SetInstanceShaderParameter("tracer_width", width);
-        visual.SetInstanceShaderParameter("tracer_tint", (tinted ? colour : new Color("ffb84d")) with { A = shot.Dim });
+        var tint = tinted ? colour : new Color("ffb84d");
+        visual.SetInstanceShaderParameter("tracer_tint", tint with { A = shot.Dim });
         _seenNext[shot] = (shot.Position, shot.Bubbles);
+        // (0.149.0) Its afterimage: a near-straight line of its light behind it, fading fast (the trails' afterlight).
+        _trails.Feed(shot, visual.Position, 0.4f, 1f * shot.Dim, new LightTrails.Style(jag: 0.12f, life: 2.5f, width: 0.8f), tint.Lerp(new Color(1f, 0.95f, 0.84f), 0.35f));
 
         var lamp = _lamps[index];
         lamp.Visible = true;

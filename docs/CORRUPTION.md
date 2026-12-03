@@ -10,8 +10,8 @@ Implementation Instruction". The simulation is in `src/Core/Plane/PlaneCorruptio
 `PlaneOptions`) and `src/Core/Plane/PlaneBlight.cs` (Blightroots, murklings, the arena). The
 presentation is in `src/Game/TopDown/BlightView.cs`, `CorruptionView.cs` (the field's
 texture) and `CleanseMeter.cs`, and in the shaders
-named below. The pufferling enemies are retracted (`PlaneOptions.Pufferlings = false`): none are placed. The healthy fish still swim the reef, and the murklings hunt them (see Lesser
-murklings).
+named below. The pufferling enemies are retracted (`PlaneOptions.Pufferlings = false`): none are placed. The healthy fish still swim the reef, and a prime's throws turn those they burst among (see Lesser
+murklings; 0.152.0: no murkling hunts them).
 
 ## The field
 
@@ -244,9 +244,9 @@ it `PlaneHeart`. She takes one only when corrupted at all; otherwise it waits.
 ## Murklings (`Murkling`)
 
 - **Kinds** (`MurkKind`, `BlightTuning.VariantShare`; docs/LIGHT-AND-GRAPH.md §3): a murkling buds
-  **basic**, or as a variant: a **thrower** (throws at her, below) or a **hunter** (hunts the reef's fish, below), half
-  each. The variants' share grows with depth: none in Depth 1, 20 % in Depth 2, 35 % in 3, 45 % in 4, 55 % deeper. A
-  prime does both (and buds only from Depth 2). The kind comes from the murkling's own seed.
+  **basic**, or as a variant: a **thrower** (goes for her, below). The variants' share grows with depth: none in
+  Depth 1, 20 % in Depth 2, 35 % in 3, 45 % in 4, 55 % deeper. The kind comes from the murkling's own seed. (0.152.0:
+  no **hunters**; no murkling goes after the reef's fish. Only a prime's throw, bursting among them, turns them.)
 - **A basic murkling seeks light** (`PlaneWorld.StepSeeker`; `SeekerTests`). It has four states (`MurkState`):
   - *Searching*: it holds still (a den's drifts back into its nave) and scans the light emitters every 0.2 s: those
     within 20 m, at least 0.04 bright where it is, in sight. Her aura alone reaches it within about 4.8 m; her beam
@@ -316,11 +316,7 @@ it `PlaneHeart`. She takes one only when corrupted at all; otherwise it waits.
 - **The arena** never buds: its only murklings are Drippus Prime's brood (below).
 - **Movement:** 2.6 + 0.4 × Menace m/s (she cruises at 6), toward the brightest light within 14 m, her or one of her hanging bubbles (a merged one
   shines brighter than her). This makes bait and herding possible.
-- **A hunter (or a prime) corrupts every creature:** while she is more than 14 m off, it hunts the reef's fish instead. It
-  goes after the nearest healthy fish within 14 m that it can see (looking again twice a second), keeps about 6 m from
-  it and throws at it at its usual rate, led a little to where the fish is swimming. A clownfish tucked into its
-  anemone is safe. Once she is within 14 m it turns to her as above.
-- **A thrower's (or a prime's) attack:** a black orb, a piece of itself, thrown when she is within 9 m and in sight, for 7 damage (its radius
+- **A prime's attack** (0.152.0: only a prime throws; a big murkling is no prime and never throws): a black orb, a piece of itself, thrown when she is within 9 m and in sight, for 7 damage (its radius
   0.1 m). **The telegraph is a slingshot** (0.55 s ÷ (1 + 0.3 × Menace)): it bends back away from its aim into a
   C, its middle hauled back and its tips left reaching toward her, trembling and shivering with the effort, its
   liquid body sloshing back away from its aim with the strain, its aim following her as it draws; it crawls at a quarter of its pace meanwhile. For the last 0.12 s its aim is locked and it
@@ -338,23 +334,52 @@ it `PlaneHeart`. She takes one only when corrupted at all; otherwise it waits.
   (9 m/s), losing one default shot's worth (10) of its meter, and is dazed for 0.7 s. Then it chases her again. One
   already worn down bursts. The dash shows as a small light burst, not an ink cloud.
 - **A murkling's size is its corruption** (`PlaneMurkSize.cs`, `MurkSizeTuning`). Each one budded from the ink has a
-  full size of its own: a radius from 0.36 to 0.68 m, skewed small. Its meter is a plain murkling's (36 × (1 + 1.2 ×
-  Menace), for a 0.45 m one) × its ink round its core against a plain one's, so an elite holds over twice a lesser
-  one's. As her light (or anything else) takes its corruption it shrinks toward its glowing core (0.275 m, the size of
+  full size of its own: a radius from 0.5 to 1.5 m, skewed small (0.151.0: the least as big as a regular one was,
+  the biggest a large blot). Its meter is a plain murkling's (36 × (1 + 1.2 × Menace), for a 0.45 m one) × its ink
+  round its core against a plain one's, read at the size it would have had before the sizes grew (0.36–0.68 m,
+  `MeterLeast`–`MeterMost`), so a bigger body is no tougher than before and an elite holds over twice a lesser one's. As her light (or anything else) takes its corruption it shrinks toward its glowing core (0.275 m, the size of
   the core it leaves), its core's glow filling more of it, and it is freed the moment it is no bigger than its core.
   Its body (what it collides as, what her light finds) shrinks with it. Out of every light of hers for 1 s, and
   unhit as long, it grows back toward its full size, 12% of its meter a second. One strong (merged) shot still
   empties it at once; passing through a throw halves a shot's light.
-- **Its grade is its full size, and its grade its loot:** a **lesser** one (under 0.42 m) leaves no shells, a
-  **regular** one 1–2, an **elite** (over 0.6 m) 5–10. Every one leaves its core of light, and over cleansed ground
+- **Its grade is its full size, and its grade its loot:** a **lesser** one (under 0.69 m) leaves no shells, a
+  **regular** one 1–2, an **elite** (over 1.25 m) 5–10. Every one leaves its core of light, and over cleansed ground
   drops its ember, which blooms a 2.6 m patch of colour. Primes, turned fish ("lesser murklings" below, a different
   thing from a lesser-grade murkling) and their loot are as before.
 
+- **Its grade is how it goes for her** (0.151.0, `PlaneMurkStrike.cs`, `MurkStrikeTuning`; `MurkSizeTests`): a sized
+  murkling never throws and no school rings her. Once it sees her (sensed as its kind senses her, or woken by her light
+  and locked on her) and she is within 6 m and in sight, a lesser or regular one edges toward her and every 2.2 s
+  (÷ 1 + 0.25 × Menace) winds up as a throw did (the slingshot bend, 0.55 s ÷ 1 + 0.3 × Menace, its aim on her till the
+  snap) and flings its whole body along its locked aim, 15 m/s for 0.38 s: she can swim out of its line. A **lesser**
+  one that meets her sticks to her and drinks her light as a clinging seeker does; a **regular** one strikes her (7)
+  and knocks her away at 11 m/s for each metre of its radius, bouncing back off her. An **elite** one never dashes: it
+  holds where it is and, within 8 m of its body and in sight, draws her in, 3 m/s at its body, 30% of that at the edge
+  of its reach; touching it hurts (6) and shoves her back out, and she is never drawn inside it. Drawn: the wind-up
+  squashes it along its aim, drawn back and trembling; the snap swells it forward; the dash draws it out 1.9 times
+  along its way, narrower across; an elite's pull draws the water in to it, ring after ring (`WaterSwells.AddInward`,
+  every 0.3 s). Every murkling body wears a faint line about a pixel wide round its silhouette in the reef boundary's
+  hue away from her (`outline` in `murkling_ruby.gdshader` and `murkling.gdshaderinc`). Primes and the turned fish
+  keep their ways.
+- **Its core is caught inside its shell** (0.152.0): only the black shell (`murkling_ruby.gdshader`) bends, squashes
+  and stretches. The core never moves with it or scales: it stays at the murkling's place in the world, whatever the
+  shell's size or shape, cut off at the shell's nearest edge. Budding, it fades in rather than grows.
+- **Its core is a lumen's light** (0.153.0; `LightMote`, `light_mote.gdshader`): the same mote as a light speck's, a
+  warm gold-white heart (about 0.1 m) and spill, quantised to four steps and ordered-dithered between them (a 4×4 Bayer
+  grid, 2 px a cell), twinkling. While her light charges it (`IlluminationTicks`) or once it has her for its target
+  (`LockedLight` hers) it turns gradually red (in about a second; back to gold at half that pace if it loses her),
+  its heart growing to 0.22 m and brightening. A dormant murkling's shell is not drawn until her light first touches
+  it, so in the dark it passes for a lumen.
+- **Dormant, it wanders as a lumen does** (`StepDormant`, `PlaneWorld.Wander`; 0.153.0): 0.35 m/s on a slowly turning
+  random way, kept within 2.5 m of where it first slept. **Swum into blind** (her light never woke it), it wakes on her
+  at once, locked on her, and strikes her: 7 damage, knocked away at 11 m/s a metre of its radius, bouncing off.
+  Chasing a lumen she has not lit first is a risk.
+
 ## Murkling primes (`Murkling.Prime`)
 
-- **Rare:** an area's bud is a prime with a chance of 6% + 4% × Menace, where it has room, she is over 10 m off and
-  the level still holds a prime's ink (else it buds a murkling). At most one is alive per area and two bud a level;
-  guards never bud one.
+- **Only placed, never a chance bud** (0.152.0): a prime is a guard, a leak cave's (short of its leak) or a level
+  template's, at least 10 m from her start. No murkling buds as one, however big: an exceptionally big murkling is an
+  elite, which never throws. A prime alone throws and rams.
 - **Its bud** takes 2 s and drinks twelve murklings' worth of ink (43.2), about a 3.7 m disc of thick ink and further
   out where it is thin: a great stream of ink sucked in from all round into it.
 - **Size:** five times a murkling's: a 2.25 m radius (4.5 m across, against her 0.84 m) to see and to hit; it moves as
@@ -362,7 +387,7 @@ it `PlaneHeart`. She takes one only when corrupted at all; otherwise it waits.
 - **Every stat scaled:** its corruption meter is ten times a murkling's (360 × (1 + 1.2 × Menace)); its sense and
   throw range 1.5 times (21 m and 13.5 m); its throws 2.5 times as big and as hard (17.5 damage, radius 0.25 m,
   splashing 2 m on fish, staining 2.25 m where they fall), after a 1 s slingshot wind-up (shorter with Menace). It
-  moves at 0.7 times a murkling's pace. It hunts fish as a murkling does.
+  moves at 0.7 times a murkling's pace. It goes after her alone, never the fish.
 - **It rams instead of clinging:** touching her deals 15 and shoves her off at 9 m/s.
 - **Freed:** it pops in a great shower of its ink, glowing magenta, felt (a deep chime, a shake); its ember blooms a
   6 m patch of colour
@@ -372,13 +397,12 @@ it `PlaneHeart`. She takes one only when corrupted at all; otherwise it waits.
 
 ## Lesser murklings (`PlaneMurkFish.cs`)
 
-The reef's fish (DESIGN-TOPDOWN, Reef fish) are what the murklings corrupt.
+The reef's fish (DESIGN-TOPDOWN, Reef fish) are what a prime's throws corrupt (0.152.0: no murkling hunts them).
 
-- **Struck:** fish never dodge a throw. One that meets a fish bursts there (the airborne splatter) and rolls for every
+- **Struck:** fish never dodge a throw (a prime's, the only one). One that meets a fish bursts there (the airborne splatter) and rolls for every
   healthy fish within 0.8 m of it: in a school that is about 4–6 fish, a lone tang or clownfish only itself. Each turns
   with a chance of 35% + 60% × Menace, at most 90% (35% in Depths 0 and 1, 47% in Depth 2, 83% in Depth 5). One that
-  does not turn bolts: a chromis darts off, a tang veers away, a clownfish tucks in. One murkling turns a school of 60
-  in about a minute and a half, several faster.
+  does not turn bolts: a chromis darts off, a tang veers away, a clownfish tucks in.
 - **Fear:** fish veer off from any murkling (lesser ones too) within 4 m, as they make room for her; clownfish tuck
   into their anemone while one is within 3 m of it.
 - **Turning:** over 0.6 s the fish falters and ink creeps over it from the tail as it shrinks; then it is a lesser

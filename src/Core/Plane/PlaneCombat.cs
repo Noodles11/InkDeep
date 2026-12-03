@@ -1305,7 +1305,9 @@ public sealed partial class PlaneWorld
             float a = _bubbleRng.Range(0f, MathF.Tau);
             at = new Vector2(MathF.Cos(a), MathF.Sin(a));
         }
-        Events.Add(new PlaneEvent(shot.Fast ? PlaneEventType.FastShotImpact : PlaneEventType.ShotPopped, shot.Position, at, shot.Radius));
+        // (A fast shot's Size: its radius where it struck something, 0 where it only ran out: the view bursts the one, fizzles the other.)
+        Events.Add(new PlaneEvent(shot.Fast ? PlaneEventType.FastShotImpact : PlaneEventType.ShotPopped, shot.Position, at,
+            shot.Fast && toward is null ? 0f : shot.Radius));
         if (shot.FromPlayer && shot.Explosive) LightBurst(shot);
         if (shot.FromPlayer && shot.Cavitation) Cavitate(shot);
         LightReleased(shot);

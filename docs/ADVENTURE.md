@@ -109,10 +109,10 @@ turned) are switched off with §3.
 - **While a leak of the reef is open,** one buds out of its ink every 9 s ÷ (1 + Menace), 9–20 m from her, while fewer
   than 4 + 5 × Menace are within 26 m of her; its ink goes into it. Sealed, the reef buds no more. A leak cave buds as
   it always has, in the same kinds.
-- **Four kinds, on every depth alike** (from each one's seed): half basic (seeks her light, clings and drinks it), 30%
-  throwers (keep a throw's distance and throw ink at her), 20% shoals: a whole school of 5 + 4 × Menace small, very fast
-  murklings buds at once and rings her as the chromis's shoal did (each with 30% of a murkling's meter). Now and then a
-  **prime** instead (big, rams her, breaks into murklings when freed; at most two a reef).
+- **Two kinds, on every depth alike** (from each one's seed; 0.151.0: no more shoals): half basic (seeks her light),
+  half throwers (go for her). Neither throws: near her, each goes for her by its size (CORRUPTION, Murklings: its grade
+  is how it goes for her): a small one dashes at her and sticks, a middling one dashes and knocks her away, a big one
+  holds still and draws her in. No prime buds from the ink (0.152.0): a prime is only ever a guard.
 - **Bigger with the Menace:** each one's full size (its size is its corruption, CORRUPTION) × (1 + 0.5 × Menace), at
   most × 1.8; its meter with it, and its grade (and its shells) by it.
 

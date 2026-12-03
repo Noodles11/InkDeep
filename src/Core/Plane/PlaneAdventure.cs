@@ -967,7 +967,7 @@ public sealed partial class PlaneWorld
         else
         {
             m.ThrowTimer -= Dt;
-            if (sees && d < m.ThrowRange && m.ThrowTimer <= 0f && LineOfSight(m.Position, p.Position)) BeginThrow(m, null);
+            if (sees && d < m.ThrowRange && m.ThrowTimer <= 0f && LineOfSight(m.Position, p.Position)) BeginThrow(m);
         }
     }
 

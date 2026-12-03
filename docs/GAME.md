@@ -154,7 +154,8 @@ the reef was never being called home. It was being kept.
     Lantern look hatches; her layer marked on the walls by a thin line in a lighter shade of the reef's own paint; rock
     under her plane fading into the deep water over the view's lower half. Its depth reads in flat layers (0.144.0, replacing
     the smooth height tint of 0.134.0–0.143.0): under her plane the Lantern look's paint steps down every 3.5 m
-    (`topdown_post`'s `study_layer_*`), the first layer lifted 1.6×, each one below 0.74× the one above, hazier (12% more
+    (`topdown_post`'s `study_layer_*`), the first layer lifted 1.6× (eased in over half a metre under the plane, 0.145.0: a
+    hard step right at the cut flickered in rows with the depth buffer's precision), each one below 0.74× the one above, hazier (12% more
     of the deep water's colour) and blurred 1.2 px more, the lowest sinking into the void; a drifting sheet of haze lies at
     each step, so the lower a layer the more sheets cover it. Rock over her plane is painted a near-black silhouette (her
     light still shows on it). The whole frame is graded to its biome's one hue (`ReefLook.Grade`, the `reef_grade` global:
@@ -169,8 +170,15 @@ the reef was never being called home. It was being kept.
     quad per tile at her plane, its rock read from the tile's density): near-black, a grey fine-liner along its edge and
     bands of hatching along it. **The reef's boundary at her plane** (0.141.0, `reef_plane_line.gdshader`, the cap's
     next pass), the very edge the sim collides with (the density at her plane: `OpenSea.Fill`), is drawn everywhere over
-    the rock: a faint thin pale line in the dark, thicker (1 → 3 px) and brighter wherever her light (aura, beam or
-    lamp) falls on it.
+    the rock: a faint thin line in the dark, thicker (1 → 3 px) and brighter wherever her light (aura, beam or
+    lamp) falls on it. Since 0.146.0 it is drawn in the depth's hue (`ReefLook.Grade`, `line_hue_bright`) away from her
+    and turns white as it thickens close to her or in her light; and its course is rounded, the density blended across
+    the lattice by Catmull-Rom (through the lattice's own values) instead of the wall mesh's tetrahedra, so it has no
+    sharp corners (it may stray a little from the rock's facets within a lattice cell). She never shows past it (0.148.0):
+    where she comes within 0.6 m of it, or past it, the line round her is pushed back till it clears her by that much
+    (the field read at her own place), the push easing off over 1.8 m, so it stretches smoothly in front of her, 3.5 px
+    thicker and white there: the hard stop (`line_her_radius`, `line_bend`, `line_press_px`). Only the line moves: the
+    sim's wall and the cut's fill stay where they are.
   - **Water below her plane** (0.142.0, `topdown_post`): submerged reef softens and picks up a faint grain as it falls
     away. The grain uses the same blue-noise ranks as the foreground, with a gentler change in brightness that leaves
     the lower surfaces intact. Two slow layers of suspended silt tint the water, with more of the deeper layer exposed
@@ -248,7 +256,9 @@ the reef was never being called home. It was being kept.
   - **Its light features** (PlaneSeaFeatures.cs): the first time a tile lies whole in the window, by its chances its
     biome's light features (a chunk's half chance per its area), its share of a level's charge stones and perhaps a
     light spring; a tile out of the window altogether takes them with it and brings them back as she left them. Each
-    tile also brings its share of the bubble vaults, the Ruins' amphorae and the charge stones' trio.
+    tile also brings its bubble vaults (0.147.0: every Poisson disk point of the tile, in sea coordinates so tiles meet
+    with no seam, where rock lies near), the Ruins' amphorae and the charge stones' trio. An open level carries her luck
+    (`LevelMap.Luck`, since 0.147.0; before, 0 there) for the vaults' density and a light spring's pool.
   - **The reef's decoration** (0.129.0, The Approach's): each of her band's tiles grows its own on a worker as it
     arrives (`LevelView.GrowSeaDecor`, ~75 ms median), drawn in sea metres so it moves with the window, on the reef as
     the camera sees it (`DecorGround.Of(sea, tile, above, cap)`, sampled every 0.5 m):
@@ -285,9 +295,16 @@ The Leak's creatures give off no light: they are seen only where light falls on 
 emptied, it is freed, leaving a core of light.
 
 - **Murklings only** (ADVENTURE §4): on every reef, at every depth, the only creatures are murklings budded out of the
-  leaks' ink: basic ones that cling and drink her light, throwers, shoals (a whole school at once, ringing her) and
-  primes (which break into murklings). The deeper (the Menace), the bigger and the more of them. Their size is their
-  corruption; they wear no ring.
+  leaks' ink: basic ones and throwers (half each); no more shoals (0.151.0), no hunters and no chance primes (0.152.0:
+  a prime is only ever placed, a cave's guard or a template's, and it alone throws).
+  The deeper (the Menace), the bigger and the more of them. Their size is their corruption (0.5–1.5 m) and their size
+  is how they go for her (0.151.0, CORRUPTION, Murklings): none throws; within 6 m a small one winds up and flings
+  itself at her, stretched along its dash, and sticks to her and drinks her light; a middling one strikes her and
+  knocks her away (harder the bigger it is); a big one holds still and draws her in, the water pulled in to it. Each
+  wears a faint pixel-wide outline in the reef boundary's hue; they wear no ring. Only the black shell squashes and
+  stretches: its core of light stays put and the same size, dithered as if caught behind the shell (0.152.0). Its
+  core looks just like a lumen and wanders like one while it sleeps, turning red only as her light wakes it or once it
+  has her for its target; swum into blind, a sleeping one wakes on her and strikes her (0.153.0).
 - **Kept, switched off** (CORRUPTION; ADVENTURE §3–4): the war's creatures (Blightroots, Blotters, Thumpsquirts,
   Inkwardens, Lashjaws, their dens) and the fish that turn (spiked, tadpole and shoal murklings, Hearthguards).
 - **Planned** (proposals/DEEP-FISH-PROPOSAL.md): two fish of their own for each depth.
@@ -329,7 +346,11 @@ emptied, it is freed, leaving a core of light.
   - **Specks:** motes of light worth 0.5–1.5 energy each.
     - Ten lie on a level, two more a depth, in its open water at least 6 m from her start.
     - A freed creature drops one 70% of the time (worth 0.4–1.2); a freed boss drops six.
-    - Each glows faintly with its own light, drawn after the ink look (`SpeckView`), so it shows from across the level.
+    - Each glows faintly with its own light, drawn after the ink look (`SpeckView`), so it shows from across the level:
+      a light mote (0.153.0, `LightMote`, `light_mote.gdshader`), a small warm gold-white heart and spill, dithered as
+      if caught in something, drawn just as a murkling's core is. A murkling whose shell is not seen passes for one.
+    - It wanders (0.153.0): 0.35 m/s along a way that turns slowly at random, drawn back toward where it lay once
+      2.5 m off (`SpeckTuning.WanderSpeed`, `Leash`). A dormant murkling wanders just so.
     - It is a light like any other in the registry (a 4 m reach): it shows the murklings near it (`SpeckSees`), and
       they come to drink it.
     - She gathers one by touching it; within 2.6 m it drifts to her. Its worth is added to her **energy** (the HUD
@@ -345,7 +366,9 @@ emptied, it is freed, leaving a core of light.
     - Her body: max health (+4), dash cooldown (−3%, to no less than 35%), swim speed (+3%).
     - She may grow only while she has energy and is at a light spring (her healing pool), spent or not. Every crossover
       level short of a boss's now has one.
-  - **The upgrade drawer** (`GrowthMenu`) slides in when she swims into a spring with energy to lay:
+  - **The upgrade drawer** (`GrowthMenu`) slides in when, in a spring with energy to lay, she presses the action button
+    (the active pearl's, F / Y; there it opens the drawer instead of using the pearl), the HUD saying so meanwhile
+    ("F  Lay your energy"). Before 0.149.0 it opened by itself as she swam in.
     - At its top a bubble of light (the vial), its specks swirling inside as many as the energy left; under it the
       lumens left as a tiny count, 0.00001 a lumen (0.116.0; the count only: what they grow is unchanged).
     - Below, every characteristic with its bar. Held (the mouse, or A or Enter on it), its row takes her energy as long
@@ -524,11 +547,23 @@ the tests of the dive still test the dive.
     depth (the menace), so the rarer shells lie deeper and better hidden; elsewhere every shell is a cowrie, as before.
     A shell's size and glow grow with its worth (one shell model for all four until the ink look); the counter counts
     each in by its worth as it lands.
-  - **Bubble vaults** (`PlaneVault`, `VaultView`): templates carry vault marks by their walls (`v`, `LevelMap.VaultMarks`);
-    a level takes most of them (at most 6), each a big air bubble snug against its rock holding 2–4 shells (rolled
-    as a vault's), a healing orb 40% of the time and a pearl 8%. What it holds shows inside it only in her aura; her
-    beam fills it with her light till it bursts (about a second), and her dash bursts it too; its contents tumble out
-    away from the wall. It is fixed to the rock. `--at=vault --dbg-vault` shines at one (verification).
+  - **Bubble vaults** (`PlaneVault`, `VaultView`): since 0.147.0 a level has no count of them: they lie on Poisson disk
+    points (`PoissonTile`) 6 m apart, the spacing shrinking with her luck (÷ 1 + 0.15 a point, never under 3 m:
+    `VaultTuning.SpacingFor`), wherever rock lies within reach to hang against (solid behind it, never a sliver's tip; the
+    templates' vault marks, `v`, are no longer used). Each is an air bubble snug against its rock, its own size
+    (0.45–1.3 m, whatever it holds). Since 0.145.0 it holds one thing or nothing: empty 55% of the time, a pearl 2%, a
+    healing orb 10%, else 1–5 shells (rolled as a vault's; a pearl with none left to offer is shells too). What it holds
+    shows inside it only in her light; her beam fills it with her light, swelling and brightening it, but only a shot of
+    hers pops it (no longer her beam or her dash); its contents tumble out away from the wall. It is fixed to the rock.
+    It glows only while her light is on it (0.149.0): her light drains from it in a quarter second once it leaves
+    (`VaultTuning.Settle`), with no afterglow and no light of its own, so in the dark only its smooth outline and a faint
+    soap film show. Its film carries a soap bubble's swirling thin-film colours (`plane_bubble`'s `soap`, brighter toward
+    the rim). (0.147.0's dithered film is gone.) Its outline melts into the water (0.150.0): the film thins away
+    toward its silhouette (`soap_edge`), its brightest ring just inside, so it has no hard edge; it is drawn over the
+    half-faded rock above her plane (`vault_bubble.gdshader`, not depth-tested: that rock's blue-noise dither used to
+    speckle a lit vault), its film thinner than her own bubbles (`VaultView.FilmAlpha`) and her light filling it only
+    softly (`LanternMost`), never a milky white orb.
+    `--at=vault --dbg-vault` shines at one (verification).
   - **Shops:** with no havens, a template level from its second row on holds a shop 45% of the time
     (`LevelPlan.CrossoverShop`), in a room cell like a Crab Deal, with the shop's stands as before.
 - **Step 3, second part (0.52.0), light pips, pools by place, the light shrine:**
@@ -546,7 +581,8 @@ the tests of the dive still test the dive.
     is a first design): an old pale stone on a POI mark of a template level (35% of them, `LevelPlan.CrossoverShrine`),
     a fine pearl resting on it. Touching it gives two pips of her light for the pearl, which she begins to absorb; it
     never takes her last light (with two pips or less it refuses: "Too little light to give"). It differs from the
-    Crab Deal, which cuts her most health. `--at=shrine` / `--at=shrine-on` (verification).
+    Crab Deal, which cuts her most health. Its price tag reads the pips it asks beside a bead of her light (0.145.0;
+    the shop's tags show a shell). `--at=shrine` / `--at=shrine-on` (verification).
   - Step 3 is now built but for the active pearl charging by freeing creatures (§6), which comes with the rosters.
 - **Step 4 (0.53.0), the boss level** (superseded in the crossover by the open levels' boss arenas, §5 Open levels;
   it still holds for `--dbg-closed`)**:** a boss level is a template level too (`LevelPlan.Templated` now holds for
@@ -812,7 +848,10 @@ the tests of the dive still test the dive.
   fired, all four fade to a faint dark, then each regains its colour in turn, clockwise from the top right, as her next
   shot loads; the dot at its heart always lit (the controller's crosshair too). The look is the same bolt of light,
   stretched along its flight the faster it goes, its trail a tracer; each shot kicks the view a touch (no sparks
-  sprayed from her at the muzzle since 0.112.3).
+  sprayed from her at the muzzle since 0.112.3). Since 0.149.0 a fast shot leaves an afterimage, a near-straight line of
+  its light fading in about a fifth of a second (`LightTrails`), and where it strikes something (rock, a creature, a pot)
+  it bursts in a spray of sparks of its light thrown back off it, with a brief bloom (`CombatView.TracerImpact`; the
+  impact event's Size is 0 where it only ran out of range, which keeps the two motes of dust).
 - **Her light as physics (0.72.0, phase 1 of proposals/LIGHT-WORLD.md):** her light has a spectrum (red 640, green
   530, blue 465 nm), so a wavelength, a frequency and a photon energy; a coherence; and each biome's water and rock are
   matter (`PlaneOptics.cs`, `BiomeOptics`; `PlaneOptions.Optics`, on in the crossover). The full rules are in

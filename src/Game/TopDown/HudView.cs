@@ -398,6 +398,12 @@ public partial class HudView : Control
             int hole = world.HoleUnder;
             _prompt = !world.HoleOpen(hole) ? (world.IsCrack(hole) ? "The Crack is sealed" : "Seal the leak over it to open the way") : "Not while fighting";
         }
+        // (In a light spring with energy to lay: its button, first.)
+        if (GrowPrompt is { } grow && !Diving)
+        {
+            over = true;
+            _prompt = grow;
+        }
         _promptShown = Mathf.MoveToward(_promptShown, over ? 1f : 0f, dt * 4f);
         QueueRedraw();
     }
@@ -437,6 +443,8 @@ public partial class HudView : Control
 
     /// <summary>She is diving: no prompt.</summary>
     public bool Diving { get; set; }
+    /// <summary>In a light spring with energy to lay: the button that opens its drawer (null elsewhere).</summary>
+    public string? GrowPrompt { get; set; }
 
     /// <summary>
     /// A shell was just collected at that point of the screen, this many pixels across, turned so (as the camera sees it;

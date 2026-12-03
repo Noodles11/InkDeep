@@ -8,23 +8,31 @@ namespace OctoShoots.Core.Plane;
 /// <summary>Bubble vaults (docs/proposals/CROSSOVER.md §5.1): first guesses, tuned in play.</summary>
 public static class VaultTuning
 {
-    /// <summary>How often a vault mark holds a vault, and how many a level holds at most.</summary>
-    public const float Taken = 0.7f;
-    public const int Most = 6;
-    /// <summary>A vault's bubble on the swim plane, and the rock it keeps to (it hangs in the lee of a wall).</summary>
-    public const float Radius = 0.85f, WallSearch = 3.5f + OctoShoots.Core.Gen.TopDown.CaveLayout.Widen, WallGap = 0.12f;
+    /// <summary>
+    /// (0.147.0) No count: vaults lie on Poisson disk points (PoissonTile) Spacing apart, each where rock is near, the
+    /// spacing shrinking with her luck (÷ 1 + LuckDense a point, never under SpacingMin).
+    /// </summary>
+    public const float Spacing = 6f, SpacingMin = 3f, LuckDense = 0.15f;
+    /// <summary>Her luck's spacing (a quarter metre's steps: one Poisson tile each).</summary>
+    public static float SpacingFor(float luck) => MathF.Max(SpacingMin, MathF.Round(Spacing / (1f + LuckDense * MathF.Max(0f, luck)) * 4f) / 4f);
+    /// <summary>A vault's bubble on the swim plane (each its own size, RadiusMin–Max, whatever it holds), and the rock it keeps to (it hangs in the lee of a wall).</summary>
+    public const float Radius = 0.85f, RadiusMin = 0.45f, RadiusMax = 1.3f, WallSearch = 3.5f + OctoShoots.Core.Gen.TopDown.CaveLayout.Widen, WallGap = 0.12f;
     /// <summary>Kept clear of the start.</summary>
     public const float StartClear = 8f;
-    /// <summary>Her beam's light it takes to burst (about a second of her beam); it settles back without it.</summary>
-    public const float BurstLight = 2.5f, Settle = 0.5f;
-    /// <summary>What one holds: 2–4 shells (rolled as a vault's: ShellWorth.Vault), a healing orb this often, a pearl this often.</summary>
-    public const int ShellsMin = 2, ShellsMax = 4;
-    public const float OrbChance = 0.4f, PearlChance = 0.08f;
+    /// <summary>Her light filling it (it brightens and swells, about a second of her beam to the full); out of her light it goes dark at once (a quarter second, 0.149.0). Only a shot pops it.</summary>
+    public const float FullLight = 2.5f, Settle = 10f;
+    /// <summary>
+    /// What one holds, one of: nothing (EmptyChance), a pearl (PearlChance), a healing orb (OrbChance), else 1–5 shells
+    /// (rolled as a vault's: ShellWorth.Vault).
+    /// </summary>
+    public const int ShellsMin = 1, ShellsMax = 5;
+    public const float EmptyChance = 0.55f, PearlChance = 0.02f, OrbChance = 0.10f;
 }
 
 /// <summary>
-/// A bubble vault: a big air bubble caught against the rock, holding shells, a healing orb, now and then a pearl. Her
-/// light shows what is inside (the view, within her aura: Seen); her beam bursts it, and what it held tumbles out.
+/// A bubble vault: an air bubble caught against the rock, most of them empty, some holding shells, a healing orb, now
+/// and then a pearl. Her light shows what is inside (the view, within her aura: Seen) and fills it, brightening it; only
+/// her shots pop it, and what it held tumbles out.
 /// It is attached to the rock: nothing sweeps it away.
 /// </summary>
 public sealed class PlaneVault
@@ -37,7 +45,7 @@ public sealed class PlaneVault
     public int Orbs;
     /// <summary>The pearl it holds, if any.</summary>
     public string? PearlId;
-    /// <summary>Her beam's light on it so far (it bursts at VaultTuning.BurstLight).</summary>
+    /// <summary>Her light on it so far (full at VaultTuning.FullLight).</summary>
     public float Light;
     public bool Burst;
 }
@@ -47,27 +55,21 @@ public sealed partial class PlaneWorld
     public List<PlaneVault> Vaults { get; } = new();
     Rng? _vaultRng;
 
-    /// <summary>A template level's bubble vaults, on its vault marks (LevelMap.VaultMarks), each snug against its wall.</summary>
+    /// <summary>
+    /// A level's bubble vaults (an open level's, a tile's at a time): on Poisson disk points, the denser the luckier she
+    /// is, wherever rock lies near enough to hang against; each snug against its wall. No count: as many as fit.
+    /// </summary>
     void PlaceVaults()
     {
         _vaultRng ??= new Rng(Map.Seed ^ 0xB0BBA17UL ^ ((ulong)Map.Level << 20) ^ ((ulong)Map.Depth << 30) ^ ((ulong)Map.Attempt << 46));
         var rng = _areaRng ?? _vaultRng;
-        // (An open level's chunk has no marks: spots by its rock, as many as its share.)
-        var marks = Map.VaultMarks;
-        int most = VaultTuning.Most, had = Vaults.Count;
-        if (_area is not null)
+        // (In the sea's own coordinates on an open level, so a tile's points meet its neighbours' with no seam.)
+        var (lo, hi) = _area is { } a ? (a.Lo, a.Hi) : (new Vector2(OctoShoots.Core.Gen.TopDown.LevelMap.RimWidth), new Vector2(Map.Size - OctoShoots.Core.Gen.TopDown.LevelMap.RimWidth));
+        var shift = _area is null ? Vector2.Zero : _shifted;
+        foreach (var point in OctoShoots.Core.Gen.PoissonTile.In(VaultTuning.SpacingFor(Map.Luck), lo + shift, hi + shift))
         {
-            marks = new List<Vector2>();
-            foreach (var q in GridSpots(2f, 2f))
-                if (Clear(q, 1f) && !Clear(q, 2.2f) && !Map.InShaft(q, 2f)) marks.Add(q);
-            Shuffle(marks, rng);
-            most = AreaShare((int)(VaultTuning.Most / VaultTuning.Taken), rng);
-        }
-        foreach (var mark in marks)
-        {
-            if (Vaults.Count - had >= most) break;
-            if (rng.NextFloat() >= VaultTuning.Taken) continue;
-            if (Vector2.Distance(mark, FeatureStart) < VaultTuning.StartClear || _area is not null && Vaults.Exists(v => Vector2.Distance(v.Position, mark) < 6f)) continue;
+            var mark = point - shift;
+            if (!Clear(mark, 1f) || Map.InShaft(mark, 2f) || Vector2.Distance(mark, FeatureStart) < VaultTuning.StartClear) continue;
             // The nearest rock, by sixteen ways: the vault hangs against it.
             Vector2 wall = Vector2.Zero;
             float near = float.MaxValue;
@@ -87,17 +89,28 @@ public sealed partial class PlaneWorld
             }
             if (wall == Vector2.Zero) continue;
             // (Against the rock, or a little off it where a corner crowds it; never left hanging in open water.)
-            var at = mark + wall * (near - VaultTuning.Radius - VaultTuning.WallGap);
-            if (!Clear(at, VaultTuning.Radius * 0.8f)) at -= wall * 0.3f;
-            if (!Clear(at, VaultTuning.Radius * 0.8f)) continue;
-            var vault = new PlaneVault { Position = at, Wall = wall };
-            int shells = VaultTuning.ShellsMin + rng.Int(VaultTuning.ShellsMax - VaultTuning.ShellsMin + 1);
-            for (int i = 0; i < shells; i++) vault.Shells.Add(ShellWorth.Roll(rng, ShellWorth.Vault, Map.Menace));
-            if (rng.NextFloat() < VaultTuning.OrbChance) vault.Orbs = 1;
-            if (rng.NextFloat() < VaultTuning.PearlChance)
+            float radius = rng.Range(VaultTuning.RadiusMin, VaultTuning.RadiusMax);
+            var at = mark + wall * (near - radius - VaultTuning.WallGap);
+            if (!Clear(at, radius * 0.8f)) at -= wall * 0.3f;
+            // (Solid rock behind it, never a sliver's tip.)
+            if (!Clear(at, radius * 0.8f) || Map.IsOpen(at + wall * (radius + 0.6f)) || Vaults.Exists(v => Vector2.Distance(v.Position, at) < v.Radius + radius + 0.5f)) continue;
+            var vault = new PlaneVault { Position = at, Wall = wall, Radius = radius };
+            float roll = rng.NextFloat();
+            if (roll >= VaultTuning.EmptyChance)
             {
-                var offer = Run.Offer("secret", Pearls.Select(q => q.ItemId));
-                if (offer.Count > 0) vault.PearlId = Run.Pick(offer, rng);
+                roll -= VaultTuning.EmptyChance;
+                if (roll < VaultTuning.PearlChance)
+                {
+                    var offer = Run.Offer("secret", Pearls.Select(q => q.ItemId));
+                    if (offer.Count > 0) vault.PearlId = Run.Pick(offer, rng);
+                }
+                else if (roll < VaultTuning.PearlChance + VaultTuning.OrbChance) vault.Orbs = 1;
+                // (Shells, or a pearl with none left to offer.)
+                if (vault.PearlId is null && vault.Orbs == 0)
+                {
+                    int shells = VaultTuning.ShellsMin + rng.Int(VaultTuning.ShellsMax - VaultTuning.ShellsMin + 1);
+                    for (int i = 0; i < shells; i++) vault.Shells.Add(ShellWorth.Roll(rng, ShellWorth.Vault, Map.Menace));
+                }
             }
             Vaults.Add(vault);
         }
@@ -110,10 +123,9 @@ public sealed partial class PlaneWorld
             : (Aura.Shining && Vector2.Distance(vault.Position, Aura.Position) < Aura.Range && LineOfSight(Aura.Position, vault.Position))
                 || (BeamOn && BeamLight(Beam, vault.Position, 0f, vault.Radius, vault) > 0f);
 
-    /// <summary>Her beams fill the vaults they reach with light till they burst; a vault out of the beam settles back. Her dash bursts one too.</summary>
+    /// <summary>Her beams fill the vaults they reach with light (they brighten; a vault out of the beam settles back); only her shots pop one.</summary>
     void StepVaults()
     {
-        var p = Player;
         foreach (var vault in Vaults)
         {
             if (vault.Burst) continue;
@@ -121,8 +133,7 @@ public sealed partial class PlaneWorld
             if (!Defeated)
                 foreach (var (beam, worth) in HerLights)
                     light += worth * BeamLight(beam, vault.Position, 0f, vault.Radius, vault);
-            vault.Light = light > 0f ? vault.Light + light * Dt : MathF.Max(0f, vault.Light - VaultTuning.Settle * Dt);
-            bool rammed = p.IsDashing && Vector2.Distance(vault.Position, p.Position) < vault.Radius + Radius;
+            vault.Light = light > 0f ? MathF.Min(vault.Light + light * Dt, VaultTuning.FullLight) : MathF.Max(0f, vault.Light - VaultTuning.Settle * Dt);
             // A shot of hers pops it at once (and goes out on it).
             PlaneShot? shot = null;
             foreach (var s in Shots)
@@ -131,8 +142,9 @@ public sealed partial class PlaneWorld
                     shot = s;
                     break;
                 }
-            if (shot is not null) Pop(shot, vault.Position - shot.Position);
-            if (vault.Light >= VaultTuning.BurstLight || rammed || shot is not null) BurstVault(vault);
+            if (shot is null) continue;
+            Pop(shot, vault.Position - shot.Position);
+            BurstVault(vault);
         }
     }
 

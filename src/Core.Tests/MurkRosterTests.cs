@@ -33,13 +33,13 @@ public class MurkRosterTests
         Assert.Empty(w.Blotters);
         Assert.Empty(w.Lashjaws);
         Assert.Empty(w.Thumpsquirts);
-        Assert.DoesNotContain(w.Murklings, m => m.Kind == MurkKind.Hunter);
+        Assert.DoesNotContain(w.Murklings, m => m.Prime);
         // Each kept away from where she comes in.
         Assert.All(w.Murklings, m => Assert.True(Vector2.Distance(m.Position, w.Map.Start.Position) >= MurkRosterTuning.FromStart - 1.5f));
     }
 
     [Fact]
-    public void Every_kind_buds_and_a_shoal_buds_its_whole_school()
+    public void Basics_and_throwers_bud_and_no_shoal()
     {
         // (Many reefs' worth, so each kind shows.)
         var kinds = new System.Collections.Generic.HashSet<MurkKind>();
@@ -47,12 +47,10 @@ public class MurkRosterTests
         {
             var w = new PlaneWorld(TestLevels.Get(id), new Tuning(), new PlaneRun(Catalog.Value, new Tuning()), Game);
             foreach (var m in w.Murklings) kinds.Add(m.Kind);
-            foreach (var school in w.Murklings.Where(m => m.Kind == MurkKind.Shoal).GroupBy(m => m.Swarm))
-                Assert.Equal(MurkRosterTuning.ShoalLeast + (int)MathF.Round(MurkRosterTuning.ShoalPerMenace * w.Menace), school.Count());
         }
         Assert.Contains(MurkKind.Basic, kinds);
         Assert.Contains(MurkKind.Thrower, kinds);
-        Assert.Contains(MurkKind.Shoal, kinds);
+        Assert.DoesNotContain(MurkKind.Shoal, kinds);
     }
 
     [Fact]
@@ -61,7 +59,8 @@ public class MurkRosterTests
         var shallow = World(1);
         var deep = World(TestLevels.All(p => !p.HasBoss).Max(i => i.Depth));
         Assert.True(deep.Menace > shallow.Menace);
-        float Mean(PlaneWorld w) => w.Murklings.Where(m => m.Sized).Average(m => m.Full);
+        // (Each one's own size is drawn from its seed; the Menace grows them all: their full size over their seed's.)
+        float Mean(PlaneWorld w) => w.Murklings.Where(m => m.Sized).Average(m => m.Full / MurkSizeTuning.FullOf(m.Seed));
         Assert.True(Mean(deep) > Mean(shallow) * 1.2f, $"{Mean(deep)} vs {Mean(shallow)}");
         int Count(PlaneWorld w) => w.Murklings.Count(m => !m.IsShoal) + w.Murklings.Where(m => m.IsShoal).Select(m => m.Swarm).Distinct().Count();
         Assert.True(Count(deep) > Count(shallow), $"{Count(deep)} vs {Count(shallow)}");

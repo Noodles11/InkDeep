@@ -21,7 +21,6 @@ public sealed partial class PlaneWorld
         murk.Light = murk.Feeding = null;
         murk.Clinging = false;
         murk.Windup = 0f;
-        murk.WindupPrey = null;
 
         var source = IlluminatingMurkling(murk);
         if (source is null)
@@ -35,6 +34,35 @@ public sealed partial class PlaneWorld
         murk.Activated = true;
         // Her rays and aura are the same moving source, even if the activating ray is later removed.
         murk.LockedLight = murk.Light = source.Owner == Her ? Aura : source;
+    }
+
+    /// <summary>
+    /// (0.153.0) A dormant murkling (its light not yet woken): it wanders as a lumen does (Wander), and its core looks
+    /// like one. Swum into blind (not lit first), it wakes on her at once and strikes her: DashDamage, knocked away as a
+    /// regular one's dash knocks her (by its size), and it bounces off.
+    /// </summary>
+    void StepDormant(Murkling murk)
+    {
+        murk.Target = murk.Position;
+        murk.Haunt ??= murk.Position;
+        var wish = Wander(murk.Position, murk.Haunt.Value, murk.Seed, murk.Turn);
+        murk.Velocity += (wish - murk.Velocity) * MathF.Min(1f, SpeckTuning.Drag * Dt);
+        var was = murk.Position;
+        float meant = murk.Velocity.Length() * Dt;
+        Move(ref murk.Position, ref murk.Velocity, murk.Body, report: false);
+        // (Met rock: it turns about, as a lumen does.)
+        if (meant > 1e-4f && Vector2.Distance(was, murk.Position) < meant * 0.5f) murk.Turn += MathF.PI;
+        var p = Player;
+        var to = p.Position - murk.Position;
+        float d = to.Length();
+        if (InHaven || d >= murk.Radius + Radius) return;
+        var dir = SafeNormalize(to);
+        murk.IlluminationTicks = MurklingWakeTicks;
+        murk.Activated = true;
+        murk.LockedLight = murk.Light = Aura;
+        if (HurtPlayer(MurkStrikeTuning.DashDamage, dir, DamageSource.Murkling)) p.Velocity += dir * MurkStrikeTuning.Knock * murk.Radius;
+        murk.Velocity = -dir * MurkStrikeTuning.Bounce;
+        Events.Add(new PlaneEvent(PlaneEventType.MurklingDash, murk.Position, dir));
     }
 
     LightEmitter? IlluminatingMurkling(Murkling murk)

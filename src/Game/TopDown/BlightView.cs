@@ -147,17 +147,25 @@ public partial class BlightView : Node3D
             AddChild(lens);
             _lenses.Add(lens);
         }
+        while (world.Options.RubyMurklings && _rubyCores.Count < _murks.Count)
+        {
+            // (Its core, a light mote over its shell: LightMote, 0.153.0.)
+            var core = LightMote.Make();
+            AddChild(core);
+            _rubyCores.Add(core);
+        }
         for (int i = 0; i < _murks.Count; i++)
         {
             var view = _murks[i];
             view.Visible = i < world.Murklings.Count;
             if (!view.Visible && i < _lenses.Count) _lenses[i].Visible = false;
+            if (!view.Visible && i < _rubyCores.Count) _rubyCores[i].Visible = false;
             if (!view.Visible) continue;
             var m = world.Murklings[i];
             if (world.Options.RubyMurklings)
             {
                 if (i < _lenses.Count) _lenses[i].Visible = false;
-                DrawRubyMurkling(m, view);
+                DrawRubyMurkling(m, view, _rubyCores[i], dt);
                 continue;
             }
             view.CastShadow = GeometryInstance3D.ShadowCastingSetting.On;
@@ -174,6 +182,8 @@ public partial class BlightView : Node3D
             view.MaterialOverride = body.Material;
             // Seen only where her light falls on it (her_reveal; each murkling's body has its own material).
             body.Material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("hidden"), 1f);
+            // (0.151.0) A faint line round it in the reef boundary's hue, seen even in the dark.
+            body.Material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("outline"), MurkOutline);
             // Her beam shows it only if one reaches it (a body in the way shades it).
             bool beamSees = world.BeamSees(m, m.Position, m.Radius);
             body.Material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("beam_seen"), beamSees ? 1f : 0f);
@@ -256,6 +266,8 @@ public partial class BlightView : Node3D
                     bud = 0.6f * (1f - Mathf.SmoothStep(0f, 0.08f, t));
                 }
             }
+            // (A sized one throws itself, not a piece of itself: no knob swells out of its front.)
+            if (m.Sized) bud = 0f;
             view.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("aim"), new Vector3(m.Aim.X, 0f, m.Aim.Y));
             // The adventure's kinds: a spiked one (a blue tang), a tadpole (a clownfish) with its tail out behind.
             bool adventure = world.Options.Adventure && m.Fish is not null;
@@ -284,7 +296,27 @@ public partial class BlightView : Node3D
                 var across = new Vector3(-body.PressWay.Z, 0f, body.PressWay.X);
                 view.Position += (body.PressWay * PressBack * shudder + across * 0.012f * Mathf.Sin(_time * PressShudder * 1.3f + m.Seed)) * body.Pressed;
             }
-            view.Scale = Vector3.One * scale;
+            // Flung at her: its body drawn out along its dash, narrower across (its volume kept), easing back to round.
+            body.Stretch = Mathf.MoveToward(body.Stretch, m.Dash > 0f ? 1f : 0f, dt * (m.Dash > 0f ? 14f : 6f));
+            if (body.Stretch > 0.01f && m.Velocity.LengthSquared() > 0.25f)
+            {
+                var a = new Vector3(m.Velocity.X, 0f, m.Velocity.Y).Normalized();
+                float k = 1f + DashStretch * body.Stretch, across = 1f / Mathf.Sqrt(k);
+                float extra = (k - across) * scale;
+                view.Basis = new Basis(Vector3.Right * across * scale + a * extra * a.X, Vector3.Up * across * scale + a * extra * a.Y, Vector3.Back * across * scale + a * extra * a.Z);
+            }
+            else view.Basis = Basis.Identity.Scaled(Vector3.One * scale);
+            // An elite one drawing her in: the water pulled in to it, ring after ring, for as long as it pulls.
+            if (m.Sucking)
+            {
+                body.Suck -= dt;
+                if (body.Suck <= 0f)
+                {
+                    body.Suck = SuckEvery;
+                    Swells?.AddInward(new Vector2(m.Position.X, m.Position.Y), 1.1f, (MurkStrikeTuning.SuckReach + m.Radius) / 2.6f, SuckLife);
+                }
+            }
+            else body.Suck = 0f;
             view.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("seed"), m.Seed);
             view.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("ember"), ember);
             view.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("fade"), 1f);

@@ -137,9 +137,9 @@ public class MurkSizeTests
     }
 
     [Theory]
-    [InlineData(0.38f, 0, 0)]
-    [InlineData(0.5f, 1, 2)]
-    [InlineData(0.66f, 5, 10)]
+    [InlineData(0.55f, 0, 0)]
+    [InlineData(0.9f, 1, 2)]
+    [InlineData(1.4f, 5, 10)]
     public void Its_grade_is_its_loot_and_every_one_leaves_its_core(float full, int least, int most)
     {
         var (w, m, d, at) = Budded(full);
@@ -148,5 +148,54 @@ public class MurkSizeTests
         Assert.False(m.Alive);
         Assert.InRange(w.Shells.Count - shells, least, most);
         Assert.Equal(cores + 1, w.Cores.Count);
+    }
+
+    /// <summary>A sized murkling of this size 4 m from her, ready to go for her; stepped with her holding still, unlit.</summary>
+    static (PlaneWorld W, Murkling M) Facing(float full)
+    {
+        var (w, m, d, at) = Budded(full);
+        m.Radius = m.Body = full;
+        m.ThrowTimer = 0f;
+        return (w, m);
+    }
+
+    [Fact]
+    public void A_regular_one_dashes_at_her_strikes_and_knocks_her_away()
+    {
+        var (w, m) = Facing(0.9f);
+        bool dashed = false, struck = false;
+        for (int i = 0; i < 4 * PlaneWorld.TickRate && !struck; i++)
+        {
+            float hp = w.Player.Hp;
+            w.Player.Velocity = Vector2.Zero;
+            w.Step(new PlaneInput());
+            dashed |= m.Dash > 0f;
+            struck = w.Player.Hp < hp;
+            if (struck) Assert.True(w.Player.Velocity.Length() > 5f, $"{w.Player.Velocity}");
+        }
+        Assert.True(dashed && struck);
+        Assert.False(m.Clinging);
+        Assert.Empty(w.MurkShots);
+    }
+
+    [Fact]
+    public void A_lesser_one_dashes_and_sticks_to_her()
+    {
+        var (w, m) = Facing(0.55f);
+        for (int i = 0; i < 4 * PlaneWorld.TickRate && !m.Clinging; i++) w.Step(new PlaneInput());
+        Assert.True(m.Clinging);
+        Assert.Empty(w.MurkShots);
+    }
+
+    [Fact]
+    public void An_elite_one_holds_still_and_draws_her_in()
+    {
+        var (w, m) = Facing(1.4f);
+        var at = m.Position;
+        float was = Vector2.Distance(w.Player.Position, at);
+        for (int i = 0; i < PlaneWorld.TickRate; i++) w.Step(new PlaneInput());
+        Assert.True(Vector2.Distance(w.Player.Position, m.Position) < was - 0.5f);
+        Assert.True(Vector2.Distance(m.Position, at) < 0.3f);
+        Assert.Equal(0f, m.Dash);
     }
 }

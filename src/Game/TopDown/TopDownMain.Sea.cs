@@ -56,7 +56,8 @@ public partial class TopDownMain
     /// An open level made: its sea (seeded by the run and the level), her start (the reachable water nearest where she
     /// dived, or the sea's middle) and the sim's window round it, filled from the field. Pure: any thread.
     /// </summary>
-    static LevelShape SeaShape(SeedCode seed, LevelId id, System.Numerics.Vector2? at = null)
+    /// <param name="luck">Her luck (LevelMap.Luck: a light spring's pool, the bubble vaults' density).</param>
+    static LevelShape SeaShape(SeedCode seed, LevelId id, float luck, System.Numerics.Vector2? at = null)
     {
         id = Crossover.Normalize(id);
         var plan = LevelPlan.For(seed, id, crossover: true);
@@ -65,7 +66,7 @@ public partial class TopDownMain
         var sea = SeaFor(seed, id, plan.Biome);
         var start = sea.Start(at ?? new System.Numerics.Vector2(OpenSea.Cell / 2f));
         var w = WindowFor(start);
-        var map = new LevelMap { Seed = seed.Value, Id = id, Templated = true, Biome = plan.Biome, Menace = plan.Menace, AreaScale = plan.AreaScale, SilentApproach = silent };
+        var map = new LevelMap { Seed = seed.Value, Id = id, Templated = true, Biome = plan.Biome, Menace = plan.Menace, AreaScale = plan.AreaScale, SilentApproach = silent, Luck = luck };
         map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = start - w, Radius = 6f });
         map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = start - w, Radius = 6f });
         sea.Fill(map, w);

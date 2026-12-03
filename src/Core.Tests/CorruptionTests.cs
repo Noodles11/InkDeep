@@ -746,10 +746,11 @@ public class CorruptionTests
         var w = Level(p => TestLevels.General(p) && !p.HasBoss && p.Id.Level > 1);
         Quiet(w);
         var her = w.Player.Position;
-        var m = new Murkling { Position = her + new Vector2(0f, -5f), Bud = 0f, ThrowTimer = 0f, Kind = MurkKind.Thrower };
+        // (Only a prime throws, 0.152.0.)
+        var m = new Murkling { Position = her + new Vector2(0f, -7f), Bud = 0f, ThrowTimer = 0f, Kind = MurkKind.Thrower, Prime = true };
         w.Murklings.Add(m);
         int windup = -1, thrown = -1;
-        for (int i = 0; i < 120 && thrown < 0; i++)
+        for (int i = 0; i < 240 && thrown < 0; i++)
         {
             w.Player.Position = w.Player.PrevPosition = her;
             w.Player.Hp = 100f;
@@ -761,7 +762,7 @@ public class CorruptionTests
         }
         Assert.True(windup >= 0 && thrown > windup);
         // The telegraph lasts its wind-up (Menace 0 here).
-        Assert.InRange((thrown - windup) / 60f, BlightTuning.WindupSeconds - 0.03f, BlightTuning.WindupSeconds + 0.03f);
+        Assert.InRange((thrown - windup) / 60f, BlightTuning.PrimeWindup - 0.03f, BlightTuning.PrimeWindup + 0.03f);
         var shot = Assert.Single(w.MurkShots);
         Assert.True(Vector2.Dot(Vector2.Normalize(shot.Velocity), Vector2.Normalize(her - m.Position)) > 0.95f);
         Assert.True(m.ThrowAge < 0.05f);

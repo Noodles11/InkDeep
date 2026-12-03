@@ -53,6 +53,8 @@ public partial class BlightView
         public MurkBody(ShaderMaterial material) { Material = material; }
         /// <summary>A small black hole: how hard her light is burning it now (eased), how much the water round it shows (eased), its meter last frame, and till its next ring drawn in as it regrows (s).</summary>
         public float Burn, Lens, LastMeter = -1f, Inhale;
+        /// <summary>How drawn out along its dash it is shown (eased), and till its next ring of water drawn in while it pulls her (s).</summary>
+        public float Stretch, Suck;
     }
 
     // ───────────────────────── a small black hole ─────────────────────────
@@ -67,6 +69,8 @@ public partial class BlightView
     const float ShedLeast = 10f, ShedPerShare = 120f, ShedMost = 60f, ShedDrift = 1f, ShedLife = 0.5f;
     /// <summary>Regrowing: a ring of the water drawn in to it every InhaleEvery seconds, from InhaleReach metres, over InhaleLife.</summary>
     const float InhaleEvery = 0.6f, InhaleReach = 3f, InhaleLife = 0.9f;
+    /// <summary>(0.151.0) A dash draws its body out this much longer; an elite one's pull draws a ring in every SuckEvery s over SuckLife; its outline's strength.</summary>
+    const float DashStretch = 0.9f, SuckEvery = 0.3f, SuckLife = 1.2f, MurkOutline = 0.4f;
 
     /// <summary>
     /// A murkling as a small black hole (docs/CORRUPTION.md): its body black, its photon ring and the water bent and whirling
@@ -224,10 +228,32 @@ public partial class BlightView
 
     ShaderMaterial? _rubyMurkling;
 
-    void DrawRubyMurkling(Murkling m, MeshInstance3D view)
+    /// <summary>A ruby murkling's look kept between frames: how drawn out along its dash, and till its next ring of water drawn in while it pulls her (s).</summary>
+    sealed class RubyLook { public float Stretch, Suck, Red; }
+    readonly List<MeshInstance3D> _rubyCores = new();
+    /// <summary>How fast its core turns red as it wakes or takes her for its target, and back (per second).</summary>
+    const float Redden = 1.2f, Pale = 0.5f;
+    /// <summary>A dormant one's core against a lumen's heart (LightMote.Heart): as big as a lumen of middling worth.</summary>
+    const float CoreAsLumen = 0.9f;
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<Murkling, RubyLook> _rubyLooks = new();
+
+    void DrawRubyMurkling(Murkling m, MeshInstance3D view, MeshInstance3D core, float dt)
     {
+        var look = _rubyLooks.GetOrCreateValue(m);
+        // (0.153.0) Its core is a lumen's light (LightMote), seen even where its shell is not: a lumen's warm gold-white
+        // while it sleeps, turning red as her light wakes it or once it has her for its target, and back as it loses her.
+        float red = m.LockedLight is { } locked && locked.Owner == _lastWorld?.Her ? 1f : (float)m.IlluminationTicks / PlaneWorld.MurklingWakeTicks;
+        look.Red = Mathf.MoveToward(look.Red, red, dt * (red > look.Red ? Redden : Pale));
+        core.Visible = m.Alive;
+        float fade = m.Budding ? Mathf.Clamp(1f - m.Bud / m.BudTotal, 0f, 1f) : 1f;
+        float heart = Mathf.Lerp(LightMote.Heart * CoreAsLumen, LightMote.HeartWoken, look.Red);
+        var coreAt = new Vector3(m.Position.X, LevelMap.SwimBand + LightMote.Lift, m.Position.Y);
         view.Visible = RubyVisible(m);
-        if (!view.Visible) return;
+        if (!view.Visible)
+        {
+            LightMote.Set(core, coreAt, look.Red, heart, LightMote.Twinkle(_time, m.Seed) * fade);
+            return;
+        }
 
         _rubyMurkling ??= new ShaderMaterial
         {
@@ -238,10 +264,58 @@ public partial class BlightView
         view.Mesh = _sphere;
         view.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         float scale = m.Budding ? m.Radius * Mathf.Max(0.05f, BlobGrowth(1f - m.Bud / m.BudTotal)) : m.Radius;
-        view.Scale = Vector3.One * scale;
-        view.Position = new Vector3(m.Position.X, LevelMap.SwimBand, m.Position.Y);
-        float charge = m.Activated ? 1f : (float)m.IlluminationTicks / PlaneWorld.MurklingWakeTicks;
-        view.SetInstanceShaderParameter("wake", charge);
+        var at = new Vector3(m.Position.X, LevelMap.SwimBand, m.Position.Y);
+        // (0.151.0) Its wind-up and its dash: it draws back from her, squashed along its aim and trembling, snaps
+        // forward, and flies drawn out along its way, narrower across (its volume kept), easing back to round.
+        var axis = new Vector3(m.Aim.X, 0f, m.Aim.Y);
+        float back = 0f;
+        float along = 1f;
+        if (m.Windup > 0f && m.WindupTotal > 0f)
+        {
+            float draw = Mathf.Max(m.WindupTotal - BlightTuning.SnapSeconds, 1e-3f);
+            if (m.Windup > BlightTuning.SnapSeconds)
+            {
+                float k = Mathf.Clamp((m.WindupTotal - m.Windup) / draw, 0f, 1f);
+                k = k * (2f - k);
+                along = 1f - 0.3f * k;
+                back = 0.25f * k;
+                at -= axis * back * scale;
+                at += new Vector3(-axis.Z, 0f, axis.X) * Mathf.Sin(_time * 55f + m.Seed) * 0.04f * scale * k;
+            }
+            else
+            {
+                float s = 1f - m.Windup / BlightTuning.SnapSeconds;
+                along = Mathf.Lerp(0.7f, 1.3f, s * s);
+            }
+        }
+        look.Stretch = Mathf.MoveToward(look.Stretch, m.Dash > 0f ? 1f : 0f, dt * (m.Dash > 0f ? 14f : 6f));
+        if (look.Stretch > 0.01f && m.Velocity.LengthSquared() > 0.25f)
+        {
+            axis = new Vector3(m.Velocity.X, 0f, m.Velocity.Y);
+            along = Mathf.Max(along, 1f + DashStretch * look.Stretch);
+        }
+        if (Mathf.Abs(along - 1f) > 0.005f && axis.LengthSquared() > 0.25f)
+        {
+            float across = 1f / Mathf.Sqrt(along);
+            view.Basis = Basis.LookingAt(axis.Normalized(), Vector3.Up) * Basis.FromScale(new Vector3(across, across, along) * scale);
+        }
+        else view.Basis = Basis.FromScale(Vector3.One * scale);
+        view.Position = at;
+        // An elite one drawing her in: the water pulled in to it, ring after ring, for as long as it pulls.
+        if (m.Sucking)
+        {
+            look.Suck -= dt;
+            if (look.Suck <= 0f)
+            {
+                look.Suck = SuckEvery;
+                Swells?.AddInward(new Vector2(m.Position.X, m.Position.Y), 1.1f, (MurkStrikeTuning.SuckReach + m.Radius) / 2.6f, SuckLife);
+            }
+        }
+        else look.Suck = 0f;
+        // Its core stays where it is and as big as it is, whatever its shell does round it (0.152.0), cut off at the
+        // shell's nearest edge; budding, it fades in.
+        float edge = scale * Mathf.Min(1f / Mathf.Sqrt(Mathf.Max(along, 0.1f)), along - back) * 0.95f;
+        LightMote.Set(core, coreAt, look.Red, heart, LightMote.Twinkle(_time, m.Seed) * fade, Mathf.Max(edge, 0.01f));
     }
     Shader? _murkShader;
 

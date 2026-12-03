@@ -387,7 +387,7 @@ public partial class TopDownMain : Node3D
     /// Verification of murklings' sizes (--dbg-murks): a row of five budded across the longest open way from her, held
     /// there; her beam on the middle one for its first 2.5 s, then off (it grows back).
     /// </summary>
-    bool _dbgMurks, _dbgTough;
+    bool _dbgMurks, _dbgTough, _dbgStrike;
 
     /// <summary>The wakes of everything that swims (WakeField).</summary>
     readonly OctoShoots.Game.Fx.WakeField _wakes = new();
@@ -645,6 +645,8 @@ public partial class TopDownMain : Node3D
             else if (arg == "--dbg-sense") _autoFire = _dbgShadow = _dbgSense = true;
             else if (arg == "--dbg-paths") _autoFire = _dbgShadow = _dbgPaths = true;
             else if (arg == "--dbg-murks") _autoFire = _dbgMurks = true;
+            // (Verification: a lesser, a regular and an elite murkling 4.5 m off her, let loose on her, her beam off.)
+            else if (arg == "--dbg-strike") _autoFire = _dbgMurks = _dbgStrike = true;
             else if (arg == "--dbg-weak") _dbgWeak = true;
             // Verification (with --dbg-murks): the row hardy (25 times its meter), her beam on it and off by turns (2.5 s
             // each), so its burning, its regrowing and its implosion all show.
@@ -1000,7 +1002,7 @@ public partial class TopDownMain : Node3D
             return Task.Run(() => LevelShape.Prepare(TopDownGenerator.FromHand(hand, asLevel: id, exits: exits, kinds: exits.Select(graph.KindOf).ToList())));
         }
         // An open level: its sea, only round her start (TopDownMain.Sea.cs).
-        if (OpenLevel(seed, id)) return Task.Run(() => SeaShape(seed, id, seaArrival?.Position));
+        if (OpenLevel(seed, id)) return Task.Run(() => SeaShape(seed, id, luck, seaArrival?.Position));
         var streams = new RunStreams(seed);
         // Its sub-levels made with it (docs/LIGHT-AND-GRAPH.md §7).
         return Task.Run(() =>
@@ -1512,7 +1514,7 @@ public partial class TopDownMain : Node3D
             _seed = parsed;
         }
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var shape = _id.Haven ? Shape(_id).Result : OpenLevel(_seed, _id) ? SeaShape(_seed, _id, _resume?.SeaArrival?.Position) : LevelShape.Prepare(Abyss(TopDownGenerator.Generate(new RunStreams(_seed), _id, luck: Luck, crossover: Crossover.On)));
+        var shape = _id.Haven ? Shape(_id).Result : OpenLevel(_seed, _id) ? SeaShape(_seed, _id, Luck, _resume?.SeaArrival?.Position) : LevelShape.Prepare(Abyss(TopDownGenerator.Generate(new RunStreams(_seed), _id, luck: Luck, crossover: Crossover.On)));
         ShowLevel(shape, keepRun, watch.ElapsedMilliseconds);
     }
 
@@ -3053,7 +3055,7 @@ public partial class TopDownMain : Node3D
                 }
                 else if (e.Type is PlaneEventType.MobHit or PlaneEventType.BossHit) _damage.Show(e);
                 else if (e.Type == PlaneEventType.ShotPopped) _combat.Pop(e.Position, e.Size * 1.7f, e.Direction);
-                else if (e.Type == PlaneEventType.FastShotImpact) _combat.TracerImpact(e.Position, e.Direction);
+                else if (e.Type == PlaneEventType.FastShotImpact) _combat.TracerImpact(e.Position, e.Direction, hit: e.Size > 0f);
                 // Her light on rock (PlaneOptics.cs): a spark where a shot rings off a mirror wall, a flash where it leaves a crystal bent.
                 else if (e.Type == PlaneEventType.ShotBounced) _combat.LightBurst(e.Position, 0.3f);
                 else if (e.Type == PlaneEventType.ShotRefracted) _combat.LightBurst(e.Position, 0.45f);
@@ -3227,9 +3229,11 @@ public partial class TopDownMain : Node3D
         // The Tide Fan's requests: its drawer at its foot, what she does in the caves, the ribbons and the maps' marks.
         StepRequests();
         StepFolk(dt);
-        // Into a light spring with energy to lay: the upgrade drawer (PlaneGrowth.cs), once each time she comes in.
-        if (!_world.AtGrowthPlace) _growthArmed = true;
-        else if (_growthArmed && _world.CanGrow && !_pause.IsOpen && !_debug.Visible) OpenGrowth();
+        // In a light spring with energy to lay: the upgrade drawer (PlaneGrowth.cs) when she presses the action button
+        // (0.149.0; no longer opened on her way in), its prompt on the HUD meanwhile.
+        if (_growthAsked && _world.CanGrow && !_pause.IsOpen && !_debug.Visible) OpenGrowth();
+        _growthAsked = false;
+        _hud.GrowPrompt = _world.CanGrow ? $"{InputSetup.Hint(InputSetup.Active)}  Lay your energy" : null;
         if (steps == 8) _accumulator = 0;
         float alpha = (float)(_accumulator / PlaneWorld.Dt);
 
@@ -3301,7 +3305,7 @@ public partial class TopDownMain : Node3D
             var hue = _world.HerSpectrum.Colour;
             OctoShoots.Game.Fx.HerColor.FollowLight(new Color(hue.X, hue.Y, hue.Z));
         }
-        Guard("vaults", () => _vaults.Sync(_world, dt, _memory));
+        Guard("vaults", () => _vaults.Sync(_world, dt));
         Guard("relics", () => _relics.Sync(_world, dt, _combat));
         Guard("hazards", () => _hazards.Sync(_world));
         Guard("pufferlings", () => _puffers.Sync(_world, dt));
@@ -4265,12 +4269,12 @@ public partial class TopDownMain : Node3D
     }
 
     GrowthMenu _growth = null!;
-    bool _growthArmed = true;
+    /// <summary>The action button pressed in a light spring: open its drawer.</summary>
+    bool _growthAsked;
 
     void OpenGrowth()
     {
         if (_run is null) return;
-        _growthArmed = false;
         _sfx.PlayPitched("bell_ring", 1.2f, -10f);
         _growth.Open(_run.Energy, _run.Growth);
     }
@@ -4628,6 +4632,12 @@ public partial class TopDownMain : Node3D
         _glowLatched = glow;
         bool use = Input.IsActionPressed(InputSetup.Active);
         input.UseActive = use && !_activeLatched || _autoActive && _world.Run.ActiveCharge >= 1f;
+        // (In a light spring with energy to lay, the action button opens its drawer instead.)
+        if (_world.CanGrow && use && !_activeLatched)
+        {
+            _growthAsked = true;
+            input.UseActive = false;
+        }
         // (In a labyrinth there are no actives: she finds its heart, or swims back out by its way.)
         if (InLabyrinth) input.UseActive = false;
         _activeLatched = use;
@@ -4874,8 +4884,20 @@ public partial class TopDownMain : Node3D
                     m.Bud = 0f;
                     if (_dbgWeak) m.Corruption.Value = m.Corruption.Max * 0.15f;
                     if (_dbgTough) m.Corruption.Max = m.Corruption.Value = m.Corruption.Max * 25f;
+                    if (_dbgStrike)
+                    {
+                        if (k % 2 == 1) { m.Alive = false; continue; }
+                        m.Full = m.Radius = m.Body = k == 0 ? 0.55f : k == 2 ? 0.9f : 1.4f;
+                        m.Grade = MurkSizeTuning.GradeOf(m.Full);
+                        m.ThrowTimer = 0.5f + k * 0.3f;
+                    }
                     _dbgRow.Add((m, spot));
                 }
+            }
+            if (_dbgStrike)
+            {
+                input.Aim = _dbgRowWay;
+                return true;
             }
             foreach (var (m, held) in _dbgRow)
             {

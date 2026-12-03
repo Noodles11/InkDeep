@@ -537,7 +537,10 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 		float under = reef_plane_y - swim_level - h;
 		if (under > 0.0) {
 			float k = study_layer(under);
-			paint = mix(paint * study_layer_top * pow(study_layer_dark, k), void_color * 0.8, min(study_layer_haze * k, 0.85));
+			// (The top layer's lift eased in off the plane: the cut lies right on it, and a hard step there flickered in
+			// rows with the depth buffer's precision.)
+			float top = mix(1.0, study_layer_top, smoothstep(0.15, 0.6, under));
+			paint = mix(paint * top * pow(study_layer_dark, k), void_color * 0.8, min(study_layer_haze * k, 0.85));
 		} else
 			paint = mix(paint, study_hue() * 0.006, study_over_black * smoothstep(0.0, 0.6, -under) * (1.0 - 0.75 * clamp(light, 0.0, 1.0)));
 	} else

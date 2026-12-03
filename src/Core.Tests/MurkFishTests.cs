@@ -66,42 +66,18 @@ public class MurkFishTests
     }
 
     [Fact]
-    public void WhileSheIsAwayAMurklingHuntsTheFishAndTurnsThem()
+    public void NoMurklingHuntsTheFish()
     {
+        // (0.152.0: no hunters; only a prime's throw turns fish.)
         var w = World();
         var school = w.Schools[0];
-        var m = new Murkling { Position = Beside(w, school.Position, 6f), Bud = 0f, Kind = MurkKind.Hunter };
+        var m = new Murkling { Position = Beside(w, school.Position, 6f), Bud = 0f, Kind = MurkKind.Thrower };
         w.Murklings.Add(m);
-        Assert.True(Vector2.Distance(w.Player.Position, m.Position) > BlightTuning.Sense);
-        bool turned = false;
-        for (int i = 0; i < 60 * 40 && !turned; i++)
+        for (int i = 0; i < 60 * 20; i++)
         {
             w.Player.Hp = 100f;
             w.Step(default);
-            turned = w.Events.Any(e => e.Type == PlaneEventType.FishTurned);
-        }
-        Assert.True(turned, "a school near a murkling is turned, a splash at a time");
-        var lesser = w.Murklings.First(x => x.Lesser);
-        Assert.True(lesser.Fish!.Corrupted);
-        // A chromis joins its school's swarm; another fish goes alone.
-        Assert.Equal(lesser.Fish.Kind == ReefFishKind.Chromis ? lesser.Fish.Host : -1, lesser.Swarm);
-        Assert.True(lesser.Radius < BlightTuning.MurkRadius);
-    }
-
-    [Fact]
-    public void WithHerNearAMurklingLeavesTheFishAlone()
-    {
-        var w = World();
-        var school = w.Schools[0];
-        var m = new Murkling { Position = Beside(w, school.Position, 6f), Bud = 0f, Kind = MurkKind.Hunter };
-        w.Murklings.Add(m);
-        var her = Beside(w, m.Position, 10f);
-        for (int i = 0; i < 60 * 3; i++)
-        {
-            w.Player.Position = w.Player.PrevPosition = her;
-            w.Player.Hp = 100f;
-            w.Step(default);
-            Assert.Null(m.Prey);
+            Assert.DoesNotContain(w.Events, e => e.Type is PlaneEventType.FishTurned or PlaneEventType.MurklingThrow);
         }
     }
 

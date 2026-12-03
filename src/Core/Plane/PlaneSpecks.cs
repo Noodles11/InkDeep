@@ -15,6 +15,9 @@ namespace OctoShoots.Core.Plane;
 public sealed class LightSpeck : ILightOwner
 {
     public Vector2 Position, Velocity;
+    /// <summary>Where it lies (it wanders round it, Wander), and a turn of its way after it meets rock.</summary>
+    public Vector2 Home;
+    public float Turn;
     public float Value, Seed;
     public bool Gone;
     public LightEmitter Light = null!;
@@ -53,6 +56,11 @@ public static class SpeckTuning
     public const float Hardier = 0.3f, Bigger = 0.07f, MostBigger = 1.6f, Hungrier = 0.15f;
     /// <summary>A murkling drinks a speck this many times as fast as it drains her.</summary>
     public const float DrinkRate = 1f;
+    /// <summary>
+    /// (0.153.0) It wanders: WanderSpeed m/s along a way that turns slowly and at random (its seed's), back toward where
+    /// it lay once Leash m off. A dormant murkling wanders just so (it passes for one).
+    /// </summary>
+    public const float WanderSpeed = 0.35f, Leash = 2.5f;
 }
 
 public sealed partial class PlaneWorld
@@ -100,7 +108,7 @@ public sealed partial class PlaneWorld
     /// <summary>A speck on the level (its light registered: the murklings see it).</summary>
     public LightSpeck AddSpeck(Vector2 at, float value, Vector2 velocity)
     {
-        var s = new LightSpeck { Position = at, Velocity = velocity, Value = value, Seed = SpeckRng.Range(0f, 100f) };
+        var s = new LightSpeck { Position = at, Home = at, Velocity = velocity, Value = value, Seed = SpeckRng.Range(0f, 100f) };
         s.Light = Lights.Add(new LightEmitter
         {
             Owner = s, Position = at, Colour = new Vector3(1f, 0.92f, 0.7f),
@@ -158,12 +166,17 @@ public sealed partial class PlaneWorld
                     Events.Add(new PlaneEvent(PlaneEventType.SpeckGathered, s.Position, Vector2.Zero, s.Value));
                 }
                 else if (d <= SpeckTuning.Draw) s.Velocity = Vector2.Normalize(her - s.Position) * SpeckTuning.DrawSpeed;
-                else s.Velocity /= 1f + SpeckTuning.Drag * Dt;
+                // (A dropped one's fling slows into its wander.)
+                else s.Velocity += (Wander(s.Position, s.Home, s.Seed, s.Turn) - s.Velocity) * MathF.Min(1f, SpeckTuning.Drag * Dt);
                 if (!s.Gone && s.Velocity.LengthSquared() > 1e-6f)
                 {
                     var next = s.Position + s.Velocity * Dt;
                     if (Map.IsOpen(next)) s.Position = next;
-                    else s.Velocity = Vector2.Zero;
+                    else
+                    {
+                        s.Velocity = Vector2.Zero;
+                        s.Turn += MathF.PI;
+                    }
                 }
                 s.Light.Position = s.Position;
                 s.Light.Intensity = SpeckTuning.Intensity * MathF.Min(1f, 0.5f + 0.5f * s.Value);
@@ -172,6 +185,19 @@ public sealed partial class PlaneWorld
             Lights.Remove(s.Light);
             Specks.RemoveAt(i);
         }
+    }
+
+    /// <summary>
+    /// A lumen's wander (and a dormant murkling's, so it passes for one): WanderSpeed along a way turning slowly at
+    /// random (from its seed, the clock and its <paramref name="turn"/>), drawn back toward <paramref name="home"/> past Leash.
+    /// </summary>
+    Vector2 Wander(Vector2 at, Vector2 home, float seed, float turn)
+    {
+        float a = seed * 2.3f + turn + 2.5f * MathF.Sin(Time * 0.21f + seed * 1.7f) + 1.5f * MathF.Sin(Time * 0.37f + seed * 3.1f);
+        var way = new Vector2(MathF.Cos(a), MathF.Sin(a));
+        float out_ = Vector2.Distance(at, home) / SpeckTuning.Leash;
+        if (out_ > 1f) way = SafeNormalize(way + SafeNormalize(home - at) * (out_ - 1f) * 3f);
+        return way * SpeckTuning.WanderSpeed;
     }
 
     /// <summary>How much a speck's own faint light shows something at <paramref name="at"/> (0..1): near one, in its sight.</summary>

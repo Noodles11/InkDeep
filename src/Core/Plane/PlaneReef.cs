@@ -23,8 +23,8 @@ public static class ReefTuning
     public const float CaveMurklingsPerMenace = 3f, CaveMurkSpacing = 9f, CaveMurkFromStart = 14f, CavePrimeBeforeLeak = 9f;
     /// <summary>
     /// While its leak is open, one buds out of its ink every CaveBudEvery s ÷ (1 + 0.6 × Menace), CaveBudNear–CaveBudFar
-    /// from her, while fewer than CaveCap + CaveCapPerMenace × Menace are within CaveCapReach of her; now and then a prime
-    /// (BlightTuning's chance, at most PrimePerLevel a cave, the waiting one counted). Sealed, it buds no more.
+    /// from her, while fewer than CaveCap + CaveCapPerMenace × Menace are within CaveCapReach of her (never a prime: only
+    /// the guard is one). Sealed, it buds no more.
     /// </summary>
     public const float CaveBudEvery = 10f, CaveBudNear = 8f, CaveBudFar = 18f, CaveCapPerMenace = 2f, CaveCapReach = 24f;
     public const int CaveCap = 4;
@@ -189,13 +189,9 @@ public sealed partial class PlaneWorld
             var at = InkDots.Centre(dots.Live[_blightRng.Int(dots.Live.Count)]);
             float d = Vector2.Distance(at, her);
             if (d < ReefTuning.CaveBudNear || d > ReefTuning.CaveBudFar || !Clear(at, BlightTuning.MurkRadius)) continue;
-            bool prime = _primesBorn < BlightTuning.PrimePerLevel && !Murklings.Any(x => x.Alive && x.Prime)
-                && _blightRng.NextFloat() < BlightTuning.PrimeChance + BlightTuning.PrimeChancePerMenace * Menace
-                && d > BlightTuning.PrimeClearance && Clear(at, BlightTuning.PrimeBody);
-            BudRoster(at, prime, born: false);
-            // It is made of the cave's ink: the dots round it go into it (a prime's twelve murklings' worth).
-            float r = BlightTuning.GatherRadius * (prime ? MathF.Sqrt(BlightTuning.PrimeInk / BlightTuning.Ink) : 1f);
-            foreach (int cell in dots.Live.Where(c => Vector2.Distance(InkDots.Centre(c), at) < r).ToList()) dots.Remove(cell);
+            BudRoster(at, prime: false, born: false);
+            // It is made of the cave's ink: the dots round it go into it.
+            foreach (int cell in dots.Live.Where(c => Vector2.Distance(InkDots.Centre(c), at) < BlightTuning.GatherRadius).ToList()) dots.Remove(cell);
             return;
         }
     }

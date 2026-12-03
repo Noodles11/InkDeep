@@ -50,8 +50,9 @@ public partial class TopDownMain
         // (The landing the dive was allowed by, within DiveReach; down a hole, the nearest to it.)
         var landing = _slideLanding = _diveHole < 0 && _diveLanding is { } allowed ? allowed : Sea!.Landing(at);
         var seed = _seed;
+        float luck = Luck;
         _slideSpeed = 0f;
-        _slideShape = Task.Run(() => SeaShape(seed, next, landing));
+        _slideShape = Task.Run(() => SeaShape(seed, next, luck, landing));
     }
 
     /// <summary>

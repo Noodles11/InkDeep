@@ -219,7 +219,6 @@ public class SeekerTests
         var kinds5 = Enumerable.Range(0, 60).Select(_ => BudAt(deep, deep.Player.Position)!.Kind).ToList();
         Assert.All(kinds1, k => Assert.Equal(MurkKind.Basic, k));
         Assert.Contains(MurkKind.Thrower, kinds5);
-        Assert.Contains(MurkKind.Hunter, kinds5);
         Assert.Contains(MurkKind.Basic, kinds5);
     }
 }

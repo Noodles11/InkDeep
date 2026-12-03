@@ -6,8 +6,6 @@ namespace OctoShoots.Core.Plane;
 /// <summary>Murklings corrupting the reef's fish (docs/CORRUPTION.md, "Lesser murklings"): first guesses, tuned in play.</summary>
 public static class MurkFishTuning
 {
-    /// <summary>A hunting murkling keeps about Keep metres from the fish it is after, and looks for another every Look seconds.</summary>
-    public const float Keep = 6f, Look = 0.5f;
     /// <summary>A throw that strikes a fish rolls for every healthy fish within Splash of where it burst.</summary>
     public const float Splash = 0.8f;
     /// <summary>Each fish struck turns with this chance (+ per point of Menace, at most ChanceMax); else it darts off.</summary>
@@ -38,27 +36,6 @@ public static class MurkFishTuning
 
 public sealed partial class PlaneWorld
 {
-    /// <summary>The fish a hunting murkling is after: the nearest healthy one within its sense, in sight; looked for twice a second.</summary>
-    PlaneReefFish? Prey(Murkling m)
-    {
-        m.PreyTimer -= Dt;
-        if (m.Prey is { } held && m.PreyTimer > 0f && held.Huntable) return held;
-        m.PreyTimer = MurkFishTuning.Look;
-        m.Prey = null;
-        float best = m.Sense;
-        PlaneReefFish? pick = null;
-        foreach (var f in ReefFish)
-        {
-            if (!f.Huntable) continue;
-            float d = Vector2.Distance(f.Position, m.Position);
-            if (d >= best) continue;
-            best = d;
-            pick = f;
-        }
-        if (pick is not null && LineOfSight(m.Position, pick.Position)) m.Prey = pick;
-        return m.Prey;
-    }
-
     /// <summary>
     /// A throw meets a fish (fish never dodge them): it bursts there, and every healthy fish in its splash may turn.
     /// True if it struck.

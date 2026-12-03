@@ -228,9 +228,9 @@ public class CrossoverTests
     }
 
     [Fact]
-    public void Bubble_vaults_hang_against_the_rock_and_hold_shells()
+    public void Bubble_vaults_hang_against_the_rock_and_hold_one_thing_or_nothing()
     {
-        int vaults = 0;
+        int vaults = 0, empty = 0;
         foreach (var map in Templated.Value)
         {
             Assert.NotEmpty(map.VaultMarks);
@@ -240,15 +240,21 @@ public class CrossoverTests
             {
                 Assert.True(map.IsOpen(v.Position), $"{map.Id}: a vault in the rock");
                 Assert.False(map.IsOpen(v.Position + v.Wall * (v.Radius + 0.6f)), $"{map.Id}: a vault at {v.Position} hangs against no rock");
-                Assert.InRange(v.Shells.Count, VaultTuning.ShellsMin, VaultTuning.ShellsMax);
+                Assert.InRange(v.Radius, VaultTuning.RadiusMin, VaultTuning.RadiusMax);
+                // (Shells, an orb or a pearl: never two of them.)
+                int kinds = (v.Shells.Count > 0 ? 1 : 0) + v.Orbs + (v.PearlId is null ? 0 : 1);
+                Assert.InRange(kinds, 0, 1);
+                if (v.Shells.Count > 0) Assert.InRange(v.Shells.Count, VaultTuning.ShellsMin, VaultTuning.ShellsMax);
+                if (kinds == 0) empty++;
                 Assert.True(Vector2.Distance(v.Position, map.Start.Position) >= VaultTuning.StartClear - VaultTuning.WallSearch);
             }
         }
         Assert.True(vaults > Templated.Value.Length, $"only {vaults} vaults on {Templated.Value.Length} levels");
+        Assert.True(empty > 0 && empty < vaults, $"{empty} of {vaults} empty");
     }
 
     [Fact]
-    public void Her_beam_bursts_a_vault_and_what_it_held_tumbles_out()
+    public void Her_beam_fills_a_vault_with_light_but_only_a_shot_pops_it()
     {
         var map = Templated.Value.First(m => new PlaneWorld(m, new Tuning()).Vaults.Count > 0);
         var w = new PlaneWorld(map, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()));
@@ -256,22 +262,15 @@ public class CrossoverTests
         // She floats a little way off it, out from its rock, and shines at it.
         var at = vault.Position - vault.Wall * 2.5f;
         Assert.True(map.IsOpen(at));
-        int shells = w.Shells.Count;
-        w.Run.Shells = 0;
-        bool burst = false;
-        for (int i = 0; i < 300 && !burst; i++)
+        for (int i = 0; i < 300; i++)
         {
             w.Player.Position = w.Player.PrevPosition = at;
             w.Player.Velocity = Vector2.Zero;
-            w.Step(new PlaneInput { Aim = vault.Wall, Fire = true, Beam = true });
-            burst = w.Events.Any(e => e.Type == PlaneEventType.VaultBurst);
+            w.Step(new PlaneInput { Aim = vault.Wall, Beam = true });
+            Assert.DoesNotContain(w.Events, e => e.Type == PlaneEventType.VaultBurst);
         }
-        Assert.True(burst, "the beam never burst it");
-        Assert.True(vault.Burst);
-        // (Its shells lie out of it, or have already drifted to her.)
-        int worth = vault.Shells.Sum(ShellWorth.Of);
-        int lying = w.Shells.Skip(shells).Sum(sh => sh.Value);
-        Assert.True(lying + w.Run.Shells >= worth, $"{lying} lying + {w.Run.Shells} taken, of {worth}");
+        Assert.False(vault.Burst, "her light burst it");
+        Assert.Equal(VaultTuning.FullLight, vault.Light, 3);
     }
 
     [Fact]

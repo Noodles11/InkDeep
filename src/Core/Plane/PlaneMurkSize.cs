@@ -22,8 +22,11 @@ public static class MurkSizeTuning
 {
     /// <summary>Its glowing core's radius (the size of the core of light it leaves, CoreView's new core).</summary>
     public const float Core = 0.275f;
-    public const float Least = 0.36f, Most = 0.68f, Skew = 1.4f;
-    public const float LesserBelow = 0.42f, EliteAbove = 0.6f;
+    /// <summary>(0.151.0) Bigger: the least as a regular one was, the most a big blot (a lesser one, an elite one, as large a share as before).</summary>
+    public const float Least = 0.5f, Most = 1.5f, Skew = 1.4f;
+    public const float LesserBelow = 0.69f, EliteAbove = 1.25f;
+    /// <summary>Its meter keeps the sizes' span before they grew (0.151.0): a big one is no tougher than it was.</summary>
+    public const float MeterLeast = 0.36f, MeterMost = 0.68f;
     public const float Grace = 1f, Regrow = 0.12f;
     public const int RegularShellsMin = 1, RegularShellsMax = 2, EliteShellsMin = 5, EliteShellsMax = 10;
 
@@ -37,8 +40,12 @@ public static class MurkSizeTuning
 
     public static MurkGrade GradeOf(float full) => full < LesserBelow ? MurkGrade.Lesser : full > EliteAbove ? MurkGrade.Elite : MurkGrade.Regular;
 
-    /// <summary>Its meter against a plain murkling's: its ink round its core against a plain one's.</summary>
-    public static float MeterScale(float full) => (full - Core) / (BlightTuning.MurkRadius - Core);
+    /// <summary>Its meter against a plain murkling's: its ink round its core against a plain one's, as big as its full size (× growth) was before the sizes grew.</summary>
+    public static float MeterScale(float full, float growth = 1f)
+    {
+        float was = (MeterLeast + (full / growth - Least) * (MeterMost - MeterLeast) / (Most - Least)) * growth;
+        return (was - Core) / (BlightTuning.MurkRadius - Core);
+    }
 }
 
 /// <summary>A sized murkling's grade, by its full size: what it leaves when freed.</summary>
@@ -51,7 +58,7 @@ public sealed partial class PlaneWorld
     {
         m.Full = MurkSizeTuning.FullOf(m.Seed) * growth;
         m.Grade = MurkSizeTuning.GradeOf(m.Full);
-        m.Corruption.Max = m.Corruption.Value = menaceMeter * MurkSizeTuning.MeterScale(m.Full);
+        m.Corruption.Max = m.Corruption.Value = menaceMeter * MurkSizeTuning.MeterScale(m.Full, growth);
         m.Radius = m.Body = m.Full;
     }
 

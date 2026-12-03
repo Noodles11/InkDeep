@@ -77,10 +77,7 @@ public sealed partial class PlaneWorld
             if (!Clear(at, BlightTuning.MurkRadius * MurkGrowth) || Map.InShaft(at, 2f)) continue;
             if (NearArena(at, 2f)) continue;
             if (LightAt(at) > DangerTuning.Dark) continue;
-            bool prime = _primesBorn < BlightTuning.PrimePerLevel && !Murklings.Any(x => x.Alive && x.Prime)
-                && _blightRng.NextFloat() < BlightTuning.PrimeChance + BlightTuning.PrimeChancePerMenace * Menace
-                && d > BlightTuning.PrimeClearance && Clear(at, BlightTuning.PrimeBody);
-            BudRoster(at, prime, born: false);
+            BudRoster(at, prime: false, born: false);
             return;
         }
     }

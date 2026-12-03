@@ -46,7 +46,8 @@ public class RubyMurklingTests
         Step(w, 30);
         Assert.Equal(30, m.IlluminationTicks);
         Assert.False(m.Activated);
-        Assert.Equal(start, m.Position);
+        // (Dormant, it only wanders as a lumen does, 0.153.0.)
+        Assert.True(Vector2.Distance(start, m.Position) < 1f);
 
         lamp.Active = false;
         w.Step(default);
@@ -55,7 +56,8 @@ public class RubyMurklingTests
         lamp.Active = true;
         Step(w, PlaneWorld.MurklingWakeTicks - 1);
         Assert.False(m.Activated);
-        Assert.Equal(start, m.Position);
+        // (Dormant, it only wanders as a lumen does, 0.153.0.)
+        Assert.True(Vector2.Distance(start, m.Position) < 1f);
         w.Step(default);
         Assert.True(m.Activated);
         Assert.Same(lamp, m.LockedLight);
@@ -115,5 +117,50 @@ public class RubyMurklingTests
         Assert.True(m.Activated);
         Assert.Same(w.Her, m.LockedLight!.Owner);
         Assert.Equal(w.Player.Position, m.Target);
+    }
+
+    [Fact]
+    public void Swum_into_blind_a_dormant_one_wakes_on_her_and_strikes()
+    {
+        var (w, m, aim) = Scenario();
+        Step(w, 30);
+        Assert.False(m.Activated);
+        float hp = w.Player.Hp;
+        w.Player.Position = w.Player.PrevPosition = m.Position - aim * (m.Radius + 0.2f);
+        w.Player.Velocity = Vector2.Zero;
+        w.Step(default);
+        Assert.True(m.Activated);
+        Assert.Same(w.Her, m.LockedLight!.Owner);
+        Assert.True(w.Player.Hp < hp);
+        Assert.True(Vector2.Dot(w.Player.Velocity, -aim) > 0f);
+    }
+
+    [Fact]
+    public void A_lumen_wanders_round_where_it_lay()
+    {
+        var plan = TestLevels.Find(p => p.Id.Depth == 2 && !p.HasBoss);
+        var tuning = new Tuning();
+        var w = new PlaneWorld(TestLevels.Get(plan), tuning, new PlaneRun(Catalog.Value, tuning),
+            new PlaneOptions { Adventure = true, InkMurklings = false, Glow = false, Shots = false, RubyMurklings = true, Specks = true });
+        w.Specks.Clear();
+        var her = w.Player.Position;
+        var at = Vector2.Zero;
+        for (int i = 0; i < 48 && at == Vector2.Zero; i++)
+        {
+            var q = her + new Vector2(MathF.Cos(i * 0.13f), MathF.Sin(i * 0.13f)) * 12f;
+            if (w.Clear(q, 3f)) at = q;
+        }
+        Assert.NotEqual(Vector2.Zero, at);
+        var s = w.AddSpeck(at, 1f, Vector2.Zero);
+        float most = 0f;
+        for (int i = 0; i < 20 * PlaneWorld.TickRate; i++)
+        {
+            w.Player.Position = w.Player.PrevPosition = her;
+            w.Step(default);
+            most = MathF.Max(most, Vector2.Distance(s.Position, at));
+        }
+        Assert.False(s.Gone);
+        Assert.True(most > 0.5f, $"it wandered {most} m");
+        Assert.True(most < SpeckTuning.Leash + 1f, $"it wandered {most} m");
     }
 }

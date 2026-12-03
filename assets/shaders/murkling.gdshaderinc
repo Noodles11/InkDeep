@@ -56,6 +56,11 @@ uniform vec4 core_lit = vec4(0.0);
 instance uniform float spikes = 0.0;
 instance uniform float tadpole = 0.0;
 instance uniform vec3 swim = vec3(0.0, 0.0, 1.0);
+/// (0.151.0) A faint line about a pixel wide round its silhouette, in the reef boundary's hue away from her
+/// (reef_plane_line's: the depth's hue, its brightest channel outline_bright), seen even where her light is not: how strong.
+uniform float outline = 0.0;
+uniform float outline_bright = 0.62;
+global uniform vec3 reef_grade;
 #include "res://assets/shaders/her_burn.gdshaderinc"
 #ifdef OVER
 #include "res://assets/shaders/over_her.gdshaderinc"
@@ -174,11 +179,22 @@ void vertex() {
 void fragment() {
 	vec3 p = normalize(v_dir);
 	if (fade < 1.0 && hash3(floor(v_dir * 9.0) + seed) > fade) discard;
+	// Its outline: how near its silhouette this pixel lies, in pixels (the facing over its own rate across the screen).
+	float sil = 0.0;
+	if (outline > 0.0) {
+		float f = abs(dot(NORMAL, VIEW));
+		sil = 1.0 - smoothstep(0.8, 2.0, f / max(fwidth(f), 1e-4));
+	}
+	bool ghost = false;
 	if (hidden > 0.5) {
 		vec3 hw = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		// (Her beams show it only where one reaches it, beam_seen: a body in the way shades it.)
 		float seen = max(max(max(max(her_reveal_aura(hw), beam_seen * her_reveal_beams(hw)), charge_seen), core_seen), wave_seen);
-		if (seen < 0.15 + 0.7 * noise2(hw.xz * 4.0 + vec2(TIME * 0.4, seed))) discard;
+		if (seen < 0.15 + 0.7 * noise2(hw.xz * 4.0 + vec2(TIME * 0.4, seed))) {
+			// (Unseen, only its outline is drawn.)
+			if (sil < 0.05) discard;
+			ghost = true;
+		}
 	}
 #ifdef OVER
 	float over = over_her(v_world, VERTEX.z, VIEW_MATRIX);
@@ -282,6 +298,16 @@ void fragment() {
 		ROUGHNESS = mix(0.33, 0.44, chill);
 		SPECULAR = 0.28;
 		EMISSION *= mix(0.30, 0.72, clamp(hit + ring_on * 0.35, 0.0, 1.0));
+	}
+	if (outline > 0.0) {
+		vec3 line = reef_grade / max(max(reef_grade.r, max(reef_grade.g, reef_grade.b)), 1e-3) * outline_bright * outline * sil;
+		if (ghost) {
+			ALBEDO = vec3(0.0);
+			ROUGHNESS = 1.0;
+			SPECULAR = 0.0;
+			EMISSION = line;
+		} else
+			EMISSION += line;
 	}
 #ifdef OVER
 	// Drawn after the water's pass (and her), so hazed by hand to match it: matte (no sun glint the water would

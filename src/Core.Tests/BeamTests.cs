@@ -295,6 +295,8 @@ public class BeamTests
     {
         var w = Bare();
         w.Inkwardens.Clear();
+        // (No murkling in the way to take the beam.)
+        w.Murklings.Clear();
         // A leak, and a spot 9 m off it in open water with a clear line to it: past her inner light's reach.
         Vector2 her = default;
         var v = w.Leaks.FirstOrDefault(l => Enumerable.Range(0, 24).Select(i => l.Position + new Vector2(MathF.Cos(i * 0.26f), MathF.Sin(i * 0.26f)) * 9f)
