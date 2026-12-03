@@ -51,10 +51,21 @@ float reef_dabs(vec3 w, vec3 blend, float scale) {
 		+ pigment_dab(w.xz * scale) * blend.y + pigment_dab(w.xy * scale + 29.0) * blend.z;
 }
 
-// The water's colour: turquoise in the first depths, sinking to a dark blue as the menace grows with each depth down.
+// (0.144.0) The biome's one hue (ReefLook.Grade), its brightest channel 1.
+global uniform vec3 reef_grade;
+vec3 study_hue() { return reef_grade / max(max(reef_grade.r, max(reef_grade.g, reef_grade.b)), 1e-3); }
+
+// A colour graded to the biome's hue: its own lightness kept, its colour the hue's (by `amount`).
+vec3 study_grade(vec3 c, float amount) {
+	vec3 hue = study_hue();
+	const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+	return mix(c, hue * dot(c, LUMA) / max(dot(hue, LUMA), 1e-3), amount);
+}
+
+// The water's colour: the biome's hue, sinking darker as the menace grows with each depth down.
 vec3 study_sea() {
 	float threat = clamp(reef_menace * 1.2, 0.0, 1.0);
-	return mix(vec3(0.016, 0.110, 0.125), vec3(0.006, 0.016, 0.040), smoothstep(0.0, 0.75, threat));
+	return study_hue() * mix(0.125, 0.04, smoothstep(0.0, 0.75, threat));
 }
 
 vec3 paint_reef(vec3 world, float height, vec3 normal, float raw_value, float hollow, float light, vec3 direction) {
@@ -105,6 +116,9 @@ vec3 paint_reef(vec3 world, float height, vec3 normal, float raw_value, float ho
 
 	vec2 fan = bank > 0.35 ? paint_fan(p, bedding) * bank : vec2(0.0);
 	ink = mix(ink, mix(shadow, verdigris * 0.42, fan.y), fan.x * 0.58);
+
+	// The stone graded to the biome's one hue before her light falls on it (her light keeps its own colour).
+	ink = study_grade(ink, 0.85);
 
 	// Light reveals dry pigment on the ridges, with the pores contributing only diffuse relief.
 	float incident = max(dot(normal, direction), 0.0);

@@ -54,6 +54,11 @@ public sealed record ReefLook
     public required Color SoftCoral { get; init; }
     public required Color HardCoral { get; init; }
     public required Color Grass { get; init; }
+    /// <summary>
+    /// (0.144.0) The one hue the painted reef and its water are graded to (a single-colour frame): only how light or
+    /// dark a thing is changes, never its colour. Her light, pearls and cleansing keep theirs.
+    /// </summary>
+    public Color Grade { get; init; } = C("#2EC4C8");
 
     static Color C(string hex) => Color.FromHtml(hex);
 
@@ -72,6 +77,7 @@ public sealed record ReefLook
             Caustics = F(a.Caustics, b.Caustics), Rays = F(a.Rays, b.Rays), Menace = F(a.Menace, b.Menace), Saturation = F(a.Saturation, b.Saturation),
             Vignette = F(a.Vignette, b.Vignette), Fog = F(a.Fog, b.Fog), Contrast = F(a.Contrast, b.Contrast), Lantern = F(a.Lantern, b.Lantern),
             Dark = t < 0.5f ? a.Dark : b.Dark,
+            Grade = L(a.Grade, b.Grade),
             FanA = L(a.FanA, b.FanA), FanB = L(a.FanB, b.FanB), SoftCoral = L(a.SoftCoral, b.SoftCoral), HardCoral = L(a.HardCoral, b.HardCoral), Grass = L(a.Grass, b.Grass),
         };
     }
@@ -115,7 +121,7 @@ public sealed record ReefLook
 
     static ReefLook SilentReef => For(LevelPlan.Depths) with
     {
-        Name = "The Silent Reef", Rays = 0f, Caustics = 0.1f, SunEnergy = 0.24f, Saturation = 0.55f,
+        Name = "The Silent Reef", Grade = C("#7A8AA8"), Rays = 0f, Caustics = 0.1f, SunEnergy = 0.24f, Saturation = 0.55f,
     };
 
     static ReefLook Bedrock => SilentReef with
@@ -141,7 +147,8 @@ public sealed record ReefLook
                 OctoShoots.Core.Run.Biome.Atlantis => AtlantisLook,
                 _ => Ruins,
             };
-            var look = (Painted ? Blend(For(depth), own, BiomeShare) : own) with { Name = OctoShoots.Core.Run.Biomes.Name(biome) };
+            // (Its hue whole: the biome's own grade, not halfway.)
+            var look = (Painted ? Blend(For(depth), own, BiomeShare) : own) with { Name = OctoShoots.Core.Run.Biomes.Name(biome), Grade = own.Grade };
             return BiomeLooks[(biome, depth, Painted)] = look;
         }
     }
@@ -203,6 +210,7 @@ public sealed record ReefLook
 
     public static readonly ReefLook Kelp = Shallows with
     {
+        Grade = C("#4FC26A"),
         Name = "Kelp Jungle",
         WaterShallow = C("#8FBF6F"), WaterDeep = C("#2E7D5B"), Murk = C("#173F31"),
         Sand = C("#B9B07E"), Rock = C("#5C6E46"), Coral = C("#C88AA0"), Coral2 = C("#8C8FBF"), Algae = C("#7FA84A"),
@@ -212,6 +220,7 @@ public sealed record ReefLook
 
     public static readonly ReefLook Galleon = Shallows with
     {
+        Grade = C("#8E9E5A"),
         Name = "Sunken Galleon",
         WaterShallow = C("#6B7A84"), WaterDeep = C("#4A5A66"), Murk = C("#1F272E"),
         Sand = C("#9C8C6A"), Rock = C("#7A5230"), Coral = C("#B07A6A"), Coral2 = C("#8A4B2E"), Algae = C("#6E7A4A"),
@@ -313,6 +322,7 @@ public sealed record ReefLook
     /// <summary>The Sunken Ruins (CROSSOVER.md §8): Greco-Roman marble gone grey-green, warm sand, terracotta and faded fresco blues.</summary>
     public static readonly ReefLook Ruins = Shallows with
     {
+        Grade = C("#A0B060"),
         Name = "Sunken Ruins",
         WaterShallow = C("#5E7E86"), WaterDeep = C("#3E5C66"), Murk = C("#17262C"),
         Sand = C("#CDBF9E"), Rock = C("#B4AE9F"), Coral = C("#C9795A"), Coral2 = C("#7F98B8"), Algae = C("#8A9A5A"), Sponge = C("#D8A65A"), Butter = C("#E6C36A"),
@@ -324,6 +334,7 @@ public sealed record ReefLook
     /// <summary>The Alien Wreckage (CROSSOVER.md §8): dark glass and black alloy, cold cyan light in its dead conduits.</summary>
     public static readonly ReefLook AlienWreck = Shallows with
     {
+        Grade = C("#5A9AE0"),
         Name = "Alien Wreckage",
         WaterShallow = C("#22304A"), WaterDeep = C("#141E30"), Murk = C("#060A12"),
         Sand = C("#3A404C"), Rock = C("#2C303A"), Coral = C("#2FD8E0"), Coral2 = C("#5A7AA8"), Algae = C("#3A6A70"), Sponge = C("#7FE7FF"), Butter = C("#B8F4FF"),
@@ -335,6 +346,7 @@ public sealed record ReefLook
     /// <summary>The Drowned Temple: a flooded cenote temple of carved grey-green stone, jade and old ochre paint.</summary>
     public static readonly ReefLook Temple = Shallows with
     {
+        Grade = C("#50B890"),
         Name = "Drowned Temple",
         WaterShallow = C("#3E5E52"), WaterDeep = C("#2A443A"), Murk = C("#0F1C17"),
         Sand = C("#A89A72"), Rock = C("#8A8670"), Coral = C("#4FA88A"), Coral2 = C("#C87A4A"), Algae = C("#6E8A4A"), Sponge = C("#D8A05A"), Butter = C("#E6C36A"),
@@ -346,6 +358,7 @@ public sealed record ReefLook
     /// <summary>Atlantis: gold-veined marble and orichalcum, its light-machines dead, a violet deep round it.</summary>
     public static readonly ReefLook AtlantisLook = Shallows with
     {
+        Grade = C("#7A7AD8"),
         Name = "Atlantis",
         WaterShallow = C("#3A4C70"), WaterDeep = C("#243454"), Murk = C("#0C1426"),
         Sand = C("#C8B888"), Rock = C("#D4CAB0"), Coral = C("#E8B840"), Coral2 = C("#9A7FD0"), Algae = C("#7A8A6A"), Sponge = C("#F0C860"), Butter = C("#FFD25E"),
@@ -365,6 +378,7 @@ public sealed record ReefLook
         V("reef_water_shallow", WaterShallow);
         V("reef_water_deep", WaterDeep);
         V("reef_murk", Murk);
+        V("reef_grade", Grade);
         V("reef_sand", Sand);
         V("reef_rock", Rock);
         V("reef_coral", Coral);

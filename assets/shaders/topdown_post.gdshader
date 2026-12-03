@@ -458,12 +458,42 @@ uniform float study_hot_gain = 2.5;
 uniform float study_blur_below_most = 4.0;
 uniform float study_deep_dark = 0.55;
 uniform float study_deep_full = 14.0;
-// The reef volume's height at a glance (0.134.0, open levels; stronger and both ways since 0.140.0): its rock lifted the
-// higher it stands over her plane, by study_height_lift at the top of the view (reef_view.y), and darkened the lower it
-// lies under it, by study_height_sink at the view's floor (reef_view.x down), so its tops stand out from the deep.
-uniform float study_height_lift = 1.9;
-uniform float study_height_sink = 0.45;
 global uniform vec2 reef_view;
+// (0.144.0, replacing the height's smooth lift and sink) The reef's layers under her plane: one every study_layer_step
+// metres, each study_layer_dark of the one above and study_layer_haze more of the deep water; the rock over her plane
+// study_over_black near-black.
+uniform float study_layer_step = 3.5;
+// (The first layer under her plane lifted study_layer_top, so the steps below read against it.)
+uniform float study_layer_top = 1.6;
+uniform float study_layer_dark = 0.74;
+uniform float study_layer_haze = 0.12;
+uniform float study_over_black = 0.82;
+// The lower layers' blur: this many pixels more a layer.
+uniform float study_layer_blur = 1.2;
+// Marine snow at three depths, the film's grain and the frame's dark corners.
+uniform float snow_strength = 0.05;
+uniform float grain_strength = 0.035;
+uniform float corner_dark = 0.4;
+
+// Which layer a depth under her plane lies in: whole steps, each edge eased over the last tenth of its step.
+float study_layer(float under) {
+	float x = under / study_layer_step;
+	return floor(x) + smoothstep(0.9, 1.0, fract(x));
+}
+
+// Marine snow: specks drifting at the height y (world), each layer its own drift; 0..1.
+float marine_snow(vec3 origin, vec3 ray, float y, float cell, vec2 drift) {
+	float t = (y - origin.y) / min(ray.y, -1e-3);
+	if (t <= 0.0) return 0.0;
+	vec2 p = (origin.xz + ray.xz * t + world_origin + drift * TIME) / cell;
+	vec2 id = floor(p);
+	float seed = hash12(id + 7.3);
+	if (seed < 0.55) return 0.0;
+	vec2 at = vec2(hash12(id + 1.7), hash12(id + 9.1)) * 0.7 + 0.15;
+	float d = length((fract(p) - at) * cell);
+	float r = cell * 0.012 * (0.6 + seed);
+	return (1.0 - smoothstep(r * 0.4, r, d)) * (0.5 + 0.5 * sin(TIME * (0.6 + seed) + seed * 40.0));
+}
 
 // The Lantern look's paint at a point of the screen (h: its height over the swim level; the open deep's -40).
 vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec3 void_color, out float h) {
@@ -489,7 +519,9 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 	vec3 paint = reef;
 	// Only rock takes the reef's paint: the rock shaders mark it with roughness 0 (stored as 0, or 1 once flagged
 	// moving); a creature, a clam's shell or any other object keeps the look its own shader gives it.
-	if (packed_normal.a > 0.5 / 255.0 && packed_normal.a < 254.5 / 255.0) paint = raw;
+	// (0.144.0: graded to the biome's hue too, partly; what shines, her body, a pearl, a burst, keeps its colour.)
+	if (packed_normal.a > 0.5 / 255.0 && packed_normal.a < 254.5 / 255.0)
+		paint = study_grade(raw, 0.6 * (1.0 - smoothstep(0.22, 0.5, max(raw.r, max(raw.g, raw.b)))));
 	// The cutout's cap (topdown_ground's, flat at the cut's height, LevelView.CapHeight).
 	// (Its hatching blends into the reef's top: the stone's own paint there, the strokes and the fine-liner a lighter
 	// shade of it rather than lines of their own. The cap is drawn near-black, see_cap, with its ink see_line: how much ink
@@ -498,11 +530,19 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 		float ink = clamp((value - 0.03) / 0.24, 0.0, 1.0);
 		paint = mix(reef * 0.85, reef * 1.8 + vec3(0.035, 0.04, 0.045), ink);
 	}
-	// The deeper, the darker.
-	paint *= mix(1.0, study_deep_dark, smoothstep(0.0, study_deep_full, study_focus_low - h));
-	// The higher, the brighter (the reef volume's).
-	if (reef_volume > 0.5) paint *= h > 0.0 ? mix(1.0, study_height_lift, smoothstep(0.0, reef_view.y, h))
-		: mix(1.0, study_height_sink, smoothstep(0.0, reef_view.x, -h));
+	if (reef_volume > 0.5) {
+		// (0.144.0) The reef in flat layers of brightness (the deeper, the darker): a step every study_layer_step metres
+		// under her plane, each darker and hazier, flattened toward the deep water's colour; the last ones sink into the
+		// void. Over her plane the rock is a near-black silhouette (still seen through its grain), her light still on it.
+		float under = reef_plane_y - swim_level - h;
+		if (under > 0.0) {
+			float k = study_layer(under);
+			paint = mix(paint * study_layer_top * pow(study_layer_dark, k), void_color * 0.8, min(study_layer_haze * k, 0.85));
+		} else
+			paint = mix(paint, study_hue() * 0.006, study_over_black * smoothstep(0.0, 0.6, -under) * (1.0 - 0.75 * clamp(light, 0.0, 1.0)));
+	} else
+		// The deeper, the darker.
+		paint *= mix(1.0, study_deep_dark, smoothstep(0.0, study_deep_full, study_focus_low - h));
 	// High near-camera ribs sit quietly at the edges and leave the playable band readable.
 	float peripheral = smoothstep(0.22, 0.50, abs(uv.y - 0.5));
 	return mix(paint, void_color * 0.9, 0.53 * peripheral * smoothstep(4.5, 11.0, h));
@@ -625,6 +665,7 @@ void fragment() {
 		float plane = reef_plane_y - swim_level;
 		float lower_focus = reef_water_fx && !open_deep ? smoothstep(0.9, 10.0, plane - h0) : 0.0;
 		radius += 2.0 * lower_focus;
+		if (reef_volume > 0.5 && !open_deep && plane - h0 > 0.0) radius += study_layer_blur * study_layer(plane - h0);
 		if (radius > 0.75) {
 			const int TAPS = 8;
 			float turn = 6.2831853 * fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
@@ -646,6 +687,34 @@ void fragment() {
 			vec3 cam, ray;
 			view_ray(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, cam, ray);
 			paint = reef_water_layers(paint, cam, ray, reef_gap, void_color, FRAGCOORD.xy);
+			// (0.144.0) A sheet of haze at each layer's step, drifting, between her plane and what the ray meets: the
+			// lower the layer, the more sheets over it.
+			float down = 1.0 / min(ray.y, -0.001);
+			for (int i = 1; i <= 4; i++) {
+				float sheet_at = float(i) * study_layer_step;
+				if (reef_gap <= sheet_at) break;
+				vec2 q = cam.xz + ray.xz * (reef_plane_y - sheet_at - cam.y) * down + world_origin;
+				float n = value_noise(q * 0.09 + vec2(float(i) * 13.1, TIME * 0.05 * float(i)));
+				paint = mix(paint, void_color * 0.75, 0.16 * smoothstep(0.3, 0.8, n));
+			}
+		}
+		// Marine snow at three depths (over her plane, just under it, deep down), each drifting its own way: dim, never
+		// as bright as her.
+		if (reef_volume > 0.5 && snow_strength > 0.0) {
+			vec3 cam, ray;
+			view_ray(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, cam, ray);
+			float far = open_deep ? 1e5 : distance(cam, world);
+			vec3 snow_col = study_hue() * 0.4 + vec3(0.25);
+			float s = 0.0;
+			for (int i = 0; i < 3; i++) {
+				float y = reef_plane_y + (i == 0 ? 3.0 : i == 1 ? -2.0 : -7.0);
+				float t = (y - cam.y) / min(ray.y, -1e-3);
+				if (t > far) continue;
+				float cell = i == 0 ? 1.6 : i == 1 ? 1.1 : 0.8;
+				vec2 drift = i == 0 ? vec2(0.22, 0.05) : i == 1 ? vec2(-0.12, 0.08) : vec2(0.05, -0.04);
+				s += marine_snow(cam, ray, y, cell, drift) * (i == 0 ? 1.0 : i == 1 ? 0.7 : 0.4);
+			}
+			paint += snow_col * snow_strength * s;
 		}
 		// A compact glow is visible around her bell even over a floor beyond the lamp's reach.
 		// Integrate only the water above the swimming plane, stopping at any nearer surface.
@@ -659,6 +728,10 @@ void fragment() {
 			vec3 pearl = mix(her_show_light, vec3(1.0, 0.81, 0.60), 0.31);
 			paint += pearl * min(1.20 * glow, 0.09) * falloff;
 		}
+		// (0.144.0) The film's grain and the frame's dark corners.
+		paint *= 1.0 + (hash12(FRAGCOORD.xy + fract(TIME * 7.13) * 311.0) - 0.5) * 2.0 * grain_strength;
+		vec2 corner = (uv - 0.5) * vec2(VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, 1.0);
+		paint *= 1.0 - corner_dark * smoothstep(0.4, 1.0, length(corner));
 		ALBEDO = mix(paint, vec3(0.84, 0.76, 0.63), edge_flash * 0.30);
 	} else {
 	float below = open_deep ? 40.0 : max(-h - focus_below, 0.0);

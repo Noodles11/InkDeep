@@ -282,9 +282,6 @@ public partial class HudView : Control
     int _bossCrust;
     bool _bossFight;
     string _prompt = "";
-    string _promptThreat = "", _promptCaution = "";
-    public (string Destination, string Threat, string Caution)? Forecast { get; set; }
-    bool _promptReady;
     float _promptShown;
 
     public void Track(PlaneWorld world, ItemCatalog? catalog, float dt)
@@ -384,32 +381,22 @@ public partial class HudView : Control
             }
         }
         SyncShells(dt);
-        // Over a hole: how to dive, or why not yet (a template level's holes are open at any time: docs/proposals/CROSSOVER.md §3).
+        // Over a hole: why she may not dive yet (a template level's holes are open at any time: docs/proposals/CROSSOVER.md §3).
         bool anywhere = world.Map.DiveAnywhere;
         // (On an open level, anywhere the reef below is open to a dive: OpenBelow.)
         bool over = (world.OverShaft || anywhere && world.OpenBelow) && !world.Defeated && !Diving;
-        _promptThreat = _promptCaution = "";
-        if (anywhere && Forecast is { } forecast && !world.Defeated && !Diving)
+        // (0.143.0) No dive hint: only where she may not dive is it said (on an open level, rock below her).
+        if (anywhere && !world.Defeated && !Diving && !world.Map.FinalArena)
         {
-            over = true;
-            _promptReady = world.CanDive;
-            _prompt = _promptReady ? $"Dive · {forecast.Destination}" : $"Rock below · {forecast.Destination}";
-            _promptThreat = forecast.Threat;
-            _promptCaution = forecast.Caution;
-        }
-        else if (over && anywhere)
-        {
-            _promptReady = true;
-            _prompt = world.Map.SilentApproach ? "dive · Depth 11" : "dive";
+            over = !world.CanDive;
+            _prompt = "Cannot dive here";
         }
         else if (over)
         {
-            _promptReady = world.CanDive;
-            // (Where the hole leads: its rim's kind, said.)
+            // (Over a hole: why not yet.)
+            over = !world.CanDive;
             int hole = world.HoleUnder;
-            string below = ReefKinds.Branching(world.Map, hole) ? $" · the {Biomes.Name(Biomes.Of(world.Map.Holes[hole].To))} below"
-                : hole >= 0 && hole < world.Map.Holes.Count && world.Map.Holes[hole].To != default ? $" · {ReefKinds.Below(world.Map.Holes[hole].Kind)}" : "";
-            _prompt = world.CanDive ? $"dive{below}" : !world.HoleOpen(hole) ? (world.IsCrack(hole) ? "The Crack is sealed" : "Seal the leak over it to open the way") : "Not while fighting";
+            _prompt = !world.HoleOpen(hole) ? (world.IsCrack(hole) ? "The Crack is sealed" : "Seal the leak over it to open the way") : "Not while fighting";
         }
         _promptShown = Mathf.MoveToward(_promptShown, over ? 1f : 0f, dt * 4f);
         QueueRedraw();
@@ -968,37 +955,16 @@ public partial class HudView : Control
             Outlined(font, c + new Vector2(26f, 8f + 3f * k2), shown.ToString(), fontSize, col);
         }
 
-        // The dive prompt, low in the middle: a key cap and a word.
+        // Why she may not dive here, low in the middle (no hint where she may: 0.143.0).
         if (_promptShown > 0.01f)
         {
             float a = _promptShown;
             const int fs = 18;
-            // The key cap: whatever dive is bound to on the device in use (RB on a controller, SHIFT on the keyboard…).
-            string key = OctoShoots.Game.Controls.InputSetup.Hint(OctoShoots.Game.Controls.InputSetup.Dive);
-            var ks = font.GetStringSize(key, HorizontalAlignment.Left, -1, 14);
             var ws = font.GetStringSize(_prompt, HorizontalAlignment.Left, -1, fs);
-            bool forecast = _promptThreat.Length > 0;
-            float w = (_promptReady ? ks.X + 22f : 0f) + ws.X + 28f;
-            if (forecast) w = MathF.Max(w, MathF.Max(font.GetStringSize(_promptThreat, fontSize: 14).X, font.GetStringSize(_promptCaution, fontSize: 14).X) + 28f);
-            w = Mathf.Min(w, Size.X - 30f);
-            float h = forecast ? (_promptCaution.Length > 0 ? 75f : 56f) : 34f;
-            var p = new Vector2((Size.X - w) * 0.5f, Size.Y * (forecast ? 0.8f : 0.7f));
-            DrawRect(new Rect2(p, new Vector2(w, h)), new Color(0.02f, 0.05f, 0.08f, 0.8f * a));
-            float x = p.X + 14f;
-            if (_promptReady)
-            {
-                var cap = new Rect2(new Vector2(x - 4f, p.Y + 7f), new Vector2(ks.X + 8f, 20f));
-                DrawRect(cap, new Color(1f, 0.93f, 0.82f, 0.9f * a));
-                DrawString(font, new Vector2(x, p.Y + 22f), key, HorizontalAlignment.Left, -1, 14, new Color(0.15f, 0.1f, 0.08f, a));
-                x += ks.X + 22f;
-            }
-            var col = _promptReady ? new Color(1f, 0.93f, 0.8f, a) : new Color(0.85f, 0.85f, 0.9f, 0.75f * a);
-            DrawString(font, new Vector2(x, p.Y + 24f), _prompt, HorizontalAlignment.Left, Mathf.Max(0f, p.X + w - x - 12f), fs, col);
-            if (forecast)
-            {
-                DrawString(font, new Vector2(p.X + 14f, p.Y + 44f), _promptThreat, HorizontalAlignment.Left, w - 28f, 14, new Color(0.79f, 0.88f, 0.9f, a));
-                if (_promptCaution.Length > 0) DrawString(font, new Vector2(p.X + 14f, p.Y + 63f), _promptCaution, HorizontalAlignment.Left, w - 28f, 14, new Color(1f, 0.76f, 0.48f, a));
-            }
+            float w = Mathf.Min(ws.X + 28f, Size.X - 30f);
+            var p = new Vector2((Size.X - w) * 0.5f, Size.Y * 0.7f);
+            DrawRect(new Rect2(p, new Vector2(w, 34f)), new Color(0.02f, 0.05f, 0.08f, 0.8f * a));
+            DrawString(font, new Vector2(p.X + 14f, p.Y + 24f), _prompt, HorizontalAlignment.Left, w - 26f, fs, new Color(0.85f, 0.85f, 0.9f, 0.75f * a));
         }
     }
 }

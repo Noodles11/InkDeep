@@ -125,9 +125,10 @@ public sealed partial class PlaneWorld
 
     /// <summary>
     /// How often a chunk's area holds each kind of the reef's fish (an anemone with its clownfish, tangs, a chromis school,
-    /// pufferlings): about as many to the window as a template level holds.
+    /// pufferlings): (0.143.0) the reef's fish three times a template level's to the window, its schools two and a half
+    /// (pufferlings, which may turn into Inkwardens, as before).
     /// </summary>
-    public const float SeaAnemone = 0.5f, SeaTangs = 0.5f, SeaSchool = 0.2f, SeaPuffers = 0.35f;
+    public const float SeaAnemone = 1.5f, SeaTangs = 1.5f, SeaSchool = 0.5f, SeaPuffers = 0.35f;
     /// <summary>No fish comes in this near her (metres).</summary>
     const float SeaLifeClear = 10f;
 

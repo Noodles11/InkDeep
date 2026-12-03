@@ -81,9 +81,8 @@ through the iris, before she lands, it has none yet).
 
 **Plan the descent with the chart (0.141.0).** Hold Tab or Select to stop and review the current reef. Use Q or the
 controller shoulders to switch between Here and Below. The lower view keeps the same bearing and scale, shows the
-local landing if there is one, and marks the biome boundary on Depths 2 and 6. The HUD names the destination and a
-hazard to prepare for. At half light or less, it also points out a known spring or affordable healing nearby when
-available. A low-light warning never prevents a dive. The Depth 10 forecast names Bedrock and the 63 m descent.
+local landing if there is one, and marks the biome boundary on Depths 2 and 6. The HUD gives no dive hint (0.143.0): it
+only says "Cannot dive here" where rock below blocks the dive.
 
 ## 4. Havens
 

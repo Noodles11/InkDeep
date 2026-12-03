@@ -21,7 +21,6 @@ public partial class TopDownMain
     float _chartRefresh;
     bool _readingChart;
     bool _dbgChartBelow;
-    string _chartAid = "";
     (LevelId Level, ChartCell Cell)? _chartPreviewKey;
     Task<Dictionary<ChartCell, byte>>? _chartPreview;
 
@@ -43,7 +42,6 @@ public partial class TopDownMain
         _chartedCell = null;
         _chartedRoute = null;
         _chartRefresh = 0f;
-        _chartAid = "";
         _chartPreviewKey = null;
         _chartPreview = null;
         _seaMini.Chart = _seaReview.Chart = _chart;
@@ -122,7 +120,7 @@ public partial class TopDownMain
     void SyncSeaNavigation(float dt)
     {
         _seaMini.Visible = UsesSeaChart && !_readingChart && !_hud.Diving;
-        if (!UsesSeaChart) { _hud.Forecast = null; return; }
+        if (!UsesSeaChart) return;
         var origin = ChartOrigin;
         var player = _world.Player.Position + origin;
         _chart.Follow(player);
@@ -135,7 +133,6 @@ public partial class TopDownMain
             _chart.Observe(player, at => _world.Clear(at - origin, _world.Radius));
             MarkSeaPlaces(origin);
             _chartedRoute = _chart.Pin is { } pin ? _chart.Route(player, pin.Point.Position) : null;
-            _chartAid = DiveForecast.LowLight(_world.Player.Hp, _world.Run.MaxHp) && !_map.Barren ? Resupply(player, origin) : "";
         }
         _seaMini.MiniRange = _view.MinimapRange * 2f;
         string here = Crossover.Where(_id);
@@ -150,7 +147,6 @@ public partial class TopDownMain
             if (_world.Player.Velocity.LengthSquared() > 0.04f) view.Heading = _world.Player.Velocity;
             view.Route = _chartedRoute;
         }
-        _hud.Forecast = null;
         if (Sea is { } sea)
         {
             var ways = Biomes.Exits(_seed, _id);
@@ -168,9 +164,6 @@ public partial class TopDownMain
             float drop = _map.SilentApproach ? RunFinale.Drop : ReefField.Band;
             var landing = _diveLanding is { } at ? $"Landing · {SVec.Distance(player, at):0} m drift" : "Rock below · move to open water";
             _seaReview.BelowNote = $"{drop:0} m deeper · {landing}";
-            string threat = _map.SilentApproach ? $"{drop:0} m descent · {DiveForecast.Threat(next)}" : DiveForecast.Threat(next);
-            string caution = DiveForecast.LowLight(_world.Player.Hp, _world.Run.MaxHp) ? DiveForecast.LightLeft(_world.Player.Hp) : "";
-            _hud.Forecast = (destination, threat, caution.Length == 0 ? "" : caution + (_chartAid.Length == 0 ? "" : $" · {_chartAid}"));
             if (_seaReview.Visible && _seaReview.Below) UpdateBelowChart(next, player);
         }
         else
@@ -206,20 +199,6 @@ public partial class TopDownMain
             if (room.Found) _chart.Mark(room.Centre + origin, ChartPlace.LightRoom, room.Opened);
         if (Sea?.Arena is { } arena) _chart.Mark(arena.At, ChartPlace.Arena, _seaBossFreed);
         if (_map.FinalArena) _chart.Mark(_world.ArenaCenter, ChartPlace.Arena, _world.RunWon);
-    }
-
-    string Resupply(SVec player, SVec origin)
-    {
-        var aid = _chart.Marks.Where(m => !m.Complete && m.Place is ChartPlace.Spring or ChartPlace.Shop)
-            .Where(m => SVec.DistanceSquared(m.Point.Position, player) <= 80f * 80f && (m.Place == ChartPlace.Spring || _world.Stands.Any(s =>
-                s.Kind == StandKind.Health && !s.Sold && s.Price <= _world.Run.Shells && SVec.DistanceSquared(s.Position + origin, m.Point.Position) <= 8f * 8f)))
-            .OrderBy(m => SVec.DistanceSquared(m.Point.Position, player)).Select(m => (ChartMark?)m).FirstOrDefault();
-        if (aid is not { } mark) return "";
-        var offset = mark.Point.Position - player;
-        var path = _chart.Route(player, mark.Point.Position);
-        var bearing = Math.Abs(offset.X) > Math.Abs(offset.Y) ? (offset.X > 0 ? "E" : "W") : (offset.Y > 0 ? "S" : "N");
-        string place = mark.Place == ChartPlace.Shop ? "Shop healing" : "Light spring";
-        return path.ReachesDestination ? $"{place} {path.Distance:0} m by water" : $"{place} {offset.Length():0} m {bearing}";
     }
 
     void UpdateBelowChart(LevelId next, SVec player)

@@ -89,7 +89,7 @@ the reef was never being called home. It was being kept.
 - **No tutorial, no levels** (0.130.0, 0.132.0): every dive starts in Depth 1, and every dive down goes one depth
   deeper: a run is Depths 1 to 11, one open level each, the HUD naming only the depth (`LevelId.Depth` is the depth
   the player sees; its `Level` is always 1 in the crossover). The tutorial and its generator code are gone. On an open
-  level the HUD's "dive" prompt shows wherever she may dive (`PlaneWorld.OpenBelow`). Saves from before (version 3)
+  level the HUD gives no dive hint; it says "Cannot dive here" wherever she may not dive (0.143.0, `PlaneWorld.CanDive`). Saves from before (version 3)
   take up at the depth she saw, at its start (`SaveCodec` 3 → 4).
 - **The depths** (`Run.Biomes`, `LevelPlan.Depths` = 11; Menace 0 at Depth 1 to 1 at Depth 11):
 
@@ -152,10 +152,16 @@ the reef was never being called home. It was being kept.
   - **What is drawn**: the walls from 18 m below her plane to 16 m over it (`reef_view`), cut there by a cap (each
     tile's last quad, laid at that height by `topdown_ground`, its rock read from the tile's density texture) that the
     Lantern look hatches; her layer marked on the walls by a thin line in a lighter shade of the reef's own paint; rock
-    under her plane fading into the deep water over the view's lower half. Its height reads at a glance (0.134.0; both ways
-    since 0.140.0): the Lantern look's paint lifts rock the higher it stands over her plane, up to 1.9× at the view's
-    top, and darkens it the lower it lies under it, to 0.45× at the view's floor (`topdown_post`'s `study_height_lift`,
-    `study_height_sink`), so mountains' tops stand out from the deep. Rock **over her plane** is half-faded everywhere
+    under her plane fading into the deep water over the view's lower half. Its depth reads in flat layers (0.144.0, replacing
+    the smooth height tint of 0.134.0–0.143.0): under her plane the Lantern look's paint steps down every 3.5 m
+    (`topdown_post`'s `study_layer_*`), the first layer lifted 1.6×, each one below 0.74× the one above, hazier (12% more
+    of the deep water's colour) and blurred 1.2 px more, the lowest sinking into the void; a drifting sheet of haze lies at
+    each step, so the lower a layer the more sheets cover it. Rock over her plane is painted a near-black silhouette (her
+    light still shows on it). The whole frame is graded to its biome's one hue (`ReefLook.Grade`, the `reef_grade` global:
+    teal in the Sunlit Reef, green in the Kelp, olive in the Shipwreck and the Ruins, cold blue in the Alien Wreckage, jade
+    in the Temple, violet in Atlantis, blue-grey in the Silent Reef and Bedrock): rock and water fully, creatures partly,
+    and anything bright (her, her light, pearls, bursts) not at all. Marine snow drifts at three depths, with a fine film
+    grain and darkened corners. Rock **over her plane** is half-faded everywhere
     (0.141.0, `lf_reef_dissolve`): from her plane, fully by 1.5 m over it, it keeps only half its pixels (a blue-noise
     dither), so she shows through its grain wherever she swims under it; nothing is cut out round her any more (the
     cutout of 0.133.0–0.140.0 and its outline are gone). Her swimming layer and the rock under it always show; through
@@ -196,9 +202,8 @@ the reef was never being called home. It was being kept.
     landmark to pin it, or select it with the D-pad and confirm. The chart routes the pin through charted water and
     shows a bearing where the route is incomplete. Below shows local terrain, the projected arrival, and the biome
     boundary on fork depths. The chart and pin are saved with the current reef.
-  - **Dive forecast** (0.141.0): the dive prompt shows the actual destination and a regional threat, plus usable
-    nearby healing when light is low. When rock blocks the landing the prompt explains why. The forecast gives
-    advice and leaves the existing dive rules in place.
+  - **Dive forecast** (0.141.0): the chart's Below view names the actual destination and the landing. The HUD's
+    dive prompt with its forecast is gone (0.143.0): the HUD only says "Cannot dive here" where rock blocks the dive.
   - **Its boss arena** (`ReefPlaces.ArenaOf`, `OpenSea.Arena`; docs/superpowers/specs/2026-12-01-sea-arena-decor-design.md):
     every depth's open level holds one but Depth 10's, which is empty. The ordinary arena sits about
     90 m from the slice's origin in a direction seeded by the reef and slice, a clear disc of 15 m (`CaveLayout.ArenaRadius`) in a
@@ -233,7 +238,8 @@ the reef was never being called home. It was being kept.
   - **The cut at her plane** (0.133.0): the reef's inside at her plane is filled with the hatched cap, seen through the
     half-faded rock over it, and its edge is drawn over everything, bold in her light (0.141.0; §5, What is drawn).
   - **Its creatures** (`PlaneWorld.AddSeaLife`): each 48 m tile, once it lies whole in the window, brings the reef's
-    own fish at a chunk's old chance per area (×3.56, the tile's own roll rounding the count): anemones with their
+    own fish at a chunk's old chance per area (×3.56, the tile's own roll rounding the count), the anemones and tangs
+    at three times and the chromis schools at two and a half times a template level's (0.143.0): anemones with their
     clownfish, tangs, chromis schools, pufferlings, at open spots apart from its place and from her, seeded by where it
     lies. Fish beyond the window leave the sim and come back with their tile.
   - **Its corruption, hazards and specks**: murklings out of the dark round her as on a crossover level; each tile
