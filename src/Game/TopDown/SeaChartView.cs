@@ -146,16 +146,19 @@ public partial class SeaChartView : Control
     static string PlaceName(ChartPlace kind) => kind switch
     {
         ChartPlace.Arrival => "Arrival", ChartPlace.Spring => "Light spring", ChartPlace.GuardedPearl => "Guarded pearl", ChartPlace.Treasure => "Treasure clam",
-        ChartPlace.Cache => "Shell cache", ChartPlace.Shop => "Shop", ChartPlace.Shrine => "Shrine", ChartPlace.Crab => "Crab Deal", ChartPlace.Arena => "Boss arena", _ => "Light room",
+        ChartPlace.Cache => "Shell cache", ChartPlace.Shop => "Shop", ChartPlace.Shrine => "Shrine", ChartPlace.Crab => "Crab Deal",
+        ChartPlace.Arena => "Boss arena", ChartPlace.Dive => "Dive shaft", _ => "Light room",
     };
 
     static string Sign(ChartPlace kind) => kind switch
     {
         ChartPlace.Arrival => "·", ChartPlace.Spring => "+", ChartPlace.GuardedPearl => "!", ChartPlace.Treasure => "*", ChartPlace.Cache => "o",
-        ChartPlace.Shop => "$", ChartPlace.Shrine => "^", ChartPlace.Crab => "%", ChartPlace.Arena => "X", _ => "~",
+        ChartPlace.Shop => "$", ChartPlace.Shrine => "^", ChartPlace.Crab => "%", ChartPlace.Arena => "X",
+        ChartPlace.Dive => "↓", _ => "~",
     };
 
-    static Color Tint(ChartPlace kind) => kind is ChartPlace.GuardedPearl or ChartPlace.Arena ? new Color("f6aa9c") : kind is ChartPlace.Spring or ChartPlace.LightRoom ? Cyan : Gold;
+    static Color Tint(ChartPlace kind) => kind is ChartPlace.GuardedPearl or ChartPlace.Arena ? new Color("f6aa9c")
+        : kind is ChartPlace.Spring or ChartPlace.LightRoom or ChartPlace.Dive ? Cyan : Gold;
 
     public override void _Draw()
     {

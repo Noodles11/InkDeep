@@ -112,8 +112,8 @@ float lf_reef_line(vec3 world) {
 // rock at her plane filled by its hatched cap (reef_plane_cap.gdshader).
 const float LF_REEF_HIGH_FROM = 0.0, LF_REEF_HIGH_FULL = 1.5, LF_REEF_HIGH_FADE = 0.5;
 
-bool lf_reef_dissolve(vec3 world, vec2 frag) {
-	float coverage = 1.0 - smoothstep(LF_REEF_HIGH_FROM, LF_REEF_HIGH_FULL, world.y - reef_plane_y) * (1.0 - LF_REEF_HIGH_FADE);
+bool lf_reef_dissolve(vec3 world, vec2 frag, float strength) {
+	float coverage = 1.0 - smoothstep(LF_REEF_HIGH_FROM, LF_REEF_HIGH_FULL, world.y - reef_plane_y) * (1.0 - LF_REEF_HIGH_FADE) * strength;
 	if (coverage >= 0.999) return false;
 	ivec2 size = textureSize(reef_dissolve_noise, 0);
 	float rank = texelFetch(reef_dissolve_noise, ivec2(frag) % size, 0).r;
@@ -123,7 +123,7 @@ bool lf_reef_dissolve(vec3 world, vec2 frag) {
 
 // True where something in front of her is cut away: its edge sharp (in the reef volume, dissolved).
 bool lf_see_cut(vec3 world, vec3 cam, vec2 frag) {
-	if (reef_volume > 0.5) return lf_reef_dissolve(world, frag);
+	if (reef_volume > 0.5) return lf_reef_dissolve(world, frag, 1.0);
 	return see_through.w > 0.0 && (lf_see_dist(world, cam) < 0.0 || lf_see_covers(world, cam));
 }
 

@@ -14,7 +14,7 @@ public readonly record struct SeaRoute(SeaRouteKind Kind, Vector2 At, float Floo
 public static class SeaRoutes
 {
     public static SeaRoute[] Choose(LevelMap map, Vector2 origin, Vector2 start, ulong seed,
-        IReadOnlyList<ReefPlace> places, ReefArena? arena, bool crabDeal = false)
+        IReadOnlyList<ReefPlace> places, ReefArena? arena, bool crabDeal = false, bool guardedPearl = true)
     {
         bool InArena(Vector2 at) => arena is { } a && Vector2.DistanceSquared(at + origin, a.At) < (a.Radius + 5f) * (a.Radius + 5f);
         var distances = LevelValidator.Distances(map, start, clearance: 0.65f, blocked: InArena);
@@ -46,11 +46,15 @@ public static class SeaRoutes
             Add(SeaRouteKind.Spring, spring.At);
             opposite = -Vector2.Normalize(spring.At - start);
         }
-        var pearl = options.Where(p => Apart(p.At, 12f))
-            .OrderBy(p => Score(p, opposite, 60f)).Select(p => (Vector2?)p.At).FirstOrDefault();
-        // A tight arrival can rule out the preferred spacing. Keep the pearl in reachable water anyway.
-        Add(SeaRouteKind.GuardedPearl, pearl ?? Reachable().Where(p => Apart(p.At, 4f))
-            .OrderBy(p => MathF.Abs(p.Distance - 20f)).Select(p => (Vector2?)p.At).FirstOrDefault() ?? start);
+        // (A seeded reef keeps its own guarded pearl: then none is laid here.)
+        if (guardedPearl)
+        {
+            var pearl = options.Where(p => Apart(p.At, 12f))
+                .OrderBy(p => Score(p, opposite, 60f)).Select(p => (Vector2?)p.At).FirstOrDefault();
+            // A tight arrival can rule out the preferred spacing. Keep the pearl in reachable water anyway.
+            Add(SeaRouteKind.GuardedPearl, pearl ?? Reachable().Where(p => Apart(p.At, 4f))
+                .OrderBy(p => MathF.Abs(p.Distance - 20f)).Select(p => (Vector2?)p.At).FirstOrDefault() ?? start);
+        }
         if (crabDeal)
         {
             var bearing = new Vector2(-opposite.Y, opposite.X);

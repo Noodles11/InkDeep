@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Numerics;
 using OctoShoots.Core.Gen.TopDown;
+using OctoShoots.Core.Run;
 
 namespace OctoShoots.Core.Plane;
 
@@ -50,10 +51,17 @@ public sealed partial class PlaneWorld
     int _nextShoal = 1 << 20;
 
     /// <summary>The adventure's kind for a budding murkling, from its own seed (on every depth alike).</summary>
-    MurkKind RosterKind(float seed)
+    MurkKind RosterKind(float seed, Vector2 at)
     {
         float roll = seed * 0.618034f % 1f;
-        return roll < MurkRosterTuning.BasicShare ? MurkKind.Basic : MurkKind.Thrower;
+        if (!Map.FiniteReef) return roll < MurkRosterTuning.BasicShare ? MurkKind.Basic : MurkKind.Thrower;
+        float basicShare = Map.BiomeAt(at) switch
+        {
+            Biome.SunlitReef or Biome.KelpForest => 0.76f,
+            Biome.Shipwreck or Biome.AlienWreckage => 0.25f,
+            _ => MurkRosterTuning.BasicShare,
+        };
+        return roll < basicShare ? MurkKind.Basic : MurkKind.Thrower;
     }
 
     /// <summary>A shoal murkling, small and quick, one of a school (Swarm).</summary>

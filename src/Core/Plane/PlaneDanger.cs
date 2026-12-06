@@ -29,7 +29,7 @@ public static class DangerTuning
 public sealed partial class PlaneWorld
 {
     /// <summary>Whether this level's murklings come out of the dark (a crossover level: no leaks, no ink to bud from).</summary>
-    bool DarkMurklings => Options.Adventure && Options.InkMurklings && Map.Templated;
+    bool DarkMurklings => Options.Adventure && Options.InkMurklings && Map.Templated && !Map.Barren;
 
     /// <summary>The run's play time before this level (seconds): the danger's clock runs on from it, not from naught each level.</summary>
     public float RunBefore;

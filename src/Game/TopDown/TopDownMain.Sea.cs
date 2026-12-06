@@ -5,6 +5,7 @@ using Godot;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Plane;
 using OctoShoots.Core.Run;
+using SVec = System.Numerics.Vector2;
 
 namespace OctoShoots.Game.TopDown;
 
@@ -18,6 +19,7 @@ namespace OctoShoots.Game.TopDown;
 public partial class TopDownMain
 {
     OpenSea? Sea => _levelShape?.Sea;
+    bool _finiteReef = true;
     /// <summary>The window's corner in the sea (sea metres, whole cells).</summary>
     System.Numerics.Vector2 _seaW;
     /// <summary>Her band's tiles' decoration being grown on workers.</summary>
@@ -40,9 +42,9 @@ public partial class TopDownMain
     System.Numerics.Vector2? _dbgGoal;
 
     /// <summary>Whether a level is an open one: any crossover template level (a boss's too: its boss waits in the sea's arena).</summary>
-    static bool OpenLevel(SeedCode seed, LevelId id) =>
-        !id.Haven && !Crossover.IsFinale(id) && (Crossover.IsApproach(id)
-            || !_dbgClosed && LevelPlan.For(seed, id) is var plan && plan.Templated);
+    static bool OpenLevel(SeedCode seed, LevelId id, bool finiteReef) =>
+        !id.Haven && (finiteReef && !_dbgClosed || !Crossover.IsFinale(id)
+            && (Crossover.IsApproach(id) || !_dbgClosed && LevelPlan.For(seed, id).Templated));
 
     /// <summary>
     /// Which slice of the run's one reef a depth is (ReefField's y): one step down for each depth from the run's start,
@@ -50,31 +52,41 @@ public partial class TopDownMain
     /// </summary>
     static int SliceOf(LevelId id) => Crossover.DepthOf(id);
 
-    static OpenSea SeaFor(SeedCode seed, LevelId id, Biome biome) => new(
-        new RunStreams(seed).TopDown(id, 0, "open sea").NextU64(), biome, reef: seed.Value, slice: SliceOf(id),
-        arena: !Crossover.IsApproach(id), barren: Crossover.IsApproach(id));
+    static OpenSea SeaFor(SeedCode seed, LevelId id, Biome biome, bool finiteReef)
+    {
+        var finite = finiteReef && !_dbgClosed ? FiniteReef.For(seed.Value) : null;
+        bool silent = finite is null && Crossover.IsApproach(id);
+        return new OpenSea(new RunStreams(seed).TopDown(id, 0, "open sea").NextU64(), biome, reef: seed.Value, slice: SliceOf(id),
+            arena: finite is null && !silent, barren: silent || Crossover.IsFinale(id), finite: finite);
+    }
 
     /// <summary>
     /// An open level made: its sea (seeded by the run and the level), her start (the reachable water nearest where she
     /// dived, or the sea's middle) and the sim's window round it, filled from the field. Pure: any thread.
     /// </summary>
     /// <param name="luck">Her luck (LevelMap.Luck: a light spring's pool, the bubble vaults' density).</param>
-    static LevelShape SeaShape(SeedCode seed, LevelId id, float luck, System.Numerics.Vector2? at = null)
+    static LevelShape SeaShape(SeedCode seed, LevelId id, float luck, SVec? at, bool finiteReef)
     {
         id = Crossover.Normalize(id);
         var plan = LevelPlan.For(seed, id);
-        bool silent = Crossover.IsApproach(id);
         // (Its reef the run's one volume, this level's slice of it: dived into at a spot, the level below lies under it.)
-        var sea = SeaFor(seed, id, plan.Biome);
-        var start = sea.Start(at ?? new System.Numerics.Vector2(OpenSea.Cell / 2f));
-        var w = WindowFor(start);
-        var map = new LevelMap { Seed = seed.Value, Id = id, Templated = true, Biome = plan.Biome, Menace = plan.Menace, AreaScale = plan.AreaScale, SilentApproach = silent, Luck = luck };
+        var sea = SeaFor(seed, id, plan.Biome, finiteReef);
+        bool silent = sea.Finite is null && Crossover.IsApproach(id);
+        var start = sea.Start(at ?? sea.Finite?.Start(sea.Slice) ?? new SVec(OpenSea.Cell / 2f));
+        var boss = sea.BossCenter;
+        var w = WindowFor(boss ?? start);
+        var exit = boss ?? (sea.DiveSites.Count > 0 ? sea.DiveSites[0] : start);
+        var map = new LevelMap
+        {
+            Seed = seed.Value, Id = id, Templated = true, Biome = sea.BiomeAt(start), Menace = plan.Menace,
+            AreaScale = plan.AreaScale, SilentApproach = silent, Luck = luck, FinalArena = boss.HasValue, HasBoss = boss.HasValue,
+        };
         map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = start - w, Radius = 6f });
-        map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = start - w, Radius = 6f });
+        map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = exit - w, Radius = boss.HasValue ? RunFinale.Radius : 6f });
         sea.Fill(map, w);
-        var routes = silent ? System.Array.Empty<SeaRoute>() : SeaRoutes.Choose(map, w, start - w, sea.Seed,
-            sea.Places.In(w, w + new System.Numerics.Vector2(map.Size)), sea.Arena,
-            PlaceRules.HasCrabDeal(sea.ReefSeed, sea.Slice));
+        var routes = map.Barren ? System.Array.Empty<SeaRoute>() : SeaRoutes.Choose(map, w, start - w, sea.Seed,
+            sea.Places.In(w, w + new SVec(map.Size)), sea.Arena,
+            PlaceRules.HasCrabDeal(sea.ReefSeed, sea.Slice), guardedPearl: sea.Finite is null);
         return new LevelShape { Map = map, Sea = sea, SeaOrigin = w, SeaArrival = new SeaPoint(start), SeaRoutes = routes };
     }
 
@@ -119,7 +131,7 @@ public partial class TopDownMain
         _seaBossFreed = false;
         // (Its slice's arena and the next's, which a dive's landing keeps out of, made on a worker if not yet: the first
         // CanDive does not wait on them. (A level loaded directly makes its own in SeaShape's Start, as part of its load.))
-        if (!shape.Map.SilentApproach) _ = Task.Run(() =>
+        if (!shape.Map.Barren && sea.Finite is null) _ = Task.Run(() =>
         {
             OctoShoots.Core.Gen.TopDown.ReefPlaces.ArenaOf((long)sea.ReefSeed, sea.Slice, sea.Cutoff);
             OctoShoots.Core.Gen.TopDown.ReefPlaces.ArenaOf((long)sea.ReefSeed, sea.Slice + 1, sea.Cutoff);
@@ -128,9 +140,12 @@ public partial class TopDownMain
         // (Its places' nudges on the bands round its plane, the one under it too (they reach the plane it shares with her
         // band): read when a tile is built, on its worker.)
         reef.Reset((long)sea.ReefSeed, sea.Cutoff, (x0, z0, band) =>
-            System.Math.Abs(band - sea.Slice) <= 1 ? sea.Nudges(x0, z0, 1) : System.Array.Empty<ReefField.Nudge>(), sea.Slice);
+            System.Math.Abs(band - sea.Slice) <= 1 ? sea.Nudges(x0, z0, 1) : System.Array.Empty<ReefField.Nudge>(), sea.Slice, sea.Finite);
         _waitingForReef = !reef.HasTiles;
         if (_waitingForReef && !_splash.Visible) _blackout.Set(1f, loading: true);
+        if (sea.Finite is not null && !shape.Map.Barren)
+            foreach (var tile in reef.Tiles.Where(tile => tile.Band == sea.Slice && !reef.HasDecor(tile)))
+                _seaDecorWaiting[(tile.X, tile.Z)] = tile;
         if (_seaHeard != reef)
         {
             reef.Uploaded += TileUploaded;
@@ -145,12 +160,11 @@ public partial class TopDownMain
     {
         if (Sea is not { } sea || tile.Band != sea.Slice || _diving) return;
         var (min, max) = TileRect(tile);
-        if (!_map.SilentApproach) Timed("tile places", () =>
+        if (!_map.Barren) Timed("tile places", () =>
         {
-            foreach (var place in sea.Places.In(min, max))
-                if (_seaPlaced.Add(place.At)) _world.AddSeaPlace(place.Kind, place.At - _seaW, place.At);
+            AddSeaPlacesIn(sea, min, max);
         });
-        if (!_map.SilentApproach && !_seaDecor.ContainsKey((tile.X, tile.Z))) _seaDecorWaiting[(tile.X, tile.Z)] = tile;
+        if (!_map.Barren && !_seaDecor.ContainsKey((tile.X, tile.Z))) _seaDecorWaiting[(tile.X, tile.Z)] = tile;
         if (max.X - _seaW.X > 0f && max.Y - _seaW.Y > 0f && min.X - _seaW.X < LevelMap.Seeded && min.Y - _seaW.Y < LevelMap.Seeded)
         {
             Timed("tile Fill", () => sea.Fill(_map, _seaW, tile));
@@ -210,14 +224,15 @@ public partial class TopDownMain
             _seaDecor.Remove(key);
             break;
         }
-        if (_dbgExplore && (_route.Count == 0 || _routeProgress >= _route.Count - 3) && _frame % 15 == 0) Timed("Explore", () => Explore(sea));
+        if ((_dbgExplore || _autopilot && _autoDive && sea.Finite is not null && !_map.FinalArena)
+            && (_route.Count == 0 || _routeProgress >= _route.Count - 3) && _frame % 15 == 0) Timed("Explore", () => Explore(sea));
         if (_world.HasArena && _world.Boss is { Freed: true }) _seaBossFreed = true;
         // The window moves on a cell once she is a cell from its middle; never while she fights in the arena (the boss's
         // fight, its ink and its brood all hold to the window).
         var off = her - new System.Numerics.Vector2(LevelMap.Seeded / 2f);
         int dx = off.X > OpenSea.Cell ? 1 : off.X < -OpenSea.Cell ? -1 : 0, dy = off.Y > OpenSea.Cell ? 1 : off.Y < -OpenSea.Cell ? -1 : 0;
         bool fighting = _world.BossBattle && System.Numerics.Vector2.Distance(her, _world.ArenaCenter) < _world.ArenaRadius + 6f;
-        if ((dx != 0 || dy != 0) && !fighting) ShiftSea(new System.Numerics.Vector2(dx, dy) * OpenSea.Cell);
+        if ((dx != 0 || dy != 0) && !fighting && !_map.FinalArena) ShiftSea(new System.Numerics.Vector2(dx, dy) * OpenSea.Cell);
         if (_seaSunStale) Timed("tile SunMap", () => OctoShoots.Game.Fx.SunMap.Shifted(_map, OctoShoots.Game.Fx.SunLight.Direction, Vector3.Zero));
         _seaSunStale = false;
     }
@@ -254,20 +269,25 @@ public partial class TopDownMain
     /// <summary>The places and life of the window come into the sim with the level, once its sim is made (its tiles' decoration as they stream in).</summary>
     void AddSeaPlaces()
     {
-        if (Sea is not { } sea || _map.SilentApproach) return;
+        if (Sea is not { } sea || _map.Barren) return;
         // (The arena first: the places' life and light features keep out of it.)
         SyncSeaArena(entering: true);
         foreach (var route in _levelShape!.SeaRoutes) _world.AddSeaRoute(route, _seaW);
-        foreach (var place in sea.Places.In(_seaW, _seaW + new System.Numerics.Vector2(LevelMap.Seeded)))
-            if (_seaPlaced.Add(place.At)) _world.AddSeaPlace(place.Kind, place.At - _seaW, place.At);
+        AddSeaPlacesIn(sea, _seaW, _seaW + new SVec(LevelMap.Seeded));
         AddSeaLife(entering: true);
+    }
+
+    void AddSeaPlacesIn(OpenSea sea, SVec min, SVec max)
+    {
+        foreach (var place in sea.Places.In(min, max))
+            if (_seaPlaced.Add(place.At)) _world.AddSeaPlace(place.Kind, place.At - _seaW, place.At, facing: place.Facing);
     }
 
     /// <summary>Each tile of the sea lying whole in the window, its life not yet come in: its fish (PlaneWorld.AddSeaLife).</summary>
     /// <param name="entering">The level is being entered: the views EnterLevel shows itself after are left to it (shown twice was a hitch).</param>
     void AddSeaLife(bool moved = false, bool entering = false)
     {
-        if (Sea is not { } sea || _map.SilentApproach) return;
+        if (Sea is not { } sea || _map.Barren) return;
         bool added = moved;
         const int Tile = (int)ReefField.Tile;
         int x0 = (int)Mathf.Floor(_seaW.X / Tile) - 1, z0 = (int)Mathf.Floor(_seaW.Y / Tile) - 1;
@@ -326,6 +346,7 @@ public partial class TopDownMain
         Timed("shift SunMap", () => OctoShoots.Game.Fx.SunMap.Shifted(_map, OctoShoots.Game.Fx.SunLight.Direction, new Vector3(by.X, 0f, by.Y)));
         _seaSunStale = false;
         SyncSeaArena();
+        if (Sea is { Finite: not null } finite) AddSeaPlacesIn(finite, _seaW, _seaW + new SVec(LevelMap.Seeded));
         Timed("shift AddSeaLife", () => AddSeaLife(moved: true));
     }
 
@@ -339,6 +360,7 @@ public partial class TopDownMain
         var her = _world.Player.Position;
         var inSea = her + _seaW;
         bool toArena = _dbgArena && !_seaBossFreed && sea.Arena is not null;
+        bool toShaft = _autoDive && sea.Finite is not null && sea.DiveSites.Count > 0;
         if (toArena && sea.Arena is { } arena)
         {
             var seal = _world.Seals.FirstOrDefault(s => s.Kind == SealKind.Boss);
@@ -350,19 +372,23 @@ public partial class TopDownMain
             }
             _dbgGoal = seal is { Open: true } ? arena.At : arena.Outside;
         }
+        else if (toShaft) _dbgGoal = sea.NearestDive(inSea);
         else if (_dbgGoal is not { } g || System.Numerics.Vector2.Distance(g, inSea) < 12f)
         {
             var rng = new OctoShoots.Core.Rng((ulong)_frame * 7919UL + 17UL);
             float a = rng.Range(0f, Mathf.Tau), r = rng.Range(60f, 120f);
-            _dbgGoal = OctoShoots.Core.Gen.TopDown.ReefPlaces.Reachable(inSea + new System.Numerics.Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r, (long)sea.ReefSeed, sea.Slice, sea.Cutoff, 24);
+            var toward = inSea + new SVec(Mathf.Cos(a), Mathf.Sin(a)) * r;
+            _dbgGoal = sea.Finite is not null ? sea.NearestDive(toward) ?? sea.BossCenter
+                : OctoShoots.Core.Gen.TopDown.ReefPlaces.Reachable(toward, (long)sea.ReefSeed, sea.Slice, sea.Cutoff, 24);
             if (_dbgGoal is null) return;
         }
-        var goal = _dbgGoal!.Value - _seaW;
-        if (toArena && goal.X is > 2f and < LevelMap.Seeded - 2f && goal.Y is > 2f and < LevelMap.Seeded - 2f)
+        if (_dbgGoal is not { } target) return;
+        var goal = target - _seaW;
+        if ((toArena || toShaft) && InWindow(goal, 2f))
         {
             _route = LevelValidator.ShortestPath(_map, her, goal, clearance: 0.8f);
             _routeProgress = 0;
-            return;
+            if (_route.Count > 0 || toArena) return;
         }
         // (The window's water she can reach (a flood from her) nearest the goal; a new goal if that is where she is.)
         int n = _map.Samples, from = (int)her.Y * n + (int)her.X;

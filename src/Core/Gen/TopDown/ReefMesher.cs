@@ -19,7 +19,7 @@ public sealed class ReefTile
     /// <summary>Outward normals of the vertices.</summary>
     public Vector3[] Normals = Array.Empty<Vector3>();
 
-    /// <summary>The colour mark of the vertices: (0,0,0,0) for rock, (1,0,0,0) for the cap's.</summary>
+    /// <summary>The colour mark of the vertices: red for the cap, green for the sealed reef wall.</summary>
     public Vector4[] Colors = Array.Empty<Vector4>();
 
     /// <summary>Triangle indices; the last ReefMesher.CapIndices are the cap quad's.</summary>
@@ -53,7 +53,7 @@ public static class ReefMesher
     /// <summary>The tile at (x, z) in the depth band: from the field, but the planes a neighbour already holds (above is the band
     /// shallower, below the deeper) are copied from its density.</summary>
     public static ReefTile Build(int x, int z, int band, long seed, double cutoff, IReadOnlyList<ReefField.Nudge> nudges,
-        float[]? above = null, float[]? below = null)
+        float[]? above = null, float[]? below = null, FiniteReef? finite = null)
     {
         const int Steps = ReefField.Steps, Cells = ReefField.TileCells;
         var field = new float[Points];
@@ -65,16 +65,18 @@ public static class ReefMesher
             int first = (y + 1) * Plane;
             if (y <= 1 && above != null) { Array.Copy(above, first + Steps * Plane, field, first, Plane); continue; }
             if (y >= Steps - 1 && below != null) { Array.Copy(below, first - Steps * Plane, field, first, Plane); continue; }
-            patches ??= ReefField.Patches(x0, z0, y0, seed, 1);
+            if (finite is null) patches ??= ReefField.Patches(x0, z0, y0, seed, 1);
             for (int j = -1; j <= Cells + 1; j++)
                 for (int i = -1; i <= Cells + 1; i++)
-                    field[Index(i, j, y)] = ReefField.Sample(x0 + i, z0 + j, y0 + y, seed, cutoff, nudges, patches);
+                    field[Index(i, j, y)] = finite is not null ? finite.Sample(x0 + i, z0 + j, y0 + y)
+                        : ReefField.Sample(x0 + i, z0 + j, y0 + y, seed, cutoff, nudges, patches);
         }
 
         var vertices = new List<Vector3>();
         var normals = new List<Vector3>();
         var indices = new List<int>();
         var edges = new Dictionary<long, int>();
+        var rim = finite is not null ? new List<int>() : null;
 
         Vector3 PositionOf(int index) => new((index % Row - 1) * ReefField.Cell, -(index / Plane - 1) * ReefField.VerticalCell, (index / Row % Row - 1) * ReefField.Cell);
         Vector3 Outward(int i) => new((field[i - 1] - field[i + 1]) / ReefField.Cell, (field[i + Plane] - field[i - Plane]) / ReefField.VerticalCell,
@@ -90,6 +92,12 @@ public static class ReefMesher
             var outward = Vector3.Lerp(Outward(a), Outward(b), t);
             // (A flat gradient has no direction: zero, as GDScript's normalized(), not NaN.)
             normals.Add(outward.LengthSquared() > 0f ? Vector3.Normalize(outward) : Vector3.Zero);
+            if (finite is not null)
+            {
+                int rock = field[a] >= 0f ? a : b;
+                if (finite.IsBoundary(x0 + rock % Row - 1, z0 + rock / Row % Row - 1, y0 + rock / Plane - 1))
+                    rim!.Add(vertices.Count - 1);
+            }
             return edges[key] = vertices.Count - 1;
         }
 
@@ -159,6 +167,8 @@ public static class ReefMesher
         vertices.Add(new Vector3(ReefField.Tile, 0, ReefField.Tile));
         vertices.Add(new Vector3(0, 0, ReefField.Tile));
         var colors = new Vector4[vertices.Count];
+        if (rim is not null)
+            foreach (int i in rim) colors[i] = new Vector4(0, 1, 0, 0);
         for (int i = cap; i < cap + 4; i++) { normals.Add(Vector3.UnitY); colors[i] = new Vector4(1, 0, 0, 0); }
         Triangle(cap, cap + 1, cap + 2);
         Triangle(cap, cap + 2, cap + 3);

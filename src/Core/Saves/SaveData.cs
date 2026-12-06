@@ -193,6 +193,8 @@ public sealed class SuspendedRun
     public int Branch { get; set; }
     /// <summary>The saved moment uses the new layout for the run's last two depths.</summary>
     public bool FinaleLayout { get; set; }
+    /// <summary>Regenerate the enclosed reef used by this run. Earlier saves use the original layout.</summary>
+    public bool FiniteReef { get; set; }
     public OctoShoots.Core.Gen.TopDown.SeaPoint? SeaArrival { get; set; }
     /// <summary>The reefs of the dive's graph she has been on, each "cycle/depth/row/lane" (the chart's).</summary>
     public List<string> Reefs { get; set; } = new();

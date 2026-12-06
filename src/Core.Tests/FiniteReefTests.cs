@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using OctoShoots.Core.Gen.TopDown;
+using OctoShoots.Core.Run;
+using Xunit;
+
+namespace OctoShoots.Core.Tests;
+
+public sealed class FiniteReefTests
+{
+    const int Steps = ReefField.Steps;
+    static readonly (int X, int Z)[] Cardinal = [(-1, 0), (1, 0), (0, -1), (0, 1)];
+
+    [Theory]
+    [InlineData(0L)]
+    [InlineData(17L)]
+    [InlineData(4321L)]
+    [InlineData(21555082L)]
+    [InlineData(59862L)]
+    public void TheRunNarrowsAndAllSwimPlanesLeadToTheBoss(long seed)
+    {
+        var reef = FiniteReef.For((ulong)seed);
+        int previousArea = int.MaxValue;
+        var biomes = new HashSet<Biome>();
+        for (int band = 1; band <= Crossover.FinalDepth; band++)
+        {
+            int height = band * Steps;
+            (int sx, int sz) = Cells(reef.Start(band));
+            Assert.True(reef.Sample(sx, sz, height) < 0f, $"Depth {band} starts in water.");
+            var wet = Flood(reef, (sx, sz), height);
+            int area = 0, water = 0;
+            for (int x = FiniteReef.MinCellX; x <= FiniteReef.MaxCellX; x++)
+            for (int z = FiniteReef.MinCellZ; z <= FiniteReef.MaxCellZ; z++)
+            {
+                if (reef.Contains(x, z, height)) area++;
+                if (reef.Sample(x, z, height) >= 0f) continue;
+                water++;
+                biomes.Add(reef.BiomeAt(new Vector2(x, z) * ReefField.Cell, band));
+            }
+            Assert.Equal(water, wet.Count);
+            Assert.True(area < previousArea, $"The footprint shrinks at depth {band}.");
+            previousArea = area;
+            var places = reef.Places(band);
+            foreach (var place in places) Assert.Contains(Cells(place.At), wet);
+
+            var dives = reef.DiveSites(band);
+            if (band == Crossover.FinalDepth)
+            {
+                Assert.Empty(dives);
+                Assert.Empty(places);
+                Assert.Contains(Cells(reef.Boss), wet);
+                float screens = water * ReefField.Cell * ReefField.Cell / (48f * 32f);
+                Assert.InRange(screens, 2.4f, 3.7f);
+                continue;
+            }
+
+            Assert.InRange(dives.Count, 2, 3);
+            Assert.True(places.Any(p => p.Kind == PoiKind.Shop && p.Facing is not null), $"Depth {band} has a carved shop.");
+            Assert.True(places.Any(p => p.Kind == PoiKind.TreasureCave && p.Facing is not null), $"Depth {band} has a carved clam shelf.");
+            foreach (var site in dives)
+            {
+                (int x, int z) shaft = Cells(site);
+                Assert.Contains(shaft, wet);
+                for (int y = height; y <= height + Steps; y++)
+                for (int dz = -1; dz <= 1; dz++)
+                for (int dx = -1; dx <= 1; dx++)
+                    Assert.True(reef.Sample(shaft.x + dx, shaft.z + dz, y) < 0f,
+                        $"Shaft at {site} stays clear through depth {band}.");
+            }
+        }
+        Assert.True(biomes.Count >= 5);
+    }
+
+    [Fact]
+    public void RockReservesTheOuterShellAcrossAllSlices()
+    {
+        var reef = FiniteReef.For(0x5EAUL);
+        for (int y = FiniteReef.MinSampleDepth; y <= FiniteReef.MaxSampleDepth; y++)
+        for (int z = FiniteReef.MinCellZ; z <= FiniteReef.MaxCellZ; z++)
+        for (int x = FiniteReef.MinCellX; x <= FiniteReef.MaxCellX; x++)
+        {
+            if (reef.Sample(x, z, y) >= 0f) continue;
+            Assert.True(y > FiniteReef.MinSampleDepth && y < FiniteReef.MaxSampleDepth);
+            for (int dy = -1; dy <= 1; dy++)
+            for (int dz = -2; dz <= 2; dz++)
+            for (int dx = -2; dx <= 2; dx++)
+                if (!reef.Contains(x + dx, z + dz, y + dy))
+                    Assert.Fail($"Water at {(x, z, y)} opens through the shell.");
+        }
+        Assert.True(reef.Sample(1000L, 0L, Steps) > 0f);
+        Assert.True(reef.Sample(long.MaxValue, long.MaxValue, long.MaxValue) > 0f);
+    }
+
+    [Fact]
+    public void SeedReplaysAfterItsCachedVolumeIsEvicted()
+    {
+        const ulong Seed = 0x311C1UL;
+        var before = FiniteReef.For(Seed);
+        Assert.Same(before, FiniteReef.For(Seed));
+        for (ulong i = 0; i < 5; i++) _ = FiniteReef.For(Seed + i + 1);
+        var replay = FiniteReef.For(Seed);
+        Assert.NotSame(before, replay);
+        Assert.Equal(before.DiveSites(1), replay.DiveSites(1));
+        var different = FiniteReef.For(Seed + 6);
+        bool differentSample = false;
+        for (int y = FiniteReef.MinSampleDepth; y <= FiniteReef.MaxSampleDepth; y += 2)
+        for (int z = -44; z <= 44; z += 4)
+        for (int x = -64; x <= 64; x += 4)
+        {
+            float value = before.Sample(x, z, y);
+            Assert.Equal(value, replay.Sample(x, z, y));
+            differentSample |= different.Sample(x, z, y) != value;
+        }
+        Assert.True(differentSample);
+    }
+
+    static (int, int) Cells(Vector2 at) => ((int)(at.X / ReefField.Cell), (int)(at.Y / ReefField.Cell));
+
+    static HashSet<(int X, int Z)> Flood(FiniteReef reef, (int X, int Z) start, int depth)
+    {
+        var found = new HashSet<(int, int)> { start };
+        var queue = new Queue<(int X, int Z)>();
+        queue.Enqueue(start);
+        while (queue.TryDequeue(out var at))
+        {
+            foreach (var (dx, dz) in Cardinal)
+            {
+                var next = (at.X + dx, at.Z + dz);
+                if (reef.Sample(next.Item1, next.Item2, depth) < 0f && found.Add(next))
+                    queue.Enqueue(next);
+            }
+        }
+        return found;
+    }
+}

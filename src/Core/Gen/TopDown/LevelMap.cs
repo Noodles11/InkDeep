@@ -350,6 +350,12 @@ public sealed class LevelMap
     public bool SilentApproach;
     public bool FinalArena;
     public bool Barren => SilentApproach || FinalArena;
+    internal FiniteReef? Reef { get; set; }
+    internal int ReefBand { get; set; }
+    /// <summary>The simulation window's corner in reef metres, used to read local biomes.</summary>
+    public Vector2 SeaOrigin { get; set; }
+    public bool FiniteReef => Reef is not null;
+    public OctoShoots.Core.Run.Biome BiomeAt(Vector2 point) => Reef?.BiomeAt(point + SeaOrigin, ReefBand) ?? Biome;
     /// <summary>Its share of a level's water (a dive's leak cave half, docs/DIVE.md §6): the validator's area and the way down scale with it.</summary>
     public float AreaScale = 1f;
     public float Menace;

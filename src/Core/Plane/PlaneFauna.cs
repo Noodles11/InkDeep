@@ -103,7 +103,7 @@ public sealed partial class PlaneWorld
         Shuffle(spots, rng);
         int next = 0;
         if (!HasFeature(LightFeature.Animals)) return;
-        foreach (var (kind, count) in FaunaTuning.For(Map.Biome))
+        foreach (var (kind, count) in FaunaTuning.For(FeatureBiome))
             for (int k = 0; k < AreaCount(count) && next < spots.Count; next++)
             {
                 var p = spots[next];

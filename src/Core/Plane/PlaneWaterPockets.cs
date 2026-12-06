@@ -107,7 +107,7 @@ public sealed partial class PlaneWorld
         }
         int next = 0;
         if (!HasFeature(LightFeature.Pockets)) return;
-        foreach (var (kind, count) in PocketTuning.For(Map.Biome))
+        foreach (var (kind, count) in PocketTuning.For(FeatureBiome))
             for (int k = 0; k < AreaCount(count) && next < spots.Count; next++)
             {
                 var p = spots[next];

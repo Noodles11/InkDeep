@@ -20,6 +20,8 @@ public sealed partial class PlaneWorld
     {
         var roots = new List<(object?, bool, bool)> { (this, false, true), (Run, false, true) };
         foreach (var k in kept) roots.Add((k, false, true));
+        // The reef is immutable and regenerated from the seed. Keep its reference without walking its lattice.
+        roots.Add((Map.Reef, false, false));
         roots.Add((Map, true, true));
         roots.Add((Run.Unlocked, false, false));
         roots.Add((profile, false, false));
@@ -35,7 +37,7 @@ public sealed partial class PlaneWorld
     /// </summary>
     public Snapshot.Anchors SaveLevelAnchors(object? profile = null) => Snapshot.Anchor(new List<(object?, bool, bool)>
     {
-        (this, false, true), (Run, false, false), (Map, true, true), (Run.Unlocked, false, false), (profile, false, false),
+        (this, false, true), (Run, false, false), (Map.Reef, false, false), (Map, true, true), (Run.Unlocked, false, false), (profile, false, false),
         (Run.Catalog, true, false), (Options, true, false), (Tuning, true, false),
     });
 

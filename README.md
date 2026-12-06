@@ -9,14 +9,12 @@ A top-down action roguelite in a darkening ocean.
   and freeing, audio, tone of voice, and the theme tests every feature must pass.
 
 **So far:**
-- **Levels.** The level generator (DESIGN-TOPDOWN §4.1): a per-level plan (places, boss, Menace), POIs on a seabed,
-  a canyon labyrinth, caves, arches, decoration and a spawn table, and one way down — a blue hole or the boss's
-  Crack — ringed by rock shared with the level below (§4.6). Each level is validated and retried per seed, producing
-  a `LevelMap`.
+- **Levels.** New runs use `FiniteReef`. Eleven shrinking swim planes share one enclosed, seeded rock volume with
+  chambers, caves, arches, carved places, and several shafts connecting each depth to the next. The deepest plane
+  is the Bedrock Leviathan's arena. [The dive](docs/DIVE.md) describes the route and save behavior.
 - **Simulation** (`Core/Plane`). The plane-locked sim: movement and dash, bubble shots that ease out, rest, merge
   and pop. It also has the Pufferling (corrupted ones to free, healthy ones about the reef) and ambushes, pearls,
-  shells and the shop, the dive down the shaft, Menace,
-  and Queen Clam, the Depth 1 boss.
+  shells and the shop, shafts, Menace, and the Bedrock Leviathan.
 - **The corruption war** ([`docs/CORRUPTION.md`](docs/CORRUPTION.md)): ink outgrowth over every level's floor that her
   light cleanses; Blightroot pylons that regrow it and starve when ringed by clean ground; murklings budding from it;
   gloomvines; valves of darkness; the boss arena as the condensation zone. The pufferling enemies are retracted for

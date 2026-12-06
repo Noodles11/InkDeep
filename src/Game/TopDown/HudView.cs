@@ -333,7 +333,7 @@ public partial class HudView : Control
         if (anywhere && !world.Defeated && !Diving && !world.Map.FinalArena)
         {
             over = !world.CanDive;
-            _prompt = "Cannot dive here";
+            _prompt = world.Map.FiniteReef ? "Find a dive shaft" : "Cannot dive here";
         }
         else if (over)
         {

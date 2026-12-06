@@ -37,8 +37,7 @@ public partial class LevelView
         var flora = new List<FloraItem>();
         if (OS.GetCmdlineUserArgs().Contains("--dbg-nodecor")) return new SeaDecor(flora, new List<BiomePropView.Part>());
         WallSides(DecorGround.Plane(sea, t), t, flora);
-        long x0 = (long)t.X * ReefField.TileCells, z0 = (long)t.Z * ReefField.TileCells;
-        var above = ReefMesher.Build(t.X, t.Z, t.Band - 1, (long)sea.ReefSeed, sea.Cutoff, sea.Places.Nudges(x0, z0, 1), below: t.Density).Density;
+        var above = sea.BuildTile(t.X, t.Z, t.Band - 1, below: t.Density).Density;
         var surface = DecorGround.Of(sea, t, above, ReefStreamer.ViewAbove);
         var relative = surface.Relative(SeaFloorRadius, SeaFloorScale, SeaFloorSink);
         // (The surface read exactly where a thing stands, not between the half-metre samples: at a wall's foot they
@@ -63,8 +62,9 @@ public partial class LevelView
         {
             var key = poi.Kind switch { PoiKind.TreasureCave => "keel", PoiKind.Shop => "yard", PoiKind.Shrine => "broken-arch", _ => null };
             if (key is null) continue;
-            var at = poi.At + new System.Numerics.Vector2(2.5f, 2f);
-            if (at.X >= min.X + ReefField.Tile || at.Y >= min.Y + ReefField.Tile || Exact(at) is not (< -0.5f and > -ReefField.Band + 0.5f)) at = poi.At;
+            var at = poi.At + (poi.Facing is { } facing ? facing * 2.5f : new System.Numerics.Vector2(2.5f, 2f));
+            if (at.X < min.X || at.Y < min.Y || at.X >= min.X + ReefField.Tile || at.Y >= min.Y + ReefField.Tile
+                || Exact(at) is not (< -0.5f and > -ReefField.Band + 0.5f)) at = poi.At;
             float floor = Exact(at);
             if (floor is < -0.5f and > -ReefField.Band + 0.5f)
             {
@@ -159,6 +159,30 @@ public partial class LevelView
         AddChild(_seaRoot);
         _seaSeal = null;
         SetSeaOrigin(shape.SeaOrigin);
+        if (shape.Sea is { Finite: { } reef } sea && sea.DiveSites.Count > 0)
+        {
+            var rim = new TorusMesh
+            {
+                InnerRadius = OpenSea.ShaftUseRadius - 0.08f, OuterRadius = OpenSea.ShaftUseRadius + 0.14f,
+                Rings = 48, RingSegments = 6,
+            };
+            foreach (var shaft in sea.DiveSites)
+            {
+                var colour = ReefKinds.Colour(reef.BiomeAt(shaft, sea.Slice + 1));
+                var material = new StandardMaterial3D
+                {
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                    BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+                    AlbedoColor = new Color(colour, 0.72f),
+                };
+                _seaRoot.AddChild(new MeshInstance3D
+                {
+                    Mesh = rim, MaterialOverride = material, Position = new Vector3(shaft.X, LevelMap.SwimBand + 0.10f, shaft.Y),
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                });
+            }
+        }
         Reef = null;
         // (The level below of a dive has none till she lands: the streamer is handed on to it then.)
         if (!below) AdoptReef(new ReefStreamer());

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using OctoShoots.Core.Gen.TopDown;
+using OctoShoots.Core.Run;
 
 namespace OctoShoots.Core.Plane;
 
@@ -18,6 +19,8 @@ public sealed partial class PlaneWorld
     /// <summary>The area features are placed in: an open level's tile (AddSeaFeatures), else the whole level.</summary>
     (Vector2 Lo, Vector2 Hi)? _area;
     Rng? _areaRng;
+    Biome? _areaBiome;
+    Biome FeatureBiome => _areaBiome ?? Map.Biome;
 
     /// <summary>What features keep clear of: her start, or on an open level wherever she is.</summary>
     Vector2 FeatureStart => _area is null ? Map.Start.Position : Player.Position;
@@ -65,7 +68,7 @@ public sealed partial class PlaneWorld
     /// time, by its chances its biome's light features, its share of the level's charge stones, and perhaps a light
     /// spring (one to a window, about).
     /// </summary>
-    void AddSeaFeatures(Vector2 min, Vector2 max, Vector2 inSea, Func<float, Vector2?> spot)
+    void AddSeaFeatures(Vector2 min, Vector2 max, Vector2 inSea, Func<float, Vector2?> spot, Biome biome, ulong depthSalt)
     {
         if (_seaLive.ContainsKey(inSea)) return;
         if (_seaParked.Remove(inSea, out var back))
@@ -84,7 +87,7 @@ public sealed partial class PlaneWorld
             _seaLive[inSea] = back;
             return;
         }
-        var rng = new Rng(Map.Seed ^ 0x5EAF_EA7UL ^ ((ulong)(uint)(int)MathF.Round(inSea.X) << 32) ^ (uint)(int)MathF.Round(inSea.Y));
+        var rng = new Rng(Map.Seed ^ depthSalt ^ 0x5EAF_EA7UL ^ ((ulong)(uint)(int)MathF.Round(inSea.X) << 32) ^ (uint)(int)MathF.Round(inSea.Y));
         var had = (OpticWalls.Count, Flora.Count, LightRooms.Count, Pockets.Count, Fauna.Count, ChargeStones.Count, Springs.Count);
         var more = (Vases.Count, Vaults.Count, Seals.Count);
         if (rng.NextFloat() < 1f / SeaTiles && spot(SpringTuning.Clearance) is { } at)
@@ -92,12 +95,13 @@ public sealed partial class PlaneWorld
             float pool = SpringTuning.Pool * (1f + OctoShoots.Core.Items.LuckTuning.SpringPool(Map.Luck));
             Springs.Add(new LightSpring { Position = at, Pool = pool, PoolMax = pool });
         }
-        var has = BiomeFeatures();
         var was = Features;
         _area = (min, max);
         _areaRng = rng;
+        _areaBiome = biome;
         try
         {
+            var has = BiomeFeatures();
             for (int i = Rolled(SeaFeature * PerTile, rng); i > 0; i--)
             {
                 Features = has[rng.Int(has.Count)];
@@ -108,13 +112,14 @@ public sealed partial class PlaneWorld
             }
             float n = ChargeStoneCount / SeaTiles;
             PlaceChargeStones(min + new Vector2(2f), max - new Vector2(2f), (int)n + (rng.NextFloat() < n - (int)n ? 1 : 0), 300, rng);
-            if (Options.Vases || Map.Biome == OctoShoots.Core.Run.Biome.SunkenRuins) PlaceVases();
+            if (Options.Vases || FeatureBiome == Biome.SunkenRuins) PlaceVases();
             PlaceVaults();
         }
         finally
         {
             _area = null;
             _areaRng = null;
+            _areaBiome = null;
             Features = was;
         }
         var mine = new SeaFeatures { Lo = min + _shifted, Hi = max + _shifted };

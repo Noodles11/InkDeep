@@ -157,8 +157,8 @@ public sealed partial class PlaneWorld
     /// </summary>
     void PlaceOpticWalls()
     {
-        var (mirrors, panes) = OpticWallTuning.For(Map.Biome);
-        var (sunStones, shadowStones, haloclines) = OpticWallTuning.Stones(Map.Biome);
+        var (mirrors, panes) = OpticWallTuning.For(FeatureBiome);
+        var (sunStones, shadowStones, haloclines) = OpticWallTuning.Stones(FeatureBiome);
         if (!HasFeature(LightFeature.Mirrors)) mirrors = 0;
         if (!HasFeature(LightFeature.Panes)) panes = 0;
         if (!HasFeature(LightFeature.Stones)) sunStones = shadowStones = 0;

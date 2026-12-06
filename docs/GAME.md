@@ -36,8 +36,8 @@ dives after her family through a reef poisoned by the Leak. Her light is everyth
 the corrupted, how she seals the leaks, and it is her life. Every pearl she swallows becomes part of her light; every
 creature she defeats is freed, not killed; every depth ends with a neighbour to bring home.
 
-The pillars, the tests and the voice are in the Theme Bible. The game in numbers: a dive is five depths
-of five rows of reefs; a reef takes a few minutes; a dive is saved at every reef.
+The pillars, the tests and the voice are in the Theme Bible. A new dive has eleven depths through a continuous
+reef, and the game saves it at every arrival.
 
 ## 2. The story
 
@@ -87,6 +87,15 @@ the reef was never being called home. It was being kept.
 
 ## 4. The dive
 
+**New runs (0.186.0).** `FiniteReef` builds an irregular, downward-tapering reef from the dive seed. Each depth has
+a connected network of chambers and passages behind a solid outer wall. From Depth 1 to 10, several marked
+shafts let Clementine choose where to descend. Each sweeps 21 m onto the same stream of terrain tiles. A
+three-dimensional biome field varies the local inhabitants, flora, decoration and relics across and between
+depths. Depth 11 is the Bedrock Leviathan's arena. The depth IDs and Menace progression carry over.
+
+The original layout below still applies to already suspended runs. Their saved coordinates are interpreted
+using the terrain on which those runs started.
+
 - **A jelly is a save slot** (three on the title). Choosing one continues her dive or starts a new one (DIVE §1).
 - **No tutorial, no levels** (0.130.0, 0.132.0): every dive starts in Depth 1, and every dive down goes one depth
   deeper: a run is Depths 1 to 11, one open level each, the HUD naming only the depth (`LevelId.Depth` is the depth
@@ -134,11 +143,11 @@ the reef was never being called home. It was being kept.
   rising. A clam is 5 m across. One keeping a pearl lies a little ajar (10°): a sliver of the pearl's light shows
   at its mouth and a fifth of its light spills over the floor before it opens (a murkling's clam lies shut). Pearls
   are drawn half again as big (0.63 m: `CombatView.PearlRadius`), and a shop's price tags twice as big.
-- **Open levels** (0.96.0; the Reef Survey volume since 0.127.0: `OpenSea`, `ReefStreamer`, `TopDownMain.Sea.cs`): in
-  the crossover every level but a boss's is an endless sea, made only as she swims, new every run. Its reef is one
-  continuous 3D rock volume, generated and streamed round her as the Reef Survey prototype does it (spec
-  `docs/superpowers/specs/2026-12-01-reef-volume-design.md`). The herringbone chunks, their passages, walls, fillers,
-  area templates, secret rooms, arches, roofs and kelp curtains are gone (0.127.0), and the F3 chunk map with them.
+- **Streamed reefs** (`OpenSea`, `ReefStreamer`, `TopDownMain.Sea.cs`). On a new dive, the tile streamer reads
+  `FiniteReef` for both terrain and simulation. The outer wall is reserved before corridors and POIs are carved,
+  so the swim planes and spaces between them are enclosed. A shop is carved into a chamber wall with an open
+  entrance, a clam gets a shallow shelf, and the seed fixes their positions before the tiles are built.
+  The original layout notes below still describe rendering and streaming, as well as terrain for older saves.
   - **The volume** (`ReefField`, `ReefMesher`): one seeded density over the whole sea (2 m cells, 7 m steps), rock
     past one calibrated cutoff for the run (a third of it rock: `OpenSea.RockFraction` 0.34), meshed by marching
     tetrahedra in tiles of 48 × 48 m by 21 m depth bands (`ReefField.Tile`, `Band`), seam-free between tiles and bands.
@@ -541,6 +550,9 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.186.0, finite seeded reefs:** new runs dive through a finite reef built from the dive seed (`FiniteReef`,
+  §4): chambers and passages behind an outer wall, several marked shafts down from each depth, a three-dimensional
+  biome field, the Bedrock Leviathan's arena at Depth 11 (merged from the `seeded-reef` branch).
 - **0.181.0, reef framing and lumen schools:** fewer bubble sites are active as Clementine grows and the camera pulls back.
   Reef tiles are requested for upcoming growth and tilt, and the loading cover stays until the visible terrain is
   ready. Lumen pickups cluster in seeded schools and keep a readable screen size. The camera defaults to 72°
