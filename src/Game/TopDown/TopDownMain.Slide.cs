@@ -36,6 +36,7 @@ public partial class TopDownMain
             return null;
         }
         var at = _world.Player.Position + _seaW;
+        if (sea.Finite is not null) return sea.DiveLanding(at);
         var cell = (sea, (long)Mathf.Floor(at.X / ReefField.Cell), (long)Mathf.Floor(at.Y / ReefField.Cell));
         if (cell == _diveLandingCell) return _diveLanding;
         _diveLandingCell = cell;
@@ -50,9 +51,10 @@ public partial class TopDownMain
         // (The landing the dive was allowed by, within DiveReach; down a hole, the nearest to it.)
         var landing = _slideLanding = _diveHole < 0 && _diveLanding is { } allowed ? allowed : Sea!.Landing(at);
         var seed = _seed;
+        bool finite = _finiteReef;
         float luck = Luck;
         _slideSpeed = 0f;
-        _slideShape = Task.Run(() => SeaShape(seed, next, luck, landing));
+        _slideShape = Task.Run(() => SeaShape(seed, next, luck, landing, finite));
     }
 
     /// <summary>
@@ -84,7 +86,8 @@ public partial class TopDownMain
         if (ready && !_belowShaded && t > 0.5f) _belowShaded = OctoShoots.Game.Fx.SunMap.ShowAhead(_belowMap!, _belowOffset);
         // She drifts to her landing (the sim is held), dipping as the reef rises past her: head-down from the first fifth
         // of the sweep (0.140.0), righting herself over its last.
-        _world.Player.Position = _diveFrom + (_slideLanding - _seaW - _diveFrom) * k;
+        float alignment = Sea?.Finite is not null ? Ease(t * 3f) : k;
+        _world.Player.Position = _diveFrom + (_slideLanding - _seaW - _diveFrom) * alignment;
         float dip = Mathf.Sin(Mathf.Pi * t);
         _bell.DiveDepth = dip * 1.2f;
         _bell.DiveTurn = Mathf.SmoothStep(0f, 0.2f, t) * (1f - Mathf.SmoothStep(0.85f, 1f, t));

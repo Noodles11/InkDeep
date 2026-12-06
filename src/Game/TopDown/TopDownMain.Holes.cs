@@ -49,14 +49,20 @@ public partial class TopDownMain
     /// Of a crossover level's ways down, the one she takes: the first, but on an open level that forks (a depth's last,
     /// one way to each biome below) the one whose sector of the sea she dives in (OpenSea.WayDown).
     /// </summary>
-    LevelId WayDown(IReadOnlyList<LevelId> ways) =>
-        ways.Count > 1 && Sea is { } sea ? ways[sea.WayDown((_world?.Player.Position ?? _map.Start.Position) + _seaW, ways.Count)] : ways[0];
+    LevelId WayDown(IReadOnlyList<LevelId> ways)
+    {
+        if (ways.Count <= 1 || Sea is not { } sea) return ways[0];
+        var here = (_world?.Player.Position ?? _map.Start.Position) + _seaW;
+        if (sea.Finite is not { } reef) return ways[sea.WayDown(here, ways.Count)];
+        var biome = reef.BiomeAt(sea.NearestDive(here) ?? here, sea.Slice + 1);
+        return ways.FirstOrDefault(id => Biomes.Of(id) == biome, ways[0]);
+    }
 
     /// <summary>
     /// Whether a dive to there slides (an open level onto an open level: the next slice of the same reef, under where she
     /// dives; its level below made at the dive, round that spot, not ahead under a hole).
     /// </summary>
-    bool Slides(LevelId to) => Sea is not null && OpenLevel(_seed, to);
+    bool Slides(LevelId to) => Sea is not null && OpenLevel(_seed, to, _finiteReef);
 
     /// <summary>How far round the hole she is nearest the level below shows through, before she dives (metres).</summary>
     const float BelowPortal = 14f;

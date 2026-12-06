@@ -741,6 +741,7 @@ public partial class TopDownMain : Node3D
             RunLaunch.Jelly = -1;
             (_seed, _id, _) = DiveStart(_jelly);
             _resume = _jelly.Dive;
+            _finiteReef = _resume?.FiniteReef ?? true;
             return;
         }
         _seed = RunLaunch.Seed;
@@ -807,6 +808,7 @@ public partial class TopDownMain : Node3D
             Lane = _id.Lane,
             Branch = _id.Branch,
             FinaleLayout = _map.Barren,
+            FiniteReef = _map.FiniteReef,
             SeaArrival = _levelShape?.SeaArrival,
             Reefs = _reefs.Select(SuspendedRun.ReefKey).ToList(),
             Items = _run.Items.ToList(),
@@ -911,12 +913,14 @@ public partial class TopDownMain : Node3D
     static bool? _woven;
     readonly OctoShoots.Game.Fx.FlowField _flow = new();
 
-    Task<LevelShape> Shape(LevelId id, bool background = false) => Shape(_seed, id, Luck, background, id == _id ? _resume?.SeaArrival : null);
+    Task<LevelShape> Shape(LevelId id, bool background = false) =>
+        Shape(_seed, id, Luck, background, id == _id ? _resume?.SeaArrival : null, _finiteReef);
 
-    public static Task<LevelShape> Shape(SeedCode seed, LevelId id, float luck, bool background = false, SeaPoint? seaArrival = null)
+    public static Task<LevelShape> Shape(SeedCode seed, LevelId id, float luck, bool background = false,
+        SeaPoint? seaArrival = null, bool finiteReef = true)
     {
         // An open level: its sea, only round her start (TopDownMain.Sea.cs).
-        if (OpenLevel(seed, id)) return Task.Run(() => SeaShape(seed, id, luck, seaArrival?.Position));
+        if (OpenLevel(seed, id, finiteReef)) return Task.Run(() => SeaShape(seed, id, luck, seaArrival?.Position, finiteReef));
         var streams = new RunStreams(seed);
         return Task.Run(() => LevelShape.Prepare(Abyss(TopDownGenerator.Generate(streams, id, background: background, luck: luck))));
     }
@@ -1094,7 +1098,8 @@ public partial class TopDownMain : Node3D
 
     /// <summary>A level's own look: a hand-drawn map's depth's, else its own.</summary>
     static ReefLook LookOf(LevelMap map) =>
-        map.LookDepth is { } shown ? ReefLook.For(shown) : ReefLook.Of(map.Id);
+        map.LookDepth is { } shown ? ReefLook.For(shown)
+        : map.FiniteReef && !map.FinalArena ? ReefLook.ForBiome(map.Biome, map.Id.Depth) : ReefLook.Of(map.Id);
 
     static ReefLook LookAt(LevelMap map, System.Numerics.Vector2 p) => LookOf(map);
 
@@ -1389,7 +1394,8 @@ public partial class TopDownMain : Node3D
             _seed = parsed;
         }
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var shape = OpenLevel(_seed, _id) ? SeaShape(_seed, _id, Luck, _resume?.SeaArrival?.Position) : LevelShape.Prepare(Abyss(TopDownGenerator.Generate(new RunStreams(_seed), _id, luck: Luck)));
+        var shape = OpenLevel(_seed, _id, _finiteReef) ? SeaShape(_seed, _id, Luck, _resume?.SeaArrival?.Position, _finiteReef)
+            : LevelShape.Prepare(Abyss(TopDownGenerator.Generate(new RunStreams(_seed), _id, luck: Luck)));
         ShowLevel(shape, keepRun, watch.ElapsedMilliseconds);
     }
 
@@ -1629,7 +1635,7 @@ public partial class TopDownMain : Node3D
         EnterSeaChart();
         AddSeaPlaces();
         // On an open level whose way on is another (the next slice of its reef), she may dive anywhere that is water under her.
-        _diveAnywhere = Sea is not null && (_map.SilentApproach || Slides(DestinationOf(-1)));
+        _diveAnywhere = Sea is not null && !map.FinalArena && (map.SilentApproach || Slides(DestinationOf(-1)));
         // (Her light as set by hand in the F1 menu, if it is.)
         _world.ManualLight = _manualLight;
         if (_dbgDiveClock > 0f) _world.DebugClockTo(_dbgDiveClock);
@@ -1683,7 +1689,7 @@ public partial class TopDownMain : Node3D
         else
         {
             // (An open level's come with its tiles: TopDownMain.Sea.)
-            _props.SetLook(ReefLook.Of(_map.Id));
+            _props.SetLook(LookOf(_map));
             ShowSeaLandmarks();
         }
         _puffers.Show(_world);
@@ -2102,7 +2108,9 @@ public partial class TopDownMain : Node3D
             "trio" => _world.Trio is { } trio0 ? trio0.Middle : null,
             "charge" => _world.ChargeStones.OrderBy(c => System.Numerics.Vector2.Distance(c.Position, _map.Start.Position)).Select(c => (System.Numerics.Vector2?)(c.Position + c.Out * 3f)).FirstOrDefault(),
             // Over a reef's holes left to right (hole0 the leftmost), or a few metres south of one (rim0…).
-            _ when where is { } w0 && w0.StartsWith("hole") && int.TryParse(w0[4..], out int k) && k >= 0 && k < _map.Holes.Count => _map.Holes[k].Shaft.Center,
+            _ when where is { } w0 && w0.StartsWith("hole") && int.TryParse(w0[4..], out int k) && k >= 0 =>
+                Sea is { Finite: not null } reef && k < reef.DiveSites.Count ? reef.DiveSites[k] - _seaW
+                : k < _map.Holes.Count ? _map.Holes[k].Shaft.Center : null,
             _ when where is { } w1 && w1.StartsWith("rim") && int.TryParse(w1[3..], out int r) && r >= 0 && r < _map.Holes.Count => _map.Holes[r].Shaft.Center + new System.Numerics.Vector2(0f, 7f),
             // Six metres out from a region's first cave mouth, or a leak cave's way out (with --dbg-steer she swims into it).
             "mouth" => _map.Mouths.Count > 0 ? _map.Mouths[0].At - _map.Mouths[0].Into * 6f : null,
@@ -2244,6 +2252,12 @@ public partial class TopDownMain : Node3D
             _ => null,
         };
         if (at is not { } p) return;
+        if (where?.StartsWith("hole") == true && Sea is { Finite: not null } && !InWindow(p, 4f))
+        {
+            var shift = WindowFor(p + _seaW) - _seaW;
+            ShiftSea(shift);
+            p -= shift;
+        }
         _world.Player.Position = _world.Player.PrevPosition = p;
         if (where == "gate")
         {
@@ -3233,8 +3247,9 @@ public partial class TopDownMain : Node3D
         var next = _diveTo = DestinationOf(_diveHole);
         _sliding = Slides(next);
         if (_sliding) BeginSlide(next);
-        _lookFrom = ReefLook.Of(_id);
-        _lookTo = ReefLook.Of(next);
+        _lookFrom = Look;
+        _lookTo = _sliding && Sea?.Finite is { } reef && !Crossover.IsFinale(next)
+            ? ReefLook.ForBiome(reef.BiomeAt(_slideLanding, SliceOf(next)), next.Depth) : ReefLook.Of(next);
         _bell.Kick();
         _hud.Diving = true;
         _holes.Visible = false;

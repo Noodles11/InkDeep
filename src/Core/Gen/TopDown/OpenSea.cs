@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
+using OctoShoots.Core.Run;
 
 namespace OctoShoots.Core.Gen.TopDown;
 
 /// <summary>
 /// An open level (docs/GAME.md §5, Open levels): one slice of the run's reef volume (ReefField, the Reef Survey
-/// prototype's field), endless round her, meshed tile by tile as she swims (ReefMesher, streamed by the game). This is
+/// prototype's field), meshed tile by tile as she swims (ReefMesher, streamed by the game). This is
 /// the level's own part of it: its places and boss arena (ReefPlaces), where she starts and lands (Start, Landing), and the
 /// sim's window, filled from the density at her plane (Fill). Pure: any thread.
 /// </summary>
@@ -43,19 +43,30 @@ public sealed class OpenSea
     /// <summary>The reef's seed, and this level's slice of it.</summary>
     public readonly ulong ReefSeed;
     public readonly int Slice;
+    public FiniteReef? Finite { get; }
+    public IReadOnlyList<Vector2> DiveSites => Finite?.DiveSites(Slice) ?? Array.Empty<Vector2>();
+    public Vector2? BossCenter => Finite is not null && Slice == Crossover.FinalDepth ? Finite.Boss : null;
     readonly double _cutoff;
     readonly bool _barren;
 
     /// <param name="reef">The reef's own seed (the run's: every level's reef one volume), its own seed if none.</param>
     /// <param name="slice">Which slice of that volume this level's reef is (her plane at ReefField y slice × Steps).</param>
     /// <param name="arena">Whether its slice holds a boss arena (ReefPlaces.Arena).</param>
-    public OpenSea(ulong seed, OctoShoots.Core.Run.Biome biome, ulong? reef = null, int slice = 0, bool arena = true, bool barren = false)
+    /// <param name="finite">The run's planned volume. Older runs can still use their original reef field.</param>
+    public OpenSea(ulong seed, Biome biome, ulong? reef = null, int slice = 0, bool arena = true, bool barren = false, FiniteReef? finite = null)
     {
         Seed = seed;
         Biome = biome;
         ReefSeed = reef ?? seed;
         Slice = slice;
+        Finite = finite;
         _barren = barren;
+        if (finite is not null)
+        {
+            if (slice is < 1 or > Crossover.FinalDepth) throw new ArgumentOutOfRangeException(nameof(slice));
+            Places = new ReefPlaces(finite.Places(slice));
+            return;
+        }
         _cutoff = ReefField.Cutoff(ReefField.Calibration((long)ReefSeed), RockFraction);
         Places = new ReefPlaces(seed, (long)ReefSeed, slice, _cutoff, arena);
     }
@@ -64,6 +75,8 @@ public sealed class OpenSea
     public const float DiveReach = 12f;
 
     const int DiveCells = (int)(DiveReach / ReefField.Cell);
+    /// <summary>How near Clementine must swim to a planned shaft before diving, in metres.</summary>
+    public const float ShaftUseRadius = 2f;
 
     /// <summary>
     /// Whether she may dive at a point (sea metres): her landing (Landing's first, narrowest search, cheap enough for
@@ -73,8 +86,27 @@ public sealed class OpenSea
     public bool CanDive(Vector2 p) => DiveLanding(p) is not null;
 
     /// <summary>Her landing from a point if she may dive there (CanDive), else null: the very spot Landing gives.</summary>
-    public Vector2? DiveLanding(Vector2 p) =>
-        ReefPlaces.Reachable(p, (long)ReefSeed, Slice + 1, _cutoff, DiveCells, arena: ArenaBelow) is { } at && Vector2.Distance(at, p) <= DiveReach ? at : null;
+    public Vector2? DiveLanding(Vector2 p)
+    {
+        if (Finite is not null)
+            return NearestDive(p) is { } shaft && Vector2.DistanceSquared(shaft, p) <= ShaftUseRadius * ShaftUseRadius ? shaft : null;
+        return ReefPlaces.Reachable(p, (long)ReefSeed, Slice + 1, _cutoff, DiveCells, arena: ArenaBelow) is { } at
+            && Vector2.Distance(at, p) <= DiveReach ? at : null;
+    }
+
+    public Vector2? NearestDive(Vector2 p)
+    {
+        Vector2? nearest = null;
+        float distance = float.PositiveInfinity;
+        foreach (var shaft in DiveSites)
+        {
+            float next = Vector2.DistanceSquared(p, shaft);
+            if (next >= distance) continue;
+            nearest = shaft;
+            distance = next;
+        }
+        return nearest;
+    }
 
     /// <summary>The reef's calibrated cutoff (the field past it is rock), and this level's places and arena on its slice.</summary>
     public double Cutoff => _cutoff;
@@ -83,10 +115,21 @@ public sealed class OpenSea
     public ReefArena? Arena => Places.Arena;
 
     /// <summary>Her start near a point: the nearest diveable water its own water reaches at her plane (ReefPlaces.Settle).</summary>
-    public Vector2 Start(Vector2 near) => ReefPlaces.Settle(near, (long)ReefSeed, Slice, _cutoff, arena: _barren ? null : ReefPlaces.ArenaOf((long)ReefSeed, Slice, _cutoff));
+    public Vector2 Start(Vector2 near)
+    {
+        if (Finite is not { } finite)
+            return ReefPlaces.Settle(near, (long)ReefSeed, Slice, _cutoff, arena: _barren ? null : ReefPlaces.ArenaOf((long)ReefSeed, Slice, _cutoff));
+        if (Slice > 1)
+            foreach (var arrival in finite.DiveSites(Slice - 1))
+                if (Vector2.DistanceSquared(near, arrival) < 0.01f) return arrival;
+        return finite.Start(Slice);
+    }
 
     /// <summary>Where a dive from a point lands: as Start, on the level below, its search begun within DiveReach (as CanDive's).</summary>
-    public Vector2 Landing(Vector2 from) => ReefPlaces.Settle(from, (long)ReefSeed, Slice + 1, _cutoff, DiveCells, ArenaBelow);
+    public Vector2 Landing(Vector2 from) => Finite is not null ? NearestDive(from) ?? from
+        : ReefPlaces.Settle(from, (long)ReefSeed, Slice + 1, _cutoff, DiveCells, ArenaBelow);
+
+    public Biome BiomeAt(Vector2 p) => Finite?.BiomeAt(p, Slice) ?? Biome;
 
     /// <summary>The next slice's arena (whether or not its level has one: a landing keeps out of it all the same).</summary>
     ReefArena? ArenaBelow => Slice + 1 == OctoShoots.Core.Run.Crossover.ApproachDepth ? null : ReefPlaces.ArenaOf((long)ReefSeed, Slice + 1, _cutoff);
@@ -106,7 +149,10 @@ public sealed class OpenSea
     public float ForkBearing => new Rng(ReefSeed ^ ((ulong)(uint)Slice * 0x9E3779B97F4A7C15UL) ^ 0x5EC7095UL).Range(0f, MathF.Tau);
 
     public IReadOnlyList<ReefField.Nudge> Nudges(long x, long z, long reach) =>
-        _barren ? Array.Empty<ReefField.Nudge>() : Places.Nudges(x, z, reach);
+        Finite is not null || _barren ? Array.Empty<ReefField.Nudge>() : Places.Nudges(x, z, reach);
+
+    public ReefTile BuildTile(int tx, int tz, int band, float[]? above = null, float[]? below = null) =>
+        ReefMesher.Build(tx, tz, band, (long)ReefSeed, _cutoff, Nudges((long)tx * ReefField.TileCells, (long)tz * ReefField.TileCells, 1), above, below, Finite);
 
     static int FloorDiv(int v, int by) => v >= 0 ? v / by : -((-v + by - 1) / by);
 
@@ -118,11 +164,14 @@ public sealed class OpenSea
     /// rock a wall (Top), water just under her plane where the plane a step down is rock there, else deeper. With
     /// <paramref name="only"/> (a tile of her band, just built), only the samples in that tile are filled, from its
     /// density; else every tile of the window is filled, from the tile <paramref name="tiles"/> gives for it or, where it
-    /// gives none, from the field. No holes: the shaft stays off the map.
+    /// gives none, from the field. Shaft eligibility and landings come from the sea's world coordinates.
     /// </summary>
     public void Fill(LevelMap map, Vector2 origin, ReefTile? only = null, Func<int, int, ReefTile?>? tiles = null)
     {
         const int Cells = ReefField.TileCells, Tile = (int)ReefField.Tile;
+        map.Reef = Finite;
+        map.ReefBand = Slice;
+        map.SeaOrigin = origin;
         int n = map.Samples, ox = (int)origin.X, oy = (int)origin.Y;
         if (only is null) map.Kelp.Clear();
         for (int tz = FloorDiv(oy, Tile); tz <= FloorDiv(oy + n - 1, Tile); tz++)
@@ -140,7 +189,7 @@ public sealed class OpenSea
                     : ReefMesher.Interpolate(density, g + Vector3.UnitY) >= 0f ? -0.3f : -2.3f;
             }
         }
-        // (No holes in the sea: she dives anywhere. The shaft stays off the map.)
+        // The simulation's template shafts stay off the map. The sea handles dives in world coordinates.
         map.Holes.Clear();
         map.Shaft = new Shaft(new Vector2(-100f, -100f), Vector2.UnitX, 0.01f, 0.01f);
     }
@@ -151,12 +200,13 @@ public sealed class OpenSea
         const int Cells = ReefField.TileCells;
         long x0 = (long)tx * Cells, z0 = (long)tz * Cells, y0 = (long)Slice * ReefField.Steps;
         var density = new float[ReefMesher.Points];
-        var patches = ReefField.Patches(x0, z0, y0, (long)ReefSeed, 1);
+        var patches = Finite is null ? ReefField.Patches(x0, z0, y0, (long)ReefSeed, 1) : null;
         var nudges = Nudges(x0, z0, 1);
         for (int y = 0; y <= 1; y++)
         for (int j = 0; j <= Cells; j++)
         for (int i = 0; i <= Cells; i++)
-            density[ReefMesher.Index(i, j, y)] = ReefField.Sample(x0 + i, z0 + j, y0 + y, (long)ReefSeed, _cutoff, nudges, patches);
+            density[ReefMesher.Index(i, j, y)] = Finite is { } finite ? finite.Sample(x0 + i, z0 + j, y0 + y)
+                : ReefField.Sample(x0 + i, z0 + j, y0 + y, (long)ReefSeed, _cutoff, nudges, patches);
         return density;
     }
 

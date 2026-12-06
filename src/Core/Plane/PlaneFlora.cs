@@ -156,7 +156,7 @@ public sealed partial class PlaneWorld
     void PlaceFlora()
     {
         var rng = _areaRng ?? new Rng(Map.Seed ^ 0xF10AAUL ^ ((ulong)Map.Level << 20) ^ ((ulong)Map.Depth << 30) ^ ((ulong)Map.Attempt << 46));
-        var (roomKind, ring, loose) = FloraTuning.For(Map.Biome);
+        var (roomKind, ring, loose) = FloraTuning.For(FeatureBiome);
         bool Fits(Vector2 p, float r)
         {
             if (!Clear(p, r) || Map.InShaft(p)) return false;
@@ -176,7 +176,7 @@ public sealed partial class PlaneWorld
             if (LightRooms.Count - had >= rooms) break;
             if (Vector2.Distance(p, FeatureStart) < FloraTuning.RoomFromStart || !Fits(p, FloraTuning.RoomClear) || InQuietWater(p)) continue;
             if (LightRooms.Exists(r => Vector2.Distance(r.Centre, p) < FloraTuning.RoomApart)) continue;
-            bool orrery = FloraTuning.Orrery(Map.Biome);
+            bool orrery = FloraTuning.Orrery(FeatureBiome);
             if (orrery && OpticWalls.Exists(w => w.Distance(p) < FloraTuning.RoomClear + 1f)) continue;
             var room = new LightRoom { Centre = p, Orrery = orrery };
             float turn = rng.Range(0f, MathF.Tau);

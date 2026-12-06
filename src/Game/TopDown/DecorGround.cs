@@ -106,12 +106,13 @@ internal sealed class DecorGround
         return new DecorGround
         {
             Height = height,
-            Blocked = (p, m) => arena is not null && Vector2.Distance(arena.At, p) < arena.Radius + m,
+            Blocked = (p, m) => arena is not null && Vector2.Distance(arena.At, p) < arena.Radius + m
+                || sea.DiveSites.Any(at => Vector2.Distance(at, p) < OpenSea.ShaftUseRadius + 1f + m),
             Places = sea.Places.In(min - new Vector2(8f), max + new Vector2(8f)).Select(q => (q.At, q.Radius)).ToList(),
             Lo = min,
             Hi = max,
             Salt = unchecked((uint)(sea.Seed ^ (sea.Seed >> 32))),
-            Biome = sea.Biome,
+            Biome = sea.BiomeAt((min + max) * 0.5f),
         };
     }
 

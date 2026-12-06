@@ -36,6 +36,7 @@ uniform sampler2D density_field : filter_nearest, repeat_disable;
 const float REEF_BAND = 21.0;
 varying float is_volume_cap;
 varying vec3 grid_position;
+varying float reef_boundary;
 
 // The level's cave openings (LevelView.AddDoors, docs/DIVE.md §6): each one's threshold (xy, map metres) and
 // the way into it (zw), and the passages' depth, open half-width and arch top. The deeper into one, the darker, until
@@ -51,6 +52,7 @@ void vertex() {
 	is_cap = abs(COLOR.a - 0.5) < 0.1 ? 1.0 : 0.0;
 	cap_in = COLOR.r * CAP_DEPTH;
 	is_volume_cap = is_cap > 0.5 && COLOR.b > 0.75 ? 1.0 : 0.0;
+	reef_boundary = COLOR.g;
 	grid_position = vec3(0.0);
 	if (is_volume_cap > 0.5) {
 		float cut = reef_plane_y + reef_view.y - MODEL_MATRIX[3].y;
@@ -162,8 +164,13 @@ float door_dark(vec3 p) {
 void fragment() {
 	// (Not from the sun's eye: the rock's shadows stay as they are.)
 	if (lf_portal_cut(world, FRAGCOORD.xy)) discard;
-	// Cut away in front of her (in the reef volume: the rock over her plane half-faded, level_frame's lf_reef_dissolve).
-	if (!IN_SHADOW_PASS && lf_see_cut(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) discard;
+	// Keep the low lip of the enclosed reef solid while overhead rock can still reveal the swimmer.
+	if (!IN_SHADOW_PASS) {
+		if (reef_volume > 0.5) {
+			float lip = smoothstep(0.10, 0.45, reef_boundary) * (1.0 - smoothstep(0.5, 1.8, world.y - reef_plane_y));
+			if (lf_reef_dissolve(world, FRAGCOORD.xy, 1.0 - lip)) discard;
+		} else if (lf_see_cut(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) discard;
+	}
 	// The cap: unlit, inked, everywhere inside the rock at the cut's height (not from the sun's eye).
 	if (is_cap > 0.5) {
 		if (IN_SHADOW_PASS) discard;

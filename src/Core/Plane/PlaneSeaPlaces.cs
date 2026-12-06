@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Items;
+using OctoShoots.Core.Run;
 
 namespace OctoShoots.Core.Plane;
 
@@ -18,7 +19,7 @@ public sealed partial class PlaneWorld
     /// pearl or murkling, a cache's shells, a shop's or a shrine's stands, a crab's deal, a relic (or a pearl if she has
     /// it). A hole is the map's own (OpenSea.Fill). Seeded by where it lies in the sea, so the same place holds the same.
     /// </summary>
-    public int AddSeaPlace(PoiKind kind, Vector2 at, Vector2 inSea, bool guarded = false)
+    public int AddSeaPlace(PoiKind kind, Vector2 at, Vector2 inSea, bool guarded = false, Vector2? facing = null)
     {
         // (Never in the arena: -1, nothing placed.)
         if (NearArena(at, 2f)) return -1;
@@ -38,7 +39,7 @@ public sealed partial class PlaneWorld
                 PlaceCache(poi);
                 break;
             case PoiKind.Shop:
-                ShopAt(poi, Vector2.UnitY, rng);
+                ShopAt(poi, facing ?? Vector2.UnitY, rng);
                 break;
             case PoiKind.Shrine:
                 ShrineAt(poi, rng);
@@ -73,7 +74,8 @@ public sealed partial class PlaneWorld
     /// </summary>
     public void AddSeaLife(Vector2 min, Vector2 max, Vector2 inSea, Vector2? place)
     {
-        var rng = new Rng(Map.Seed ^ 0x11FE_5EAUL ^ ((ulong)(uint)(int)MathF.Round(inSea.X) << 32) ^ (uint)(int)MathF.Round(inSea.Y));
+        ulong depthSalt = Map.FiniteReef ? (ulong)Map.Depth * 0x9E3779B97F4A7C15UL : 0;
+        var rng = new Rng(Map.Seed ^ depthSalt ^ 0x11FE_5EAUL ^ ((ulong)(uint)(int)MathF.Round(inSea.X) << 32) ^ (uint)(int)MathF.Round(inSea.Y));
         var taken = new System.Collections.Generic.List<Vector2>();
         if (place is { } pl) taken.Add(pl);
         Vector2? Spot(float room, bool byRock)
@@ -89,7 +91,8 @@ public sealed partial class PlaneWorld
             return null;
         }
         // Its light features first (they keep their own dice: phase 4, PlaneSeaFeatures.cs).
-        AddSeaFeatures(min, max, inSea, r => Spot(r, false));
+        var biome = Map.BiomeAt((min + max) * 0.5f);
+        AddSeaFeatures(min, max, inSea, r => Spot(r, false), biome, depthSalt);
         for (int i = Rolled(SeaAnemone * PerTile, rng); i > 0; i--)
             if (Spot(ReefFishTuning.ClownRange, true) is { } a) AddAnemone(a, rng);
         for (int i = Rolled(SeaTangs * PerTile, rng); i > 0; i--)
@@ -100,7 +103,7 @@ public sealed partial class PlaneWorld
         for (int i = Rolled(SeaPuffers * PerTile, rng); i > 0; i--)
             if (Spot(PufferlingTuning.CalmRadius + 0.5f, false) is { } f) AddPufferlings(f, 1 + rng.Int(3), rng);
         // Its biome's traps (the Ruins' darts, the Shipwreck's cannons), as many to the window as a level holds.
-        bool ruins = HasHazards(OctoShoots.Core.Run.Biome.SunkenRuins), wreck = HasHazards(OctoShoots.Core.Run.Biome.Shipwreck);
+        bool ruins = Map.Templated && biome == Biome.SunkenRuins, wreck = Map.Templated && biome == Biome.Shipwreck;
         if (ruins || wreck)
             for (int i = Rolled((ruins ? HazardTuning.DartTraps : HazardTuning.Cannons) / SeaTiles, rng); i > 0; i--)
                 for (int k = 0; k < 40 && !TryTrap(new Vector2(rng.Range(min.X, max.X), rng.Range(min.Y, max.Y)), Player.Position, rng, wreck); k++) { }

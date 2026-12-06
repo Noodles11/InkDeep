@@ -74,15 +74,15 @@ public sealed partial class PlaneWorld
     /// <summary>The light features its biome has.</summary>
     List<LightFeature> BiomeFeatures()
     {
-        var (mirrors, panes) = OpticWallTuning.For(Map.Biome);
-        var (sun, shadow, halo) = OpticWallTuning.Stones(Map.Biome);
+        var (mirrors, panes) = OpticWallTuning.For(FeatureBiome);
+        var (sun, shadow, halo) = OpticWallTuning.Stones(FeatureBiome);
         var has = new List<LightFeature> { LightFeature.Rooms, LightFeature.Plants };
         if (mirrors > 0) has.Add(LightFeature.Mirrors);
         if (panes > 0) has.Add(LightFeature.Panes);
         if (sun + shadow > 0) has.Add(LightFeature.Stones);
         if (halo > 0) has.Add(LightFeature.Haloclines);
-        if (PocketTuning.For(Map.Biome).Length > 0) has.Add(LightFeature.Pockets);
-        if (FaunaTuning.For(Map.Biome).Length > 0) has.Add(LightFeature.Animals);
+        if (PocketTuning.For(FeatureBiome).Length > 0) has.Add(LightFeature.Pockets);
+        if (FaunaTuning.For(FeatureBiome).Length > 0) has.Add(LightFeature.Animals);
         return has;
     }
 }

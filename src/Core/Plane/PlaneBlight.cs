@@ -1201,7 +1201,7 @@ public sealed partial class PlaneWorld
             if (draught is null) return null;
         }
         var m = new Murkling { Position = at, Area = area, Seed = _blightRng.Range(0f, 100f), ThrowTimer = BlightTuning.ThrowEvery * _blightRng.Range(0.5f, 1f) };
-        if (!prime) m.Kind = Options.Adventure && Options.InkMurklings ? RosterKind(m.Seed) : KindAt(m.Seed);
+        if (!prime) m.Kind = Options.Adventure && Options.InkMurklings ? RosterKind(m.Seed, at) : KindAt(m.Seed);
         if (!prime && Options.Fauna) GiveTrait(m);
         float meter = BlightTuning.MurkCorruption * (1f + BlightTuning.MeterPerMenace * Menace);
         m.Corruption.Max = m.Corruption.Value = meter * (prime ? BlightTuning.PrimeMeter : 1f);

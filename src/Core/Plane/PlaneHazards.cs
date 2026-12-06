@@ -84,7 +84,7 @@ public sealed partial class PlaneWorld
     Rng? _hazardRng;
     Rng HazardRng => _hazardRng ??= new Rng(Map.Seed ^ 0x4A2A6DUL ^ ((ulong)Map.Level << 24) ^ ((ulong)Map.Depth << 32) ^ ((ulong)Map.Attempt << 48) ^ ((ulong)Map.Id.Branch << 56));
 
-    bool HasHazards(Biome biome) => Map.Templated && Map.Biome == biome;
+    bool HasHazards(Biome biome) => Map.Templated && Map.BiomeAt(Player.Position) == biome;
 
     /// <summary>She is in a kelp bed's tangle (the Kelp Forest): she swims slower.</summary>
     public bool Tangled => HasHazards(Biome.KelpForest)

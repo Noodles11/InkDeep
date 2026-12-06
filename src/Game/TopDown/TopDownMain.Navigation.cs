@@ -102,6 +102,7 @@ public partial class TopDownMain
         if (Sea is not { } sea) return;
         var by = chart.Window.Position - _seaW;
         _seaW = chart.Window.Position;
+        _map.SeaOrigin = _seaW;
         _origin += new Vector2(by.X, by.Y);
         _level.SetSeaOrigin(_seaW);
         _level.Place(Vector3.Zero, _origin);
@@ -137,7 +138,9 @@ public partial class TopDownMain
         _seaMini.MiniRange = _view.MinimapRange * 2f;
         string here = Crossover.Where(_id);
         _seaMini.HereTitle = here;
-        _seaReview.HereTitle = $"{here} · {DiveForecast.Destination(_id)}";
+        string region = Sea is { Finite: not null } current && !_map.FinalArena
+            ? Biomes.Name(current.BiomeAt(player)) : DiveForecast.Destination(_id);
+        _seaReview.HereTitle = $"{here} · {region}";
         Track(_seaMini);
         Track(_seaReview);
 
@@ -147,29 +150,34 @@ public partial class TopDownMain
             if (_world.Player.Velocity.LengthSquared() > 0.04f) view.Heading = _world.Player.Velocity;
             view.Route = _chartedRoute;
         }
-        if (Sea is { } sea)
+        if (Sea is { } sea && !_map.FinalArena)
         {
             var ways = Biomes.Exits(_seed, _id);
             var next = DestinationOf(-1);
-            var destination = $"{Crossover.Where(next)} · {DiveForecast.Destination(next)}";
+            bool finite = sea.Finite is not null;
+            string below = sea.Finite is { } reef && !Crossover.IsFinale(next)
+                ? Biomes.Name(reef.BiomeAt(sea.NearestDive(player) ?? player, sea.Slice + 1)) : DiveForecast.Destination(next);
+            var destination = $"{Crossover.Where(next)} · {below}";
             _seaReview.BelowTitle = destination;
             if (_dbgChartBelow && _seaReview.Visible)
             {
                 _seaReview.ShowBelow(true);
                 _dbgChartBelow = false;
             }
-            _seaReview.Alternate = ways.Count == 2 ? DiveForecast.Destination(ways.First(id => id != next)) : "";
-            _seaReview.ForkBearing = ways.Count == 2 ? sea.ForkBearing : null;
+            _seaReview.Alternate = !finite && ways.Count == 2 ? DiveForecast.Destination(ways.First(id => id != next)) : "";
+            _seaReview.ForkBearing = !finite && ways.Count == 2 ? sea.ForkBearing : null;
             _seaReview.Landing = _diveLanding;
             float drop = _map.SilentApproach ? RunFinale.Drop : ReefField.Band;
-            var landing = _diveLanding is { } at ? $"Landing · {SVec.Distance(player, at):0} m drift" : "Rock below · move to open water";
+            var landing = _diveLanding is { } at ? $"Landing · {SVec.Distance(player, at):0} m drift"
+                : finite ? "Find a dive shaft" : "Rock below · move to open water";
             _seaReview.BelowNote = $"{drop:0} m deeper · {landing}";
-            if (_seaReview.Visible && _seaReview.Below) UpdateBelowChart(next, player);
+            if (_seaReview.Visible && _seaReview.Below) UpdateBelowChart(next, player, finite);
         }
         else
         {
             _seaReview.BelowTitle = "";
             _seaReview.ForkBearing = null;
+            _seaReview.Alternate = "";
         }
         if (_seaMini.Visible) _seaMini.QueueRedraw();
         if (_seaReview.Visible) _seaReview.QueueRedraw();
@@ -198,19 +206,29 @@ public partial class TopDownMain
         foreach (var room in _world.LightRooms)
             if (room.Found) _chart.Mark(room.Centre + origin, ChartPlace.LightRoom, room.Opened);
         if (Sea?.Arena is { } arena) _chart.Mark(arena.At, ChartPlace.Arena, _seaBossFreed);
-        if (_map.FinalArena) _chart.Mark(_world.ArenaCenter, ChartPlace.Arena, _world.RunWon);
+        if (Sea is { Finite: not null } sea)
+        {
+            var player = _world.Player.Position;
+            foreach (var shaft in sea.DiveSites)
+            {
+                var local = shaft - origin;
+                if (SVec.DistanceSquared(local, player) <= 23f * 23f && _world.LineOfSight(player, local))
+                    _chart.Mark(shaft, ChartPlace.Dive);
+            }
+        }
+        if (_map.FinalArena) _chart.Mark(_world.ArenaCenter + origin, ChartPlace.Arena, _world.RunWon);
     }
 
-    void UpdateBelowChart(LevelId next, SVec player)
+    void UpdateBelowChart(LevelId next, SVec player, bool finite)
     {
-        var key = (next, ChartCell.Of(Crossover.IsFinale(next) ? player : player / 4f));
+        var key = (next, ChartCell.Of(!finite && Crossover.IsFinale(next) ? player : player / 4f));
         if (_chartPreviewKey != key)
         {
             _chartPreviewKey = key;
             _seaReview.BelowTerrain = null;
             var seed = _seed;
             var anchor = _diveLanding ?? player;
-            _chartPreview = Task.Run(() => SampleBelow(seed, next, player, anchor));
+            _chartPreview = Task.Run(() => SampleBelow(seed, next, player, anchor, finite));
         }
         if (_chartPreview is not { IsCompleted: true } finished) return;
         _chartPreview = null;
@@ -218,12 +236,12 @@ public partial class TopDownMain
         else GD.PushWarning(finished.Exception?.GetBaseException().Message ?? "The depth preview could not be read.");
     }
 
-    static Dictionary<ChartCell, byte> SampleBelow(SeedCode seed, LevelId next, SVec player, SVec landing)
+    static Dictionary<ChartCell, byte> SampleBelow(SeedCode seed, LevelId next, SVec player, SVec landing, bool finite)
     {
         const int span = 110;
-        var map = Crossover.IsFinale(next) ? RunFinale.Arena(seed) : new LevelMap(span);
+        var map = !finite && Crossover.IsFinale(next) ? RunFinale.Arena(seed) : new LevelMap(span);
         var origin = map.FinalArena ? landing - map.Start.Position : new SVec(MathF.Floor(player.X), MathF.Floor(player.Y)) - new SVec(span / 2f);
-        if (!map.FinalArena) SeaFor(seed, next, Biomes.Of(next)).Fill(map, origin);
+        if (!map.FinalArena) SeaFor(seed, next, Biomes.Of(next), finite).Fill(map, origin);
         var cells = new Dictionary<ChartCell, byte>();
         const float reach = 48f;
         var lo = ChartCell.Of(player - new SVec(reach));

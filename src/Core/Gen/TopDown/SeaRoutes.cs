@@ -13,7 +13,7 @@ public readonly record struct SeaRoute(SeaRouteKind Kind, Vector2 At, float Floo
 public static class SeaRoutes
 {
     public static SeaRoute[] Choose(LevelMap map, Vector2 origin, Vector2 start, ulong seed,
-        IReadOnlyList<ReefPlace> places, ReefArena? arena)
+        IReadOnlyList<ReefPlace> places, ReefArena? arena, bool guardedPearl = true)
     {
         bool InArena(Vector2 at) => arena is { } a && Vector2.DistanceSquared(at + origin, a.At) < (a.Radius + 5f) * (a.Radius + 5f);
         var distances = LevelValidator.Distances(map, start, clearance: 0.65f, blocked: InArena);
@@ -39,6 +39,7 @@ public static class SeaRoutes
         }
         if (options.Count == 0) return Array.Empty<SeaRoute>();
         var spring = options.MinBy(p => Score(p, firstBearing, 39f));
+        if (!guardedPearl) return new[] { new SeaRoute(SeaRouteKind.Spring, spring.At + origin, map.HeightAt(spring.At)) };
         var routes = new List<SeaRoute> { new(SeaRouteKind.Spring, spring.At + origin, map.HeightAt(spring.At)) };
         var opposite = -Vector2.Normalize(spring.At - start);
         var pearl = options.Where(p => Vector2.DistanceSquared(p.At, spring.At) >= 12f * 12f)

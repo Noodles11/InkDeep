@@ -4,11 +4,9 @@
 > requests and chains (§7), experience and skill points, and the dive chart are removed from the code; what it says of
 > them is history. Jellies, what she keeps and the camera still hold.
 
-The game is a dive: generated levels, one after another, deeper and deeper. Each level's hole opens when its leak is
-sealed, and swimming over it sinks her into the next level. There is no open map. Lantern Bay's folk are met in havens,
-calm levels that come now and then between the others. This replaces the open reef and the region maps of
-docs/archive/RPG-PROPOSAL.md: its bay, folk, mirror, Tide Fan and leak caves live on here, as this document describes, and the
-reef's map, zones, cave mouths in regions, homeward current, charts, lost light and three active slots are gone.
+A new dive is one finite reef across Depths 1–11. Explore each swim plane to gather light and find places.
+Choose a shaft, swim over its rim, and use the dive control to descend. Rock closes the outer wall at every
+depth. The seed fixes the reef, POIs and shafts. A saved dive keeps the layout it started with.
 
 ## 1. Jellies and dives
 
@@ -24,12 +22,11 @@ reef's map, zones, cave mouths in regions, homeward current, charts, lost light 
 - **No tutorial, no levels** (0.130.0, 0.132.0). Every dive, a new jelly's first included, starts in Depth 1
   (`Dives.StartOf`, `LevelId.FirstRun`), and the tutorial's code is gone. A dive saved before 0.132.0 takes up at the
   depth she saw, at its start.
-- **The crossover's finale** (0.131.0). Depths count continuously across the graph's internal cycles. Depth 10 is one
-  quiet stretch of open reef with no life or places. The player can dive from anywhere there. The descent to Depth 11
-  is 63 m, three times a normal open-sea descent, and lands at the edge of a single arena. Entering the arena starts
-  the fight with the Bedrock Leviathan. Freeing it ends the run in victory, and losing the last light pip ends it in
-  defeat. Both clear the suspended run and show the result. Use `--run-depth=10` or `--run-depth=11` to jump directly
-  to the approach or arena in a verification run.
+- **The finale.** In a new run a shaft at Depth 10 sweeps 21 m down to the enclosed Depth 11 arena. Entering the
+  arena starts the fight with the Bedrock Leviathan. Freeing it ends the run in victory, and losing the last light
+  pip ends it in defeat. Both clear the suspended run and show the result. Use `--run-depth=10` or
+  `--run-depth=11` to jump to either depth in a verification run. Legacy saves keep the Silent Reef and its
+  63 m descent.
 
 ## 2. What she keeps
 
@@ -72,9 +69,8 @@ band (21 m) down through the reef volume (once the band below's tiles in view ar
 then), as the Reef Survey prototype dives (`reef_world.gd` `depth_step`, a 21 m request): it speeds up at 85 m/s² to
 13 m/s and brakes to stop at the band's foot, about 1.8 s. The reef rises past her by as much (`ReefStreamer.Depth`
 lifts the tiles), so the walls change shape continuously under the hatched cap; the streamer keeps streaming with the
-depth (the band below is preloaded, the next wanted as the cut nears it). The sim is held; she drifts from where she
-dived to her landing (`OpenSea.Landing`, within 12 m: she may only dive where `OpenSea.CanDive` finds one), dipping a
-little; the level's life, the minimap and the arrows fade and the next depth's look blends in by how far the cut has
+depth (the band below is preloaded, the next wanted as the cut nears it). The sim is held while she aligns
+with the shaft and descends onto its landing. The level's life, the minimap and the arrows fade and the next depth's look blends in by how far the cut has
 gone. At the band's foot the level below is entered on the same tiles: the streamer is handed on
 (`LevelView.AdoptReef`), rebased a band down with its depth back to 0 in the same frame, so the image does not move.
 Into or out of a template level (a boss's arena, a haven) the dive is the iris above (0.128.1): out of an open level the
@@ -85,8 +81,8 @@ through the iris, before she lands, it has none yet).
 
 **Plan the descent with the chart (0.141.0).** Hold Tab or Select to stop and review the current reef. Use Q or the
 controller shoulders to switch between Here and Below. The lower view keeps the same bearing and scale, shows the
-local landing if there is one, and marks the biome boundary on Depths 2 and 6. The HUD gives no dive hint (0.143.0): it
-only says "Cannot dive here" where rock below blocks the dive.
+local landing if there is one. On an enclosed reef, discovered shafts can be pinned on the chart and the HUD
+reports when the swimmer reaches a dive site.
 
 ## 4. Havens
 

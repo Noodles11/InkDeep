@@ -714,7 +714,8 @@ public partial class TitleMain : Node3D
         RunLaunch.Seed = seed;
         // Her dive, shaped behind the page (docs/DIVE.md §1).
         var (diveSeed, id, luck) = TopDownMain.DiveStart(jelly);
-        RunLaunch.Shaping = (diveSeed, id, luck, TopDownMain.Shape(diveSeed, id, luck, seaArrival: jelly.Dive?.SeaArrival));
+        RunLaunch.Shaping = (diveSeed, id, luck, TopDownMain.Shape(diveSeed, id, luck,
+            seaArrival: jelly.Dive?.SeaArrival, finiteReef: jelly.Dive?.FiniteReef ?? true));
         TopDownMain.FillDiveSplash(_splash, jelly, id);
 
         Input.MouseMode = Input.MouseModeEnum.Hidden;

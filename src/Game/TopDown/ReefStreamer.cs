@@ -28,6 +28,7 @@ public partial class ReefStreamer : Node3D
 
     long _seed;
     double _cutoff;
+    FiniteReef? _finite;
     int _slice;
     bool _reset;
     Func<long, long, long, IReadOnlyList<ReefField.Nudge>> _nudges = (_, _, _) => Array.Empty<ReefField.Nudge>();
@@ -138,16 +139,18 @@ public partial class ReefStreamer : Node3D
     /// The run's reef and the level's slice. All tiles are dropped for another reef or cutoff, or a slice more than one
     /// band away; else as Rebase. <paramref name="nudges"/>: the places' water nudges for a tile (its x0, z0 in cells, its band).
     /// </summary>
-    public void Reset(long reefSeed, double cutoff, Func<long, long, long, IReadOnlyList<ReefField.Nudge>> nudges, int slice)
+    public void Reset(long reefSeed, double cutoff, Func<long, long, long, IReadOnlyList<ReefField.Nudge>> nudges, int slice,
+        FiniteReef? finite = null)
     {
         _nudges = nudges;
-        if (!_reset || reefSeed != _seed || cutoff != _cutoff || Math.Abs(slice - _slice) > 1)
+        if (!_reset || reefSeed != _seed || cutoff != _cutoff || !ReferenceEquals(_finite, finite) || Math.Abs(slice - _slice) > 1)
         {
             foreach (var key in _tiles.Keys.ToList()) Drop(key);
             _version++;
             _dirty = true;
             _seed = reefSeed;
             _cutoff = cutoff;
+            _finite = finite;
             _reset = true;
             _slice = slice;
             Depth = _lastDepth = 0f;
@@ -167,10 +170,10 @@ public partial class ReefStreamer : Node3D
             t.Node.Position = PositionOf(key);
             // (The band two above too: the one above copies its shared plane from it, and that plane still holds the
             // level above's nudges.)
-            if (key.Band - slice is >= -2 and <= 1) _stale.Add(key);
+            if (_finite is null && key.Band - slice is >= -2 and <= 1) _stale.Add(key);
         }
         foreach (var (key, d) in _decor) d.Visible = key.Band == slice;
-        _version++;
+        if (_finite is null) _version++;
         _dirty = true;
     }
 
@@ -301,18 +304,19 @@ public partial class ReefStreamer : Node3D
             long seed = _seed;
             double cutoff = _cutoff;
             var nudges = _nudges;
-            _jobs[key] = new Job(key, _version, Task.Run(() => Build(key, seed, cutoff, nudges, above, below)));
+            var finite = _finite;
+            _jobs[key] = new Job(key, _version, Task.Run(() => Build(key, seed, cutoff, nudges, above, below, finite)));
             _columns.Add((key.X, key.Z));
         }
     }
 
     /// <summary>A tile built and readied for upload (its mesh's arrays, its density's bytes), on a worker.</summary>
     static Built Build((int X, int Z, int Band) key, long seed, double cutoff, Func<long, long, long, IReadOnlyList<ReefField.Nudge>> nudges,
-        float[]? above, float[]? below)
+        float[]? above, float[]? below, FiniteReef? finite)
     {
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         var tile = ReefMesher.Build(key.X, key.Z, key.Band, seed, cutoff,
-            nudges((long)key.X * ReefField.TileCells, (long)key.Z * ReefField.TileCells, key.Band), above, below);
+            nudges((long)key.X * ReefField.TileCells, (long)key.Z * ReefField.TileCells, key.Band), above, below, finite: finite);
         int n = tile.Vertices.Length, cap = n - 4;
         var vertices = new Vector3[n];
         var normals = new Vector3[n];
@@ -324,7 +328,7 @@ public partial class ReefStreamer : Node3D
             vertices[i] = new Vector3(v.X, v.Y, v.Z);
             normals[i] = new Vector3(q.X, q.Y, q.Z);
             // (topdown_ground's marks: alpha 0.5 and blue 1 the volume's cap, the rock plain.)
-            colors[i] = i >= cap ? new Color(0f, 0f, 1f, 0.5f) : new Color(0f, 0f, 0f, 1f);
+            colors[i] = i >= cap ? new Color(0f, 0f, 1f, 0.5f) : new Color(0f, tile.Colors[i].Y, 0f, 1f);
         }
         var density = new byte[tile.Density.Length * 4];
         Buffer.BlockCopy(tile.Density, 0, density, 0, density.Length);

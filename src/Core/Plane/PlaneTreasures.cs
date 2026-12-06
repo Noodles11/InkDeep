@@ -51,7 +51,7 @@ public sealed partial class PlaneWorld
     void RelicAt(Poi poi, Rng rng)
     {
         int depth = Map.Depth;
-        string? id = (Map.Templated ? Run.TreasureCatalog?.InBiome(Map.Biome) : Run.TreasureCatalog?.AtDepth(depth))?.Id;
+        string? id = (Map.Templated ? Run.TreasureCatalog?.InBiome(Map.BiomeAt(poi.Position)) : Run.TreasureCatalog?.AtDepth(depth))?.Id;
         if (id is not null && !Run.Treasures.Contains(id) && !Relics.Exists(r => r.Id == id))
         {
             Relics.Add(new PlaneRelic { Id = id, Position = poi.Position });

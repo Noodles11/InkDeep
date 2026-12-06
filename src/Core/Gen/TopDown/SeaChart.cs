@@ -19,7 +19,7 @@ public readonly record struct ChartCell(int X, int Z)
 }
 
 public readonly record struct ChartSounding(ChartCell Cell, byte Mask);
-public enum ChartPlace { Arrival, Spring, GuardedPearl, Treasure, Cache, Shop, Shrine, Crab, Arena, LightRoom }
+public enum ChartPlace { Arrival, Spring, GuardedPearl, Treasure, Cache, Shop, Shrine, Crab, Arena, LightRoom, Dive }
 public readonly record struct ChartMark(SeaPoint Point, ChartPlace Place, bool Complete = false, bool Lead = false);
 
 /// <summary>Save data for one depth. Its coordinates are independent of the simulation window.</summary>

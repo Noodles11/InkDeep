@@ -6,7 +6,11 @@ using System.Numerics;
 namespace OctoShoots.Core.Gen.TopDown;
 
 /// <summary>A place in the open sea (sea metres): its kind, its middle and its radius.</summary>
-public sealed record ReefPlace(PoiKind Kind, Vector2 At, float Radius);
+public sealed record ReefPlace(PoiKind Kind, Vector2 At, float Radius)
+{
+    /// <summary>A carved chamber's outward direction toward its entrance.</summary>
+    public Vector2? Facing { get; init; }
+}
 
 /// <summary>
 /// A slice's boss arena (sea metres): a clear disc of Radius round At, a rock ring ReefPlaces.RingWidth wide round it,
@@ -51,6 +55,7 @@ public sealed class ReefPlaces
     readonly int _slice;
     readonly double _cutoff;
     readonly bool _arena;
+    readonly IReadOnlyList<ReefPlace>? _planned;
     readonly ConcurrentDictionary<(long, long), ReefPlace[]> _candidates = new(), _kept = new();
 
     public ReefPlaces(ulong seed, long reefSeed, int slice, double cutoff, bool arena = true)
@@ -61,6 +66,9 @@ public sealed class ReefPlaces
         _cutoff = cutoff;
         _arena = arena;
     }
+
+    /// <summary>The sites already carved into a finite reef's shared density field.</summary>
+    public ReefPlaces(IReadOnlyList<ReefPlace> planned) => _planned = planned;
 
     /// <summary>This slice's boss arena (ArenaOf), or null when the places were made without one.</summary>
     public ReefArena? Arena => _arena ? ArenaOf(_reef, _slice, _cutoff) : null;
@@ -146,11 +154,17 @@ public sealed class ReefPlaces
     public IReadOnlyList<ReefPlace> In(Vector2 min, Vector2 max)
     {
         var found = new List<ReefPlace>();
+        bool InBounds(ReefPlace p) => p.At.X >= min.X && p.At.Y >= min.Y && p.At.X < max.X && p.At.Y < max.Y;
+        if (_planned is not null)
+        {
+            foreach (var p in _planned)
+                if (InBounds(p)) found.Add(p);
+            return found;
+        }
         for (long z = (long)MathF.Floor(min.Y / Region); z <= (long)MathF.Floor(max.Y / Region); z++)
             for (long x = (long)MathF.Floor(min.X / Region); x <= (long)MathF.Floor(max.X / Region); x++)
                 foreach (var p in Kept(x, z))
-                    if (p.At.X >= min.X && p.At.Y >= min.Y && p.At.X < max.X && p.At.Y < max.Y)
-                        found.Add(p);
+                    if (InBounds(p)) found.Add(p);
         return found;
     }
 
@@ -158,6 +172,7 @@ public sealed class ReefPlaces
     /// place's water (Radius / 2 cells at her plane) and the arena's (NudgesOf).</summary>
     public List<ReefField.Nudge> Nudges(long x0, long z0, long reach)
     {
+        if (_planned is not null) return new List<ReefField.Nudge>();
         float r = Radius / ReefField.Cell, past = (reach + r + 4f) * ReefField.Cell;
         var min = new Vector2(x0, z0) * ReefField.Cell - new Vector2(past);
         var max = new Vector2(x0 + ReefField.TileCells, z0 + ReefField.TileCells) * ReefField.Cell + new Vector2(past);

@@ -53,6 +53,10 @@ PC with `tools\play.bat` and connect from the phone.
 Not the screen's streaming: this is how an open level's reef volume comes in round her (`ReefStreamer`, the Reef Survey
 prototype's `reef_world.gd`; GAME.md §5, Open levels).
 
+New runs generate `FiniteReef` once per seed off the main thread. The simulation window and mesh workers
+sample the same finite lattice. Tile requests remain asynchronous, and a shaft sweep can reuse the same
+neighboring terrain because neither water nor POI carving changes after the layout is built.
+
 - **Tiles:** 48 × 48 m (24 field cells of 2 m) by one 21 m depth band (three 7 m steps), keyed by tile x, z and band.
   Her slice's band has its top at her plane; the bands in view (16 m over her plane to 18 m under it) are drawn, the one
   under them is kept ready for a dive. Chunks, secret rooms and kelp curtains are gone.
