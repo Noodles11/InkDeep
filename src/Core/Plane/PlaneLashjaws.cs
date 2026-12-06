@@ -31,8 +31,7 @@ public static class LashTuning
     public const float FishReel = 8f;
     /// <summary>Its meter: Meter (+20% per Menace), regrowing Regen/s after Delay without a hit. Emptied the first time it is stunned Stun seconds.</summary>
     public const float Meter = 50f, MeterPerMenace = 1.2f, Stun = 3f;
-    /// <summary>Freed: it leaves ShellsMin–Max shells, and its light washes Burst metres.</summary>
-    public const int ShellsMin = 3, ShellsMax = 4;
+    /// <summary>Freed: its light washes Burst metres.</summary>
     public const float Burst = 3f;
 }
 
@@ -312,8 +311,6 @@ public sealed partial class PlaneWorld
         l.Alive = false;
         Stats.MobsDefeated++;
         Corruption?.Cleanse(l.Position, LashTuning.Burst, 1f);
-        int shells = LashTuning.ShellsMin + _drops.Int(LashTuning.ShellsMax - LashTuning.ShellsMin + 1);
-        for (int i = 0; i < shells; i++) Shells.Add(new PlaneShell { Position = l.Position + l.Facing, Velocity = Fling(2f, 4f) });
         // The fish it swallowed swim back out, alive, and off away from her.
         var all = l.Fish is { } held ? l.Swallowed.Append(held) : l.Swallowed;
         int k = 0;

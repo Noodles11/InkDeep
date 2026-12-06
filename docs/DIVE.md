@@ -1,7 +1,7 @@
 # The dive
 
 > **Since 0.156.0 the crossover is the only mode** (GAME.md §14). This page's havens (§4), leak caves, labyrinths,
-> requests and chains (§7), experience and skill points, and the dive chart are removed from the code; what it says of
+> requests and chains (§7), experience and skill points, and the five-row dive graph's chart are removed from the code; what it says of
 > them is history. Jellies, what she keeps and the camera still hold.
 
 The game is a dive: generated levels, one after another, deeper and deeper. Each level's hole opens when its leak is
@@ -39,8 +39,9 @@ reef's map, zones, cave mouths in regions, homeward current, charts, lost light 
   A new jelly starts with the run's starting pearls.
 - **Carried:** everything found in a dive since the last haven, pearls and shells alike. Reaching a haven banks it all (§4).
 - **Dimmed** (her light spent): the dive ends. The reef holds still round her while her beams fold away and her aura
-  draws in, her bell goes out like a lamp, and what light she had leaves her, motes of it rising off her as her bell
-  fades to nothing (`TopDownMain.Death`, about three seconds). Then the dive's summary: how deep she reached, what
+  draws in, and the screen fades to black behind her centred silhouette (`DeathVeil`). The silhouette holds
+  in the centre and dissolves in a growing ordered dither. Once it is fully gone, the summary fades in
+  (`TopDownMain.Death`, 0.171.0). The summary shows how deep she reached, what
   she lost and kept, the reefs she crossed (and the havens among them), the leaks she sealed, the light she freed
   (creatures and cores taken) and her shells. What she carried is lost, what is banked and always hers stays, and the
   next dive starts at the top again. (Verification: `--dbg-die=seconds` spends her light that long onto the reef.)
@@ -57,7 +58,7 @@ While the reef is calm the camera stands 37.2 m from her with a 50° lens (55 m 
 framing of her plane), about 36 × 54 m of ground, a tenth of a level (`CameraRig.Distance`, `Fov`), and it holds there however many creatures are round her. **Only a boss's battle draws it in**,
 to 47 m (`BossZoom`, so the whole arena stays in view), easing in over about half a second and back out slowly once
 the battle is over (`CameraRig.Tense`). The sun's shadows reach 90 m
-(`SunLight`), and the minimap spans 150 m, about the whole level (`MinimapView.Span`). The Sunlit Shallows take
+(`SunLight`). The Sunlit Shallows take
 their dimmed look (`ReefLook.OpenShallows`) so the wider view never washes out.
 
 **The level below is whole before she sinks (0.79.1).** At the lip of a dive she holds until the level below is made,
@@ -83,7 +84,9 @@ below gets its own see-cut, not the dissolve and mist (not sooner: the open leve
 its cap); into an open level it is given a fresh streamer as she lands, which streams its reef from then on (seen
 through the iris, before she lands, it has none yet).
 
-**Plan the descent with the chart (0.141.0).** Hold Tab or Select to stop and review the current reef. Use Q or the
+**Plan the descent with the chart (0.141.0).** The circular HUD minimap shows charted water and Clementine's trail of
+small yellow dots (0.175.0). Red dots follow living Murklings once they activate and bosses during an encounter
+(0.182.0). Hold Tab or Select to stop and review the current reef. Use Q or the
 controller shoulders to switch between Here and Below. The lower view keeps the same bearing and scale, shows the
 local landing if there is one, and marks the biome boundary on Depths 2 and 6. The HUD gives no dive hint (0.143.0): it
 only says "Cannot dive here" where rock below blocks the dive.

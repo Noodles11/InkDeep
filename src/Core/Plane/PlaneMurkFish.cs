@@ -95,13 +95,16 @@ public sealed partial class PlaneWorld
         var (radius, meter, drain) = MurkFishTuning.Of(f.Kind);
         if (Options.Adventure)
             radius = f.Kind switch { ReefFishKind.Chromis => AdventureTuning.ShoalRadius, ReefFishKind.Clownfish => AdventureTuning.TadpoleRadius, _ => AdventureTuning.SpikedRadius };
+        float growth = Options.LumenGrowth ? MurkGrowth : 1f;
+        radius *= growth;
         var m = new Murkling
         {
-            Position = f.Position, Velocity = f.Velocity, Bud = 0f, Fish = f, Radius = radius, Body = radius, ClingDrain = drain,
+            Position = f.Position, Velocity = f.Velocity, Bud = 0f, Fish = f, Radius = radius, Body = radius, ClingDrain = drain, FixedGrowth = growth,
             Swarm = f.Kind == ReefFishKind.Chromis ? f.Host : -1, Seed = _blightRng.Range(0f, 100f),
             ThrowTimer = BlightTuning.ThrowEvery * _blightRng.Range(0.5f, 1f),
         };
-        m.Corruption.Max = m.Corruption.Value = meter * (1f + BlightTuning.MeterPerMenace * Menace);
+        m.Corruption.Max = m.Corruption.Value = Options.LumenGrowth ? meter : meter * (1f + BlightTuning.MeterPerMenace * Menace);
+        if (Options.LumenGrowth) ApplyMurklingThreat(m, BodyScale);
         Murklings.Add(m);
         Events.Add(new PlaneEvent(PlaneEventType.FishTurned, f.Position, Vector2.Zero, radius, DamageSource.None));
     }
@@ -135,7 +138,7 @@ public sealed partial class PlaneWorld
             return;
         }
         var p = Player;
-        float speed = (BlightTuning.MurkSpeed + BlightTuning.MurkSpeedPerMenace * Menace) * MurkFishTuning.Speed;
+        float speed = MurkSwimSpeed(m) * MurkFishTuning.Speed;
         Vector2 centre = m.Position, apart = Vector2.Zero;
         if (m.Swarm >= 0)
         {
@@ -168,7 +171,7 @@ public sealed partial class PlaneWorld
         }
         if (wish.Length() > speed) wish = Vector2.Normalize(wish) * speed;
         m.Target = chase ? p.Position : centre;
-        m.Velocity = MoveToward(m.Velocity, wish, 7f * Dt);
+        m.Velocity = MoveToward(m.Velocity, wish, BlightTuning.MurkAcceleration * Dt);
         Move(ref m.Position, ref m.Velocity, m.Radius, report: false);
 
         // It clings on touch: no hit, only the drain.

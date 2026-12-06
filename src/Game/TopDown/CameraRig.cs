@@ -23,19 +23,20 @@ public partial class CameraRig : Node3D
     /// Downward tilt from the horizontal: 60° (the older look); Flat (the crossover) tilted only a little, FlatTilt, so the
     /// rock's faces show a touch. The watercolour study is overhead.
     /// </summary>
-    public static float Tilt => ArtLook.IsWatercolour ? 90f : Mathf.Clamp((Flat ? FlatTilt : 60f) + TiltOffset, TiltLeast, 90f);
+    static float BaseTilt => ArtLook.IsWatercolour ? 90f : Flat ? FlatTilt : 60f;
+    public static float Tilt => Mathf.Clamp(BaseTilt + TiltOffset, TiltLeast, 90f);
 
     /// <summary>
     /// The player's own change to the tilt (degrees, 0.138.0): held C and the mouse moved, or Select and the right stick
     /// (TopDownMain.SyncTilt). Kept for the session, within TiltLeast to overhead.
     /// </summary>
     public static float TiltOffset { get; private set; }
-    public const float TiltLeast = 40f;
+    public const float TiltLeast = 32f;
 
     /// <summary>Tilts the camera by so many degrees (more: nearer overhead).</summary>
     public static void Nudge(float degrees)
     {
-        float base_ = Flat ? FlatTilt : 60f;
+        float base_ = BaseTilt;
         TiltOffset = Mathf.Clamp(TiltOffset + degrees, TiltLeast - base_, 90f - base_);
     }
     const float Yaw = 0f;
@@ -49,7 +50,7 @@ public partial class CameraRig : Node3D
         // (North up, no yaw: the screen's directions are the swim plane's.)
         return new System.Numerics.Vector2(screen.X, screen.Y);
     }
-    public const float FlatTilt = 78f;
+    public const float FlatTilt = 72f;
     /// <summary>A wide lens near (0.118.0; 35° at 55 m before): the swim plane framed as before, the reef's layers drawn apart by their parallax.</summary>
     public const float Fov = 50f;
 
@@ -83,6 +84,7 @@ public partial class CameraRig : Node3D
     }
 
     public Camera3D Camera { get; private set; } = null!;
+    public float TrackedBodyScale { get; private set; } = 1f;
     /// <summary>The dive pulls the camera in (1 is the usual distance).</summary>
     public float Zoom { get; set; } = 1f;
     /// <summary>The boss battle's draw-in (1 otherwise, BossZoom in it), eased by Tense.</summary>
@@ -273,10 +275,24 @@ public partial class CameraRig : Node3D
     }
 
     /// <summary>The elite murklings' pulls (BlightView.Pulls): hot air drawn in to each.</summary>
-    public void SetPulls(Vector4[] pulls, int count)
+    public void SetPulls(Vector4[] pulls, Vector2[] directions, int count)
     {
         _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("pulls"), pulls);
+        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("pull_directions"), directions);
         _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("pull_count"), count);
+    }
+
+    /// <summary>(0.169.0) The bubble vaults dissolving (VaultView.Heats): a breath of hot air over each.</summary>
+    public void SetHeats(Vector4[] heats, int count)
+    {
+        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("heats"), heats);
+        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("heat_count"), count);
+    }
+
+    public void SetOralArmHeat(Vector4 heat, Vector2 direction)
+    {
+        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("oral_arm_heat"), heat);
+        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("oral_arm_heading"), direction);
     }
 
     /// <summary>The currents' shimmer (CurrentView): the map of them over her plane, and each one's roll and strength.</summary>
@@ -289,14 +305,17 @@ public partial class CameraRig : Node3D
         _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("current_count"), count);
     }
 
-    /// <summary>The wakes of everything that swims (WakeField), or none.</summary>
-    public void SetWakes(OctoShoots.Game.Fx.WakeField? wakes)
+    /// <summary>The displacement field of nearby movement (WakeField).</summary>
+    public void SetWakes(OctoShoots.Game.Fx.WakeField wakes, bool reducedMotion)
     {
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("wake_on"), wakes?.Texture is null ? 0f : 1f);
-        if (wakes?.Texture is not { } map) return;
+        bool active = wakes.Active && wakes.Texture is not null;
+        float gain = reducedMotion ? 0.32f : 1f;
+        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("wake_gain"), active ? gain : 0f);
+        if (!active) return;
+        var map = wakes.Texture!;
         _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("wake_map"), map);
         _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("wake_origin"), wakes.Origin);
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("wake_span"), OctoShoots.Game.Fx.WakeField.Span);
+        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("wake_span"), wakes.Span);
     }
 
     /// <summary>The swells in the water round her (WaterSwells): where, how old and strong, and the way she was going.</summary>
@@ -305,6 +324,12 @@ public partial class CameraRig : Node3D
         _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("swells"), swells.Rings);
         _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("swell_dirs"), swells.Dirs);
         _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("swell_count"), swells.Count);
+    }
+
+    public void SetPearlCalls(PearlCallView calls)
+    {
+        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("pearl_call_count"), calls.Count);
+        if (calls.Count > 0) _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("pearl_calls"), calls.Fronts);
     }
 
     /// <summary>The fish far under her plane (DeepShoals): where they are and how they swim.</summary>
@@ -398,8 +423,9 @@ public partial class CameraRig : Node3D
     /// Follow a point on the swim band; snap jumps straight there (level start, teleports). The camera centres look
     /// metres past it (the level-up frames her at the screen's left); her halo stays on the point itself.
     /// </summary>
-    public void Track(Vector3 focus, float dt, bool snap = false, Vector3 look = default)
+    public void Track(Vector3 focus, float dt, bool snap = false, Vector3 look = default, float bodyScale = 1f)
     {
+        TrackedBodyScale = bodyScale;
         TickBlurs(dt);
         var aim = focus + look;
         if (snap || !_snapped)
@@ -412,8 +438,10 @@ public partial class CameraRig : Node3D
             _focus = _focus.Lerp(aim, 1f - Mathf.Exp(-Follow * dt));
         }
         float tilt = Mathf.DegToRad(Tilt);
-        float away = _distance * Zoom * Close;
         var basis = ViewBasis;
+        float away = _distance * Zoom * Close * bodyScale;
+        if (Camera.Projection == Camera3D.ProjectionType.Perspective)
+            away += (bodyScale - 1f) * basis.Z.Dot(_focus - focus);
         Vector3 offset = basis.Z * away;
         // (Flat: the same ground framed as the perspective camera frames at the followed point; drawing in narrows it.)
         if (Camera.Projection == Camera3D.ProjectionType.Orthogonal) Camera.Size = 2f * away * Mathf.Tan(Mathf.DegToRad(Fov) * 0.5f);

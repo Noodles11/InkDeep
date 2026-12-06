@@ -145,7 +145,6 @@ public static class PearlKey
                 ActiveAction.Prism => new[] { Damage, Health, ShotSpeed },
                 ActiveAction.PushWave => new[] { Knockback, Defence },
                 ActiveAction.BubbleShield or ActiveAction.InkCloud => new[] { Defence },
-                ActiveAction.WhaleSong => new[] { Health },
                 ActiveAction.ConchHorn => new[] { Knockback, Slow },
                 ActiveAction.TidalWave => new[] { Knockback, Damage },
                 ActiveAction.TreasureMap => new[] { Wayfinding },

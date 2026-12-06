@@ -67,7 +67,7 @@ public class PlanePearlEffectTests
             Assert.True(Catalog.Value.Contains(id), id);
             var item = Catalog.Value[id];
             if (item.Kind == ItemKind.Active)
-                Assert.Contains(item.Active!.Action, new[] { ActiveAction.BubbleShield, ActiveAction.WhaleSong, ActiveAction.Prism, ActiveAction.PushWave, ActiveAction.InkCloud, ActiveAction.ConchHorn, ActiveAction.GlowBurst });
+                Assert.Contains(item.Active!.Action, new[] { ActiveAction.BubbleShield, ActiveAction.Prism, ActiveAction.PushWave, ActiveAction.InkCloud, ActiveAction.ConchHorn, ActiveAction.GlowBurst });
             else
                 Assert.True(item.Shot is not null || item.Stats.Count > 0 || item.Flags.Count > 0 || item.Effects.Count > 0, id);
         }
@@ -80,8 +80,8 @@ public class PlanePearlEffectTests
         w.Player.Hp = 50f;
         w.Pearls.Add(new PlanePearl { ItemId = "coral_crown", Position = w.Player.Position });
         w.StepRitual();
-        Assert.Equal(120f, w.Run.MaxHp);
-        Assert.Equal(70f, w.Player.Hp);
+        Assert.Equal(170f, w.Run.MaxHp);
+        Assert.Equal(70f, w.Player.Hp, 0.05f);
 
         w.Step(Fire);
         var shot = w.Shots.Single(s => s.FromPlayer);
@@ -95,8 +95,8 @@ public class PlanePearlEffectTests
         w.Player.Hp = 90f;
         w.Pearls.Add(new PlanePearl { ItemId = "moon_jelly_heart", Position = w.Player.Position });
         w.StepRitual();
-        Assert.Equal(120f, w.Run.MaxHp);
-        Assert.Equal(110f, w.Player.Hp);
+        Assert.Equal(170f, w.Run.MaxHp);
+        Assert.Equal(110f, w.Player.Hp, 0.05f);
     }
 
     [Fact]
@@ -206,25 +206,26 @@ public class PlanePearlEffectTests
     }
 
     [Fact]
-    public void BubbleShieldTurnsHitsAwayThenRecharges()
+    public void BubbleShieldTurnsHitsAwayAndCostsHerLumens()
     {
         var w = World("bubble_shield");
-        Assert.Equal(1f, w.Run.ActiveCharge);
+        var p = w.Player;
+        float full = p.Hp;
+        Assert.Equal(LumenTuning.Active, w.ActiveCost);
         w.Step(new PlaneInput { UseActive = true });
         Assert.Contains(w.Events, e => e.Type == PlaneEventType.ActiveUsed);
-        Assert.Equal(0f, w.Run.ActiveCharge, 3);
+        Assert.Equal(full - LumenTuning.Active * LumenTuning.Hp, p.Hp, 0.05f);
 
-        var p = w.Player;
+        float hp = p.Hp;
         w.Shots.Add(new PlaneShot { Position = p.Position, Line = p.Position, Velocity = Vector2.UnitX, Life = 1f, Needle = true, Damage = 8f, Radius = 0.18f });
         w.Step(default);
-        Assert.Equal(100f, p.Hp);
+        Assert.Equal(hp, p.Hp, 0.05f);
         Assert.Contains(w.Events, e => e.Type == PlaneEventType.ShieldBlocked);
 
-        // Not ready again until it has recharged (20 s).
+        // Not with less than its cost left.
+        p.Hp = LumenTuning.Active * LumenTuning.Hp * 0.9f;
         w.Step(new PlaneInput { UseActive = true });
         Assert.Contains(w.Events, e => e.Type == PlaneEventType.ActiveNotReady);
-        for (int i = 0; i < 20 * PlaneWorld.TickRate; i++) w.Step(default);
-        Assert.Equal(1f, w.Run.ActiveCharge);
     }
 
     [Fact]
@@ -280,27 +281,13 @@ public class PlanePearlEffectTests
     }
 
     [Fact]
-    public void WhaleSongHealsOnlyWhenHurt()
-    {
-        var w = World("whale_song");
-        w.Step(new PlaneInput { UseActive = true });
-        Assert.Contains(w.Events, e => e.Type == PlaneEventType.ActiveDenied);
-        Assert.Equal(1f, w.Run.ActiveCharge);
-
-        w.Player.Hp = 40f;
-        w.Step(new PlaneInput { UseActive = true });
-        Assert.Equal(75f, w.Player.Hp);
-        Assert.Equal(0f, w.Run.ActiveCharge, 3);
-    }
-
-    [Fact]
     public void ANewActivePearlReplacesTheOldOneCharged()
     {
         var w = World("bubble_shield");
         w.Step(new PlaneInput { UseActive = true });
-        w.Pearls.Add(new PlanePearl { ItemId = "whale_song", Position = w.Player.Position });
+        w.Pearls.Add(new PlanePearl { ItemId = "glow_burst", Position = w.Player.Position });
         w.StepRitual();
-        Assert.Equal("whale_song", w.Run.Active!.Id);
+        Assert.Equal("glow_burst", w.Run.Active!.Id);
         Assert.Equal(1f, w.Run.ActiveCharge);
     }
 }

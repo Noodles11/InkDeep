@@ -1,189 +1,248 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Plane;
+using SVec = System.Numerics.Vector2;
 
 namespace OctoShoots.Game.Fx;
 
-/// <summary>
-/// The wakes of everything that swims (docs/VISUAL-SHOWCASE.md): as a motorboat seen from above, a moving body leaves a V
-/// of disturbed water behind it, drawn as the game's moving water is (hot air over a road: the picture bent, no lines, no
-/// colour). Each wake is the body's own last Period seconds: from each point of its way since, an arm out to either side
-/// as far as the water has spread from it (the Kelvin wake's 19.5°), fading as it ages; so the faster it swims, the
-/// longer its arms, and a body that stops leaves nothing within a moment. Clementine, every creature, the reef's fish,
-/// her shells in flight. Baked each frame into a map round her (Span metres, PerMetre cells a metre: each cell the way
-/// the water is pushed there, and how hard), which the post pass bends the picture by (topdown_post's wake_map).
-/// </summary>
+/// <summary>Recent paths of moving bodies, baked as outward water displacement for the camera's refraction pass.</summary>
 public sealed class WakeField
 {
-    /// <summary>How long a body's way shows behind it (s), how far the water spreads to each side for each metre behind (the Kelvin wake's tan 19.5°), and how wide an arm is (m).</summary>
-    public const float Period = 0.55f, Spread = 0.36f, Width = 0.55f;
-    /// <summary>Slower than this (m/s) a body leaves no wake; the speed (m/s) at which its wake is at its strongest.</summary>
-    public const float Least = 0.6f, Full = 6f;
-    /// <summary>The map round her: metres a side and cells a metre.</summary>
-    public const float Span = 64f;
-    const int PerMetre = 3, N = (int)(Span * PerMetre);
-    /// <summary>The most bodies drawn (the nearest her).</summary>
-    const int Most = 64;
+    const int Resolution = 192;
+    const float Period = 0.66f, Spread = 0.36f, SampleInterval = 1f / 32f;
+    const float LeastSpeed = 0.12f, FullSpeed = 6f;
+    const float Plane = LevelMap.SwimBand + 0.4f;
 
     sealed class Trail
     {
-        public readonly List<(System.Numerics.Vector2 At, float Time)> Way = new();
-        public float Radius;
-        public int Seen;
+        public readonly List<(Vector3 At, float Time)> Way = new();
+        public float Radius, Gain, Life;
     }
 
     readonly Dictionary<object, Trail> _trails = new();
-    readonly float[] _push = new float[N * N * 2];
-    readonly byte[] _bytes = new byte[N * N * 2];
+    readonly List<object> _expired = new();
+    readonly object _armTip = new();
+    readonly float[] _push = new float[Resolution * Resolution * 2];
+    readonly byte[] _bytes = new byte[Resolution * Resolution * 2];
     Image? _image;
-    float _time;
-    int _frame;
+    float _time, _cell;
+    SVec _centre, _offset;
 
     public ImageTexture? Texture { get; private set; }
-    /// <summary>The map's corner (world x, z).</summary>
     public Vector2 Origin { get; private set; }
+    public float Span { get; private set; }
+    public bool Active { get; private set; }
 
     public void Clear()
     {
         _trails.Clear();
-        Array.Clear(_push);
+        _time = 0f;
+        Active = false;
     }
 
-    /// <summary>One frame: every body's way kept, and the wakes baked round <paramref name="her"/>.</summary>
-    public void Step(PlaneWorld world, float dt, System.Numerics.Vector2 her)
+    public void Step(PlaneWorld world, Vector3 bell, Vector3? armTip, IEnumerable<(PlanePearl Pearl, Vector3 At)> pearls,
+        SVec offset, Camera3D camera, float span, float dt, bool trackBodies)
     {
         _time += dt;
-        _frame++;
-        var bodies = new List<(object Key, System.Numerics.Vector2 At, float Radius)>(128);
-        bodies.Add((world.Player, world.Player.Position, world.Radius));
-        foreach (var m in world.Murklings) if (m.Alive && !m.Budding) bodies.Add((m, m.Position, m.Radius));
-        foreach (var m in world.Mobs) if (m.Alive) bodies.Add((m, m.Position, 0.5f));
-        foreach (var f in world.Fish) bodies.Add((f, f.Position, 0.35f));
-        foreach (var f in world.ReefFish) bodies.Add((f, f.Position, 0.18f));
-        foreach (var s in world.Shells) bodies.Add((s, s.Position, 0.12f));
-        foreach (var w in world.Inkwardens) if (w.Alive) bodies.Add((w, w.Position, 0.6f));
-        foreach (var t in world.Thumpsquirts) bodies.Add((t, t.Position, 0.6f));
-        if (world.Boss is { } boss) bodies.Add((boss, boss.Position, boss.Radius));
-        // (The nearest her only, should there be many.)
-        if (bodies.Count > Most) bodies.Sort((a, b) => System.Numerics.Vector2.DistanceSquared(a.At, her).CompareTo(System.Numerics.Vector2.DistanceSquared(b.At, her)));
-        for (int i = 0; i < bodies.Count && i < Most; i++)
+        _offset = offset;
+        _centre = new SVec(bell.X, bell.Z);
+        // Fit the tilted view while keeping each grid cell anchored in sea coordinates.
+        Span = Math.Clamp(MathF.Ceiling(span / 8f) * 8f, 32f, 160f);
+        _cell = Span / Resolution;
+        if (trackBodies)
         {
-            var (key, at, radius) = bodies[i];
-            if (!_trails.TryGetValue(key, out var trail)) _trails[key] = trail = new Trail();
-            trail.Radius = radius;
-            trail.Seen = _frame;
-            // (A body that jumped, a teleport or a change of layer, starts its way again.)
-            if (trail.Way.Count > 0 && System.Numerics.Vector2.Distance(trail.Way[^1].At, at) > 4f) trail.Way.Clear();
-            trail.Way.Add((at, _time));
-            int old = 0;
-            while (old < trail.Way.Count - 1 && _time - trail.Way[old + 1].Time > Period) old++;
-            if (old > 0) trail.Way.RemoveRange(0, old);
+            Track(world.Player, bell, world.Radius, 0.94f, Period + 0.09f);
+            if (armTip is { } tip) Track(_armTip, tip, 0.16f, 0.63f, 0.30f);
+            TrackBodies(world);
+            foreach (var (pearl, at) in pearls) Track(pearl, at, 0.20f, 0.46f, 0.44f);
         }
-        if (_frame % 30 == 0)
-        {
-            var gone = new List<object>();
-            foreach (var (key, trail) in _trails) if (_frame - trail.Seen > 2) gone.Add(key);
-            foreach (var key in gone) _trails.Remove(key);
-        }
-        Bake(her);
+        Bake(camera);
     }
 
-    void Bake(System.Numerics.Vector2 her)
+    void TrackBodies(PlaneWorld world)
     {
-        // (The map's corner on its own cells, so the wakes never swim as she moves.)
-        var origin = new System.Numerics.Vector2(MathF.Floor((her.X - Span / 2f) * PerMetre) / PerMetre, MathF.Floor((her.Y - Span / 2f) * PerMetre) / PerMetre);
-        Origin = new Vector2(origin.X, origin.Y);
-        Array.Clear(_push);
-        foreach (var trail in _trails.Values)
+        if (world.Prism)
+            foreach (var part in world.PrismParts) Track(part, part.Position, world.Radius * PrismTuning.Size);
+
+        foreach (var m in world.Murklings)
+            if (m.Alive && !m.Budding) Track(m, m.Position, m.Activated ? m.Radius : 0.20f, m.Activated ? 0.90f : 0.42f);
+        foreach (var m in world.Mobs)
+            if (m.Alive) Track(m, m.Position, m.Radius);
+        foreach (var w in world.Inkwardens)
+            if (w.Alive) Track(w, w.Position, WardenTuning.Radius);
+        foreach (var b in world.Blotters)
+            if (b.Alive && b.Rise <= 0f) Track(b, b.Position, BlotterTuning.Radius);
+        foreach (var t in world.Thumpsquirts)
+            if (t.Alive) Track(t, t.Position, ThumpTuning.Radius, height: Plane + 1.5f * MathF.Sin(t.LeapT * MathF.PI));
+        foreach (var l in world.Lashjaws)
+            if (l.Alive && l.TongueOut) Track(l, l.Tip, 0.16f, 0.64f, life: 0.32f);
+        if (world.Boss is { Landed: true } boss) Track(boss, boss.Position, boss.Radius, 0.92f, life: 0.80f);
+
+        foreach (var f in world.Fish)
+            if (!f.Gone) Track(f, f.Position, 0.35f, 0.68f);
+        foreach (var f in world.ReefFish)
+            if (!f.Gone) Track(f, f.Position, 0.27f, 0.66f, height: LevelMap.SwimBand - 0.25f);
+        foreach (var f in world.Flounders)
+            if (!f.Gone) Track(f, f.Position, FlounderTuning.Radius, 0.68f, height: LevelMap.SwimBand - 0.25f);
+        foreach (var f in world.Fauna) Track(f, f.Position, 0.30f, 0.60f, height: LevelMap.SwimBand - 0.25f);
+
+        foreach (var s in world.Shots)
+            if (s.Life > 0f) Track(s, s.Position, s.Radius, s.Fast ? 0.44f : 0.66f, life: s.Fast ? 0.23f : 0.43f);
+        foreach (var s in world.MurkShots)
+            if (s.Life > 0f) Track(s, s.Position, s.Radius, 0.73f, life: 0.40f);
+        foreach (var d in world.Darts)
+            if (d.Life > 0f) Track(d, d.Position, d.Ball ? 0.25f : 0.11f, 0.60f, life: 0.28f);
+        foreach (var b in world.Bombs)
+            Track(b, b.Position, 0.37f, 0.73f, height: Plane + 2f * MathF.Sin(b.T * MathF.PI));
+        foreach (var d in world.Debris)
         {
-            if (trail.Seen != _frame || trail.Way.Count < 2) continue;
+            if (!d.Landed && d.Timer >= 0.5f || d.Landed && d.Lain >= 1.5f) continue;
+            float height = d.Landed ? Mathf.Lerp(LevelMap.SwimBand, world.Map.HeightAt(d.Position) + 0.15f, d.Lain / 1.5f)
+                : LevelMap.SwimBand + 36f * d.Timer * d.Timer;
+            Track(d, d.Position, 0.5f, 0.66f, height: height);
+        }
+
+        foreach (var v in world.Vaults)
+            if (!v.Burst && !v.Suppressed && v.Height <= VaultTuning.Band) Track(v, v.Position, v.Radius, 0.55f, height: LevelMap.SwimBand + v.Height);
+        foreach (var s in world.Shells)
+            if (!s.Taken) Track(s, s.Position, 0.14f, 0.40f, life: 0.42f);
+        foreach (var s in world.Specks)
+            if (!s.Gone) Track(s, s.Position, 0.12f, 0.33f, life: 0.36f);
+    }
+
+    void Track(object key, SVec at, float radius, float gain = 0.85f, float life = Period, float height = Plane) =>
+        Track(key, new Vector3(at.X, height, at.Y), radius, gain, life);
+
+    void Track(object key, Vector3 at, float radius, float gain, float life)
+    {
+        float margin = Span * 0.5f + 6f;
+        if (MathF.Abs(at.X - _centre.X) > margin || MathF.Abs(at.Z - _centre.Y) > margin) return;
+        if (!_trails.TryGetValue(key, out var trail)) _trails[key] = trail = new Trail();
+        trail.Radius = radius;
+        trail.Gain = gain;
+        trail.Life = life;
+        at += new Vector3(_offset.X, 0f, _offset.Y);
+        if (trail.Way.Count > 0)
+        {
+            var last = trail.Way[^1];
+            float elapsed = _time - last.Time;
+            float distance = at.DistanceTo(last.At);
+            if (elapsed < SampleInterval && distance < 0.40f) return;
+            // Start a new path after a respawn, jump cut, or a gap in observation. Fast shots can cross metres in a frame.
+            if (elapsed > 0.15f || distance > MathF.Max(4f, elapsed * 150f)) trail.Way.Clear();
+        }
+        trail.Way.Add((at, _time));
+    }
+
+    void Bake(Camera3D camera)
+    {
+        var seaCentre = _centre + _offset;
+        var corner = new SVec(MathF.Floor((seaCentre.X - Span * 0.5f) / _cell), MathF.Floor((seaCentre.Y - Span * 0.5f) / _cell)) * _cell;
+        Origin = new Vector2(corner.X - _offset.X, corner.Y - _offset.Y);
+        var eye = camera.GlobalPosition + new Vector3(_offset.X, 0f, _offset.Y);
+        var sight = -camera.GlobalBasis.Z;
+        bool parallel = camera.Projection == Camera3D.ProjectionType.Orthogonal;
+        Active = false;
+        Array.Clear(_push);
+        foreach (var (key, trail) in _trails)
+        {
             var way = trail.Way;
-            var head = way[^1];
-            // Its speed now (over the last tenth of a second or so).
-            int back = way.Count - 1;
-            while (back > 0 && head.Time - way[back].Time < 0.1f) back--;
-            float span = head.Time - way[back].Time;
-            float speed = span > 1e-4f ? System.Numerics.Vector2.Distance(head.At, way[back].At) / span : 0f;
-            if (speed < Least) continue;
-            float strength = Math.Clamp((speed - Least) / (Full - Least), 0.25f, 1f);
-            // Walking back along its way: each point's arm out to each side as far as the water has spread from it.
-            float behind = 0f;
-            System.Numerics.Vector2? leftWas = null, rightWas = null;
-            float fadeWas = 1f;
-            for (int k = way.Count - 1; k > 0; k--)
+            int old = 0;
+            while (old < way.Count && _time - way[old].Time > trail.Life) old++;
+            // Keep one sample before the lifetime boundary so the tail end can fade within a segment.
+            if (old >= way.Count)
             {
-                var a = way[k].At;
-                var b = way[k - 1].At;
-                var step = a - b;
-                float len = step.Length();
-                if (len < 1e-4f) continue;
-                behind += len;
-                var dir = step / len;
-                var side = new System.Numerics.Vector2(-dir.Y, dir.X);
-                float age = head.Time - way[k - 1].Time;
-                float fade = (1f - age / Period) * strength;
-                if (fade <= 0f) break;
-                float out_ = trail.Radius * 0.8f + behind * Spread;
-                var left = b + side * out_;
-                var right = b - side * out_;
-                if (leftWas is { } l0 && rightWas is { } r0)
+                _expired.Add(key);
+                continue;
+            }
+            if (old > 1) way.RemoveRange(0, old - 1);
+            if (way.Count < 2) continue;
+
+            float behind = 0f;
+            float width = Math.Clamp(trail.Radius * 0.28f + _cell * 1.1f, 0.24f, 1.60f);
+            float gain = Math.Clamp(MathF.Sqrt(trail.Radius / 0.55f), 0.32f, 1.25f) * trail.Gain;
+            var head = Project(way[^1].At);
+            for (int i = way.Count - 1; i > 0; i--)
+            {
+                var start = way[i];
+                var end = way[i - 1];
+                var tail = Project(end.At);
+                var direction = head - tail;
+                float len = direction.Length();
+                float speed = start.At.DistanceTo(end.At) / MathF.Max(start.Time - end.Time, 0.001f);
+                if (len > 0.002f && speed > LeastSpeed)
                 {
-                    Stamp(l0 - origin, left - origin, side, fadeWas, fade);
-                    Stamp(r0 - origin, right - origin, -side, fadeWas, fade);
+                    var along = direction / len;
+                    var side = new SVec(-along.Y, along.X);
+                    float near = trail.Radius * 0.65f + behind * Spread;
+                    behind += len;
+                    float far = trail.Radius * 0.65f + behind * Spread;
+                    float strength = gain * MathF.Sqrt(Math.Clamp((speed - LeastSpeed) / (FullSpeed - LeastSpeed), 0f, 1f));
+                    float a = strength * Fade(start.Time, trail.Life), b = strength * Fade(end.Time, trail.Life);
+                    Stamp(head + side * near, tail + side * far, side, a, b, width);
+                    Stamp(head - side * near, tail - side * far, -side, a, b, width);
+                    // Soft churn in the middle keeps even a short wake readable as the swimmer sets off.
+                    Stamp(head, tail, -along, a * 0.32f, b * 0.32f, width * 0.78f);
                 }
-                else
-                {
-                    // (From its sides at its tail.)
-                    Stamp(a + side * trail.Radius * 0.8f - origin, left - origin, side, fade, fade);
-                    Stamp(a - side * trail.Radius * 0.8f - origin, right - origin, -side, fade, fade);
-                }
-                leftWas = left;
-                rightWas = right;
-                fadeWas = fade;
+                head = tail;
             }
         }
-        for (int i = 0; i < N * N; i++)
-        {
-            _bytes[i * 2] = (byte)Math.Clamp(128f + _push[i * 2] * 127f, 0f, 255f);
-            _bytes[i * 2 + 1] = (byte)Math.Clamp(128f + _push[i * 2 + 1] * 127f, 0f, 255f);
-        }
+        foreach (var key in _expired) _trails.Remove(key);
+        _expired.Clear();
+        if (!Active) return;
+
+        for (int i = 0; i < _push.Length; i++)
+            _bytes[i] = (byte)Math.Clamp(MathF.Round(128f + _push[i] * 127f), 0f, 255f);
         if (_image is null)
         {
-            _image = Image.CreateFromData(N, N, false, Image.Format.Rg8, _bytes);
+            _image = Image.CreateFromData(Resolution, Resolution, false, Image.Format.Rg8, _bytes);
             Texture = ImageTexture.CreateFromImage(_image);
         }
         else
         {
-            _image.SetData(N, N, false, Image.Format.Rg8, _bytes);
+            _image.SetData(Resolution, Resolution, false, Image.Format.Rg8, _bytes);
             Texture!.Update(_image);
+        }
+
+        SVec Project(Vector3 at)
+        {
+            var ground = parallel ? at + sight * ((Plane - at.Y) / MathF.Min(sight.Y, -0.001f))
+                : eye + (at - eye) * ((Plane - eye.Y) / MathF.Min(at.Y - eye.Y, -1.0f));
+            return new SVec(ground.X, ground.Z) - corner;
         }
     }
 
-    /// <summary>One piece of an arm (map metres), the water pushed along <paramref name="push"/>, as hard as its ends' strengths.</summary>
-    void Stamp(System.Numerics.Vector2 p0, System.Numerics.Vector2 p1, System.Numerics.Vector2 push, float s0, float s1)
+    float Fade(float then, float life)
     {
-        var ab = p1 - p0;
-        float len2 = ab.LengthSquared();
-        int x0 = Math.Max(0, (int)((MathF.Min(p0.X, p1.X) - Width) * PerMetre)), x1 = Math.Min(N - 1, (int)((MathF.Max(p0.X, p1.X) + Width) * PerMetre));
-        int y0 = Math.Max(0, (int)((MathF.Min(p0.Y, p1.Y) - Width) * PerMetre)), y1 = Math.Min(N - 1, (int)((MathF.Max(p0.Y, p1.Y) + Width) * PerMetre));
+        float left = Math.Clamp(1f - (_time - then) / life, 0f, 1f);
+        return left * left * (3f - 2f * left);
+    }
+
+    void Stamp(SVec head, SVec tail, SVec flow, float a, float b, float width)
+    {
+        var dir = tail - head;
+        float len2 = dir.LengthSquared(), width2 = width * width;
+        int x0 = Math.Max(0, (int)MathF.Floor((MathF.Min(head.X, tail.X) - width) / _cell));
+        int x1 = Math.Min(Resolution - 1, (int)((MathF.Max(head.X, tail.X) + width) / _cell));
+        int y0 = Math.Max(0, (int)MathF.Floor((MathF.Min(head.Y, tail.Y) - width) / _cell));
+        int y1 = Math.Min(Resolution - 1, (int)((MathF.Max(head.Y, tail.Y) + width) / _cell));
         for (int y = y0; y <= y1; y++)
         for (int x = x0; x <= x1; x++)
         {
-            var p = new System.Numerics.Vector2((x + 0.5f) / PerMetre, (y + 0.5f) / PerMetre);
-            float t = len2 > 1e-8f ? Math.Clamp(System.Numerics.Vector2.Dot(p - p0, ab) / len2, 0f, 1f) : 0f;
-            float d = System.Numerics.Vector2.Distance(p, p0 + ab * t);
-            if (d >= Width) continue;
-            float k = 1f - d / Width;
-            float w = k * k * (s0 + (s1 - s0) * t);
-            int i = (y * N + x) * 2;
-            // (The strongest push a cell is given, not their sum: arms crossing do not pile up.)
-            float px = push.X * w, py = push.Y * w;
-            if (px * px + py * py > _push[i] * _push[i] + _push[i + 1] * _push[i + 1])
-            {
-                _push[i] = px;
-                _push[i + 1] = py;
-            }
+            var p = new SVec((x + 0.5f) * _cell, (y + 0.5f) * _cell) - head;
+            float t = len2 > 1e-8f ? Math.Clamp(SVec.Dot(p, dir) / len2, 0f, 1f) : 0f;
+            float d2 = (p - dir * t).LengthSquared();
+            if (d2 >= width2) continue;
+            float k = 1f - MathF.Sqrt(d2) / width;
+            var push = flow * (k * k * (3f - 2f * k) * (a + (b - a) * t));
+            int i = (y * Resolution + x) * 2;
+            if (push.LengthSquared() <= _push[i] * _push[i] + _push[i + 1] * _push[i + 1]) continue;
+            // Crossed wakes inherit the stronger disturbance rather than adding up to a screen-wide wobble.
+            _push[i] = push.X;
+            _push[i + 1] = push.Y;
+            Active = true;
         }
     }
 }

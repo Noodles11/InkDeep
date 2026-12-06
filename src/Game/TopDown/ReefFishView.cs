@@ -222,7 +222,8 @@ public partial class ReefFishView : Node3D
             float turn = Mathf.Clamp(f.TurnRate / 2.5f, -1f, 1f);
             // In its school's arrow (lit by her), it shines and is drawn a little larger, so the arrow reads.
             float shine = f.Kind == ReefFishKind.Chromis && f.Host >= 0 && f.Host < world.Schools.Count ? world.Schools[f.Host].Form : 0f;
-            var basis = (new Basis(Vector3.Up, p.Yaw) * new Basis(Vector3.Right, p.Roll) * new Basis(Vector3.Back, p.Pitch)).Scaled(Vector3.One * (1f - 0.35f * ink) * (1f + 0.7f * shine));
+            float scale = ReefFishMeshes.DisplayScale * (1f - 0.35f * ink) * (1f + 0.7f * shine);
+            var basis = (new Basis(Vector3.Up, p.Yaw) * new Basis(Vector3.Right, p.Roll) * new Basis(Vector3.Back, p.Pitch)).Scaled(Vector3.One * scale);
             var at = new Vector3(f.Position.X, p.Height + bob, f.Position.Y);
             group.Mesh.SetInstanceTransform(p.Slot, new Transform3D(basis, at));
             group.Mesh.SetInstanceCustomData(p.Slot, new Color(p.Tail, p.Fin, p.Swim, turn));
@@ -231,7 +232,8 @@ public partial class ReefFishView : Node3D
             group.Max = group.Max.Max(at);
         }
         // Each group's bounds round its fish (a body length and its swing spare), so the camera skips the ones out of view.
+        var padding = Vector3.One * ReefFishMeshes.DisplayScale;
         foreach (var g in _groups)
-            if (g.Min.X <= g.Max.X) g.Mesh.CustomAabb = new Aabb(g.Min - Vector3.One, g.Max - g.Min + Vector3.One * 2f);
+            if (g.Min.X <= g.Max.X) g.Mesh.CustomAabb = new Aabb(g.Min - padding, g.Max - g.Min + 2f * padding);
     }
 }

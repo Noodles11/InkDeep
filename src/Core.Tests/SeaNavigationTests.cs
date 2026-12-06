@@ -66,14 +66,37 @@ public class SeaNavigationTests
             var origin = new Vector2(MathF.Floor(arrival.X) - 55f, MathF.Floor(arrival.Y) - 55f);
             sea.Fill(map, origin);
             var places = sea.Places.In(origin, origin + new Vector2(map.Size));
-            var routes = SeaRoutes.Choose(map, origin, arrival - origin, sea.Seed, places, sea.Arena);
-            Assert.True(routes.Length == 2, $"Seed {seed}, slice {slice} supplied {routes.Length} routes.");
+            bool deal = PlaceRules.HasCrabDeal(seed, slice);
+            var routes = SeaRoutes.Choose(map, origin, arrival - origin, sea.Seed, places, sea.Arena, deal);
+            Assert.True(routes.Length == (deal ? 3 : 2), $"Seed {seed}, slice {slice} supplied {routes.Length} routes.");
             Assert.Equal(SeaRouteKind.Spring, routes[0].Kind);
             Assert.Equal(SeaRouteKind.GuardedPearl, routes[1].Kind);
             Assert.True(Vector2.Distance(routes[0].At, routes[1].At) >= 12f);
+            Assert.DoesNotContain(places, p => p.Kind is PoiKind.CrabDeal or PoiKind.Shrine);
             var water = LevelValidator.Distances(map, arrival - origin, clearance: 0.65f);
             Assert.All(routes, route => Assert.InRange(LevelValidator.DistanceAt(water, route.At - origin), 9f, 92f));
         }
+    }
+
+    [Fact]
+    public void Crab_deals_roll_at_half_chance_from_depth_four_with_a_depth_between_deals()
+    {
+        var eligible = new int[10];
+        var deals = new int[10];
+        for (ulong seed = 0; seed < 1000; seed++)
+        {
+            bool previous = false;
+            for (int depth = 1; depth <= 9; depth++)
+            {
+                bool deal = PlaceRules.HasCrabDeal(seed, depth);
+                if (depth < 4 || previous) Assert.False(deal);
+                else eligible[depth]++;
+                if (deal) deals[depth]++;
+                previous = deal;
+            }
+        }
+        for (int depth = 4; depth <= 9; depth++)
+            Assert.InRange(deals[depth] / (float)eligible[depth], 0.43f, 0.57f);
     }
 
     [Fact]

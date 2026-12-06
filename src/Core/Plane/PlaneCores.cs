@@ -7,13 +7,15 @@ namespace OctoShoots.Core.Plane;
 /// <summary>
 /// A freed murkling's core (docs/LIGHT-AND-GRAPH.md §4.2): when its meter runs out, its ink shell splashes apart
 /// and the light it had drunk hangs where it was, fading over Life seconds. Touching it (within Reach of her) gives her
-/// Light HP (PrimeLight for a prime's, LesserLight for a turned fish's), never past her max. Her Remora Sucker (the
+/// Light HP (PrimeLight for a prime's, LesserLight for a turned fish's), even above her refill limit in a dive.
+/// Her Remora Sucker (the
 /// magnet) draws cores to her from as far as it draws shells.
 /// </summary>
 public static class CoreTuning
 {
     public const float Life = 1f, Reach = 0.9f;
     public const float Light = 4f, PrimeLight = 20f, LesserLight = 2f;
+    public const float StandardRadius = 0.9f;
 }
 
 /// <summary>A freed murkling's light, hanging a moment where it was freed.</summary>
@@ -38,6 +40,7 @@ public sealed partial class PlaneWorld
     {
         if (m.Brood) return;
         float light = m.Prime ? CoreTuning.PrimeLight : m.Lesser ? CoreTuning.LesserLight : CoreTuning.Light;
+        light *= m.Sized ? m.Full / CoreTuning.StandardRadius : MathF.Max(1f, m.FixedGrowth);
         Cores.Add(new PlaneCore { Position = m.Position, Light = light });
     }
 
@@ -68,10 +71,10 @@ public sealed partial class PlaneWorld
             else core.Velocity = Vector2.Zero;
             if (Vector2.Distance(core.Position, p.Position) > Radius + CoreTuning.Reach) continue;
             core.Taken = true;
-            float healed = MathF.Min(core.Light, MathF.Max(Run.MaxHp - p.Hp, 0f));
-            p.Hp += healed;
+            float before = p.Hp;
+            Gain(LumenTuning.Of(core.Light), pastMax: Options.LumenGrowth);
             Stats.CoresTaken++;
-            Events.Add(new PlaneEvent(PlaneEventType.CoreTaken, core.Position, Vector2.Zero, healed));
+            Events.Add(new PlaneEvent(PlaneEventType.CoreTaken, core.Position, Vector2.Zero, p.Hp - before));
         }
         Cores.RemoveAll(c => c.Taken);
     }

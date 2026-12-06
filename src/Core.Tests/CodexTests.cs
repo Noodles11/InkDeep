@@ -28,7 +28,7 @@ public class CodexTests
     [Fact]
     public void Every_kind_the_world_can_report_has_an_entry()
     {
-        foreach (var k in Enum.GetValues<PoiKind>().Where(k => k is not (PoiKind.Start or PoiKind.Exit or PoiKind.Hole)))
+        foreach (var k in Enum.GetValues<PoiKind>().Where(k => k is not (PoiKind.Start or PoiKind.Exit or PoiKind.Hole or PoiKind.Shrine)))
             Assert.True(Codex.Has(Codex.Place(k)), k.ToString());
         foreach (var b in Enum.GetValues<Biome>()) Assert.True(Codex.Has(Codex.Biome(b)), b.ToString());
         foreach (var c in Enum.GetValues<BossConcept>()) Assert.True(Codex.Has(Codex.Boss(c)), c.ToString());

@@ -170,7 +170,7 @@ stolen ember. It stands on the floor where the floor comes near her plane and ha
 - **The rest:** 2.5 s upright, heaving: the best moment to strike it.
 - **Freeing it:** its corruption meter is 90 × (1 + 1.2 × Menace) (about 9 default shots), regrowing 20/s after 1 s
   without a hit; anything but the leap can be struck (her shots, pops, surges, bursts; homing bubbles seek it). Freed,
-  its ink pops off it (see evaporation below), cleansing 4 m; it leaves 2–3 shells, and a pale, translucent sea squirt is left settled on the
+  its ink pops off it (see evaporation below), cleansing 4 m (no shells since 0.167.0), and a pale, translucent sea squirt is left settled on the
   floor where it was.
 
 ## Inkwardens (`Inkwarden`, `PlaneInkwardens.cs`)
@@ -218,7 +218,7 @@ poking out of the rock at her height; it never moves.
   freed. Until then it hunts on. An Inkwarden can ward it like any kin.
 - **Fish:** with her out of its fan (or held by another), it lashes the nearest reef fish in it, reels it in and
   swallows it, chewing 4 s: her chance to strike.
-- **Freed:** it pops (see evaporation below), cleansing 3 m, and leaves 3–4 shells; every fish it swallowed swims back out alive (and off away from her, gone as any freed fish), and the
+- **Freed:** it pops (see evaporation below), cleansing 3 m (no shells since 0.167.0); every fish it swallowed swims back out alive (and off away from her, gone as any freed fish), and the
   healthy moray draws back into its hole.
 
 ## Dens (`Den`, `PlaneDens.cs`)
@@ -227,19 +227,19 @@ Every nave (a chamber off the main route) that holds no place holds a den: a kno
 (DESIGN-TOPDOWN §4.9 has the rules). Its ground lies thick with ink. A murkling or more waits in it (1 plus 1 per
 Menace, drifting back into the nave while she is away), and most dens have a heart: a Blightroot (its guardians bud
 round it as ever), a Thumpsquirt, or an Inkwarden warding the murklings (free the warden first). When every creature
-of it is freed and no murkling is left in the nave, the battle is over: it pays out shells (4 plus 2 per Menace) and, 40% of the time, a light orb (`DenCleared`, a bell),
+of it is freed and no murkling is left in the nave, the battle is over: it pays out shells (4 plus 2 per Menace) and, 40% of the time, an orb's worth of lumens (0.12, as specks; a light orb before 0.167.0) (`DenCleared`, a bell),
 and an unseen cleansing wave runs out from its middle over the whole nave at 14 m/s (out to 3 m past its rim,
 `Den.Wave`), clearing all it passes: its work is seen only as the corruption going up in magic particles, ring by ring,
 as her light clears it. No ring of light is drawn.
 
-## Light orbs
+## Loot
 
 With the corruption on there are no pots (`PlaneOptions.Vases` is off), and nothing lies buried under the ink: loot
 comes from what she frees, the places and the shop.
 
-**Light orbs** replace hearts everywhere: drops and the shop's top-up stand. Each is a bubble with her light
-inside, like her old bubble shots, with a soft halo and a warm light. It washes 12 corruption away. The sim still calls
-it `PlaneHeart`. She takes one only when corrupted at all; otherwise it waits.
+Since 0.167.0 a freed creature leaves only lumens: its specks (`StepSpecks` on `MobDefeated`) and a murkling's core,
+never shells. There are no light (healing) orbs any more: wherever one could be left (a prime, a den's payout, a pot, a
+bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spilled as specks.
 
 ## Murklings (`Murkling`)
 
@@ -316,10 +316,10 @@ it `PlaneHeart`. She takes one only when corrupted at all; otherwise it waits.
   rises as the murkling (see the look of a birth above). Guard buds drink the same way.
 - **Cap:** 2 + 1.5 × Menace per area. An area cleansed past 80% stops budding for good.
 - **The arena** never buds: its only murklings are Drippus Prime's brood (below).
-- **Movement:** 2.6 + 0.4 × Menace m/s (she cruises at 6), toward the brightest light within 14 m, her or one of her hanging bubbles (a merged one
+- **Movement:** 7.8 + 0.4 × Menace m/s (she cruises at 6), toward the brightest light within 14 m, her or one of her hanging bubbles (a merged one
   shines brighter than her). This makes bait and herding possible.
 - **A prime's attack** (0.152.0: only a prime throws; a big murkling is no prime and never throws): a black orb, a piece of itself, thrown when she is within 9 m and in sight, for 7 damage (its radius
-  0.1 m). **The telegraph is a slingshot** (0.55 s ÷ (1 + 0.3 × Menace)): it bends back away from its aim into a
+  0.1 m). **The telegraph is a slingshot** (0.78 s ÷ (1 + 0.3 × Menace) for a prime): it bends back away from its aim into a
   C, its middle hauled back and its tips left reaching toward her, trembling and shivering with the effort, its
   liquid body sloshing back away from its aim with the strain, its aim following her as it draws; it crawls at a quarter of its pace meanwhile. For the last 0.12 s its aim is locked and it
   snaps forward through the opposite arc, the piece swelling out of its front on a narrowing neck. The drop parts
@@ -335,50 +335,64 @@ it `PlaneHeart`. She takes one only when corrupted at all; otherwise it waits.
   as one corruption number a second, summed over it. A dash bursts her light: each clinging murkling is thrown off
   (9 m/s), losing one default shot's worth (10) of its meter, and is dazed for 0.7 s. Then it chases her again. One
   already worn down bursts. The dash shows as a small light burst, not an ink cloud.
-- **A murkling's size is its corruption** (`PlaneMurkSize.cs`, `MurkSizeTuning`). Each one budded from the ink has a
-  full size of its own: a radius from 0.5 to 1.5 m, skewed small (0.151.0: the least as big as a regular one was,
-  the biggest a large blot). Its meter is a plain murkling's (36 × (1 + 1.2 × Menace), for a 0.45 m one) × its ink
-  round its core against a plain one's, read at the size it would have had before the sizes grew (0.36–0.68 m,
-  `MeterLeast`–`MeterMost`), so a bigger body is no tougher than before and an elite holds over twice a lesser one's. As her light (or anything else) takes its corruption it shrinks toward its glowing core (0.275 m, the size of
-  the core it leaves), its core's glow filling more of it, and it is freed the moment it is no bigger than its core.
-  Its body (what it collides as, what her light finds) shrinks with it. Out of every light of hers for 1 s, and
-  unhit as long, it grows back toward its full size, 12% of its meter a second. One strong (merged) shot still
-  empties it at once; passing through a throw halves a shot's light.
-- **Its grade is its full size, and its grade its loot:** a **lesser** one (under 0.69 m) leaves no shells, a
-  **regular** one 1–2, an **elite** (over 1.25 m) 5–10. Every one leaves its core of light, and over cleansed ground
-  drops its ember, which blooms a 2.6 m patch of colour. Primes, turned fish ("lesser murklings" below, a different
-  thing from a lesser-grade murkling) and their loot are as before.
+- **A murkling's size and corruption** (0.178.0, `PlaneMurkSize.cs`). Each one budded from the ink has a native
+  radius from 0.5 to 1.5 m, skewed small. Its shell grows 65% of its native size per point of Menace.
+  Corruption capacity and damage scale with its size relative to Clementine's. When her size changes, the
+  corruption meter keeps its remaining percentage, preserving the growth of the core. The collision
+  and shell radius stay full while the core grows with damage. The murkling is freed when the core fills the shell
+  and the corruption meter is empty. After one second unlit and unhit, corruption recovers at 12% of its meter a second
+  and the core recedes.
+- **Its grade follows its native size:** a **lesser** one (under 0.69 m), a **regular** one, an **elite** (over 1.25 m).
+  It leaves its stored specks and a core whose lumen value grows with shell size. Over cleansed ground it also
+  drops its ember, which blooms a 2.6 m patch of colour. The core adds lumens even above her refill limit.
 
 - **Its grade is how it goes for her** (0.151.0, `PlaneMurkStrike.cs`, `MurkStrikeTuning`; `MurkSizeTests`): a sized
   murkling never throws and no school rings her. Once it sees her (sensed as its kind senses her, or woken by her light
-  and locked on her) and she is within 6 m and in sight, a lesser or regular one edges toward her and every 2.2 s
-  (÷ 1 + 0.25 × Menace) winds up as a throw did (the slingshot bend, 0.55 s ÷ 1 + 0.3 × Menace, its aim on her till the
-  snap) and flings its whole body along its locked aim, 15 m/s for 0.38 s: she can swim out of its line. A **lesser**
-  one that meets her sticks to her and drinks her light as a clinging seeker does; a **regular** one strikes her (7)
-  and knocks her away at 11 m/s for each metre of its radius, bouncing back off her. An **elite** one never dashes: it
-  holds where it is and, within 8 m of its body and in sight, draws her in, 3 m/s at its body, 30% of that at the edge
-  of its reach; touching it hurts (6) and shoves her back out, and she is never drawn inside it. Drawn (0.154.0,
-  `murkling_ruby.gdshaderinc`): the wind-up is the slingshot the liquid murklings threw with, bent back away from her
-  into a C, its middle hauled back and its tips reaching toward her, trembling, then snapping forward; flung, it is a
-  tear drop, round and thick at the front toward her, drawn out behind into a tapering tail whose end dissolves in an
-  ordered dither as it flies. An elite's pull is hot air drawn in to it (the post pass's `pulls`, from
-  `BlightView.Pulls`): a radial current running inward in waves, out to its reach, eased in and out with the pull.
+  and locked on her) it rushes her. In sight and within 6 m, a lesser or regular one starts its first wind-up as soon
+  as it wakes. Afterwards it winds up every 2.2 s (÷ 1 + 0.25 × Menace). It bends back into a slingshot for 0.42 s ÷
+  (1 + 0.3 × Menace), then flings its whole body along its locked aim. A **lesser** one charges at 23 m/s for
+  0.29 s. It sticks to her and drinks her light as a clinging seeker does. A **regular** one strikes her and
+  knocks her away at 11 m/s for each metre of its radius, bouncing back off her. An **elite** stops and draws her in
+  once she is in sight and in range. Its pull starts at 12 m beyond its body for the smallest elite. Larger elites
+  pull harder and reach farther, with the wave matching the pull radius. The pull beats her normal swim. Her dash
+  can break free. Damage from charges and elite contact, and the light drained while clinging, scale with shell
+  size relative to Clementine. Touching an elite hurts and shoves her back out, and
+  she is never drawn inside it.
+- **Regular murkling movement** (0.177.0, `MurkStrikeTuning`): once awake, it releases one hop at a time,
+  traveling 1.65 shell edges in 0.46 s and pausing for 0.13 s. It rolls around its path, accelerating and
+  decelerating on each hop. For a dash it aims one corner at Clementine and flashes that tip in the final 0.12 s
+  of the wind-up. The dash covers 5.6 edges in 0.25 s, accelerating through the end with the shell held steady.
+  A collision can cut the motion short.
+- **Silhouettes** (0.172.0, `MurklingShell`): a lesser murkling is a thick comma with a full end and a short,
+  blunt hook that turns toward Clementine as it clings. Since 0.177.0, a regular one is a beveled tetrahedron
+  with four corners and four visible facets as it rolls. An elite rests as a rounded
+  cylinder. As it pulls, it turns its opening toward Clementine and curls into a horseshoe with a rounded back,
+  long parallel arms and flat poles (0.173.0). Each pole holds a core, one indigo. The refracted waves and the
+  fraying edge are on the open side of the horseshoe.
+- **Magnet locomotion** (0.179.0, `PlaneMagnet.cs`): while straight, one end makes a power stroke every
+  half-second as the other feathers and recovers. The stroke length is chosen from the thrust needed for the
+  current swim, up to what the fin can reach. Quadratic drag from each end's motion through water drives the
+  body and applies yaw through the fin's lever arm. The body adds drag and has inertia, both scaled with size.
+  The fins tuck when the shell starts to fold. Folding and straightening each take one second with a small
+  overshoot before settling. The horseshoe holds station and the fins resume only once the tube is straight.
+- **Shell lighting**:
   Every murkling body wears a faint line about a pixel wide round its silhouette in the reef boundary's hue away from
   her (`outline` in `murkling_ruby.gdshaderinc` and `murkling.gdshaderinc`); a ruby murkling's turns the red of its
   core as its core reddens, and as it turns fully red the outline ripples out three times (`murkling_ripple.gdshader`:
-  a red copy of it grown to 1.25× with an ease-out over 0.5 s and fading, 0.18 s apart). Primes and the turned fish
+  a red copy of it grown to 1.5× (1.25× before 0.164.0) with an ease-out over 0.5 s and fading, 0.18 s apart).
+  Elites show their directional pull instead of a ring. Primes and the turned fish
   keep their ways.
 - **Clinging, it circles her** (0.155.0, `MurkStrikeTuning.ClingGap`, `ClingSpin`): a murkling stuck to her draining
-  her (a lesser one's dash, a seeker's cling, a turned fish) circles her 0.9 m off her body at 1.4 m/s, its way round
+  her (a lesser one's dash, a seeker's cling, a turned fish) circles her 0.9 m off her body at 2 m/s, its way round
   from its seed. Drawn (`murk_tube.gdshader`): a tube from it to her, flat on her plane, under its shell and under her:
   a ray of black specks of ink streaming to her, and down its middle a thinner line of specks of her light streaming
   back into it, both ordered-dithered; its core wiggles inside its shell as it drinks.
+  From 0.170.0, her shots can strike it during the orbit. A shot that empties its corruption frees it and ends the drain.
 - **Struck** (0.155.0): her light's fill (`hit_flash`) takes only a ruby murkling's shell (`hit` in
   `murkling_ruby.gdshaderinc`, its bend and tear kept); its core shows a lumen's pure colour for a moment (0.3 s),
   brighter, drawn over the fill.
-- **Its core is caught inside its shell** (0.152.0): only the black shell (`murkling_ruby.gdshader`) bends, squashes
-  and stretches. The core never moves with it or scales: it stays at the murkling's place in the world, whatever the
-  shell's size or shape, cut off at the shell's nearest edge. Budding, it fades in rather than grows.
+- **Its core is caught inside its shell**: the glowing core expands within the silhouette as the murkling takes damage.
+  It follows the comma's thicker end or the magnet's poles as the shell moves. A full-size flash marks defeat.
 - **Its core is a lumen's light** (0.153.0; `LightMote`, `light_mote.gdshader`): the same mote as a light speck's, a
   warm gold-white heart (about 0.1 m) and spill, quantised to four steps and ordered-dithered between them (a 4×4 Bayer
   grid, 2 px a cell), twinkling. While her light charges it (`IlluminationTicks`) or once it has her for its target
@@ -389,6 +403,16 @@ it `PlaneHeart`. She takes one only when corrupted at all; otherwise it waits.
   random way, kept within 2.5 m of where it first slept. **Swum into blind** (her light never woke it), it wakes on her
   at once, locked on her, and strikes her: 7 damage, knocked away at 11 m/s a metre of its radius, bouncing off.
   Chasing a lumen she has not lit first is a risk.
+
+### Backwake (`MurkKind.Backwake`)
+
+- From Depth 2, some regular-sized murklings that come out of the dark are Backwakes. Dormant, they pass for lumens like the rest.
+- Woken by light, a Backwake gets within 5.5 m of its source and flees along a curve. Its wake reaches four times as far as
+  before, spanning 17.6 m between its ends in open water. It chooses shorter curves around rock. The ribbon draws tight
+  from its far end while the Backwake holds still, then it rushes back along the curve and shoves Clementine if she is in
+  its path. Her glow burns it as it returns, and her beam or shots can dazzle it. The shell is round at rest and stretches
+  smoothly into a drop with speed. Both legs accelerate and ease to a stop.
+- Run `--dbg-backwake --calm` to light one near the start and see its first retreat and return.
 
 ## Murkling primes (`Murkling.Prime`)
 
@@ -402,12 +426,12 @@ it `PlaneHeart`. She takes one only when corrupted at all; otherwise it waits.
 - **Every stat scaled:** its corruption meter is ten times a murkling's (360 × (1 + 1.2 × Menace)); its sense and
   throw range 1.5 times (21 m and 13.5 m); its throws 2.5 times as big and as hard (17.5 damage, radius 0.25 m,
   splashing 2 m on fish, staining 2.25 m where they fall), after a 1 s slingshot wind-up (shorter with Menace). It
-  moves at 0.7 times a murkling's pace. It goes after her alone, never the fish.
+  moves at 0.85 times a murkling's pace. It goes after her alone, never the fish.
 - **It rams instead of clinging:** touching her deals 15 and shoves her off at 9 m/s.
 - **Freed:** it pops in a great shower of its ink, glowing magenta, felt (a deep chime, a shake); its ember blooms a
   6 m patch of colour
-  wherever it bursts, and it always leaves 4–6 shells, and a light orb
-  30% of the time. It breaks apart as it bursts: five murklings are flung out of it, already out of the ground, and
+  wherever it bursts, and 30% of the time leaves an orb's worth of lumens as specks (4–6 shells and a light orb
+  before 0.167.0). It breaks apart as it bursts: five murklings are flung out of it, already out of the ground, and
   fight on. They are made of its ink, a murkling's worth each; the rest of its ink is cleansed.
 
 ## Lesser murklings (`PlaneMurkFish.cs`)
@@ -441,7 +465,7 @@ The reef's fish (DESIGN-TOPDOWN, Reef fish) are what a prime's throws corrupt (0
   healthy school swims on, fleeing them.
 - **Freed:** emptied, its ink cracks off in flakes with a little burst of its own colour and a chime, and it is its fish
   again, where it was, and it swims off away from her at an easy pace and is gone (once 22 m from her, or after 40 s
-  wherever it is), never to be turned again. It leaves one shell where it was freed.
+  wherever it is), never to be turned again. It leaves no shell (since 0.167.0).
 
 ## Corruption meters (`CorruptionMeter`)
 
@@ -600,8 +624,10 @@ of one (`SpringTuning.Chance`). The level seed places it on open floor in a plaz
 start, 14 m from the exit, and clear of the shaft and other POIs (`LightSprings.Of`). Its 3 m radius is a safe place:
 the field never seeds there.
 
-- **It holds a store of healing:** 100 health points (`SpringTuning.Pool`; more with her luck, docs/PEARLS.md "Luck").
-  While she is inside and hurt, it gives her 30 % of her whole health each second out of that store (`StepSprings`).
+- **It holds a store of lumens:** half a lumen (`LumenTuning.FountainPool`, 75 HP; more with her luck, docs/PEARLS.md
+  "Luck"). While she is inside and below her max, it gives her a quarter lumen a second out of that store
+  (`LumenTuning.Fountain`, `StepSprings`), far quicker than any other light source, never past her max (0.159.0,
+  GAME.md §8 "Lumens").
   She may leave and come back as often as she likes; it is gone only when the store runs dry (`SpringSpent`): then
   the ray and the emblem fade quickly away (0.8 s), from the maps too.
 - **Too bright for the creatures of ink:** while it shines, no murkling, Inkwarden or pufferling may enter it. One that

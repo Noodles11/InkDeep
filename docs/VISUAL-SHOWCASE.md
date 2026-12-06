@@ -57,13 +57,11 @@ between).
   in drifting patches on the walls' tops and ledges, and in a band along their feet at the edge of the open floor, on
   Poisson disks (`PoissonTile`) so they never pile on one another nor fall in rows.
 
-- **Wakes** (`WakeField`, `topdown_post`'s `wake_map`): everything that swims (Clementine, every creature, the reef's
-  fish, her shells in flight, a boss) leaves a V of disturbed water behind it, as a motorboat does seen from above, drawn
-  as the game's moving water is: the picture bent and boiling along each arm, a faint patchy shimmer of light on it, no
-  lines. Each wake is its last 0.55 s of way: from each point of it an arm out to each side as far as the water has
-  spread (the Kelvin wake's 19.5°), fading as it ages; so the faster it goes, the longer the arms, and stopped, it leaves
-  nothing within a moment. Slower than 0.6 m/s it leaves none; it is strongest at 6 m/s. The 64 nearest her, in a map
-  64 m round her baked each frame. Lit or not: an unseen murkling's wake gives it away.
+- **Wakes** (`WakeField`, `topdown_post`'s `wake_map`, 0.184.0): swimmers, the snapping arm, projectiles, rising
+  bubbles and drifting pickups leave a soft V of disturbed water and a faint shimmer through its centre. Wider
+  bodies disturb more water. Faster motion leaves a stronger, longer trail. Each mark fades from the point where it
+  formed, so the wake trails behind a turn and settles after a stop. The map follows the camera's coverage, with
+  underwater and rising objects projected into the same refraction pass. Reduced Motion softens the effect.
 
 - **Her beam as bright as it burns** (`BeamView.BrightOf`): her own beam is drawn by her light's damage against a plain
   one's (her damage stat, her pearls' boosts): twice the damage about 1.6× as bright, three times about 2×, between

@@ -45,9 +45,8 @@ public static class ThumpTuning
     /// <summary>Resting between its attacks (the best moment to strike it).</summary>
     public const float Rest = 2.5f;
 
-    /// <summary>Freed: its light washes this wide, and it leaves ShellsMin–Max shells.</summary>
+    /// <summary>Freed: its light washes this wide.</summary>
     public const float BurstRadius = 4f;
-    public const int ShellsMin = 2, ShellsMax = 3;
 }
 
 public enum ThumpState { Idle, Windup, Flight, Landing, Rest, Tipping, Rolling, Rising }
@@ -304,14 +303,12 @@ public sealed partial class PlaneWorld
         }
     }
 
-    /// <summary>Freed: its light washes the ground round it, it leaves shells, and it is a pale sea squirt again.</summary>
+    /// <summary>Freed: its light washes the ground round it and it is a pale sea squirt again.</summary>
     void BurstThump(Thumpsquirt t)
     {
         t.Alive = false;
         Stats.MobsDefeated++;
         Corruption?.Cleanse(t.Position, ThumpTuning.BurstRadius, 1f);
-        int shells = ThumpTuning.ShellsMin + _drops.Int(ThumpTuning.ShellsMax - ThumpTuning.ShellsMin + 1);
-        for (int i = 0; i < shells; i++) Shells.Add(new PlaneShell { Position = t.Position, Velocity = Fling(2f, 4f) });
         Events.Add(new PlaneEvent(PlaneEventType.ThumpBurst, t.Position, Vector2.Zero, ThumpTuning.BurstRadius));
     }
 }

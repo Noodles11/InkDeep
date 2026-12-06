@@ -144,6 +144,9 @@ public static class AbyssReef
 
         if (map.HasBoss) LevelRound(map);
 
+        // A shelf can straddle the kept floor around a cave mouth. Register it only if its centre reaches the ledge.
+        map.Shelves.RemoveAll(s => map.HeightAt(s) < ShelfDepth - 0.05f || !map.IsOpen(s));
+
         bool Kept(Vector2 p)
         {
             int x = Math.Clamp((int)MathF.Round(p.X), 0, n - 1), y = Math.Clamp((int)MathF.Round(p.Y), 0, n - 1);

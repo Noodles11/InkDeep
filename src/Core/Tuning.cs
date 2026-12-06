@@ -80,7 +80,7 @@ public sealed class Tuning
     [Tune("Aim assist", 0f, 0.8f)] public float HighSlowdown = 0.3f;
 
     // Player
-    [Tune("Player", 10f, 999f)] public float MaxHp = 100f;
+    [Tune("Player", 10f, 999f)] public float MaxHp = 150f;
     [Tune("Player", 0f, 3f)] public float HurtInvulnerable = 1f;
     [Tune("Player", 0.05f, 0.6f)] public float PlayerHurtRadius = 0.25f;
     [Tune("Player")] public bool Invincible = false;

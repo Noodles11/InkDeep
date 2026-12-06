@@ -29,6 +29,8 @@ public static class LightTuning
     public const float LumenGain = 0.01f, BeamFaint = 0.4f;
     /// <summary>Her beam: a cone along her aim.</summary>
     public const float BeamReach = 16f, BeamHalfAngleDeg = 22f, BeamIntensity = 1.2f;
+    /// <summary>The innermost share of each beam ray that can reveal a creature.</summary>
+    public const float BeamRevealCentre = 0.36f;
     public const float GlowShare = 0.55f, LanceConcentration = 1.65f, LanceRadius = 0.13f;
     /// <summary>
     /// How much of her beam's light reaches a thing (shots' worth for one shot's, PlaneWorld.BeamLight): NearLight at her
@@ -67,7 +69,7 @@ public static class LightTuning
 }
 
 public enum LightShape { Point, Cone }
-public enum LampMode { Glow, Beam, Lance }
+public enum LampMode { Glow, Beam, Lance, Off }
 
 /// <summary>
 /// What an emitter's light belongs to, and what pays when something drinks it: her (her HP), a shot (its glow), a
@@ -254,8 +256,7 @@ public sealed partial class PlaneWorld
         readonly PlaneWorld _w;
         public HerLightOwner(PlaneWorld w) => _w = w;
         // Predators can harm her, but unallocated specks are spent only through growth.
-        public float Energy => _w.Defeated ? 0f : _w.Options.SwitchableLight
-            ? 1f + MathF.Max(_w.Run.Energy, 0f) : MathF.Max(_w.Player.Hp, 0f);
+        public float Energy => _w.Defeated ? 0f : MathF.Max(_w.Player.Hp, 0f);
 
         public float Absorb(float amount)
         {
@@ -336,11 +337,23 @@ public sealed partial class PlaneWorld
 
     /// <summary>Her beam is shining now.</summary>
     public bool BeamOn => Beam.Shining;
-    public LampMode Lamp => !BeamOn ? LampMode.Glow : Beam.LineRadius > 0f ? LampMode.Lance : LampMode.Beam;
+    public LampMode Lamp => !BeamOn ? (Options.BeamOnly ? LampMode.Off : LampMode.Glow)
+        : Beam.LineRadius > 0f ? LampMode.Lance : LampMode.Beam;
 
     // Unspent lumens make the lamp 1% stronger each (LumenBoost). Growth permanently raises the zero-reserve floor.
     public float LampReserveBoost => Options.SwitchableLight ? LumenBoost : 1f;
     public float LampPower => HerLightPhysics.Power * LampReserveBoost;
+
+    /// <summary>Beam power tapers into the small, free reserve before the lumen pool runs out.</summary>
+    public float BeamStrength
+    {
+        get
+        {
+            if (!Options.BeamOnly) return 1f;
+            float t = Math.Clamp((Lumens - LumenTuning.BeamReserve) / (LumenTuning.BeamDimStart - LumenTuning.BeamReserve), 0f, 1f);
+            return LumenTuning.BeamReserveStrength + (1f - LumenTuning.BeamReserveStrength) * t * t * (3f - 2f * t);
+        }
+    }
 
     /// <summary>Rear Fin's beam behind her, and the one turning round her (Orbit, Lighthouse: registered, dark until their pearls shine them).</summary>
     public LightEmitter RearBeam => _rear ??= Lights.Add(new LightEmitter
@@ -362,14 +375,15 @@ public sealed partial class PlaneWorld
         {
             // (Her fire rate is its tick rate: each burns, seals and charges the faster.)
             float tick = BeamTick;
+            float strength = BeamStrength;
             // (Her own beam's rays by her rhythms: focus, spin-up, pulse (PlaneRhythm.cs); and Shark Mode's heat and Frenzy.)
             // (And her punch in this water: PlaneOptics.cs.)
             float rhythm = RhythmBurn * GreatBurn * HerLightPhysics.Punch * LampReserveBoost;
-            yield return (Beam, _beamWorth * tick * rhythm);
-            for (int i = 0; i < _rays.Count; i++) yield return (_rays[i], _rayWorth[i] * tick * rhythm);
-            yield return (RearBeam, tick);
-            yield return (SweepBeam, OrbitWorth * tick);
-            // The rays born where her light lands on rock (PlanePaths.cs).
+            yield return (Beam, _beamWorth * tick * rhythm * strength);
+            for (int i = 0; i < _rays.Count; i++) yield return (_rays[i], _rayWorth[i] * tick * rhythm * strength);
+            yield return (RearBeam, tick * strength);
+            yield return (SweepBeam, OrbitWorth * tick * strength);
+            // These rays already inherit their parent ray's strength (PlanePaths.cs).
             for (int i = 0; i < _bornCount; i++) yield return (_born[i].Emitter, _born[i].Worth * tick);
         }
     }
@@ -480,6 +494,25 @@ public sealed partial class PlaneWorld
         if (!BeamReaches(b, at, height, radius)) return 0f;
         if (BodyInTheWay(b.Position, at, radius, self)) return 0f;
         return OpenLight(b, at, height, radius);
+    }
+
+    float CreatureBeamLight(LightEmitter beam, Vector2 at, float height, float radius, object creature)
+    {
+        if (Options.BeamOnly && beam.Owner == Her && beam.Shape == LightShape.Cone && !InBeamCentre(beam, at, height))
+            return 0f;
+        return BeamLight(beam, at, height, radius, creature);
+    }
+
+    static bool InBeamCentre(LightEmitter beam, Vector2 at, float height)
+    {
+        var to = at - beam.Position;
+        float along = Vector2.Dot(to, beam.Direction);
+        if (along <= 0f) return false;
+        float across2 = (to - beam.Direction * along).LengthSquared();
+        if (beam.LineRadius > 0f) across2 += height * height;
+        float width = beam.LineRadius > 0f ? beam.LineRadius * LightTuning.BeamRevealCentre
+            : along * MathF.Tan(beam.HalfAt(to.Length()) * LightTuning.BeamRevealCentre);
+        return across2 <= width * width;
     }
 
     /// <summary>A beam's light on a body within its reach, were nothing in the way: its falloff, softer toward its rim.</summary>
@@ -595,7 +628,7 @@ public sealed partial class PlaneWorld
     public bool BeamSees(object kin, Vector2 at, float radius)
     {
         foreach (var (beam, _) in HerBeams)
-            if (BeamLight(beam, at, 0f, radius, kin) > 0f) return true;
+            if (CreatureBeamLight(beam, at, 0f, radius, kin) > 0f) return true;
         // (Her pools of light too: Linger; and her fireflies.)
         return (Pools.Count > 0 && PoolSees(at, radius)) || (Fireflies.Count > 0 && FireflySees(at, radius));
     }
@@ -728,7 +761,8 @@ public sealed partial class PlaneWorld
         a.Position = HerOrigin;
         a.Range = LightTuning.AuraReach * MathF.Sqrt(MathF.Max(Run.Loadout.Stats[Stat.Glow], 0.1f));
         if (Options.SwitchableLight) a.Intensity = LightTuning.AuraIntensity * LightTuning.GlowShare * LampPower;
-        a.Active = !Defeated && (Options.SwitchableLight ? !(beamActive ?? _beam?.Active ?? false) : !GlowOff && Options.Glow);
+        a.Active = !Defeated && !Options.BeamOnly
+            && (Options.SwitchableLight ? !(beamActive ?? _beam?.Active ?? false) : !GlowOff && Options.Glow);
     }
 
     /// <summary>
@@ -739,7 +773,7 @@ public sealed partial class PlaneWorld
     public bool GlowOff;
 
     /// <summary>Her glow out and her beam dark: no light of hers for anything to find her by.</summary>
-    public bool Hidden => (Options.SwitchableLight ? !Aura.Shining : GlowOff) && !BeamOn && !Defeated;
+    public bool Hidden => (Options.SwitchableLight || Options.BeamOnly ? !Aura.Shining : GlowOff) && !BeamOn && !Defeated;
 
     /// <summary>
     /// The registry kept in step with the world: her aura on her, her beam along her aim while it is held, an emitter for
@@ -747,7 +781,7 @@ public sealed partial class PlaneWorld
     /// </summary>
     void SyncLights(in PlaneInput input)
     {
-        bool lance = Options.SwitchableLight && input.Lance;
+        bool lance = Options.SwitchableLight && !Options.BeamOnly && input.Lance;
         bool beamActive = (input.Beam || lance) && !Defeated;
         _ = Aura;
         PlaceAura(beamActive);
@@ -761,7 +795,8 @@ public sealed partial class PlaneWorld
         if (aim.LengthSquared() > 1e-6f) beam.Direction = Vector2.Normalize(aim);
         beam.Range = LightTuning.BeamReach * Run.BeamReach * MathF.Sqrt(MathF.Max(Run.Loadout.Stats[Stat.Glow], 0.1f)) * MathF.Sqrt(MathF.Max(RangeScale, 0.1f))
             * (lance || shape.Laser ? GreatLightTuning.LanceReach : 1f) * HerLightPhysics.Reach;
-        beam.Intensity = LightTuning.BeamIntensity * (Options.SwitchableLight ? LampPower : 1f) * (lance ? LightTuning.LanceConcentration : 1f);
+        beam.Intensity = LightTuning.BeamIntensity * (Options.SwitchableLight ? LampPower : 1f) * BeamStrength
+            * (lance ? LightTuning.LanceConcentration : 1f);
         // Her rhythms (PlaneRhythm.cs): focus narrows her beam. Her great lights (PlaneGreatLights.cs).
         bool radial = Options.SwitchableLight && Aura.Shining;
         StepRhythm(beamActive || radial, radial ? Vector2.UnitX : beam.Direction);
@@ -794,7 +829,7 @@ public sealed partial class PlaneWorld
             else
             {
                 ray.Active = beam.Active;
-                if (Options.SwitchableLight) ray.Intensity = beam.Intensity;
+                if (Options.SwitchableLight || Options.BeamOnly) ray.Intensity = beam.Intensity;
                 _rayWorth[i - 1] = HerLightTuning.BeamShots * worth;
             }
             if (reach >= 1f) spread = MathF.Max(spread, MathF.Abs(offset) + half * width);
@@ -812,9 +847,10 @@ public sealed partial class PlaneWorld
         rear.Direction = -beam.Direction;
         rear.Range = beam.Range * LightTuning.RearReach;
         rear.HalfAngle = lance ? LightTuning.BeamHalfAngleDeg * MathF.PI / 180f : beam.HalfAngle;
+        rear.Intensity = LightTuning.BeamIntensity * LightTuning.RearIntensity * BeamStrength;
         rear.Active = beam.Active && shape.Rear && !lance;
         // Orbit (Nautilus Spiral): a fainter beam turning slowly round her, always (Lighthouse: a full Lance).
-        PlaceOrbit(beam, shape.Spiral && !lance);
+        PlaceOrbit(beam, shape.Spiral && !lance && (!Options.BeamOnly || beam.Active));
         BeamEnd = !beam.Active ? beam.Position : lance
             ? beam.Position + beam.Direction * RockReach(beam.Position, beam.Direction, beam.Range, out _)
             : FirstBlocked(beam.Position, beam.Position + beam.Direction * beam.Range, 0.1f);

@@ -208,15 +208,16 @@ public sealed class ReefPlaces
         var corner = new Vector2(rx, rz) * Region;
         var middle = corner + new Vector2(Region / 2f);
         var water = new Dictionary<(long, long), bool>();
-        for (int r = 0; r < OpenSea.PlaceRules.Count; r++)
+        foreach (var rule in OpenSea.PlaceRules)
         {
-            if (OpenSea.Unit(OpenSea.Mix(_seed, (ulong)rx, (ulong)rz, (ulong)r, 0x9A1CE)) >= 4f / OpenSea.PlaceRules[r].OnceIn) continue;
+            ulong salt = rule.Salt;
+            if (OpenSea.Unit(OpenSea.Mix(_seed, (ulong)rx, (ulong)rz, salt, 0x9A1CE)) >= 4f / rule.OnceIn) continue;
             Vector2 best = middle;
             float bestScore = float.NegativeInfinity;
             for (int i = 0; i < Spots; i++)
             {
-                var spot = corner + new Vector2(OpenSea.Unit(OpenSea.Mix(_seed, (ulong)rx, (ulong)rz, (ulong)r, (ulong)i, 0x5907)),
-                    OpenSea.Unit(OpenSea.Mix(_seed, (ulong)rx, (ulong)rz, (ulong)r, (ulong)i, 0x5908))) * Region;
+                var spot = corner + new Vector2(OpenSea.Unit(OpenSea.Mix(_seed, (ulong)rx, (ulong)rz, salt, (ulong)i, 0x5907)),
+                    OpenSea.Unit(OpenSea.Mix(_seed, (ulong)rx, (ulong)rz, salt, (ulong)i, 0x5908))) * Region;
                 // (As the prototype's place_pois: the deepest water, near the middle.)
                 float score = -Raw(spot, _slice) - 0.23f * Vector2.Distance(spot, middle) / Apart;
                 if (score > bestScore) { bestScore = score; best = spot; }
@@ -225,7 +226,7 @@ public sealed class ReefPlaces
             var rel = at - corner;
             if (rel.X is >= 0f and < Region && rel.Y is >= 0f and < Region && at.Length() >= Home
                 && (arena is null || Vector2.Distance(at, arena.At) >= Apart + arena.Radius + RingWidth))
-                found.Add(new ReefPlace(OpenSea.PlaceRules[r].Kind, at, Radius));
+                found.Add(new ReefPlace(rule.Kind, at, Radius));
         }
         return found.ToArray();
     });

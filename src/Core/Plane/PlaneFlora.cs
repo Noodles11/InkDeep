@@ -90,7 +90,7 @@ public static class FloraTuning
     /// <summary>A sponge: light held on it to fill it (light × seconds), how long it glows, its light's brightness and reach.</summary>
     public const float SpongeFill = 3f, SpongeGlow = 30f, SpongeLight = 0.8f, SpongeReach = 6f;
     /// <summary>A lily: the most light it opens in, how fast it opens and shuts (/s), its light, and the energy it gives.</summary>
-    public const float LilyDark = 0.08f, LilyOpens = 0.25f, LilyShuts = 3f, LilyLight = 0.3f, LilyReach = 3f, LilyGift = 0.6f;
+    public const float LilyDark = 0.08f, LilyOpens = 0.25f, LilyShuts = 3f, LilyLight = 0.3f, LilyReach = 3f, LilyGift = 0.05f;
     /// <summary>A coral: how much of the light it drinks glows back (× its blue share against her plain light's), how fast the glow fades (/s), its light.</summary>
     public const float CoralFrom = 0.2f, CoralGain = 1.2f, CoralFade = 0.25f, CoralLight = 0.6f, CoralReach = 4f;
     /// <summary>She takes what a plant holds within this of it.</summary>
@@ -287,6 +287,7 @@ public sealed partial class PlaneWorld
                     if (f.Open >= 0.9f && f.Gift > 0f && Vector2.Distance(her, f.Position) < FloraTuning.Touch + Radius)
                     {
                         // (Its gift: a little light, as a speck's.)
+                        Gain(f.Gift, pastMax: true);
                         Run.Energy += f.Gift;
                         Events.Add(new PlaneEvent(PlaneEventType.SpeckGathered, f.Position, Vector2.Zero, f.Gift));
                         f.Gift = 0f;

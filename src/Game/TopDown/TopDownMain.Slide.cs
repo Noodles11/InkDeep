@@ -92,7 +92,7 @@ public partial class TopDownMain
         SyncLantern();
         var her = _world.Player.Position;
         var focus = new Vector3(her.X, LevelMap.SwimBand, her.Y);
-        _camera.Track(focus, dt);
+        TrackCamera(focus, dt);
         var look = _lookFrom == _lookTo ? _lookFrom : ReefLook.Blend(_lookFrom, _lookTo, k);
         if (_lookFrom != _lookTo) ApplyLook(look);
         _snow.Tick(dt, focus + Vector3.Up * 6f, _camera.Camera.GlobalBasis);

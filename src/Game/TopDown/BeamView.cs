@@ -303,7 +303,7 @@ public partial class BeamView : Node3D
             // (A born ray drawn by the square root of its worth, so even a faint one shows: BornHaze.)
             // (Her own beam as bright as it burns: her damage stat, BrightOf.)
             float bright = born is null ? beam.Intensity / LightTuning.BeamIntensity * BrightOf(world.LightPower)
-                : Mathf.Clamp(Mathf.Sqrt(born.Worth / HerLightTuning.BeamShots) * BornHaze, BornLeast, 1.2f);
+                : Mathf.Clamp(Mathf.Sqrt(born.Worth / HerLightTuning.BeamShots) * BornHaze, BornLeast, 1.2f) * world.BeamStrength;
             // (Her light set by hand: brighter with its power, swelling with its pulse.)
             if (world.LightSet) bright *= (world.Options.SwitchableLight ? 1f : Mathf.Sqrt(world.HerLightPhysics.Power)) * world.HerLightPhysics.Pulse;
             bool passageLighting = VisualStudy.Active && !main;
@@ -345,7 +345,7 @@ public partial class BeamView : Node3D
                 g.Visible = true;
                 g.GlobalPosition = new Vector3(at.X + off.X * 0.35f, LevelMap.SwimBand + 0.35f, at.Y + off.Y * 0.35f);
                 g.LightColor = OctoShoots.Game.Fx.LightColour.Beam(world.RayHue(beam), TopDownMain.ShowcaseOn);
-                g.LightEnergy = GlintEnergy * fan.On * dim * Mathf.Clamp(Mathf.Sqrt(born.Worth / HerLightTuning.BeamShots) * 2f, 0.5f, 1.2f)
+                g.LightEnergy = GlintEnergy * fan.On * dim * world.BeamStrength * Mathf.Clamp(Mathf.Sqrt(born.Worth / HerLightTuning.BeamShots) * 2f, 0.5f, 1.2f)
                     * (0.85f + 0.15f * Mathf.Sin(_time * 11f + i * 1.7f));
             }
             if (ofHers && on)
@@ -367,13 +367,13 @@ public partial class BeamView : Node3D
                 {
                     _tintLight.Visible = true;
                     _tintLight.LightColor = LightColour.Of(hue);
-                    _tintLight.LightEnergy = 2.5f * fan.On * dim;
+                    _tintLight.LightEnergy = 2.5f * fan.On * dim * world.BeamStrength;
                     var back = world.BeamEnd - beam.Direction * 0.6f;
                     _tintLight.GlobalPosition = new Vector3(back.X, LevelMap.SwimBand + 0.4f, back.Y);
                 }
                 _spot.GlobalTransform = new Transform3D(Basis.LookingAt(dir, Vector3.Up), heart);
                 _spot.LightColor = world.LightSet ? HandTint(world) : LightColour.Beam(rayHue, TopDownMain.ShowcaseOn);
-                _spot.LightEnergy = SpotEnergy * fan.On * dim * rhythmLook;
+                _spot.LightEnergy = SpotEnergy * fan.On * dim * rhythmLook * world.BeamStrength;
                 _spot.SpotRange = range * 1.25f;
                 _spot.SpotAngle = Mathf.RadToDeg(beam.HalfAngle);
             }

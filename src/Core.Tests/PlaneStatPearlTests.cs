@@ -75,8 +75,8 @@ public class PlaneStatPearlTests
     public void StatPearlsStackAndTradeOffs()
     {
         Assert.True(World("glass_squid", "glass_squid").Run.Loadout.Stats.Damage > World("glass_squid").Run.Loadout.Stats.Damage);
-        Assert.Equal(60f, World("glass_squid", "glass_squid").Run.MaxHp);
-        Assert.Equal(130f, World("sea_cucumber").Run.MaxHp);
+        Assert.Equal(110f, World("glass_squid", "glass_squid").Run.MaxHp);
+        Assert.Equal(180f, World("sea_cucumber").Run.MaxHp);
         Assert.True(Catalog.Value.Items.Where(i => PlaneRun.PortedPearls.Contains(i.Id) && i.Kind == ItemKind.Passive && i.Shot is null && i.Flags.Count == 0 && i.Effects.All(e => e.Action is EffectAction.Heal or EffectAction.Coins))
             .All(i => !i.Unique), "pure stat pearls can be absorbed again");
     }

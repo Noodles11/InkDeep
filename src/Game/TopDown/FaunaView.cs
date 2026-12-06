@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Godot;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Plane;
+using OctoShoots.Game.Fx;
 
 namespace OctoShoots.Game.TopDown;
 
@@ -98,7 +99,7 @@ public partial class FaunaView : Node3D
                 var spot = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.45f, 0.75f, 1f), RenderPriority = 3, Transparency = BaseMaterial3D.TransparencyEnum.Alpha };
                 for (int k = 0; k < 7; k++)
                 {
-                    var fish = Part(s, new CapsuleMesh { Radius = 0.04f, Height = 0.2f }, body, Vector3.Zero);
+                    var fish = Part(s, new CapsuleMesh { Radius = 0.04f, Height = 0.2f }, body, Vector3.Zero, Vector3.One * ReefFishMeshes.DisplayScale);
                     fish.RotationDegrees = new Vector3(0f, 0f, 90f);
                     var dot = new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.018f, Height = 0.036f }, MaterialOverride = spot, Position = new Vector3(0f, 0.02f, 0.035f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
                     fish.AddChild(dot);

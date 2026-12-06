@@ -18,8 +18,8 @@ public static class MurkRosterTuning
     /// shoals ringing her, and a thrower no longer throws: it dashes at her, PlaneMurkStrike.cs.)
     /// </summary>
     public const float BasicShare = 0.5f;
-    /// <summary>A budded murkling's full size × (1 + SizePerMenace × Menace), at most × MostGrowth: bigger, and its corruption with it.</summary>
-    public const float SizePerMenace = 0.5f, MostGrowth = 1.8f;
+    /// <summary>The native shell grows by this share per point of Menace, keeping its native grade.</summary>
+    public const float SizePerMenace = 0.65f;
     /// <summary>A shoal's school: ShoalLeast + ShoalPerMenace × Menace murklings, each with this share of a murkling's meter.</summary>
     public const int ShoalLeast = 5;
     public const float ShoalPerMenace = 4f, ShoalMeter = 0.3f;
@@ -43,7 +43,8 @@ public sealed partial class PlaneWorld
     bool InkMurklings => Options.Adventure && Options.InkMurklings && !Map.Labyrinth;
 
     /// <summary>How much bigger a budded murkling grows with the Menace (the adventure's; 1 elsewhere).</summary>
-    float MurkGrowth => Options.Adventure && Options.InkMurklings ? MathF.Min(1f + MurkRosterTuning.SizePerMenace * Menace, MurkRosterTuning.MostGrowth) : 1f;
+    float MurkGrowth => Options.LumenGrowth ? 1f + MurkRosterTuning.SizePerMenace * Menace : LegacyMurkGrowth;
+    float LegacyMurkGrowth => Options.Adventure && Options.InkMurklings ? MathF.Min(1f + 0.5f * Menace, 1.8f) : 1f;
 
     /// <summary>The next shoal's school (apart from the reef fish's schools).</summary>
     int _nextShoal = 1 << 20;
@@ -61,25 +62,33 @@ public sealed partial class PlaneWorld
         m.Kind = MurkKind.Shoal;
         m.Swarm = school;
         m.Full = 0f;
-        m.Radius = m.Body = AdventureTuning.ShoalRadius;
-        m.Corruption.Max = m.Corruption.Value = meter * MurkRosterTuning.ShoalMeter;
+        m.FixedGrowth = Options.LumenGrowth ? MurkGrowth : 1f;
+        m.Radius = m.Body = AdventureTuning.ShoalRadius * m.FixedGrowth;
+        m.Corruption.Max = m.Corruption.Value = (Options.LumenGrowth ? BlightTuning.MurkCorruption : meter) * MurkRosterTuning.ShoalMeter;
+        m.AppliedThreat = 1f;
+        if (Options.LumenGrowth) ApplyMurklingThreat(m, BodyScale);
     }
 
     /// <summary>
     /// A murkling of the roster buds here out of the ink (a prime if asked): a shoal buds its whole school round the spot.
     /// </summary>
-    void BudRoster(Vector2 at, bool prime, bool born)
+    bool BudRoster(Vector2 at, bool prime, bool born, bool fromDark = false)
     {
-        if (Bud(at, -1, prime, drink: false, born: born) is not { } m || m.Kind != MurkKind.Shoal) return;
+        if (Bud(at, -1, prime, drink: false, born: born, fit: Options.LumenGrowth) is not { } m) return false;
+        if (fromDark && !prime && Options.RubyMurklings && Map.Id.Depth >= BackwakeTuning.FirstDepth
+            && m.Grade == MurkGrade.Regular && m.Seed * 0.7548777f % 1f < BackwakeTuning.Share)
+            m.Kind = MurkKind.Backwake;
+        if (m.Kind != MurkKind.Shoal) return true;
         int more = MurkRosterTuning.ShoalLeast + (int)MathF.Round(MurkRosterTuning.ShoalPerMenace * Menace) - 1;
         float meter = m.Corruption.Max / MurkRosterTuning.ShoalMeter;
         for (int i = 0; i < more; i++)
         {
             float a = _blightRng.Range(0f, MathF.Tau), r = 0.5f + 0.7f * MathF.Sqrt(_blightRng.NextFloat());
             var p = at + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
-            if (!Clear(p, AdventureTuning.ShoalRadius)) p = at;
+            if (!Clear(p, m.Body)) p = at;
             if (Bud(p, -1, drink: false, born: born) is { } o) MakeShoal(o, m.Swarm, meter);
         }
+        return true;
     }
 
     /// <summary>A reef's murklings at its start: scattered through its ink, away from where she comes in and from the boss's arena.</summary>
@@ -97,8 +106,7 @@ public sealed partial class PlaneWorld
             if (Vector2.Distance(at, Map.Start.Position) < MurkRosterTuning.FromStart || !Clear(at, BlightTuning.MurkRadius * MurkGrowth)) continue;
             if (NearArena(at, 4f)) continue;
             if (Map.InShaft(at, 2f) || Murklings.Any(m => Vector2.Distance(m.Position, at) < MurkRosterTuning.Spacing)) continue;
-            BudRoster(at, prime: false, born: true);
-            placed++;
+            if (BudRoster(at, prime: false, born: true)) placed++;
         }
         _reefBud = MurkRosterTuning.BudEvery * 0.5f;
     }
@@ -121,7 +129,7 @@ public sealed partial class PlaneWorld
             float d = Vector2.Distance(at, her);
             if (d < MurkRosterTuning.BudNear || d > MurkRosterTuning.BudFar || !Clear(at, BlightTuning.MurkRadius * MurkGrowth)) continue;
             if (NearArena(at, 2f)) continue;
-            BudRoster(at, prime: false, born: false);
+            if (!BudRoster(at, prime: false, born: false)) continue;
             // It is made of the reef's ink: the dots round it go into it.
             foreach (int cell in dots.Live.Where(c => Vector2.Distance(InkDots.Centre(c), at) < BlightTuning.GatherRadius).ToList()) dots.Remove(cell);
             return;

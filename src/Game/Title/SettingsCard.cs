@@ -94,6 +94,12 @@ public partial class SettingsCard : PanelContainer
 
         // Controls: every binding, keyboard and mouse or controller, rebindable (saved at once).
         box.AddChild(Heading("Controls"));
+        var aimAssist = Toggle(_view.AimAssist, on =>
+        {
+            _view.AimAssist = on;
+            Save();
+        });
+        box.AddChild(Row("Aim assist", "Gently steers attacks toward nearby enemies when you aim close to them.", aimAssist));
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0f, 220f), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         box.AddChild(scroll);
         var binder = new ControlsBinder { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -102,7 +108,7 @@ public partial class SettingsCard : PanelContainer
 
     void Save()
     {
-        SettingsStore.Save(SettingsStore.LoadTuning(), _view);
+        SettingsStore.SaveView(_view);
         _applied(_view);
     }
 

@@ -44,6 +44,13 @@ shot of hers 3.4 m (as now), intensity 0.4 to 1.3 by its bubbles (as now).
 
 ## 2. Clementine: aura, beam, HP
 
+**Current crossover lamp (0.185.0).** The beam starts on and Ctrl or RB toggles it. Only this aimed lamp lights the
+water around Clementine. The older aura mode below remains available to the simulation. The beam fades below
+0.15 lumens and stops spending at 0.05 lumens. Its reserve shines at 12% of normal strength. To reveal a hidden
+enemy at any power, put its centre in the inner 36% of the beam's half-angle, with a clear path to it. Murklings
+keep their existing wake-up time and remain visible once activated. These rules apply to the beam's creature
+illumination while its outer light can still show the reef. Damage and enemy drain can still spend her last light.
+
 ### 2.1 Light is her HP
 
 Her HP (`Player.Hp`, `Run.MaxHp`) stays the number the game runs on; it is now *how much light she has*. Her bell
@@ -94,9 +101,13 @@ moment it shines.
 
 ### 2.5 Charge stones
 
-*(Since 0.113.0: any light of hers, her glow too, lights one, and once lit it stays lit for good, never fading and
-never drunk, the reef round it kept shown; 40 to a level. What follows of fading and of murklings drinking one holds
-only until it is first lit.)*
+Since 0.167.0, the crystal shards and the light they cast are steady at full strength from the first frame, including
+when a reef is restored from a save. Clementine's light can lend them its hue.
+
+*(Since 0.159.0: every charge stone glows on its own from the start, for good, never fading and never drunk, and no
+trio is placed; standing in one's light charges her lumens back up to her max, GAME.md §8 "Lumens". Her coloured light
+still lends a stone its hue. What follows of charging, fading and murklings drinking one is history. Since 0.113.0: any
+light of hers lit one, and once lit it stayed lit; 40 to a level.)*
 
 Small clusters of coloured crystal shards are set in the reef's walls at her plane (`PlaneChargeStones.cs`,
 `ChargeStoneTuning`; drawn by `ChargeStoneView`): about sixteen a reef, 9 m apart at least, each in its own colour (cyan,
@@ -111,7 +122,7 @@ magenta, amber, lime, violet, ice blue). Dark, a faint glint shows where one is.
 - **It shows what is in its light**, as her glow does (`PlaneWorld.ChargeStoneSees`): a murkling within most of its
   drawn light is seen fully, thinning at its edge, and less as the stone dims; not round rock. So she can watch what a
   lure has drawn in.
-- **A trio** (`ChargeTrio`, 70% of levels; none in a labyrinth): three charge stones of one colour in the walls round
+- **A trio** (removed in 0.159.0; was `ChargeTrio`, 70% of levels; none in a labyrinth): three charge stones of one colour in the walls round
   an open nook, at most 6.5 m from its middle and far apart in angle. On the sand in the middle lie three shards of
   their colour in a triangle, each pointing to its stone and burning while that stone glows. With all three glowing at
   once (14 s of glow each gives her time to go round them), a secret cache of 12 shells bursts up from the sand there
@@ -309,7 +320,7 @@ inside a reef (a secret, a shop, a shell cache, a Crab Deal on one reef of a dep
   | Secret | sub-level | 1 | 40% | 17 m (20 m from another cave) |
   | Shop | spot | 2 | 45% | 17 m (20 m) |
   | Shell cache | spot | 2 | 60% | 17 m |
-  | Crab Deal | spot | 2 | one reef a depth, 60% of depths past the first | 17 m (20 m) |
+  | Crab Deal | spot | 2 | from depth 4, 50% per eligible depth, with a depth between deals | 17 m (20 m) |
   | Clam room | spot | 1 | the reef's kind (§6.2) | 17 m (20 m) |
   | Leak cave | sub-level | 2 | the reef's kind (§6.2), or the template's (a clam-room reef's, from row 2) | 17 m (20 m) |
   | Hole | spot | 1 | one for each exit past the first | 17 m (28 m from another hole) |

@@ -136,6 +136,28 @@ public partial class LightTrails : Node3D
         return Mathf.Min(FlightShare * range / Mathf.Max(shot.Velocity.Length(), 1f), Longest);
     }
 
+    /// <summary>A short streak of the same afterlight laid from the bell to the arm's contact.</summary>
+    public void OralArmStreak(Vector3 from, Vector3 to)
+    {
+        float distance = from.DistanceTo(to);
+        if (distance < 0.1f) return;
+        var trail = new Trail
+        {
+            Seed = _ids++ * 17,
+            Life = 0.19f,
+            Strength = 0.9f,
+            Style = new Style(jag: 0.15f, width: 0.72f),
+            Color = HerColor.Light.Lerp(new Color(1f, 0.95f, 0.84f), 0.6f),
+        };
+        int segments = Mathf.CeilToInt(distance / Spacing);
+        for (int i = 0; i <= segments; i++)
+        {
+            float t = i / (float)segments;
+            trail.Points.Add((from.Lerp(to, t), _time - (1f - t) * 0.055f, _ids++));
+        }
+        _fading.Add(trail);
+    }
+
     /// <summary>
     /// Her light struck a body here (its middle, its outline this far out): lightning crackles out of its outline, more
     /// and longer for a harder hit (strength: the hit's share of a plain shot's), most on the side struck (from: the way

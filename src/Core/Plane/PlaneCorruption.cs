@@ -28,6 +28,8 @@ public sealed class PlaneOptions
     /// Lashjaws, Thumpsquirts, dens, Queen Clam) and the ground's starting ink are off.
     /// </summary>
     public bool Adventure;
+    /// <summary>Clementine's lumen-based body size and Murkling difficulty relative to it.</summary>
+    public bool LumenGrowth;
     /// <summary>
     /// The adventure's murklings (PlaneMurkRoster.cs): every reef buds them out of its ink, the four kinds on every depth,
     /// bigger and more with the Menace. On in the game; tests of the older loops turn it off.
@@ -53,6 +55,8 @@ public sealed class PlaneOptions
     public bool Glow = true;
     /// <summary>The light toggle selects a radial glow, an aimed cone or a narrow lance.</summary>
     public bool SwitchableLight;
+    /// <summary>Clementine's held lamp is the aimed beam, with a protected low-lumen reserve.</summary>
+    public bool BeamOnly;
     /// <summary>
     /// How much of her beam's burn reaches a creature (1 all of it). In the crossover her beam is her light, mostly for
     /// seeing by (HerLightTuning.LightOnlyBurn): it still dazzles what it falls on and burns a little, and burns a boss's

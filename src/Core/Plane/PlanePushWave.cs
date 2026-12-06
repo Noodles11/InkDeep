@@ -109,8 +109,6 @@ public sealed partial class PlaneWorld
             if (!fish.Gone && Swept(her, front, 0.25f, ref fish.Position) is { } d) fish.Velocity = Throw(fish.Velocity, d, kick);
         foreach (var shell in Shells)
             if (!shell.Taken && Swept(her, front, 0.1f, ref shell.Position) is { } d) shell.Velocity = Throw(shell.Velocity, d, kick);
-        foreach (var heart in Hearts)
-            if (!heart.Taken && Swept(her, front, 0.15f, ref heart.Position) is { } d) heart.Velocity = Throw(heart.Velocity, d, kick);
         foreach (var pearl in Pearls)
             if (!pearl.Taken && !pearl.Absorbing) Swept(her, front, 0.2f, ref pearl.Position);
         // Their shots and throws: carried out and turned away from her, as fast as they flew.

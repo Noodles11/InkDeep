@@ -12,7 +12,7 @@ public class RubyMurklingTests
     static readonly Lazy<ItemCatalog> Catalog = new(() =>
         ItemCatalog.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "items.json"))));
 
-    static (PlaneWorld World, Murkling Murk, Vector2 Aim) Scenario()
+    static (PlaneWorld World, Murkling Murk, Vector2 Aim) Scenario(float distance = 6f)
     {
         var plan = TestLevels.Find(p => p.Id.Depth == 2 && !p.HasBoss);
         var tuning = new Tuning();
@@ -23,7 +23,7 @@ public class RubyMurklingTests
         {
             float angle = i * MathF.Tau / 48f;
             var aim = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
-            var at = start + aim * 6f;
+            var at = start + aim * distance;
             if (!w.Clear(at, 1f) || !w.LineOfSight(start, at)) continue;
             var m = new Murkling { Position = at, Bud = 0f };
             w.Murklings.Add(m);
@@ -35,6 +35,37 @@ public class RubyMurklingTests
     static void Step(PlaneWorld w, int ticks, PlaneInput input = default)
     {
         for (int i = 0; i < ticks; i++) w.Step(input);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void An_in_range_murkling_starts_its_attack_on_the_wake_tick(bool prime)
+    {
+        var (w, m, aim) = Scenario(4f);
+        m.Prime = prime;
+        m.Full = prime ? 0f : 0.8f;
+        m.ThrowTimer = 2f;
+        Step(w, PlaneWorld.MurklingWakeTicks, new PlaneInput { Beam = true, Aim = aim });
+        Assert.True(m.Activated);
+        Assert.Contains(w.Events, e => e.Type == PlaneEventType.MurklingWindup);
+    }
+
+    [Fact]
+    public void A_woken_elite_rushes_into_range_before_it_can_pull()
+    {
+        // It wakes beyond its size-adjusted pull.
+        var (w, m, aim) = Scenario(MurkStrikeTuning.PullReach(1.3f) + 1.2f);
+        m.Full = 1.3f;
+        m.Grade = MurkGrade.Elite;
+        Step(w, PlaneWorld.MurklingWakeTicks, new PlaneInput { Beam = true, Aim = aim });
+        Assert.True(m.Activated);
+        Assert.False(m.Sucking);
+        // The first paddle stroke builds force from rest.
+        Step(w, 10);
+        Assert.True(Vector2.Dot(m.Velocity, -aim) > 0.3f);
+        for (int tick = 0; tick < 2 * PlaneWorld.TickRate && !m.Sucking; tick++) w.Step(default);
+        Assert.True(m.Sucking, $"at {Vector2.Distance(w.Player.Position, m.Position):0.00} m with {m.Velocity.Length():0.00} m/s");
     }
 
     [Fact]

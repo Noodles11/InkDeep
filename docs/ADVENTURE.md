@@ -126,9 +126,9 @@ it frees any corrupted creature: a corruption meter each, emptied by her shots.
 
 | Mob | From | Core | Body | Behaviour |
 |---|---|---|---|---|
-| **Spiked murkling** | blue tang | blue | 0.38 m, short blowfish spikes all over | Keeps 6–9 m from her, circling, at 3.4 m/s; throws ink at her (the slingshot wind-up); never clings. Touching it hurts and knocks her off. |
-| **Tadpole murkling** | clownfish | orange | 0.22 m, a short wiggling tadpole tail | Only chases her (within 16 m), at 1.1 times her cruise; clings on and drains her; never throws. |
-| **Shoal murkling** | chromis | silver | 0.2 m, a whole school | Very fast (9 m/s). Within 14 m it rings her 1.8–2.6 m out, spread evenly all round in three layers, and the ring circles her (1.1 rad/s, each layer a little faster than the one inside it; each school its own way), never tied to her aim — she times her shots through the gaps, and a shot that meets one is spent on it. Each holds its own place on the ring until it is freed: a freed one leaves a gap, and the rest do not close up. Harmless otherwise. |
+| **Spiked murkling** | blue tang | blue | 0.38 m, short blowfish spikes all over | Circles at 7 m/s, 6–9 m out, and throws ink after a slingshot wind-up. Touching it hurts and knocks her off. |
+| **Tadpole murkling** | clownfish | orange | 0.22 m, a short wiggling tadpole tail | Chases her within 16 m at 1.6 times her cruise. It clings and drains her on contact. |
+| **Shoal murkling** | chromis | silver | 0.2 m, a whole school | Swims at up to 12 m/s. Within 14 m it forms three evenly spaced rings 1.8–2.6 m out. The rings orbit at 1.1 rad/s, each layer a little faster than the one inside it, with each school choosing its own direction. Clementine can time shots through the gaps. A shot that hits one is spent on it, and freeing it leaves a gap in its ring. |
 | **Hearthguard** | flounder | sand gold | a plain flat oval of ink (1.1 × 0.8 m) lying on its patch, no head, no fins, the sand gold showing through, ink drops lifting off it | Never leaves its patch and never chases her. It rests 2.5–4 s (÷ 1 + 0.4 × Menace), then shimmies left and right for 1.4 s as if burying itself: ten swings, one flank then the other, each throwing a spray of sand off the flank it swings to and that swing's ink drops of its pattern off that flank, lobbed up from its patch to her plane (3.5 m/s, falling after 2.4 m and leaving a dot where they land, 5 damage). The patterns: a fan of three off four of its swings, one drop at every swing sweeping from its head to its tail, or a burst of five off each side at the height of the shimmy, never the same pattern twice running. Within 2.8 m of it (and in sight), its back draws up into a cone leaning at her over 0.45 s, its ember waking in it (the telegraph); then that cone stabs out as one continuous sting to 3.2 m at her plane in 0.12 s while the oval stays where it lies (rock stops it): 12 damage and a shove along it; it holds a moment, draws back over 0.45 s, and waits 1 s before it can stab again. Meter 26 (+ per Menace as a murkling's). Lying under her plane, it shows south of its place on the plane (0.577 m per metre below), so her shots strike it anywhere from its place to where it shows (`PlaneWorld.FlounderSeen`). Freed, it is a flounder again, lifting off its patch and swimming away. |
 | **Inkwarden** | pufferfish | yellow | an inflated ring of ink, eight spikes folded in toward its hole | Wards the corrupted creatures round it (8 m), and the open leaks (§1). Calm, it drifts slowly about its spot (within 5 m), turning lazily. Struck (by her light, her arm or a burst), it rolls its spikes out over its top (0.5 s), spins up (0.6 s) and fires them one by one, one every 0.15 s, each in a random direction (11 m/s, 6 damage, an ink spike: it falls as a throw does and her shots burst it); then it slows and grows them back inward (3 s), calm until struck again. Freed, it is a pufferfish, and swims off. |
 
@@ -179,7 +179,12 @@ the seabed, a store of healing she may come back to, too bright for any murkling
   stops), 3.2 m long and 0.2 m longer for every skill point she spends (at most 6 m). A corrupted creature it brushes
   (a murkling, an Inkwarden) takes 30% of a shot's damage, once every 0.4 s.
 
-- **No stamina:** she shoots, dashes and surges whenever she likes; only the dash's own cooldown holds it back.
+- **Oral-arm snap** (0.183.0): right click or B whips the arm closest to her aim, up to 94% of its length. It stops at
+  the first obstacle, pops an in-reach bubble and shoves a creature back on a hit. It deals twice a basic shot's
+  damage before modifiers. A press while the arm is returning produces a brief flick without another strike.
+  The reaching arm carries the same live bends, twist and frills as its swimming pose (0.184.0).
+  The snap spends no lumens. Exposed boss weak points can take the hit, and rooted creatures stay anchored.
+- **No stamina:** the dash has its own cooldown and a full snap needs time for the arm to recoil.
 - **Her gauge** (top left): Clementine seen from above. Her bell, a disc of glass with her four gonads and her glowing
   rim (static); holding an active pearl, its colours and pattern fill the glass (no pearl is drawn), whitening for a
   beat when she uses it. Under it three of her oral arms hang, one stat each, left to right by urgency, each as long
@@ -206,10 +211,9 @@ the seabed, a store of healing she may come back to, too bright for any murkling
 Rare rooms where an old crab trades its best pearls for a share of her. The sim is in `src/Core/Plane/PlaneCrab.cs`
 (`CrabTuning`), the presentation in `src/Game/TopDown/CrabView.cs`.
 
-- **Rare:** past the first depth, 60% of depths hide one on a level short of the boss, at most one a depth.
-- **Hidden behind a fake wall:** plain rock, no carving. Her shots burst on it, and she simply swims through (it gives way
-  as she touches it). Its clues: a thread of bubbles from the seam and a faint clicking, both within 14 m. Nothing but her
-  opens it, and the room shows on the map only once she has been in it.
+- **Rare:** from depth 4, every eligible reef depth has a 50% chance of one deal. The depth after a deal is skipped.
+- **Placement:** the crab waits in reachable open water near the arrival routes. In the closed reef generator, its
+  room sits behind a fake wall marked by bubbles and a faint click.
 - **The deal:** up to two different quality 3 or 4 shot pearls. She stays at one for 1.5 s while a ring fills (leaving cancels),
   and the other crumbles. Its description floats by it.
 - **The price:** when the pearl is absorbed the crab's claw cuts her arms: 25% of her max HP gone for the run. It cannot

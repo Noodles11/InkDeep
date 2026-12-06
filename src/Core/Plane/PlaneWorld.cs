@@ -16,6 +16,11 @@ public struct PlaneInput
     public Vector2 Aim;
     /// <summary>Held: shoot along Aim (with Pearl Diver, held charges a pearl and letting go throws it).</summary>
     public bool Fire;
+    /// <summary>Pressed: whip the oral arm nearest the aim direction.</summary>
+    public bool SnapArm;
+    /// <summary>The crosshair's direction when the snap was pressed. Zero uses the player's aim.</summary>
+    public Vector2 SnapArmAim;
+    public int SnapArmIndex;
     /// <summary>Held: her beam shines along Aim (docs/LIGHT-AND-GRAPH.md §2.2).</summary>
     public bool Beam;
     /// <summary>Use the collimated line instead of the normal cone when lamp modes are enabled.</summary>
@@ -88,7 +93,7 @@ public sealed class PlaneInk
     public float MaxLife;
 }
 
-public enum PlaneEventType { JetStarted, DashStarted, HitWall, Shot, MobHit, MobDefeated, MobNoticed, PlayerHit, PlayerDefeated, Dived, VaultBurst, TideRose, TideDissolved, ShrineGiven, ShrineDenied, TreasureFound, PearlFaded, DebrisWarned, DebrisLanded, DartArmed, DartFired, CurtainParted, CurtainClosed, PufferSwells, NeedlesFired, PearlCollected, ShellCollected, HeartCollected, Purchased, CannotAfford, ShotPopped, BubbleFull,
+public enum PlaneEventType { JetStarted, DashStarted, HitWall, Shot, MobHit, MobDefeated, MobNoticed, PlayerHit, PlayerDefeated, Dived, VaultBurst, TideRose, TideDissolved, ShrineGiven, ShrineDenied, TreasureFound, PearlFaded, DebrisWarned, DebrisLanded, DartArmed, DartFired, CurtainParted, CurtainClosed, PufferSwells, NeedlesFired, PearlCollected, ShellCollected, Purchased, CannotAfford, ShotPopped, BubbleFull,
     ChargeFull, LightBurst, ShieldBlocked, ActiveUsed, ActiveNotReady, ActiveDenied,
     GeyserFizz, GeyserSpray, GeyserEnded, VaseHit, VaseBroken, FullBubbleFreed,
     BlightrootDrank, BlightrootInflate, GuardiansWoke, BlightrootPulse, BlightrootBurst, MurklingBud, MurklingEmerged, MurklingBurst, MurklingThrow, MurklingWindup, MurklingDash, ThumpWindup, ThumpLeap, ThumpLand, ThumpRoll, ThumpBurst, Warded, WardenFreed, LashWindup, LashOut, LashCatch, LashSwallow, LashBite, LashStun, LashFreed, SealLit, SealOpened, SealClosed, FishStruck, FishTurned, FishFreed,
@@ -97,8 +102,6 @@ public enum PlaneEventType { JetStarted, DashStarted, HitWall, Shot, MobHit, Mob
     BattleBegan, BossLanded, BossVolley, BossTelegraph, BossPulse, BossSacBurst, BossExposed, BossMutates, BossClosed, BossHit, BossStagger, BossSnapWarning, BossSnap, BossDefeated, BossFreed, BossReach, BossBloom,
     /// <summary>Her colours (PlaneColour.cs): a frost-stilled creature shattered by ember, a creature freed in sunfire bursting (Size: the reach).</summary>
     ColourShatter, ColourSunfire,
-    /// <summary>A trio of charge stones all glowing at once: its cache of shells bursts up between them (Size: how many).</summary>
-    TrioOpened,
     /// <summary>
     /// The adventure: an ink dot cleared by her light or eaten by a fish; a leak's staple in or snapped out (at it; Size:
     /// the staples in now) or the leak sealed (Size: leaks still open); a shot meeting a leak's arm (Direction: the shot's
@@ -149,7 +152,7 @@ public enum PlaneEventType { JetStarted, DashStarted, HitWall, Shot, MobHit, Mob
     /// <summary>She swam over a light spring for the first time: it lights up (LightSpring.Found).</summary>
     SpringFound,
     /// <summary>A shut clam opened by light; a school lit long enough to show her a place (Size: its index).</summary>
-    ClamOpened, PlaceRevealed, FastShotImpact }
+    ClamOpened, PlaceRevealed, FastShotImpact, OralArmSnapped }
 
 /// <summary>What hurt Clementine (the killing blow names what ended a run; saved by number, so Gloomvine stays though nothing deals it now).</summary>
 public enum DamageSource { None, PufferNeedle, PufferSpines, BossPearl, RoyalPearl, BossSnap, BossContact, Murkling, MurkShot, Gloomvine, Blightroot, Blotter, Thumpsquirt, Lashjaw, Curse, Hearthguard, Leak, LeakWater, Debris, Dart, Mantis, BossTentacle }
@@ -218,13 +221,11 @@ public sealed partial class PlaneWorld
         bool adventure = Options.Adventure;
         PlaceVisits();
         PlaceShop();
-        PlaceShrines();
         PlaceCrab();
         PlaceShells();
         PlaceBoss();
         // (The Sunken Ruins' amphorae: its own pots, CROSSOVER.md §8.)
         if (Options.Vases || Map.Templated && Map.Biome == OctoShoots.Core.Run.Biome.SunkenRuins) PlaceVases();
-        if (Map.Templated) PlaceVaults();
         // A tidy level's few light features and its quiet water (PlaneTidy.cs).
         ChooseFeatures();
         // Mirror plates and lightglass (PlaneOpticWalls.cs).
@@ -240,6 +241,8 @@ public sealed partial class PlaneWorld
         if (Options.Fauna && Map.Templated) PlaceFauna();
         PlaceChargeStones();
         PlaceSeals();
+        // (After the seals' rocks and the quiet water: bubbles keep to open water.)
+        if (Map.Templated) PlaceVaults();
         if (Options.Corruption || adventure) PlaceCorruption();
         if (adventure) PlaceAdventure();
         // The reef's zones: its murkling packs.
@@ -265,7 +268,7 @@ public sealed partial class PlaneWorld
     /// <summary>Secret rooms' seals still standing (her light on the emblem crumbles one: PlaneSeals.cs).</summary>
     public IReadOnlyList<WeakRock> WeakRocks => _rocks;
 
-    public float Radius => Tuning.PlayerRadius;
+    public float Radius => Tuning.PlayerRadius * BodyScale;
     /// <summary>Her cruising speed: the tuning's, times her speed stat (Squid Ink Espresso, Dolphin Fin, Sea Cucumber…).</summary>
     public float CruiseSpeed => Tuning.PlaneCruiseSpeed * Run.Loadout.Stats.Speed;
 
@@ -323,7 +326,8 @@ public sealed partial class PlaneWorld
         if (input.Dash && !tumbling) p.Sprinting = true;
         if (!input.DashHeld || tumbling) p.Sprinting = false;
 
-        if (p.DashTimer > 0f)
+        bool dashing = p.DashTimer > 0f;
+        if (dashing)
         {
             p.DashTimer -= Dt;
             if (hasInput)
@@ -390,7 +394,7 @@ public sealed partial class PlaneWorld
 
         StepReef();
         StepVases();
-        StepVaults();
+        StepVaults(dashing);
         StepRelics();
         StepHazards();
         StepSeals();
@@ -399,8 +403,10 @@ public sealed partial class PlaneWorld
         Clouds.RemoveAll(c => c.Life <= 0f);
 
         StepBoss();
+        SyncMurklingThreats();
+        StepOralArmSnap(input);
         StepCombat(input);
-        if (input.ToggleGlow && !Options.SwitchableLight && !Defeated)
+        if (input.ToggleGlow && !Options.BeamOnly && !Options.SwitchableLight && !Defeated)
         {
             GlowOff = !GlowOff;
             Events.Add(new PlaneEvent(PlaneEventType.GlowToggled, Player.Position, Vector2.Zero, GlowOff ? 0f : 1f));
@@ -410,9 +416,12 @@ public sealed partial class PlaneWorld
         StepHerLight();
         // Pistol Shrimp Claw's snaps where her beam ends on a creature (PlaneRhythm.cs).
         StepSnap();
-        // Murklings as big as their corruption (shrunk by her light, grown back in the dark).
+        // Murkling corruption recovers in the dark while their shells stay full-sized.
         StepMurkSizes();
         StepChargeStones();
+        // Her lumens: her light's drink, and the light sources charging her (PlaneLumens.cs).
+        StepLumens();
+        SyncMurklingThreats();
         StepCorruption();
         if (Options.Adventure && !Map.Barren) StepAdventure();
         StepKnocks();
@@ -439,6 +448,8 @@ public sealed partial class PlaneWorld
         // Murklings made during the step (a prime's pieces) join the others now, never while a loop walks them.
         Murklings.AddRange(_madeLater);
         _madeLater.Clear();
+        SyncMurklingThreats();
+        if (Options.LumenGrowth) Run.Hp = p.Hp;
     }
 
     readonly List<ReefEvent> _started = new(), _ended = new();
@@ -489,7 +500,6 @@ public sealed partial class PlaneWorld
             shot.Line += d;
         }
         foreach (var shell in Shells) Carry(ref shell.Position);
-        foreach (var heart in Hearts) Carry(ref heart.Position);
         foreach (var pearl in Pearls)
             if (!pearl.Taken) Carry(ref pearl.Position);
         foreach (var cloud in Clouds) Carry(ref cloud.Position);

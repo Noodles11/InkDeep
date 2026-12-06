@@ -13,6 +13,8 @@ public sealed class ViewOptions
     [Tune("View", 0f, 1f)] public float ShakeAmount = 0.5f;
     /// <summary>Controller vibration: hits she lands, hits she takes, dashes and water currents.</summary>
     [Tune("View")] public bool Vibration = true;
+    /// <summary>Gently steers attacks toward nearby enemies close to the player's aim.</summary>
+    public bool AimAssist;
     [Tune("View", 10f, 80f)] public float MinimapRange = 32f;
     /// <summary>The run's clock on the HUD (top left); off, it shows in the pause menu and on the Tab map only.</summary>
     [Tune("View")] public bool ShowClock = false;
@@ -77,8 +79,10 @@ public static class SettingsStore
     public static void Save(Tuning tuning, ViewOptions view)
     {
         Write(TuningPath, tuning.ToJson());
-        Write(ViewPath, JsonSerializer.Serialize(view, ViewJson));
+        SaveView(view);
     }
+
+    public static void SaveView(ViewOptions view) => Write(ViewPath, JsonSerializer.Serialize(view, ViewJson));
 
     public static string GlobalTuningPath => ProjectSettings.GlobalizePath(TuningPath);
 

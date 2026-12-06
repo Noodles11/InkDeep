@@ -24,7 +24,7 @@ public static class LightMote
         _material ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/light_mote.gdshader"), RenderPriority = 3 };
         _material.SetShaderParameter("half_size", HalfSize);
         _mesh ??= new QuadMesh { Size = Vector2.One * HalfSize * 2f };
-        return new MeshInstance3D { Mesh = _mesh, MaterialOverride = _material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        return new MeshInstance3D { Mesh = _mesh, MaterialOverride = _material, ExtraCullMargin = 2f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     }
 
     /// <summary>Its twinkle (about 0.7–1.1), the same for a lumen and a core.</summary>

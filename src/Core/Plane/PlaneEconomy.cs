@@ -15,13 +15,6 @@ public static class PlaneEconomyTuning
     public const float RichCaches = 1.5f;
     /// <summary>Remora Sucker: shells drift to her from this far instead.</summary>
     public const float RemoraMagnet = 7.5f;
-    /// <summary>What a freed mob leaves: always one shell, and a heart HeartChance of the time.</summary>
-    public const float HeartChance = 0.06f;
-    /// <summary>
-    /// A light orb (the sim still calls it a heart): a bubble of her light that washes some of her corruption away
-    /// (12, of 100 at the start). She takes it only when corrupted at all; otherwise it waits.
-    /// </summary>
-    public const float HeartHeal = 12f, HeartReach = 0.6f;
     /// <summary>Shell caches at places: the item cache and secret rooms (inclusive ranges).</summary>
     public const int CacheMin = 6, CacheMax = 9, SecretMin = 8, SecretMax = 12;
     /// <summary>How often a secret room holds a pearl instead of its shells.</summary>
@@ -46,14 +39,6 @@ public sealed class PlaneShell
     /// <summary>Which shell, and what it is worth (ShellWorth): a cowrie, 1, unless rolled.</summary>
     public ShellKind Kind;
     public int Value = 1;
-    public bool Taken;
-}
-
-/// <summary>A heart dropped by a freed mob: it floats where it fell until she, hurt, swims over it.</summary>
-public sealed class PlaneHeart
-{
-    public Vector2 Position;
-    public Vector2 Velocity;
     public bool Taken;
 }
 
@@ -89,7 +74,6 @@ public sealed class PlaneStats
 public sealed partial class PlaneWorld
 {
     public List<PlaneShell> Shells { get; } = new();
-    public List<PlaneHeart> Hearts { get; } = new();
     public List<ShopStand> Stands { get; } = new();
     public PlaneStats Stats { get; } = new();
 
@@ -188,35 +172,6 @@ public sealed partial class PlaneWorld
         return new PlaneShell { Position = at, Velocity = velocity, Kind = kind, Value = ShellWorth.Of(kind) };
     }
 
-    /// <summary>
-    /// Each light shrine (CROSSOVER.md §5): an old stone in open water holding one of the finest pearls (the shrine's
-    /// pool, quality 3 and up), given for two pips of her light (LightPips.ShrineHalves); never her last light.
-    /// </summary>
-    void PlaceShrines()
-    {
-        var rng = new Rng(Map.Seed ^ 0x5481AEUL ^ ((ulong)Map.Level << 28) ^ ((ulong)Map.Depth << 36) ^ ((ulong)Map.Attempt << 50));
-        foreach (var poi in Map.Pois.Where(p => p.Kind == PoiKind.Shrine)) ShrineAt(poi, rng);
-    }
-
-    /// <summary>A shrine's stone with its pearl.</summary>
-    void ShrineAt(Poi poi, Rng rng)
-    {
-        var offer = Run.Offer("shrine", Pearls.Select(q => q.ItemId).Concat(Stands.Select(s => s.ItemId)));
-        if (offer.Count == 0) return;
-        Stands.Add(new ShopStand { Kind = StandKind.Shrine, ItemId = Run.Pick(offer, rng), Price = LightPips.ShrineHalves, Position = poi.Position });
-    }
-
-    /// <summary>A defeated mob leaves shells, flung a little way.</summary>
-    void Drop(Vector2 at)
-    {
-        // Lucky Sea Glass: each point of luck is one more shell from every freed foe.
-        int lucky = (int)MathF.Round(Run.Loadout.Stats.Luck);
-        for (int i = 0; i < lucky; i++) Shells.Add(new PlaneShell { Position = at, Velocity = Fling(2f, 4f) });
-        // Every freed mob leaves one shell, and now and then a heart too.
-        Shells.Add(new PlaneShell { Position = at, Velocity = Fling(2f, 4f) });
-        if (_drops.NextFloat() < PlaneEconomyTuning.HeartChance) Hearts.Add(new PlaneHeart { Position = at, Velocity = Fling(1.5f, 2.5f) });
-    }
-
     /// <summary>A drop flung a little way in a random direction.</summary>
     Vector2 Fling(float min, float max)
     {
@@ -253,25 +208,6 @@ public sealed partial class PlaneWorld
         }
         Shells.RemoveAll(s => s.Taken);
 
-        // Hearts: they drift to a stop; hurt, she takes one by swimming over it (Remora Sucker draws it to her).
-        bool hurt = p.Hp < Run.MaxHp;
-        foreach (var heart in Hearts)
-        {
-            Vector2 to = p.Position - heart.Position;
-            float d = to.Length();
-            if (hurt && d < Radius + magnet && d > 1e-4f) heart.Velocity = to / d * PlaneEconomyTuning.ShellMagnetSpeed;
-            else heart.Velocity *= MathF.Exp(-4f * Dt);
-            Vector2 next = heart.Position + heart.Velocity * Dt;
-            if (Map.IsOpen(next)) heart.Position = next;
-            else heart.Velocity = Vector2.Zero;
-            if (!hurt || d > Radius + PlaneEconomyTuning.HeartReach) continue;
-            heart.Taken = true;
-            // (In light pips, a whole pip.)
-            p.Hp = Run.Pips ? LightPips.Add(p.Hp, LightPips.OrbHalves, Run.MaxHp) : MathF.Min(p.Hp + PlaneEconomyTuning.HeartHeal, Run.MaxHp);
-            hurt = p.Hp < Run.MaxHp;
-            Events.Add(new PlaneEvent(PlaneEventType.HeartCollected, heart.Position, Vector2.Zero));
-        }
-        Hearts.RemoveAll(h => h.Taken);
         // Freed murklings' cores: only the magnet draws them; else she takes one by touching it.
         StepCores(Run.Loadout.Flags.Contains("magnet") ? magnet : 0f);
 
@@ -279,29 +215,10 @@ public sealed partial class PlaneWorld
         for (int i = 0; i < Stands.Count; i++)
         {
             var stand = Stands[i];
-            if (stand.Kind == StandKind.Deal || stand.Sold || Vector2.Distance(stand.Position, p.Position) > Radius + PlaneEconomyTuning.StandReach) continue;
+            if (stand.Kind is StandKind.Deal or StandKind.Shrine || stand.Sold || Vector2.Distance(stand.Position, p.Position) > Radius + PlaneEconomyTuning.StandReach) continue;
             near = i;
-            // A light shrine asks her light, never all of it.
-            if (stand.Kind == StandKind.Shrine)
-            {
-                float cost = stand.Price * LightPips.Half;
-                if (p.Hp <= cost + 0.01f)
-                {
-                    if (_denied != i) Events.Add(new PlaneEvent(PlaneEventType.ShrineDenied, stand.Position, Vector2.Zero));
-                    _denied = i;
-                    continue;
-                }
-                p.Hp = Run.Pips ? LightPips.Add(p.Hp, -stand.Price, Run.MaxHp) : p.Hp - cost;
-                Run.Hp = p.Hp;
-                stand.Sold = true;
-                var given = new PlanePearl { ItemId = stand.ItemId, Position = p.Position };
-                Pearls.Add(given);
-                BeginRitual(given);
-                Events.Add(new PlaneEvent(PlaneEventType.ShrineGiven, stand.Position, Vector2.Zero, cost));
-                continue;
-            }
             // A top-up is only sold to someone hurt.
-            if (stand.Kind == StandKind.Health && p.Hp >= Run.MaxHp) continue;
+            if (stand.Kind == StandKind.Health && !Hurt) continue;
             if (Run.Shells < stand.Price)
             {
                 if (_denied != i) Events.Add(new PlaneEvent(PlaneEventType.CannotAfford, stand.Position, Vector2.Zero));

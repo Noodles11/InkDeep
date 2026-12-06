@@ -68,7 +68,7 @@ public enum InkPattern { Fan, Sweep, Burst }
 public sealed class PlaneFlounder
 {
     /// <summary>Where it is, and its patch (it never leaves it while it lies there).</summary>
-    public Vector2 Position, Home, Velocity;
+    public Vector2 Position, Home, Velocity, Knock;
     public float Heading, Seed;
     /// <summary>Its gauge (0..1), the ink creeping over it (seconds left), turned, freed.</summary>
     public float Ink, Turning;

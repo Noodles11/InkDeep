@@ -30,7 +30,7 @@ public static class DenTuning
     public const float Clear = 3f;
     /// <summary>Its cleansing wave: how fast it runs out from the den's middle (m/s).</summary>
     public const float WaveSpeed = 14f;
-    /// <summary>The payout: Shells + ShellsPerMenace × Menace shells (give or take one), and a light orb this often.</summary>
+    /// <summary>The payout: Shells + ShellsPerMenace × Menace shells (give or take one), and an orb's worth of lumens (specks, SpeckTuning.OrbWorth) this often.</summary>
     public const int Shells = 4;
     public const float ShellsPerMenace = 2f, OrbChance = 0.4f;
     /// <summary>Its murklings drift back home within their nave's radius × Leash while she is away.</summary>
@@ -167,7 +167,7 @@ public sealed partial class PlaneWorld
             int shells = DenTuning.Shells + (int)MathF.Round(DenTuning.ShellsPerMenace * Menace) + _blightRng.Int(3) - 1;
             for (int i = 0; i < shells; i++) Shells.Add(new PlaneShell { Position = den.At, Velocity = Fling(2f, 5f) });
             bool orb = _blightRng.NextFloat() < DenTuning.OrbChance;
-            if (orb) Hearts.Add(new PlaneHeart { Position = den.At, Velocity = Fling(0.8f, 1.6f) });
+            if (orb) DropSpecks(den.At, SpeckTuning.OrbWorth);
             Events.Add(new PlaneEvent(PlaneEventType.DenCleared, den.At, new Vector2(den.Radius, orb ? 1f : 0f), den.Radius + DenTuning.Clear));
         }
     }

@@ -72,6 +72,17 @@ public partial class ReefStreamer : Node3D
     public event Action<ReefTile>? Uploaded;
 
     public IEnumerable<ReefTile> Tiles => _tiles.Values.Select(t => t.Tile);
+    public bool HasTiles => _tiles.Count != 0;
+    public bool ViewReady
+    {
+        get
+        {
+            var (highest, lowest) = Visible();
+            for (int band = highest; band <= lowest; band++)
+                if (!BandReady(_slice + band)) return false;
+            return true;
+        }
+    }
 
     /// <summary>Every tile's own copy of the level's ground material (LevelView passes them its frame's parameters).</summary>
     public IEnumerable<ShaderMaterial> Materials => _tiles.Values.Select(t => t.Material);
@@ -182,10 +193,10 @@ public partial class ReefStreamer : Node3D
     /// camera's half view on her plane (metres across, and up and down the screen); finished builds uploaded, new ones
     /// launched.
     /// </summary>
-    public void Step(System.Numerics.Vector2 herSea, System.Numerics.Vector2 heading, float speed, float viewHalfX, float viewHalfZ)
+    public void Step(System.Numerics.Vector2 herSea, System.Numerics.Vector2 heading, float speed, Vector2 view, Vector2 reserve, float size)
     {
         if (!_reset || _material is null) return;
-        Plan(new Vector2(herSea.X, herSea.Y), new Vector2(heading.X, heading.Y), speed, new Vector2(viewHalfX, viewHalfZ));
+        Plan(new Vector2(herSea.X, herSea.Y), new Vector2(heading.X, heading.Y), speed, view, reserve, size);
         Accept();
         Launch();
     }
@@ -201,7 +212,7 @@ public partial class ReefStreamer : Node3D
         return new Vector4I((int)start.X, (int)start.Y, (int)end.X, (int)end.Y);
     }
 
-    void Plan(Vector2 her, Vector2 heading, float speed, Vector2 view)
+    void Plan(Vector2 her, Vector2 heading, float speed, Vector2 view, Vector2 reserve, float size)
     {
         float depthVelocity = (Depth - _lastDepth) / Mathf.Max((float)GetProcessDeltaTime(), 1e-3f);
         _lastDepth = Depth;
@@ -209,8 +220,9 @@ public partial class ReefStreamer : Node3D
         var (highest, lowest) = Visible();
         // (Dives only go down: no band over the view is preloaded, the one under it is.)
         int first = highest, last = lowest + 1;
-        var apron = view + Vector2.One * StreamMargin;
-        var ahead = heading * LookAhead;
+        float growth = Mathf.Max(0f, size - 1f);
+        var apron = reserve + Vector2.One * (StreamMargin + 24f * growth);
+        var ahead = heading * (LookAhead + 32f * growth);
         var velocity = heading * speed;
         // (Replanned only when what is wanted can have changed, as the prototype's plan_stream.)
         _bounds.Clear();
@@ -219,7 +231,11 @@ public partial class ReefStreamer : Node3D
         {
             float top = -band * ReefField.Band + Depth;
             float high = Mathf.Clamp(top, -ViewBelow, ViewAbove), low = Mathf.Clamp(top - ReefField.Band, -ViewBelow, ViewAbove);
-            _bounds.Add(Bounds(her + new Vector2(0f, (high + low) * 0.5f / Slope), apron + new Vector2(0f, (high - low) * 0.5f / Slope), ahead));
+            var center = her + new Vector2(0f, (high + low) * 0.5f / Slope);
+            var extent = new Vector2(0f, (high - low) * 0.5f / Slope);
+            _bounds.Add(Bounds(center, apron + extent, ahead));
+            _bounds.Add(Bounds(center, view + extent, Vector2.Zero));
+            _bounds.Add(Bounds(center, reserve + extent, Vector2.Zero));
         }
         if (!_dirty && heading == _lastHeading && depthDirection == _lastDirection && Mathf.Abs(speed - _lastSpeed) < 10f && _bounds.SequenceEqual(_lastBounds)) return;
         _dirty = false;
@@ -247,14 +263,17 @@ public partial class ReefStreamer : Node3D
             var b = Bounds(bandCenter, apron + bandExtent, ahead);
             outer = new Vector4I(Math.Min(outer.X, b.X), Math.Min(outer.Y, b.Y), Math.Max(outer.Z, b.Z), Math.Max(outer.W, b.W));
             var reach = view + bandExtent + Vector2.One * ReefField.Tile * 0.5f;
+            var earlyReach = reserve + bandExtent + Vector2.One * ReefField.Tile * 0.5f;
             var bandVelocity = visibleDepth ? velocity + new Vector2(0f, depthVelocity / Slope) : velocity;
             for (int z = b.Y; z <= b.W; z++)
             for (int x = b.X; x <= b.Z; x++)
             {
                 var offset = (new Vector2(x, z) + Vector2.One * 0.5f) * ReefField.Tile - bandCenter;
-                float timeXY = TimeUntilVisible(offset, reach, bandVelocity);
-                if (timeXY <= 0f) _inView.Add((x, z, _slice + band));
-                _desired[(x, z, _slice + band)] = Mathf.Max(timeXY, timeY) + 0.1f * (timeXY + timeY) + offset.Length() * 0.0007f;
+                bool inView = Mathf.Abs(offset.X) <= reach.X && Mathf.Abs(offset.Y) <= reach.Y;
+                if (inView) _inView.Add((x, z, _slice + band));
+                float soon = TimeUntilVisible(offset, earlyReach, bandVelocity);
+                float priority = inView && visibleDepth ? 0f : 0.25f + Mathf.Max(soon, timeY) + 0.1f * (soon + timeY);
+                _desired[(x, z, _slice + band)] = priority + offset.Length() * 0.0007f;
             }
         }
         // A one-tile apron kept, so the view reversing near an edge rebuilds nothing.

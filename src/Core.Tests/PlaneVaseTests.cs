@@ -73,18 +73,18 @@ public class PlaneVaseTests
     [Fact]
     public void ABigBubbleBreaksAPotAndItMayLeaveSomething()
     {
-        // Break every pot of the level, one bubble each: all break, and some leave shells or a heart.
+        // Break every pot of the level, one bubble each: all break, and some leave shells or lumens.
         var w = World();
         int left = 0;
         for (int n = 0; n < w.Vases.Count; n++)
         {
             var vase = w.Vases[n];
-            int shells = w.Shells.Count, hearts = w.Hearts.Count;
+            int shells = w.Shells.Count, specks = w.Specks.Count;
             w.Shots.Clear();
             w.Shots.Add(BubbleAt(w, vase, 20f, volley: 100 + n));
             for (int i = 0; i < 10 && !vase.Broken; i++) w.Step(default);
             Assert.True(vase.Broken, $"pot {n}");
-            if (w.Shells.Count > shells || w.Hearts.Count > hearts) left++;
+            if (w.Shells.Count > shells || w.Specks.Count > specks) left++;
         }
         Assert.True(left > 0 && left < w.Vases.Count + 1, $"{left} of {w.Vases.Count} left something");
     }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using OctoShoots.Core;
 using OctoShoots.Core.Gen.TopDown;
+using OctoShoots.Game.Fx;
 
 namespace OctoShoots.Game.TopDown;
 
@@ -47,7 +48,7 @@ public partial class WovenFish : Node3D
                 Heading = _rng.Range(0f, MathF.Tau),
                 Speed = _rng.Range(1.1f, 2f),
                 Colour = _rng.NextFloat(),
-                Scale = _rng.Range(1.6f, 2.4f),
+                Scale = _rng.Range(1.6f, 2.4f) * ReefFishMeshes.DisplayScale,
             };
             int count = 10 + _rng.Int(16);
             for (int i = 0; i < count; i++)

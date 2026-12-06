@@ -291,6 +291,7 @@ The game saves on its own; this screen shows that and gives you the controls. It
 
 ### 4.6 Settings (small, needed by the rest)
 
+- **Aim assist** under Controls. It is off by default and shares its saved setting with the pause-menu switch.
 - View options that exist today: the frame-rate cap, the sunlight strength and the camera shake.
 - The planned **reduced motion** switch (the achievement banner uses it).
 - Volume sliders, once there is audio.

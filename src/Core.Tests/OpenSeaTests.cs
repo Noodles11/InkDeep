@@ -87,7 +87,7 @@ public class OpenSeaTests
     }
 
     [Fact]
-    public void No_more_than_two_clams_on_a_level_keep_a_pearl_the_rest_a_murkling()
+    public void Only_the_arrival_clam_holds_a_pearl_even_when_traps_stream_in_first()
     {
         var catalog = OctoShoots.Core.Items.ItemCatalog.FromJson(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "data", "items.json")));
         var map = new LevelMap { Templated = true, Seed = 7 };
@@ -101,9 +101,17 @@ public class OpenSeaTests
             var at = new Vector2(40f + 6f * i, 50f);
             w.AddSeaPlace(PoiKind.TreasureCave, at, at + origin);
         }
-        Assert.Equal(6, w.Clams.Count);
-        Assert.InRange(w.Clams.Count(c => c.Pearl is not null), 1, ClamTuning.MostPearls);
-        Assert.All(w.Clams.Where(c => c.Pearl is null), c => Assert.True(c.Murk));
+        var route = new SeaRoute(SeaRouteKind.GuardedPearl, new Vector2(63f, 60f) + origin, -1f);
+        w.AddSeaRoute(route, origin);
+        w.AddSeaRoute(route, origin);
+        Assert.Equal(7, w.Clams.Count);
+        var clam = Assert.Single(w.Clams, c => c.Guarded);
+        Assert.Same(clam.Pearl, Assert.Single(w.Pearls));
+        Assert.All(w.Clams.Where(c => !c.Guarded), c =>
+        {
+            Assert.True(c.Murk);
+            Assert.Null(c.Pearl);
+        });
     }
 
     [Fact]
@@ -117,14 +125,15 @@ public class OpenSeaTests
         Sea.Fill(map, origin);
         var w = new PlaneWorld(map, new Tuning(), new PlaneRun(catalog, new Tuning()), new PlaneOptions { OpenSea = true, Corruption = false, Adventure = false });
         var at = new Vector2(60f, 50f);
-        foreach (var kind in new[] { PoiKind.TreasureCave, PoiKind.ShellCache, PoiKind.Shop, PoiKind.Shrine, PoiKind.CrabDeal, PoiKind.Relic })
+        foreach (var kind in new[] { PoiKind.TreasureCave, PoiKind.ShellCache, PoiKind.Shop, PoiKind.CrabDeal, PoiKind.Relic })
             w.AddSeaPlace(kind, at, at + origin);
-        Assert.Equal(8, map.Pois.Count);
-        Assert.Equal(8, w.Visited.Length);
+        Assert.Equal(-1, w.AddSeaPlace(PoiKind.Shrine, at, at + origin));
+        Assert.Equal(-1, w.AddSeaPlace(PoiKind.CrabDeal, at, at + origin));
+        Assert.Equal(7, map.Pois.Count);
+        Assert.Equal(7, w.Visited.Length);
         Assert.Single(w.Clams);
         Assert.NotEmpty(w.Shells);
         Assert.Contains(w.Stands, s => s.Kind == StandKind.Health);
-        Assert.Contains(w.Stands, s => s.Kind == StandKind.Shrine);
         Assert.Contains(w.Stands, s => s.Kind == StandKind.Deal);
         Assert.NotNull(w.CrabAt);
         Assert.True(w.Relics.Count + w.Pearls.Count >= 1);
@@ -180,6 +189,7 @@ public class OpenSeaTests
         foreach (var c in inWindow) w.AddSeaLife(c.Min - origin, c.Max - origin, c.Min, null);
         Assert.NotEmpty(w.Murklings);
         Assert.NotEmpty(w.Specks);
+        var homes = w.Specks.ToDictionary(s => s, s => s.Home);
         int lights = w.Lights.All.Count;
         // Far on and back: what lay beyond the window is gone (its specks' lights with them), and a tile come back brings no specks again.
         var by = new Vector2(3 * OpenSea.Cell, 0f);
@@ -187,6 +197,7 @@ public class OpenSeaTests
         w.ShiftWindow(by);
         Assert.All(w.Murklings, m => Assert.InRange(m.Position.X, 0f, map.Size));
         Assert.All(w.Specks, s => Assert.InRange(s.Position.X, 0f, map.Size));
+        Assert.All(w.Specks, s => Assert.Equal(homes[s] - by, s.Home));
         Assert.True(w.Lights.All.Count < lights);
         int specks = w.Specks.Count;
         Sea.Fill(map, origin);

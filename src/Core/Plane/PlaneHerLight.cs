@@ -140,7 +140,8 @@ public sealed partial class PlaneWorld
             var m = Murklings[i];
             if (!m.Alive || m.Budding || m.Clinging) continue;
             if (Options.RubyMurklings && m.LockedLight is null) continue;
-            float n = Touch(m, m.Position, 0f, m.Radius);
+            // A Backwake can return through her glow. Aimed light can still interrupt the strike.
+            float n = Touch(m, m.Position, 0f, m.Radius, auraDazzles: m.Backwake?.Phase != BackwakePhase.Return);
             // Her knockback is her beam's light pressure: it is pushed away from her while it is in it (held steady
             // against the knock's easing off).
             Press(ref m.Knock, LightPressure(m, m.Position, m.Radius));
@@ -235,9 +236,9 @@ public sealed partial class PlaneWorld
     /// How many of her shots light this creature (on her plane at <paramref name="at"/>, <paramref name="height"/> metres
     /// above it, this radius): some of its body within a shot's light, in sight of the shot. Dazzles it as it comes in.
     /// </summary>
-    float Touch(object kin, Vector2 at, float height, float radius, bool dazzles = true, bool beams = true)
+    float Touch(object kin, Vector2 at, float height, float radius, bool dazzles = true, bool beams = true, bool auraDazzles = true)
     {
-        float n = 0f;
+        float n = 0f, auraBurn = 0f;
         Vector2 from = default;
         float nearest = float.MaxValue;
         if (!Defeated)
@@ -260,7 +261,7 @@ public sealed partial class PlaneWorld
             foreach (var (beam, worth) in HerLights)
             {
                 // As much as her beam's light reaches it: more near her, none past a body in the way.
-                float light = BeamLight(beam, at, height, radius, kin);
+                float light = CreatureBeamLight(beam, at, height, radius, kin);
                 if (light <= 0f)
                 {
                     // Black Sun: the shadow of a body in its way burns it as hard (unseen, colourless).
@@ -272,7 +273,9 @@ public sealed partial class PlaneWorld
                     }
                     continue;
                 }
-                n += worth * light * Options.BeamBurn;
+                float rayBurn = worth * light * Options.BeamBurn;
+                if (beam == _aura) auraBurn = rayBurn;
+                n += rayBurn;
                 // In the colour her pearls give that ray (mixed on it with the others').
                 hue |= RayHue(beam);
                 beamed = true;
@@ -323,6 +326,7 @@ public sealed partial class PlaneWorld
         if (!beamed && _arced.Contains(kin)) n += HerLightTuning.BeamShots / 2f * BeamTick * Options.BeamBurn;
         // Fire Coral, Sea Nettle: it burns on a while out of her light.
         if (n == 0 && g.Afterglow > 0f && !Defeated) n = 1;
+        bool lightCanDazzle = auraDazzles || n > auraBurn;
         if (n > 0f && g.Crit > 0f) n *= MathF.Max(Run.Loadout.Shot.CritMult, 1f);
         g.Afterglow = MathF.Max(0f, g.Afterglow - Dt);
         g.Slow = MathF.Max(0f, g.Slow - Dt);
@@ -336,10 +340,10 @@ public sealed partial class PlaneWorld
         g.Lit = n > 0;
         g.From = from;
         g.Frozen = MathF.Max(0f, g.Frozen - Dt);
-        if (n == 0)
+        if (n == 0 || !lightCanDazzle)
         {
             g.Dark += Dt;
-            return 0;
+            return n;
         }
         if (dazzles && g.Dark >= HerLightTuning.Rearm)
         {
@@ -452,11 +456,11 @@ public sealed partial class PlaneWorld
         }
     }
 
-    /// <summary>The corrupted creatures her light can burn now, and where.</summary>
-    IEnumerable<(object Kin, Vector2 At)> CorruptedNow()
+    /// <summary>The corrupted creatures her light can burn now, and where. Shots can also aim at clingers.</summary>
+    IEnumerable<(object Kin, Vector2 At)> CorruptedNow(bool includeClinging = false)
     {
         foreach (var m in Murklings)
-            if (m.Alive && !m.Budding && !m.Clinging) yield return (m, m.Position);
+            if (m.Alive && !m.Budding && (includeClinging || !m.Clinging)) yield return (m, m.Position);
         foreach (var w in Inkwardens)
             if (w.Alive) yield return (w, w.Position);
         foreach (var b in Blotters)

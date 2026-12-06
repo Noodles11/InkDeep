@@ -31,7 +31,12 @@ public sealed partial class PlaneWorld
         murk.IlluminationTicks = Math.Min(murk.IlluminationTicks + 1, MurklingWakeTicks);
         if (murk.IlluminationTicks < MurklingWakeTicks) return;
 
+        if (!murk.Activated) murk.ThrowTimer = 0f;
         murk.Activated = true;
+        // The light has already been on it through the wake-up. A fresh dazzle needs a later break in illumination.
+        if (!_glare.TryGetValue(murk, out var glare)) _glare[murk] = glare = new Glare();
+        glare.Dark = 0f;
+        glare.Seen = Tick;
         // Her rays and aura are the same moving source, even if the activating ray is later removed.
         murk.LockedLight = murk.Light = source.Owner == Her ? Aura : source;
     }
@@ -46,10 +51,20 @@ public sealed partial class PlaneWorld
         murk.Target = murk.Position;
         murk.Haunt ??= murk.Position;
         var wish = Wander(murk.Position, murk.Haunt.Value, murk.Seed, murk.Turn);
-        murk.Velocity += (wish - murk.Velocity) * MathF.Min(1f, SpeckTuning.Drag * Dt);
         var was = murk.Position;
-        float meant = murk.Velocity.Length() * Dt;
-        Move(ref murk.Position, ref murk.Velocity, murk.Body, report: false);
+        float meant;
+        if (murk.IsMagnet)
+        {
+            var motion = murk.Magnet ??= new MagnetMotion();
+            motion.Form(false);
+            meant = MoveMagnet(murk, motion, wish);
+        }
+        else
+        {
+            murk.Velocity += (wish - murk.Velocity) * MathF.Min(1f, SpeckTuning.Drag * Dt);
+            meant = murk.Velocity.Length() * Dt;
+            Move(ref murk.Position, ref murk.Velocity, murk.Body, report: false);
+        }
         // (Met rock: it turns about, as a lumen does.)
         if (meant > 1e-4f && Vector2.Distance(was, murk.Position) < meant * 0.5f) murk.Turn += MathF.PI;
         var p = Player;
@@ -60,7 +75,7 @@ public sealed partial class PlaneWorld
         murk.IlluminationTicks = MurklingWakeTicks;
         murk.Activated = true;
         murk.LockedLight = murk.Light = Aura;
-        if (HurtPlayer(MurkStrikeTuning.DashDamage, dir, DamageSource.Murkling)) p.Velocity += dir * MurkStrikeTuning.Knock * murk.Radius;
+        if (HurtPlayer(MurkStrikeTuning.DashDamage * MurklingDamageScale(murk), dir, DamageSource.Murkling)) p.Velocity += dir * MurkStrikeTuning.Knock * murk.Radius;
         murk.Velocity = -dir * MurkStrikeTuning.Bounce;
         Events.Add(new PlaneEvent(PlaneEventType.MurklingDash, murk.Position, dir));
     }
@@ -75,7 +90,7 @@ public sealed partial class PlaneWorld
 
             float strength;
             if (source.Shape == LightShape.Cone || Options.SwitchableLight && source == Aura)
-                strength = BeamLight(source, murk.Position, 0f, murk.Radius, murk) * source.Intensity;
+                strength = CreatureBeamLight(source, murk.Position, 0f, murk.Radius, murk) * source.Intensity;
             else
             {
                 // An emitter can touch the near surface before its light reaches the center.

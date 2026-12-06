@@ -114,6 +114,7 @@ public class GrenadeTests
     public void A_full_rifle_charge_overrides_the_scatter_but_a_quick_release_keeps_it()
     {
         var shortTap = World("grenade_launcher", "hammerhead", "pearl_diver");
+        Assert.Equal(3, shortTap.NominalVolleySize);
         shortTap.Step(Fire);
         shortTap.Step(default);
         Assert.Equal(3, shortTap.Shots.Count(s => s.IsGrenade));
@@ -124,6 +125,7 @@ public class GrenadeTests
         for (int i = 0; i < PlaneWorld.TickRate + 1; i++) fullCharge.Step(Fire);
         fullCharge.Step(default);
         var round = Assert.Single(fullCharge.Shots);
+        Assert.Equal(1, Assert.Single(fullCharge.Events, e => e.Type == PlaneEventType.Shot).Size);
         Assert.True(round.IsGrenade);
         Assert.Equal(GrenadeTuning.Range * GrenadeTuning.RifleRange, round.Range, 3);
         Assert.Equal(GrenadeTuning.Radius * GrenadeTuning.RifleRadius, Assert.Single(WaitForBurst(fullCharge)).Size, 3);

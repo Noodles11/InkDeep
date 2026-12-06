@@ -58,6 +58,19 @@ public class GrowthTests
     }
 
     [Fact]
+    public void The_level_seeds_repeatable_clusters_with_open_water_between_them()
+    {
+        var points = World().Specks.Select(s => s.Home).ToArray();
+        Assert.Equal(points, World().Specks.Select(s => s.Home));
+        int Neighbours(Vector2 point) => points.Count(other => other != point && Vector2.DistanceSquared(point, other) < 25f);
+        var dense = points.Where(p => Neighbours(p) >= 3).ToArray();
+        Assert.NotEmpty(dense);
+        Assert.Contains(dense, at => dense.Any(other => Vector2.DistanceSquared(at, other) > 400f));
+        Assert.All(points, at => Assert.DoesNotContain(points, other => other != at
+            && Vector2.DistanceSquared(other, at) < SpeckTuning.SpeckSpacing * SpeckTuning.SpeckSpacing));
+    }
+
+    [Fact]
     public void A_murkling_drinks_a_speck_grows_stronger_and_lets_it_go_when_freed()
     {
         var w = World();
@@ -96,7 +109,7 @@ public class GrowthTests
         Assert.True(w.Specks.Count > before, "it let go of no specks");
     }
 
-    [Fact]
+    [Fact(Skip = "Growth at a spring is dormant since 0.159.0 (lumens are her health now: PlaneGrowth.CanGrow)")]
     public void At_a_spring_she_lays_her_energy_on_her_light_and_body_and_it_holds()
     {
         var w = World();

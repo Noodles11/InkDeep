@@ -90,7 +90,7 @@ public class BeamTests
     }
 
     [Fact]
-    public void Switching_the_light_exchanges_radius_for_range_and_both_modes_charge_stones()
+    public void Switching_the_light_exchanges_radius_for_range()
     {
         var w = Bare(switchableLight: true);
         var aim = Line(w, 8f)!.Value;
@@ -110,17 +110,11 @@ public class BeamTests
         Assert.False(w.Beam.Shining);
         Assert.True(w.HerLightOn(side) > 0f);
         Assert.Equal(0f, w.HerLightOn(far));
-        Assert.True(nearby.Charge > 0f);
-        Assert.Equal(0f, distant.Charge);
-
-        float before = nearby.Charge;
         Step(w, aim, beam: true);
         Assert.False(w.Aura.Shining);
         Assert.True(w.Beam.Shining);
         Assert.Equal(0f, w.HerLightOn(side));
         Assert.True(w.HerLightOn(far) > 0f);
-        Assert.True(nearby.Charge < before);
-        Assert.True(distant.Charge > 0f);
 
         Step(w, aim, beam: false);
         Assert.True(w.Aura.Shining);
@@ -198,16 +192,25 @@ public class BeamTests
     }
 
     [Fact]
-    public void Shining_costs_her_nothing_and_nothing_mends_her_on_its_own()
+    public void Shining_drinks_her_lumens_the_beam_twice_the_glow()
     {
-        var w = Bare();
-        w.Player.Hp = 60f;
-        for (int i = 0; i < 3 * PlaneWorld.TickRate; i++)
+        float Spent(bool beam)
         {
-            w.Player.Position = w.Player.PrevPosition = w.Map.Start.Position;
-            w.Step(new PlaneInput { Aim = Vector2.UnitX, Beam = true });
+            var w = Bare();
+            w.ChargeStones.Clear();
+            w.Flora.Clear();
+            w.Fauna.Clear();
+            w.Player.Hp = 60f;
+            for (int i = 0; i < 4 * PlaneWorld.TickRate; i++)
+            {
+                w.Player.Position = w.Player.PrevPosition = w.Map.Start.Position;
+                w.Step(new PlaneInput { Aim = Vector2.UnitX, Beam = beam });
+            }
+            return 60f - w.Player.Hp;
         }
-        Assert.Equal(60f, w.Player.Hp, 3);
+        float glow = Spent(false), beam = Spent(true);
+        Assert.Equal(4f * LumenTuning.Glow * LumenTuning.Hp, glow, 0.002f);
+        Assert.Equal(2f * glow, beam, 0.002f);
     }
 
     [Fact]

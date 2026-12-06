@@ -36,6 +36,7 @@ public partial class ControlsBinder : VBoxContainer
         grid.AddChild(TitleStyle.Text("Controller", 14, DrawerStyle.Soft, TitleStyle.BodyBold));
         foreach (var spec in InputSetup.Bindable)
         {
+            if (spec.Action == InputSetup.Glow) continue;
             var name = TitleStyle.Text(spec.Name, 16, DrawerStyle.Text);
             name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             grid.AddChild(name);

@@ -226,6 +226,8 @@ different visual channel, so they can never be confused.
     slowly with her last ring (steady with reduced motion). It closes in fast
     after a hit and lifts a little slower as she heals. It lies over the reef,
     under the HUD.
+  - *Taking a hit* (`DamageEdgeGlow`): a red glow bursts at the edge facing the attack and fades within 0.4 seconds.
+    Stronger hits reach farther toward the centre. The glow sits under the HUD.
   - The centre of the bell is where the eye rests on a jellyfish, which is why
     health — the thing she must always know — lives there.
 - **The bell rim — active-pearl charge.** The glowing marginal band at the

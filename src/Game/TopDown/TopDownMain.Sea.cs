@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using OctoShoots.Core.Gen.TopDown;
+using OctoShoots.Core.Plane;
 using OctoShoots.Core.Run;
 
 namespace OctoShoots.Game.TopDown;
@@ -29,6 +30,7 @@ public partial class TopDownMain
     readonly HashSet<(int X, int Z)> _seaLife = new();
     /// <summary>The window's sun map waits to be cast again (a tile filled its part of the window this frame).</summary>
     bool _seaSunStale;
+    bool _waitingForReef;
     /// <summary>The streamer whose uploads this level hears (one across a dive).</summary>
     ReefStreamer? _seaHeard;
     /// <summary>Where she was in the sea last frame (her heading and speed for the streamer).</summary>
@@ -71,7 +73,8 @@ public partial class TopDownMain
         map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = start - w, Radius = 6f });
         sea.Fill(map, w);
         var routes = silent ? System.Array.Empty<SeaRoute>() : SeaRoutes.Choose(map, w, start - w, sea.Seed,
-            sea.Places.In(w, w + new System.Numerics.Vector2(map.Size)), sea.Arena);
+            sea.Places.In(w, w + new System.Numerics.Vector2(map.Size)), sea.Arena,
+            PlaceRules.HasCrabDeal(sea.ReefSeed, sea.Slice));
         return new LevelShape { Map = map, Sea = sea, SeaOrigin = w, SeaArrival = new SeaPoint(start), SeaRoutes = routes };
     }
 
@@ -105,6 +108,7 @@ public partial class TopDownMain
         _seaPlaced.Clear();
         _seaLast = null;
         _seaSunStale = false;
+        _waitingForReef = false;
         _dbgGoal = null;
         RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_rim"), Sea is null ? 1f : 0f);
         RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_volume"), Sea is null ? 0f : 1f);
@@ -125,6 +129,8 @@ public partial class TopDownMain
         // band): read when a tile is built, on its worker.)
         reef.Reset((long)sea.ReefSeed, sea.Cutoff, (x0, z0, band) =>
             System.Math.Abs(band - sea.Slice) <= 1 ? sea.Nudges(x0, z0, 1) : System.Array.Empty<ReefField.Nudge>(), sea.Slice);
+        _waitingForReef = !reef.HasTiles;
+        if (_waitingForReef && !_splash.Visible) _blackout.Set(1f, loading: true);
         if (_seaHeard != reef)
         {
             reef.Uploaded += TileUploaded;
@@ -172,7 +178,14 @@ public partial class TopDownMain
         // (The camera's half view on her plane: its height up and down the screen, its width across.)
         float tall = CameraRig.ViewHeight(_camera.Camera, _camera.Camera.GlobalPosition.DistanceTo(_bell.GlobalPosition)) * 0.5f;
         float wide = tall * GetViewport().GetVisibleRect().Size.Aspect();
-        Timed("reef Step", () => reef.Step(inSea, speed > 0.1f ? moved / speed : System.Numerics.Vector2.Zero, speed, wide, tall / Mathf.Sin(Mathf.DegToRad(CameraRig.Tilt))));
+        float tilt = CameraRig.Tilt;
+        var view = new Vector2(wide, tall / Mathf.Sin(Mathf.DegToRad(tilt)));
+        float next = _world.Options.LumenGrowth
+            ? LumenTuning.BodyScale(_world.Player.Hp + 2f * LumenTuning.SizeStep * LumenTuning.Hp) : 1f;
+        float zoomAhead = Mathf.Max(1f, next / _camera.TrackedBodyScale);
+        float lowerTilt = Mathf.Max(CameraRig.TiltLeast, tilt - 8f);
+        var reserve = new Vector2(wide, tall / Mathf.Sin(Mathf.DegToRad(lowerTilt))) * zoomAhead;
+        Timed("reef Step", () => reef.Step(inSea, speed > 0.1f ? moved / speed : System.Numerics.Vector2.Zero, speed, view, reserve, _world.BodyScale));
         SetReefGlobals();
         if (_diving) return;
         // Decoration grown on workers, a few tiles at a time, the nearest to her first.
@@ -207,6 +220,27 @@ public partial class TopDownMain
         if ((dx != 0 || dy != 0) && !fighting) ShiftSea(new System.Numerics.Vector2(dx, dy) * OpenSea.Cell);
         if (_seaSunStale) Timed("tile SunMap", () => OctoShoots.Game.Fx.SunMap.Shifted(_map, OctoShoots.Game.Fx.SunLight.Direction, Vector3.Zero));
         _seaSunStale = false;
+    }
+
+    /// <summary>Keeps the loading cover on a fresh sea until its visible bands are meshed.</summary>
+    bool AwaitSeaView()
+    {
+        if (!_waitingForReef) return false;
+        bool waiting = _level.Reef is { ViewReady: false };
+        if (!waiting && _chartedCell is null && UsesSeaChart)
+        {
+            // Give the minimap's SubViewport a frame to draw before the cover comes off.
+            SyncSeaNavigation(0f);
+            waiting = true;
+        }
+        if (waiting)
+        {
+            if (!_splash.Visible) _blackout.Set(1f, loading: true);
+            return true;
+        }
+        _waitingForReef = false;
+        if (!_splash.Visible && (!_arriving || !_arriveBlack)) _blackout.Set(0f, loading: false);
+        return false;
     }
 
     /// <summary>The reef volume's globals (level_frame): on for an open level, her plane, her, the camera's back axis.</summary>
@@ -284,7 +318,7 @@ public partial class TopDownMain
         _plankton.Shift(shift);
         _bell.Shift(shift);
         _blight.Shift(shift);
-        _wakes.Clear();
+        _pearlCalls.Shift(shift);
         _memory.Shift(by);
         Timed("shift Place", () => _level.Place(Vector3.Zero, _origin));
         _level.SetSeaOrigin(_seaW);

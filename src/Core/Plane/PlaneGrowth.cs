@@ -94,7 +94,8 @@ public sealed partial class PlaneWorld
     /// She may lay her energy on her characteristics now (the upgrade drawer): she has some, and she is at a place that
     /// allows it (for now a light spring, the healing pool, spent or not).
     /// </summary>
-    public bool CanGrow => Run.Energy > 0f && !Defeated && AtGrowthPlace;
+    // (Dormant since 0.159.0: her lumens are her health, spent on nothing at a fountain.)
+    public bool CanGrow => false;
 
     /// <summary>She is at a place that allows growing (a light spring she is bathing in).</summary>
     public bool AtGrowthPlace => Springs.Exists(s => s.Bathing);

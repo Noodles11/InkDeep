@@ -214,18 +214,6 @@ public class PlaneAchievementTests
     }
 
     [Fact]
-    public void LuckySeaGlassMakesEveryFreedFoeLeaveTwoMoreShells()
-    {
-        var w = World("lucky_sea_glass");
-        var mob = w.Mobs[0];
-        int before = w.Shells.Count;
-        w.Shots.Add(new PlaneShot { Position = mob.Position, Line = mob.Position, Velocity = Vector2.UnitX, Life = 1f, FromPlayer = true, Damage = 999f, Volley = 1 });
-        w.Step(default);
-        Assert.False(mob.Alive);
-        Assert.True(w.Shells.Count - before >= 2);
-    }
-
-    [Fact]
     public void PiratesDoubloonGivesFifteenShellsAndRicherCaches()
     {
         var w = World();

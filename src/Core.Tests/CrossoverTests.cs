@@ -215,7 +215,7 @@ public class CrossoverTests
     }
 
     [Fact]
-    public void Bubble_vaults_hang_against_the_rock_and_hold_one_thing_or_nothing()
+    public void Bubble_vaults_lie_in_open_water_out_of_the_bubble_free_patches_and_hold_one_thing_or_nothing()
     {
         int vaults = 0, empty = 0;
         foreach (var map in Templated.Value)
@@ -225,15 +225,14 @@ public class CrossoverTests
             vaults += w.Vaults.Count;
             foreach (var v in w.Vaults)
             {
-                Assert.True(map.IsOpen(v.Position), $"{map.Id}: a vault in the rock");
-                Assert.False(map.IsOpen(v.Position + v.Wall * (v.Radius + 0.6f)), $"{map.Id}: a vault at {v.Position} hangs against no rock");
+                Assert.True(w.Clear(v.Position, v.Radius), $"{map.Id}: a vault at {v.Position} in the rock");
+                Assert.False(w.BubbleFree(v.Position), $"{map.Id}: a vault at {v.Position} in bubble-free water");
                 Assert.InRange(v.Radius, VaultTuning.RadiusMin, VaultTuning.RadiusMax);
-                // (Shells, an orb or a pearl: never two of them.)
-                int kinds = (v.Shells.Count > 0 ? 1 : 0) + v.Orbs + (v.PearlId is null ? 0 : 1);
+                int kinds = (v.Shells.Count > 0 ? 1 : 0) + (v.Lumens > 0f ? 1 : 0);
                 Assert.InRange(kinds, 0, 1);
                 if (v.Shells.Count > 0) Assert.InRange(v.Shells.Count, VaultTuning.ShellsMin, VaultTuning.ShellsMax);
                 if (kinds == 0) empty++;
-                Assert.True(Vector2.Distance(v.Position, map.Start.Position) >= VaultTuning.StartClear - VaultTuning.WallSearch);
+                Assert.True(Vector2.Distance(v.Position, map.Start.Position) >= VaultTuning.StartClear);
             }
         }
         Assert.True(vaults > Templated.Value.Length, $"only {vaults} vaults on {Templated.Value.Length} levels");
@@ -241,19 +240,40 @@ public class CrossoverTests
     }
 
     [Fact]
+    public void Some_open_water_is_bubble_free_in_patches()
+    {
+        var map = Templated.Value[0];
+        var w = new PlaneWorld(map, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()));
+        int open = 0, free = 0;
+        for (float y = 4f; y < map.Size - 4f; y += 1f)
+        for (float x = 4f; x < map.Size - 4f; x += 1f)
+        {
+            var p = new Vector2(x, y);
+            if (!map.IsOpen(p)) continue;
+            open++;
+            if (w.BubbleFree(p)) free++;
+        }
+        Assert.InRange(free / (float)open, 0.15f, 0.55f);
+    }
+
+    [Fact]
     public void Her_beam_fills_a_vault_with_light_but_only_a_shot_pops_it()
     {
-        var map = Templated.Value.First(m => new PlaneWorld(m, new Tuning()).Vaults.Count > 0);
-        var w = new PlaneWorld(map, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()));
-        var vault = w.Vaults[0];
+        // (One that holds something, with open water 2.5 m off it in sight of it.)
+        var (w, vault, way) = Templated.Value.Select(m => new PlaneWorld(m, new Tuning(), new PlaneRun(Catalog.Value, new Tuning())))
+            .SelectMany(x => x.Vaults.Where(v => v.Holds).SelectMany(v => Enumerable.Range(0, 8).Select(k => (W: x, V: v, Way: new Vector2(MathF.Cos(k * MathF.Tau / 8f), MathF.Sin(k * MathF.Tau / 8f))))))
+            .First(t => t.W.Clear(t.V.Position - t.Way * 2.5f, 0.5f) && t.W.LineOfSight(t.V.Position - t.Way * 2.5f, t.V.Position));
+        var map = w.Map;
+        // (At the bottom of her reach, so it stays within it the five seconds.)
+        vault.Height = -VaultTuning.Band;
         // She floats a little way off it, out from its rock, and shines at it.
-        var at = vault.Position - vault.Wall * 2.5f;
+        var at = vault.Position - way * 2.5f;
         Assert.True(map.IsOpen(at));
         for (int i = 0; i < 300; i++)
         {
             w.Player.Position = w.Player.PrevPosition = at;
             w.Player.Velocity = Vector2.Zero;
-            w.Step(new PlaneInput { Aim = vault.Wall, Beam = true });
+            w.Step(new PlaneInput { Aim = way, Beam = true });
             Assert.DoesNotContain(w.Events, e => e.Type == PlaneEventType.VaultBurst);
         }
         Assert.False(vault.Burst, "her light burst it");
@@ -287,16 +307,12 @@ public class CrossoverTests
         float full = w.Player.Hp;
         Assert.True(w.DebugHurt(5f));
         Assert.Equal(LightPips.MaxHalves(full) - 1, LightPips.Halves(w.Player.Hp));
-        Assert.Equal(0f, w.Player.Hp % LightPips.Half, 2);
+        float off = w.Player.Hp % LightPips.Half;
+        Assert.True(off < 0.01f || LightPips.Half - off < 0.01f, $"{off}");
         int before = LightPips.Halves(w.Player.Hp);
         w.Player.HurtTimer = 0f;
         Assert.True(w.DebugHurt(1000f));
         Assert.Equal(before - LightPips.HitMost, LightPips.Halves(w.Player.Hp));
-        // An orb where she floats: a whole pip back.
-        before = LightPips.Halves(w.Player.Hp);
-        w.Hearts.Add(new PlaneHeart { Position = w.Player.Position });
-        w.Step(default);
-        Assert.Equal(before + LightPips.OrbHalves, LightPips.Halves(w.Player.Hp));
     }
 
     [Fact]
@@ -304,7 +320,6 @@ public class CrossoverTests
     {
         var run = new PlaneRun(Catalog.Value, new Tuning());
         var none = Array.Empty<string>();
-        Assert.All(run.Offer("shrine", none), id => Assert.True(run.QualityOf(id) >= 3, id));
         Assert.All(run.Offer("shop", none), id => Assert.Contains("shop", Catalog.Value.Items.First(i => i.Id == id).Pools));
         Assert.All(run.Offer("secret", none), id => Assert.True(run.QualityOf(id) <= 2 || Catalog.Value.Items.First(i => i.Id == id).Pools.Contains("secret"), id));
         Assert.True(run.Offer("shop", none).Count < run.Offer("treasure", none).Count);
@@ -313,33 +328,18 @@ public class CrossoverTests
     }
 
     [Fact]
-    public void A_light_shrine_gives_a_fine_pearl_for_two_pips_and_never_her_last_light()
+    public void Template_levels_skip_light_shrines_and_legacy_shrine_stands_cannot_charge_for_pearls()
     {
-        var plan = Ids.Concat(Ids.Select(i => i with { Cycle = 2 })).Select(id => LevelPlan.For(TestLevels.Seed, id)).First(p => p.Shrines == 1);
-        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), plan.Id);
-        var poi = Assert.Single(map.Pois, p => p.Kind == PoiKind.Shrine);
-        Assert.True(LevelValidator.DistanceAt(LevelValidator.Distances(map, map.Start.Position), poi.Position) < float.PositiveInfinity);
-
-        // Too little light: it is refused.
-        var low = PipWorld(map);
-        var stand = Assert.Single(low.Stands, s => s.Kind == StandKind.Shrine);
-        Assert.True(low.Run.QualityOf(stand.ItemId) >= 3);
-        low.Player.Hp = LightPips.ShrineHalves * LightPips.Half;
-        low.Player.Position = low.Player.PrevPosition = stand.Position;
-        low.Step(default);
-        Assert.Contains(low.Events, e => e.Type == PlaneEventType.ShrineDenied);
-        Assert.False(stand.Sold);
-
-        // Enough: two pips given, the pearl taken.
-        var w = PipWorld(map);
-        stand = w.Stands.Single(s => s.Kind == StandKind.Shrine);
-        int halves = LightPips.Halves(w.Player.Hp);
-        w.Player.Position = w.Player.PrevPosition = stand.Position;
+        Assert.All(Templated.Value, map => Assert.DoesNotContain(map.Pois, p => p.Kind == PoiKind.Shrine));
+        var w = PipWorld(Templated.Value[0]);
+        var stand = new ShopStand { Kind = StandKind.Shrine, Price = 4, ItemId = "triple_tentacle", Position = w.Player.Position };
+        w.Stands.Add(stand);
+        float hp = w.Player.Hp;
+        int pearls = w.Pearls.Count;
         w.Step(default);
-        Assert.Contains(w.Events, e => e.Type == PlaneEventType.ShrineGiven);
-        Assert.True(stand.Sold);
-        Assert.Equal(halves - LightPips.ShrineHalves, LightPips.Halves(w.Player.Hp));
-        Assert.Contains(w.Pearls, q => q.ItemId == stand.ItemId);
+        Assert.False(stand.Sold);
+        Assert.Equal(hp, w.Player.Hp, 3);
+        Assert.Equal(pearls, w.Pearls.Count);
     }
 
     static readonly Lazy<LevelMap> BossMap = new(() =>
@@ -480,7 +480,7 @@ public class CrossoverTests
         run.BeginWithTreasures(Treasures.Known);
         // The Spare Bell: one more pip.
         Assert.Equal(LightPips.MaxHalves(bare.MaxHp) + Treasures.BellHalves, LightPips.MaxHalves(run.MaxHp));
-        Assert.Equal(run.MaxHp, run.Hp);
+        Assert.Equal(LumenTuning.Start * LumenTuning.Hp, run.Hp);
 
         var w = new PlaneWorld(map, new Tuning(), run);
         Assert.False(run.StartCave);

@@ -1,7 +1,7 @@
 // A ruby murkling's shell (murkling_ruby.gdshader), and a ripple of its outline (murkling_ripple.gdshader, RIPPLE):
 // black, light-drinking, with a faint line round its silhouette in the reef border's hue, turning the red of its core
-// as it wakes (`red`, 0.154.0). Its core is not drawn here: a light mote of its own (light_mote.gdshader).
-// Its body bends as the liquid murklings' did (0.154.0, as murkling.gdshaderinc bends them):
+// as it wakes. The core's growing light is clipped to the shell. Its small bright heart is a separate light mote.
+// The original liquid shell bends and stretches with its attack. Contoured shells carry their shape in the mesh.
 // - `pull` (aim, a unit way in the water's plane): its wind-up, the slingshot. Below naught it bends back away from its
 //   aim into a C, its middle hauled back, its tips left reaching toward her, trembling; above naught the snap forward.
 // - `tear` (swim, its way): flung at her, a tear drop, round and thick at the front toward her, drawn out behind into a
@@ -17,6 +17,15 @@ instance uniform float red = 0.0;
 instance uniform float fade = 1.0;
 // Struck by her light (0.155.0): the shell filled with her light's colour for a beat (1 → 0); the core is not.
 instance uniform float hit = 0.0;
+instance uniform float backwake = 0.0;
+instance uniform float contoured = 0.0;
+// An elite's open side ripples and frays as it pulls.
+instance uniform float suck = 0.0;
+instance uniform float core_fill = 0.0;
+instance uniform vec4 core_spots = vec4(0.0);
+instance uniform float dual_core = 0.0;
+instance uniform float tetrahedral = 0.0;
+instance uniform vec4 tetra_tip = vec4(0.0);
 global uniform vec3 her_light;
 uniform float outline = 0.4;
 uniform float outline_bright = 0.62;
@@ -24,6 +33,10 @@ uniform float dither_cell = 2.0;
 global uniform vec3 reef_grade;
 
 varying float v_tail;
+varying float v_ang;
+varying float v_pole;
+varying vec2 v_core_plane;
+varying vec3 v_shell_point;
 
 float bayer4(vec2 p) {
 	ivec2 i = ivec2(mod(p, 4.0));
@@ -32,9 +45,33 @@ float bayer4(vec2 p) {
 }
 
 void vertex() {
+	if (dual_core > 0.0) {
+		// In the tube, swim.xy is the two paddle offsets. The mesh supplies flex and its slope.
+		float fin = UV.x < 0.0 ? swim.x : swim.y;
+		VERTEX.z += abs(UV.x) * fin;
+		NORMAL = normalize(NORMAL - vec3(UV.y * fin * NORMAL.z, 0.0, 0.0));
+	}
 	vec3 p = normalize(VERTEX);
 	v_tail = 0.0;
-	if (pull != 0.0) {
+	v_ang = atan(p.z, p.x);
+	v_pole = smoothstep(0.06, 0.38, VERTEX.z);
+	if (suck > 0.0) {
+		float w = 0.6 * sin(v_ang * 7.0 + TIME * 9.0 + seed * 4.0) + 0.4 * sin(v_ang * 11.0 - TIME * 13.0 + seed);
+		VERTEX += NORMAL * w * 0.035 * suck * v_pole;
+	}
+	if (backwake > 0.0 && tear > 0.0) {
+		// The resting shell is round. Its tail forms on the side opposite its motion.
+		vec3 axis = normalize(swim);
+		float along = dot(p, axis);
+		float behind = smoothstep(0.0, 1.0, -along);
+		vec3 flank = VERTEX - axis * dot(VERTEX, axis);
+		vec3 drop = axis * along * (0.85 + 1.65 * behind) + flank * (0.74 - 0.6 * behind);
+		drop.y *= 0.78;
+		float stretch = smoothstep(0.0, 1.0, tear);
+		VERTEX = mix(VERTEX, drop, stretch);
+		v_tail = behind * 0.88 * stretch;
+	}
+	if (contoured == 0.0 && pull != 0.0) {
 		vec3 A = normalize(aim);
 		float a = dot(p, A);
 		vec3 P = normalize(vec3(-A.z, 0.0, A.x));
@@ -50,7 +87,7 @@ void vertex() {
 		VERTEX -= A * dot(VERTEX, A) * fwd * 0.2;
 		VERTEX += P * l * fwd * 0.12;
 	}
-	if (tear > 0.0) {
+	if (contoured == 0.0 && backwake == 0.0 && tear > 0.0) {
 		vec3 S = normalize(swim);
 		float behind = dot(p, -S);
 		float k = smoothstep(-0.1, 1.0, behind);
@@ -60,22 +97,57 @@ void vertex() {
 		VERTEX.y *= 1.0 - 0.4 * tear * k;
 		v_tail = tear * k;
 	}
+	v_core_plane = VERTEX.xz;
+	if (tetrahedral > 0.0) {
+		// Keep the glowing center round in the view while the facets roll around it.
+		v_core_plane = (MODELVIEW_MATRIX * vec4(VERTEX, 0.0)).xy / length(MODELVIEW_MATRIX[0].xyz);
+	}
+	v_shell_point = VERTEX;
 }
 
 void fragment() {
 	// Its tail's end dissolves as it flies.
 	if (v_tail > 0.0 && bayer4(floor(FRAGCOORD.xy / dither_cell)) < smoothstep(0.35, 0.95, v_tail)) discard;
 	float facing = max(dot(normalize(NORMAL), VIEW), 0.0);
+	// Pulling: only the edge around the poles frays into the dither.
+	if (suck > 0.0) {
+		float fray = smoothstep(0.45, 0.95, 1.0 - facing + 0.18 * sin(v_ang * 9.0 + TIME * 12.0 + seed * 3.0));
+		if (bayer4(floor(FRAGCOORD.xy / dither_cell)) < suck * v_pole * fray * 0.55) discard;
+	}
 	vec3 hue = mix(reef_grade / max(max(reef_grade.r, max(reef_grade.g, reef_grade.b)), 1e-3) * outline_bright * outline,
 		vec3(1.0, 0.12, 0.16) * 1.3, red);
+	float bevel_rim = COLOR.r * (1.0 - smoothstep(0.0, 0.14, facing));
 #ifdef RIPPLE
 	float sil = 1.0 - smoothstep(1.0, 3.0, facing / max(fwidth(facing), 1e-4));
+	sil = mix(sil, bevel_rim * 0.8, tetrahedral);
 	if (sil < 0.05) discard;
 	ALBEDO = hue;
 	ALPHA = sil * fade;
 #else
 	float sil = 1.0 - smoothstep(0.8, 2.0, facing / max(fwidth(facing), 1e-4));
-	ALBEDO = mix(hue * sil, her_light, clamp(hit, 0.0, 1.0));
+	vec3 body = hue * sil;
+	if (tetrahedral > 0.0) {
+		float reflected = pow(1.0 - facing, 2.0);
+		body = hue * (0.035 + 0.19 * reflected + 0.10 * COLOR.r + 0.48 * bevel_rim);
+	}
+	if (core_fill > 0.0) {
+		float first = distance(v_core_plane, core_spots.xy);
+		float second = distance(v_core_plane, core_spots.zw);
+		float distance_to_core = mix(first, min(first, second), dual_core);
+		float radius = mix(0.12, 1.06, pow(core_fill, 1.45));
+		float glow = 1.0 - smoothstep(radius - 0.10, radius + 0.13, distance_to_core);
+		glow = mix(glow, 1.0, smoothstep(0.92, 1.0, core_fill)) * smoothstep(0.0, 0.18, core_fill);
+		glow = floor(glow * 5.0 + bayer4(floor(FRAGCOORD.xy / dither_cell))) / 5.0;
+		vec3 ruby = mix(vec3(0.64, 0.34, 0.16), vec3(0.64, 0.05, 0.11), red);
+		vec3 light = mix(ruby, vec3(0.19, 0.12, 0.61), dual_core * smoothstep(-0.15, 0.15, first - second));
+		float heart = 1.0 - smoothstep(0.0, radius, distance_to_core);
+		body = mix(body, light * (0.50 + 0.50 * heart), glow * 0.88);
+	}
+	if (tetra_tip.w > 0.0) {
+		float tip = 1.0 - smoothstep(0.13, 0.36, distance(v_shell_point, tetra_tip.xyz));
+		body = mix(body, vec3(1.0, 0.48, 0.42), tip * tetra_tip.w);
+	}
+	ALBEDO = mix(body, her_light, clamp(hit, 0.0, 1.0));
 	ALPHA = 1.0;
 #endif
 }

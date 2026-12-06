@@ -46,7 +46,7 @@ public class ChargeStoneTests
     }
 
     [Fact]
-    public void Charge_stones_are_set_in_the_walls_apart_each_its_own_colour_dark_at_first()
+    public void Charge_stones_are_set_in_the_walls_apart_each_its_own_colour_glowing_on_their_own()
     {
         var w = World();
         Assert.InRange(w.ChargeStones.Count, 6, ChargeStoneTuning.Count);
@@ -54,41 +54,45 @@ public class ChargeStoneTests
         {
             Assert.True(w.Map.IsOpen(c.Position));
             Assert.True(w.Map.HeightAt(c.Position - c.Out * 1.1f) > LevelMap.SwimBand + 0.4f, "a wall behind it");
-            Assert.Equal(0f, c.Charge);
-            Assert.False(c.Light.Shining);
+            Assert.True(c.Kept);
+            Assert.True(c.Light.Shining);
             Assert.Contains(c.Light, w.Lights.All);
         }
-        // (A trio's three stand together round their nook.)
-        Assert.All(w.ChargeStones, c => Assert.DoesNotContain(w.ChargeStones, o => o != c && !(o.Trio >= 0 && c.Trio >= 0) && Vector2.Distance(o.Position, c.Position) < ChargeStoneTuning.Apart));
+        Assert.All(w.ChargeStones, c => Assert.DoesNotContain(w.ChargeStones, o => o != c && Vector2.Distance(o.Position, c.Position) < ChargeStoneTuning.Apart));
         Assert.True(w.ChargeStones.Select(c => c.Colour).Distinct().Count() > 2);
     }
 
     [Fact]
-    public void Her_beam_charges_one_and_it_glows_on_for_good()
+    public void Her_beam_lends_one_its_hue_and_it_stays_lit()
     {
         var w = World();
         var (c, from) = Target(w);
         var way = Vector2.Normalize(c.Position - from);
         for (int i = 0; i < PlaneWorld.TickRate; i++) Hold(w, from, new PlaneInput { Beam = true, Aim = way });
-        Assert.True(c.Kept);
         Assert.Equal(1f, c.Glow);
         Assert.True(c.Light.Shining);
         Assert.Equal(ChargeStoneTuning.Bright, c.Light.Intensity, 3);
-        // Left alone far longer than a charge once held: still full.
-        for (int i = 0; i < (int)(3 * ChargeStoneTuning.MaxGlow * PlaneWorld.TickRate); i++) Hold(w, from, default);
-        Assert.Equal(1f, c.Glow);
-        Assert.True(c.Light.Shining);
     }
 
     [Fact]
-    public void Her_glow_alone_charges_one_within_its_reach()
+    public void A_stone_saved_dark_restores_at_full_strength()
     {
-        var w = World();
-        var (c, from) = Target(w);
-        Assert.True(Vector2.Distance(from, c.Position) < LightTuning.AuraReach);
-        for (int i = 0; i < PlaneWorld.TickRate; i++) Hold(w, from, default);
-        Assert.True(c.Kept);
-        Assert.Equal(1f, c.Glow);
+        var world = World();
+        var anchors = world.SaveAnchors();
+        var stone = world.ChargeStones[0];
+        stone.Kept = false;
+        stone.Charge = 0f;
+        stone.Light.Active = false;
+        stone.Light.Intensity = 0f;
+
+        var restored = World();
+        restored.LoadState(restored.SaveAnchors(), world.SaveState(anchors));
+        var full = restored.ChargeStones[0];
+        Assert.Equal(ChargeStoneTuning.MaxGlow, full.Charge);
+        Assert.Equal(ChargeStoneTuning.Bright, full.Light.Intensity);
+        Assert.Equal(1f, full.Glow);
+        Assert.True(full.Light.Shining);
+        Assert.False(full.Light.Drinkable);
     }
 
     [Fact]
@@ -129,12 +133,7 @@ public class ChargeStoneTests
         var (c, _) = Target(w);
         var near = c.Position + c.Out * 1.5f;
         var far = c.Position + c.Out * (ChargeStoneTuning.ShownReach + 2f);
-        Assert.Equal(0f, w.ChargeStoneSees(near, 0.4f));
-        c.Charge = ChargeStoneTuning.MaxGlow;
         Assert.Equal(1f, w.ChargeStoneSees(near, 0.4f));
         Assert.Equal(0f, w.ChargeStoneSees(far, 0.4f));
-        // Dimming, it shows less.
-        c.Charge = ChargeStoneTuning.FadeSeconds * 0.5f;
-        Assert.InRange(w.ChargeStoneSees(near, 0.4f), 0.4f, 0.6f);
     }
 }

@@ -24,7 +24,7 @@ public sealed class PlaneRun
         "lucky_sea_glass", "pirates_doubloon",
         "squid_ink_espresso", "whale_lung", "pufferfish_pout", "cuttlebone", "cannonball", "dolphin_fin", "coral_polyp",
         "abyssal_glow", "glass_squid", "sea_cucumber", "sardine_run", "pistol_shrimp", "brass_compass", "sea_chart_nautilus",
-        "bubble_shield", "whale_song", "firefly_squid", "prism_pearl", "ink_cloud", "conch_horn", StartingPearl,
+        "bubble_shield", "firefly_squid", "prism_pearl", "ink_cloud", "conch_horn", StartingPearl,
         "fire_coral", "glowing_moss", "frost_kelp", "ghost_jelly", "pearl_diver", "glow_burst", "electric_eel_tail", "fire_urchin_spine", "lamprey_mouth", "bubble_gland", "anemone_pump", "sunbeam", "nautilus_spiral", "rear_fin",
         // The light pearls (docs/proposals/LIGHT-WORLD.md §10, phase 5).
         "abyssal_blue", "ember_coal", "deep_lens", "polariser_lens", "siltwalker", "grenade_launcher",
@@ -43,7 +43,7 @@ public sealed class PlaneRun
         "cannonball", "deep_lens", "mitosis", "pistol_shrimp", "grenade_launcher",
     };
 
-    /// <summary>The pearls offered anywhere (a place's pool, a boss's, a shrine's, the crab's): the shot pearls.</summary>
+    /// <summary>The pearls offered anywhere (a place's pool, a boss's, the crab's): the shot pearls.</summary>
     public static readonly string[] InPlay = ShotPearls;
 
     /// <summary>The crab's legacy pearls, still understood in saves and the catalogue.</summary>
@@ -63,9 +63,8 @@ public sealed class PlaneRun
 
     /// <summary>
     /// The pearls a place offers (CROSSOVER.md §7, pools by place): of those she may be offered and none of
-    /// <paramref name="lying"/>, the ones of the place's pool ("treasure" a clam's, "shop", "secret" a bubble vault's,
-    /// with the plainer treasures; "shrine" the finest, quality 3 and up); every one she may be offered if the pool has
-    /// none left.
+    /// <paramref name="lying"/>, the ones of the place's pool ("treasure" a clam's, "shop", "secret" the plainer
+    /// treasures); every one she may be offered if the pool has none left.
     /// </summary>
     public List<string> Offer(string place, IEnumerable<string> lying)
     {
@@ -75,7 +74,6 @@ public sealed class PlaneRun
         bool In(string id, System.Func<ItemDef, bool> rule) => Catalog.TryGet(id, out var item) && rule(item);
         var pool = place switch
         {
-            "shrine" => all.Where(id => In(id, i => i.Quality >= 3)).ToList(),
             // (The Pearl Altar's: any pearl of quality 1 to 3.)
             "altar" => all.Where(id => In(id, i => i.Quality is >= 1 and <= 3)).ToList(),
             "secret" => all.Where(id => In(id, i => i.Pools.Contains("secret") || i.Quality <= 2)).ToList(),
@@ -157,7 +155,7 @@ public sealed class PlaneRun
 
     /// <summary>
     /// A new run starts with her treasures (CROSSOVER.md §5.2): these found, the start cave waiting, the Spare Bell's
-    /// pip hers. (The Pearl Altar and the Shell Urn give theirs in the start cave.)
+    /// pip of extra capacity hers. She starts with half a lumen.
     /// </summary>
     public void BeginWithTreasures(IEnumerable<string> found, bool startCave = true)
     {
@@ -165,7 +163,7 @@ public sealed class PlaneRun
         StartCave = startCave;
         ExtraHp = Treasures.Contains(OctoShoots.Core.Items.Treasures.SpareBell) ? OctoShoots.Core.Items.Treasures.BellHalves * LightPips.Half : 0f;
         BeamReach = Treasures.Contains(OctoShoots.Core.Items.Treasures.OilLamp) ? OctoShoots.Core.Items.Treasures.LampReach : 1f;
-        Hp = MaxHp;
+        Hp = System.MathF.Min(MaxHp, LumenTuning.Start * LumenTuning.Hp);
     }
 
     /// <summary>The deals she has struck: each cut a share of her max HP off for the rest of the run.</summary>

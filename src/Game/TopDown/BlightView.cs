@@ -129,6 +129,7 @@ public partial class BlightView : Node3D
     void SyncMurklings(PlaneWorld world, float dt)
     {
         PullCount = 0;
+        var playerAt = new Vector3(world.Player.Position.X, LevelMap.SwimBand, world.Player.Position.Y);
         while (_murks.Count < world.Murklings.Count)
         {
             var m = new MeshInstance3D { Mesh = _sphere, MaterialOverride = _orb, CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
@@ -147,12 +148,14 @@ public partial class BlightView : Node3D
             var view = _murks[i];
             view.Visible = i < world.Murklings.Count;
             if (!view.Visible && i < _rubyCores.Count) _rubyCores[i].Visible = false;
+            if (!view.Visible && i < _indigoCores.Count && _indigoCores[i] is { } indigo) indigo.Visible = false;
             if (!view.Visible && i < _rubyRipples.Count && _rubyRipples[i] is { } gone)
                 foreach (var r in gone) r.Visible = false;
             if (!view.Visible && i < _rubyTubes.Count && _rubyTubes[i] is { } tube) tube.Visible = false;
+            if (!view.Visible && i < _backwakeTrails.Count && _backwakeTrails[i] is { } trail) trail.Visible = false;
             if (!view.Visible) continue;
             var m = world.Murklings[i];
-            DrawRubyMurkling(m, view, _rubyCores[i], i, dt);
+            DrawRubyMurkling(m, view, _rubyCores[i], i, playerAt, dt);
         }
 
         while (_throws.Count < world.MurkShots.Count)
@@ -391,10 +394,10 @@ public partial class BlightView : Node3D
                 break;
             }
             case PlaneEventType.MurklingBurst:
-                // Freed: it implodes (BlightView.Murklings: Implode; a prime's, Drippus Prime's brood's the same, Direction.Y
-                // its size). Where its ember blooms, the floor's own cleansing shows it.
-                float burst = e.Direction.X > 0.5f ? e.Direction.Y > 0f ? e.Direction.Y : BlightTuning.MurkRadius * BlightTuning.PrimeScale : BlightTuning.MurkRadius;
-                Implode(at, e.Direction.X > 0.5f ? burst * 0.7f : ImplodeFrom);
+                bool prime = e.Direction.X > 0.5f;
+                bool fullCore = !prime && e.Direction.Y > 0f;
+                float burst = e.Direction.Y > 0f ? e.Direction.Y : BlightTuning.MurkRadius * (prime ? BlightTuning.PrimeScale : 1f);
+                Implode(at, prime ? burst * 0.7f : fullCore ? burst : ImplodeFrom, fullCore);
                 // Its ink bursts out in dots that lie till her light burns them away (BlightView.Spatter).
                 Spatter(at, burst);
                 break;

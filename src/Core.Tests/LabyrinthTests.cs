@@ -94,7 +94,7 @@ public class LabyrinthTests
         Assert.Equal(0f, w.Currents.Single().Strength);
         Assert.Null(w.Boss);
         Assert.False(w.Defeated);
-        Assert.Equal(w.Run.MaxHp, w.Player.Hp);
+        Assert.Equal(w.Run.MaxHp, w.Player.Hp, 0.5f);
     }
 
     [Fact]

@@ -70,7 +70,6 @@ public class PlanePushWaveTests
         foreach (var m in w.Mobs) Assert.True(Vector2.Distance(m.Position, w.Player.Position) >= spec.Radius, $"a pufferling {Vector2.Distance(m.Position, w.Player.Position):0.00} m off");
         // (Shells the magnet already drew in are hers; the rest were pushed out past it.)
         foreach (var s in w.Shells.Where(s => !s.Taken)) Assert.True(Vector2.Distance(s.Position, w.Player.Position) >= spec.Radius - 0.05f);
-        Assert.True(w.Run.ActiveCharge < 0.1f, "it recharges over a minute");
     }
 
     [Fact]
@@ -96,8 +95,8 @@ public class PlanePushWaveTests
         Assert.Equal("bubble_shield", run.Active!.Id);
         Assert.DoesNotContain(PlaneRun.StartingPearl, run.Items);
         Assert.Contains("shark_tooth", run.Items);
-        run.Add("whale_song");
-        Assert.Equal(new[] { "shark_tooth", "whale_song" }, run.Items);
+        run.Add("glow_burst");
+        Assert.Equal(new[] { "shark_tooth", "glow_burst" }, run.Items);
     }
 
     [Fact]

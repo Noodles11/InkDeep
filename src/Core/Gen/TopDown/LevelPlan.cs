@@ -72,8 +72,6 @@ public sealed class LevelPlan
     /// boss's ends in its arena, §4).
     /// </summary>
     public bool Templated { get; private set; }
-    /// <summary>A template level's light shrine (CROSSOVER.md §5), 0 or 1.</summary>
-    public int Shrines { get; private set; }
     /// <summary>A template level's relic place (CROSSOVER.md §5.2), 0 or 1: its depth's treasure hides on one level of the depth.</summary>
     public int Relics { get; private set; }
     /// <summary>
@@ -95,7 +93,7 @@ public sealed class LevelPlan
     /// <summary>Its own kind in the graph.</summary>
     public ReefKind Kind { get; init; }
 
-    public int Places => Treasures + Secrets + Curses + Shops + Caches + Crabs + Havens + Shrines + Relics + (HasBoss ? 1 : 0);
+    public int Places => Treasures + Secrets + Curses + Shops + Caches + Crabs + Havens + Relics + (HasBoss ? 1 : 0);
     /// <summary>The level's template (docs/archive/LEVEL-TEMPLATES-PROPOSAL.md).</summary>
     public LevelTemplate? Template { get; init; }
 
@@ -104,13 +102,12 @@ public sealed class LevelPlan
 
     /// <summary>
     /// The reef of this depth that hides its Crab Deal (its row 0: none): one reef of a row from 2 to 4 (none where that
-    /// reef is a haven). Never in the first depth, nor on a boss level.
+    /// reef is a haven). The depth must be eligible, and its boss level never hosts a deal.
     /// </summary>
     static (int Row, int Lane) CrabReef(RunStreams streams, LevelId id)
     {
-        if (id.Depth <= 1) return (0, 0);
+        if (!PlaceRules.HasCrabDeal(streams.Seed.Value, Crossover.DepthOf(id))) return (0, 0);
         var rng = streams.Plan(new LevelId(id.Cycle, id.Depth, 0));
-        if (rng.NextFloat() >= PlaceRules.CrabDepth) return (0, 0);
         int boss = BossLevel(streams.Seed, id.Cycle, id.Depth);
         var levels = Enumerable.Range(2, 3).Where(l => l != boss).ToList();
         int row = levels[rng.Int(levels.Count)];
@@ -163,10 +160,6 @@ public sealed class LevelPlan
             float roll = holes.NextFloat();
             plan.DiveHoles = roll < HoleSecond * HoleThird ? 3 : roll < HoleSecond ? 2 : 1;
         }
-        // Its light shrine, the same way.
-        if (plan.Templated && plan.Places < LevelStocking.MaxPlaces
-            && new RunStreams(seed).Plan(id).Stream("crossover shrine").NextFloat() < CrossoverShrine)
-            plan.Shrines = 1;
         return plan;
     }
 
@@ -176,8 +169,6 @@ public sealed class LevelPlan
 
     /// <summary>How often a template level from its second row on holds a shop.</summary>
     public const float CrossoverShop = 0.45f;
-    /// <summary>How often a template level holds a light shrine.</summary>
-    public const float CrossoverShrine = 0.35f;
     /// <summary>How often a template level has a second hole down, and how often one with two has a third.</summary>
     public const float HoleSecond = 0.5f, HoleThird = 0.35f;
 

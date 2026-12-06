@@ -11,10 +11,13 @@ instance uniform float red = 0.0;
 instance uniform float radius = 0.11;
 instance uniform float bright = 1.0;
 instance uniform float clip = 0.0;
+instance uniform float indigo = 0.0;
 uniform float half_size = 0.6;
 uniform float spill_wide = 2.4;
 uniform float dither_cell = 2.0;
 uniform float dither_levels = 4.0;
+varying float draw_half;
+varying float draw_radius;
 
 float bayer4(vec2 p) {
 	ivec2 i = ivec2(mod(p, 4.0));
@@ -24,17 +27,25 @@ float bayer4(vec2 p) {
 
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+	vec4 projected = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0);
+	float per_pixel = 2.0 * max(projected.w, 0.0) / (abs(PROJECTION_MATRIX[1][1]) * max(VIEWPORT_SIZE.y, 1.0));
+	// A loose lumen (and a sleeping core) keeps a visible heart when the camera pulls away.
+	draw_radius = clip > 0.0 ? radius : max(radius, 2.25 * per_pixel);
+	draw_half = max(half_size, 2.8 * draw_radius);
+	VERTEX.xy *= draw_half / half_size;
 }
 
 void fragment() {
-	float off = length(UV - 0.5) * 2.0 * half_size;
-	float heart = exp(-pow(off / radius, 2.0) * 2.0);
-	float spill = exp(-pow(off / (radius * spill_wide), 2.0) * 2.2);
+	float off = length(UV - 0.5) * 2.0 * draw_half;
+	float heart = exp(-pow(off / draw_radius, 2.0) * 2.0);
+	float spill = exp(-pow(off / (draw_radius * spill_wide), 2.0) * 2.2);
 	float t = bayer4(floor(FRAGCOORD.xy / dither_cell));
 	heart = floor(heart * dither_levels + t) / dither_levels;
 	spill = floor(spill * dither_levels + t) / dither_levels;
 	vec3 heart_col = mix(vec3(1.0, 0.97, 0.88), vec3(1.0, 0.29, 0.31), red);
 	vec3 spill_col = mix(vec3(1.0, 0.82, 0.5), vec3(0.91, 0.017, 0.104), red);
+	heart_col = mix(heart_col, vec3(0.41, 0.32, 1.0), indigo);
+	spill_col = mix(spill_col, vec3(0.18, 0.07, 0.82), indigo);
 	vec3 c = heart_col * heart * mix(1.0, 2.55, red) + spill_col * spill * mix(0.35, 0.2, red);
 	if (clip > 0.0) c *= step(off, clip);
 	ALBEDO = c * bright;

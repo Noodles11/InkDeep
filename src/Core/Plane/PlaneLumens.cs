@@ -1,0 +1,116 @@
+using System;
+using System.Numerics;
+
+namespace OctoShoots.Core.Plane;
+
+/// <summary>
+/// Lumens, her one resource (0.159.0): she is made of light, so everything she does is paid from one pool, her health,
+/// counted in lumens on the HUD (a lumen is <see cref="Hp"/> of health). She starts a dive with half a lumen.
+/// Her beam draws from it above its protected reserve, each shot costs it, and an active pearl costs a good part of it;
+/// swimming and dashing are free. Specks add to it past her max with no limit; standing in any light source's light
+/// (a crystal, a glowing plant or fish) charges it back up to her max, a fountain far faster till it runs dry. (tune)
+/// </summary>
+public static class LumenTuning
+{
+    /// <summary>One lumen of her health (a 100 HP of hits, and the rest for her light and shots).</summary>
+    public const float Hp = 150f;
+    public const float Start = 0.5f;
+    /// <summary>Whole increments are incorporated into her body. The remainder is shown in purple.</summary>
+    public const float SizeStep = 0.2f;
+    const float SizeStepHp = SizeStep * Hp;
+    /// <summary>Her glow's drink and her beam's (twice the glow's), lumens a second.</summary>
+    public const float Glow = 0.00005f, Beam = 0.0001f;
+    /// <summary>The beam fades from full power at BeamDimStart to BeamReserveStrength at BeamReserve.</summary>
+    public const float BeamReserve = 0.05f, BeamDimStart = 0.15f, BeamReserveStrength = 0.12f;
+    /// <summary>A shot of the plain damage (PlaneCombatTuning.ShotDamage) costs Shot lumens, a stronger shot as much more.</summary>
+    public const float Shot = 0.0005f;
+    /// <summary>An active pearl's use.</summary>
+    public const float Active = 0.15f;
+    /// <summary>A light source's charge (four plain shots' worth a second), and a fountain's, and what a fountain holds.</summary>
+    public const float Source = 4f * Shot, Fountain = 0.25f, FountainPool = 0.5f;
+
+    public static float Of(float hp) => hp / Hp;
+
+    // Work in HP so thresholds such as 1.4 lumens (210 HP) remain exact in the simulation.
+    static float SizeTier(float hp) => MathF.Floor(MathF.Max(hp, 0f) / SizeStepHp);
+    public static float Incorporated(float hp) => SizeTier(hp) * SizeStepHp / Hp;
+
+    public static float BodyScale(float hp)
+    {
+        float tiers = SizeTier(hp) - SizeTier(Start * Hp);
+        // Diminishing changes keep the body usable across different increment sizes and uncapped pools.
+        return tiers < 0f
+            ? 1f + 0.72f * tiers / (4f - tiers)
+            : 1f + 1.2f * tiers / (8f + tiers);
+    }
+}
+
+public sealed partial class PlaneWorld
+{
+    /// <summary>Her lumens now, and her max (a light source charges her up to it).</summary>
+    public float Lumens => LumenTuning.Of(Player.Hp);
+    public float MaxLumens => LumenTuning.Of(Run.MaxHp);
+    public float IncorporatedLumens => LumenTuning.Incorporated(Player.Hp);
+    public float BodyScale => Options.LumenGrowth ? LumenTuning.BodyScale(Player.Hp) : 1f;
+
+    /// <summary>She has lost a half pip's worth or more (her glow sips all the time: a heart or a top-up waits for that).</summary>
+    public bool Hurt => Player.Hp < Run.MaxHp - LightPips.Half * 0.5f;
+
+    /// <summary>What her active pearl's use costs, in lumens (none without one).</summary>
+    public float ActiveCost => Run.Active?.Active is null ? 0f : LumenTuning.Active;
+
+    /// <summary>Lumens spent on her light, her shots or a pearl (not a hit: no shield or grace); spent out, her light is out.</summary>
+    void Spend(float lumens, float floorHp = 0f)
+    {
+        var p = Player;
+        if (Defeated || lumens <= 0f || floorHp > 0f && p.Hp <= floorHp) return;
+        p.Hp = MathF.Max(floorHp, p.Hp - lumens * LumenTuning.Hp);
+        if (p.Hp <= 0f)
+        {
+            p.Hp = 0f;
+            p.Velocity = Vector2.Zero;
+            Defeated = true;
+            Events.Add(new PlaneEvent(PlaneEventType.PlayerDefeated, p.Position, Vector2.Zero, 0f, DamageSource.None));
+        }
+        Run.Hp = p.Hp;
+    }
+
+    /// <summary>Lumens gained: past her max (a speck) or only up to it (a light source).</summary>
+    void Gain(float lumens, bool pastMax)
+    {
+        var p = Player;
+        if (Defeated || lumens <= 0f) return;
+        float hp = lumens * LumenTuning.Hp;
+        p.Hp = pastMax ? p.Hp + hp : MathF.Max(p.Hp, MathF.Min(p.Hp + hp, Run.MaxHp));
+        Run.Hp = p.Hp;
+    }
+
+    /// <summary>The shots she threw since <paramref name="first"/>: each costs Shot lumens × its damage against the plain shot's.</summary>
+    void PayShots(int first)
+    {
+        float cost = 0f;
+        for (int i = first; i < Shots.Count; i++)
+            if (Shots[i].FromPlayer) cost += LumenTuning.Shot * Shots[i].Damage / PlaneCombatTuning.ShotDamage;
+        Spend(cost);
+    }
+
+    /// <summary>The lamp draws from her lumens, and the light sources she is in charge her.</summary>
+    void StepLumens()
+    {
+        if (Defeated) return;
+        if (BeamOn) Spend(LumenTuning.Beam * Dt, Options.BeamOnly ? LumenTuning.BeamReserve * LumenTuning.Hp : 0f);
+        else if (Aura.Shining) Spend(LumenTuning.Glow * Dt);
+        if (InLightSource()) Gain(LumenTuning.Source * Dt, pastMax: false);
+    }
+
+    /// <summary>She is in a light source's light: a crystal's, or a glowing plant's or animal's (in its reach, in sight).</summary>
+    public bool InLightSource()
+    {
+        var at = Player.Position;
+        bool In(LightEmitter? light) => light is { Active: true, Intensity: > 0f } l && Vector2.Distance(l.Position, at) <= l.Range && LineOfSight(l.Position, at);
+        foreach (var c in ChargeStones) if (In(c.Light)) return true;
+        foreach (var f in Flora) if (In(f.Light)) return true;
+        foreach (var a in Fauna) if (In(a.Light)) return true;
+        return false;
+    }
+}

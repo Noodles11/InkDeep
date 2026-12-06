@@ -251,9 +251,6 @@
     { "id": "ink_cloud", "name": "Ink Cloud", "tagline": "Now you don't",
       "kind": "active", "quality": 2, "pools": ["treasure", "secret"], "tags": ["tentacle"],
       "active": { "recharge": 20, "action": "inkCloud", "duration": 4, "radius": 3 } },
-    { "id": "whale_song", "name": "Whale Song", "tagline": "A low hum that mends",
-      "kind": "active", "quality": 2, "pools": ["whale", "treasure"],
-      "active": { "recharge": 40, "action": "whaleSong", "value": 35 } },
     { "id": "anchor_drop", "name": "Anchor Drop", "tagline": "Straight down",
       "kind": "active", "quality": 1, "pools": ["shop", "treasure"], "tags": ["galleon"],
       "active": { "recharge": 30, "action": "anchorDrop" } }

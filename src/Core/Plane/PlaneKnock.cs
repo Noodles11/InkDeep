@@ -43,6 +43,13 @@ public sealed partial class PlaneWorld
             if (w.Alive) Drift(ref w.Position, ref w.Knock, WardenTuning.Radius);
         foreach (var t in Thumpsquirts)
             if (t.Alive && !t.Airborne) Drift(ref t.Position, ref t.Knock, ThumpTuning.Body);
+        foreach (var f in Flounders)
+        {
+            if (!f.Corrupted || f.Freed || f.Gone || f.Knock == Vector2.Zero) continue;
+            var before = f.Position;
+            Drift(ref f.Position, ref f.Knock, FlounderTuning.Radius);
+            f.Home += f.Position - before;
+        }
     }
 
     void Drift(ref Vector2 position, ref Vector2 knock, float radius)

@@ -202,6 +202,7 @@ public class DrippusTests
         Assert.Equal(DrippusTuning.Chromis + DrippusTuning.Tangs, taken.Count);
         Assert.All(taken, f => Assert.False(f.Huntable));
         // They swim off and are gone once far from her.
+        w.Player.ShieldTimer = ReefFishTuning.LeaveMax + 6f;
         var start = taken.Select(f => f.Position).ToList();
         for (int i = 0; i < 60 * 5; i++) w.Step(default);
         Assert.True(taken.Select((f, k) => Vector2.Distance(f.Position, start[k])).Average() > 3f);

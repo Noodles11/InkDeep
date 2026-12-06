@@ -13,7 +13,9 @@ namespace OctoShoots.Game.TopDown;
 
 public partial class TopDownMain
 {
-    SeaChartView _seaMini = null!, _seaReview = null!;
+    MinimapView _seaMini = null!;
+    SeaChartView _seaReview = null!;
+    readonly List<SVec> _minimapHostiles = new();
     SeaChart _chart = new();
     ChartRoute? _chartedRoute;
     Node3D? _seaLandmarks;
@@ -29,7 +31,8 @@ public partial class TopDownMain
 
     void MakeSeaChart(CanvasLayer layer)
     {
-        _seaMini = new SeaChartView { Visible = false };
+        _seaMini = new MinimapView { Visible = false };
+        _seaMini.ChartView.Hostiles = _minimapHostiles;
         _hudRoot.AddChild(_seaMini);
         _seaReview = new SeaChartView { Expanded = true, Visible = false };
         layer.AddChild(_seaReview);
@@ -44,7 +47,8 @@ public partial class TopDownMain
         _chartRefresh = 0f;
         _chartPreviewKey = null;
         _chartPreview = null;
-        _seaMini.Chart = _seaReview.Chart = _chart;
+        _seaMini.ChartView.Chart = _seaReview.Chart = _chart;
+        _seaMini.SetLook(ReefLook.Of(_map.Id));
         _seaReview.BelowTerrain = null;
         _seaReview.Open(_world.Player.Position + ChartOrigin);
         SetSeaReview(false);
@@ -58,6 +62,7 @@ public partial class TopDownMain
         if (_readingChart && !open)
         {
             _fireBlocked = true;
+            LatchSnapArm();
             _diveLatched = Input.IsActionPressed(InputSetup.Dive);
             _beamLatched = Input.IsActionPressed(InputSetup.Beam);
         }
@@ -85,7 +90,7 @@ public partial class TopDownMain
                 parts.Add(new("yard", new Transform3D(new Basis(Vector3.Forward, 1.34f), mast + Vector3.Up * 3.9f)));
                 parts.Add(new("keel", new Transform3D(new Basis(Vector3.Up, 0.45f), mast + Vector3.Up * 0.25f)));
             }
-            else
+            else if (route.Kind == SeaRouteKind.Spring)
             {
                 var arch = here + new Vector3(0f, 0f, -2f);
                 parts.Add(new("broken-arch", new Transform3D(Basis.Identity.Scaled(Vector3.One * 0.8f), arch)));
@@ -126,7 +131,8 @@ public partial class TopDownMain
         _chart.Follow(player);
         _chartRefresh -= dt;
         var cell = ChartCell.Of(player);
-        if (cell != _chartedCell || _chartRefresh <= 0f)
+        bool observed = cell != _chartedCell || _chartRefresh <= 0f;
+        if (observed)
         {
             _chartedCell = cell;
             _chartRefresh = 0.35f;
@@ -134,11 +140,12 @@ public partial class TopDownMain
             MarkSeaPlaces(origin);
             _chartedRoute = _chart.Pin is { } pin ? _chart.Route(player, pin.Point.Position) : null;
         }
-        _seaMini.MiniRange = _view.MinimapRange * 2f;
+        var mini = _seaMini.ChartView;
+        mini.MiniRange = _view.MinimapRange * 2f;
         string here = Crossover.Where(_id);
-        _seaMini.HereTitle = here;
+        mini.HereTitle = here;
         _seaReview.HereTitle = $"{here} · {DiveForecast.Destination(_id)}";
-        Track(_seaMini);
+        Track(mini);
         Track(_seaReview);
 
         void Track(SeaChartView view)
@@ -171,7 +178,16 @@ public partial class TopDownMain
             _seaReview.BelowTitle = "";
             _seaReview.ForkBearing = null;
         }
-        if (_seaMini.Visible) _seaMini.QueueRedraw();
+        if (_seaMini.Visible)
+        {
+            _minimapHostiles.Clear();
+            foreach (var murkling in _world.Murklings)
+                if (murkling is { Activated: true, Alive: true, Budding: false })
+                    _minimapHostiles.Add(murkling.Position + origin);
+            if (_world.BossBattle && _world.Boss is { Stage: BossStage.Drop or BossStage.Fight } boss)
+                _minimapHostiles.Add(boss.Position + origin);
+            _seaMini.Refresh(_map, origin, observed);
+        }
         if (_seaReview.Visible) _seaReview.QueueRedraw();
     }
 

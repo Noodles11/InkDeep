@@ -116,7 +116,7 @@ public partial class BlightView
             float swim = f.Freed ? Mathf.Clamp(f.Left * 2f, 0f, 1f) : 0f;
             view.Phase += dt * (2.2f + 8f * swim);
             float bank = f.Freed ? 0.12f * Mathf.Sin(f.Left * 1.3f + f.Seed + 1.2f) : 0f;
-            view.Fish.Basis = turn * new Basis(Vector3.Right, bank);
+            view.Fish.Basis = (turn * new Basis(Vector3.Right, bank)).Scaled(Vector3.One * ReefFishMeshes.DisplayScale);
             // Lying pressed to the sand it casts no shadow of its own (only a sliver would show, striped); lifted off, it does.
             view.Fish.CastShadow = f.Freed ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
             view.Fish.SetInstanceShaderParameter(SN.Of("phase"), view.Phase);

@@ -34,13 +34,11 @@ public partial class CombatView : Node3D
     };
     /// <summary>The soft glow round a shell lying in the reef (its radius).</summary>
     const float ShellHalo = 0.75f;
-    /// <summary>Hearts dropped by freed mobs: a small red heart and its glow each, pooled.</summary>
-    readonly List<Node3D> _hearts = new();
     readonly List<Node3D> _stands = new();
     /// <summary>The stands' price tags: shown only while Clementine is inside the shop.</summary>
     readonly List<Node3D> _prices = new();
     StandardMaterial3D? _heart;
-    static ImageTexture? _tagTexture, _lightTagTexture;
+    static ImageTexture? _tagTexture;
     readonly List<Poi> _shops = new();
     StandardMaterial3D _herShot = null!, _theirShot = null!;
     Mesh _needleMesh = null!;
@@ -201,34 +199,13 @@ public partial class CombatView : Node3D
         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
     };
 
-    /// <summary>
-    /// A small price tag hanging on a string below and to the side of the item: a cream card with a hole, the number,
-    /// and a shell drawn on it.
-    /// </summary>
-    /// <summary>The light shrine's stone: an old weathered pillar of pale stone, a shallow bowl on top where the pearl rests.</summary>
-    Node3D ShrineStone(System.Numerics.Vector2 at)
-    {
-        var node = new Node3D { Position = new Vector3(at.X, 0f, at.Y) };
-        float floor = -1f;
-        var stone = new StandardMaterial3D { AlbedoColor = new Color(0.72f, 0.69f, 0.62f), Roughness = 0.92f };
-        float height = LevelMap.SwimBand - 0.55f - floor;
-        node.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.42f, BottomRadius = 0.6f, Height = height, RadialSegments = 9, Rings = 2 }, MaterialOverride = stone, Position = new Vector3(0f, floor + height * 0.5f, 0f) });
-        node.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.7f, BottomRadius = 0.45f, Height = 0.22f, RadialSegments = 12, Rings = 1 }, MaterialOverride = stone, Position = new Vector3(0f, floor + height + 0.08f, 0f) });
-        _shrines.Add(node);
-        return node;
-    }
-
-    readonly List<Node3D> _shrines = new();
-    /// <summary>Each shrine stone's stand (it keeps its place under its pearl as an open level's window moves on).</summary>
-    readonly Dictionary<Node3D, ShopStand> _stoneOf = new();
-
     /// <summary>A pearl as drawn, on a stand or lying in the world (half again the old 0.42 m since 0.119.0).</summary>
     public const float PearlRadius = 0.63f;
     /// <summary>A price tag's size against its first (twice since 0.119.0, its price read at a glance).</summary>
     const float TagScale = 2f;
 
-    /// <param name="light">Priced in her light (a shrine's): a bead of her light on the card instead of the shell.</param>
-    static Node3D PriceTag(string price, bool light = false)
+    /// <summary>A small price tag hanging on a string below the item.</summary>
+    static Node3D PriceTag(string price)
     {
         var tag = new Node3D { Visible = false, Scale = Vector3.One * TagScale };
         var at = new Vector3(0.95f, -0.55f, 0.65f);
@@ -248,7 +225,7 @@ public partial class CombatView : Node3D
         });
         tag.AddChild(new Sprite3D
         {
-            Texture = light ? _lightTagTexture ??= TagTexture(true) : _tagTexture ??= TagTexture(false),
+            Texture = _tagTexture ??= TagTexture(),
             PixelSize = 0.0125f,
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
             NoDepthTest = true,
@@ -270,8 +247,8 @@ public partial class CombatView : Node3D
         return tag;
     }
 
-    /// <summary>The tag card: rounded, cream, with a punched hole on the left and a scallop shell on the right (or a bead of her light).</summary>
-    static ImageTexture TagTexture(bool light)
+    /// <summary>The tag card: rounded, cream, with a punched hole on the left and a scallop shell on the right.</summary>
+    static ImageTexture TagTexture()
     {
         const int w = 96, h = 44;
         var img = Image.CreateEmpty(w, h, false, Image.Format.Rgba8);
@@ -289,14 +266,6 @@ public partial class CombatView : Node3D
             float hole = new Vector2(x - 12f, y - h / 2f).Length();
             if (hole < 4f) continue;
             Color c = d > 7.5f || hole < 5.5f ? edge : card;
-            if (light)
-            {
-                // Her light: a warm bead with a bright core, as the HUD's pips.
-                float b = new Vector2(x - 75f, y - h / 2f).Length();
-                if (b < 11f) c = b > 9.5f ? edge : new Color(1f, 0.78f, 0.42f).Lerp(new Color(1f, 0.98f, 0.9f), 1f - b / 9.5f);
-                img.SetPixel(x, y, c);
-                continue;
-            }
             // The shell: a fan of ribs, hinge at the bottom.
             var rel = new Vector2(x - 75f, y - 32f);
             float r = rel.Length(), ang = Mathf.Atan2(rel.X, -rel.Y);
@@ -315,7 +284,7 @@ public partial class CombatView : Node3D
     int _shopsOf;
     ItemCatalog? _standCatalog;
 
-    /// <summary>A stand's goods (a shop's, a deal's, a shrine's): built when the stand is there (a new level, or an open level's place come in with its chunk).</summary>
+    /// <summary>A stand's goods, built when the stand appears.</summary>
     void AddStand(ShopStand stand)
     {
         var catalog = _standCatalog;
@@ -342,10 +311,7 @@ public partial class CombatView : Node3D
             node.AddChild(LightOrb(1.5f));
         }
         if (stand.Kind == StandKind.Pearl && fresh?.Contains(stand.ItemId) == true) node.AddChild(NewChip());
-        // A light shrine: its old stone under the pearl (CROSSOVER.md §5), and what it asks is her light, not shells.
-        if (stand.Kind == StandKind.Shrine) AddChild(ShrineStone(stand.Position));
-        var tag = PriceTag(stand.Kind == StandKind.Deal ? $"-{Mathf.RoundToInt(CrabTuning.Cut * 100f)}% HP"
-            : stand.Kind == StandKind.Shrine ? (stand.Price / 2).ToString() : stand.Price.ToString(), light: stand.Kind == StandKind.Shrine);
+        var tag = PriceTag(stand.Kind == StandKind.Deal ? $"-{Mathf.RoundToInt(CrabTuning.Cut * 100f)}% HP" : stand.Price.ToString());
         node.AddChild(tag);
         _prices.Add(tag);
         AddChild(node);
@@ -361,11 +327,6 @@ public partial class CombatView : Node3D
             sh.Halo.QueueFree();
         }
         foreach (var st in _stands) st.QueueFree();
-        foreach (var st in _shrines) st.QueueFree();
-        _shrines.Clear();
-        _stoneOf.Clear();
-        foreach (var h in _hearts) h.QueueFree();
-        _hearts.Clear();
         _shells.Clear();
         _stands.Clear();
         _prices.Clear();
@@ -487,6 +448,13 @@ public partial class CombatView : Node3D
     /// </summary>
     public static float PearlBob(float time, float phase) => PearlBobHeight * (0.5f + 0.5f * Mathf.Sin(time * PearlBobRate + phase));
     public const float PearlBobHeight = 0.3f, PearlBobRate = 0.9f;
+
+    public IEnumerable<(PlanePearl Pearl, Vector3 At)> VisiblePearls(PlaneWorld world)
+    {
+        int count = System.Math.Min(_pearls.Count, world.Pearls.Count);
+        for (int i = 0; i < count; i++)
+            if (_pearls[i].IsVisibleInTree()) yield return (world.Pearls[i], _pearls[i].GlobalPosition);
+    }
 
     /// <summary>How a shell lying near this point is turned right now (for its flight to the counter), if one is.</summary>
     public Basis? ShellLie(System.Numerics.Vector2 at)
@@ -625,8 +593,6 @@ void fragment() {
         }
     }
 
-    const float SongSeconds = 1.6f;
-    readonly List<(Node3D Node, StandardMaterial3D Material, float Age)> _songs = new();
 
     /// <summary>A shockwave's heart: a hard flash, gone in a blink (the wave itself is a ripple of the water, Swells).</summary>
     sealed class Shock
@@ -679,31 +645,6 @@ void fragment() {
             node.AddChild(shock.Ring);
         }
         _shocks.Add(shock);
-    }
-
-    /// <summary>An active pearl was used: Whale Song sends three soft rings of sound out from her (the shield is drawn on her).</summary>
-    public void ActiveUsed(PlaneWorld world)
-    {
-        if (world.Run.Active?.Active?.Action != ActiveAction.WhaleSong) return;
-        var at = world.Player.Position;
-        for (int i = 0; i < 3; i++)
-        {
-            var material = new StandardMaterial3D
-            {
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                AlbedoColor = new Color(0.55f, 0.95f, 1f, 0f),
-                EmissionEnabled = true,
-                Emission = new Color(0.4f, 0.85f, 1f),
-                EmissionEnergyMultiplier = 1.5f,
-                CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-            };
-            var node = new Node3D { Position = new Vector3(at.X, LevelMap.SwimBand, at.Y), Visible = false };
-            node.AddChild(new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.94f, OuterRadius = 1f, Rings = 48, RingSegments = 6 }, MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-            AddChild(node);
-            // Staggered: each ring starts a little after the last.
-            _songs.Add((node, material, -0.28f * i));
-        }
     }
 
     readonly Dictionary<PlaneShot, float> _merges = new();
@@ -931,6 +872,14 @@ void fragment() {
     {
         AddBloom(at, CoreLight(2), BloomSeconds * 0.6f, BloomRadius);
         Firework(at, 2, System.Numerics.Vector2.Zero);
+    }
+
+    public void OralArmCrack(System.Numerics.Vector2 from, System.Numerics.Vector2 at, System.Numerics.Vector2 aim, bool reducedMotion)
+    {
+        const float height = LevelMap.SwimBand + 0.17f;
+        _trails.OralArmStreak(new Vector3(from.X, height, from.Y), new Vector3(at.X, height, at.Y));
+        TracerImpact(at, aim, hit: true);
+        Shockwave(at, 1.45f, 0.24f, visibleRing: reducedMotion, refract: !reducedMotion);
     }
 
     /// <summary>
@@ -1373,26 +1322,6 @@ void fragment() {
             }
         }
 
-        // Whale Song: rings of sound swell out and fade.
-        for (int i = _songs.Count - 1; i >= 0; i--)
-        {
-            var (node, material, age) = _songs[i];
-            age += dt;
-            _songs[i] = (node, material, age);
-            float k = age / SongSeconds;
-            if (k >= 1f)
-            {
-                node.QueueFree();
-                _songs.RemoveAt(i);
-                continue;
-            }
-            node.Visible = k > 0f;
-            if (k <= 0f) continue;
-            float ease = 1f - (1f - k) * (1f - k);
-            node.Scale = Vector3.One * (0.6f + 6.5f * ease);
-            material.AlbedoColor = new Color(0.55f, 0.95f, 1f, 0.75f * (1f - k));
-            material.EmissionEnergyMultiplier = 1.5f * (1f - k);
-        }
 
         while (_pearls.Count < world.Pearls.Count) AddPearl(world.Pearls[_pearls.Count], _time);
         for (int i = 0; i < _pearls.Count && i < world.Pearls.Count; i++)
@@ -1474,26 +1403,11 @@ void fragment() {
             view.Mesh.Position = new Vector3(sh.Position.X, LevelMap.SwimBand - 0.25f + 0.08f * Mathf.Sin(_time * 2.2f + view.Phase), sh.Position.Y);
             view.Mesh.Basis = (new Basis(view.Spin, 0.35f * _time + view.Phase) * view.Lie).Scaled(Vector3.One * ShellSize * ShellScale(sh.Kind));
             view.Halo.Position = view.Mesh.Position;
-            // (The rarer the shell, the brighter its glow.)
+            float illumination = Mathf.Clamp(world.LightAt(sh.Position), 0f, 1f);
+            view.Mesh.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("illumination"), illumination);
+            view.Halo.Visible = illumination > 0f;
             float rare = 1f + 0.35f * (int)sh.Kind;
-            view.Halo.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("strength"), (0.27f + 0.12f * Mathf.Sin(_time * 2.6f + view.Phase)) * rare);
-        }
-        // Light orbs (the sim's hearts): a bubble with her light inside, breathing gently where they fell.
-        while (_hearts.Count < world.Hearts.Count)
-        {
-            var node = LightOrb(1f);
-            AddChild(node);
-            _hearts.Add(node);
-        }
-        for (int i = 0; i < _hearts.Count; i++)
-        {
-            bool used = i < world.Hearts.Count;
-            _hearts[i].Visible = used;
-            if (!used) continue;
-            var heart = world.Hearts[i];
-            float breathe = 0.5f + 0.5f * Mathf.Sin(_time * 2.6f + i);
-            _hearts[i].Position = new Vector3(heart.Position.X, LevelMap.SwimBand + 0.12f * Mathf.Sin(_time * 1.8f + i), heart.Position.Y);
-            _hearts[i].Scale = Vector3.One * (1f + 0.06f * breathe);
+            view.Halo.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("strength"), (0.27f + 0.12f * Mathf.Sin(_time * 2.6f + view.Phase)) * rare * illumination);
         }
         // (An open level's places come in with their chunks: their stands, and the shops among them.)
         while (_stands.Count < world.Stands.Count) AddStand(world.Stands[_stands.Count]);
@@ -1503,7 +1417,6 @@ void fragment() {
             _shops.Clear();
             _shops.AddRange(world.Map.Pois.Where(p => p.Kind is PoiKind.Shop or PoiKind.CrabDeal or PoiKind.Shrine));
         }
-        foreach (var (stone, st) in _stoneOf) stone.Position = new Vector3(st.Position.X, stone.Position.Y, st.Position.Y);
         for (int i = 0; i < _stands.Count && i < world.Stands.Count; i++)
         {
             var stand = world.Stands[i];

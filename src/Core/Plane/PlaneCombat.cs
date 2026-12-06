@@ -294,22 +294,19 @@ public sealed partial class PlaneWorld
     void PlacePearls()
     {
         var rng = new Rng(Map.Seed * 0x9E3779B97F4A7C15UL ^ (ulong)(Map.Cycle * 100000 + Map.Depth * 1000 + Map.Level) ^ ((ulong)Map.Attempt << 40));
-        var murk = new Rng(Map.Seed ^ 0xC1A3UL ^ ((ulong)Map.Level << 20) ^ ((ulong)Map.Depth << 30) ^ ((ulong)Map.Attempt << 46));
         for (int pi = 0; pi < Map.Pois.Count; pi++)
-            if (Map.Pois[pi].Kind == PoiKind.TreasureCave) PlaceClam(pi, rng, murk);
+            if (Map.Pois[pi].Kind == PoiKind.TreasureCave) PlaceClam(pi, rng, trap: Clams.Count > 0);
     }
 
     /// <summary>A clam at a place (PlaneClams.cs), shut: a pearl in it, or now and then a murkling.</summary>
-    void PlaceClam(int pi, Rng rng, Rng murk, bool guarded = false)
+    void PlaceClam(int pi, Rng rng, bool trap, bool guarded = false)
     {
         var poi = Map.Pois[pi];
-        bool full = Clams.Count(c => c.Pearl is not null) >= ClamTuning.MostPearls;
-        var clam = new PlaneClam { Position = poi.Position, Poi = pi, Guarded = guarded, Murk = !guarded && (murk.NextFloat() < ClamTuning.MurkShare || full) };
+        var clam = new PlaneClam { Position = poi.Position, Poi = pi, Guarded = guarded, Murk = trap };
         Clams.Add(clam);
         if (clam.Murk) return;
-        // (A template level's clam offers from the treasure pool: CROSSOVER.md §7.)
-        var offer = Map.Templated ? Run.Offer("treasure", Pearls.Select(q => q.ItemId))
-            : PlaneRun.InPlay.Where(id => Run.CanOffer(id) && Pearls.All(q => q.ItemId != id)).ToList();
+        var offer = Run.Offer("treasure", Pearls.Select(q => q.ItemId));
+        if (offer.Count == 0) offer = Run.Offer("treasure", System.Array.Empty<string>());
         if (offer.Count == 0) return;
         clam.Pearl = new PlanePearl { ItemId = Run.Pick(offer, rng), Position = poi.Position };
         Pearls.Add(clam.Pearl);
@@ -429,7 +426,9 @@ public sealed partial class PlaneWorld
             }
             else if (p.Charge > 0f)
             {
+                int first = Shots.Count;
                 int thrown = Volley(p.Aim, p.Charge / PlaneCombatTuning.ChargeSeconds, from: HerBody);
+                PayShots(first);
                 Wait(thrown);
                 p.Charge = 0f;
                 Events.Add(new PlaneEvent(PlaneEventType.Shot, p.Position, p.Aim, thrown));
@@ -447,7 +446,9 @@ public sealed partial class PlaneWorld
             {
                 // Just short of a full charge: the full-charge pearl's own tricks (Pearl Necklace, Depth Charge) stay
                 // the held throw's.
+                int first = Shots.Count;
                 int thrown = Volley(p.Aim, pearlStream ? p.Spin * PlaneCombatTuning.StreamCharge : 0f, from: HerBody);
+                PayShots(first);
                 Wait(thrown);
                 Events.Add(new PlaneEvent(PlaneEventType.Shot, p.Position, p.Aim, thrown));
             }
@@ -581,17 +582,16 @@ public sealed partial class PlaneWorld
 
     /// <summary>A mob takes a hit: it notices her, flashes, is shoved along dir, and is freed when its health runs out.</summary>
     /// <remarks>Quiet (Firefly Squid's surge, which tells its hits summed): no hit event unless it frees the mob.</remarks>
-    void DamageMob(PlaneMob mob, float damage, Vector2 dir, bool quiet = false)
+    void DamageMob(PlaneMob mob, float damage, Vector2 dir, bool quiet = false, float knockScale = 1f)
     {
         mob.Hp -= damage;
         if (!mob.Aggro) Notice(mob);
         mob.HitFlash = PlaneCombatTuning.HitFlash;
-        mob.Knock += SafeNormalize(dir) * Tuning.ShotKnockback * Run.Loadout.Stats[Stat.Knockback];
+        mob.Knock += SafeNormalize(dir) * (Tuning.ShotKnockback * knockScale) * Run.Loadout.Stats[Stat.Knockback];
         if (!quiet || !mob.Alive)
             Events.Add(new PlaneEvent(mob.Alive ? PlaneEventType.MobHit : PlaneEventType.MobDefeated, mob.Position, dir, damage, Health: PlaneCombatTuning.MobHp));
         if (mob.Alive) return;
         Stats.MobsDefeated++;
-        Drop(mob.Position);
         Free(mob);
     }
 
@@ -648,6 +648,7 @@ public sealed partial class PlaneWorld
     void Absorb(string itemId, Vector2 at)
     {
         var p = Player;
+        float hp = p.Hp;
         Run.Add(itemId);
         if (Run.Catalog is { } catalog && catalog.TryGet(itemId, out var item))
             foreach (var e in item.Effects)
@@ -656,16 +657,15 @@ public sealed partial class PlaneWorld
                 if (e.Action == EffectAction.Heal) p.Hp += e.Value;
                 if (e.Action == EffectAction.Coins) Run.Shells += (int)e.Value;
             }
-        p.Hp = MathF.Min(p.Hp, Run.MaxHp);
+        p.Hp = MathF.Min(p.Hp, Options.LumenGrowth ? MathF.Max(hp, Run.MaxHp) : Run.MaxHp);
         LastPearl = itemId;
         Stats.PearlsFound++;
         Events.Add(new PlaneEvent(PlaneEventType.PearlCollected, at, Vector2.Zero));
     }
 
     /// <summary>
-    /// The active pearls (F; on the open reef F, Q and E for her three slots): each recharges over its listed time (faster
-    /// with her recharge stat), and when charged, its button uses it. Bubble Shield: untouchable for its duration. Whale
-    /// Song: heals (not at full HP). Tide Pulse: three waves push everything loose away from her (PlanePushWave.cs). Ink
+    /// The active pearls (F): each use costs her LumenTuning.Active lumens (0.159.0: no recharge), refused while she has
+    /// no more than that. Bubble Shield: untouchable for its duration. Tide Pulse: three waves push everything loose away from her (PlanePushWave.cs). Ink
     /// Cloud: a cloud of her own ink where she is, and for its duration the Leak's creatures lose her (Unseen). Conch
     /// Horn: every murkling within its reach is shaken loose, knocked away and stunned for its duration. The events'
     /// Direction.X says which slot.
@@ -681,11 +681,9 @@ public sealed partial class PlaneWorld
     {
         var p = Player;
         if (Run.SlotActive(slot)?.Active is not { } spec) return;
-        float charge = Run.Charge(slot);
-        if (charge < 1f) Run.SetCharge(slot, MathF.Min(1f, charge + Dt * Run.Loadout.Stats[Stat.ActiveRecharge] / MathF.Max(spec.Recharge, 0.1f)));
         if (!use) return;
         var which = new Vector2(slot, 0f);
-        if (Run.Charge(slot) < 1f)
+        if (Lumens <= LumenTuning.Active)
         {
             Events.Add(new PlaneEvent(PlaneEventType.ActiveNotReady, p.Position, which));
             return;
@@ -720,15 +718,6 @@ public sealed partial class PlaneWorld
                 }
                 size = spec.Radius;
                 break;
-            case ActiveAction.WhaleSong:
-                if (p.Hp >= Run.MaxHp)
-                {
-                    Events.Add(new PlaneEvent(PlaneEventType.ActiveDenied, p.Position, which));
-                    return;
-                }
-                size = MathF.Min(spec.Value, Run.MaxHp - p.Hp);
-                p.Hp += size;
-                break;
             case ActiveAction.GlowBurst:
                 // Her beam beats for its duration (PlaneRhythm.cs).
                 BeginPulse(spec.Duration, spec.Value);
@@ -738,7 +727,7 @@ public sealed partial class PlaneWorld
             default:
                 return;
         }
-        Run.SetCharge(slot, 0f);
+        Spend(LumenTuning.Active);
         Events.Add(new PlaneEvent(PlaneEventType.ActiveUsed, p.Position, which, size));
     }
 
@@ -746,7 +735,7 @@ public sealed partial class PlaneWorld
     float _shieldPing;
 
     /// <summary>She is hurt, unless shielded, dashing or still in the grace after the last hit (at: where, if not at her: the red or the blue of her split light).</summary>
-    bool HurtPlayer(float damage, Vector2 dir, DamageSource source, Vector2? at = null, int? pipHalves = null)
+    bool HurtPlayer(float damage, Vector2 dir, DamageSource source, Vector2? at = null, int? pipHalves = null, bool fromMurkling = false)
     {
         var p = Player;
         // In a haven's water nothing harms her.
@@ -758,9 +747,14 @@ public sealed partial class PlaneWorld
             return false;
         }
         if (p.DashInvulnerableTimer > 0f || p.HurtTimer > 0f) return false;
-        damage *= HurtScale;
+        bool relative = UsesRelativeMurklingDamage(source, fromMurkling);
+        if (!relative) damage *= HurtScale;
         // In light pips (LightPips): a hit takes whole half pips.
-        if (Run.Pips) damage = p.Hp - LightPips.Add(p.Hp, -(pipHalves ?? LightPips.HitHalves(damage)), Run.MaxHp);
+        if (Run.Pips && !relative)
+        {
+            float cap = Options.LumenGrowth ? MathF.Max(p.Hp, Run.MaxHp) : Run.MaxHp;
+            damage = p.Hp - LightPips.Add(p.Hp, -(pipHalves ?? LightPips.HitHalves(damage)), cap);
+        }
         p.Hp -= damage;
         Stats.DamageTaken += damage;
         p.HurtTimer = PlaneCombatTuning.PlayerHurtGrace;
@@ -775,6 +769,8 @@ public sealed partial class PlaneWorld
 
     /// <summary>How much harder what hurts her is at this level's Menace.</summary>
     public float HurtScale => 1f + PlaneCombatTuning.HurtPerMenace * Menace;
+    bool UsesRelativeMurklingDamage(DamageSource source, bool fromMurkling = false) =>
+        Options.LumenGrowth && (source == DamageSource.Murkling || fromMurkling);
 
     /// <summary>How much of a plain shot's light this shot carries (at most all of it): what a leak or a seal counts.</summary>
     float ShotLight(PlaneShot shot) => MathF.Min(shot.Damage / (PlaneCombatTuning.ShotDamage * DamageScale), 1f);
@@ -809,6 +805,16 @@ public sealed partial class PlaneWorld
     /// <summary>How far her next shot has loaded since her last (0 just fired, 1 ready): the crosshair's gonads.</summary>
     public float ShotLoad => Player.ShotWait <= 0f ? 1f : Math.Clamp(1f - Player.ShotTimer / Player.ShotWait, 0f, 1f);
 
+    bool UsesPellets => Options.Gun && Run.Loadout.Shot.Pellets > 0;
+    bool UsesTriShot => Run.Loadout.Copies.ContainsKey("triple_tentacle");
+    int MinimumVolleySize => (UsesPellets ? Run.Loadout.Shot.Pellets : Math.Max(1, Run.Loadout.Shot.Multishot))
+        + (int)Run.Loadout.Stats[Stat.BubblesPerThrow] - 1;
+
+    /// <summary>The crosshair's preview before this loadout has fired. Shot events carry the actual volley size.</summary>
+    public int NominalVolleySize => GrenadeMode && !Has("minigun")
+        ? GrenadeVolleySize(0f, UsesTriShot, UsesPellets, Run.Loadout.Shot.Wave)
+        : MinimumVolleySize;
+
     /// <summary>
     /// One volley along the aim: her loadout's shot count, fan or cone, and every flag on each shot. Charge (Pearl
     /// Diver, 0–1) makes each one bigger and harder.
@@ -824,16 +830,16 @@ public sealed partial class PlaneWorld
         var p = Player;
         var spec = Run.Loadout.Shot;
         bool minigun = Has("minigun"), cavitation = Has("cavitation"), heavy = Has("heavyRounds");
-        bool pellets = Options.Gun && spec.Pellets > 0;
-        bool triShot = Run.Loadout.Copies.ContainsKey("triple_tentacle");
+        bool pellets = UsesPellets;
+        bool triShot = UsesTriShot;
         if (minigun) aim = Rotate(aim, _bubbleRng.Range(-1f, 1f) * PlaneCombatTuning.MinigunJitterDeg * MathUtil.Deg2Rad);
         _volleys++;
         if (LaunchGrenades(minigun))
             return GrenadeVolleyAt(aim, from ?? p.Position, charge, hue, triShot, pellets, spec.Wave, heavy);
         var impact = heavy ? new HeavyImpact() : null;
-        int count = Math.Max(1, spec.Multishot) + (int)Run.Loadout.Stats[Stat.BubblesPerThrow] - 1;
+        int count = MinimumVolleySize;
         // A shotgun's pellets (Hammerhead, as a gun): so many this volley, scattered at random across its cone.
-        if (pellets) count = spec.Pellets + _bubbleRng.Int(Math.Max(0, spec.PelletsMax - spec.Pellets) + 1) + (int)Run.Loadout.Stats[Stat.BubblesPerThrow] - 1;
+        if (pellets) count += _bubbleRng.Int(Math.Max(0, spec.PelletsMax - spec.Pellets) + 1);
         float speed = PlaneCombatTuning.ShotSpeed * ShotSpeedScale;
         float damage = PlaneCombatTuning.ShotDamage * PlaneCombatTuning.VolleyShot(count) * spec.DamageMult * DamageScale * (1f + (PlaneCombatTuning.ChargeDamage - 1f) * charge);
         float radius = PlaneCombatTuning.ShotRadius * spec.SizeMult * Run.Loadout.Stats[Stat.ShotSize] * (1f + (PlaneCombatTuning.ChargeSize - 1f) * charge);
@@ -1408,7 +1414,7 @@ public sealed partial class PlaneWorld
     Rng _bubbleRng = null!;
 
     /// <summary>
-    /// Where a homing shot would steer for this creature, or null if it cannot have it: freed, budding or clinging, struck
+    /// Where a homing shot would steer for this creature, or null if it cannot have it: freed, budding, struck
     /// already by this (piercing) shot, out of reach, or behind it.
     /// </summary>
     Vector2? HomingOn(PlaneShot shot, object o, Vector2 dir)
@@ -1419,7 +1425,7 @@ public sealed partial class PlaneWorld
             case PlaneMob mob when mob.Alive && shot.Hit?.Contains(mob) != true:
                 at = mob.Position;
                 break;
-            case Murkling m when m.Alive && !m.Budding && !m.Clinging && shot.Struck != m:
+            case Murkling m when m.Alive && !m.Budding && shot.Struck != m:
                 at = m.Position;
                 break;
             case Thumpsquirt t when t.Alive && !t.Airborne && shot.Struck != t:

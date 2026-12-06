@@ -21,8 +21,14 @@ public static class PlaceRules
     public const float FromStart = 22f, FromExit = 22f, Apart = 12f, CaveApart = 13f, HoleApart = 16f;
     /// <summary>The early place (the one she meets first) stands within this far of the start.</summary>
     public const float EarlyMax = 34f;
-    /// <summary>Past the first depth, this often a depth hides one Crab Deal, on one reef of a row short of its boss.</summary>
-    public const float CrabDepth = 0.6f;
+    /// <summary>From depth four, each depth has a fair roll unless the preceding depth had a deal.</summary>
+    public static bool HasCrabDeal(ulong seed, int depth)
+    {
+        bool deal = false;
+        for (int d = 4; d <= depth; d++)
+            deal = !deal && OpenSea.Unit(OpenSea.Mix(seed, (ulong)d, 0xC2ABUL)) < 0.5f;
+        return deal;
+    }
 
     public static readonly Rule Secret = new(PoiKind.Secret, PlaceSort.SubLevel, 1, 0.4f, Apart);
     /// <summary>A reef's shop is in its haven now (docs/DIVE.md §4): none on the reef itself.</summary>
@@ -33,7 +39,7 @@ public static class PlaceRules
     /// </summary>
     public static readonly Rule Haven = new(PoiKind.Haven, PlaceSort.SubLevel, 2, 0.34f, Apart);
     public static readonly Rule ShellCache = new(PoiKind.ShellCache, PlaceSort.Spot, 2, 0.6f, Apart);
-    public static readonly Rule CrabDeal = new(PoiKind.CrabDeal, PlaceSort.Spot, 2, 0f, Apart, "one reef a depth, CrabDepth of depths past the first");
+    public static readonly Rule CrabDeal = new(PoiKind.CrabDeal, PlaceSort.Spot, 2, 0f, Apart, "at most one per depth from depth four, with a depth between deals");
     public static readonly Rule TreasureCave = new(PoiKind.TreasureCave, PlaceSort.Spot, 1, 0f, Apart, "the reef's kind (Run.ReefPlaces.Treasure)");
     public static readonly Rule LeakCave = new(PoiKind.LeakCave, PlaceSort.SubLevel, 2, 0f, Apart, "the reef's kind (Run.ReefPlaces.Den)");
     public static readonly Rule Hole = new(PoiKind.Hole, PlaceSort.Spot, 1, 0f, Apart, "one for each of the reef's exits past the first");

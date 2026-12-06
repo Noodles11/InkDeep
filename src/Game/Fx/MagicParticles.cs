@@ -103,6 +103,11 @@ public partial class MagicParticles : Node3D
 
     public void Clear() => _count = 0;
 
+    public void Shift(Vector3 by)
+    {
+        for (int i = 0; i < _count; i++) _particles[i].Position += by;
+    }
+
     public void Tick(float dt, Basis cameraBasis)
     {
         int i = 0;

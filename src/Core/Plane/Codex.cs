@@ -34,15 +34,13 @@ public static class Codex
         E("place:CurseDen", CodexSection.Places, "Curse den", "Power, at a cost.",
             "A den that offers a gift with a curse attached. Take it only if you can live with the price."),
         E("place:TreasureCave", CodexSection.Places, "Treasure clam", "A clam that has been keeping something.",
-            "A cave off the path where a giant clam holds a pearl. Its pearl is yours to take."),
+            "One clam at each reef depth holds a pearl. Other clams may open to let a Murkling out."),
         E("place:CrabDeal", CodexSection.Places, "Crab Deal", "The crab always wins. Usually.",
             "A crab that trades its own pearls, found nowhere else, for a cut of you."),
         E("place:LeakCave", CodexSection.Places, "Leak cave", "Where the ink comes in.",
             "A cave around a leak of the corruption. Seal the leak with your light."),
         E("place:Haven", CodexSection.Places, "Haven", "Nothing harms you here.",
             "Safe water with the folk of the reef: rest, trade, and take their requests."),
-        E("place:Shrine", CodexSection.Places, "Light shrine", "An old place of light, still listening.",
-            "A shrine that gives one of its finest pearls to one who brings it light."),
         E("place:Relic", CodexSection.Places, "Hidden treasure", "Every depth hides one.",
             "One treasure to each depth, hidden on one of its levels, as far from the way through as the reef allows."),
         E("place:Spring", CodexSection.Places, "Light spring", "Warm water, rising.",
@@ -50,13 +48,15 @@ public static class Codex
         E("place:LightRoom", CodexSection.Places, "Light room", "A ring of plants, waiting.",
             "A ring of one kind of plant round a prize. Wake every plant at once (each answers light its own way) and the room opens."),
         E("place:Vault", CodexSection.Places, "Bubble vault", "Air, and something in it.",
-            "A bubble hanging against the rock, mostly holding only air; some keep shells, a healing orb, now and then a pearl. Your light shows what is inside; only a shot pops it."),
+            "A rising bubble, mostly holding only air. Some carry shells or lumens. Shine on it to see inside, then shoot it or dash through it to pop it."),
 
         // ── Creatures (the corruption's) ──
         E("murk:basic", CodexSection.Creatures, "Murkling", "A wobbling orb of darkness with a stolen ember in it.",
             "It holds still in the dark and looks for light. Seeing one, it swims to the brightest and drinks it. Near you it winds up and flings itself at you: a small one clings and drains, a middling one knocks you away, a big one holds still and pulls you in. Your light burns it free."),
         E("murk:thrower", CodexSection.Creatures, "Thrower", "It throws itself.",
             "A murkling that goes for you rather than for light. It winds up and flings its whole body at you along a straight line; swim out of it."),
+        E("murk:backwake", CodexSection.Creatures, "Backwake", "Watch the ink it leaves behind.",
+            "When light wakes it, it swims away and leaves a curved wake of ink. The wake draws tight, then the Backwake snaps back along it. Cut across the arc and take it from the side."),
         E("murk:shoal", CodexSection.Creatures, "Shoal murklings", "Small, quick, many.",
             "A school of small murklings that circles you together. Each is weak; all of them are not."),
         E("murk:prime", CodexSection.Creatures, "Murkling prime", "Five times the murkling.",
@@ -232,6 +232,7 @@ public static class Codex
         m.Prime ? "murk:prime" : m.Lesser ? "murk:lesser" : m.Kind switch
         {
             MurkKind.Thrower => "murk:thrower",
+            MurkKind.Backwake => "murk:backwake",
             MurkKind.Shoal => "murk:shoal",
             _ => "murk:basic",
         };

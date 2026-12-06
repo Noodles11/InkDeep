@@ -75,7 +75,7 @@ public class CoreTests
         Assert.Single(w.Cores);
         Hold(w, CoreTuning.Life * 0.6f, 50f);
         Assert.Empty(w.Cores);
-        Assert.Equal(50f, w.Player.Hp);
+        Assert.Equal(50f, w.Player.Hp, 0.01f);
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public class CoreTests
         var plain = World();
         Freed(plain, Beside(plain, 3f));
         Hold(plain, 0.5f, 50f);
-        Assert.Equal(50f, plain.Player.Hp);
+        Assert.Equal(50f, plain.Player.Hp, 0.01f);
 
         var drawn = World("remora_sucker");
         Freed(drawn, Beside(drawn, 3f));

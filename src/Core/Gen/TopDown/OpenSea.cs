@@ -22,16 +22,14 @@ public sealed class OpenSea
     /// </summary>
     public static readonly IReadOnlyList<PlaceRule> PlaceRules = new PlaceRule[]
     {
-        new(PoiKind.Shop, 8),
-        new(PoiKind.TreasureCave, 8),
-        new(PoiKind.ShellCache, 9),
-        new(PoiKind.Shrine, 12),
-        new(PoiKind.CrabDeal, 15),
-        new(PoiKind.Relic, 35),
+        new(PoiKind.Shop, 8, 0),
+        new(PoiKind.TreasureCave, 8, 1),
+        new(PoiKind.ShellCache, 9, 2),
+        new(PoiKind.Relic, 35, 5),
     };
 
     /// <summary>One kind of place's rule (see PlaceRules).</summary>
-    public sealed record PlaceRule(PoiKind Kind, int OnceIn);
+    public sealed record PlaceRule(PoiKind Kind, int OnceIn, ulong Salt);
 
     /// <summary>The window's height on rock (a wall over her plane).</summary>
     public const float Top = 3f;

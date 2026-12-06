@@ -119,6 +119,9 @@ uniform float deep_fish_shade = 0.65;
 uniform vec4 swells[16];
 uniform vec4 swell_dirs[16];
 uniform int swell_count = 0;
+// Pearl calls: front x/z, direction angle and strength. A short arc travels toward her without widening into a ring.
+uniform vec4 pearl_calls[3];
+uniform int pearl_call_count = 0;
 // The currents (CurrentView): over her plane, how far along its course each point lies (m), how far off to its side (m),
 // how strongly it shows and which current it is; and each current's roll along its course (m) and strength.
 uniform sampler2D current_map : filter_linear, repeat_disable;
@@ -127,19 +130,24 @@ uniform vec2 current_flows[6];
 uniform int current_count = 0;
 // How many metres a side the currents' map covers (the level's size).
 uniform float current_span = 110.0;
-// The wakes of everything that swims (WakeField): a map round her, each cell the way the water is pushed there (rg, 0.5
-// none) and how hard; its corner (world x, z) and metres a side.
+// Movement wakes (WakeField): outward water push, packed around byte 128 (still).
 uniform sampler2D wake_map : filter_linear, repeat_disable;
 uniform vec2 wake_origin = vec2(0.0);
 uniform float wake_span = 64.0;
-uniform float wake_on = 0.0;
+uniform float wake_gain = 0.0;
 uniform vec2 current_origin = vec2(0.0);
 // The leaks (AdventureView): where each is on her plane (x, z) and how open (0..1).
 uniform vec3 leaks[8];
 uniform int leak_count = 0;
 // The elite murklings drawing her in (BlightView.Pulls, 0.154.0): where (x, z), how far they reach (m) and how hard (0..1).
 uniform vec4 pulls[4];
+uniform vec2 pull_directions[4];
 uniform int pull_count = 0;
+// The bubble vaults dissolving as they rise past her (VaultView.Heats, 0.169.0): where (x, z), how far (m), how hot (0..1).
+uniform vec4 heats[4];
+uniform int heat_count = 0;
+uniform vec4 oral_arm_heat = vec4(0.0);
+uniform vec2 oral_arm_heading = vec2(0.0, -1.0);
 // The ways down (x, z, radius of its opening, how much): below each one's rim there is no seabed, only water; down a
 // template level's holes the ground fades into it as it falls.
 uniform vec4 holes[4];
@@ -555,12 +563,13 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 }
 
 // The water's bending of the picture at a point of the screen (uv offset): her swells, the leaks' hot air (times
-// hot_gain), the currents and the wakes; and how thick the swells make the water there, and the wakes' glint.
-vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float swell_density, out float wake_glint) {
+// hot_gain), the currents and the wakes. Reports the swell density and the glints of the wakes and pulls.
+vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float swell_density, out float wake_glint, out float pull_glint) {
 	vec2 shift = vec2(0.0);
 	swell_density = 0.0;
 	wake_glint = 0.0;
-	if (swell_count > 0 || current_count > 0 || leak_count > 0 || pull_count > 0 || wake_on > 0.5) {
+	pull_glint = 0.0;
+	if (swell_count > 0 || pearl_call_count > 0 || current_count > 0 || leak_count > 0 || pull_count > 0 || heat_count > 0 || oral_arm_heat.w > 0.0 || wake_gain > 0.0) {
 		vec3 cam, ray;
 		view_ray(uv, ip, iv, cam, ray);
 		vec3 sp = cam + ray * ((swim_level + 0.4 - cam.y) / min(ray.y, -1e-3));
@@ -596,6 +605,20 @@ vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float sw
 			bend += ((inward ? -out_dir : out_dir) * 0.6 + eddy) * k;
 			swell_density += k;
 		}
+		for (int i = 0; i < pearl_call_count; i++) {
+			vec4 call = pearl_calls[i];
+			vec2 heading = vec2(cos(call.z), sin(call.z));
+			vec2 from = q - call.xy;
+			float across = dot(from, vec2(-heading.y, heading.x)) / 2.8;
+			float lead = dot(from, heading) + 0.96 * across * across;
+			if (abs(across) >= 1.0 || abs(lead) > 2.0) continue;
+			float width = lead > 0.0 ? 0.33 : 0.77;
+			float edge = lead / width;
+			float band = exp(-edge * edge) * (1.0 - smoothstep(0.55, 1.0, abs(across)));
+			float heat = call.w * band * mix(0.7, 1.0, patch);
+			bend += (heading * 0.56 + eddy * 1.05) * heat;
+			swell_density += heat * 0.55;
+		}
 		// Metres on her plane to the screen (east is right, south, +z, is down): the framing shows about 25.6 m top to
 		// bottom.
 		shift += bend * 2.5 / 25.6 * vec2(vp.y / vp.x, 1.0) * wobble;
@@ -607,22 +630,53 @@ vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float sw
 			float hot = (1.0 - smoothstep(0.35, 1.1, length(d))) * leaks[i].z;
 			shift += (eddy * 0.9 + vec2(0.0, sin(TIME * 5.0 + sp.x * 3.0) * 0.12)) * hot * 0.6 * hot_gain / 25.6 * vec2(vp.y / vp.x, 1.0);
 		}
-		// An elite murkling's pull (0.154.0): hot air drawn in to it, as a radial current running inward, in waves. Its
-		// eddies are sampled along each ray out from it, sliding in as the water does, so nothing seams round it.
+		// An elite murkling's pull: inward waves on the open side of its horseshoe, fading toward its flanks.
 		for (int i = 0; i < pull_count; i++) {
 			vec4 pl = pulls[i];
 			vec2 d = sp.xz - pl.xy;
 			float r = length(d);
 			if (r > pl.z || pl.w <= 0.0) continue;
 			vec2 out_dir = d / max(r, 1e-3);
+			float forward = dot(out_dir, pull_directions[i]);
+			float front = smoothstep(0.05, 0.78, forward);
+			if (front <= 0.0) continue;
 			vec2 m = out_dir * (r + TIME * 1.8) * 1.4;
 			float pa = value_noise(m * 0.9 + 3.7 + vec2(0.0, TIME * 0.3));
 			float pb = value_noise(m * 1.05 + 19.1 - vec2(TIME * 0.3, 0.0));
 			float pf = value_noise(m * 2.6 + 41.3);
 			vec2 pbend = vec2(pa - 0.5, pb - 0.5) + (pf - 0.5) * vec2(0.55, -0.55) - out_dir * 0.35;
-			float wave = 0.45 + 0.55 * pow(0.5 + 0.5 * sin((r + TIME * 3.2) * 2.2), 2.0);
-			float mask = (1.0 - smoothstep(pl.z * 0.55, pl.z, r)) * smoothstep(0.2, 1.0, r) * pl.w * wave;
-			shift += pbend * 1.1 * mask / 25.6 * vec2(vp.y / vp.x, 1.0);
+			float arc = r + min(r, 6.0) * (1.0 - forward * forward) * 0.18;
+			float crest = 0.5 + 0.5 * sin((arc + TIME * 3.2) * 2.2);
+			float wave = 0.45 + 0.55 * crest * crest;
+			float mask = front * (1.0 - smoothstep(pl.z * 0.55, pl.z, r)) * smoothstep(0.25, 0.85, r) * pl.w;
+			shift += pbend * 1.3 * mask * wave / 25.6 * vec2(vp.y / vp.x, 1.0);
+			// A faint highlight keeps the refracted crest visible over dark water.
+			pull_glint += mask * smoothstep(0.84, 0.98, crest) * mix(0.45, 1.0, pa);
+		}
+		// A bubble vault dissolving (0.169.0): a quick breath of hot air over it, a fast fine shimmer rising through it.
+		for (int i = 0; i < heat_count; i++) {
+			vec4 h = heats[i];
+			float r = length(sp.xz - h.xy);
+			if (r > h.z || h.w <= 0.0) continue;
+			vec2 hq = sp.xz * 3.2 + vec2(0.0, TIME * 3.5);
+			vec2 hb = vec2(value_noise(hq + 7.3) - 0.5, value_noise(hq * 1.15 + 23.9) - 0.5);
+			float hot = (1.0 - smoothstep(h.z * 0.35, h.z, r)) * h.w;
+			shift += (hb * 1.4 + eddy * 0.4) * hot / 25.6 * vec2(vp.y / vp.x, 1.0);
+		}
+		// The oral arm sheds a thin cone of shimmering water along the strike.
+		if (oral_arm_heat.w > 0.0 && oral_arm_heat.z > 0.05) {
+			vec2 q = sp.xz - oral_arm_heat.xy;
+			float along = dot(q, oral_arm_heading);
+			float across = dot(q, vec2(-oral_arm_heading.y, oral_arm_heading.x));
+			float progress = clamp(along / oral_arm_heat.z, 0.0, 1.0);
+			float width = 0.09 + progress * oral_arm_heat.z * 0.21;
+			float cone = smoothstep(0.0, 0.18, progress) * (1.0 - smoothstep(0.76, 1.0, progress));
+			cone *= (1.0 - smoothstep(width * 0.15, width, abs(across))) * oral_arm_heat.w;
+			if (cone > 0.0) {
+				vec2 hq = vec2(along * 5.2 - TIME * 23.0, across * 8.5);
+				vec2 jitter = vec2(value_noise(hq) - 0.5, value_noise(hq + vec2(11.0, 4.0)) - 0.5);
+				shift += jitter * cone * 0.085 * vec2(vp.y / vp.x, 1.0);
+			}
 		}
 		// The currents: the picture wavers, like the air over a hot road, bent by eddies of denser water rolling down the
 		// course with the flow and boiling as they go. It only bends: the water stays as bright as it is.
@@ -642,17 +696,17 @@ vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float sw
 				shift += cbend * 0.5 * cmask / 25.6 * vec2(vp.y / vp.x, 1.0);
 			}
 		}
-		// The wakes: as the currents' water, the picture wavers along each arm of a body's V, pushed out from its way and
-		// boiling with the eddies; no lines, no colour.
-		if (wake_on > 0.5) {
+		// The two sides of the trail push in opposite directions, with fine shivers in the disturbed water.
+		if (wake_gain > 0.0) {
 			vec2 wuv = (sp.xz - wake_origin) / wake_span;
 			if (wuv.x > 0.0 && wuv.y > 0.0 && wuv.x < 1.0 && wuv.y < 1.0) {
-				vec2 push = texture(wake_map, wuv).rg * 2.0 - 1.0;
-				float wk = length(push);
-				if (wk > 0.01) {
-					shift += (push * 0.7 + eddy * wk * 1.6) * 0.9 / 25.6 * vec2(vp.y / vp.x, 1.0);
-					// (The disturbed water catching the light a shade, patchy as the eddies boil.)
-					wake_glint = wk * smoothstep(0.35, 0.75, value_noise(sp.xz * 2.2 + eddy * 3.0 + vec2(TIME * 1.3, -TIME)));
+				vec2 push = (texture(wake_map, wuv).rg * 255.0 - 128.0) / 127.0;
+				float wk = min(length(push), 1.0);
+				if (wk > 0.008) {
+					float shiver = value_noise(q * 3.5 + eddy * 2.0 + vec2(TIME * 2.4, -TIME * 1.5));
+					vec2 shimmer = push * mix(0.56, 1.02, shiver) + eddy * wk * 0.82;
+					shift += shimmer * (0.016 * wake_gain) * vec2(vp.y / vp.x, 1.0);
+					wake_glint = wk * wake_gain * mix(0.30, 0.90, smoothstep(0.34, 0.73, shiver));
 				}
 			}
 		}
@@ -678,8 +732,8 @@ void fragment() {
 		float h0;
 		// The water bends the picture here too (her swells, the leaks' hot air, the currents, the wakes): the paint is
 		// read through it, the hot air stronger (study_hot_gain) so it shows over the painted reef.
-		float swell_density, wake_glint;
-		vec2 suv = uv + water_bend(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE, study_hot_gain, swell_density, wake_glint) * study_bend_gain;
+		float swell_density, wake_glint, pull_glint;
+		vec2 suv = uv + water_bend(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE, study_hot_gain, swell_density, wake_glint, pull_glint) * study_bend_gain;
 		vec3 paint = study_paint(suv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX, CAMERA_POSITION_WORLD, void_color, h0);
 		// Out of focus: the paint gathered from a disc round the pixel, as wide as the layer lies far from her plane
 		// (a spiral of taps, turned per pixel so no pattern shows).
@@ -721,6 +775,7 @@ void fragment() {
 				paint = mix(paint, void_color * 0.75, 0.16 * smoothstep(0.3, 0.8, n));
 			}
 		}
+		paint += vec3(0.54, 0.72, 0.76) * wake_glint * 0.064;
 		// Marine snow at three depths (over her plane, just under it, deep down), each drifting its own way: dim, never
 		// as bright as her.
 		if (reef_volume > 0.5 && snow_strength > 0.0) {
@@ -755,6 +810,7 @@ void fragment() {
 		paint *= 1.0 + (hash12(FRAGCOORD.xy + fract(TIME * 7.13) * 311.0) - 0.5) * 2.0 * grain_strength;
 		vec2 corner = (uv - 0.5) * vec2(VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, 1.0);
 		paint *= 1.0 - corner_dark * smoothstep(0.4, 1.0, length(corner));
+		paint += vec3(0.018, 0.014, 0.035) * min(pull_glint, 1.0);
 		ALBEDO = mix(paint, vec3(0.84, 0.76, 0.63), edge_flash * 0.30);
 	} else {
 	float below = open_deep ? 40.0 : max(-h - focus_below, 0.0);
@@ -781,8 +837,8 @@ void fragment() {
 	// Her swells: where this pixel's ray crosses her plane, a ring of moving water spreading from where she pushed off —
 	// the currents' shimmer (CurrentView): the picture wavers, bent by eddies of denser water boiling as they go, and is
 	// shoved outward along the ring; the water thickens a shade where it passes. No surface ripple, no lines.
-	float swell_density, wake_glint;
-	suv += water_bend(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE, 1.0, swell_density, wake_glint);
+	float swell_density, wake_glint, pull_glint;
+	suv += water_bend(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE, 1.0, swell_density, wake_glint, pull_glint);
 
 	float hole_deep = hole_at(world);
 
@@ -1135,6 +1191,7 @@ void fragment() {
 		vec3 tint = mix(reef_water_deep, INK_WATER, ink_look);
 		col = reef_water_layers(col, cam, ray, reef_gap, tint, FRAGCOORD.xy);
 	}
+	col += vec3(0.018, 0.014, 0.035) * min(pull_glint, 1.0);
 
 	// Vignette, oval to the screen, tinted by the deep water; heavier as the depths darken (and for the drawn look's
 	// contrast).

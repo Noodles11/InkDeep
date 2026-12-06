@@ -206,11 +206,13 @@ public class GunTests
         for (int k = 0; k < 2; k++)
         {
             var w = World(true, "hammerhead");
+            Assert.Equal(10, w.NominalVolleySize);
             var aim = OpenWay(w);
             var plain = FireOne(World(true), aim);
             FireOne(w, aim);
             var pellets = w.Shots.Where(s => s.FromPlayer).ToList();
             Assert.InRange(pellets.Count, 10, 16);
+            Assert.Equal(pellets.Count, Assert.Single(w.Events, e => e.Type == PlaneEventType.Shot).Size);
             // Scattered at random within its cone, and short.
             Assert.All(pellets, s => Assert.True(MathF.Acos(Math.Clamp(Vector2.Dot(Vector2.Normalize(s.Velocity), aim), -1f, 1f)) * 180f / MathF.PI
                 <= GunTuning.PelletSpreadDeg + GunTuning.Scatter + 0.5f));

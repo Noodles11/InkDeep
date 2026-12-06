@@ -381,7 +381,7 @@ public sealed partial class PlaneWorld
         foreach (var m in Mobs)
             if (m.Alive && Vector2.Distance(m.Position, p) < m.Radius + r) yield return m;
         foreach (var m in Murklings)
-            if (m.Alive && !m.Clinging && Vector2.Distance(m.Position, p) < m.Radius + r) yield return m;
+            if (m.Alive && Vector2.Distance(m.Position, p) < m.Radius + r) yield return m;
         foreach (var b in Blotters)
             if (b.Alive && b.Rise <= 0f && b.Touches(p, r)) yield return b;
         foreach (var t in Thumpsquirts)
@@ -430,7 +430,7 @@ public sealed partial class PlaneWorld
     Vector2? SurgeTarget(object o) => o switch
     {
         PlaneMob m when m.Alive => m.Position,
-        Murkling m when m.Alive && !m.Clinging => m.Position,
+        Murkling m when m.Alive => m.Position,
         Blotter b when b.Alive && b.Rise <= 0f => b.Position,
         Thumpsquirt t when t.Alive && !t.Airborne => t.Position,
         Inkwarden w when w.Alive => w.Position,

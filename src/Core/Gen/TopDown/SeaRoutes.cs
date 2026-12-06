@@ -2,18 +2,19 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using OctoShoots.Core.Plane;
 
 namespace OctoShoots.Core.Gen.TopDown;
 
-public enum SeaRouteKind { Spring, GuardedPearl }
+public enum SeaRouteKind { Spring, GuardedPearl, CrabDeal }
 
 public readonly record struct SeaRoute(SeaRouteKind Kind, Vector2 At, float Floor);
 
-/// <summary>Two leads laid in reachable water around the actual arrival, in the sea's fixed coordinates.</summary>
+/// <summary>Places laid in reachable water around the actual arrival, in the sea's fixed coordinates.</summary>
 public static class SeaRoutes
 {
     public static SeaRoute[] Choose(LevelMap map, Vector2 origin, Vector2 start, ulong seed,
-        IReadOnlyList<ReefPlace> places, ReefArena? arena)
+        IReadOnlyList<ReefPlace> places, ReefArena? arena, bool crabDeal = false)
     {
         bool InArena(Vector2 at) => arena is { } a && Vector2.DistanceSquared(at + origin, a.At) < (a.Radius + 5f) * (a.Radius + 5f);
         var distances = LevelValidator.Distances(map, start, clearance: 0.65f, blocked: InArena);
@@ -37,14 +38,47 @@ public static class SeaRoutes
             }
             options.Add((at, distance, space));
         }
-        if (options.Count == 0) return Array.Empty<SeaRoute>();
-        var spring = options.MinBy(p => Score(p, firstBearing, 39f));
-        var routes = new List<SeaRoute> { new(SeaRouteKind.Spring, spring.At + origin, map.HeightAt(spring.At)) };
-        var opposite = -Vector2.Normalize(spring.At - start);
-        var pearl = options.Where(p => Vector2.DistanceSquared(p.At, spring.At) >= 12f * 12f)
+        var routes = new List<SeaRoute>();
+        var opposite = -firstBearing;
+        if (options.Count > 0)
+        {
+            var spring = options.MinBy(p => Score(p, firstBearing, 39f));
+            Add(SeaRouteKind.Spring, spring.At);
+            opposite = -Vector2.Normalize(spring.At - start);
+        }
+        var pearl = options.Where(p => Apart(p.At, 12f))
             .OrderBy(p => Score(p, opposite, 60f)).Select(p => (Vector2?)p.At).FirstOrDefault();
-        if (pearl is { } atPearl) routes.Add(new SeaRoute(SeaRouteKind.GuardedPearl, atPearl + origin, map.HeightAt(atPearl)));
+        // A tight arrival can rule out the preferred spacing. Keep the pearl in reachable water anyway.
+        Add(SeaRouteKind.GuardedPearl, pearl ?? Reachable().Where(p => Apart(p.At, 4f))
+            .OrderBy(p => MathF.Abs(p.Distance - 20f)).Select(p => (Vector2?)p.At).FirstOrDefault() ?? start);
+        if (crabDeal)
+        {
+            var bearing = new Vector2(-opposite.Y, opposite.X);
+            bool Room(Vector2 at) =>
+                map.IsOpen(at - Vector2.UnitX * CrabTuning.Slot) &&
+                map.IsOpen(at + Vector2.UnitX * CrabTuning.Slot) &&
+                map.IsOpen(at - Vector2.UnitY * CrabTuning.Back);
+            var crab = options.Where(p => Apart(p.At, 12f) && Room(p.At))
+                .OrderBy(p => Score(p, bearing, 48f)).Select(p => (Vector2?)p.At).FirstOrDefault()
+                ?? Reachable().Where(p => Apart(p.At, 6f) && Room(p.At))
+                .OrderBy(p => MathF.Abs(p.Distance - 24f)).Select(p => (Vector2?)p.At).FirstOrDefault();
+            if (crab is { } at) Add(SeaRouteKind.CrabDeal, at);
+        }
         return routes.ToArray();
+
+        void Add(SeaRouteKind kind, Vector2 at) => routes.Add(new SeaRoute(kind, at + origin, map.HeightAt(at)));
+
+        bool Apart(Vector2 at, float gap) => routes.All(r => Vector2.DistanceSquared(r.At, at + origin) >= gap * gap);
+
+        IEnumerable<(Vector2 At, float Distance)> Reachable()
+        {
+            for (int z = 2; z < map.Size - 2; z++)
+            for (int x = 2; x < map.Size - 2; x++)
+            {
+                float distance = distances[z * map.Size + x];
+                if (float.IsFinite(distance)) yield return (new Vector2(x + 0.5f, z + 0.5f), distance);
+            }
+        }
 
         float Score((Vector2 At, float Distance, float Space) p, Vector2 bearing, float target) =>
             MathF.Abs(p.Distance - target) - p.Space * 3f - Vector2.Dot(Vector2.Normalize(p.At - start), bearing) * 17f;

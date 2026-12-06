@@ -3,8 +3,7 @@ using Godot;
 namespace OctoShoots.Game.Fx;
 
 /// <summary>
-/// The mouse pointer while she plays with the mouse (TopDownMain) and on the title screen (TitleMain): a small orange
-/// crosshair of her four gonads, its hot spot at its heart.
+/// The title pointer and loading emblem, with its hot spot at the center.
 /// </summary>
 public static class GonadCursor
 {
@@ -13,7 +12,6 @@ public static class GonadCursor
     static readonly ImageTexture?[] _loading = new ImageTexture?[Steps + 1];
     /// <summary>Each gonad fills in this many steps.</summary>
     const int PerGonad = 4, Steps = 4 * PerGonad;
-    static int _shown = -1;
 
     /// <summary>The crosshair for the arrow and the pointing hand (the menus' buttons) alike.</summary>
     public static void Use()
@@ -24,26 +22,9 @@ public static class GonadCursor
         Input.SetCustomMouseCursor(image, Input.CursorShape.PointingHand, hot);
     }
 
-    /// <summary>
-    /// The crosshair as her next shot loads (0 just fired, 1 ready, PlaneWorld.ShotLoad): ready, every gonad lit; just
-    /// fired, all four faded to a faint dark; then each regains its colour in turn, clockwise from the top right. The dot
-    /// at its heart always lit. Set as the pointer only when its step changes.
-    /// </summary>
-    public static void UseLoading(float load)
-    {
-        int step = Step(load);
-        if (step == _shown) return;
-        _shown = step;
-        var image = Loading(load);
-        var hot = new Vector2(image.GetWidth(), image.GetHeight()) * 0.5f;
-        Input.SetCustomMouseCursor(image, Input.CursorShape.Arrow, hot);
-        Input.SetCustomMouseCursor(image, Input.CursorShape.PointingHand, hot);
-    }
-
     static int Step(float load) => Mathf.Clamp(Mathf.FloorToInt(load * Steps + 1e-4f), 0, Steps);
 
-    /// <summary>The crosshair at this much of her next shot loaded (UseLoading's), for the controller's crosshair too.</summary>
-    public static ImageTexture Loading(float load)
+    static ImageTexture Loading(float load)
     {
         int step = Step(load);
         if (step == Steps) return Texture();
@@ -58,7 +39,6 @@ public static class GonadCursor
     /// <summary>Back to the system's own pointers.</summary>
     public static void Release()
     {
-        _shown = -1;
         Input.SetCustomMouseCursor(null, Input.CursorShape.Arrow);
         Input.SetCustomMouseCursor(null, Input.CursorShape.PointingHand);
     }

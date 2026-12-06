@@ -17,10 +17,10 @@ public class ItemTests
     [Fact]
     public void CatalogLoadsTheFullSet()
     {
-        Assert.Equal(79, Catalog.Items.Count);
+        Assert.Equal(78, Catalog.Items.Count);
         Assert.Equal(14, Catalog.Synergies.Count);
         Assert.Equal(5, Catalog.Transformations.Count);
-        Assert.Equal(13, Catalog.Items.Count(i => i.Kind == ItemKind.Active));
+        Assert.Equal(12, Catalog.Items.Count(i => i.Kind == ItemKind.Active));
     }
 
     [Fact]
@@ -109,8 +109,8 @@ public class ItemTests
     [Fact]
     public void LastActivePickedIsHeld()
     {
-        var loadout = Loadout.Build(Catalog, new[] { "conch_horn", "shark_tooth", "whale_song" }, new Tuning());
-        Assert.Equal("whale_song", loadout.Active?.Id);
+        var loadout = Loadout.Build(Catalog, new[] { "conch_horn", "shark_tooth", "glow_burst" }, new Tuning());
+        Assert.Equal("glow_burst", loadout.Active?.Id);
     }
 
     [Theory]
@@ -120,7 +120,6 @@ public class ItemTests
     [InlineData("squid_ink_espresso", "+30% swim speed")]
     [InlineData("coral_crown", "+20 max HP")]
     [InlineData("frost_kelp", "Her light turns to frost: what it lights slows, and stands still after 2 s")]
-    [InlineData("whale_song", "Heals 35 HP; recharges in 40s")]
     [InlineData("lamprey_mouth", "What her light frees sends its core of light flying to her, worth 3 more")]
     [InlineData("whale_lung", "+14% beam width")]
     [InlineData("hammerhead", "Fire 10–16 short-range pellets in a wide spread with heavy recoil.")]

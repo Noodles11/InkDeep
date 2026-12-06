@@ -23,7 +23,7 @@ public partial class BellView : Node3D
 {
     const float BellRadius = 0.546f, BellHeight = 0.39f;
     /// <summary>Her fringe: this many fine hairs round the bell's margin; her long fibre tentacles; her oral arms.</summary>
-    const int Hairs = 140, Fibers = 8, OralArms = 3;
+    const int Hairs = 140, Fibers = 8;
     /// <summary>The strands' fixed step: steady motion at any frame rate.</summary>
     const float Step = 1f / 120f;
     const int MostStrandSteps = 2;
@@ -376,7 +376,7 @@ public partial class BellView : Node3D
         foreach (var m in world.Murklings)
         {
             if (!m.Alive || !m.Clinging) continue;
-            float rate = SplatterPerHealth * m.ClingDrain / maxHp;
+            float rate = SplatterPerHealth * world.MurklingDrainRate(m) / maxHp;
             if (_splatRng.Randf() >= rate * h) continue;
             var way = new Vector3(m.ClingOffset.X, 0f, m.ClingOffset.Y);
             Spray(way.LengthSquared() > 1e-6f ? way.Normalized() : Vector3.Right, 1, 0.35f, mist: false);
@@ -415,6 +415,7 @@ public partial class BellView : Node3D
             s.LastAnchor += by;
         }
         _lastCentre += by;
+        ShiftOralArm(by);
         // Her dash's afterimages (top level: the world's own place) move with it, and the next is laid on from where the
         // last now lies, not strewn back across the jump.
         foreach (var (ghost, _) in _ghosts) ghost.GlobalPosition += by;
@@ -474,6 +475,7 @@ public partial class BellView : Node3D
 
     /// <summary>How far she is split now (0 whole → 1), and the colour this one wears (herself: the green).</summary>
     float _prism;
+    public float LumenScale { get; private set; } = 1f;
     Color PrismColour => Part switch { 0 => CombatView.LightOf(PrismHue.Red), 1 => CombatView.LightOf(PrismHue.Blue), _ => CombatView.LightOf(PrismHue.Green) };
 
     public void Sync(PlaneWorld world, float alpha, float dt)
@@ -487,10 +489,12 @@ public partial class BellView : Node3D
         if (!ReferenceEquals(p, _drawnFor))
         {
             _drawnFor = p;
+            LumenScale = world.BodyScale;
             _lastJet = p.JetTimer;
             _lastDash = p.DashTimer;
             _lastHurt = p.HurtTimer;
         }
+        LumenScale = Mathf.Lerp(LumenScale, world.BodyScale, 1f - Mathf.Exp(-10f * dt));
         var at = System.Numerics.Vector2.Lerp(p.PrevPosition, p.Position, alpha);
         _prism = world.PrismOpen;
         if (Part >= 0)
@@ -514,7 +518,7 @@ public partial class BellView : Node3D
         float size = Mathf.Lerp(1f, PrismTuning.Size, _prism);
         // (Risen over the reef's soft edge she is nearer the eye: drawn larger, up to GooGrow × at her deepest, PlaneGoo.cs.)
         float risen = 1f + GooGrow * Mathf.Clamp(_gooLift / (GooLift * OctoShoots.Core.Plane.GooTuning.Most), 0f, 1f);
-        Scale = Vector3.One * (Part >= 0 ? PrismTuning.Size * Mathf.Clamp(_prism * 1.6f, 0.05f, 1f) : size * risen);
+        Scale = Vector3.One * LumenScale * (Part >= 0 ? PrismTuning.Size * Mathf.Clamp(_prism * 1.6f, 0.05f, 1f) : size * risen);
         var vel = new Vector2(p.Velocity.X, p.Velocity.Y);
         float speed = vel.Length();
         float pace = Mathf.Clamp(speed / Mathf.Max(world.CruiseSpeed, 0.1f), 0f, 1.6f);
@@ -624,6 +628,7 @@ public partial class BellView : Node3D
         SyncRitual(world, h);
         StepStrands(h, pulseRate, hit);
         var camera = GetViewport().GetCamera3D();
+        if (Part < 0 && !Puppet) SyncOralArm(world, alpha, dt, camera);
         if (camera != null) DrawStrands(camera.GlobalPosition);
         SyncInk(world);
         if (Part < 0) SyncDrains(world, h);
@@ -892,9 +897,9 @@ public partial class BellView : Node3D
     {
         if (!_strands.Exists(s => s.Arm))
         {
-            for (int k = 0; k < OralArms; k++)
+            for (int k = 0; k < OralArmSnapTuning.ArmCount; k++)
             {
-                float a = k * Mathf.Tau / OralArms;
+                float a = k * Mathf.Tau / OralArmSnapTuning.ArmCount;
                 _strands.Insert(k, new Strand
                 {
                     Arm = true,
@@ -912,11 +917,8 @@ public partial class BellView : Node3D
         }
         int i = 0;
         foreach (var s in _strands)
-            if (s.Arm) s.Length = length * ArmShare[i++ % ArmShare.Length];
+            if (s.Arm) s.Length = OralArmSnapTuning.ArmLength(length, i++);
     }
-
-    /// <summary>Each oral arm's share of the sim's arm length.</summary>
-    static readonly float[] ArmShare = { 1f, 0.82f, 0.94f };
 
     Vector3 AnchorOf(Strand s, Transform3D body) => body * (s.Arm
         ? new Vector3(Mathf.Cos(s.Angle) * 0.08f, 0.12f + 0.05f * _pulse, Mathf.Sin(s.Angle) * 0.08f)
@@ -1030,9 +1032,11 @@ public partial class BellView : Node3D
             _strandUv2 = new Vector2[need];
         }
         int v = 0;
-        foreach (var s in _strands)
+        for (int strand = 0; strand < _strands.Count; strand++)
         {
-            int count = s.Pos.Length;
+            var s = _strands[strand];
+            var points = strand == _snappingArm ? _snapPoints : s.Pos;
+            int count = points.Length;
             // The fringe barely there (an accent), the arm as its shader has it.
             var color = new Color(1f, 1f, 1f, s.Arm || s.Fiber ? 1f : 0.16f);
             var kind = new Vector2(s.Arm ? 1f : s.Fiber ? 2f : 0f, s.Seed);
@@ -1041,14 +1045,11 @@ public partial class BellView : Node3D
             for (int i = 0; i < count; i++)
             {
                 float f = (float)i / (count - 1);
-                // The oral arm twists along its length (about two and a half turns, unevenly, drifting slowly): the
-                // ribbon pinches as it turns edge-on and opens wide again face-on.
-                turn = s.Arm ? Mathf.Pow(Mathf.Abs(Mathf.Cos(f * Mathf.Pi * 4f + 0.9f * Mathf.Sin(f * 5f + _time * 0.7f + s.Seed * 6f) + _time * 0.6f + s.Angle * 2f)), 0.6f) : 1f;
-                Vector3 tangent = s.Pos[Mathf.Min(i + 1, count - 1)] - s.Pos[Mathf.Max(i - 1, 0)];
-                Vector3 side = tangent.Cross(eye - s.Pos[i]);
+                float width = RibbonWidth(s, f, out turn);
+                Vector3 tangent = points[Mathf.Min(i + 1, count - 1)] - points[Mathf.Max(i - 1, 0)];
+                Vector3 side = tangent.Cross(eye - points[i]);
                 side = side.LengthSquared() > 1e-10f ? side.Normalized() : Vector3.Right;
-                float width = Mathf.Lerp(s.RootWidth, s.TipWidth, f) * (s.Arm ? 0.15f + 0.85f * turn : 1f);
-                Vector3 l = s.Pos[i] - side * width * 0.5f, r = s.Pos[i] + side * width * 0.5f;
+                Vector3 l = points[i] - side * width * 0.5f, r = points[i] + side * width * 0.5f;
                 if (i > 0)
                 {
                     float f0 = (float)(i - 1) / (count - 1);
@@ -1079,6 +1080,19 @@ public partial class BellView : Node3D
         _strandArrays[(int)Mesh.ArrayType.TexUV] = _strandUv;
         _strandArrays[(int)Mesh.ArrayType.TexUV2] = _strandUv2;
         _strandMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, _strandArrays);
+    }
+
+    float RibbonWidth(Strand strand, float along, out float twist)
+    {
+        // The same frilled ribbon pinches edge-on in swimming, reaching, and its afterimage.
+        twist = 1f;
+        if (strand.Arm)
+        {
+            float drift = 0.9f * Mathf.Sin(along * 5f + _time * 0.7f + strand.Seed * 6f);
+            float angle = along * Mathf.Pi * 4f + drift + _time * 0.6f + strand.Angle * 2f;
+            twist = Mathf.Pow(Mathf.Abs(Mathf.Cos(angle)), 0.6f);
+        }
+        return Mathf.Lerp(strand.RootWidth, strand.TipWidth, along) * (0.15f + 0.85f * twist);
     }
 
     // ───────────────────────── ink ─────────────────────────

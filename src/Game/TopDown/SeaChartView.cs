@@ -11,7 +11,8 @@ namespace OctoShoots.Game.TopDown;
 public partial class SeaChartView : Control
 {
     static readonly Color Ink = new("0b1922"), Water = new("294957"), Rock = new("162a32"), Fog = new("10222d"),
-        Line = new("537580"), Text = new("e2ece9"), Soft = new("a7c0c6"), Gold = new("ffd68c"), Cyan = new("8ee2d8");
+        Line = new("537580"), Text = new("e2ece9"), Soft = new("a7c0c6"), Gold = new("ffd68c"), Cyan = new("8ee2d8"),
+        Trail = new("ffdd55"), HostileDot = new("ff454f");
 
     public bool Expanded { get; init; }
     public SeaChart? Chart { get; set; }
@@ -20,6 +21,7 @@ public partial class SeaChartView : Control
     public SVec? Landing { get; set; }
     public SVec Player { get; set; }
     public SVec Heading { get; set; }
+    public IReadOnlyList<SVec> Hostiles { get; set; } = Array.Empty<SVec>();
     public string HereTitle { get; set; } = "";
     public string BelowTitle { get; set; } = "";
     public string BelowNote { get; set; } = "";
@@ -35,15 +37,7 @@ public partial class SeaChartView : Control
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        if (Expanded) SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        else
-        {
-            SetAnchorsPreset(LayoutPreset.TopRight);
-            OffsetLeft = -228f;
-            OffsetRight = -18f;
-            OffsetTop = 18f;
-            OffsetBottom = 246f;
-        }
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
     }
 
     public void Open(SVec player)
@@ -58,9 +52,9 @@ public partial class SeaChartView : Control
 
     public float MiniRange { get; set; } = 64f;
     SVec Centre => Player + (Expanded ? _pan : SVec.Zero);
-    Rect2 Panel => Expanded ? new Rect2(24, 16, Math.Max(1f, Size.X - 48), Math.Max(1f, Size.Y - 32)) : new Rect2(Vector2.Zero, Size);
+    Rect2 Panel => new(24, 16, Math.Max(1f, Size.X - 48), Math.Max(1f, Size.Y - 32));
     Rect2 Field => Expanded ? new Rect2(Panel.Position + new Vector2(16, 106), new Vector2(Math.Max(1f, Panel.Size.X - 32), Math.Max(1f, Panel.Size.Y - 174)))
-        : new Rect2(8, 34, Math.Max(1f, Size.X - 16), Math.Max(1f, Size.Y - 57));
+        : new Rect2(Vector2.Zero, Size);
     float ScaleOnMap => Math.Min(Field.Size.X, Field.Size.Y) / (Expanded ? _range : MiniRange);
     Vector2 Screen(SVec at)
     {
@@ -166,13 +160,16 @@ public partial class SeaChartView : Control
     public override void _Draw()
     {
         if (Chart is null || Size.X < 64f || Size.Y < 64f) return;
-        if (Expanded) DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.01f, 0.028f, 0.044f, 0.88f));
         var panel = Panel;
         var field = Field;
-        DrawRect(panel, new Color(Ink, Expanded ? 0.98f : 0.9f));
-        DrawRect(field, Fog);
-        DrawWater(field, Below ? BelowTerrain : Chart.Soundings);
-        if (ForkBearing is { } turn) DrawFork(field, turn);
+        if (Expanded)
+        {
+            DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.01f, 0.028f, 0.044f, 0.88f));
+            DrawRect(panel, new Color(Ink, 0.98f));
+            DrawRect(field, Fog);
+            DrawWater(field, Below ? BelowTerrain : Chart.Soundings);
+            if (ForkBearing is { } turn) DrawFork(field, turn);
+        }
         if (Below)
         {
             if (Landing is { } at && field.HasPoint(Screen(at))) Diamond(Screen(at), 8f, Cyan);
@@ -189,21 +186,33 @@ public partial class SeaChartView : Control
             if (Below) DrawArc(you, 6f, 0f, Mathf.Tau, 16, Gold, 1.5f, true);
             else DrawColoredPolygon(new[] { you + forward * 9f, you - forward * 5f + forward.Orthogonal() * 5f, you - forward * 3f, you - forward * 5f - forward.Orthogonal() * 5f }, Gold);
         }
+        if (!Expanded)
+        {
+            DrawHostiles(field);
+            return;
+        }
         Write(field.Position + new Vector2(8, 16), "N ↑", 12, Soft);
         DrawRect(field, Line, false, 1f);
         DrawHeader(panel);
     }
 
+    void DrawHostiles(Rect2 field)
+    {
+        const float radius = 3.2f;
+        var centre = field.GetCenter();
+        float reach = field.Size.X * 0.5f;
+        foreach (var hostile in Hostiles)
+        {
+            var p = Screen(hostile);
+            if (p.DistanceSquaredTo(centre) >= reach * reach) continue;
+            DrawCircle(p, radius + 1f, Ink, true, -1f, true);
+            DrawCircle(p, radius, HostileDot, true, -1f, true);
+        }
+    }
+
     void DrawHeader(Rect2 panel)
     {
         float w = panel.Size.X - 32f;
-        if (!Expanded)
-        {
-            Write(panel.Position + new Vector2(10, 23), HereTitle, 15, Text, panel.Size.X - 20);
-            string hint = Chart!.Pin is { } miniPin ? PinText(miniPin) : $"{Controls.InputSetup.Hint(Controls.InputSetup.Review)} · chart";
-            Write(panel.End - new Vector2(panel.Size.X - 10, 8), hint, 11, Soft, panel.Size.X - 20);
-            return;
-        }
         Write(panel.Position + new Vector2(16, 33), "Dive chart", 24, Text);
         foreach (bool deeper in new[] { false, true })
         {
@@ -215,13 +224,13 @@ public partial class SeaChartView : Control
         var note = Below ? BelowNote : Chart!.Pin is { } pin ? PinText(pin) : _selected is { } selected ? PlaceName(selected.Place) : "Select a landmark to pin it";
         if (Below && Alternate.Length != 0) note += $" · Across the boundary: {Alternate}";
         Write(panel.Position + new Vector2(16, 98), note, 13, Soft, w);
-        Write(panel.End - new Vector2(panel.Size.X - 16, 43), "Gold arrow  You     Dots  Your trail     Diamond  Landing or pin     + Spring     ! Guarded pearl", 13, Soft, w);
+        Write(panel.End - new Vector2(panel.Size.X - 16, 43), "Gold arrow  You     Yellow dots  Your trail     Diamond  Landing or pin     + Spring     ! Guarded pearl", 13, Soft, w);
         var hints = Controls.InputSetup.UsingPad ? "LB / RB  Depth view    D-pad  Landmark    A  Pin    B  Clear"
             : "Q  Depth view    Click  Pin    Right click  Clear    Wheel  Zoom    Middle drag  Pan";
         Write(panel.End - new Vector2(panel.Size.X - 16, 19), hints, 13, Soft, w);
     }
 
-    string PinText(ChartMark mark)
+    public string PinText(ChartMark mark)
     {
         float direct = SVec.Distance(Player, mark.Point.Position);
         return Route is { ReachesDestination: true } route ? $"{PlaceName(mark.Place)} · {route.Distance:0} m by water"
@@ -262,18 +271,19 @@ public partial class SeaChartView : Control
 
     void DrawTracks(Rect2 field)
     {
+        if (Route is { } route)
+            for (int i = 1; i < route.Points.Count; i++)
+            {
+                var a = Screen(route.Points[i - 1]);
+                var b = Screen(route.Points[i]);
+                if (field.HasPoint(a) && field.HasPoint(b)) DrawLine(a, b, Cyan, Expanded ? 2.4f : 1.6f, true);
+            }
         var trail = Chart!.Trail;
+        var inset = field.Grow(-2f);
         for (int i = Math.Max(0, trail.Count - 2048); i < trail.Count; i++)
         {
             var p = Screen(trail[i].Position);
-            if (field.Grow(-2f).HasPoint(p)) DrawCircle(p, Expanded ? 2f : 1.4f, new Color(Soft, 0.72f), true, -1f, true);
-        }
-        if (Route is not { } route) return;
-        for (int i = 1; i < route.Points.Count; i++)
-        {
-            var a = Screen(route.Points[i - 1]);
-            var b = Screen(route.Points[i]);
-            if (field.HasPoint(a) && field.HasPoint(b)) DrawLine(a, b, Cyan, Expanded ? 2.4f : 1.6f, true);
+            if (inset.HasPoint(p)) DrawCircle(p, Expanded ? 2f : 1.7f, Trail, true, -1f, true);
         }
     }
 
@@ -306,9 +316,10 @@ public partial class SeaChartView : Control
         var field = Field;
         var p = Screen(mark.Point.Position);
         var inset = field.Grow(-12f);
-        if (inset.HasPoint(p)) return p;
-        if ((!mark.Lead || mark.Complete) && !IsPinned(mark)) return null;
         var direction = p - field.GetCenter();
+        if (Expanded ? inset.HasPoint(p) : direction.LengthSquared() <= inset.Size.X * inset.Size.X * 0.25f) return p;
+        if ((!mark.Lead || mark.Complete) && !IsPinned(mark)) return null;
+        if (!Expanded) return field.GetCenter() + direction.Normalized() * (inset.Size.X * 0.5f);
         float fraction = Math.Min((inset.Size.X * 0.5f) / Math.Max(Math.Abs(direction.X), 0.001f), (inset.Size.Y * 0.5f) / Math.Max(Math.Abs(direction.Y), 0.001f));
         return field.GetCenter() + direction * fraction;
     }

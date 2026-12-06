@@ -138,7 +138,7 @@ public class SeekerTests
         float before = plant.Owner.Energy;
         Run(w, 1f);
         Assert.Equal(before - BlightTuning.ClingDrain, plant.Owner.Energy, 1);
-        Assert.Equal(100f, w.Player.Hp);
+        Assert.Equal(100f, w.Player.Hp, 0.01f);
     }
 
     [Fact]
@@ -208,7 +208,7 @@ public class SeekerTests
 
     static Murkling? BudAt(PlaneWorld w, Vector2 at) =>
         (Murkling?)typeof(PlaneWorld).GetMethod("Bud", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
-            .Invoke(w, new object[] { at, -1, false, false, false });
+            .Invoke(w, new object[] { at, -1, false, false, false, false });
 
     [Fact]
     public void Depth_1_buds_basic_murklings_only_and_deeper_some_are_variants()

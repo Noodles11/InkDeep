@@ -78,33 +78,21 @@ public partial class HudView : Control
     // ───────────────────────── the adventure's gonad gauge ─────────────────────────
 
     bool _adventure;
-    float _health = 1f, _healthShown = 1f, _xpShare, _charge = 1f, _hurt;
-    /// <summary>Her light in pips (PlaneRun.Pips): her half pips, the most she holds, and a flash as one is lost.</summary>
-    bool _pips;
-    int _halves = 12, _maxHalves = 12;
-    float _pipLost;
-    bool _xpFull, _shellsSeen;
-    int _xpLevel = 1;
-    ItemDef? _active;
+    /// <summary>Her lumens (PlaneLumens.cs), her max, and the flash when she gains light.</summary>
+    float _lumens = LumenTuning.Start, _maxLumens = 1f, _lumenPulse;
+    bool _shellsSeen;
     /// <summary>The level's leaks: sealed or not, in order.</summary>
     float _time;
-    /// <summary>Her bell on the HUD (hud_bell.gdshader): its middle and radius; her arms' roots under it, their spacing,
-    /// length and width (root → tip); the shell counter's size beside the bell.</summary>
-    static readonly Vector2 BellAt = new(Margin + 64f, Margin + 50f);
-    const float BellRadius = 42f, ArmTop = 30f, ArmGap = 17f, ArmLength = 150f, ArmRoot = 10f, ArmTip = 6.5f, GaugeShell = 22f;
-    float _lastCharge = 1f, _used;
-    /// <summary>
-    /// The open reef's second and third slots (docs/archive/RPG-PROPOSAL.md §5.2): small pearls right of her bell, their charge
-    /// round each, their key under; an empty slot a faint ring.
-    /// </summary>
-
-    /// <summary>Health's arm frayed by a hit: the lost piece (as shares of its length) and how long it has been drifting off.</summary>
-    readonly List<(float From, float To, float Age)> _frays = new();
+    /// <summary>The shell counter's size (pixels across).</summary>
+    const float GaugeShell = 22f;
+    ColorRect _lumenGauge = null!;
+    ShaderMaterial _lumenMaterial = null!;
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        BuildLumenGauge();
         // The shells' own 3D view, over the HUD's drawing: lit by a bright key from above and a cool fill, so the silver
         // shines the same in every depth.
         var holder = new SubViewportContainer { Stretch = true, MouseFilter = MouseFilterEnum.Ignore };
@@ -178,7 +166,7 @@ public partial class HudView : Control
         var ts = font.GetStringSize(_banner, HorizontalAlignment.Left, -1, fs);
         var size = new Vector2(ts.X + 56f, 36f);
         // It drops in a short way to its place (never across the title or the boss's bar).
-        float rest = Margin + (_bossShown > 0.01f ? 50f : _titleShown > 0.01f ? 76f : 6f), hidden = rest - 22f;
+        float rest = Margin + Top + (_bossShown > 0.01f ? 50f : _titleShown > 0.01f ? 76f : 6f), hidden = rest - 22f;
         float stay = _banners.Count > 0 ? BannerStayQueued : BannerStay;
         float y, a;
         if (_bannerAge < BannerIn)
@@ -251,9 +239,9 @@ public partial class HudView : Control
         }
         float drift = (1f - a) * -6f;
         var ss = font.GetStringSize(_subtitle, HorizontalAlignment.Left, -1, 17);
-        Outlined(font, new Vector2((Size.X - ss.X) * 0.5f, Margin + 20f + drift), _subtitle, 17, new Color(1f, 0.9f, 0.75f, 0.85f * a), a);
+        Outlined(font, new Vector2((Size.X - ss.X) * 0.5f, Margin + 20f + Top + drift), _subtitle, 17, new Color(1f, 0.9f, 0.75f, 0.85f * a), a);
         var ts = font.GetStringSize(_title, HorizontalAlignment.Left, -1, 34);
-        Outlined(font, new Vector2((Size.X - ts.X) * 0.5f, Margin + 58f + drift), _title, 34, new Color(1f, 0.96f, 0.9f, a), a);
+        Outlined(font, new Vector2((Size.X - ts.X) * 0.5f, Margin + 58f + Top + drift), _title, 34, new Color(1f, 0.96f, 0.9f, a), a);
     }
 
     void DrawPassageTitle(Font font, float alpha)
@@ -304,32 +292,19 @@ public partial class HudView : Control
         }
         _run = world.Run;
         _shells = world.Run.Shells;
-        // (Her light's energy, the specks she has gathered: PlaneSpecks.cs.)
-        _lampMode = world.Options.SwitchableLight ? world.Lamp : null;
-        if (world.Options.Specks || _lampMode.HasValue)
-        {
-            if (world.Run.Energy > _energy + 1e-3f) _energyPulse = 1f;
-            _energy = world.Run.Energy;
-        }
-        _energyShown = world.Options.Specks || _lampMode.HasValue;
-        _energyPulse = Mathf.Max(0f, _energyPulse - dt * 2.5f);
         _time += dt;
         _adventure = world.Options.Adventure;
+        _lumenGauge.Visible = _adventure;
         Danger = world.Danger;
         if (_adventure)
         {
-            float max = Mathf.Max(world.Run.MaxHp, 1f);
-            // Her light in pips (docs/proposals/CROSSOVER.md §6).
-            int halves = OctoShoots.Core.Plane.LightPips.Halves(world.Player.Hp);
-            if (halves < _halves) _pipLost = 1f;
-            _halves = halves;
-            _maxHalves = OctoShoots.Core.Plane.LightPips.MaxHalves(world.Run.MaxHp);
-            _pipLost = Mathf.MoveToward(_pipLost, 0f, dt * 2f);
-            _active = world.Run.Active?.Active is not null ? world.Run.Active : null;
-            _charge = _active is null ? 0f : world.Run.ActiveCharge;
-            if (_active is not null && _lastCharge >= 1f && _charge < 1f) _used = 1f;
-            _lastCharge = _active is null ? 1f : _charge;
-            _used = Mathf.MoveToward(_used, 0f, dt * 2.5f);
+            // A gain in lumens pulses the bar.
+            float lumens = world.Lumens;
+            if (lumens > _lumens + 0.004f) _lumenPulse = 1f;
+            _lumens = lumens;
+            _maxLumens = Mathf.Max(world.MaxLumens, 1e-4f);
+            _lumenPulse = Mathf.MoveToward(_lumenPulse, 0f, dt * 2.5f);
+            SyncLumenGauge(world.IncorporatedLumens, world.ActiveCost);
             if (_shells > 0) _shellsSeen = true;
         }
         _titleAge += dt;
@@ -399,7 +374,7 @@ public partial class HudView : Control
     {
         if (Danger <= 0) return;
         const int fs = 26;
-        var start = ShellIcon + new Vector2(70f, 9f);
+        var start = ShellIcon + new Vector2(70f, 9f);  // (right of her shells)
         float shake = 0.7f + 0.9f * Danger;
         var col = new Color(1f, 0.38f, 0.26f);
         for (int i = 0; i < Danger; i++)
@@ -457,188 +432,69 @@ public partial class HudView : Control
         }
     }
 
-    /// <summary>The middle of the counter's shell icon (in the adventure, beside her bell).</summary>
-    float _energy, _energyPulse;
-    LampMode? _lampMode;
-    bool _energyShown;
-
-    /// <summary>
-    /// Her light's energy, its lumens (the specks gathered, PlaneSpecks.cs): the last bead of her health's row (the plain
-    /// HUD's; else under her shells), a mote of light, and its count beside it at the shells' size.
-    /// </summary>
-    void DrawEnergy(Font font)
-    {
-        if (_lampMode is { } mode)
-        {
-            string status = $"{mode.ToString().ToUpperInvariant()}  ·  {_energy:0.#} LUMENS";
-            var ink = VisualStudy.Paper.Lerp(new Color(1f, 0.89f, 0.65f), _energyPulse);
-            Outlined(TitleStyle.Mono, new Vector2(Margin + 6f, HudBell.Y + 54f), status, 14, ink);
-            return;
-        }
-        var c = HpDot(Mathf.Max(1, (_maxHalves + 1) / 2)) + new Vector2(6f, 0f);
-        float k = _energyPulse * _energyPulse;
-        float tw = 0.75f + 0.25f * Mathf.Sin(_time * 3.1f);
-        DrawCircle(c, 13f * (1f + 0.4f * k), new Color(1f, 0.85f, 0.5f, (0.18f + 0.3f * k) * tw));
-        DrawCircle(c, 5.5f * (1f + 0.3f * k), new Color(1f, 0.96f, 0.85f, 0.95f));
-        Outlined(font, c + new Vector2(16f, 7f), $"{_energy:0.#}", (int)(19f * (1f + 0.3f * k)), new Color(1f, 0.93f, 0.78f));
-    }
-
-    Vector2 ShellIcon => _adventure ? HpDot(0) + new Vector2(GaugeShell * 0.5f - 9f, 30f)
+    /// <summary>The middle of the counter's shell icon (in the adventure, under the lumens bar's left end).</summary>
+    Vector2 ShellIcon => _adventure ? new Vector2(LumenBar.Position.X + GaugeShell * 0.5f, LumenBar.End.Y + 40f)
         : new(Margin + 12f, Size.Y - Margin - 22f);
 
-    // ───────────────────────── the plain bars (the crossover) ─────────────────────────
+    // ───────────────────────── her lumens (the crossover) ─────────────────────────
 
-    /// <summary>The crossover's HUD: plain bars, top left, in place of her bell and its arms.</summary>
-    /// <summary>The HUD bell (its middle, its radius), her health's beads (their spacing), the pearl (pixels across).</summary>
-    static readonly float HudBellRadius = VisualStudy.Active ? 20f : 40f;
-    static readonly float DotStep = VisualStudy.Active ? 14f : 24f;
-    static readonly float PearlSize = VisualStudy.Active ? 14f : 24f;
-    static readonly Vector2 HudBell = new(Margin + HudBellRadius + 6f, Margin + HudBellRadius + 6f);
-    /// <summary>Health bead k, to the right of the bell, along its upper half.</summary>
-    static Vector2 HpDot(int k) => HudBell + new Vector2(HudBellRadius + (VisualStudy.Active ? 13f : 22f) + k * DotStep, VisualStudy.Active ? -3f : -12f);
-    /// <summary>The active pearl beside its bar, in the shells' 3D view (none: hidden).</summary>
-    MeshInstance3D? _pearl;
-    ItemDef? _pearlShown;
+    const float LumenBarHeight = 14f, LumenBarRim = 2f, LumenBarInset = 0.15f;
+    const float LumenBarTop = Margin + 4f;
+    /// <summary>The lumens bar: top centre, 70% of the screen across.</summary>
+    Rect2 LumenBar => new(Size.X * LumenBarInset, LumenBarTop, Size.X * (1f - 2f * LumenBarInset), LumenBarHeight);
+    /// <summary>How far down what sits at the top (the title, the boss's bar, a banner) goes to clear the bar and its count.</summary>
+    float Top => _adventure ? LumenBarHeight + 34f : 0f;
 
-    /// <summary>The middle of the active pearl, at the bell's lower left.</summary>
-    static Vector2 PearlIcon => HudBell + new Vector2(-0.72f, 0.72f) * HudBellRadius;
-
-    /// <summary>The active pearl beside its bar: its own look, turning slowly, swelling a beat as it is used.</summary>
-    void SyncPearl()
+    void BuildLumenGauge()
     {
-        if (_shellView is null) return;
-        if (_pearl is null)
+        _lumenMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/lumen_gauge.gdshader") };
+        _lumenGauge = new ColorRect
         {
-            _pearl = new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.5f, Height = 1f, RadialSegments = 32, Rings = 16 }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false };
-            _shellView.AddChild(_pearl);
-        }
-        _pearl.Visible = _adventure && _active is not null;
-        if (!_pearl.Visible) return;
-        if (_pearlShown != _active)
-        {
-            _pearlShown = _active;
-            _pearl.MaterialOverride = OctoShoots.Game.Fx.PearlMaterials.Get(_active!);
-        }
-        var spin = new Quaternion(Vector3.Up, _time * 0.6f) * new Quaternion(Vector3.Right, 0.35f);
-        PlaceShell(_pearl, PearlIcon, PearlSize * (1f + 0.25f * _used), spin.Normalized());
+            MouseFilter = MouseFilterEnum.Ignore, Material = _lumenMaterial, Visible = false,
+            AnchorLeft = LumenBarInset, AnchorRight = 1f - LumenBarInset,
+            OffsetLeft = -LumenBarRim, OffsetRight = LumenBarRim,
+            OffsetTop = LumenBarTop - LumenBarRim, OffsetBottom = LumenBarTop + LumenBarHeight + LumenBarRim,
+        };
+        _lumenGauge.Resized += () => _lumenMaterial.SetShaderParameter(SN.Of("gauge_size"), _lumenGauge.Size);
+        AddChild(_lumenGauge);
+        _lumenMaterial.SetShaderParameter(SN.Of("gauge_size"), _lumenGauge.Size);
     }
 
-    /// <summary>
-    /// The crossover's HUD, top left: her bell seen from above (a scalloped rim, the four horseshoe gonads of a moon
-    /// jelly in its middle), filling from the bottom with her active pearl's charge in the pearl's colour; charged, its
-    /// gonads light up and breathe, and it flashes as the pearl is used. The pearl itself sits at the bell's lower left
-    /// (in 3D: SyncPearl). Her health is a row of beads of her warm light to the right of the bell (a half bead a lit
-    /// half; the empty ones dark glass; a flash as one is lost, the last breathes), her shells under the row.
-    /// </summary>
-    void DrawBars(Font font)
+    void SyncLumenGauge(float incorporated, float activeCost)
     {
-        int pips = Mathf.Max(1, (_maxHalves + 1) / 2);
-        float pulse = 0.5f + 0.5f * Mathf.Sin(_time * 5f);
-        var c = HudBell;
-        float r = HudBellRadius;
-        bool ready = _active is not null && _charge >= 1f;
-        var pearl = _active is not null ? OctoShoots.Game.Fx.PearlMaterials.GlowColor(_active) : new Color(0.6f, 0.62f, 0.66f);
-        var rim = BellRim(c, r);
-        var outline = new Vector2[rim.Length + 1];
-        rim.CopyTo(outline, 0);
-        outline[^1] = rim[0];
-        // Its glass, the charge filling it from the bottom up, and the rim over them.
-        DrawColoredPolygon(rim, new Color(0.04f, 0.05f, 0.09f, 0.7f));
-        float fill = _active is null ? 0f : Mathf.Clamp(_charge, 0f, 1f);
-        if (fill > 0.001f)
-        {
-            var cut = Below(rim, c.Y + r - 2f * r * fill);
-            if (cut.Length >= 3) DrawColoredPolygon(cut, (ready ? pearl.Lerp(Colors.White, 0.25f * pulse) : pearl * 0.75f) with { A = ready ? 0.85f : 0.6f });
-        }
-        if (ready) DrawCircle(c, r * (1.1f + 0.06f * pulse), pearl with { A = 0.12f + 0.08f * pulse });
-        DrawPolyline(outline, new Color(0f, 0f, 0f, 0.5f), 5f, true);
-        DrawPolyline(outline, VisualStudy.Active ? VisualStudy.Rule with { A = 0.60f } : new Color(0.93f, 0.95f, 1f, 0.9f), VisualStudy.Active ? 1.15f : 2.2f, true);
-        // Its gonads: four horseshoes round the middle, dim until the pearl is charged, then lit and breathing.
-        var dim = new Color(0.72f, 0.6f, 0.82f, 0.55f);
-        var lit = new Color(1f, 0.9f, 0.66f).Lerp(pearl, 0.3f);
-        for (int k = 0; k < 4; k++)
-        {
-            float a = Mathf.Pi * 0.25f + k * Mathf.Pi * 0.5f;
-            var at = c + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r * 0.36f;
-            // A horseshoe opening inward, toward the bell's middle (a moon jelly's gonads).
-            float from = a + Mathf.Pi * 1.35f, to = a + Mathf.Pi * 2.65f;
-            if (ready) DrawArc(at, r * 0.2f, from, to, 20, lit with { A = 0.3f + 0.2f * pulse }, VisualStudy.Active ? 4.5f : 9f, true);
-            DrawArc(at, r * 0.2f, from, to, 20, ready ? lit : dim, VisualStudy.Active ? 2f : 4f, true);
-        }
-        if (_used > 0.01f) DrawColoredPolygon(rim, new Color(1f, 1f, 1f, 0.5f * _used));
-        SyncPearl();
+        // Keep room for the next increment when collected lumens go past the refill limit.
+        float range = Mathf.Max(_maxLumens, _lumens + LumenTuning.SizeStep);
+        float fill = Mathf.Clamp(_lumens / range, 0f, 1f);
+        float cost = Mathf.Clamp(activeCost / range, 0f, 1f);
+        bool affordable = _lumens > activeCost;
+        var span = affordable ? new Vector2(Mathf.Max(0f, fill - cost), fill) : new Vector2(0f, cost);
+        _lumenMaterial.SetShaderParameter(SN.Of("fill"), fill);
+        _lumenMaterial.SetShaderParameter(SN.Of("incorporated"), Mathf.Clamp(incorporated / range, 0f, fill));
+        _lumenMaterial.SetShaderParameter(SN.Of("gain_pulse"), 0.45f * _lumenPulse * _lumenPulse);
+        _lumenMaterial.SetShaderParameter(SN.Of("cost_span"), span);
+        _lumenMaterial.SetShaderParameter(SN.Of("cost_on_fill"), affordable);
+    }
 
-        // Her health: a bead of her light for each pip.
-        var light = new Color(1f, 0.88f, 0.62f);
-        float breath = _halves <= 2 ? 0.5f + 0.5f * Mathf.Sin(_time * 5f) : 0f;
-        for (int k = 0; k < pips; k++)
-        {
-            var at = HpDot(k);
-            float dr = VisualStudy.Active ? 5f : 9f;
-            int left = _halves - 2 * k;
-            DrawCircle(at, dr + 2f, new Color(0f, 0f, 0f, 0.55f));
-            DrawCircle(at, dr, new Color(0.08f, 0.09f, 0.13f, 0.9f));
-            DrawArc(at, dr, 0f, Mathf.Tau, 24, new Color(0.6f, 0.62f, 0.7f, 0.5f), 1.2f, true);
-            if (left <= 0) continue;
-            var col = light.Lerp(Colors.White, 0.35f * breath);
-            if (left >= 2) DrawCircle(at, dr - 1.5f, col);
-            else DrawColoredPolygon(HalfDisc(at, dr - 1.5f), col);
-            if (!VisualStudy.Active) DrawCircle(at + new Vector2(-2.5f, -3f), 2.4f, new Color(1f, 1f, 0.95f, 0.8f));
-            DrawCircle(at, dr + 3f, light with { A = 0.1f + 0.2f * breath });
-        }
-        if (_pipLost > 0.01f) DrawCircle(HpDot(Mathf.Clamp(_halves / 2, 0, pips - 1)), 14f * (1f + _pipLost), new Color(1f, 0.95f, 0.85f, 0.4f * _pipLost));
+    /// <summary>The exact lumen count and the shell counter under the gauge.</summary>
+    void DrawLumens(Font font)
+    {
+        var bar = LumenBar;
+        string count = $"{_lumens:0.0000} LUMENS";
+        const int fs = 16;
+        var ts = font.GetStringSize(count, HorizontalAlignment.Left, -1, fs);
+        Outlined(font, new Vector2(Size.X * 0.5f - ts.X * 0.5f, bar.End.Y + 20f), count, fs, new Color(1f, 0.98f, 0.94f));
 
-        // Her shells under the beads (the shell itself is drawn in 3D over this).
+        // Her shells under the bar's left end (the shell itself is drawn in 3D over this).
         if (_shellsSeen || _flights.Count > 0)
         {
             float k2 = _pulse * _pulse;
             var at = ShellIcon;
             if (k2 > 0.01f) DrawCircle(at, 14f * (1f + 0.35f * k2), new Color(1f, 0.8f, 0.55f, 0.4f * k2));
             if (_ring > 0.01f) DrawArc(at, 12f * (1.3f + 2.2f * (1f - _ring)), 0f, Mathf.Tau, 40, new Color(1f, 0.92f, 0.7f, 0.8f * _ring * _ring), 2.5f * _ring + 0.5f, true);
-            string count = Mathf.Max(_shells - InFlight, 0).ToString();
-            int fs = (int)(19f * (1f + 0.3f * k2));
-            Outlined(font, at + new Vector2(16f, 7f + 2f * k2), count, fs, new Color(1f, 0.9f, 0.8f).Lerp(new Color(1f, 1f, 0.75f), k2));
+            string shells = Mathf.Max(_shells - InFlight, 0).ToString();
+            int sfs = (int)(19f * (1f + 0.3f * k2));
+            Outlined(font, at + new Vector2(16f, 7f + 2f * k2), shells, sfs, new Color(1f, 0.9f, 0.8f).Lerp(new Color(1f, 1f, 0.75f), k2));
         }
-    }
-
-    /// <summary>A bell seen from above: its rim, scalloped into sixteen lobes.</summary>
-    static Vector2[] BellRim(Vector2 c, float r)
-    {
-        const int n = 96;
-        var pts = new Vector2[n];
-        for (int i = 0; i < n; i++)
-        {
-            float a = i * Mathf.Tau / n;
-            float lobe = Mathf.Abs(Mathf.Sin(a * 8f));
-            pts[i] = c + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r * (0.94f + 0.06f * lobe);
-        }
-        return pts;
-    }
-
-    /// <summary>The part of a polygon below a line (y at least cut), clipped to it.</summary>
-    static Vector2[] Below(Vector2[] poly, float cut)
-    {
-        var o = new List<Vector2>();
-        for (int i = 0; i < poly.Length; i++)
-        {
-            Vector2 p = poly[i], q = poly[(i + 1) % poly.Length];
-            bool pin = p.Y >= cut, qin = q.Y >= cut;
-            if (pin) o.Add(p);
-            if (pin != qin) o.Add(p.Lerp(q, (cut - p.Y) / (q.Y - p.Y)));
-        }
-        return o.ToArray();
-    }
-
-    /// <summary>The left half of a disc (a half bead).</summary>
-    static Vector2[] HalfDisc(Vector2 c, float r)
-    {
-        var pts = new Vector2[17];
-        for (int i = 0; i <= 16; i++)
-        {
-            float a = Mathf.Pi * 0.5f + i * Mathf.Pi / 16f;
-            pts[i] = c + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
-        }
-        return pts;
     }
 
     /// <summary>Where a flight is at progress e (0 → 1): a quadratic arc from its start to the counter, bowed to one side.</summary>
@@ -665,7 +521,7 @@ public partial class HudView : Control
 
         DrawTitle(font);
         // The run's clock, with its setting on: small and faint, top left.
-        if (ShowClock) Outlined(font, _adventure ? new Vector2(Margin, BellAt.Y + ArmTop + ArmLength + 46f) : new Vector2(Margin, Margin + 16f), Clock(Elapsed), 16, new Color(1f, 1f, 1f, 0.7f));
+        if (ShowClock) Outlined(font, _adventure ? new Vector2(Size.X - Margin - 48f, LumenBar.End.Y + 20f) : new Vector2(Margin, Margin + 16f), Clock(Elapsed), 16, new Color(1f, 1f, 1f, 0.7f));
 
         // The boss's health, top centre.
         if (_bossShown > 0.01f)
@@ -673,7 +529,7 @@ public partial class HudView : Control
             bool passage = VisualStudy.Active;
             float bw = passage ? 264f : 380f, bh = passage ? 4f : 12f;
             int labelSize = passage ? 13 : 16;
-            var b = new Vector2((Size.X - bw) * 0.5f, Margin + 26f);
+            var b = new Vector2((Size.X - bw) * 0.5f, Margin + 26f + Top);
             float a = _bossShown;
             string name = _bossName;
             var ns = font.GetStringSize(name, HorizontalAlignment.Left, -1, labelSize);
@@ -705,10 +561,9 @@ public partial class HudView : Control
 
         if (_adventure)
         {
-            DrawBars(font);
+            DrawLumens(font);
             DrawDanger(font);
         }
-        if (_energyShown && !Diving) DrawEnergy(font);
         // Shells, bottom left (her pearls circle her bell instead: PearlOrbitView): brightens and swells with each one
         // collected.
         else

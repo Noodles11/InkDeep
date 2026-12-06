@@ -14,6 +14,11 @@ instance uniform float dark = 0.0;
 // (0.149.0) A soap film (a bubble vault, VaultView): slow swirling bands of thin-film colour over it, brighter toward
 // its rim; still faintly there in the dark (its outline and colours, never a glow).
 instance uniform float soap = 0.0;
+// (0.162.0) Out of focus (a bubble vault out of her reach, VaultView): 1 its rim spread soft, no glint, its swirls
+// and edge washed out and its film fainter, as a thing well off her plane looks; 0 sharp.
+instance uniform float blur = 0.0;
+// (0.169.0) Dissolving (a bubble vault risen past her reach, VaultView): 0 whole .. 1 gone, in an ordered dither.
+instance uniform float dissolve = 0.0;
 /// How far in from its silhouette a soap film fades out (in the facing term: 0 at the edge, 1 facing the eye).
 uniform float soap_edge = 0.35;
 uniform float base_light = 0.0;
@@ -39,6 +44,11 @@ void vertex() {
 uniform vec3 tint : source_color = vec3(0.86, 0.95, 1.0);
 
 void fragment() {
+	if (dissolve > 0.0) {
+		const float bayer[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+		ivec2 c = ivec2(mod(FRAGCOORD.xy, 4.0));
+		if ((bayer[c.x + c.y * 4] + 0.5) / 16.0 < dissolve) discard;
+	}
 	// The tear: everything within the hole's reach of the struck point is gone; just outside it the rim shines.
 	float gap = 0.0;
 	if (hole.w > 0.0) {
@@ -47,9 +57,9 @@ void fragment() {
 		if (gap > 0.0) discard;
 	}
 	float torn_rim = hole.w > 0.0 ? 1.0 - smoothstep(0.0, 0.22, -gap) : 0.0;
-	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), mix(2.2, 0.9, blur)) * mix(1.0, 0.5, blur);
 	vec3 irid = 0.5 + 0.5 * cos(6.2831 * (rim * 1.4 + vec3(0.0, 0.33, 0.67)));
-	float glint = smoothstep(0.9, 0.97, dot(NORMAL, normalize(vec3(-0.45, 0.55, 0.7))));
+	float glint = smoothstep(0.9, 0.97, dot(NORMAL, normalize(vec3(-0.45, 0.55, 0.7)))) * (1.0 - blur);
 	vec3 n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	vec3 spectrum = 0.5 + 0.5 * cos(6.2831 * (n.x * 0.6 + n.z * 0.4 + rim * 0.8 - TIME * 0.6 + vec3(0.0, 0.33, 0.67)));
 	vec3 base = mix(tint, irid, 0.3 * rim);
@@ -91,6 +101,7 @@ void fragment() {
 		// (0.150.0) Its outline melts into the water: the film thins away over the last of it toward the silhouette,
 		// so no hard (or faceted) cut at the mesh's edge; its brightest ring sits just inside.
 		float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-		ALPHA *= mix(1.0, smoothstep(0.0, soap_edge, facing), soap);
+		ALPHA *= mix(1.0, smoothstep(0.0, mix(soap_edge, 0.9, blur), facing), soap);
 	}
+	ALPHA *= 1.0 - 0.4 * blur;
 }

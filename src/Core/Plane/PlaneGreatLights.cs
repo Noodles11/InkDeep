@@ -87,7 +87,7 @@ public sealed partial class PlaneWorld
         bool full = Lighthouse;
         sweep.Range = beam.Range * (full ? 1f : GreatLightTuning.OrbitReach);
         sweep.HalfAngle = beam.HalfAngle;
-        sweep.Intensity = LightTuning.BeamIntensity * (full ? 1f : GreatLightTuning.OrbitIntensity);
+        sweep.Intensity = LightTuning.BeamIntensity * (full ? 1f : GreatLightTuning.OrbitIntensity) * BeamStrength;
         sweep.Carry = full ? beam.Carry : 0f;
         sweep.Active = orbit && !Defeated;
     }

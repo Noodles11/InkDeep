@@ -71,7 +71,7 @@ public class DenTests
         // A level with a den of two or more.
         var w = TestLevels.All(p => !p.HasBoss && p.Id.Level > 1).Select(id => World(TestLevels.Get(id))).First(x => x.Dens.Any(d => d.Members.Count >= 2));
         var den = w.Dens.First(d => d.Members.Count >= 2);
-        int shells = w.Shells.Count, orbs = w.Hearts.Count;
+        int shells = w.Shells.Count, specks = w.Specks.Count;
         // Half of it freed: not over yet.
         foreach (var m in w.Murklings.Where(m => m.Home == den.At).Take(1)) m.Alive = false;
         for (int i = 0; i < 12; i++) w.Step(default);
@@ -97,6 +97,6 @@ public class DenTests
         // Its whole nave is cleansed, and it pays out.
         Assert.True(w.Corruption!.At(den.At) < CorruptionTuning.Clean);
         Assert.True(w.Corruption.At(den.At + new Vector2(den.Radius * 0.8f, 0f)) < CorruptionTuning.Clean || !w.Clear(den.At + new Vector2(den.Radius * 0.8f, 0f), 0.2f));
-        Assert.True(w.Shells.Count + w.Run.Shells > shells + 2 || w.Hearts.Count > orbs);
+        Assert.True(w.Shells.Count + w.Run.Shells > shells + 2 || w.Specks.Count > specks);
     }
 }

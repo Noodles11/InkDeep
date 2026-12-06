@@ -30,8 +30,8 @@ public static class VaseTuning
     public const float BreakImpact = 18f, BreakKnockback = 2f, BreakCharge = 0.5f;
     /// <summary>In a surging canyon a pot may topple: this often a second at full flow (SurgeSpeedMax), less in a gentler one.</summary>
     public const float CurrentBreakPerSecond = 0.04f, FullFlow = 4.5f;
-    /// <summary>What a broken pot leaves: shells (2–3) or a heart, else nothing.</summary>
-    public const float ShellChance = 0.5f, HeartChance = 0.2f;
+    /// <summary>What a broken pot leaves: shells (2–3) or an orb's worth of lumens (specks), else nothing.</summary>
+    public const float ShellChance = 0.5f, LumenChance = 0.2f;
     public const int ShellsMin = 2, ShellsMax = 3;
 }
 
@@ -163,19 +163,19 @@ public sealed partial class PlaneWorld
         if (Vector2.Dot(shot.Velocity, n) < 0f) shot.Velocity -= 2f * Vector2.Dot(shot.Velocity, n) * n;
     }
 
-    /// <summary>A pot breaks: its shards fly along dir (the view), and it leaves shells, a heart, or nothing.</summary>
+    /// <summary>A pot breaks: its shards fly along dir (the view), and it leaves shells, specks (an orb's worth, 0.167.0), or nothing.</summary>
     void BreakVase(PlaneVase vase, Vector2 dir)
     {
         if (vase.Broken) return;
         vase.Broken = true;
         Events.Add(new PlaneEvent(PlaneEventType.VaseBroken, vase.Position, SafeNormalize(dir), vase.Radius));
         float roll = _vaseRng.NextFloat();
-        if (roll < VaseTuning.HeartChance)
+        if (roll < VaseTuning.LumenChance)
         {
-            Hearts.Add(new PlaneHeart { Position = vase.Position, Velocity = Fling(1.5f, 2.5f) });
+            DropSpecks(vase.Position, SpeckTuning.OrbWorth);
             return;
         }
-        if (roll >= VaseTuning.HeartChance + VaseTuning.ShellChance) return;
+        if (roll >= VaseTuning.LumenChance + VaseTuning.ShellChance) return;
         int count = VaseTuning.ShellsMin + _vaseRng.Int(VaseTuning.ShellsMax - VaseTuning.ShellsMin + 1);
         for (int i = 0; i < count; i++) Shells.Add(FoundShell(vase.Position, ShellWorth.Pot, Fling(2f, 4f)));
     }

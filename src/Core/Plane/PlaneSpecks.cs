@@ -39,13 +39,16 @@ public sealed class LightSpeck : ILightOwner
 public static class SpeckTuning
 {
     /// <summary>How many lie on a level (Scatter + PerDepth a depth below the first), and what each is worth (Least to Most).</summary>
-    public const int Scatter = 10, PerDepth = 2;
-    public const float Least = 0.5f, Most = 1.5f;
+    public const int Scatter = 30, PerDepth = 6;
+    /// <summary>(0.159.0: a speck's worth in lumens, her pool's 1 at the start: small, and many more of them.)</summary>
+    public const float Least = 0.02f, Most = 0.06f, Typical = (Least + Most) * 0.5f;
     /// <summary>How far from her start they lie, and the open water round each.</summary>
     public const float FromStart = 6f, Clearance = 0.5f;
+    public const float PatchNoiseScale = 34f, PatchRadius = 4.2f, PatchSpacing = 10f, SpeckSpacing = 1.15f;
     /// <summary>A freed creature's chance of a speck, and what it is worth (Least to Most × DropWorth); a freed boss's specks.</summary>
-    public const float DropChance = 0.7f, DropWorth = 0.8f;
-    public const int BossSpecks = 6;
+    public const float DropChance = 0.9f, DropWorth = 0.8f, BossSpecks = 1f;
+    /// <summary>(0.167.0) What stood for a healing orb (a den's, a prime's, a vase's, a vault's): specks worth about the orb's heal.</summary>
+    public const float OrbWorth = 0.12f;
     /// <summary>Its light: faint, a small reach (it shows only the murklings near it), and how bright to the eye far off (the view).</summary>
     public const float Intensity = 0.55f, Reach = 4f;
     /// <summary>She gathers it within Gather m of her body; within Draw m it drifts to her at DrawSpeed m/s.</summary>
@@ -53,9 +56,9 @@ public static class SpeckTuning
     /// <summary>A dropped speck's fling (m/s) and the water's drag on it (/s).</summary>
     public const float Fling = 3.5f, Drag = 3f;
     /// <summary>A murkling for each unit of energy it drinks: its corruption (× 1 + Hardier), its size (× 1 + Bigger, to MostBigger) and its drain (× 1 + Hungrier).</summary>
-    public const float Hardier = 0.3f, Bigger = 0.07f, MostBigger = 1.6f, Hungrier = 0.15f;
+    public const float Hardier = 7.5f, Bigger = 1.75f, MostBigger = 1.6f, Hungrier = 3.75f;
     /// <summary>A murkling drinks a speck this many times as fast as it drains her.</summary>
-    public const float DrinkRate = 1f;
+    public const float DrinkRate = 0.04f;
     /// <summary>
     /// (0.153.0) It wanders: WanderSpeed m/s along a way that turns slowly and at random (its seed's), back toward where
     /// it lay once Leash m off. A dormant murkling wanders just so (it passes for one).
@@ -71,28 +74,62 @@ public sealed partial class PlaneWorld
     Rng? _speckRng;
     Rng SpeckRng => _speckRng ??= new Rng(Map.Seed ^ 0x5BECC5UL ^ ((ulong)Map.Level << 20) ^ ((ulong)Map.Depth << 30) ^ ((ulong)Map.Attempt << 46));
 
-    /// <summary>The level's specks laid at its start (PlaneOptions.Specks): scattered through its open water, away from her start.</summary>
+    /// <summary>The level's specks laid at its start, in patches through the open water.</summary>
     void PlaceSpecks()
     {
-        var rng = SpeckRng;
         var (want, worth) = SpeckCount();
-        var spots = new List<Vector2>();
-        for (float y = LevelMap.RimWidth + 2f; y < Map.Size - LevelMap.RimWidth - 2f; y += 3f)
-        for (float x = LevelMap.RimWidth + 2f; x < Map.Size - LevelMap.RimWidth - 2f; x += 3f)
+        var rim = new Vector2(LevelMap.RimWidth + 0.5f);
+        PlaceSpeckPatches(rim, new Vector2(Map.Size) - rim, Vector2.Zero, want, worth, SpeckRng, Map.Start.Position);
+    }
+
+    float SpeckDensity(Vector2 absolute)
+    {
+        uint seed = (uint)(SpeckRng.Seed ^ (SpeckRng.Seed >> 32));
+        return TerrainNoise.Fbm(absolute.X / SpeckTuning.PatchNoiseScale, absolute.Y / SpeckTuning.PatchNoiseScale, seed, 3);
+    }
+
+    void PlaceSpeckPatches(Vector2 lo, Vector2 hi, Vector2 origin, int want, float worth, Rng rng, Vector2 avoid)
+    {
+        var centers = new List<Vector2>();
+        var placed = new List<Vector2>();
+        bool Fits(Vector2 at) =>
+            at.X >= lo.X && at.Y >= lo.Y && at.X < hi.X && at.Y < hi.Y
+            && Vector2.DistanceSquared(at, avoid) >= SpeckTuning.FromStart * SpeckTuning.FromStart
+            && Clear(at, SpeckTuning.Clearance) && !Map.InShaft(at) && !InQuietWater(at)
+            && (!Options.OpenSea || !NearArena(at, 2f))
+            && !placed.Exists(p => Vector2.DistanceSquared(at, p) < SpeckTuning.SpeckSpacing * SpeckTuning.SpeckSpacing);
+        void Scatter(Vector2 at)
         {
-            var p = new Vector2(x, y);
-            if (Clear(p, SpeckTuning.Clearance) && !Map.InShaft(p) && Vector2.Distance(p, Map.Start.Position) >= SpeckTuning.FromStart && !InQuietWater(p)) spots.Add(p);
-        }
-        for (int i = spots.Count - 1; i > 0; i--)
-        {
-            int j = rng.Int(i + 1);
-            (spots[i], spots[j]) = (spots[j], spots[i]);
-        }
-        for (int i = 0; i < Math.Min(want, spots.Count); i++)
-        {
-            var jitter = new Vector2(rng.Range(-1f, 1f), rng.Range(-1f, 1f));
-            var at = Clear(spots[i] + jitter, SpeckTuning.Clearance) && !InQuietWater(spots[i] + jitter) && Vector2.Distance(spots[i] + jitter, Map.Start.Position) >= SpeckTuning.FromStart ? spots[i] + jitter : spots[i];
             AddSpeck(at, rng.Range(SpeckTuning.Least, SpeckTuning.Most) * worth, Vector2.Zero);
+            placed.Add(at);
+        }
+        while (placed.Count < want)
+        {
+            Vector2? center = null;
+            float best = float.NegativeInfinity;
+            for (int i = 0; i < 72; i++)
+            {
+                var at = new Vector2(rng.Range(lo.X, hi.X), rng.Range(lo.Y, hi.Y));
+                if (!Fits(at)) continue;
+                float density = SpeckDensity(at + origin);
+                bool crowded = centers.Exists(p => Vector2.DistanceSquared(p, at) < SpeckTuning.PatchSpacing * SpeckTuning.PatchSpacing);
+                float score = density - (crowded ? 1f : 0f);
+                if (score <= best) continue;
+                center = at;
+                best = score;
+            }
+            if (center is not { } patch) break;
+            centers.Add(patch);
+            float noise = SpeckDensity(patch + origin);
+            int end = Math.Min(want, placed.Count + Math.Clamp((int)MathF.Round(4f + 9f * noise), 2, 8));
+            Scatter(patch);
+            for (int i = 0; i < 48 && placed.Count < end; i++)
+            {
+                float angle = rng.Range(0f, MathF.Tau);
+                var offset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (SpeckTuning.PatchRadius * MathF.Sqrt(rng.NextFloat()));
+                var at = patch + offset;
+                if (Fits(at)) Scatter(at);
+            }
         }
     }
 
@@ -122,9 +159,9 @@ public sealed partial class PlaneWorld
     /// <summary>Specks thrown out from where something was freed (worth <paramref name="total"/> in all, in specks of about one).</summary>
     void DropSpecks(Vector2 at, float total)
     {
-        if (!Options.Specks || total <= 0.01f) return;
+        if (!Options.Specks || total <= 0.001f) return;
         var rng = SpeckRng;
-        int n = Math.Max(1, (int)MathF.Round(total));
+        int n = Math.Max(1, (int)MathF.Round(total / SpeckTuning.Typical));
         for (int i = 0; i < n; i++)
         {
             float a = rng.Range(0f, MathF.Tau);
@@ -161,6 +198,8 @@ public sealed partial class PlaneWorld
                 float d = Vector2.Distance(s.Position, her);
                 if (d <= Radius + SpeckTuning.Gather)
                 {
+                    // (Her lumens, past her max with no limit; Energy keeps what she has ever gathered: her beam's look.)
+                    Gain(s.Value, pastMax: true);
                     Run.Energy += s.Value;
                     s.Gone = true;
                     Events.Add(new PlaneEvent(PlaneEventType.SpeckGathered, s.Position, Vector2.Zero, s.Value));
@@ -223,9 +262,12 @@ public sealed partial class PlaneWorld
         float hardier = 1f + SpeckTuning.Hardier * got;
         m.Corruption.Max *= hardier;
         m.Corruption.Value *= hardier;
-        float bigger = MathF.Min(1f + SpeckTuning.Bigger * got, SpeckTuning.MostBigger * BlightTuning.MurkRadius / MathF.Max(m.Radius, 0.01f));
-        m.Radius *= bigger;
-        m.Body *= bigger;
+        if (!m.Sized)
+        {
+            float bigger = MathF.Min(1f + SpeckTuning.Bigger * got, SpeckTuning.MostBigger * BlightTuning.MurkRadius / MathF.Max(m.Radius, 0.01f));
+            m.Radius *= bigger;
+            m.Body *= bigger;
+        }
         m.ClingDrain *= 1f + SpeckTuning.Hungrier * got;
         Events.Add(new PlaneEvent(PlaneEventType.SpeckEaten, m.Position, Vector2.Zero, got));
     }

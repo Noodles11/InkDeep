@@ -588,7 +588,7 @@ public class AdventureTests
 
         // Its length follows her max HP.
         Assert.Equal(AdventureTuning.ArmBase, w.ArmLength, 3);
-        Assert.True(AdventureTuning.ArmLength(130f) > AdventureTuning.ArmBase);
+        Assert.True(AdventureTuning.ArmLength(180f) > AdventureTuning.ArmBase);
         Assert.Equal(AdventureTuning.ArmMax, AdventureTuning.ArmLength(1000f), 3);
         Assert.Equal(AdventureTuning.ArmMin, AdventureTuning.ArmLength(10f), 3);
     }

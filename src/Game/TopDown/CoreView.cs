@@ -34,6 +34,8 @@ public partial class CoreView : Node3D
             _pool.Add(view);
         }
         _material.SetShaderParameter("tint", OctoShoots.Game.Fx.HerColor.Light);
+        var viewport = GetViewport();
+        var camera = viewport.GetCamera3D();
         for (int i = 0; i < _pool.Count; i++)
         {
             var view = _pool[i];
@@ -43,6 +45,12 @@ public partial class CoreView : Node3D
             float k = core.Fade;
             float size = Mathf.Lerp(SizeNew, SizeGone, Mathf.Sqrt(k)) * (core.Light >= CoreTuning.PrimeLight ? 1.8f : 1f);
             view.Position = new Vector3(core.Position.X, LevelMap.SwimBand + Lift, core.Position.Y);
+            if (camera is not null)
+            {
+                float depth = camera.GlobalBasis.Z.Dot(camera.GlobalPosition - view.GlobalPosition);
+                float minSize = 6f * CameraRig.ViewHeight(camera, depth) / Mathf.Max(1f, viewport.GetVisibleRect().Size.Y);
+                size = Mathf.Max(size, minSize);
+            }
             view.Scale = Vector3.One * size;
             view.SetInstanceShaderParameter("fade", k);
         }

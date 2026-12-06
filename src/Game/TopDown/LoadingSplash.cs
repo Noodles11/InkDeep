@@ -95,8 +95,15 @@ public partial class LoadingSplash : Control
         _frame?.QueueFree();
         _frame = null;
         if (_ground is not null) _ground.Visible = true;
+        _box.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _box.Visible = true;
         Working("Shaping the reef");
+    }
+
+    /// <summary>The death veil supplies the black background behind the summary.</summary>
+    public void OverDeathVeil()
+    {
+        if (_ground is not null) _ground.Visible = false;
     }
 
     /// <summary>

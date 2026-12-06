@@ -46,7 +46,38 @@ public sealed partial class PlaneWorld
     public void LoadState(Snapshot.Anchors anchors, byte[] state)
     {
         Snapshot.Restore(anchors, state);
+        if (Options.BeamOnly && _aura is { } aura)
+        {
+            // An older save in glow mode resumes with the beam. A newer save may have deliberately switched it off.
+            if (aura.Shining && !Defeated) Beam.Active = true;
+            PlaceAura();
+        }
+        Stands.RemoveAll(stand => stand.Kind == StandKind.Shrine);
+        foreach (var vault in Vaults) RestoreVault(vault, _shifted);
+        foreach (var tile in _seaParked.Values)
+            foreach (var feature in tile.Items)
+                if (feature is PlaneVault vault) RestoreVault(vault, tile.At);
+        foreach (var murk in Murklings)
+        {
+            if (murk.Sized) murk.Radius = murk.Body = murk.Full;
+            if (Options.LumenGrowth && murk.AppliedThreat <= 0f)
+            {
+                // Old snapshots held the absolute, Menace-adjusted meter. Recover its base while preserving damage.
+                float oldSize = murk.Sized ? MurkSizeTuning.MeterScale(murk.Full, LegacyMurkGrowth) : 1f;
+                murk.AppliedThreat = System.MathF.Max(0.1f, oldSize) * (1f + BlightTuning.MeterPerMenace * Menace);
+            }
+        }
+        SyncMurklingThreats();
+        foreach (var stone in ChargeStones) stone.KeepFull(Lights);
         // What happened in the step before it was saved has been seen already.
         Events.Clear();
+    }
+
+    void RestoreVault(PlaneVault vault, System.Numerics.Vector2 origin)
+    {
+        vault.Radius = System.Math.Clamp(vault.Radius, VaultTuning.RadiusMin, VaultTuning.RadiusMax);
+        if (!Options.LumenGrowth) return;
+        if (vault.SpawnRank == 0f) vault.SpawnRank = VaultRank(vault.Position + origin);
+        vault.Suppressed = vault.SpawnRank > VaultTuning.ShareForSize(BodyScale);
     }
 }

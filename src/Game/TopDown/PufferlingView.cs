@@ -99,7 +99,7 @@ public partial class PufferlingView : Node3D
     {
         var root = new Node3D();
         AddChild(root);
-        var body = new MeshInstance3D { Mesh = _mesh, MaterialOverride = _material };
+        var body = new MeshInstance3D { Mesh = _mesh, MaterialOverride = _material, Scale = Vector3.One * ReefFishMeshes.DisplayScale };
         root.AddChild(body);
         var pivot = new Node3D { Position = new Vector3(-0.46f, 0f, 0f) };
         body.AddChild(pivot);

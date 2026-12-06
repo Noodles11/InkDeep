@@ -51,8 +51,7 @@ public sealed partial class PlaneWorld
             if (!Clear(at, BlightTuning.MurkRadius * MurkGrowth) || Map.InShaft(at, 2f)) continue;
             if (NearArena(at, 4f)) continue;
             if (Murklings.Any(m => Vector2.Distance(m.Position, at) < MurkRosterTuning.Spacing)) continue;
-            BudRoster(at, prime: false, born: true);
-            placed++;
+            if (BudRoster(at, prime: false, born: true, fromDark: true)) placed++;
         }
     }
 
@@ -77,8 +76,7 @@ public sealed partial class PlaneWorld
             if (!Clear(at, BlightTuning.MurkRadius * MurkGrowth) || Map.InShaft(at, 2f)) continue;
             if (NearArena(at, 2f)) continue;
             if (LightAt(at) > DangerTuning.Dark) continue;
-            BudRoster(at, prime: false, born: false);
-            return;
+            if (BudRoster(at, prime: false, born: false, fromDark: true)) return;
         }
     }
 }

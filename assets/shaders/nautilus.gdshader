@@ -1,9 +1,7 @@
 // The collectible shell (NautilusShell): a round nautilus coated in silver. Fine growth lines run across the whorls,
 // wavy, tarnished dark in their grooves and bright on their crests; the older, inner whorls a little duller. The metal
 // mirrors a fixed surround of its own (a bright sky, a dark horizon band, warm sand below, a sharp glint), so it reads
-// as polished silver in the shallows and in the dark deeps alike, and the ambient water alone never leaves it grey.
-// Lying in the reef (shimmer 1; the HUD's counter 0), a band of light sweeps over it now and then and its pearly sheen
-// breathes, so it catches the eye from across the screen.
+// as polished silver under light. In the reef, illumination controls the sheen and its animated glint.
 shader_type spatial;
 render_mode cull_disabled;
 
@@ -13,6 +11,7 @@ uniform vec3 silver : source_color = vec3(0.82, 0.82, 0.85);
 uniform vec3 tarnish : source_color = vec3(0.36, 0.34, 0.32);
 instance uniform float shimmer = 0.0;
 instance uniform float shimmer_seed = 0.0;
+instance uniform float illumination = 1.0;
 
 varying vec3 local_pos;
 
@@ -43,7 +42,7 @@ void fragment() {
 	// The inner whorls (the navel's coil) duller and darker.
 	col *= mix(0.65, 1.0, smoothstep(0.6, 2.4, turn));
 	// Polished metal shows what it mirrors: a bright sky above, a dark band at the horizon and the warm sand below
-	// (a fixed surround, as seen from the eye), so it reads as silver in the shallows and in the dark deeps alike.
+	// (a fixed surround, as seen from the eye).
 	vec3 r = reflect(-VIEW, NORMAL);
 	float sky = smoothstep(-0.05, 0.55, r.y);
 	float band = 1.0 - smoothstep(0.0, 0.18, abs(r.y + 0.05));
@@ -63,4 +62,5 @@ void fragment() {
 		vec3 pearl = mix(vec3(1.0, 0.93, 0.78), vec3(0.85, 0.92, 1.0), 0.5 + 0.5 * sin(TIME * 1.3 + local_pos.y * 8.0));
 		EMISSION += shimmer * (pearl * (0.25 + 0.2 * breathe) + vec3(1.2, 1.15, 1.05) * band * 1.6 * (1.0 - dark));
 	}
+	EMISSION *= illumination;
 }

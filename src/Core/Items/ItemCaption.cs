@@ -7,7 +7,7 @@ namespace OctoShoots.Core.Items;
 /// <summary>
 /// One line per real effect, with its exact numbers (2D §29): what it does to her own base stats ("+8.6% damage",
 /// "+50% damage", "−15% dash cooldown", "+20 max HP") and the real reach, share and timing of what her shots do
-/// ("…60% of its damage to everything within 1.8 m"), "12% chance to freeze foes for 1.6s", "Recharges in 30s".
+/// ("…60% of its damage to everything within 1.8 m"), "12% chance to freeze foes for 1.6s", "Costs 0.15 lumens".
 /// </summary>
 public static class ItemCaption
 {
@@ -218,17 +218,19 @@ public static class ItemCaption
         _ => flag,
     };
 
+    /// <summary>What an active pearl's use costs her (PlaneLumens.cs: since 0.159.0 they do not recharge).</summary>
+    static string Cost => N(OctoShoots.Core.Plane.LumenTuning.Active);
+
     static string ActiveLine(ActiveSpec a) => a.Action switch
     {
-        ActiveAction.PushWave => $"Three waves push everything loose {N(a.Radius)} m away from her; recharges in {N(a.Recharge)}s",
-        ActiveAction.GlowBurst => $"For {N(a.Duration)} s her beam beats, burning ×{N(a.Value)} on each beat; recharges in {N(a.Recharge)}s",
-        ActiveAction.Prism => $"Splits her into three smaller Clementines, red, green and blue, for {N(a.Duration)} s, each shining in its colour; recharges in {N(a.Recharge)}s",
-        ActiveAction.ConchHorn => $"Every murkling within {N(a.Radius)} m is shaken loose, knocked away and stunned for {N(a.Duration)} s; recharges in {N(a.Recharge)}s",
-        ActiveAction.BubbleShield => $"An untouchable bubble round her for {N(a.Duration)} s; recharges in {N(a.Recharge)}s",
-        ActiveAction.InkCloud => $"An ink cloud ({N(a.Radius)} m) where she is, and for {N(a.Duration)} s the Leak's creatures lose her; recharges in {N(a.Recharge)}s",
-        ActiveAction.WhaleSong => $"Heals {N(a.Value)} HP; recharges in {N(a.Recharge)}s",
-        ActiveAction.TidalWave => $"A wave that pushes and hurts everything ahead ({N(a.Value)}, {N(a.Radius)} m); recharges in {N(a.Recharge)}s",
-        ActiveAction.TreasureMap => $"Reveals the level, secrets included; recharges in {N(a.Recharge)}s",
+        ActiveAction.PushWave => $"Three waves push everything loose {N(a.Radius)} m away from her; costs {Cost} lumens",
+        ActiveAction.GlowBurst => $"For {N(a.Duration)} s her beam beats, burning ×{N(a.Value)} on each beat; costs {Cost} lumens",
+        ActiveAction.Prism => $"Splits her into three smaller Clementines, red, green and blue, for {N(a.Duration)} s, each shining in its colour; costs {Cost} lumens",
+        ActiveAction.ConchHorn => $"Every murkling within {N(a.Radius)} m is shaken loose, knocked away and stunned for {N(a.Duration)} s; costs {Cost} lumens",
+        ActiveAction.BubbleShield => $"An untouchable bubble round her for {N(a.Duration)} s; costs {Cost} lumens",
+        ActiveAction.InkCloud => $"An ink cloud ({N(a.Radius)} m) where she is, and for {N(a.Duration)} s the Leak's creatures lose her; costs {Cost} lumens",
+        ActiveAction.TidalWave => $"A wave that pushes and hurts everything ahead ({N(a.Value)}, {N(a.Radius)} m); costs {Cost} lumens",
+        ActiveAction.TreasureMap => $"Reveals the level, secrets included; costs {Cost} lumens",
         ActiveAction.MimicClam => $"Rerolls the pearls on offer in the room; recharges in {N(a.Recharge)}s",
         ActiveAction.SeaDice => $"Rerolls the pickups nearby; recharges in {N(a.Recharge)}s",
         ActiveAction.KrakenCall => $"A great tentacle strikes the creatures about her ({N(a.Value)}); recharges in {N(a.Recharge)}s",

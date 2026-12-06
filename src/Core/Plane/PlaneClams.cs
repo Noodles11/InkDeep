@@ -7,15 +7,13 @@ namespace OctoShoots.Core.Plane;
 /// <summary>A clam's numbers (tune).</summary>
 public static class ClamTuning
 {
-    /// <summary>The light on it (any light) that opens it; the share of clams holding a murkling rather than a pearl.</summary>
-    public const float Touch = 0.12f, MurkShare = 0.1f;
-    /// <summary>The most clams keeping a pearl on a level: past them, a clam keeps a murkling.</summary>
-    public const int MostPearls = 2;
+    /// <summary>The light on it (any light) that opens it.</summary>
+    public const float Touch = 0.12f;
 }
 
 /// <summary>
 /// A clam (the treasure place, PoiKind.TreasureCave): a giant clam lying shut on the path. Any light touching it opens
-/// it, once and for good, and shows what it has been keeping: a pearl (Pearl), or now and then a murkling, which comes
+/// it, once and for good, and shows what it has been keeping: a pearl (Pearl), or a murkling, which comes
 /// out of it at her.
 /// </summary>
 public sealed class PlaneClam

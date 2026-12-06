@@ -15,13 +15,14 @@ public sealed partial class PlaneWorld
 {
     /// <summary>
     /// A place (ReefPlaces), come into the window: a place on the map (its index), and what it holds: a clam with its
-    /// pearl or murkling, a cache's shells, a shop's or a shrine's stands, a crab's deal, a relic (or a pearl if she has
+    /// pearl or murkling, a cache's shells, a shop's stands, a crab's deal, a relic (or a pearl if she has
     /// it). A hole is the map's own (OpenSea.Fill). Seeded by where it lies in the sea, so the same place holds the same.
     /// </summary>
     public int AddSeaPlace(PoiKind kind, Vector2 at, Vector2 inSea, bool guarded = false)
     {
         // (Never in the arena: -1, nothing placed.)
-        if (NearArena(at, 2f)) return -1;
+        if (NearArena(at, 2f) || kind == PoiKind.Shrine || kind == PoiKind.CrabDeal && CrabAt is not null
+            || guarded && Clams.Any(c => c.Guarded)) return -1;
         int pi = Map.Pois.Count;
         var poi = new Poi { Kind = kind, Position = at, Radius = SeaPlaceRadius, RouteLandmark = guarded };
         Map.Pois.Add(poi);
@@ -32,7 +33,7 @@ public sealed partial class PlaneWorld
         switch (kind)
         {
             case PoiKind.TreasureCave:
-                PlaceClam(pi, rng, rng, guarded);
+                PlaceClam(pi, rng, trap: !guarded, guarded: guarded);
                 break;
             case PoiKind.ShellCache:
                 PlaceCache(poi);
@@ -40,11 +41,8 @@ public sealed partial class PlaneWorld
             case PoiKind.Shop:
                 ShopAt(poi, Vector2.UnitY, rng);
                 break;
-            case PoiKind.Shrine:
-                ShrineAt(poi, rng);
-                break;
             case PoiKind.CrabDeal:
-                CrabAt ??= at - Vector2.UnitY * CrabTuning.Back;
+                CrabAt = at - Vector2.UnitY * CrabTuning.Back;
                 DealAt(poi, Vector2.UnitY, rng);
                 break;
             case PoiKind.Relic:
@@ -59,7 +57,9 @@ public sealed partial class PlaneWorld
         var at = route.At - origin;
         if (route.Kind == SeaRouteKind.GuardedPearl)
             AddSeaPlace(PoiKind.TreasureCave, at, route.At, guarded: true);
-        else
+        else if (route.Kind == SeaRouteKind.CrabDeal)
+            AddSeaPlace(PoiKind.CrabDeal, at, route.At);
+        else if (route.Kind == SeaRouteKind.Spring)
         {
             float pool = SpringTuning.Pool * (1f + LuckTuning.SpringPool(Map.Luck));
             Springs.Add(new LightSpring { Position = at, Pool = pool, PoolMax = pool, RouteLandmark = true });
@@ -104,11 +104,14 @@ public sealed partial class PlaneWorld
         if (ruins || wreck)
             for (int i = Rolled((ruins ? HazardTuning.DartTraps : HazardTuning.Cannons) / SeaTiles, rng); i > 0; i--)
                 for (int k = 0; k < 40 && !TryTrap(new Vector2(rng.Range(min.X, max.X), rng.Range(min.Y, max.Y)), Player.Position, rng, wreck); k++) { }
-        // Its light specks, the first time only (those she gathers never come back), as many to the window as a level holds.
+        // The reef noise sets this tile's share of the lumens. The patch layout uses absolute sea coordinates.
         if (!Options.Specks || !_specked.Add(inSea)) return;
         var (want, worth) = SpeckCount();
-        int count = Rolled(want / SeaTiles, rng);
-        for (int i = 0; i < count && Spot(SpeckTuning.Clearance, false) is { } at; i++) AddSpeck(at, rng.Range(SpeckTuning.Least, SpeckTuning.Most) * worth, Vector2.Zero);
+        var lumens = rng.Stream("lumen patches");
+        float density = Math.Clamp(1f + 3f * SpeckDensity(inSea + (max - min) * 0.5f), 0.40f, 2.4f);
+        int count = Rolled(want / SeaTiles * density, lumens);
+        var margin = new Vector2(SpeckTuning.SpeckSpacing * 0.5f);
+        PlaceSpeckPatches(min + margin, max - margin, inSea - min, count, worth, lumens, Map.Start.Position);
     }
 
     /// <summary>
@@ -157,7 +160,6 @@ public sealed partial class PlaneWorld
         foreach (var c in Clams) c.Position -= by;
         foreach (var q in Pearls) q.Position -= by;
         foreach (var s in Shells) s.Position -= by;
-        foreach (var h in Hearts) h.Position -= by;
         foreach (var s in Stands) s.Position -= by;
         foreach (var r in Relics) r.Position -= by;
         if (CrabAt is { } crab) CrabAt = crab - by;
@@ -182,7 +184,11 @@ public sealed partial class PlaneWorld
             s.From -= by;
         }
         foreach (var e in Lights.All) e.Position -= by;
-        foreach (var s in Specks) s.Position -= by;
+        foreach (var s in Specks)
+        {
+            s.Position -= by;
+            s.Home -= by;
+        }
         foreach (var s in Springs) if (s.RouteLandmark) s.Position -= by;
         foreach (var t in DartTraps) t.Position -= by;
         foreach (var c in Curtains) c.Rock = c.Rock with { Center = c.Rock.Center - by };

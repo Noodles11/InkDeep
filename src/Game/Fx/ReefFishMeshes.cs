@@ -17,6 +17,8 @@ namespace OctoShoots.Game.Fx;
 /// </summary>
 public static class ReefFishMeshes
 {
+    public const float DisplayScale = 2f;
+
     public enum Tail { Rounded, Truncate, Forked }
 
     /// <summary>One species' shape. Lengths in metres; the fins' sizes as fractions of the body length.</summary>

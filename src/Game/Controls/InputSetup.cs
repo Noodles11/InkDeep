@@ -9,7 +9,7 @@ namespace OctoShoots.Game.Controls;
 /// <summary>
 /// The bindings (§5): every action in the InputMap, with one keyboard/mouse binding and one controller binding each.
 /// Both are rebindable in Settings and saved to user://bindings.json. Controller defaults: left stick swims, right stick
-/// aims, RT shoots, LT dashes, X dives, Y uses the active pearl, View (Back) holds the level map, Start pauses (Start or
+/// aims, RT shoots, B snaps an arm, LT dashes, X dives, Y uses the active pearl, View (Back) holds the level map, Start pauses (Start or
 /// B closes it). Menus: the D-pad moves, A confirms, B goes back (rebindable too). The debug keys (F1, F3, R) and typing
 /// a seed are keyboard only.
 /// </summary>
@@ -27,6 +27,7 @@ public static class InputSetup
 	// behind rather than taken for the new.)
 	public const string Beam = "beam_toggle";
 	public const string Fire = "shoot";
+	public const string SnapArm = "snap_arm";
 	public const string Glow = "toggle_glow";
 	public const string Dash = "dash";
 	public const string Dive = "dive";
@@ -62,8 +63,9 @@ public static class InputSetup
 		new(AimLeft, "Aim left", "key:Left", "axis:RightX:-"),
 		new(AimRight, "Aim right", "key:Right", "axis:RightX:+"),
 		new(Fire, "Shoot bubbles (hold)", "mouse:Left", "axis:TriggerRight:+"),
+		new(SnapArm, "Snap oral arm", "mouse:Right", "button:B"),
 		// Her beam, on and off (it stays as it is left): her light to see by, apart from her shots.
-		new(Beam, OctoShoots.Game.Fx.VisualStudy.Active ? "Switch light (glow / beam)" : "Beam on / off", "key:Ctrl", "button:RightShoulder"),
+		new(Beam, "Beam on / off", "key:Ctrl", "button:RightShoulder"),
 		new(Dash, "Dash", "key:Space", "axis:TriggerLeft:+"),
 		// (Her glow's toggle lost its buttons with her glow: the crossover has none, PlaneOptions.Glow. It may be bound by hand.)
 		new(Glow, "Glow on / off (dark, beam off: unseen)", "", ""),

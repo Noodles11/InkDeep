@@ -22,6 +22,10 @@ public partial class PauseMenu : Control
     public event Action? ResumePressed;
     public event Action? RestartPressed;
     public event Action? QuitPressed;
+    public event Action<bool>? AimAssistChanged;
+    CheckButton _aimAssist = null!;
+
+    public bool AimAssist { set => _aimAssist.SetPressedNoSignal(value); }
     /// <summary>Whether the run can be started again from here (not a jelly's dive).</summary>
     public bool Restartable { get; set; } = true;
     /// <summary>The brightness calibration moved (ViewOptions.Brightness).</summary>
@@ -158,6 +162,9 @@ public partial class PauseMenu : Control
         brightHint.AddThemeFontSizeOverride("font_size", 14);
         brightHint.AddThemeColorOverride("font_color", Soft);
         box.AddChild(brightHint);
+        _aimAssist = new CheckButton { Text = "Aim assist", TooltipText = "Gently steers attacks toward nearby enemies when you aim close to them." };
+        _aimAssist.Toggled += on => AimAssistChanged?.Invoke(on);
+        box.AddChild(_aimAssist);
         _resume = new Button { CustomMinimumSize = new Vector2(0f, 40f) };
         _resume.Pressed += () => ResumePressed?.Invoke();
         box.AddChild(_resume);

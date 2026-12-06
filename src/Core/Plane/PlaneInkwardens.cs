@@ -27,9 +27,8 @@ public static class WardenTuning
     public const float FromStart = 20f, Spacing = 12f;
     /// <summary>Its corruption meter: 60 (+20% per Menace), regrowing at Regen once Delay passes without a hit.</summary>
     public const float Meter = 60f, MeterPerMenace = 1.2f;
-    /// <summary>Freed: its light washes this wide, and it leaves ShellsMin–Max shells.</summary>
+    /// <summary>Freed: its light washes this wide.</summary>
     public const float BurstRadius = 3f;
-    public const int ShellsMin = 1, ShellsMax = 2;
 
     /// <summary>
     /// The adventure's Inkwarden (docs/ADVENTURE.md §4): a turned pufferfish, an inflated ring of ink with Spikes folded in.
@@ -390,8 +389,6 @@ public sealed partial class PlaneWorld
             an.Ink = 0f;
         }
         Corruption?.Cleanse(w.Position, WardenTuning.BurstRadius, 1f);
-        int shells = WardenTuning.ShellsMin + _drops.Int(WardenTuning.ShellsMax - WardenTuning.ShellsMin + 1);
-        for (int i = 0; i < shells; i++) Shells.Add(new PlaneShell { Position = w.Position, Velocity = Fling(2f, 4f) });
         Events.Add(new PlaneEvent(PlaneEventType.WardenFreed, w.Position, Vector2.Zero, WardenTuning.BurstRadius));
     }
 }

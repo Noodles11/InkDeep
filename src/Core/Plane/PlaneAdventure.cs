@@ -107,18 +107,18 @@ public static class AdventureTuning
     public static float Rate(int home, int depth) => depth < home ? 0f : depth == home ? 1f : EarlierRate;
 
     /// <summary>Spiked murkling (a blue tang): keeps KeepMin–KeepMax metres from her at SpikedSpeed; a touch hurts and knocks her off at SpikedKnock.</summary>
-    public const float KeepMin = 6f, KeepMax = 9f, SpikedSpeed = 3.4f, SpikedKnock = 7f, SpikedRadius = 0.38f, SpikedSense = 16f;
+    public const float KeepMin = 6f, KeepMax = 9f, SpikedSpeed = 7f, SpikedKnock = 7f, SpikedRadius = 0.38f, SpikedSense = 16f;
     /// <summary>Tadpole murkling (a clownfish): this small, chasing at TadpoleSpeed times her cruise.</summary>
-    public const float TadpoleRadius = 0.22f, TadpoleSpeed = 1.1f, TadpoleSense = 16f;
+    public const float TadpoleRadius = 0.22f, TadpoleSpeed = 1.6f, TadpoleSense = 16f;
     /// <summary>Shoal murkling (a chromis): very fast, on a ring ShoalRing (+ a layer) round her, circling her at ShoalOrbit radians a second.</summary>
-    public const float ShoalSpeed = 9f, ShoalRing = 1.8f, ShoalLayer = 0.4f, ShoalRadius = 0.2f, ShoalSense = 14f, ShoalOrbit = 1.1f;
+    public const float ShoalSpeed = 12f, ShoalRing = 1.8f, ShoalLayer = 0.4f, ShoalRadius = 0.2f, ShoalSense = 14f, ShoalOrbit = 1.1f;
 
     /// <summary>
     /// Her oral arm: ArmBase metres long at ArmHp max HP, in proportion for more or less (between ArmMin and ArmMax).
     /// trails her along the way she swam (her last ArmMemory seconds of it, so it gathers in when she stops). A
     /// corrupted creature it touches (within ArmWidth of it) takes ArmShare of a shot's damage, once every ArmEvery.
     /// </summary>
-    public const float ArmBase = 3.2f, ArmHp = 100f, ArmMin = 1.5f, ArmMax = 6.5f, ArmMemory = 1.5f, ArmWidth = 0.14f, ArmShare = 0.3f, ArmEvery = 0.4f;
+    public const float ArmBase = 3.2f, ArmHp = 150f, ArmMin = 1.5f, ArmMax = 6.5f, ArmMemory = 1.5f, ArmWidth = 0.14f, ArmShare = 0.3f, ArmEvery = 0.4f;
 
     /// <summary>Her oral arm's length after so many skill points spent.</summary>
     public static float ArmLength(float maxHp) => System.Math.Clamp(ArmBase * maxHp / ArmHp, ArmMin, ArmMax);
@@ -901,12 +901,12 @@ public sealed partial class PlaneWorld
         }
         float pace = AdventureTuning.SpikedSpeed * (m.Windup > 0f ? BlightTuning.WindupSlow : 1f) * (sees ? 1f : 0.4f);
         m.Target = sees ? p.Position : m.Position;
-        m.Velocity = MoveToward(m.Velocity, SafeNormalize(wish) * pace, 6f * Dt);
+        m.Velocity = MoveToward(m.Velocity, SafeNormalize(wish) * pace, BlightTuning.MurkAcceleration * Dt);
         Move(ref m.Position, ref m.Velocity, m.Body, report: false);
 
         if (Vector2.Distance(m.Position, p.Position) < m.Radius + Radius)
         {
-            if (HurtPlayer(BlightTuning.ContactDamage, dir, DamageSource.Murkling)) p.Velocity += dir * AdventureTuning.SpikedKnock;
+            if (HurtPlayer(BlightTuning.ContactDamage * MurklingDamageScale(m), dir, DamageSource.Murkling)) p.Velocity += dir * AdventureTuning.SpikedKnock;
             m.Velocity -= dir * AdventureTuning.SpikedKnock * 0.5f;
         }
         m.ThrowAge += Dt;
@@ -928,7 +928,7 @@ public sealed partial class PlaneWorld
         Vector2 wish = (chase ? WayToHer(m.Position) * speed : Vector2.Zero) + Wobble(m, chase ? 0.5f : 0.6f);
         if (wish.Length() > speed) wish = Vector2.Normalize(wish) * speed;
         m.Target = chase ? p.Position : m.Position;
-        m.Velocity = MoveToward(m.Velocity, wish, 14f * Dt);
+        m.Velocity = MoveToward(m.Velocity, wish, BlightTuning.MurkAcceleration * Dt);
         Move(ref m.Position, ref m.Velocity, m.Radius, report: false);
         if (d < m.Radius + Radius && p.DashInvulnerableTimer <= 0f && p.ShieldTimer <= 0f && LesserClingers < MurkFishTuning.MaxClinging)
         {
@@ -1005,7 +1005,7 @@ public sealed partial class PlaneWorld
             m.Target = centre;
         }
         if (wish.Length() > AdventureTuning.ShoalSpeed) wish = Vector2.Normalize(wish) * AdventureTuning.ShoalSpeed;
-        m.Velocity = MoveToward(m.Velocity, wish, 40f * Dt);
+        m.Velocity = MoveToward(m.Velocity, wish, BlightTuning.MurkAcceleration * Dt);
         Move(ref m.Position, ref m.Velocity, m.Body, report: false);
     }
 

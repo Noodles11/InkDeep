@@ -86,7 +86,7 @@ public sealed partial class PlaneWorld
         }
         var rng = new Rng(Map.Seed ^ 0x5EAF_EA7UL ^ ((ulong)(uint)(int)MathF.Round(inSea.X) << 32) ^ (uint)(int)MathF.Round(inSea.Y));
         var had = (OpticWalls.Count, Flora.Count, LightRooms.Count, Pockets.Count, Fauna.Count, ChargeStones.Count, Springs.Count);
-        var more = (Vases.Count, Vaults.Count, Seals.Count, Trio);
+        var more = (Vases.Count, Vaults.Count, Seals.Count);
         if (rng.NextFloat() < 1f / SeaTiles && spot(SpringTuning.Clearance) is { } at)
         {
             float pool = SpringTuning.Pool * (1f + OctoShoots.Core.Items.LuckTuning.SpringPool(Map.Luck));
@@ -108,7 +108,6 @@ public sealed partial class PlaneWorld
             }
             float n = ChargeStoneCount / SeaTiles;
             PlaceChargeStones(min + new Vector2(2f), max - new Vector2(2f), (int)n + (rng.NextFloat() < n - (int)n ? 1 : 0), 300, rng);
-            PlaceChargeTrio();
             if (Options.Vases || Map.Biome == OctoShoots.Core.Run.Biome.SunkenRuins) PlaceVases();
             PlaceVaults();
         }
@@ -129,7 +128,6 @@ public sealed partial class PlaneWorld
         mine.Items.AddRange(Vases.GetRange(more.Item1, Vases.Count - more.Item1));
         mine.Items.AddRange(Vaults.GetRange(more.Item2, Vaults.Count - more.Item2));
         mine.Items.AddRange(Seals.GetRange(more.Item3, Seals.Count - more.Item3));
-        if (Trio is { } trio && more.Item4 is null) mine.Items.Add(trio);
         _seaLive[inSea] = mine;
     }
 
@@ -171,10 +169,6 @@ public sealed partial class PlaneWorld
             case LightSpring s: Toggle(Springs, s, keep); break;
             case PlaneVase v: Toggle(Vases, v, keep); break;
             case PlaneVault v: Toggle(Vaults, v, keep); break;
-            case ChargeTrio t:
-                if (keep) Trio = t;
-                else if (Trio == t) Trio = null;
-                break;
             case SecretSeal s:
                 Toggle(Seals, s, keep);
                 // (Its wall, or what of it stands once open, comes and goes with it.)
@@ -221,7 +215,6 @@ public sealed partial class PlaneWorld
             case LightSpring s: s.Position -= by; break;
             case PlaneVase v: v.Position -= by; break;
             case PlaneVault v: v.Position -= by; break;
-            case ChargeTrio t: t.Middle -= by; break;
             case SecretSeal s:
                 // (Its wall in the sim's rocks moves with them: only the seal's own copy here.)
                 s.Rock = s.Rock with { Center = s.Rock.Center - by };

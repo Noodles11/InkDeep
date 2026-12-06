@@ -11,10 +11,10 @@ public static class SpringTuning
 {
     /// <summary>The chance a level has one.</summary>
     public const float Chance = 0.5f;
-    /// <summary>The pool's radius: inside it, she heals CleansePerSecond of her whole health a second.</summary>
-    public const float Radius = 3f, CleansePerSecond = 0.3f;
-    /// <summary>How much healing a spring holds, in health points (more with her luck): it lasts until all of it is given.</summary>
-    public const float Pool = 100f;
+    /// <summary>The pool's radius: inside it, she gains LumenTuning.Fountain lumens a second, up to her max (0.159.0).</summary>
+    public const float Radius = 3f;
+    /// <summary>How much a spring holds, in health points (LumenTuning.FountainPool lumens, more with her luck): it lasts until all of it is given.</summary>
+    public const float Pool = LumenTuning.FountainPool * LumenTuning.Hp;
     /// <summary>Where it may lie: open water this wide round it, away from the start and the way down.</summary>
     public const float Clearance = 3.2f, FromStart = 22f, FromExit = 14f;
 }
@@ -124,7 +124,7 @@ public sealed partial class PlaneWorld
             if (p.Hp >= max) continue;
             spring.Healing = true;
             if (!was) Events.Add(new PlaneEvent(PlaneEventType.SpringEntered, spring.Position, Vector2.Zero));
-            float heal = MathF.Min(MathF.Min(max * SpringTuning.CleansePerSecond * Dt, max - p.Hp), spring.Pool);
+            float heal = MathF.Min(MathF.Min(LumenTuning.Fountain * LumenTuning.Hp * Dt, max - p.Hp), spring.Pool);
             p.Hp += heal;
             Run.Hp = p.Hp;
             spring.Pool -= heal;

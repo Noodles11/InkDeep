@@ -56,31 +56,31 @@ the reef was never being called home. It was being kept.
   her bell every 0.55 m along her way in her light's colour, fading over 0.32 s (`BellView`, bell_ghost.gdshader), and
   the camera leads 2.4 m the way she dashes, easing back after.
 - **Her light** (LIGHT-AND-GRAPH §2):
-  - her **aura**, always on round her: it shows the corrupted near her and seals a leak she stays close to. **Back in
-    the crossover** (0.113.0; gone there from 0.57.0): her glow is as strong as the **energy she holds unspent**
-    (`PlaneWorld.AuraPower`: 1% stronger for each lumen held unspent, 0.116.0), and **faint while her beam
-    shines** (×0.25: her light channelled into it). It lights the reef round her, its contours where it reaches; the
-    rock no light touches is kept all but dark (`CameraRig.UnlitRock`, the post pass's `ink_unlit_rock`);
-  - her **beam**, a flashlight cone along her aim, **turned on and off** (since 0.65.0: the right bumper or Ctrl, with
-    its own switch sounds since 0.109.0, `light_on`/`light_off`; it stays as it is left, apart from her shots): it burns the corrupted, dazzles them, seals
-    leaks, opens seals, clears ink and ash, charges stones and opens bosses, by how much of its light reaches. It is a
-    real light: rock, the seabed and every creature's body stop it and cast shadows (VISUAL-SHOWCASE). In the
-    crossover it is mostly a light to see by: it shows what the glow showed (the creatures in the dark, what a bubble
-    vault holds), dazzles what it falls on and burns creatures at a fifth of its strength (`PlaneOptions.BeamBurn`,
-    `HerLightTuning.LightOnlyBurn`), but burns a boss's open pearl in full. Her light only wears creatures down: it
-    takes at most 30% of a meter and never frees one; her shots do (0.154.0, ADVENTURE §8);
+  - her **beam** is the lamp she carries (0.185.0). It starts on and Ctrl or RB toggles it. The radial aura is dormant
+    in the crossover. Rock and creatures cast shadows. A dormant enemy is revealed when the inner part of the cone
+    reaches its centre. Sustained illumination wakes it, and activated Murklings stay visible. The beam gradually
+    dims below 0.15 lumens, and at 0.05 lumens it reaches a faint reserve that keeps revealing enemies for free.
+    Hits, enemy drain and other spending still reduce her lumens. The beam also charges stones, opens seals and
+    burns exposed boss pearls. Its light wears down other enemies while her shots can free them (ADVENTURE §8);
   - her **bubble shots** (since 0.65.0 the right trigger, a mouse click, or the arrow keys, which aim and shoot at once;
     back since 0.57.0, as before 0.13.0): thrown
-    bubbles of light that ease out, rest and merge, each a small lantern burning the corrupted it lights; her attack;
-  - her **glow can be put out**: dark, she is hidden from the Leak's creatures and sees almost nothing (in the
-    crossover its toggle has no default button).
-- **Her life is her light.** What hurts her corrupts her; her corruption meter is the minimap's bezel and the gauge on
-  the HUD. Murklings drink her light. It comes back from cores (the light freed creatures leave), light orbs, light
-  springs and healing pearls. Full of corruption, she dims and the dive ends (DIVE §2).
-- **Her active pearl** is used with its own button and recharges; she carries one at a time.
-- **Controls:** move, aim, shoot (RT / click / arrows), beam on/off (RB / Ctrl), glow (unbound by default), dash, dive,
+    bubbles of light that ease out, rest and merge, each a small lantern burning the corrupted it lights;
+  - her **oral-arm snap** (0.183.0, RMB / B) lashes the arm nearest her aim to almost its full length. The first
+    wall, bubble or hostile body stops the tip. It pops bubbles, damages enemies and shoves swimming targets back.
+    The arm carries its swimming shape and frills through the reach (0.184.0). It leaves afterimages on the way
+    out and a streak of light and a burst of shimmering water at the snap.
+    Another press during recoil flicks the arm forward until it can snap again.
+- **Her life is her light: her lumens** (0.159.0, §8 "Lumens"). One pool pays for everything she does: hits take from
+  it, her beam draws from it above reserve, and every shot and use of her active pearl costs it. Murklings drink it. It comes
+  back from specks, cores, any light source she stands in, light springs and healing pearls. Spent out,
+  she dims and the dive ends (DIVE §2).
+- **Her active pearl** is used with its own button and costs 0.15 lumens a use (no recharge); she carries one at a time.
+- **Aim assist** (0.168.0) gives shots and the beam a small nudge toward a nearby visible enemy already close to her
+  aim. It is off by default. Change it in Settings under Controls or from the pause menu during a dive.
+- **Clinging murklings** can be shot while they circle her (0.170.0). Aim assist can nudge a shot toward them.
+- **Controls:** move, aim, shoot (RT / LMB / arrows), snap oral arm (B / RMB), beam on/off (RB / Ctrl), dash, dive,
   active pearl, review pearls, pause; **tilt the camera** (0.138.0): C held and the mouse moved up or down, or Select
-  held and the right stick (the map Select holds open stays shut while it tilts), within 40° to overhead, kept for the
+  held and the right stick (the map Select holds open stays shut while it tilts), within 32° to overhead, kept for the
   session (`CameraRig.Nudge`, `TiltOffset`; `--dbg-tilt=` for a verification run). (0.65.0 renamed the beam's and the shot's actions, so bindings saved for the old
   ones are left behind.) Every one can be rebound, on the
   keyboard and mouse and on a controller (`InputSetup`). Twin-stick aim on a controller.
@@ -122,20 +122,16 @@ the reef was never being called home. It was being kept.
   through the water, and murklings bud out of it (ADVENTURE §4). Sealing it with her light opens every hole of the reef, sends
   a wave of light out that dissolves the ink and briefly shows the corrupted it touches. (The game's levels place no
   leaks: its murklings come out of the dark, §14. The sim keeps the leak for its tests.)
-- **Its places** (LIGHT-AND-GRAPH §7): shops, shell caches, Crab Deals, clams, light shrines and the holes (no secret
+- **Its places** (LIGHT-AND-GRAPH §7): shops, shell caches, Crab Deals, clams and the holes (no secret
   rooms, leak caves or curse dens in the game). A template gives each reef
   its subject and cast (DESIGN-TOPDOWN §4.8).
-- **Its light**: light springs where she heals, charge stones (40 to a level, 7 m apart) any light of hers lights
-  (her beam or her glow) and that **stay lit for good** (0.113.0, `ChargeStone.Kept`: never fading, nothing drinking
-  them, the reef round them kept shown, `LightMemory.Keep`), a trio that hides a cache. (Prism stones and the coloured seals
-  they opened are gone since 0.121.0: every seal takes any of her light.)
-- **Clams** (0.93.0, `PlaneClams.cs`, `ClamRoomView`): a giant clam lying shut on the path (a place, as often as the
-  clam rooms were, but in the open water rather than a cave). Any light touching it opens it, once and for good: its
-  upper valve swings back with an overshoot and shows what it kept, a pearl (90%) with its light pouring out of the
-  clam's mouth, or a murkling (10%) that comes out at her. Every pearl lying loose anywhere glows the same way: its
-  light in its colours and pattern on the floor all round it, and magic particles rising. Since 0.119.0 a clam is
-  twice its old size (5 m across); at most two clams a level keep a pearl (0.125.0, `ClamTuning.MostPearls`), the rest
-  a murkling; one keeping a pearl lies a little ajar (10°): a sliver of the pearl's light shows
+- **Its light** comes from springs where she heals and charge stones in the reef walls. The stones shine at full
+  strength from the first frame and keep the reef around them lit (0.167.0, `ChargeStoneView`, `LightMemory.Keep`).
+  Their hue can still come from her light.
+- **Clams** (`PlaneClams.cs`, `ClamRoomView`): each inhabited reef depth has one guarded pearl clam. Further clams
+  hold murklings. Light opens a clam once and for good. Its upper valve swings back and the pearl spills its light,
+  or a murkling comes out at her. A loose pearl glows in its own colours and pattern on the floor, with magic particles
+  rising. A clam is 5 m across. One keeping a pearl lies a little ajar (10°): a sliver of the pearl's light shows
   at its mouth and a fifth of its light spills over the floor before it opens (a murkling's clam lies shut). Pearls
   are drawn half again as big (0.63 m: `CombatView.PearlRadius`), and a shop's price tags twice as big.
 - **Open levels** (0.96.0; the Reef Survey volume since 0.127.0: `OpenSea`, `ReefStreamer`, `TopDownMain.Sea.cs`): in
@@ -190,10 +186,10 @@ the reef was never being called home. It was being kept.
     cell and the whole world moves back with it, so no coordinate grows large; the sun's shade is cast again for it
     (36 m past the window on every side: `SunMap.Wide`).
   - **Its places** (`ReefPlaces`, `OpenSea.PlaceRules`): the sea is split into 72 m regions; each kind rolls in each
-    region (a shop or a clam 4 in 8, a shell cache 4 in 9, a light shrine 4 in 12, a crab's deal 4 in 15, a relic 4 in
+    region (a shop or a trap clam 4 in 8, a shell cache 4 in 9, a relic 4 in
     35) for a spot in its deepest water near the region's middle, moved to the nearest water from which she can dive;
-    no two places of any kinds within 36 m of each other or of the boss arena's ring, none within 54 m of the sea's origin, at most
-    two pearl clams a level (`ClamTuning.MostPearls`, the rest murklings' clams). The density is nudged round each
+    no two of these places within 36 m of each other or of the boss arena's ring, none within 54 m of the sea's origin.
+    Regional clams hold murklings and send no pearl call. The density is nudged round each
     place, so its water is always there. Places come into the sim with the window and with her band's tiles
     (`PlaneWorld.AddSeaPlace`), set up as on any level and seeded by where they lie; everything moves with the window.
   - **She is never trapped:** her start, every dive's landing and every place lie in water that reaches a spot she can
@@ -202,11 +198,14 @@ the reef was never being called home. It was being kept.
   - **Arrival routes** (0.141.0, `SeaRoutes`): the start of each inhabited reef opens with two marked leads, a light
     spring by a stone arch and a pearl clam beneath a wreck mast. Placement searches swimmable routes from her actual
     landing and favors separate bearings. The spring heals and repels murklings. The clam waits for its guard to be
-    freed, then opens in her light. Wreckage and stonework mark further clams, shops, and shrines as she swims.
-    Both arrival detours are optional, as is the arena. Depth 10 keeps its bare reef.
-  - **Dive chart** (0.141.0, `SeaChart`): the north-up minimap shows Clementine and the water she has charted near her,
-    with a trail and known landmarks in fixed sea coordinates. Hold the map control for Here and Below views. Click a
-    landmark to pin it, or select it with the D-pad and confirm. The chart routes the pin through charted water and
+    freed, then opens in her light. It is the only clam with a pearl on that depth. From depth 4 an eligible reef
+    has a 50% chance of one Crab Deal, with at least one depth between deals. The detours and arena are optional.
+    Depth 10 keeps its bare reef.
+  - **Dive chart** (`SeaChart`): the north-up minimap restores the early crossover's circular, inked reef chart
+    (0.175.0). Small yellow dots show Clementine's trail over the charted water. Red dots track active Murklings
+    and engaged bosses (0.182.0). Her trail and known landmarks use fixed sea coordinates. Hold the map control
+    for Here and Below views. Click a landmark to pin it, or select it with the D-pad and confirm.
+    The chart routes the pin through charted water and
     shows a bearing where the route is incomplete. Below shows local terrain, the projected arrival, and the biome
     boundary on fork depths. The chart and pin are saved with the current reef.
   - **Dive forecast** (0.141.0): the chart's Below view names the actual destination and the landing. The HUD's
@@ -282,9 +281,10 @@ the reef was never being called home. It was being kept.
   (`topdown_post`'s `holes`, `hole_shade`). No light of its own, no ring; once she has found one (or a school has
   shown it her), its emblem shows with an arrow pointing down (`EdgeArrows.Down`).
 - **Its life**: healthy reef fish (clownfish in anemones, blue tangs, schools of chromis, pufferfish, flounders) going
-  about their day; a school in her light gathers into a shining arrow pointing at the nearest place she has not found,
-  and lit ten seconds on end it shows her that place for good (its emblem; `ReefFishTuning.RevealSeconds`); the ink never turns them; currents and geysers; the reef director that keeps the reef acting when she is not
-  there.
+  about their day, drawn at twice their former size (0.167.0). A school in her light forms a shining arrow toward the
+  nearest place she has yet to find. After ten seconds of light, the school reveals that place's emblem for good
+  (`ReefFishTuning.RevealSeconds`). The ink leaves the fish healthy. Currents, geysers and the reef director keep the
+  reef moving while Clementine is away.
 - **Where she is shown**: the minimap (her surroundings, the unseen filled as rock), the Tab map (the whole level under
   fog), the chart (the dive).
 
@@ -293,13 +293,12 @@ the reef was never being called home. It was being kept.
 The Leak's creatures give off no light: they are seen only where light falls on them. Each carries a corruption meter;
 emptied, it is freed, leaving a core of light.
 
-- **Murklings only** (ADVENTURE §4): on every reef, at every depth, the only creatures are murklings budded out of the
-  leaks' ink: basic ones and throwers (half each); no more shoals (0.151.0), no hunters and no chance primes (0.152.0:
-  a prime is only ever placed, a cave's guard or a template's, and it alone throws).
+- **Murklings** (ADVENTURE §4) come out of the dark on every reef (§14). The ordinary roster is half basic murklings
+  and half throwers. Primes are placed as cave or template guards and are the only ones that throw ink.
   The deeper (the Menace), the bigger and the more of them. Their size is their corruption (0.5–1.5 m) and their size
   is how they go for her (0.151.0, CORRUPTION, Murklings): none throws; within 6 m a small one winds up and flings
   itself at her, stretched along its dash, and sticks to her and drinks her light; a middling one strikes her and
-  knocks her away (harder the bigger it is); a big one holds still and draws her in, the water pulled in to it. Each
+  knocks her away (harder the bigger it is); a big one swims within 12 m of her, then stops and draws her in so hard only a dash breaks free. Each
   wears a faint pixel-wide outline in the reef boundary's hue; they wear no ring. Only the black shell squashes and
   stretches: its core of light stays put and the same size, dithered as if caught behind the shell (0.152.0). Its
   core looks just like a lumen and wanders like one while it sleeps, turning red only as her light wakes it or once it
@@ -309,6 +308,11 @@ emptied, it is freed, leaving a core of light.
   (0.154.0). One clinging to her circles her close, drinking her light through a tube of dithered black specks
   streaming to her with a thin line of her light streaming back up its middle, its core wiggling; struck, only its
   shell takes her light's fill, its core flashing a lumen's colour on top (0.155.0).
+- **The rush** (0.165.0, CORRUPTION): her light wakes a murkling and it immediately closes ground or begins its attack
+  if in range. A later exposure can dazzle it after it has spent time out of her light.
+- **Backwakes** (CORRUPTION) sometimes come out of the dark from Depth 2. A Backwake flees from the light that woke it,
+  leaving a wake four times its old length in open water (0.165.0). It rests round while the ribbon tightens, then
+  stretches and accelerates back along the same curve. Swim across the arc and strike from the side.
 - **Kept, switched off** (CORRUPTION; ADVENTURE §3–4): the war's creatures (Blightroots, Blotters, Thumpsquirts,
   Inkwardens, Lashjaws, their dens) and the fish that turn (spiked, tadpole and shoal murklings, Hearthguards).
 - **Planned** (proposals/DEEP-FISH-PROPOSAL.md): two fish of their own for each depth.
@@ -332,21 +336,37 @@ emptied, it is freed, leaving a core of light.
 
 - **Twelve shot pearls are collectible (0.157.0).** Scatter Shotgun, Tri-Shot, Helix Shot, Spin-Up Machine Gun,
   Charge Rifle, Ricochet Rounds, Piercing Rounds, Heavy Rounds, Longshot Lens, Split Rounds, Concussion Rounds,
-  and Grenade Launcher. Clams, shops, bosses, shrines and the crab use the same roster (`PlaneRun.InPlay`).
+  and Grenade Launcher. Clams, shops, bosses and the crab use the same roster (`PlaneRun.InPlay`).
   Tide Pulse and Sea Chart Nautilus are granted at the start. See [PEARLS.md](PEARLS.md) for effects and combinations.
 - **Grenade Launcher.** A fast light round slows, arms with a flash and detonates on armed contact or at the end of
   its fuse. The damage falls off from the center, the pressure wave pushes creatures away, and solid walls block the
   blast. Scatter Shotgun spreads three smaller grenades. A full Charge Rifle round travels farther and has a wider,
   stronger blast. With both, a quick release spreads three and full charge fires one. See `PlaneGrenades.cs`.
+- **Lumens, her one resource (0.159.0)** (`PlaneLumens.cs`, `LumenTuning`): she is made of light, so everything she
+  does is paid from one pool, her health counted in lumens (1 lumen = 150 HP inside the sim: a 100 HP of hits plus what
+  her light and shots need). She starts a new dive with 0.5 lumens. The normal refill limit is 1 lumen.
+  - **What costs:** her beam uses 0.0001 lumens per second above its 0.05-lumen reserve. Each shot costs 0.0005 times
+    its damage against a plain shot (`PayShots`). An active pearl costs 0.15 lumens (`ActiveNotReady` governs whether
+    she can pay). Swimming and the dash are free (the dash keeps its cooldown).
+    Spent to nothing, she is out (`PlayerDefeated`).
+  - **What gives:** specks and freed Murkling cores add their worth past her refill limit, with no upper limit. Standing in any light source's light (a
+    charge stone, which now always glows; a glowing plant or creature: `InLightSource`, in its reach and in sight)
+    charges her four plain shots' worth a second (0.002) up to her max, never past it. A light spring gives a quarter
+    lumen a second, from a store of half a lumen, up to her max (CORRUPTION.md, "Light springs"). A heart or a top-up
+    is only taken once she has lost a quarter pip (`Hurt`).
+  - **Size** (0.178.0): each whole 0.2-lumen increment in the current pool changes her bell scale and collision radius.
+    Spending or losing light reverses the growth at those same thresholds. The camera moves in proportion to the
+    bell's eased scale, holding its apparent size as the reef changes scale around her. Murkling damage and
+    corruption depend on their size relative to hers. Their shells grow with each deeper reef's Menace.
+  - `Run.Energy` keeps what she has ever gathered: each lumen she has gathered still makes her glow 1% stronger
+    (`PlaneWorld.LumenBoost`) and her beam brighter to the eye (`PlaneWorld.BeamGlow`, 40% to full).
 - **Light specks and growth (0.77.0)** (`PlaneSpecks.cs`, `PlaneGrowth.cs`; `PlaneOptions.Specks`, on in the
   crossover):
-  - **Lumens** (0.116.0; the specks' light, a lumen a unit of energy): each she holds unspent makes her light 1%
-    stronger (`PlaneWorld.LumenBoost`: her glow, and in the Lantern look her lamp's whole output, `LampReserveBoost`).
-    Her beam starts faint to the eye (40% of its look) and brightens 1% for each lumen she has ever gathered, to full
-    (`PlaneWorld.BeamGlow`; the look only, not what it burns). The HUD's lamp line counts them as LUMENS.
-  - **Specks:** motes of light worth 0.5–1.5 energy each.
-    - Ten lie on a level, two more a depth, in its open water at least 6 m from her start.
-    - A freed creature drops one 70% of the time (worth 0.4–1.2); a freed boss drops six.
+  - **Specks:** motes of light worth 0.02–0.06 lumens each (0.159.0: smaller and more of them).
+    - On a finite level, thirty lie in open water, six more per depth. Seeded noise groups them into schools with
+      sparser water between. In the open sea, the same density field sets each tile's share. They start at least 6 m
+      away. Their hearts keep a minimum screen size as the camera moves away.
+    - A freed creature drops some 90% of the time (worth 0.016–0.048); a freed boss drops a whole lumen.
     - Each glows faintly with its own light, drawn after the ink look (`SpeckView`), so it shows from across the level:
       a light mote (0.153.0, `LightMote`, `light_mote.gdshader`), a small warm gold-white heart and spill, dithered as
       if caught in something, drawn just as a murkling's core is. A murkling whose shell is not seen passes for one.
@@ -354,13 +374,13 @@ emptied, it is freed, leaving a core of light.
       2.5 m off (`SpeckTuning.WanderSpeed`, `Leash`). A dormant murkling wanders just so.
     - It is a light like any other in the registry (a 4 m reach): it shows the murklings near it (`SpeckSees`), and
       they come to drink it.
-    - She gathers one by touching it; within 2.6 m it drifts to her. Its worth is added to her **energy** (the HUD
-      shows it under her bell).
+    - She gathers one by touching it; within 2.6 m it drifts to her. Its worth is added to her lumens (past her max).
   - **Murklings and specks:** a murkling that drinks a speck keeps what it drank and grows stronger by it. Each unit
     raises its corruption by 30%, its size by 7% (to 1.6 × a murkling's) and its drain by 15%. Freed, it throws it all
     out again as specks.
-  - **Growth:** her energy is laid, any amount (a float), on what she would grow, for good (`PlaneRun.Grow`,
-    `GrowthStat`).
+  - **Growth (dormant since 0.159.0:** `PlaneWorld.CanGrow` is false, as her lumens are her health now; the code and
+    the drawer stay for later). Her energy was laid, any amount (a float), on what she would grow, for good
+    (`PlaneRun.Grow`, `GrowthStat`).
     - Her light: power (+8% a unit), coherence (+0.04), pulse (+0.3 Hz), beam width (+5%), and her red, green and blue
       bands (+0.12 a unit, the mix only). These are laid over the light her pearls make, or the F1 gauges', and so
       reach her beam, her shots and her colours.
@@ -382,6 +402,10 @@ emptied, it is freed, leaving a core of light.
 
 - **Pearls are swallowed** in a short ritual and circle her bell. The collectible twelve each have their own
   procedural engraving (`PearlKey`) and shot caption. Older pearl IDs still load from saves.
+- **Pearl calls (0.162.0).** Uncollected pearls, including pearls in clams and on stands, send a
+  curved hot-air ripple toward Clementine; since 0.164.0 only the nearest one calls, once every 2 s, with a thinner
+  trail of sparks (`PearlCallView.CallEvery`). Distant calls start at the screen edge or reef boundary on the pearl's
+  bearing. A short afterimage of magic sparks fades as the arc reaches her. [Finding a pearl](PEARLS.md#finding-a-pearl)
 - **On her beam**: fire rate is its tick rate, shot speed its carry, knockback its light pressure; pearls split it into
   rays, a helix, a floodlight (proposals/BEAM-PEARLS-PLAN.md has the rest of the carry-over).
 - **Her light's colours** (LIGHT-AND-GRAPH §10): Fire Coral, Glowing Moss and Frost Kelp tint her light ember, bloom and
@@ -432,7 +456,7 @@ emptied, it is freed, leaving a core of light.
   before) draws the layers apart by their parallax; her plane (−0.5 to 2 m over the swim level) stays sharp, and every
   layer above or below it is blurred the more the farther it lies from it (1.1 px a metre, to 11 px: topdown_post's
   `study_paint` gathered over a disc), the deep ones darker too (to 55% at 14 m under the focus).
-- **The Lantern look, 0.126.0:** the Lance is off for now (Ctrl goes between her glow and her beam). Under her plane
+- **The Lantern look, 0.126.0:** the lamp now uses the crossover's beam-only controls (0.185.0). Under her plane
   the layers blur less (`study_blur_below_px` 0.35 px a metre, to 4 px), the stone's noise fades out and the water's
   veil thins, so what lies below reads by its own shape (the next slice's tops lighter than its open water); the
   frame's screen-fixed grain is gone (it hid the parallax). The water's bending (her swells, the leaks' hot air, the
@@ -458,10 +482,16 @@ emptied, it is freed, leaving a core of light.
 
 The [Lantern Passage visual study](VISUAL-STUDY.md) uses procedural chalk-matte reef textures and three lamp shapes, with the crossover's camera (merged in 0.114.0: its tilt and zoom, no yaw, no lead toward her beam). It runs on the same swim-plane simulation with its own light and Murkling tuning.
 
-- **The HUD** (DESIGN-TOPDOWN §9, ADVENTURE §6): top left, Clementine seen from above with her four oral arms as her
-  stats (health, inner light, the active pearl's charge) and her shells beside her (§14, `HudView.DrawBars`); top right
-  the sea's minimap. Messages slide down from the top edge. Nothing else stays on
+- **The HUD** (0.178.0, `HudView`): one rounded bar, top centre, 70% of the screen across. Whole size increments
+  fill white, and the remainder is purple. At 1.25 lumens that is 1.2 white and 0.05 purple. The gauge leaves
+  room for the next increment above the refill limit. Diagonal hatching marks
+  the amount her active pearl would spend, ending at the fill edge. It turns red when she cannot pay the cost.
+  The exact count sits beneath the bar, with shells under its left end, the optional clock under its right end
+  and the minimap at the top right. The title, the
+  boss's bar and messages come in under it. Messages slide down from the top edge. Nothing else stays on
   the screen.
+- **Taking a hit** (0.182.0): a brief red glow appears at the screen edge on the side the blow came from. Its
+  reach into the screen increases with the damage dealt.
 - **On the reef**: corruption rings round the corrupted she can see; the pearl she is absorbing on its own card.
 - **Readable at a glance** (VISUAL-SHOWCASE, "The order of the eye"): outside her light the reef is grey and quiet and
   never outshines her; what she
@@ -496,11 +526,14 @@ The [Lantern Passage visual study](VISUAL-STUDY.md) uses procedural chalk-matte 
 
 - **DESIGN-TOPDOWN.md** still carries rules from before the beam and the dive: bubbles as her attack and their ammo
   orbs (§2.3), sand dollars and hearts (§7), the inherited item and hub rules, seven depths counted to the Tank as built
-  (§8). The beam, cores, light orbs, shells and the dive in this page and the system documents replace them. It should be
+  (§8). The beam, cores, lumens, shells and the dive in this page and the system documents replace them. It should be
   rewritten into the system documents and then archived.
 - **Code from the open reef** is still in the game (`PortalView`, the region and current-ride code in `TopDownMain`,
   `PlaneReef`, the three active slots in `PlaneRun`); its comments point to archive/RPG-PROPOSAL.md. It should be removed
   or brought under the dive.
+- **Active recharge** (0.159.0): active pearls no longer recharge (they cost lumens), so the active-recharge stat
+  (Brain Coral's "+35% active item recharge speed", `Stat.ActiveRecharge`) and `PlaneRun.ActiveCharge` do nothing yet.
+  The stat should become something else, or a discount on an active's cost.
 
 ## 14. The crossover, built so far
 
@@ -508,6 +541,53 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.181.0, reef framing and lumen schools:** fewer bubble sites are active as Clementine grows and the camera pulls back.
+  Reef tiles are requested for upcoming growth and tilt, and the loading cover stays until the visible terrain is
+  ready. Lumen pickups cluster in seeded schools and keep a readable screen size. The camera defaults to 72°
+  and tilts faster with either control.
+- **0.180.0, firing crosshair:** Clementine's four-gonad crosshair grows into a flower as projectile counts per volley
+  cross 3, 6, 10, and 20. It swells and settles on each volley for both mouse and controller.
+- **0.179.0, magnet murklings:** they swim with alternating paddle strokes along the tube's ends. Each stroke
+  pushes against the water and turns the body through its offset from the center. The tube and horseshoe morph
+  into each other over one second with a small overshoot. The horseshoe holds station while it pulls.
+- **0.178.0, growth from lumens:** Clementine starts with 0.5 lumens. Each whole increment of 0.2 changes her size
+  and the camera matches it. The HUD shows the rest in purple. Murkling corruption and damage scale with their
+  size relative to Clementine, and their shells grow with Menace.
+- **0.177.0, tetrahedron murklings:** regular murklings roll through short slingshot hops with a pause between them.
+  Their longer, faster attack dashes keep the shell steady and carry full speed to the end. The corner aimed at
+  Clementine flashes before the launch. Both distances scale with the shell's edge length.
+- **0.176.0, bubble vaults and murkling cores:** a dash pops vaults within reach. Near her plane the vaults are
+  nearly the same size, with smaller, fainter bubbles rising from below. Murklings keep their shell size when hit.
+  Their cores grow as they take damage and fill the shell on defeat. Larger murklings hit harder and leave more
+  light in their cores, and larger elites pull harder and from farther away.
+- **0.173.0, elite murkling:** the horseshoe has a rounded back, long parallel arms and flat poles.
+- **0.172.0, murkling silhouettes:** lesser murklings curl into thick commas with blunt hooks. Regular murklings
+  are rounded triangles that turn a corner into their charge. Elite murklings straighten at rest and curl into
+  a two-cored horseshoe to pull, sending waves from the opening that faces Clementine.
+- **0.169.0, vaults gone above:** a bubble vault is no longer shown above her reach: rising past it, it dithers away
+  quickly in a breath of hot air and starts anew below. Her light reaches only bubbles within her reach, and fills
+  any of them, full or empty (§5 "Bubble vaults").
+- **0.167.0, lumens as loot:** a freed mob leaves only lumens (its specks; murklings their core too): no shells from
+  any creature, Lucky Sea Glass's extra shells per foe included. Healing orbs are gone: wherever one could lie (a
+  prime, a den's payout, a pot, a bubble vault) it is an orb's worth of lumens (0.12) spilled as specks.
+- **0.166.0, the elite pull:** an elite murkling swims to her till she is within 12 m of its body, then stops and
+  draws her in faster than she swims anywhere in that reach (only a dash breaks it); its hot-air current runs on into
+  its body and its outline wiggles and frays in a dither while it pulls.
+- **0.164.0, focus and calls:** bubble vaults out of her reach are drawn out of focus; a murkling's ripple rings as it
+  wakes grow twice as far (to 1.5× its size); only the nearest pearl calls, once every 2 s, with fewer sparks.
+- **0.161.0, vaults in open water:** bubble vaults lie anywhere in open water on the Poisson disk points (no longer
+  against rock), bubble-free patches by noise stay empty, and one that rose out of sight starts anew 6–18 m away,
+  never in the same spot (§5 "Bubble vaults").
+- **0.160.0, rising vaults:** every bubble vault rises along its rock from under her plane past it and on out of
+  sight, open to her shots only for about 10 s as it passes her plane; more of them (4 m apart), and only those that
+  hold something glow in her light (§5 "Bubble vaults").
+- **0.159.0, lumens:** her one resource (§8 "Lumens", `PlaneLumens.cs`): health, glow, beam, shots and active pearls
+  all paid from it, 1 lumen (150 HP) to start; specks past her max, light sources and springs up to it; charge stones
+  always glow and the trio is gone; active pearls cost 0.15 a use and no longer recharge; Whale Song removed; growth at
+  springs dormant; the HUD is one lumens bar (§11): the bell, the health beads, the pearl's charge and the lumens line
+  are gone. Specks are smaller and more of them.
+- **Her death** (`DeathVeil`, DIVE §2): the screen fades to black behind her centred silhouette. The summary
+  fades in after the silhouette has fully dissolved (0.171.0).
 - **0.156.0, one mode:** removed the dive's havens (and the hand-drawn map loader, `HandLayout`, Lantern Bay's
   `data/maps/haven.json`), leak caves, curse dens, the Tide Fan's requests and the folk's chains, experience and skill
   points (the pause menu's Level up tab, the HUD's old bell gauge), the dive chart tab, the minimap view (`MinimapView`),
@@ -548,16 +628,28 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
   - **Shells by worth** (`ShellKind`, `ShellWorth`): cowrie 1, scallop 3, conch 8, nautilus 25. On a template level
     each shell of a find is rolled by the find's richness (a freed creature's, a pot's, a cache's, a vault's) and the
     depth (the menace), so the rarer shells lie deeper and better hidden; elsewhere every shell is a cowrie, as before.
-    A shell's size and glow grow with its worth (one shell model for all four until the ink look); the counter counts
-    each in by its worth as it lands.
+    A shell's size grows with its worth. While light falls on the shell, rarer shells glow brighter. The counter
+    counts each in by its worth as it lands.
   - **Bubble vaults** (`PlaneVault`, `VaultView`): since 0.147.0 a level has no count of them: they lie on Poisson disk
-    points (`PoissonTile`) 6 m apart, the spacing shrinking with her luck (÷ 1 + 0.15 a point, never under 3 m:
-    `VaultTuning.SpacingFor`), wherever rock lies within reach to hang against (solid behind it, never a sliver's tip; the
-    templates' vault marks, `v`, are no longer used). Each is an air bubble snug against its rock, its own size
-    (0.45–1.3 m, whatever it holds). Since 0.145.0 it holds one thing or nothing: empty 55% of the time, a pearl 2%, a
-    healing orb 10%, else 1–5 shells (rolled as a vault's; a pearl with none left to offer is shells too). What it holds
-    shows inside it only in her light; her beam fills it with her light, swelling and brightening it, but only a shot of
-    hers pops it (no longer her beam or her dash); its contents tumble out away from the wall. It is fixed to the rock.
+    points (`PoissonTile`) 4 m apart (6 m before 0.160.0), the spacing shrinking with her luck (÷ 1 + 0.15 a point, never under 2.5 m:
+    `VaultTuning.SpacingFor`), anywhere in open water with room round it (since 0.161.0; before, only against rock),
+    off the shaft and the quiet water and out of the **bubble-free** patches: water where the level's noise (2-octave
+    Perlin, 16 m a unit, in sea coordinates) is under −0.12, about a third of it (`PlaneWorld.BubbleFree`). The
+    templates' vault marks, `v`, are no longer used. Bubbles are about 0.65 m in radius within reach
+    (0.61–0.69 m, independent of their contents). Each is empty 55% of the time, carries lumens 10% of the time (0.12, spilled as
+    specks), and otherwise holds 1–5 shells. What it holds
+    shows inside it only in her light. Her beam brightens the bubble. A shot or a dash through it pops it and
+    spills its contents.
+    **They rise** (0.160.0, `PlaneVault.Height`, `VaultTuning.Slow`): each comes up from 7 m under her
+    plane, small and far below, passes through her plane slowly (0.24 m/s: about 10 s within 1.2 m of it, `Band`,
+    the band where shots and dashes pop it). Since 0.169.0 none is shown above the band: as it rises past it, it dithers away
+    in 0.45 s (`plane_bubble`'s `dissolve`) in a breath of hot air (the post pass's `heats`, from `VaultView.Heats`),
+    and a quarter metre on (`Gone`, about a second later) it starts anew from below holding
+    something new (`Generation`), never in the same spot: 6–18 m from where it was, in open water with room for it and
+    not bubble-free (0.161.0, `Respot`; with no room found it waits out of sight and tries again). Each starts somewhere on its way, so they come by one after another. Her light
+    reaches only one within her reach (0.169.0; before, within 2.5 m, and only one holding something): any such
+    bubble, full or empty, fills with it and glows; none below the band does. Under her reach a bubble is drawn out of
+    focus. Its rim softens, and its film gets progressively smaller and fainter with depth below the swim band.
     It glows only while her light is on it (0.149.0): her light drains from it in a quarter second once it leaves
     (`VaultTuning.Settle`), with no afterglow and no light of its own, so in the dark only its smooth outline and a faint
     soap film show. Its film carries a soap bubble's swirling thin-film colours (`plane_bubble`'s `soap`, brighter toward
@@ -569,23 +661,16 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
     `--at=vault --dbg-vault` shines at one (verification).
   - **Shops:** with no havens, a template level from its second row on holds a shop 45% of the time
     (`LevelPlan.CrossoverShop`), in a room cell like a Crab Deal, with the shop's stands as before.
-- **Step 3, second part (0.52.0), light pips, pools by place, the light shrine:**
+- **Step 3, second part (0.52.0), light pips and pools by place:**
   - **Light pips** (`LightPips`, `PlaneRun.Pips`, on for the crossover's runs): her health counts in half pips of
     100/12, so 6 pips at the start (more as pearls raise her most). A hit takes whole half pips, one to four by how
     hard it was after the menace (`HitHalves`: one per 12), so hits read and count; a drain (a murkling clinging, the
-    curse's dark) still drinks steadily, and her pips show it rounded up. A healing orb gives back a whole pip, the
-    shop's top-up two. On the HUD the pips are beads of her warm light strung down her first arm, a half pip a lit
+    curse's dark) still drinks steadily, and her pips show it rounded up. (Healing orbs gave back a whole pip until 0.167.0;) the
+    shop's top-up gives two. On the HUD the pips are beads of her warm light strung down her first arm, a half pip a lit
     half bead, the empty ones dark; the last pip breathes, and the arm flashes as one is lost.
   - **Pools by place** (`PlaneRun.Offer`): on a template level a clam offers from the treasure pool, a shop from
-    the shop pool (its pearl priced by quality, 50 + 25 a quality step: 50 to 150 shells), a bubble vault from the
-    secret pool with the plainer treasures (quality 2 and under), a light shrine the finest (quality 3 and up). A
-    pool with nothing left falls back to every pearl she may be offered.
-  - **The light shrine** (`PoiKind.Shrine`, `StandKind.Shrine`; the proposal named it but not what it does, so this
-    is a first design): an old pale stone on a POI mark of a template level (35% of them, `LevelPlan.CrossoverShrine`),
-    a fine pearl resting on it. Touching it gives two pips of her light for the pearl, which she begins to absorb; it
-    never takes her last light (with two pips or less it refuses: "Too little light to give"). It differs from the
-    Crab Deal, which cuts her most health. Its price tag reads the pips it asks beside a bead of her light (0.145.0;
-    the shop's tags show a shell). `--at=shrine` / `--at=shrine-on` (verification).
+    the shop pool (its pearl priced by quality, 50 + 25 a quality step: 50 to 150 shells). A pool with nothing
+    left falls back to every pearl she may be offered. Light shrines were removed in 0.171.0.
   - Step 3 is now built but for the active pearl charging by freeing creatures (§6), which comes with the rosters.
 - **Step 4 (0.53.0), the boss level** (superseded in the crossover by the open levels' boss arenas, §5 Open levels;
   it still holds for `--dbg-closed`)**:** a boss level is a template level too (`LevelPlan.Templated` now holds for
@@ -815,11 +900,10 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
   her shots start from the water's edge she came in from (`PlaneWorld.HerOrigin`), never from inside the rock.
 - **The murklings' looks and the wakes, brought over from the cube branch (0.69.0)** (cherry-picked from
   `inkdeep-cubes`; its own docs came with them, in CORRUPTION.md, ADVENTURE.md and VISUAL-SHOWCASE.md):
-  - **wakes**: everything that swims leaves a V of disturbed water behind it, bent and shimmering, longer the faster,
-    gone within a moment of stopping (`WakeField`, baked round her each frame for the post pass); in the dark it is
-    where the creatures are. In the ink look the washes, the dots and the lines are read where the water bends the
-    picture, so a wake ripples the reef as a hot-air shimmer even out of her light, and its disturbed water catches a
-    little light;
+  - **wakes** (expanded in 0.184.0): Clementine, creatures, shots, rising bubbles, drifting pickups and the snapping
+    arm leave soft, motorboat-like refraction in their path. Faster movement leaves a longer trail, which fades
+    after it stops. `WakeField` follows the camera's coverage and keeps old trails in place as the reef streams.
+    The disturbed water catches a little light in the dark, and Reduced Motion softens it;
   - **murklings as small black holes**: a lightless body, a photon ring and the water bent and whirling round it while
     her light is on it, its core in her light's colour, its ink peeling off toward her and burning away, the water drawn
     in as it regrows, an implosion when freed (`murk_hole.gdshader`; the liquid body and its lens are gone since 0.156.0, the murklings ruby);
@@ -847,9 +931,10 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
   volleys, and her beam's ticks slower by as much). **Her shots'
   shape costs rate** (0.134.0, `PlaneCombatTuning.ShotDelay`): after a volley she waits the plain wait × (1 + 0.1 a
   shot past the first + 0.5 a 100% of extra size + 0.3 if explosive), at most 2.6×, so a Hammerhead's 13 pellets wait
-  about 2.2×. **The crosshair shows it** (`GonadCursor.UseLoading`, `PlaneWorld.ShotLoad`): ready, its four gonads lit;
-  fired, all four fade to a faint dark, then each regains its colour in turn, clockwise from the top right, as her next
-  shot loads; the dot at its heart always lit (the controller's crosshair too). The look is the same bolt of light,
+  about 2.2×. **The crosshair shows it** (0.180.0, `TopDownMain.Crosshair.cs`, `PlaneWorld.ShotLoad`): each volley
+  starts a small swell, then the gonads regain their colour clockwise as the next shot loads. The center dot
+  stays lit. Higher projectile tiers add gonads and enlarge the ring. Both mouse and controller use the same
+  procedural arcs, antialiased at the current screen size. The look is the same bolt of light,
   stretched along its flight the faster it goes, its trail a tracer; each shot kicks the view a touch (no sparks
   sprayed from her at the muzzle since 0.112.3). Since 0.149.0 a fast shot leaves an afterimage, a near-straight line of
   its light fading in about a fifth of a second (`LightTrails`), and where it strikes something (rock, a creature, a pot)
@@ -936,8 +1021,8 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
     deal sold, a curse den cleared; a light room opened; a spring spent with no energy of hers to lay).
   - In the reef's soft edge nothing is cut away round her (no see-through). She rises twice as high (`GooLift` 2.2)
     and is drawn up to 35% larger.
-  - Her shots pop bubble vaults at once (`VaultShotTests`).
-  - The flat camera is tilted a little: 78° (`CameraRig.FlatTilt`; the old view was 60°).
+  - Her shots and dashes pop bubble vaults within reach (`VaultShotTests`).
+  - The flat camera defaults to 72° from horizontal (`CameraRig.FlatTilt`). Tilt reaches from 32° to overhead.
 - **From the cubes branch (0.79.0):**
   - **The POI emblems** (`EdgeArrows`, the cubes branch's): each place is a dark disc ringed in its colour with its sign
     inked in the middle. It waits at the screen's edge on the line toward its place, a pointer on its ring, and slides

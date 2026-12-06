@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090e15">
+  <title>Ink Deep · Reef Survey</title>
+  <link rel="stylesheet" href="./survey.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <div><strong>Ink Deep</strong><span>Reef Survey</span></div>
+    </div>
+
+    <nav class="views" aria-label="Camera view">
+      <button type="button" data-mode="cone" aria-pressed="true"><span aria-hidden="true">◇</span> Run</button>
+      <button type="button" data-mode="explore" aria-pressed="false"><span aria-hidden="true">✦</span> Swim</button>
+      <button type="button" data-mode="top" aria-pressed="false"><span aria-hidden="true">▤</span> Map</button>
+    </nav>
+
+    <form class="seed-form" id="seed-form">
+      <label for="seed">Seed</label>
+      <input id="seed" name="seed" spellcheck="false" autocomplete="off" maxlength="64" required>
+      <button type="submit" class="primary">Generate</button>
+      <button type="button" class="icon-button" id="random" title="Generate a random seed" aria-label="Generate a random seed">⤨</button>
+    </form>
+  </header>
+
+  <main class="survey">
+    <section class="stage" aria-labelledby="view-title">
+      <div class="viewport" id="viewport" aria-busy="true">
+        <canvas id="scene" tabindex="0" aria-label="Interactive three-dimensional reef. Use the view buttons to orbit the run, swim in a layer, or view the layer from above."></canvas>
+        <div class="view-heading">
+          <div class="eyebrow" id="view-kicker">Run overview</div>
+          <h1 id="view-title">The descent</h1>
+          <p id="view-subtitle">Surveying the reef…</p>
+        </div>
+        <button type="button" id="reset-camera" class="icon-button reset-camera" aria-label="Reset camera" title="Reset camera">⌾</button>
+        <div id="swim-stats" class="swim-stats" hidden><span>✦ <strong id="lumen-total">0</strong> lumens</span><span>○ <strong id="bubble-total">0</strong> bubbles</span></div>
+        <div id="status" class="status" role="status">Surveying the reef…</div>
+        <div id="hover" class="hover-card" hidden></div>
+        <div id="arrival" class="arrival" hidden></div>
+        <div id="mini-wrap" class="mini-wrap" hidden>
+          <canvas id="minimap" width="208" height="136" aria-label="Current layer minimap"></canvas>
+          <span aria-hidden="true">N</span>
+        </div>
+        <div class="scene-bottom">
+          <div id="controls" class="controls">
+            <span><kbd>Drag</kbd> Orbit</span>
+            <span><kbd>Wheel</kbd> Zoom</span>
+            <span><kbd>Right drag</kbd> Pan</span>
+          </div>
+          <button type="button" id="dive" class="primary dive" hidden>Descend <span aria-hidden="true">↓</span></button>
+        </div>
+      </div>
+
+      <div class="view-tools">
+        <fieldset class="overlays">
+          <legend class="sr-only">Terrain overlays</legend>
+          <label><input id="show-biomes" type="checkbox"><span>Biome colors</span></label>
+          <label title="Show the route network in Run and Map"><input id="show-routes" type="checkbox" checked><span>Dive routes</span></label>
+          <label><input id="show-entities" type="checkbox" checked><span>POIs &amp; life</span></label>
+          <label title="Expose the interior of the reef in Run"><input id="show-section" type="checkbox" checked><span>Run cutaway</span></label>
+          <label title="Reveal the swimmer through foreground rock in Swim"><input id="show-occlusion" type="checkbox" checked><span>Rock cutout</span></label>
+        </fieldset>
+        <output id="world-status" class="world-status">Waiting for terrain</output>
+      </div>
+    </section>
+
+    <aside class="inspector" aria-label="Survey data">
+      <section class="panel depth-panel" aria-labelledby="depth-title">
+        <div class="panel-heading"><h2 id="depth-title">Depth chart</h2><span id="layer-total" class="mono"></span></div>
+        <ol id="layer-list" class="layers"></ol>
+      </section>
+
+      <section class="panel detail-panel" aria-label="Run diagnostics">
+        <div class="panel-tabs" role="group" aria-label="Inspector content">
+          <button type="button" data-panel="run" aria-pressed="true">Run checks</button>
+          <button type="button" data-panel="layer" aria-pressed="false">Layer details</button>
+        </div>
+        <div id="run-panel" class="detail-body"></div>
+        <div id="layer-panel" class="detail-body" hidden></div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <span id="footer-run">Seeded terrain prototype</span>
+    <details class="help" id="help">
+      <summary>Controls &amp; legend</summary>
+      <div class="help-panel">
+        <h2>Controls</h2>
+        <p><kbd>WASD</kbd> or <kbd>↑↓←→</kbd> to swim. Click water to chart a path. Press <kbd>Shift</kbd> or <kbd>E</kbd> at a descent to dive.</p>
+        <p>Drag to orbit in Run or Swim. Right-drag to pan in Run or Map. Scroll to zoom. Select a depth in the chart to inspect it directly.</p>
+        <h2>Map markers</h2>
+        <ul class="legend">
+          <li><i class="dot dive-dot"></i> Dive</li>
+          <li><i class="dot poi-dot"></i> Point of interest</li>
+          <li><i class="dot mob-dot"></i> Hostile</li>
+          <li><i class="dot light-dot"></i> Lumen</li>
+          <li><i class="dot bubble-dot"></i> Bubble</li>
+          <li><i class="dot flora-dot"></i> Flora</li>
+        </ul>
+        <div id="biome-key" class="biome-key"></div>
+      </div>
+    </details>
+  </footer>
+  <script type="module" src="./src/survey.js"></script>
+</body>
+</html>

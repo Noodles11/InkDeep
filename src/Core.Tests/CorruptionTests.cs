@@ -65,7 +65,7 @@ public class CorruptionTests
         float hp = w.Player.Hp;
         for (int i = 0; i < 60; i++) w.Step(default);
         Assert.True(field.At(at) < CorruptionTuning.Clean);
-        Assert.Equal(hp, w.Player.Hp);
+        Assert.Equal(hp, w.Player.Hp, 0.05f);
         Assert.True(w.Cleansed > 0f);
     }
 
@@ -206,7 +206,7 @@ public class CorruptionTests
             w.Step(default);
         }
         Assert.True(root.Swing < 0f);
-        Assert.Equal(w.Run.MaxHp, w.Player.Hp);
+        Assert.Equal(w.Run.MaxHp, w.Player.Hp, 0.05f);
         // Too close: it rears back, then its head comes down on her and knocks her away.
         var near = Enumerable.Range(0, 64).Select(i => root.Position + new Vector2(MathF.Cos(i * 0.4f), MathF.Sin(i * 0.4f)) * 1.8f).First(q => w.Clear(q, 0.6f));
         w.Player.Position = w.Player.PrevPosition = near;
@@ -246,7 +246,7 @@ public class CorruptionTests
             w.Step(new PlaneInput { Dash = dash });
             if (w.Events.Any(e => e.Type == PlaneEventType.BlightrootSlam)) break;
         }
-        Assert.Equal(hp, w.Player.Hp);
+        Assert.Equal(hp, w.Player.Hp, 0.05f);
     }
 
     [Fact]
@@ -294,7 +294,7 @@ public class CorruptionTests
                 w.Step(new PlaneInput { Dash = true, Move = Vector2.Zero });
             else w.Step(default);
         }
-        Assert.Equal(hp, w.Player.Hp);
+        Assert.Equal(hp, w.Player.Hp, 0.05f);
     }
 
     [Fact]
@@ -552,13 +552,13 @@ public class CorruptionTests
         // Kept clean of the field, and far from the start.
         Assert.Equal(0f, w.Corruption!.At(spring.Position));
         Assert.True(System.Numerics.Vector2.Distance(spring.Position, map.Start.Position) >= SpringTuning.FromStart);
-        // Corrupted to three quarters, she bathes: it drains steadily until she is wholly clean.
-        w.Player.Hp = w.Run.MaxHp * 0.25f;
+        // Low, she bathes: it fills her steadily until she is whole (within what it holds).
+        w.Player.Hp = w.Run.MaxHp * 0.6f;
         w.Player.Position = w.Player.PrevPosition = spring.Position;
         w.Step(default);
         Assert.Contains(w.Events, e => e.Type == PlaneEventType.SpringEntered);
         float after1 = w.Player.Hp;
-        Assert.True(after1 > w.Run.MaxHp * 0.25f && after1 < w.Run.MaxHp);
+        Assert.True(after1 > w.Run.MaxHp * 0.6f && after1 < w.Run.MaxHp);
         bool cleansed = false;
         for (int i = 0; i < 4 * 60 && !cleansed; i++)
         {
@@ -566,7 +566,7 @@ public class CorruptionTests
             cleansed = w.Events.Any(e => e.Type == PlaneEventType.SpringCleansed);
         }
         Assert.True(cleansed);
-        Assert.Equal(w.Run.MaxHp, w.Player.Hp);
+        Assert.Equal(w.Run.MaxHp, w.Player.Hp, 0.05f);
     }
 
     [Fact]
@@ -592,7 +592,8 @@ public class CorruptionTests
         w.Player.Hp = w.Run.MaxHp;
         Go(spring.Position, 10);
         Go(outside);
-        Assert.Equal(spring.PoolMax, spring.Pool);
+        // (Only the glow's sip of her lumens.)
+        Assert.Equal(spring.PoolMax, spring.Pool, 0.01f);
         // Hurt, she bathes a moment and leaves: what it gave her is gone from its store, and it still shines.
         float hp = w.Player.Hp = w.Run.MaxHp * 0.3f;
         Go(spring.Position, 20);
@@ -614,7 +615,7 @@ public class CorruptionTests
         // Back in it, hurt: it heals no more.
         hp = w.Player.Hp = w.Run.MaxHp * 0.3f;
         Go(spring.Position, 60);
-        Assert.Equal(hp, w.Player.Hp, 2);
+        Assert.Equal(hp, w.Player.Hp, 0.05f);
         Assert.False(spring.Bathing);
     }
 
@@ -768,7 +769,7 @@ public class CorruptionTests
     }
 
     static Murkling? BudAt(PlaneWorld w, Vector2 at, bool prime, bool drink = true) =>
-        (Murkling?)typeof(PlaneWorld).GetMethod("Bud", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(w, new object[] { at, -1, prime, drink, false });
+        (Murkling?)typeof(PlaneWorld).GetMethod("Bud", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(w, new object[] { at, -1, prime, drink, false, false });
 
     /// <summary>The densest open cell of the level at least this far from her.</summary>
     /// <summary>A dense spot with a prime's ink within 7 m.</summary>
@@ -812,14 +813,17 @@ public class CorruptionTests
         Assert.Contains(w.Events, e => e.Type == PlaneEventType.GuardiansWoke);
         Assert.True(root.Guarded);
         float interval = BlightTuning.GuardInterval / (1f + BlightTuning.GuardPerMenace * w.Menace);
+        bool buddedInRing = false;
         for (int i = 0; i < (int)((interval + 1f) * 60f); i++)
         {
             if (i % 60 == 0) root.Corruption.Hit(1f);
             w.Step(default);
+            buddedInRing |= w.Events.Any(e => e.Type == PlaneEventType.MurklingBud
+                && Vector2.Distance(e.Position, root.Position) is >= BlightTuning.GuardNear - 0.01f and <= BlightTuning.GuardFar + 0.01f
+                && w.Murklings.Any(m => m.Alive && m.Area == root.Area && m.Position == e.Position));
         }
         // A guardian budded in its ring, even though its area had been spent.
-        Assert.Contains(w.Murklings, m => m.Alive && m.Area == root.Area
-            && Vector2.Distance(m.Position, root.Position) is >= BlightTuning.GuardNear - 0.01f and <= BlightTuning.GuardFar + 0.01f);
+        Assert.True(buddedInRing);
         // Left alone for the window, it calms down.
         for (int i = 0; i < (int)((BlightTuning.GuardWindow + 0.2f) * 60f); i++) w.Step(default);
         Assert.False(root.Guarded);
@@ -930,12 +934,12 @@ public class CorruptionTests
         Assert.Equal(BlightTuning.ThrowDamage * 2.5f, shot!.Damage, 2);
         Assert.Equal(BlightTuning.ThrowRadius * 2.5f, shot.Radius, 3);
 
-        // Freed: it always leaves shells.
+        // Freed: no shells (0.167.0: a mob's loot is lumens alone).
         int shells = w.Shells.Count;
         w.Shots.Add(Light(m.Position, m.Corruption.Max + 1f));
         w.Step(default);
         Assert.False(m.Alive);
-        Assert.InRange(w.Shells.Count - shells, BlightTuning.PrimeShellsMin, BlightTuning.PrimeShellsMax + 3);
+        Assert.Equal(shells, w.Shells.Count);
         // And it breaks apart into five murklings, already out, each made of a murkling's ink of its own; the rest is cleansed.
         var pieces = w.Murklings.Where(x => x.Alive && !x.Prime && !x.Budding).ToList();
         Assert.Equal(BlightTuning.PrimeSplit, pieces.Count);
@@ -1013,13 +1017,12 @@ public class CorruptionTests
         // (Measured off to the side of where it landed: her own light cleanses under her.)
         var side = t.Position + new Vector2(1.6f, 0f);
         Assert.True(w.Corruption.At(t.Position) > 0.3f || w.Corruption.At(side) > 0.2f, "it stains clean ground it lands on");
-        // Resting or rolling, her light frees it: shells and a cleansed patch.
+        // Resting or rolling, her light frees it: a cleansed patch (and no shells, 0.167.0).
         int shells = w.Shells.Count + w.Run.Shells;
         w.Shots.Add(Light(t.Position, t.Corruption.Max + 1f));
         w.Step(default);
         Assert.False(t.Alive);
-        // (She is right there: some may be in her purse already.)
-        Assert.True(w.Shells.Count + w.Run.Shells - shells >= ThumpTuning.ShellsMin);
+        Assert.Equal(shells, w.Shells.Count + w.Run.Shells);
         Assert.True(w.Corruption.At(t.Position) < 0.05f);
     }
 

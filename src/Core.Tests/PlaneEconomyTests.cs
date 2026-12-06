@@ -81,46 +81,25 @@ public class PlaneEconomyTests
     }
 
     [Fact]
-    public void EveryFreedMobDropsOneShell_SometimesAHeartToo()
+    public void A_freed_mob_leaves_no_shell()
     {
-        // Free every mob of several levels: each leaves exactly one shell, and now and then a heart beside it.
-        int mobs = 0, hearts = 0;
+        // (0.167.0) A mob's loot is lumens alone.
+        int mobs = 0;
         foreach (var id in TestLevels.All(p => !p.HasBoss).Take(6))
         {
             var w = new PlaneWorld(TestLevels.Get(id), new Tuning(), new PlaneRun(Catalog.Value, new Tuning()));
             foreach (var mob in w.Mobs.ToList())
             {
-                int shellsBefore = w.Shells.Count, heartsBefore = w.Hearts.Count;
+                int shellsBefore = w.Shells.Count;
                 mob.Hp = 0.001f;
                 w.Shots.Add(new PlaneShot { Position = mob.Position, Line = mob.Position, Velocity = Vector2.UnitX, Life = 1f, FromPlayer = true, Damage = 1f });
                 w.Step(default);
                 if (mob.Alive) continue;
                 mobs++;
-                Assert.Equal(1, w.Shells.Count - shellsBefore);
-                if (w.Hearts.Count > heartsBefore) hearts++;
+                Assert.Equal(shellsBefore, w.Shells.Count);
             }
         }
         Assert.True(mobs >= 40, $"{mobs} mobs");
-        Assert.InRange(hearts / (float)mobs, 0f, 0.16f);
-    }
-
-    [Fact]
-    public void AHeartHealsHerOnlyWhenHurt()
-    {
-        var w = World();
-        w.Mobs.Clear();
-        var heart = new PlaneHeart { Position = w.Player.Position };
-        w.Hearts.Add(heart);
-        w.Step(default);
-        Assert.False(heart.Taken);
-        Assert.Single(w.Hearts);
-
-        w.Player.Hp = 50f;
-        w.Step(default);
-        Assert.True(heart.Taken);
-        Assert.Empty(w.Hearts);
-        Assert.Equal(50f + PlaneEconomyTuning.HeartHeal, w.Player.Hp);
-        Assert.Contains(w.Events, e => e.Type == PlaneEventType.HeartCollected);
     }
 
     /// <summary>The first shop level whose shop rolled a pearl.</summary>
@@ -180,7 +159,7 @@ public class PlaneEconomyTests
         w.Player.Hp = 40f;
         w.Step(default);
         Assert.True(health.Sold);
-        Assert.Equal(40f + PlaneEconomyTuning.HealthAmount, w.Player.Hp);
+        Assert.Equal(40f + PlaneEconomyTuning.HealthAmount, w.Player.Hp, 0.05f);
         Assert.Equal(50 - PlaneEconomyTuning.HealthPrice, w.Run.Shells);
     }
 
