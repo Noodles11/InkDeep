@@ -142,7 +142,7 @@ public partial class TopDownMain
         reef.Reset((long)sea.ReefSeed, sea.Cutoff, (x0, z0, band) =>
             System.Math.Abs(band - sea.Slice) <= 1 ? sea.Nudges(x0, z0, 1) : System.Array.Empty<ReefField.Nudge>(), sea.Slice, sea.Finite);
         _waitingForReef = !reef.HasTiles;
-        if (_waitingForReef && !_splash.Visible) _blackout.Set(1f, loading: true);
+        if (_waitingForReef && !_splash.Visible && !_booting) _blackout.Set(1f, loading: true);
         if (sea.Finite is not null && !shape.Map.Barren)
             foreach (var tile in reef.Tiles.Where(tile => tile.Band == sea.Slice && !reef.HasDecor(tile)))
                 _seaDecorWaiting[(tile.X, tile.Z)] = tile;
@@ -267,14 +267,16 @@ public partial class TopDownMain
     }
 
     /// <summary>The places and life of the window come into the sim with the level, once its sim is made (its tiles' decoration as they stream in).</summary>
-    void AddSeaPlaces()
+    async Task AddSeaPlaces()
     {
         if (Sea is not { } sea || _map.Barren) return;
         // (The arena first: the places' life and light features keep out of it.)
         SyncSeaArena(entering: true);
+        await Breathe();
         foreach (var route in _levelShape!.SeaRoutes) _world.AddSeaRoute(route, _seaW);
         AddSeaPlacesIn(sea, _seaW, _seaW + new SVec(LevelMap.Seeded));
-        AddSeaLife(entering: true);
+        await Breathe();
+        await AddingSeaLife(moved: false, entering: true);
     }
 
     void AddSeaPlacesIn(OpenSea sea, SVec min, SVec max)
@@ -285,7 +287,10 @@ public partial class TopDownMain
 
     /// <summary>Each tile of the sea lying whole in the window, its life not yet come in: its fish (PlaneWorld.AddSeaLife).</summary>
     /// <param name="entering">The level is being entered: the views EnterLevel shows itself after are left to it (shown twice was a hitch).</param>
-    void AddSeaLife(bool moved = false, bool entering = false)
+    void AddSeaLife(bool moved = false, bool entering = false) => Done(AddingSeaLife(moved, entering));
+
+    /// <summary>AddSeaLife, a tile a piece while she dives in (Breathe).</summary>
+    async Task AddingSeaLife(bool moved, bool entering)
     {
         if (Sea is not { } sea || _map.Barren) return;
         bool added = moved;
@@ -303,6 +308,7 @@ public partial class TopDownMain
             var place = sea.Places.In(inSea, inSea + new System.Numerics.Vector2(Tile)).Select(p => (System.Numerics.Vector2?)(p.At - _seaW)).FirstOrDefault();
             _world.AddSeaLife(min, max, inSea, place);
             added = true;
+            await Breathe();
         }
         // (The light features' views are drawn where they lie: shown again as they come, go and move.)
         if (!added || _opticWalls is null) return;

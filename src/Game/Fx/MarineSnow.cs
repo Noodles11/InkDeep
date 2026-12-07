@@ -123,6 +123,16 @@ public partial class MarineSnow : Node3D
         }
     }
 
+    /// <summary>Where each dot is (world), and how many are drawn (the title thins its own to the game's count as she dives in).</summary>
+    public Vector3[] Positions => _positions;
+    public int Drawn { set => _multimesh.VisibleInstanceCount = value; }
+
+    /// <summary>The dots where another's were (the title's, handed over as she dives in): as many as both have.</summary>
+    public void Adopt(Vector3[] positions)
+    {
+        for (int i = 0; i < Math.Min(Count, positions.Length); i++) _positions[i] = positions[i];
+    }
+
     /// <summary>Moves every dot with the world (the dive moves the new level back to the origin).</summary>
     public void Shift(Vector3 by)
     {

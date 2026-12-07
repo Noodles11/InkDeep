@@ -550,6 +550,9 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.187.0, diving in:** starting a run from the title (new or saved) no longer cuts to a loading screen: she
+  settles centre screen with the game's camera and dives on while the game builds itself between frames, the reef
+  rising round her as she lands and the HUD sliding in after (TITLE-MENU.md §5, "Starting a run").
 - **0.186.0, finite seeded reefs:** new runs dive through a finite reef built from the dive seed (`FiniteReef`,
   §4): chambers and passages behind an outer wall, several marked shafts down from each depth, a three-dimensional
   biome field, the Bedrock Leviathan's arena at Depth 11 (merged from the `seeded-reef` branch).

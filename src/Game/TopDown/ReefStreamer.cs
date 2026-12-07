@@ -418,6 +418,8 @@ public partial class ReefStreamer : Node3D
             Mesh = mesh, MaterialOverride = material, Position = PositionOf(key),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             CustomAabb = new Aabb(new Vector3(0f, -ReefField.Band, 0f), new Vector3(ReefField.Tile, ReefField.Band, ReefField.Tile)),
+            // (Seen as she dives in, before the level's life: CameraRig.DiveLayer.)
+            Layers = 1u | CameraRig.DiveLayer,
         };
         // The cut at her plane (reef_plane_cap.gdshader): the rock's hatched inside where the rock over her plane is hidden.
         var cap = new ShaderMaterial { Shader = CapShader };
@@ -426,7 +428,7 @@ public partial class ReefStreamer : Node3D
         var line = new ShaderMaterial { Shader = LineShader, RenderPriority = 1 };
         line.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("density_field"), material.GetShaderParameter(OctoShoots.Game.Fx.SN.Of("density_field")));
         cap.NextPass = line;
-        node.AddChild(new MeshInstance3D { Mesh = CapQuad, MaterialOverride = cap, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = node.CustomAabb });
+        node.AddChild(new MeshInstance3D { Mesh = CapQuad, MaterialOverride = cap, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = node.CustomAabb, Layers = node.Layers });
         var (highest, lowest) = Visible();
         node.Visible = key.Band - _slice >= highest && key.Band - _slice <= lowest;
         AddChild(node);

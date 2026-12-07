@@ -220,11 +220,12 @@ public partial class HudView : Control
     float _titleAge = 99f, _titleShown;
 
     /// <summary>She has arrived on a level: its name (the big line) and where it is (the small one) show for a moment.</summary>
-    public void ShowTitle(string title, string subtitle)
+    public void ShowTitle(string title, string subtitle, bool shown = false)
     {
         _title = title;
         _subtitle = subtitle;
-        _titleAge = 0f;
+        // (Shown: already in place, handed over from the dive's caption, so it stays without fading in.)
+        _titleAge = shown ? TitleIn : 0f;
     }
 
     /// <summary>The title card, top centre: the name large, where it is small above it, both outlined; no box.</summary>
@@ -244,21 +245,33 @@ public partial class HudView : Control
         Outlined(font, new Vector2((Size.X - ts.X) * 0.5f, Margin + 58f + Top + drift), _title, 34, new Color(1f, 0.96f, 0.9f, a), a);
     }
 
-    void DrawPassageTitle(Font font, float alpha)
+    void DrawPassageTitle(Font font, float alpha) => DrawPassageTitle(this, font, Size, _title, _subtitle, alpha);
+
+    /// <summary>
+    /// The level's title, bottom left (the Lantern Passage look): where it is small over its name. Drawn here as she
+    /// arrives, and in the same place by the dive's loading caption (DiveCaption) before it.
+    /// </summary>
+    public static void DrawPassageTitle(CanvasItem on, Font font, Vector2 size, string title, string where, float alpha)
     {
-        string prefix = _title + " · ";
-        string subtitle = _subtitle.StartsWith(prefix, StringComparison.Ordinal) ? _subtitle[prefix.Length..] : _subtitle;
-        var p = new Vector2(29f, Size.Y - 35f + (1f - alpha) * 8f);
-        Outlined(TitleStyle.Mono, p + new Vector2(1f, -40f), subtitle.ToUpperInvariant(), 13, VisualStudy.Rule with { A = alpha }, alpha);
-        Outlined(font, p, _title, 34, VisualStudy.Paper with { A = alpha }, alpha);
+        string prefix = title + " · ";
+        string subtitle = where.StartsWith(prefix, StringComparison.Ordinal) ? where[prefix.Length..] : where;
+        var p = new Vector2(29f, size.Y - 35f + (1f - alpha) * 8f);
+        Outlined(on, TitleStyle.Mono, p + new Vector2(1f, -40f), subtitle.ToUpperInvariant(), 13, VisualStudy.Rule with { A = alpha }, alpha);
+        Outlined(on, font, p, title, 34, VisualStudy.Paper with { A = alpha }, alpha);
     }
 
     /// <summary>The HUD's one text style: light text with a soft dark outline, readable on bright sand and in the deeps.</summary>
-    void Outlined(Font font, Vector2 at, string text, int size, Color color, float alpha = 1f)
+    void Outlined(Font font, Vector2 at, string text, int size, Color color, float alpha = 1f) => Outlined(this, font, at, text, size, color, alpha);
+
+    public static void Outlined(CanvasItem on, Font font, Vector2 at, string text, int size, Color color, float alpha = 1f,
+        HorizontalAlignment align = HorizontalAlignment.Left, float width = -1f)
     {
-        DrawStringOutline(font, at, text, HorizontalAlignment.Left, -1, size, Mathf.Max(4, size / 4), new Color(0f, 0f, 0f, 0.7f * alpha));
-        DrawString(font, at, text, HorizontalAlignment.Left, -1, size, color);
+        on.DrawStringOutline(font, at, text, align, width, size, Mathf.Max(4, size / 4), new Color(0f, 0f, 0f, 0.7f * alpha));
+        on.DrawString(font, at, text, align, width, size, color);
     }
+
+    /// <summary>The HUD's scale: it is laid out on a 1080-line screen and scaled with the window, so it keeps its share of it.</summary>
+    public static float ScaleFor(Vector2 screen) => Mathf.Clamp(Mathf.Pow(screen.Y / 1080f, 0.6f), 0.7f, 2f);
 
     float _bossHp, _bossTrail, _bossShown, _bossFlash, _bossHold;
     string _bossName = "";
@@ -511,6 +524,37 @@ public partial class HudView : Control
     /// <summary>A flight's progress along its arc: it leaps off, then speeds in to the counter.</summary>
     static float FlightEase(float t) => t * t * (3f - 2f * t) * 0.6f + t * t * 0.4f;
 
+    /// <summary>
+    /// Diving in, the HUD comes in from beyond the screen's edges once she lands (0 off → 1 in place, TopDownMain.Boot),
+    /// each part along the line from the screen's middle through it.
+    /// </summary>
+    public float Arrive
+    {
+        get => _arrive;
+        set
+        {
+            _arrive = value;
+            if (_lumenGauge is not null)
+            {
+                float lift = Arriving(LumenBar.GetCenter(), Size, value).Y;
+                _lumenGauge.OffsetTop = LumenBarTop - LumenBarRim + lift;
+                _lumenGauge.OffsetBottom = LumenBarTop + LumenBarHeight + LumenBarRim + lift;
+            }
+            QueueRedraw();
+        }
+    }
+    float _arrive = 1f;
+
+    /// <summary>How far a part at <paramref name="at"/> stands off its place as the HUD arrives: out from the screen's middle, past the edge.</summary>
+    public static Vector2 Arriving(Vector2 at, Vector2 size, float arrive)
+    {
+        if (arrive >= 1f) return Vector2.Zero;
+        var from = at - size * 0.5f;
+        var way = from.LengthSquared() > 1f ? from.Normalized() : Vector2.Up;
+        float left = 1f - Mathf.Clamp(arrive, 0f, 1f);
+        return way * left * left * left * size.Length() * 0.6f;
+    }
+
     public override void _Draw()
     {
         var font = ThemeDB.FallbackFont;
@@ -520,6 +564,8 @@ public partial class HudView : Control
         var at = new Vector2(Margin, Size.Y - Margin - 4f);
 
         DrawTitle(font);
+        // (What sits at the top comes in from above as the HUD arrives.)
+        DrawSetTransform(Arriving(LumenBar.GetCenter(), Size, _arrive));
         // The run's clock, with its setting on: small and faint, top left.
         if (ShowClock) Outlined(font, _adventure ? new Vector2(Size.X - Margin - 48f, LumenBar.End.Y + 20f) : new Vector2(Margin, Margin + 16f), Clock(Elapsed), 16, new Color(1f, 1f, 1f, 0.7f));
 
@@ -563,6 +609,7 @@ public partial class HudView : Control
         {
             DrawLumens(font);
             DrawDanger(font);
+            DrawSetTransform(Vector2.Zero);
         }
         // Shells, bottom left (her pearls circle her bell instead: PearlOrbitView): brightens and swells with each one
         // collected.

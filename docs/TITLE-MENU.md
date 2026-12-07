@@ -316,10 +316,25 @@ The title uses the **surface & dive** language of the banner prototype, so every
 - Closing makes it **dive** (a small hop, then down and out, with a stream of bubbles, 380 ms).
 - Tabs switch with a horizontal slide of the grid (200 ms) and a cross-fade of the detail pane.
 
-**Starting a run**
-- The menu fades and Clementine swims off to the right, the camera following her.
-- The loading splash, with its seed and level, shows over that shot while the level is made.
-- The game takes over at least 2.4 s in, fading from that shot to the level.
+**Starting a run: diving in (0.187.0)**
+- On **Dive** (a new run or a save) the menu fades, Clementine glides to the centre of the screen and the camera
+  settles to the game's own tilt and framing (turning flat, `CameraRig.SetFlat`, once it frames as the game does).
+- She then dives as she does between levels: a plunge head-down, then upright and glowing, sinking on at a steady
+  cruise while the water's motes stream up past her. The title's sand falls away into the deep and the water eases
+  into the level's look, so the open water matches the game's when it takes over.
+- Her caption sits where the game shows it: the level's name bottom-left (as the HUD's passage title), and the
+  jelly, the dive and the banked pearls and shells bottom-right (`DiveCaption`). It shows only once the level's own
+  name is known.
+- The game scene is loaded on a thread (`ResourceLoader.LoadThreadedRequest`) and its sounds and shaders on workers
+  (`TopDownMain.Warm`). It takes over without a cut: her bell, the motes, her sinking speed and the caption carry
+  across (`RunLaunch.Diving`, `Sink`, `Sunk`, `Snow`, `Captioned`).
+- The game builds itself in short pieces between frames (`TopDownMain.Boot`: `_Ready` awaits `Breathe()` after each
+  costly step, about 8 ms a frame, and compiles the game's shaders one a frame first), drawing only what is on
+  `CameraRig.DiveLayer` meanwhile (her, the motes, the reef's tiles), so she never stops sinking.
+- When the level is made the reef rises round her from below, braking as she lands (held until its band is
+  streamed); then the level's life shows, her caption's title passes to the HUD, and the HUD's pieces (the lumen bar,
+  the minimap, the edge arrows) slide in from outside the screen (0.9 s).
+- Started directly (debug flags, verification) the game boots as before, in one go.
 
 **Pearl tiles in the Sea-pedia**
 - Tiles turn slowly; on focus they grow 8% and catch a glint.

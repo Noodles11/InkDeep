@@ -151,78 +151,7 @@ public partial class Sfx : Node
             AddChild(p);
             _recorded.Add(p);
         }
-        _sounds["shot"] = Make(0.11f, (t, n) => Sweep(t, 0.11f, 620f, 170f) * Env(t, 0.004f, 0.11f) * 0.5f + n * Env(t, 0.002f, 0.05f) * 0.25f);
-        _sounds["hit"] = Make(0.16f, (t, n) => Sweep(t, 0.16f, 320f, 80f) * Env(t, 0.002f, 0.16f) * 0.7f + n * Env(t, 0.001f, 0.06f) * 0.5f);
-        _sounds["splat"] = Make(0.12f, (t, n) => n * Env(t, 0.002f, 0.12f) * 0.3f);
-        _sounds["dash"] = Make(0.38f, (t, n) => n * Env(t, 0.03f, 0.38f) * 0.45f + Sweep(t, 0.38f, 140f, 60f) * Env(t, 0.01f, 0.3f) * 0.3f);
-        _sounds["jet"] = Make(0.24f, (t, n) => n * Env(t, 0.02f, 0.24f) * 0.18f + Sweep(t, 0.24f, 110f, 70f) * Env(t, 0.01f, 0.2f) * 0.15f);
-        _sounds["enemy_shot"] = Make(0.22f, (t, n) => MathF.Sign(Sweep(t, 0.22f, 950f, 300f)) * Env(t, 0.003f, 0.22f) * 0.22f);
-        _sounds["hurt"] = Make(0.3f, (t, n) => Sweep(t, 0.3f, 140f, 45f) * Env(t, 0.002f, 0.3f) * 0.9f + n * Env(t, 0.001f, 0.08f) * 0.4f);
-        _sounds["die"] = Make(0.45f, (t, n) => MathF.Sin(MathF.Tau * (300f + 400f * MathF.Floor(t * 14f % 3f)) * t) * Env(t, 0.003f, 0.45f) * 0.4f);
-        _sounds["land"] = Make(0.14f, (t, n) => (Sweep(t, 0.14f, 90f, 50f) * 0.6f + n * 0.3f) * Env(t, 0.002f, 0.14f) * 0.5f);
-        _sounds["boom"] = Make(0.5f, (t, n) => (Sweep(t, 0.5f, 120f, 30f) * 0.8f + n * 0.7f) * Env(t, 0.002f, 0.5f) * 0.8f);
-        _sounds["zap"] = Make(0.14f, (t, n) => MathF.Sign(MathF.Sin(MathF.Tau * (900f + 600f * n) * t)) * Env(t, 0.001f, 0.14f) * 0.2f);
-        _sounds["bounce"] = Make(0.08f, (t, n) => Sweep(t, 0.08f, 500f, 900f) * Env(t, 0.002f, 0.08f) * 0.3f);
-        _sounds["freeze"] = Make(0.3f, (t, n) => MathF.Sin(MathF.Tau * 2200f * t) * MathF.Sin(MathF.Tau * 31f * t) * Env(t, 0.003f, 0.3f) * 0.25f);
-        _sounds["beam"] = Make(0.42f, (t, n) => (MathF.Sin(MathF.Tau * 330f * t) + 0.5f * MathF.Sin(MathF.Tau * 661f * t)) * Env(t, 0.01f, 0.42f) * 0.3f);
-        _sounds["item"] = Make(0.6f, (t, n) => MathF.Sin(MathF.Tau * (523f * (t < 0.15f ? 1f : t < 0.3f ? 1.26f : 1.5f)) * t) * Env(t, 0.005f, 0.6f) * 0.35f);
-        _sounds["synergy"] = Make(0.9f, (t, n) => (MathF.Sin(MathF.Tau * 523f * t) + MathF.Sin(MathF.Tau * 659f * t) + MathF.Sin(MathF.Tau * 784f * t)) * Env(t, 0.01f, 0.9f) * 0.2f);
-        _sounds["active"] = Make(0.35f, (t, n) => (Sweep(t, 0.35f, 200f, 600f) * 0.5f + n * 0.3f) * Env(t, 0.005f, 0.35f) * 0.5f);
-        // A soft "bloop" as a bubble leaves the tentacle, and a bright pop when one bursts.
-        _sounds["throw"] = Make(0.13f, (t, n) => Sweep(t, 0.13f, 260f, 620f) * Env(t, 0.006f, 0.13f) * 0.5f + n * Env(t, 0.002f, 0.03f) * 0.08f);
-        _sounds["pop"] = Make(0.07f, (t, n) => (Sweep(t, 0.07f, 1500f, 700f) * 0.5f + n * 0.5f) * Env(t, 0.001f, 0.07f) * 0.45f);
-        // A tiny starfish whizzing off, and a ninja popping out of its anemone.
-        _sounds["star"] = Make(0.18f, (t, n) => (Sweep(t, 0.18f, 2400f, 900f) * 0.35f + n * 0.3f) * Env(t, 0.003f, 0.18f) * 0.5f);
-        _sounds["emerge"] = Make(0.22f, (t, n) => (Sweep(t, 0.22f, 220f, 520f) * 0.5f + n * 0.25f) * Env(t, 0.01f, 0.22f) * 0.55f);
-        _sounds["coin"] = Make(0.16f, (t, n) => (MathF.Sin(MathF.Tau * 1320f * t) + 0.6f * MathF.Sin(MathF.Tau * (t < 0.05f ? 990f : 1760f) * t)) * Env(t, 0.002f, 0.16f) * 0.22f);
-        _sounds["chime"] = Make(0.5f, (t, n) => (MathF.Sin(MathF.Tau * 880f * t) + MathF.Sin(MathF.Tau * 1318f * t) * 0.6f) * Env(t, 0.01f, 0.5f) * 0.18f);
-        // Creature calls: a barracuda's hiss, a pufferling's squeak, clicks for the hard-shelled, a gurgle for the soft.
-        _sounds["hiss"] = Make(0.5f, (t, n) => n * Env(t, 0.05f, 0.5f) * 0.55f + Sweep(t, 0.5f, 1800f, 3200f) * Env(t, 0.05f, 0.5f) * 0.12f);
-        _sounds["squeak"] = Make(0.2f, (t, n) => Sweep(t, 0.2f, 900f, 2200f) * Env(t, 0.004f, 0.2f) * 0.4f);
-        _sounds["click"] = Make(0.2f, (t, n) => MathF.Sign(MathF.Sin(MathF.Tau * 260f * t)) * Env(t, 0.001f, 0.03f) * 0.3f + MathF.Sign(MathF.Sin(MathF.Tau * 330f * (t - 0.09f))) * (t > 0.09f ? Env(t - 0.09f, 0.001f, 0.03f) : 0f) * 0.3f);
-        _sounds["gurgle"] = Make(0.35f, (t, n) => MathF.Sin(MathF.Tau * (180f + 60f * MathF.Sin(t * 40f)) * t) * Env(t, 0.01f, 0.35f) * 0.4f + n * Env(t, 0.005f, 0.1f) * 0.1f);
-        // Light bubbles: a soft glassy tone as two merge (played higher the more it holds), and a struck bell when a big
-        // one frees a creature.
-        _sounds["merge"] = Make(0.42f, (t, n) => (MathF.Sin(MathF.Tau * 660f * t) + 0.45f * MathF.Sin(MathF.Tau * 1320f * t) + 0.2f * MathF.Sin(MathF.Tau * 1980f * t)) * Env(t, 0.012f, 0.42f) * 0.16f);
-        _sounds["lamp_switch"] = LampSwitch();
-        _sounds["bell_ring"] = Make(1.6f, (t, n) => (MathF.Sin(MathF.Tau * 523f * t) * 0.5f + MathF.Sin(MathF.Tau * 1046f * t) * 0.3f * MathF.Exp(-t * 2f)
-            + MathF.Sin(MathF.Tau * 1255f * t) * 0.22f * MathF.Exp(-t * 3f) + MathF.Sin(MathF.Tau * 1568f * t) * 0.14f * MathF.Exp(-t * 4.5f)) * MathF.Min(1f, t / 0.003f) * MathF.Exp(-t * 2.2f) * 0.42f);
-        // The achievement banner: a rising four-note chime (C, E, G, C) and a soft whoosh as it leaves in smoke.
-        _sounds["ach_chime"] = Make(1.1f, (t, n) =>
-        {
-            float[] notes = { 523f, 659f, 784f, 1047f };
-            float v = 0f;
-            for (int i = 0; i < 4; i++)
-            {
-                float s0 = i * 0.11f;
-                if (t >= s0) v += (MathF.Sin(MathF.Tau * notes[i] * (t - s0)) + 0.3f * MathF.Sin(MathF.Tau * notes[i] * 2f * (t - s0))) * Env(t - s0, 0.004f, 1.1f - s0);
-            }
-            return v * 0.13f;
-        });
-        _sounds["whoosh"] = Make(0.5f, (t, n) => n * Env(t, 0.12f, 0.5f) * 0.3f + Sweep(t, 0.5f, 300f, 900f) * Env(t, 0.1f, 0.45f) * 0.05f);
-        // The curse den: a low beating drone as the dark closes round her; at an empty end, a laugh with no one behind it
-        // — a hollow "ha-ha-ha" falling in pitch, echoing back down the tunnel; the fountain's gulp and clink; and the
-        // rushing swell of being sent on.
-        _sounds["curse_enter"] = Make(1.8f, (t, n) => (MathF.Sin(MathF.Tau * 55f * t) + MathF.Sin(MathF.Tau * 58.5f * t) + 0.4f * MathF.Sin(MathF.Tau * 110f * t)) * MathF.Min(1f, t / 0.5f) * MathF.Max(0f, 1f - t / 1.8f) * 0.22f + n * Env(t, 0.6f, 1.8f) * 0.12f);
-        float[] delays = { 0f, 0.42f, 0.88f, 1.4f };
-        float[] gains = { 1f, 0.5f, 0.28f, 0.15f };
-        var voices = new float[delays.Length][,];
-        for (int k = 0; k < delays.Length; k++) voices[k] = LaughVoice(1f - 0.05f * k);
-        _sounds["curse_laugh"] = Make(3.2f, (t, n) =>
-        {
-            float v = 0f;
-            for (int k = 0; k < delays.Length; k++) v += Laugh(t - delays[k], 1f - 0.05f * k, n, voices[k]) * gains[k];
-            return v * (0.8f + 0.2f * MathF.Sin(MathF.Tau * 3.1f * t)) * 0.5f;
-        });
-        _sounds["spout"] = Make(0.32f, (t, n) => Sweep(t, 0.2f, 170f, 520f) * Env(t, 0.008f, 0.2f) * 0.45f + n * Env(t, 0.002f, 0.06f) * 0.15f
-            + (t > 0.1f ? MathF.Sin(MathF.Tau * 1760f * (t - 0.1f)) * Env(t - 0.1f, 0.002f, 0.22f) * 0.18f : 0f));
-        // The sand over the Crack draining away: a long low rumble with a hiss of pouring grains.
-        _sounds["sand_sink"] = Make(3.2f, (t, n) => (MathF.Sin(MathF.Tau * (48f - 6f * t) * t) * 0.5f + n * 0.6f) * MathF.Min(1f, t / 0.25f) * MathF.Max(0f, 1f - t / 3.2f) * 0.55f
-            + n * MathF.Abs(MathF.Sin(t * 31f)) * Env(t, 0.4f, 3.2f) * 0.2f);
-        // Pistol Shrimp Claw: a bubble collapsing, a sharp crack over a short low thump.
-        _sounds["snap"] = Make(0.32f, (t, n) => n * MathF.Min(1f, t / 0.0008f) * MathF.Exp(-t * 90f) * 0.9f
-            + MathF.Sin(MathF.Tau * (95f - 120f * t) * t) * MathF.Exp(-t * 14f) * 0.55f);
-        _sounds["nope"] = Make(0.12f, (t, n) => MathF.Sign(MathF.Sin(MathF.Tau * 140f * t)) * Env(t, 0.002f, 0.12f) * 0.15f);
+        foreach (var (name, sound) in Warm().Result) _sounds[name] = sound;
 
         for (int i = 0; i < 10; i++)
         {
@@ -476,7 +405,93 @@ public partial class Sfx : Node
         PlayAt(key, position, 2f, 0f);
     }
 
-    AudioStreamWav Make(float seconds, Func<float, float, float> sample)
+    /// <summary>The synthesized sounds, made once on a worker (the title starts it as a dive begins: 0.3 s kept off the frames).</summary>
+    static System.Threading.Tasks.Task<Dictionary<string, AudioStreamWav>>? _made;
+
+    public static System.Threading.Tasks.Task<Dictionary<string, AudioStreamWav>> Warm() => _made ??= System.Threading.Tasks.Task.Run(Synthesize);
+
+    static Dictionary<string, AudioStreamWav> Synthesize()
+    {
+        var _sounds = new Dictionary<string, AudioStreamWav>();
+        _sounds["shot"] = Make(0.11f, (t, n) => Sweep(t, 0.11f, 620f, 170f) * Env(t, 0.004f, 0.11f) * 0.5f + n * Env(t, 0.002f, 0.05f) * 0.25f);
+        _sounds["hit"] = Make(0.16f, (t, n) => Sweep(t, 0.16f, 320f, 80f) * Env(t, 0.002f, 0.16f) * 0.7f + n * Env(t, 0.001f, 0.06f) * 0.5f);
+        _sounds["splat"] = Make(0.12f, (t, n) => n * Env(t, 0.002f, 0.12f) * 0.3f);
+        _sounds["dash"] = Make(0.38f, (t, n) => n * Env(t, 0.03f, 0.38f) * 0.45f + Sweep(t, 0.38f, 140f, 60f) * Env(t, 0.01f, 0.3f) * 0.3f);
+        _sounds["jet"] = Make(0.24f, (t, n) => n * Env(t, 0.02f, 0.24f) * 0.18f + Sweep(t, 0.24f, 110f, 70f) * Env(t, 0.01f, 0.2f) * 0.15f);
+        _sounds["enemy_shot"] = Make(0.22f, (t, n) => MathF.Sign(Sweep(t, 0.22f, 950f, 300f)) * Env(t, 0.003f, 0.22f) * 0.22f);
+        _sounds["hurt"] = Make(0.3f, (t, n) => Sweep(t, 0.3f, 140f, 45f) * Env(t, 0.002f, 0.3f) * 0.9f + n * Env(t, 0.001f, 0.08f) * 0.4f);
+        _sounds["die"] = Make(0.45f, (t, n) => MathF.Sin(MathF.Tau * (300f + 400f * MathF.Floor(t * 14f % 3f)) * t) * Env(t, 0.003f, 0.45f) * 0.4f);
+        _sounds["land"] = Make(0.14f, (t, n) => (Sweep(t, 0.14f, 90f, 50f) * 0.6f + n * 0.3f) * Env(t, 0.002f, 0.14f) * 0.5f);
+        _sounds["boom"] = Make(0.5f, (t, n) => (Sweep(t, 0.5f, 120f, 30f) * 0.8f + n * 0.7f) * Env(t, 0.002f, 0.5f) * 0.8f);
+        _sounds["zap"] = Make(0.14f, (t, n) => MathF.Sign(MathF.Sin(MathF.Tau * (900f + 600f * n) * t)) * Env(t, 0.001f, 0.14f) * 0.2f);
+        _sounds["bounce"] = Make(0.08f, (t, n) => Sweep(t, 0.08f, 500f, 900f) * Env(t, 0.002f, 0.08f) * 0.3f);
+        _sounds["freeze"] = Make(0.3f, (t, n) => MathF.Sin(MathF.Tau * 2200f * t) * MathF.Sin(MathF.Tau * 31f * t) * Env(t, 0.003f, 0.3f) * 0.25f);
+        _sounds["beam"] = Make(0.42f, (t, n) => (MathF.Sin(MathF.Tau * 330f * t) + 0.5f * MathF.Sin(MathF.Tau * 661f * t)) * Env(t, 0.01f, 0.42f) * 0.3f);
+        _sounds["item"] = Make(0.6f, (t, n) => MathF.Sin(MathF.Tau * (523f * (t < 0.15f ? 1f : t < 0.3f ? 1.26f : 1.5f)) * t) * Env(t, 0.005f, 0.6f) * 0.35f);
+        _sounds["synergy"] = Make(0.9f, (t, n) => (MathF.Sin(MathF.Tau * 523f * t) + MathF.Sin(MathF.Tau * 659f * t) + MathF.Sin(MathF.Tau * 784f * t)) * Env(t, 0.01f, 0.9f) * 0.2f);
+        _sounds["active"] = Make(0.35f, (t, n) => (Sweep(t, 0.35f, 200f, 600f) * 0.5f + n * 0.3f) * Env(t, 0.005f, 0.35f) * 0.5f);
+        // A soft "bloop" as a bubble leaves the tentacle, and a bright pop when one bursts.
+        _sounds["throw"] = Make(0.13f, (t, n) => Sweep(t, 0.13f, 260f, 620f) * Env(t, 0.006f, 0.13f) * 0.5f + n * Env(t, 0.002f, 0.03f) * 0.08f);
+        _sounds["pop"] = Make(0.07f, (t, n) => (Sweep(t, 0.07f, 1500f, 700f) * 0.5f + n * 0.5f) * Env(t, 0.001f, 0.07f) * 0.45f);
+        // A tiny starfish whizzing off, and a ninja popping out of its anemone.
+        _sounds["star"] = Make(0.18f, (t, n) => (Sweep(t, 0.18f, 2400f, 900f) * 0.35f + n * 0.3f) * Env(t, 0.003f, 0.18f) * 0.5f);
+        _sounds["emerge"] = Make(0.22f, (t, n) => (Sweep(t, 0.22f, 220f, 520f) * 0.5f + n * 0.25f) * Env(t, 0.01f, 0.22f) * 0.55f);
+        _sounds["coin"] = Make(0.16f, (t, n) => (MathF.Sin(MathF.Tau * 1320f * t) + 0.6f * MathF.Sin(MathF.Tau * (t < 0.05f ? 990f : 1760f) * t)) * Env(t, 0.002f, 0.16f) * 0.22f);
+        _sounds["chime"] = Make(0.5f, (t, n) => (MathF.Sin(MathF.Tau * 880f * t) + MathF.Sin(MathF.Tau * 1318f * t) * 0.6f) * Env(t, 0.01f, 0.5f) * 0.18f);
+        // Creature calls: a barracuda's hiss, a pufferling's squeak, clicks for the hard-shelled, a gurgle for the soft.
+        _sounds["hiss"] = Make(0.5f, (t, n) => n * Env(t, 0.05f, 0.5f) * 0.55f + Sweep(t, 0.5f, 1800f, 3200f) * Env(t, 0.05f, 0.5f) * 0.12f);
+        _sounds["squeak"] = Make(0.2f, (t, n) => Sweep(t, 0.2f, 900f, 2200f) * Env(t, 0.004f, 0.2f) * 0.4f);
+        _sounds["click"] = Make(0.2f, (t, n) => MathF.Sign(MathF.Sin(MathF.Tau * 260f * t)) * Env(t, 0.001f, 0.03f) * 0.3f + MathF.Sign(MathF.Sin(MathF.Tau * 330f * (t - 0.09f))) * (t > 0.09f ? Env(t - 0.09f, 0.001f, 0.03f) : 0f) * 0.3f);
+        _sounds["gurgle"] = Make(0.35f, (t, n) => MathF.Sin(MathF.Tau * (180f + 60f * MathF.Sin(t * 40f)) * t) * Env(t, 0.01f, 0.35f) * 0.4f + n * Env(t, 0.005f, 0.1f) * 0.1f);
+        // Light bubbles: a soft glassy tone as two merge (played higher the more it holds), and a struck bell when a big
+        // one frees a creature.
+        _sounds["merge"] = Make(0.42f, (t, n) => (MathF.Sin(MathF.Tau * 660f * t) + 0.45f * MathF.Sin(MathF.Tau * 1320f * t) + 0.2f * MathF.Sin(MathF.Tau * 1980f * t)) * Env(t, 0.012f, 0.42f) * 0.16f);
+        _sounds["lamp_switch"] = LampSwitch();
+        _sounds["bell_ring"] = Make(1.6f, (t, n) => (MathF.Sin(MathF.Tau * 523f * t) * 0.5f + MathF.Sin(MathF.Tau * 1046f * t) * 0.3f * MathF.Exp(-t * 2f)
+            + MathF.Sin(MathF.Tau * 1255f * t) * 0.22f * MathF.Exp(-t * 3f) + MathF.Sin(MathF.Tau * 1568f * t) * 0.14f * MathF.Exp(-t * 4.5f)) * MathF.Min(1f, t / 0.003f) * MathF.Exp(-t * 2.2f) * 0.42f);
+        // The achievement banner: a rising four-note chime (C, E, G, C) and a soft whoosh as it leaves in smoke.
+        _sounds["ach_chime"] = Make(1.1f, (t, n) =>
+        {
+            float[] notes = { 523f, 659f, 784f, 1047f };
+            float v = 0f;
+            for (int i = 0; i < 4; i++)
+            {
+                float s0 = i * 0.11f;
+                if (t >= s0) v += (MathF.Sin(MathF.Tau * notes[i] * (t - s0)) + 0.3f * MathF.Sin(MathF.Tau * notes[i] * 2f * (t - s0))) * Env(t - s0, 0.004f, 1.1f - s0);
+            }
+            return v * 0.13f;
+        });
+        _sounds["whoosh"] = Make(0.5f, (t, n) => n * Env(t, 0.12f, 0.5f) * 0.3f + Sweep(t, 0.5f, 300f, 900f) * Env(t, 0.1f, 0.45f) * 0.05f);
+        // The curse den: a low beating drone as the dark closes round her; at an empty end, a laugh with no one behind it
+        // — a hollow "ha-ha-ha" falling in pitch, echoing back down the tunnel; the fountain's gulp and clink; and the
+        // rushing swell of being sent on.
+        _sounds["curse_enter"] = Make(1.8f, (t, n) => (MathF.Sin(MathF.Tau * 55f * t) + MathF.Sin(MathF.Tau * 58.5f * t) + 0.4f * MathF.Sin(MathF.Tau * 110f * t)) * MathF.Min(1f, t / 0.5f) * MathF.Max(0f, 1f - t / 1.8f) * 0.22f + n * Env(t, 0.6f, 1.8f) * 0.12f);
+        float[] delays = { 0f, 0.42f, 0.88f, 1.4f };
+        float[] gains = { 1f, 0.5f, 0.28f, 0.15f };
+        var voices = new float[delays.Length][,];
+        for (int k = 0; k < delays.Length; k++) voices[k] = LaughVoice(1f - 0.05f * k);
+        _sounds["curse_laugh"] = Make(3.2f, (t, n) =>
+        {
+            float v = 0f;
+            for (int k = 0; k < delays.Length; k++) v += Laugh(t - delays[k], 1f - 0.05f * k, n, voices[k]) * gains[k];
+            return v * (0.8f + 0.2f * MathF.Sin(MathF.Tau * 3.1f * t)) * 0.5f;
+        });
+        _sounds["spout"] = Make(0.32f, (t, n) => Sweep(t, 0.2f, 170f, 520f) * Env(t, 0.008f, 0.2f) * 0.45f + n * Env(t, 0.002f, 0.06f) * 0.15f
+            + (t > 0.1f ? MathF.Sin(MathF.Tau * 1760f * (t - 0.1f)) * Env(t - 0.1f, 0.002f, 0.22f) * 0.18f : 0f));
+        // The sand over the Crack draining away: a long low rumble with a hiss of pouring grains.
+        _sounds["sand_sink"] = Make(3.2f, (t, n) => (MathF.Sin(MathF.Tau * (48f - 6f * t) * t) * 0.5f + n * 0.6f) * MathF.Min(1f, t / 0.25f) * MathF.Max(0f, 1f - t / 3.2f) * 0.55f
+            + n * MathF.Abs(MathF.Sin(t * 31f)) * Env(t, 0.4f, 3.2f) * 0.2f);
+        // Pistol Shrimp Claw: a bubble collapsing, a sharp crack over a short low thump.
+        _sounds["snap"] = Make(0.32f, (t, n) => n * MathF.Min(1f, t / 0.0008f) * MathF.Exp(-t * 90f) * 0.9f
+            + MathF.Sin(MathF.Tau * (95f - 120f * t) * t) * MathF.Exp(-t * 14f) * 0.55f);
+        _sounds["nope"] = Make(0.12f, (t, n) => MathF.Sign(MathF.Sin(MathF.Tau * 140f * t)) * Env(t, 0.002f, 0.12f) * 0.15f);
+        return _sounds;
+    }
+
+    /// <summary>(Its noise: on the worker while the sounds are made, on the main thread after.)</summary>
+    static readonly Random Noise = new(3);
+
+    static AudioStreamWav Make(float seconds, Func<float, float, float> sample)
     {
         int count = (int)(seconds * Rate);
         var data = new byte[count * 2];
@@ -484,7 +499,7 @@ public partial class Sfx : Node
         for (int i = 0; i < count; i++)
         {
             float t = i / (float)Rate;
-            lowpassed += ((float)_random.NextDouble() * 2f - 1f - lowpassed) * 0.25f;
+            lowpassed += ((float)Noise.NextDouble() * 2f - 1f - lowpassed) * 0.25f;
             float v = Math.Clamp(sample(t, lowpassed), -1f, 1f);
             short s = (short)(v * 32000f);
             data[i * 2] = (byte)(s & 0xff);
@@ -535,7 +550,7 @@ public partial class Sfx : Node
     /// click with the knock of its body, the chain falling back; then all of it through water: the highs gone (two
     /// low-pass poles near 950 Hz), the lowest rumble cut (a high-pass at 140 Hz), and two soft echoes off the reef.
     /// </summary>
-    AudioStreamWav LampSwitch()
+    static AudioStreamWav LampSwitch()
     {
         const float Seconds = 0.5f;
         int count = (int)(Seconds * Rate);

@@ -30,8 +30,8 @@ namespace OctoShoots.Game.Title;
 /// their cards, the menu coming back when they close; Quit quits. She turns to face the pointer (her crosshair,
 /// GonadCursor), or with the controller the item in focus, as in the game. With the controller the left stick points
 /// from her: her crosshair stands round her the way it is pushed and the item that way takes the focus.
-/// Starting a run (a jelly chosen), she swims off to the right, the camera after her, the loading page over that shot
-/// while the first level is shaped. Run with game flags (--seed=, --at=, …) it skips straight to a run.
+/// Starting a run (a jelly chosen), she comes to the middle of the screen as the camera settles into the game's own view
+/// and starts sinking; the game scene takes over as she sinks (docs/TITLE-MENU.md, "Diving in"). Run with game flags (--seed=, --at=, …) it skips straight to a run.
 /// Review flags: --title-sample (an example profile, never saved), --title-card=stats|pedia|creatures|save|settings|seed,
 /// --title-pick=id (that item focused, then chosen: her shot at it), --dbg-stick=x,y (the left stick held that way),
 /// --title-launch=new|continue (starts that run after a moment; the game then takes --capture), --title-launch=jelly (with
@@ -46,9 +46,13 @@ public partial class TitleMain : Node3D
     /// <summary>The fish wandering about her: how many, and how near and far from her their homes are (metres).</summary>
     const int Fish = 7;
     const float FishNear = 4f, FishFar = 11f;
-    /// <summary>Starting a run: how hard she swims off, where she sits across the screen as she goes, and the least the shot lasts (seconds).</summary>
-    const float LaunchSwim = 0.75f, LaunchAt = 0.3f, LaunchLeast = 2.4f, LaunchLeastReduced = 0.5f;
-    /// <summary>The menu's fade, how long the loading page waits (she is clear of it by then), and its fade.</summary>
+    /// <summary>
+    /// Diving in: how long the camera takes to settle into the game's view (her in the middle), when in it she starts to
+    /// sink, how fast she sinks once under way (m/s, the game's boot dive keeps it: TopDownMain.Boot) and how quickly she
+    /// gets there (m/s²); how far the water has gone to the dive's own look once she is under way.
+    /// </summary>
+    public const float SettleSeconds = 1.1f, SinkFrom = 0.45f, Cruise = 7f, SinkAcceleration = 9f;
+    /// <summary>The menu's fade, how long the caption waits, and its fade.</summary>
     const float MenuFade = 0.4f, PageWait = 0.55f, PageFade = 0.45f;
 
     ItemCatalog? _catalog;
@@ -138,15 +142,23 @@ public partial class TitleMain : Node3D
     /// <summary>Where cards are put (under the opening's cover).</summary>
     ColorRect _fade = null!;
     Control _footer = null!;
-    LoadingSplash _splash = null!;
+    DiveCaption _caption = null!;
     /// <summary>Turning while the sea is made, before there is anything to see.</summary>
     GonadLoader? _bootLoader;
     bool _launching, _leaving;
     float _launchTime, _lead;
+    /// <summary>Diving in: the camera's tilt and the water's look as it began, the dive's own look, how fast she sinks now (m/s).</summary>
+    float _fromTilt, _sink;
+    bool _captioned;
+    int _launchFrame;
+    /// <summary>The title's water motes (it thins them to the game's count as she dives in).</summary>
+    const int TitleSnow = 900;
+    ReefLook? _launchFrom, _launchLook;
+    bool _flat;
 
     // Review.
     string? _captureDir;
-    readonly Queue<int> _captureFrames = new();
+    readonly Queue<int> _captureFrames = new(), _titleFrames = new();
     int _frame;
     string? _openCard;
     string? _autoLaunch;
@@ -200,8 +212,16 @@ public partial class TitleMain : Node3D
             else if (arg.StartsWith("--title-slow=") && float.TryParse(Value("--title-slow="), NumberStyles.Float, CultureInfo.InvariantCulture, out float slow)) _slow = Mathf.Max(slow, 0.01f);
             else if (arg.StartsWith("--capture=")) _captureDir = Value("--capture=");
             else if (arg.StartsWith("--frames="))
+            {
                 foreach (string f in Value("--frames=").Split(','))
                     if (int.TryParse(f, out int n)) _captureFrames.Enqueue(n);
+            }
+            // (Review, with --title-launch: these of the title's own frames too, as she dives in.)
+            else if (arg.StartsWith("--title-frames="))
+            {
+                foreach (string tf in Value("--title-frames=").Split(','))
+                    if (int.TryParse(tf, out int tn)) _titleFrames.Enqueue(tn);
+            }
         }
 
         _tuning = SettingsStore.LoadTuning();
@@ -235,7 +255,7 @@ public partial class TitleMain : Node3D
         }
         _camera = new CameraRig();
         AddChild(_camera);
-        _snow = new MarineSnow(900, new Vector3(22f, 7f, 17f), 0.11f);
+        _snow = new MarineSnow(TitleSnow, new Vector3(22f, 7f, 17f), 0.11f);
         AddChild(_snow);
         _sun.SetStrength(_view.SunLight);
         _camera.SetReducedMotion(_view.ReducedMotion);
@@ -321,9 +341,8 @@ public partial class TitleMain : Node3D
         _camera.Track(Focus(1f), 0f, snap: true);
     }
 
-    /// <summary>She floats where she is; only swimming off to a dive does she swim.</summary>
-    System.Numerics.Vector2 SwimInputNow() =>
-        _world is not null && _launching && !Reduced ? new System.Numerics.Vector2(LaunchSwim, 0f) : default;
+    /// <summary>She floats where she is (diving in, she sinks: StepLaunch).</summary>
+    static System.Numerics.Vector2 SwimInputNow() => default;
 
     /// <summary>The camera keeps her in the middle of the screen, inside the ring of items.</summary>
     Vector3 Focus(float alpha)
@@ -339,8 +358,8 @@ public partial class TitleMain : Node3D
     System.Numerics.Vector2 AimNow()
     {
         if (_world is null) return -System.Numerics.Vector2.UnitY;
-        // Swimming off, she looks where she goes.
-        if (_launching && !Reduced) return System.Numerics.Vector2.UnitX;
+        // Diving in, she keeps her aim.
+        if (_launching) return _world.Player.Aim;
         Vector2? screen = null;
         if (_byPad)
         {
@@ -404,8 +423,8 @@ public partial class TitleMain : Node3D
             SyncSlots(dt);
             _puffers.Sync(_world, dt);
             _fish.Sync(_world, dt);
-            // Swimming off, the camera eases ahead of her, the water she is going to in the shot.
-            if (_launching && !Reduced) _lead = Mathf.Lerp(_lead, LaunchLead(), 1f - Mathf.Exp(-2.8f * dt));
+            // Diving in, the camera comes back onto her.
+            if (_launching) _lead = Mathf.Lerp(_lead, 0f, 1f - Mathf.Exp(-4f * dt));
             _dress = Dressing ? Mathf.Min(1f, _dress + dt / DressIn) : Mathf.Max(0f, _dress - dt / DressOut);
             float framing = Reduced ? (Dressing ? 1f : 0f) : _dress * _dress * (3f - 2f * _dress);
             _camera.Zoom = Mathf.Lerp(1f, DressZoom, framing) * DiveZoom();
@@ -413,6 +432,8 @@ public partial class TitleMain : Node3D
             _shoals.Step(new Vector2(_bell.GlobalPosition.X, _bell.GlobalPosition.Z), dt);
             _camera.SetDeepFish(_shoals);
             _snow.Her(_bell.GlobalPosition, new Vector3(_world.Player.Velocity.X, 0f, _world.Player.Velocity.Y));
+            // Sinking: the water's motes go up past her.
+            if (_sink > 0f) _snow.Shift(Vector3.Up * _sink * dt);
             _snow.Tick(dt, Focus(alpha) + Vector3.Up * 6f, _camera.Camera.GlobalBasis);
             _level.UpdateCanopy(_world.Player.Position, dt, _camera.Camera.GlobalPosition);
         }
@@ -492,8 +513,8 @@ public partial class TitleMain : Node3D
         // The loading page over the sea, and the loader before there is a sea: neither scaled with the menu.
         var pageLayer = new CanvasLayer { Layer = 4 };
         AddChild(pageLayer);
-        _splash = new LoadingSplash { OverTheSea = true };
-        pageLayer.AddChild(_splash);
+        _caption = new DiveCaption();
+        pageLayer.AddChild(_caption);
         // The opening: black but for what the loader opens (StepReveal), the loader turning in its middle.
         _reveal = new ColorRect { MouseFilter = Control.MouseFilterEnum.Stop };
         _reveal.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -716,7 +737,14 @@ public partial class TitleMain : Node3D
         var (diveSeed, id, luck) = TopDownMain.DiveStart(jelly);
         RunLaunch.Shaping = (diveSeed, id, luck, TopDownMain.Shape(diveSeed, id, luck,
             seaArrival: jelly.Dive?.SeaArrival, finiteReef: jelly.Dive?.FiniteReef ?? true));
-        TopDownMain.FillDiveSplash(_splash, jelly, id);
+        TopDownMain.FillDiveCaption(_caption, jelly, id, null);
+        // The game scene and its sounds made on workers meanwhile, so the hand-over is quick (TopDownMain boots a piece a frame).
+        ResourceLoader.LoadThreadedRequest(RunLaunch.GameScene);
+        TopDownMain.Warm();
+        _launchFrame = _frame;
+        _fromTilt = CameraRig.Tilt;
+        _launchFrom = _phase == Phase.Below ? _lookBelow : _look;
+        _launchLook = ReefLook.Of(id);
 
         Input.MouseMode = Input.MouseModeEnum.Hidden;
         CloseInline();
@@ -727,11 +755,7 @@ public partial class TitleMain : Node3D
         foreach (var part in new[] { _ring, _logo, _footer })
             menu.TweenProperty(part, "modulate:a", 0f, fade).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Sine);
         menu.Chain().TweenCallback(Callable.From(() => _ring.Visible = false));
-        _splash.Modulate = new Color(1f, 1f, 1f, 0f);
-        _splash.Visible = true;
-        var page = CreateTween();
-        page.TweenInterval(Reduced ? 0f : PageWait);
-        page.TweenProperty(_splash, "modulate:a", 1f, Reduced ? 0.15f : PageFade);
+        _caption.Shown = 0f;
     }
 
     /// <summary>Where a slot's jelly floats (on her plane): side by side across Clementine's place, a little up the screen.</summary>
@@ -777,27 +801,64 @@ public partial class TitleMain : Node3D
             foreach (var bell in _slotBells) bell.Visible = false;
     }
 
-    /// <summary>How far east of her the camera looks to keep her at LaunchAt across the screen (metres).</summary>
-    float LaunchLead()
-    {
-        var cam = _camera.Camera;
-        float distance = (cam.GlobalPosition - Focus(1f)).Length();
-        var size = GetViewport().GetVisibleRect().Size;
-        return (0.5f - LaunchAt) * 2f * distance * Mathf.Tan(Mathf.DegToRad(cam.Fov) * 0.5f) * size.X / Mathf.Max(size.Y, 1f);
-    }
-
     /// <summary>
-    /// The shot has run long enough and the level is shaped: the game takes over, holding this frame up until it is ready
-    /// and fading from it to the level, so the one loading screen runs straight into the run.
+    /// Diving in (docs/TITLE-MENU.md): the camera settles into the game's view of her — tilted as the game is, at its
+    /// distance, then orthographic once it frames her alike — and she turns head-down and sinks, the motes going up past
+    /// her and the water deepening to the dive's look. Once she is under way and the game scene is loaded, the game takes
+    /// over (TopDownMain.Boot), her sinking going on through its loading.
     /// </summary>
     void StepLaunch(float dt)
     {
         if (!_launching || _leaving) return;
         _launchTime += dt;
-        if (_launchTime < (Reduced ? LaunchLeastReduced : LaunchLeast) || RunLaunch.Shaping is not { Shape.IsCompleted: true }) return;
+        // Its level's own title on the caption, once it is shaped.
+        if (!_captioned && RunLaunch.Shaping is { Shape.IsCompletedSuccessfully: true } made && GameSave.Current.Current is { } jelly)
+        {
+            TopDownMain.FillDiveCaption(_caption, jelly, made.Id, made.Shape.Result.Map);
+            _captioned = true;
+        }
+        // (Shown once it names its level, after the menu has gone.)
+        if (_captioned && _launchTime > PageWait) _caption.Shown = Mathf.Min(1f, _caption.Shown + dt / (Reduced ? 0.15f : PageFade));
+        float settle = Ease(_launchTime / SettleSeconds);
+        _camera.Tilted = Mathf.Lerp(_fromTilt, CameraRig.GameTilt, settle);
+        if (settle >= 1f && !_flat)
+        {
+            _flat = true;
+            _camera.SetFlat(true);
+        }
+        float sinking = _launchTime - SinkFrom * SettleSeconds;
+        if (sinking > 0f)
+        {
+            _sink = Mathf.MoveToward(_sink, Cruise, SinkAcceleration * dt);
+            _fish.Visible = _puffers.Visible = false;
+            // (She leaves the shelf: its sand falls away into the deep, so the water is open, as the game's is, when it takes over.)
+            _level.Position += Vector3.Down * _sink * 2f * dt;
+            _bell.DiveTurn = TopDownMain.Plunge(sinking);
+            _bell.DiveDepth = TopDownMain.BootDip * Ease(sinking / 0.6f);
+            // (As many motes as the game's water has by the time it takes over.)
+            _snow.Drawn = Mathf.RoundToInt(Mathf.Lerp(TitleSnow, TopDownMain.SnowCount, Ease(sinking / 0.9f)));
+            ApplyGameLook(ReefLook.Blend(_launchFrom!, _launchLook!, Ease(sinking / 0.9f)));
+        }
+        if (!_flat || _sink < Cruise || ResourceLoader.LoadThreadedGetStatus(RunLaunch.GameScene) != ResourceLoader.ThreadLoadStatus.Loaded
+            || !TopDownMain.Warm().IsCompleted) return;
         _leaving = true;
-        RunLaunch.Frame = ImageTexture.CreateFromImage(GetViewport().GetTexture().GetImage());
-        GetTree().ChangeSceneToFile(RunLaunch.GameScene);
+        RunLaunch.Diving = _world;
+        RunLaunch.Snow = (Vector3[])_snow.Positions.Clone();
+        RunLaunch.Sink = _sink;
+        RunLaunch.Sunk = _launchTime - SinkFrom * SettleSeconds;
+        RunLaunch.Captioned = _caption.Shown >= 1f;
+        if (OS.GetCmdlineUserArgs().Contains("--dbg-perf")) GD.Print($"SCENE leaving the title at {Time.GetTicksMsec()} ms, frame {_frame} (dive in began at frame {_launchFrame})");
+        GetTree().ChangeSceneToPacked((PackedScene)ResourceLoader.LoadThreadedGet(RunLaunch.GameScene));
+    }
+
+    /// <summary>The water's look as the game sets it (TopDownMain.ApplyLook), so the hand-over shows the same water.</summary>
+    void ApplyGameLook(ReefLook look)
+    {
+        look.Apply();
+        look.ApplyTo(_env.Environment);
+        TopDownMain.ApplyPassageEnvironment(_env.Environment);
+        _sun.Configure(look.Sun, VisualStudy.Active ? look.SunEnergy * 0.24f : look.SunEnergy);
+        _bell.Lantern = look.Lantern;
     }
 
     /// <summary>Shows a small card right under a menu item (the seed box, a confirmation).</summary>
@@ -976,13 +1037,14 @@ public partial class TitleMain : Node3D
     void Capture()
     {
         _frame++;
-        // When it launches a run, the game scene takes the captures.
-        if (_autoLaunch is not null || _captureDir is null || _captureFrames.Count == 0 || _frame < _captureFrames.Peek()) return;
-        int frame = _captureFrames.Dequeue();
+        // When it launches a run, the game scene takes the captures (the title's own only as --title-frames lists them).
+        var frames = _autoLaunch is not null ? _titleFrames : _captureFrames;
+        if (_captureDir is null || frames.Count == 0 || _frame < frames.Peek()) return;
+        int frame = frames.Dequeue();
         string path = $"{_captureDir}/title_{frame:0000}.png";
         GetViewport().GetTexture().GetImage().SavePng(path);
         GD.Print($"Captured {path}");
-        if (_captureFrames.Count == 0) GetTree().Quit();
+        if (_autoLaunch is null && _captureFrames.Count == 0) GetTree().Quit();
     }
 
     /// <summary>An example profile for reviewing the screens (never written to disk).</summary>

@@ -156,6 +156,9 @@ public partial class EdgeArrows : Control
         QueueRedraw();
     }
 
+    /// <summary>Diving in, the arrows come in from beyond the screen's edges as the HUD does (HudView.Arrive).</summary>
+    public float Coming = 1f;
+
     public override void _Draw()
     {
         var font = VisualStudy.Active ? TitleStyle.Mono : ThemeDB.FallbackFont;
@@ -168,7 +171,7 @@ public partial class EdgeArrows : Control
             var disc = VisualStudy.Active ? VisualStudy.Panel with { A = 0.92f * alpha } : Disc with { A = Disc.A * alpha };
             var ink = Ink with { A = Ink.A * alpha };
             // (Drawn about its middle at its size.)
-            DrawSetTransform(place, 0f, new Vector2(size, size));
+            DrawSetTransform(place + HudView.Arriving(place, Size, Coming), 0f, new Vector2(size, size));
             var at = Vector2.Zero;
             // Off the screen: a small pointer on its ring, turned to it.
             if (off)

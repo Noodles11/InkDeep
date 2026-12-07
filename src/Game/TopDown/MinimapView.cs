@@ -24,6 +24,17 @@ public partial class MinimapView : Control
     float[] _depths = Array.Empty<float>();
     ChartCell _corner;
 
+    /// <summary>Diving in, the minimap comes in from beyond the top right corner as the HUD does (HudView.Arrive).</summary>
+    public void Arrive(float arrive)
+    {
+        var size = GetParentAreaSize();
+        var off = HudView.Arriving(new Vector2(size.X - Margin - Diameter * 0.5f, Top + Diameter * 0.5f), size, arrive);
+        OffsetLeft = -Diameter - Margin + off.X;
+        OffsetRight = -Margin + off.X;
+        OffsetTop = Top + off.Y;
+        OffsetBottom = Top + Diameter + 36f + off.Y;
+    }
+
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;

@@ -25,6 +25,32 @@ public partial class CameraRig : Node3D
     /// </summary>
     static float BaseTilt => ArtLook.IsWatercolour ? 90f : Flat ? FlatTilt : 60f;
     public static float Tilt => Mathf.Clamp(BaseTilt + TiltOffset, TiltLeast, 90f);
+    /// <summary>The game's tilt (as if Flat), whatever the scene's: the title's dive settles onto it.</summary>
+    public static float GameTilt => Mathf.Clamp((ArtLook.IsWatercolour ? 90f : FlatTilt) + TiltOffset, TiltLeast, 90f);
+
+    /// <summary>
+    /// The render layer of what shows as she dives in from the title (TopDownMain.Boot): her bell, the water's motes, the
+    /// sun, this rig's own pass and the reef's tiles. Till she lands the camera draws it alone.
+    /// </summary>
+    public const uint DiveLayer = 1u << 19;
+
+    /// <summary>Puts a node's drawn parts (its children's too) on DiveLayer as well as their own.</summary>
+    public static void OnDiveLayer(Node node)
+    {
+        if (node is VisualInstance3D drawn) drawn.Layers |= DiveLayer;
+        foreach (var child in node.GetChildren()) OnDiveLayer(child);
+    }
+
+    /// <summary>This rig's own tilt for now (degrees), in place of Tilt: the title's dive eases it to the game's.</summary>
+    public float? Tilted { get; set; }
+
+    /// <summary>Orthographic or perspective from now on (the title's dive turns flat once it frames as the game does).</summary>
+    public void SetFlat(bool flat)
+    {
+        Camera.Projection = flat ? Camera3D.ProjectionType.Orthogonal : Camera3D.ProjectionType.Perspective;
+        // (Framed at once as it was: drawn before its next Track, an unsized flat camera showed her bell filling the screen.)
+        if (flat) Camera.Size = 2f * Camera.GlobalPosition.DistanceTo(_focus) * Mathf.Tan(Mathf.DegToRad(Fov) * 0.5f);
+    }
 
     /// <summary>
     /// The player's own change to the tilt (degrees, 0.138.0): held C and the mouse moved, or Select and the right stick
@@ -437,8 +463,8 @@ public partial class CameraRig : Node3D
         {
             _focus = _focus.Lerp(aim, 1f - Mathf.Exp(-Follow * dt));
         }
-        float tilt = Mathf.DegToRad(Tilt);
-        var basis = ViewBasis;
+        float tilt = Mathf.DegToRad(Tilted ?? Tilt);
+        var basis = Tilted is not null ? Basis.FromEuler(new Vector3(-tilt, Yaw, 0f)) : ViewBasis;
         float away = _distance * Zoom * Close * bodyScale;
         if (Camera.Projection == Camera3D.ProjectionType.Perspective)
             away += (bodyScale - 1f) * basis.Z.Dot(_focus - focus);

@@ -250,7 +250,7 @@ public partial class TopDownMain : Node3D
     /// The HUD's scale: with the window's height against 1080 lines, but gently (its 0.6 power), so a small window keeps
     /// it readable and a large one does not blow it up (0.9 at 900 lines, 1.5 at 2160).
     /// </summary>
-    float HudScale => Mathf.Clamp(Mathf.Pow(GetViewport().GetVisibleRect().Size.Y / 1080f, 0.6f), 0.7f, 2f);
+    float HudScale => HudView.ScaleFor(GetViewport().GetVisibleRect().Size);
 
     /// <summary>Lays the HUD out for the window's size this frame.</summary>
     void FitHud()
@@ -443,8 +443,11 @@ public partial class TopDownMain : Node3D
     readonly Queue<int> _captureFrames = new();
     int _frame;
 
-    public override void _Ready()
+    public override async void _Ready()
     {
+        long readyStart = System.Diagnostics.Stopwatch.GetTimestamp();
+        // Diving in from the title: booted a piece a frame while she sinks (TopDownMain.Boot.cs).
+        _booting = RunLaunch.Pending && RunLaunch.Diving is not null;
         // Clementine carries an aimed beam. The radial lamp is still available to the older simulation modes.
         PlaneOptions.Default = new PlaneOptions
         {
@@ -462,10 +465,14 @@ public partial class TopDownMain : Node3D
         if (_dbgBossLevel) _id = _id with { Level = LevelPlan.BossLevel(_seed, _id.Cycle, _id.Depth) };
         InputSetup.Register();
         AddChild(new PadMenus());
+        await Breathe();
         _tuning = SettingsStore.LoadTuning();
         _catalog = LoadCatalog();
+        await Breathe();
         _achievementData = LoadAchievements(_catalog);
+        await Breathe();
         _treasureData = LoadTreasures();
+        await Breathe();
         // Keep the GPU cool: the frame-rate cap from the view options (60 by default; captures run uncapped).
         var view = _view = SettingsStore.LoadView();
         ViewOptions.Shadows = view.LightShadows && System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--dbg-noshadow") < 0;
@@ -474,99 +481,150 @@ public partial class TopDownMain : Node3D
         Engine.MaxFps = _captureDir is null && !_perf ? view.MaxFps : 0;
         if (_captureDir is not null || _perf) RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
         BuildEnvironment();
-        _level = new LevelView { ShowShoreline = VisualStudy.Active };
-        AddChild(_level);
+        // What the first frames show: her bell, the camera, the water's motes and its light (diving in, she goes on
+        // sinking in them from here while the rest is made: BeginBoot).
         _bell = new BellView();
         AddChild(_bell);
-        // Prism Pearl: the red and the blue beside her while her light is split.
-        foreach (var part in _prismBells) AddChild(part);
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_horizon"), _lantern.Texture);
-        _beam = new BeamView();
-        AddChild(_beam);
-        _cores = new CoreView();
-        AddChild(_cores);
-        _chargeStones = new ChargeStoneView();
-        AddChild(_chargeStones);
-        _holes = new HoleView();
-        AddChild(_holes);
-        _lamps = new LampView();
-        AddChild(_lamps);
-        _combat = new CombatView { Swells = _swells };
-        AddChild(_combat);
-        AddChild(_pearlCalls);
-        _crab = new CrabView();
-        AddChild(_crab);
-        _currents = new CurrentView();
-        AddChild(_currents);
-        _kelp = new KelpView();
-        AddChild(_kelp);
-        _abyss = new AbyssView();
-        AddChild(_abyss);
-        _vases = new VaseView();
-        AddChild(_vases);
-        _opticWalls = new OpticWallView();
-        AddChild(_opticWalls);
-        _specks = new SpeckView();
-        AddChild(_specks);
-        _flora = new FloraView();
-        AddChild(_flora);
-        _pockets = new PocketView();
-        AddChild(_pockets);
-        _fauna = new FaunaView();
-        AddChild(_fauna);
-        _vaults = new VaultView();
-        AddChild(_vaults);
-        _relics = new RelicView();
-        AddChild(_relics);
-        _hazards = new HazardView();
-        AddChild(_hazards);
-        _props = new BiomePropView();
-        AddChild(_props);
-        _boss = new BossView();
-        AddChild(_boss);
-        _puffers = new PufferlingView();
-        AddChild(_puffers);
-        _reefFish = new ReefFishView { Visible = !OS.GetCmdlineUserArgs().Contains("--dbg-nofish") };
-        AddChild(_reefFish);
-        _clamRooms = new ClamRoomView();
-        AddChild(_clamRooms);
-        _seals = new SealView();
-        AddChild(_seals);
-        _surgeView = new SurgeView();
-        AddChild(_surgeView);
-        _geysers = new GeyserView();
-        AddChild(_geysers);
-        _corruption = new CorruptionView();
-        AddChild(_corruption);
-        _blight = new BlightView { Swells = _swells };
-        // An unseen murkling coming near is heard from where it is (docs/CORRUPTION.md, "Sensing the unseen").
-        _blight.Sensed += at => _sfx.PlayAt("gurgle", new Vector3(at.X, LevelMap.SwimBand, at.Y), -9f, 0.12f);
-        AddChild(_blight);
-        _adventure = new AdventureView { Steam = (at, dir, k) => _combat.Steam(at, dir, k) };
-        AddChild(_adventure);
-        _springs = new SpringView();
-        AddChild(_springs);
-        _portals = new PortalView();
-        AddChild(_portals);
-        _vapour = new InkVapour();
-        AddChild(_vapour);
-        _blight.Vapour = _vapour;
         // The crossover's view: straight down, orthographic (docs/proposals/CROSSOVER.md §13).
         // (Verification: `--dbg-tilted` keeps the dive's tilted perspective, to compare the two.)
         CameraRig.Flat = !OS.GetCmdlineUserArgs().Contains("--dbg-tilted");
         _camera = new CameraRig();
         AddChild(_camera);
-        _snow = new MarineSnow(VisualStudy.Active ? 240 : 900, new Vector3(22f, 7f, 17f), 0.11f);
+        _snow = new MarineSnow(SnowCount, new Vector3(22f, 7f, 17f), 0.11f);
         AddChild(_snow);
         _plankton = new GlowPlankton(VisualStudy.Active ? 40 : 120, new Vector3(22f, 6f, 17f)) { Visible = false };
         AddChild(_plankton);
+        var sun = _sunLight = new SunLight();
+        AddChild(sun);
+        sun.SetStrength(view.SunLight);
+        if (OS.GetCmdlineUserArgs().Contains("--dbg-noshadow"))
+            foreach (var l in sun.FindChildren("*", "DirectionalLight3D", true, false)) ((DirectionalLight3D)l).ShadowEnabled = false;
+        BeginBoot();
+        if (_booting)
+        {
+            await Warm();
+            await CompileShaders();
+        }
+        _level = new LevelView { ShowShoreline = VisualStudy.Active };
+        AddChild(_level);
+        await Breathe();
+        // Prism Pearl: the red and the blue beside her while her light is split.
+        foreach (var part in _prismBells) AddChild(part);
+        await Breathe();
+        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_horizon"), _lantern.Texture);
+        _beam = new BeamView();
+        AddChild(_beam);
+        await Breathe();
+        _cores = new CoreView();
+        AddChild(_cores);
+        await Breathe();
+        _chargeStones = new ChargeStoneView();
+        AddChild(_chargeStones);
+        await Breathe();
+        _holes = new HoleView();
+        AddChild(_holes);
+        await Breathe();
+        _lamps = new LampView();
+        AddChild(_lamps);
+        await Breathe();
+        _combat = new CombatView { Swells = _swells };
+        AddChild(_combat);
+        await Breathe();
+        AddChild(_pearlCalls);
+        await Breathe();
+        _crab = new CrabView();
+        AddChild(_crab);
+        await Breathe();
+        _currents = new CurrentView();
+        AddChild(_currents);
+        await Breathe();
+        _kelp = new KelpView();
+        AddChild(_kelp);
+        await Breathe();
+        _abyss = new AbyssView();
+        AddChild(_abyss);
+        await Breathe();
+        _vases = new VaseView();
+        AddChild(_vases);
+        await Breathe();
+        _opticWalls = new OpticWallView();
+        AddChild(_opticWalls);
+        await Breathe();
+        _specks = new SpeckView();
+        AddChild(_specks);
+        await Breathe();
+        _flora = new FloraView();
+        AddChild(_flora);
+        await Breathe();
+        _pockets = new PocketView();
+        AddChild(_pockets);
+        await Breathe();
+        _fauna = new FaunaView();
+        AddChild(_fauna);
+        await Breathe();
+        _vaults = new VaultView();
+        AddChild(_vaults);
+        await Breathe();
+        _relics = new RelicView();
+        AddChild(_relics);
+        await Breathe();
+        _hazards = new HazardView();
+        AddChild(_hazards);
+        await Breathe();
+        _props = new BiomePropView();
+        AddChild(_props);
+        await Breathe();
+        _boss = new BossView();
+        AddChild(_boss);
+        await Breathe();
+        _puffers = new PufferlingView();
+        AddChild(_puffers);
+        await Breathe();
+        _reefFish = new ReefFishView { Visible = !OS.GetCmdlineUserArgs().Contains("--dbg-nofish") };
+        AddChild(_reefFish);
+        await Breathe();
+        _clamRooms = new ClamRoomView();
+        AddChild(_clamRooms);
+        await Breathe();
+        _seals = new SealView();
+        AddChild(_seals);
+        await Breathe();
+        _surgeView = new SurgeView();
+        AddChild(_surgeView);
+        await Breathe();
+        _geysers = new GeyserView();
+        AddChild(_geysers);
+        await Breathe();
+        _corruption = new CorruptionView();
+        AddChild(_corruption);
+        await Breathe();
+        _blight = new BlightView { Swells = _swells };
+        // An unseen murkling coming near is heard from where it is (docs/CORRUPTION.md, "Sensing the unseen").
+        _blight.Sensed += at => _sfx.PlayAt("gurgle", new Vector3(at.X, LevelMap.SwimBand, at.Y), -9f, 0.12f);
+        AddChild(_blight);
+        await Breathe();
+        _adventure = new AdventureView { Steam = (at, dir, k) => _combat.Steam(at, dir, k) };
+        AddChild(_adventure);
+        await Breathe();
+        _springs = new SpringView();
+        AddChild(_springs);
+        await Breathe();
+        _portals = new PortalView();
+        AddChild(_portals);
+        await Breathe();
+        _vapour = new InkVapour();
+        AddChild(_vapour);
+        await Breathe();
+        _blight.Vapour = _vapour;
         _camera.ShakeEnabled = view.CameraShake;
         // The floating numbers are hidden: a hit on her shows as ink splattering off her bell instead (BellView.Splatter).
         _damage = new DamageNumbers { Visible = false };
         AddChild(_damage);
+        await Breathe();
         _sfx = new Sfx();
         _crab.Click = () => _sfx.PlayPitched("pop", 2.6f, -16f);
         AddChild(_sfx);
+        await Breathe();
         if (_achievementBanner is not null) _achievementBanner.Sound = _sfx;
         // Light bubbles: a merge chimes, a semitone higher for every bubble it holds (at most one chime per 60 ms).
         _combat.Merged += (_, bubbles) =>
@@ -576,16 +634,12 @@ public partial class TopDownMain : Node3D
             _sfx.PlayPitched("merge", Mathf.Pow(2f, (bubbles - 2) / 12f), -8f);
         };
         _camera.SetReducedMotion(view.ReducedMotion);
-        var sun = _sunLight = new SunLight();
-        AddChild(sun);
-        sun.SetStrength(view.SunLight);
-        if (OS.GetCmdlineUserArgs().Contains("--dbg-noshadow"))
-            foreach (var l in sun.FindChildren("*", "DirectionalLight3D", true, false)) ((DirectionalLight3D)l).ShadowEnabled = false;
-        BuildUi();
+        await BuildUi();
         // From the title: the first level is shaped off the main thread behind the splash.
         if (_persist) StartFirstLevel();
         else Regenerate();
         if (_startPaused) CallDeferred(MethodName.TogglePause);
+        if (_perf) GD.Print($"SPAN _Ready {(System.Diagnostics.Stopwatch.GetTimestamp() - readyStart) * 1000.0 / System.Diagnostics.Stopwatch.Frequency:0.0} ms");
     }
 
     void ParseArgs()
@@ -839,10 +893,9 @@ public partial class TopDownMain : Node3D
     {
         if (_jelly is not null) FillDiveSplash(_splash, _jelly, _id);
         else FillFirstSplash(_splash, _seed, _customSeed, _id, _resume, _catalog, _tuning);
-        if (RunLaunch.Frame is { } frame) _splash.Over(frame);
-        RunLaunch.Frame = null;
+        // (Diving in, she sinks under her caption instead: BeginBoot.)
         _splash.Modulate = Colors.White;
-        _splash.Visible = true;
+        _splash.Visible = !_booting;
         // The title has it under way when it started the run.
         _firstMap = RunLaunch.Shaping is { } made && made.Seed.Equals(_seed) && made.Id == _id && made.Luck == Luck ? made.Shape
             : Shape(_id);
@@ -952,7 +1005,7 @@ public partial class TopDownMain : Node3D
     /// <summary>Closing the game mid-level saves the moment too.</summary>
     public override void _Notification(int what)
     {
-        if (what != NotificationWMCloseRequest || !_persist) return;
+        if (what != NotificationWMCloseRequest || !_persist || _booting) return;
         SaveMoment();
         GameSave.Write();
     }
@@ -1156,41 +1209,55 @@ public partial class TopDownMain : Node3D
         return new WorldEnvironment { Environment = env };
     }
 
-    static void ApplyPassageEnvironment(Godot.Environment environment)
+    public static void ApplyPassageEnvironment(Godot.Environment environment)
     {
         if (!VisualStudy.Active) return;
         environment.AmbientLightEnergy *= 0.46f;
         environment.FogEnabled = false;
     }
 
-    void BuildUi()
+    async Task BuildUi()
     {
         // The view bent slightly toward its edges, over the whole 3D picture, under everything drawn on the screen.
         AddChild(_fisheye = new OctoShoots.Game.Fx.Fisheye());
+        await Breathe();
         // Her low health: a violet veil closing in, over the reef, under the HUD.
-        var darkLayer = new CanvasLayer { Layer = 1 };
+        // (Diving in, the screen's overlays wait till she lands: Landed.)
+        var darkLayer = new CanvasLayer { Layer = 1, Visible = !_booting };
+        _bootUi.Add(darkLayer);
         AddChild(darkLayer);
+        await Breathe();
         _lowHealth = new LowHealthVeil { ReducedMotion = _view.ReducedMotion };
         darkLayer.AddChild(_lowHealth);
+        await Breathe();
         _damageEdge = new DamageEdgeGlow();
         darkLayer.AddChild(_damageEdge);
-        var layer = new CanvasLayer { Layer = 2 };
+        await Breathe();
+        var layer = new CanvasLayer { Layer = 2, Visible = !_booting };
+        _bootUi.Add(layer);
         AddChild(layer);
+        await Breathe();
         _debugMap = new DebugMapOverlay { Visible = OS.GetCmdlineUserArgs().Contains("--f3") };
         layer.AddChild(_debugMap);
+        await Breathe();
         BuildCrosshair(layer);
+        await Breathe();
         // Thin health bars over the creatures she can see, under the HUD.
         _bars = new HealthBars();
         layer.AddChild(_bars);
+        await Breathe();
         _hud = new HudView();
         // The HUD is laid out on a 1080-line screen and scaled with the window (HudScale), so it keeps its share of it.
         _hudRoot = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
         layer.AddChild(_hudRoot);
+        await Breathe();
         // (Under the rest of the HUD.)
         _hudRoot.AddChild(_hud);
+        await Breathe();
         // The crossover's arrows at the screen's edges, in place of the minimap (TopDownMain.Arrows.cs).
         _arrows = new EdgeArrows();
         _hudRoot.AddChild(_arrows);
+        await Breathe();
         // Tab: the whole level on one sheet, drawn by the minimap's rules (wall edges, fog, places only once spotted).
         _fullMap = new TopoMap
         {
@@ -1198,35 +1265,46 @@ public partial class TopDownMain : Node3D
             ShowDetail = false, EdgesOnly = true, ArrowScale = 1.3f, ArrowColor = new Color(1f, 0.72f, 0.35f),
         };
         layer.AddChild(_fullMap);
+        await Breathe();
         MakeSeaChart(layer);
+        await Breathe();
         // Her arrow on the map follows her colour.
         void Arrows() => _fullMap.ArrowColor = OctoShoots.Game.Fx.HerColor.Light.Lerp(OctoShoots.Game.Fx.HerColor.Body, 0.35f);
         Arrows();
         OctoShoots.Game.Fx.HerColor.Changed += Arrows;
         TreeExiting += () => OctoShoots.Game.Fx.HerColor.Changed -= Arrows;
         // Achievement banners: above the HUD, below the pause menu.
-        var bannerLayer = new CanvasLayer { Layer = 3 };
+        var bannerLayer = new CanvasLayer { Layer = 3, Visible = !_booting };
+        _bootUi.Add(bannerLayer);
         AddChild(bannerLayer);
+        await Breathe();
         // A cave mouth's name over it as she nears it.
         _achievementBanner = new AchievementBanner { ReducedMotion = _view.ReducedMotion };
         bannerLayer.AddChild(_achievementBanner);
+        await Breathe();
         // The pearl she is absorbing, as the pause menu lists it.
         _pearlBanner = new PearlBanner();
         bannerLayer.AddChild(_pearlBanner);
+        await Breathe();
         _pearlHint = new PearlHint();
         bannerLayer.AddChild(_pearlHint);
+        await Breathe();
         // The dark of a cave opening, over the HUD and its banners.
         var blackLayer = new CanvasLayer { Layer = 4 };
         AddChild(blackLayer);
+        await Breathe();
         _blackout = new Blackout();
         blackLayer.AddChild(_blackout);
+        await Breathe();
         // Its sounds come from the game's Sfx (made in _Ready, before or after this).
         if (_sfx is not null) _achievementBanner.Sound = _sfx;
         // ESC: pause, restart the run, see the pearls she has absorbed. Drawn above the rest of the HUD.
         var pauseLayer = new CanvasLayer { Layer = 5 };
         AddChild(pauseLayer);
+        await Breathe();
         _pause = new PauseMenu();
         pauseLayer.AddChild(_pause);
+        await Breathe();
         _pause.ResumePressed += Resume;
         _pause.AimAssistChanged += enabled =>
         {
@@ -1236,6 +1314,7 @@ public partial class TopDownMain : Node3D
         // The upgrade drawer at a light spring: her light's energy laid on what she grows (PlaneGrowth.cs).
         _growth = new GrowthMenu();
         pauseLayer.AddChild(_growth);
+        await Breathe();
         _growth.Closed += CloseGrowth;
         _growth.Mutated += laid =>
         {
@@ -1246,8 +1325,10 @@ public partial class TopDownMain : Node3D
         // Her death: the black and her dissolving silhouette, under the dive's summary (DeathVeil).
         _veil = new DeathVeil();
         pauseLayer.AddChild(_veil);
+        await Breathe();
         _splash = new LoadingSplash();
         pauseLayer.AddChild(_splash);
+        await Breathe();
         _pause.RestartPressed += () =>
         {
             // A new run is a new reef: a fresh random seed. The one she leaves counts as abandoned.
@@ -1261,6 +1342,7 @@ public partial class TopDownMain : Node3D
         };
         _debug = new DebugMenu();
         pauseLayer.AddChild(_debug);
+        await Breathe();
         _debug.Closed += CloseDebug;
         _debug.GoTo += DebugGoTo;
         _debug.FloorFogToggled += SetFloorFog;
@@ -1294,11 +1376,15 @@ public partial class TopDownMain : Node3D
         // The debug panel (seed field, numbers, controls): hidden unless F3 is on.
         var panel = _debugPanel = new PanelContainer { Position = new Vector2(12f, 12f), Visible = OS.GetCmdlineUserArgs().Contains("--f3") };
         layer.AddChild(panel);
+        await Breathe();
         var box = new VBoxContainer();
         panel.AddChild(box);
+        await Breathe();
         var row = new HBoxContainer();
         box.AddChild(row);
+        await Breathe();
         row.AddChild(new Label { Text = "Seed" });
+        await Breathe();
         _seedField = new LineEdit { Text = _seed.ToString(), CustomMinimumSize = new Vector2(130f, 0f), FocusMode = Control.FocusModeEnum.Click };
         _seedField.TextSubmitted += _ =>
         {
@@ -1306,6 +1392,7 @@ public partial class TopDownMain : Node3D
             Regenerate(fromField: true);
         };
         row.AddChild(_seedField);
+        await Breathe();
         var random = new Button { Text = "Random", FocusMode = Control.FocusModeEnum.None };
         random.Pressed += () =>
         {
@@ -1315,8 +1402,10 @@ public partial class TopDownMain : Node3D
             Regenerate();
         };
         row.AddChild(random);
+        await Breathe();
         _info = new Label { Text = "" };
         box.AddChild(_info);
+        await Breathe();
     }
 
     static TreasureCatalog? LoadTreasures()
@@ -1410,18 +1499,23 @@ public partial class TopDownMain : Node3D
     /// A level shown afresh (a new run, a resumed one, a regenerated one): the world back at the origin, no level below
     /// until it is made.
     /// </summary>
-    void ShowLevel(LevelShape shape, bool keepRun, long ms, System.Numerics.Vector2? arriveAt = null)
+    void ShowLevel(LevelShape shape, bool keepRun, long ms, System.Numerics.Vector2? arriveAt = null) =>
+        Done(ShowLevelAsync(shape, keepRun, ms, arriveAt));
+
+    /// <summary>The level put in (it gives frames back only while the game boots: Breathe).</summary>
+    async Task ShowLevelAsync(LevelShape shape, bool keepRun, long ms, System.Numerics.Vector2? arriveAt = null)
     {
         ResetMenu();
         DropBelow();
         _origin = Vector2.Zero;
         _camera.SetWorldOrigin(_origin);
         _level.Show(shape);
+        await Breathe();
         _level.Place(Vector3.Zero, _origin);
         _levelShape = shape;
         _wakes.Clear();
         _camera.SetWakes(_wakes, _view.ReducedMotion);
-        EnterLevel(shape.Map, keepRun, ms, arriveAt);
+        await EnterLevelAsync(shape.Map, keepRun, ms, arriveAt);
         // A verification start applies to the first level only (later levels begin at their start).
         PlaceAt(_startAt);
         _startAt = null;
@@ -1591,7 +1685,10 @@ public partial class TopDownMain : Node3D
     /// She is on a level (shown already): its world, its places on the maps, the HUD, the save; and the level below starts
     /// being made.
     /// </summary>
-    void EnterLevel(LevelMap map, bool keepRun, long ms, System.Numerics.Vector2? arriveAt = null)
+    void EnterLevel(LevelMap map, bool keepRun, long ms, System.Numerics.Vector2? arriveAt = null) =>
+        Done(EnterLevelAsync(map, keepRun, ms, arriveAt));
+
+    async Task EnterLevelAsync(LevelMap map, bool keepRun, long ms, System.Numerics.Vector2? arriveAt = null)
     {
         _map = map;
         _levelTime = 0f;
@@ -1604,6 +1701,7 @@ public partial class TopDownMain : Node3D
         // (An open level's wide map is cast once its chunks are in: EnterSea.)
         OctoShoots.Game.Fx.SunMap.Wide = null;
         OctoShoots.Game.Fx.SunMap.Build(map, OctoShoots.Game.Fx.SunLight.Direction);
+        await Breathe();
         if (!keepRun || _run is null)
         {
             _beamOn = true;
@@ -1655,7 +1753,9 @@ public partial class TopDownMain : Node3D
         _run.Level = _id;
         _reefs.Add(_id);
         EnterSea();
+        await Breathe();
         _world = new PlaneWorld(_map, _tuning, _run, Sea is not null ? SeaOptions() : DebugBoss());
+        await Breathe();
         if (_world.Options.BeamOnly)
         {
             _world.Beam.Active = _beamOn;
@@ -1665,18 +1765,22 @@ public partial class TopDownMain : Node3D
         }
         _world.RunBefore = _elapsed;
         EnterSeaChart();
-        AddSeaPlaces();
+        await Breathe();
+        await AddSeaPlaces();
+        await Breathe();
         // On an open level whose way on is another (the next slice of its reef), she may dive anywhere that is water under her.
         _diveAnywhere = Sea is not null && !map.FinalArena && (map.SilentApproach || Slides(DestinationOf(-1)));
         // (Her light as set by hand in the F1 menu, if it is.)
         _world.ManualLight = _manualLight;
         if (_dbgDiveClock > 0f) _world.DebugClockTo(_dbgDiveClock);
         ShowMouths();
+        await Breathe();
         if (_captureDir is not null)
             foreach (var door in map.Way is { } way ? map.Mouths.Append(way) : map.Mouths) GD.Print($"Ride door at {door.At} into {door.Into}");
         // A flounder's patch is open sand: no coral head of the view's scatter on it.
         _level.KeepClear(_world.Flounders.Select(f => f.Home), 2.2f);
         _anchors = _world.SaveAnchors(_recorder.Profile, _achievements, _recorder);
+        await Breathe();
         // Synergies she came in with (a resumed run, debug pearls) are not news.
         foreach (string id in _run.Loadout.Synergies) _announced.Add(id);
         if (arriveAt is { } at) _world.Player.Position = _world.Player.PrevPosition = at;
@@ -1701,23 +1805,33 @@ public partial class TopDownMain : Node3D
         // Back at the moment she left (the save keeps it, should she leave again before saving anew); else the level's
         // start is saved.
         if (moment is not null && !RestoreMoment(moment)) moment = null;
+        await Breathe();
         if (moment is null) SaveRun();
+        await Breathe();
         if (_dbgMoment > 0f && _dbgMomentStart is null) _dbgMomentStart = RunRecord();
         _combat.Show(_world, _catalog, fresh);
+        await Breathe();
         _currents.Clear(_camera);
         _swells.Clear();
         _pearlCalls.Clear();
         _camera.SetPearlCalls(_pearlCalls);
         _kelp.Build(map, LookOf(map));
+        await Breathe();
         _abyss.Build(map, LookOf(map));
+        await Breathe();
         _vases.Show(_world);
+        await Breathe();
         _opticWalls.Show(_world);
+        await Breathe();
         _specks.Clear();
         _flora.Show(_world);
+        await Breathe();
         _pockets.Clear();
         _fauna.Clear();
         _vaults.Show(_world);
+        await Breathe();
         _relics.Show(_world);
+        await Breathe();
         // (An open level's sea has none yet: its window moves.)
         if (Sea is null && !map.Barren) _props.Show(_map, ReefLook.Of(_map.Id));
         else
@@ -1726,15 +1840,21 @@ public partial class TopDownMain : Node3D
             _props.SetLook(LookOf(_map));
             ShowSeaLandmarks();
         }
+        await Breathe();
         _puffers.Show(_world);
+        await Breathe();
         _reefFish.Show(_world);
+        await Breathe();
         // Verification: `--clam-pearl=<id>` lays that pearl in the level's clam rooms.
         if (OS.GetCmdlineUserArgs().FirstOrDefault(x => x.StartsWith("--clam-pearl=")) is { } clamPearl)
             foreach (var pearl in _world.Pearls)
                 if (_map.Pois.Exists(q => q.Kind == PoiKind.TreasureCave && q.Position == pearl.Position)) pearl.ItemId = clamPearl["--clam-pearl=".Length..];
         _clamRooms.Show(_world);
+        await Breathe();
         _seals.Show(_world, _level);
+        await Breathe();
         _geysers.Show(_world);
+        await Breathe();
         _crackOpen = _world.ExitOpen ? 1f : 0f;
         _level.SetCrackOpen(_crackOpen);
         // The reef's holes: open as she finds them (a level put back keeps those she opened), the rest under sand.
@@ -1749,13 +1869,17 @@ public partial class TopDownMain : Node3D
         _springHealed = 0f;
         _camera.SetBubbleLights(_combat.Lights, 0);
         SetupCorruption(map);
+        await Breathe();
         _boss.Show(_world);
+        await Breathe();
         if (_bossHp is { } bossHp && _world.Boss is { } queen) queen.Hp = bossHp;
         _debugMap.SetMap(_map);
+        await Breathe();
         // The Tab map spans the whole level, however big.
         _fullMap.MetresAcross = _map.Size + 4f;
         _fullMap.Center = new System.Numerics.Vector2(_map.Size / 2f);
         _fullMap.SetMap(_map, _world.SealedCaves);
+        await Breathe();
         // Places are unknown ("?") until visited; she starts at the start.
         _visited.Clear();
         _visited.Add(_map.Pois.IndexOf(_map.Start));
@@ -1789,13 +1913,27 @@ public partial class TopDownMain : Node3D
     /// where it is over it (a new depth's first level names the depth too). On the open reef: Lantern Bay in the bay's
     /// water, else her zone and its area level; a leak cave, under its zone's name.
     /// </summary>
-    (string Title, string Where) PlaceTitle()
+    (string Title, string Where) PlaceTitle() => PlaceTitle(_map, _id);
+
+    public static (string Title, string Where) PlaceTitle(LevelMap map, LevelId id)
     {
-        if (_map.SilentApproach || _map.FinalArena) return (ReefLook.Of(_id).Name, Crossover.Where(_id));
+        if (map.SilentApproach || map.FinalArena) return (ReefLook.Of(id).Name, Crossover.Where(id));
         // (A crossover level's place is its biome, CROSSOVER.md §8.)
-        string place = _map.Templated ? Biomes.Name(_map.Biome) : ReefLook.For(_id.Depth).Name;
-        string title = _map.Template is { Name.Length: > 0 } template ? template.Name : _id.Level == 1 ? place : $"Level {_id.Level}";
-        return (title, _id.Level == 1 ? $"{place} · {Crossover.Where(_id)}" : Crossover.Where(_id));
+        string place = map.Templated ? Biomes.Name(map.Biome) : ReefLook.For(id.Depth).Name;
+        string title = map.Template is { Name.Length: > 0 } template ? template.Name : id.Level == 1 ? place : $"Level {id.Level}";
+        return (title, id.Level == 1 ? $"{place} · {Crossover.Where(id)}" : Crossover.Where(id));
+    }
+
+    /// <summary>The dive's caption as it loads (DiveCaption): where she dives (its level's own title once it is shaped), and her name, her dive and what she banked.</summary>
+    public static void FillDiveCaption(DiveCaption caption, Jelly jelly, LevelId id, LevelMap? map)
+    {
+        var (title, where) = map is not null ? PlaceTitle(map, id) : (ReefLook.For(id.Depth).Name, Crossover.Where(id));
+        caption.Fill(title, where, new[]
+        {
+            jelly.Name.ToUpperInvariant(),
+            jelly.Dive is null ? $"Dive {jelly.Dives + 1} · down into the reef" : "Back into the dive",
+            $"Banked {jelly.Passives.Count} pearls · {jelly.Shells} shells",
+        });
     }
 
     /// <summary>
@@ -2437,6 +2575,11 @@ public partial class TopDownMain : Node3D
 
     public override void _Process(double delta)
     {
+        if (_booting)
+        {
+            StepBoot((float)delta);
+            return;
+        }
         // Her beam's fire roars while it burns a creature (not while paused, dying or diving).
         if (_sfx is not null && _world is not null)
         {
@@ -2470,6 +2613,7 @@ public partial class TopDownMain : Node3D
         _damageEdge.Step((float)delta);
         TickOralArmHeat((float)delta);
         FitHud();
+        StepHudIn((float)delta);
         _hud.ShowClock = _view.ShowClock;
         CapRenderScale();
         // F1, any time in a run: the debug menu.
@@ -2492,7 +2636,7 @@ public partial class TopDownMain : Node3D
                 if (first.IsFaulted) GD.PushError(first.Exception?.ToString());
                 else
                 {
-                    ShowLevel(first.Result, keepRun: false, 0);
+                    Timed("ShowLevel", () => ShowLevel(first.Result, keepRun: false, 0));
                     _transition = Transition.FadingOut;
                     _transitionTime = 0f;
                 }
@@ -2553,6 +2697,13 @@ public partial class TopDownMain : Node3D
         if (_diving)
         {
             StepDive(dt);
+            SyncMovementWakes(dt, trackBodies: true);
+            Capture();
+            return;
+        }
+        if (_landing)
+        {
+            StepLanding(dt);
             SyncMovementWakes(dt, trackBodies: true);
             Capture();
             return;
@@ -4477,6 +4628,7 @@ public partial class TopDownMain : Node3D
     /// </summary>
     public override void _Input(InputEvent e)
     {
+        if (_booting) return;
         if (e is InputEventJoypadButton or InputEventJoypadMotion) _haptics.Device = e.Device;
         // C held, the mouse moved: the camera tilts (up: nearer overhead).
         if (e is InputEventMouseMotion tiltMove && !_pad && !Paused && _world is not null && Input.IsActionPressed(InputSetup.TiltCamera))
