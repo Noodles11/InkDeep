@@ -10,6 +10,10 @@ depth. The seed fixes the reef, POIs and shafts. A saved dive keeps the layout i
 
 ## 1. Jellies and dives
 
+Each new dive starts in Sunlit Reef. Four other habitats share the same reef and can appear on either side of
+a shaft or during a descent. The current habitat appears beneath the depth on the chart. Discovered habitat
+landmarks can be pinned for a return visit. See [Biomes](BIOMES.md) for the habitat and light rules.
+
 - **A jelly is a save slot.** The title's jellyfish cards (docs/TITLE-MENU.md) are the three slots. Choosing
   one continues her dive where it stands, or starts a new one.
 - **A dive** (`Jelly.Dive`, a `SuspendedRun`) runs Depth 1 to Depth 11 in the crossover, one open level a depth, each

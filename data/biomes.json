@@ -1,0 +1,356 @@
+{
+  "version": 1,
+  "defaultBiome": "sunlit-reef",
+  "definitions": [
+    {
+      "id": "sunlit-reef",
+      "name": "Sunlit Reef",
+      "legacyProfile": "SunlitReef",
+      "minShare": 0.19, "maxShare": 0.3,
+      "weight": 1, "preferredDepth": 1.3,
+      "neighbors": [
+        "kelp-forest",
+        "shipwreck-graveyard",
+        "treasure-shoals"
+      ],
+      "look": {
+        "water": "#183f4e",
+        "rock": "#142b36",
+        "accent": "#80c9d0",
+        "haze": 0.78,
+        "silt": 1
+      },
+      "rules": {
+        "ambientFishScale": 1,
+        "cannonChance": 0.04
+      },
+      "mobs": [
+        { "kind": "Basic", "weight": 6 },
+        { "kind": "Thrower", "weight": 1 }
+      ],
+      "fauna": [
+        { "kind": "GlassShrimp", "weight": 3 },
+        { "kind": "LanternShoal", "weight": 2 },
+        { "kind": "Cuttlefish", "weight": 1 }
+      ],
+      "plants": [
+        { "kind": "SunAnemone", "weight": 4 },
+        { "kind": "FluorCoral", "weight": 2 },
+        { "kind": "ShyAnemone", "weight": 1 }
+      ],
+      "decoration": [
+        { "kind": "CoralFans", "weight": 5 }
+      ],
+      "landmarks": []
+    },
+    {
+      "id": "kelp-forest",
+      "name": "Kelp Forest",
+      "legacyProfile": "KelpForest",
+      "minShare": 0.09, "maxShare": 0.29,
+      "weight": 1, "preferredDepth": 2.4,
+      "neighbors": [
+        "sunlit-reef",
+        "shipwreck-graveyard",
+        "spore-grottos"
+      ],
+      "look": {
+        "water": "#153f36",
+        "rock": "#193b32",
+        "accent": "#a3cd8d",
+        "haze": 0.92,
+        "silt": 1.2
+      },
+      "rules": {
+        "ambientFishScale": 1.3,
+        "cannonChance": 0.03
+      },
+      "mobs": [
+        { "kind": "Basic", "weight": 6 },
+        { "kind": "Thrower", "weight": 1 }
+      ],
+      "fauna": [
+        { "kind": "Cuttlefish", "weight": 4 },
+        { "kind": "GlassShrimp", "weight": 2 },
+        { "kind": "LanternShoal", "weight": 1 }
+      ],
+      "plants": [
+        { "kind": "GiantKelp", "weight": 7 },
+        { "kind": "SunAnemone", "weight": 2 },
+        { "kind": "ShyAnemone", "weight": 1 }
+      ],
+      "decoration": [
+        { "kind": "KelpCanopy", "weight": 7 },
+        { "kind": "CoralFans", "weight": 1 }
+      ],
+      "landmarks": [
+        {
+          "kind": "CanopyNursery",
+          "name": "Canopy Nursery",
+          "band": "Green",
+          "sensitivity": 0.22,
+          "holdSeconds": 1.1,
+          "radius": 2.4,
+          "shells": 2
+        }
+      ]
+    },
+    {
+      "id": "shipwreck-graveyard",
+      "name": "Shipwreck Graveyard",
+      "legacyProfile": "Shipwreck",
+      "minShare": 0.09, "maxShare": 0.29,
+      "weight": 1, "preferredDepth": 3.8,
+      "neighbors": [
+        "sunlit-reef",
+        "kelp-forest",
+        "lost-atlantis",
+        "abyss",
+        "treasure-shoals"
+      ],
+      "look": {
+        "water": "#343837",
+        "rock": "#292e32",
+        "accent": "#d6a180",
+        "haze": 1.17,
+        "silt": 1.25
+      },
+      "rules": {
+        "ambientFishScale": 0.64,
+        "cannonChance": 0.21
+      },
+      "mobs": [
+        { "kind": "Thrower", "weight": 5 },
+        { "kind": "Basic", "weight": 3 }
+      ],
+      "fauna": [
+        { "kind": "MantisShrimp", "weight": 5 },
+        { "kind": "Cuttlefish", "weight": 2 }
+      ],
+      "plants": [
+        { "kind": "ShyAnemone", "weight": 4 },
+        { "kind": "SunflowerSponge", "weight": 3 }
+      ],
+      "decoration": [
+        { "kind": "ShipTimbers", "weight": 7 },
+        { "kind": "ShellBanks", "weight": 1 }
+      ],
+      "landmarks": [
+        {
+          "kind": "SalvageHold",
+          "name": "Salvage Hold",
+          "band": "Blue",
+          "sensitivity": 0.29,
+          "holdSeconds": 1.75,
+          "radius": 2.6,
+          "shells": 4
+        }
+      ]
+    },
+    {
+      "id": "lost-atlantis",
+      "name": "Lost Atlantis",
+      "legacyProfile": "Atlantis",
+      "minShare": 0.09, "maxShare": 0.29,
+      "weight": 0.88, "preferredDepth": 4.6,
+      "neighbors": [
+        "shipwreck-graveyard",
+        "abyss",
+        "treasure-shoals",
+        "spore-grottos"
+      ],
+      "look": {
+        "water": "#184452",
+        "rock": "#203d49",
+        "accent": "#e3d19d",
+        "haze": 0.92,
+        "silt": 0.8
+      },
+      "rules": {
+        "ambientFishScale": 0.9,
+        "cannonChance": 0.05
+      },
+      "mobs": [
+        { "kind": "Thrower", "weight": 4 },
+        { "kind": "Basic", "weight": 3 },
+        { "kind": "Shoal", "weight": 0.6 }
+      ],
+      "fauna": [
+        { "kind": "LanternShoal", "weight": 5 },
+        { "kind": "MantisShrimp", "weight": 2 }
+      ],
+      "plants": [
+        { "kind": "FluorCoral", "weight": 4 },
+        { "kind": "SunflowerSponge", "weight": 3 }
+      ],
+      "decoration": [
+        { "kind": "RuinPillars", "weight": 7 },
+        { "kind": "CoralFans", "weight": 1 }
+      ],
+      "landmarks": [
+        {
+          "kind": "DrownedOrrery",
+          "name": "Drowned Orrery",
+          "band": "Green",
+          "sensitivity": 0.19,
+          "holdSeconds": 2.6,
+          "radius": 2.6,
+          "shells": 5
+        }
+      ]
+    },
+    {
+      "id": "abyss",
+      "name": "Abyss",
+      "legacyProfile": "DrownedTemple",
+      "minShare": 0.09, "maxShare": 0.27,
+      "weight": 0.87, "preferredDepth": 6.6,
+      "neighbors": [
+        "shipwreck-graveyard",
+        "lost-atlantis",
+        "spore-grottos"
+      ],
+      "look": {
+        "water": "#151924",
+        "rock": "#222539",
+        "accent": "#9babdf",
+        "haze": 1.35,
+        "silt": 0.67
+      },
+      "rules": {
+        "ambientFishScale": 0.52,
+        "cannonChance": 0.04
+      },
+      "mobs": [
+        { "kind": "Thrower", "weight": 6 },
+        { "kind": "Basic", "weight": 2 }
+      ],
+      "fauna": [
+        { "kind": "FireflySquid", "weight": 6 },
+        { "kind": "LanternShoal", "weight": 1 }
+      ],
+      "plants": [
+        { "kind": "NightLily", "weight": 7 },
+        { "kind": "FluorCoral", "weight": 1 }
+      ],
+      "decoration": [
+        { "kind": "AbyssChimneys", "weight": 8 }
+      ],
+      "landmarks": [
+        {
+          "kind": "BeaconWell",
+          "name": "Beacon Well",
+          "band": "Red",
+          "sensitivity": 0.19,
+          "holdSeconds": 1.65,
+          "radius": 3,
+          "shells": 3
+        }
+      ]
+    },
+    {
+      "id": "treasure-shoals",
+      "name": "Treasure Shoals",
+      "legacyProfile": "SunkenRuins",
+      "minShare": 0.09, "maxShare": 0.27,
+      "weight": 0.8, "preferredDepth": 3.5,
+      "neighbors": [
+        "sunlit-reef",
+        "shipwreck-graveyard",
+        "lost-atlantis",
+        "spore-grottos"
+      ],
+      "look": {
+        "water": "#4a4430",
+        "rock": "#423a31",
+        "accent": "#f1cf80",
+        "haze": 1,
+        "silt": 1.1
+      },
+      "rules": {
+        "ambientFishScale": 1.06,
+        "cannonChance": 0.08
+      },
+      "mobs": [
+        { "kind": "Basic", "weight": 5 },
+        { "kind": "Thrower", "weight": 2 }
+      ],
+      "fauna": [
+        { "kind": "MantisShrimp", "weight": 4 },
+        { "kind": "GlassShrimp", "weight": 3 }
+      ],
+      "plants": [
+        { "kind": "SunflowerSponge", "weight": 5 },
+        { "kind": "ShyAnemone", "weight": 2 }
+      ],
+      "decoration": [
+        { "kind": "ShellBanks", "weight": 7 },
+        { "kind": "RuinPillars", "weight": 1 }
+      ],
+      "landmarks": [
+        {
+          "kind": "SunkenTreasury",
+          "name": "Sunken Treasury",
+          "band": "Red",
+          "sensitivity": 0.25,
+          "holdSeconds": 2.1,
+          "radius": 2.8,
+          "shells": 6
+        }
+      ]
+    },
+    {
+      "id": "spore-grottos",
+      "name": "Spore Grottos",
+      "legacyProfile": "AlienWreckage",
+      "minShare": 0.09, "maxShare": 0.28,
+      "weight": 0.96, "preferredDepth": 5.5,
+      "neighbors": [
+        "kelp-forest",
+        "lost-atlantis",
+        "abyss",
+        "treasure-shoals"
+      ],
+      "look": {
+        "water": "#382847",
+        "rock": "#2c273d",
+        "accent": "#e5b3e8",
+        "haze": 1.18,
+        "silt": 1.65
+      },
+      "rules": {
+        "ambientFishScale": 0.72,
+        "cannonChance": 0.05
+      },
+      "mobs": [
+        { "kind": "Basic", "weight": 4 },
+        { "kind": "Thrower", "weight": 3 }
+      ],
+      "fauna": [
+        { "kind": "FireflySquid", "weight": 4 },
+        { "kind": "GlassShrimp", "weight": 2 },
+        { "kind": "Cuttlefish", "weight": 1 }
+      ],
+      "plants": [
+        { "kind": "FluorCoral", "weight": 5 },
+        { "kind": "NightLily", "weight": 4 },
+        { "kind": "GiantKelp", "weight": 1 }
+      ],
+      "decoration": [
+        { "kind": "SporeCaps", "weight": 8 },
+        { "kind": "AbyssChimneys", "weight": 1 }
+      ],
+      "landmarks": [
+        {
+          "kind": "SporeNursery",
+          "name": "Spore Nursery",
+          "band": "Blue",
+          "sensitivity": 0.39,
+          "holdSeconds": 1.3,
+          "radius": 3.7,
+          "shells": 0
+        }
+      ]
+    }
+  ]
+}

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Godot;
 using OctoShoots.Core.Gen;
 using OctoShoots.Core.Gen.TopDown;
+using OctoShoots.Core.Run;
 
 namespace OctoShoots.Game.TopDown;
 
@@ -16,6 +17,9 @@ public partial class BiomePropView
         var pad = new System.Numerics.Vector2(3f);
         foreach (var site in PoissonTile.In(spacing, ground.Lo + pad, ground.Hi - pad))
         {
+            if (ground.Habitats is not null &&
+                ground.DecorationAt(site, LevelView.DecorHash(salt, site.X, site.Y, 44), LevelView.DecorHash(salt, site.X, site.Y, 45))
+                    is not (BiomeDecoration.CoralFans or BiomeDecoration.RuinPillars)) continue;
             if (ground.Blocked(site, 2.2f) || ground.NearPlace(site, 1f)) continue;
             float height = ground.Height(site);
             bool rock = height > LevelMap.BlockHeight + 0.38f;

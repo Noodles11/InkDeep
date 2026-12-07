@@ -130,6 +130,7 @@ public sealed class OpenSea
         : ReefPlaces.Settle(from, (long)ReefSeed, Slice + 1, _cutoff, DiveCells, ArenaBelow);
 
     public Biome BiomeAt(Vector2 p) => Finite?.BiomeAt(p, Slice) ?? Biome;
+    public BiomeBlend? BiomeBlendAt(Vector2 p) => Finite?.BiomeBlendAt(p, Slice);
 
     /// <summary>The next slice's arena (whether or not its level has one: a landing keeps out of it all the same).</summary>
     ReefArena? ArenaBelow => Slice + 1 == OctoShoots.Core.Run.Crossover.ApproachDepth ? null : ReefPlaces.ArenaOf((long)ReefSeed, Slice + 1, _cutoff);

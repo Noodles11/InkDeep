@@ -89,7 +89,8 @@ public sealed partial class PlaneWorld
         }
         var rng = new Rng(Map.Seed ^ depthSalt ^ 0x5EAF_EA7UL ^ ((ulong)(uint)(int)MathF.Round(inSea.X) << 32) ^ (uint)(int)MathF.Round(inSea.Y));
         var had = (OpticWalls.Count, Flora.Count, LightRooms.Count, Pockets.Count, Fauna.Count, ChargeStones.Count, Springs.Count);
-        var more = (Vases.Count, Vaults.Count, Seals.Count, Trio);
+        var more = (Vases.Count, Vaults.Count, Seals.Count, Trio, BiomeLandmarks.Count);
+        PlaceBiomeLandmarks(min, max);
         if (rng.NextFloat() < 1f / SeaTiles && spot(SpringTuning.Clearance) is { } at)
         {
             float pool = SpringTuning.Pool * (1f + OctoShoots.Core.Items.LuckTuning.SpringPool(Map.Luck));
@@ -102,6 +103,14 @@ public sealed partial class PlaneWorld
         try
         {
             var has = BiomeFeatures();
+            if (Map.Reef?.Layout is not null)
+            {
+                Features = LightFeature.Plants | LightFeature.Animals;
+                if (Options.Flora) PlaceFlora();
+                if (Options.Fauna) PlaceFauna();
+                has.Remove(LightFeature.Plants);
+                has.Remove(LightFeature.Animals);
+            }
             for (int i = Rolled(SeaFeature * PerTile, rng); i > 0; i--)
             {
                 Features = has[rng.Int(has.Count)];
@@ -134,6 +143,7 @@ public sealed partial class PlaneWorld
         mine.Items.AddRange(Vases.GetRange(more.Item1, Vases.Count - more.Item1));
         mine.Items.AddRange(Vaults.GetRange(more.Item2, Vaults.Count - more.Item2));
         mine.Items.AddRange(Seals.GetRange(more.Item3, Seals.Count - more.Item3));
+        for (int i = more.Item5; i < BiomeLandmarks.Count; i++) mine.Items.Add(BiomeLandmarks[i]);
         if (Trio is { } trio && more.Item4 is null) mine.Items.Add(trio);
         _seaLive[inSea] = mine;
     }
@@ -172,6 +182,7 @@ public sealed partial class PlaneWorld
             case LightRoom r: Toggle(LightRooms, r, keep); break;
             case WaterPocket p: Toggle(Pockets, p, keep); break;
             case PlaneFauna f: Toggle(Fauna, f, keep); break;
+            case BiomeLandmark m: Toggle(BiomeLandmarks, m, keep); break;
             case ChargeStone c: Toggle(ChargeStones, c, keep); break;
             case LightSpring s: Toggle(Springs, s, keep); break;
             case PlaneVase v: Toggle(Vases, v, keep); break;
@@ -201,6 +212,7 @@ public sealed partial class PlaneWorld
         PlaneFlora f => f.Light,
         WaterPocket p => p.Light,
         PlaneFauna f => f.Light,
+        BiomeLandmark m => m.Light,
         ChargeStone c => c.Light,
         _ => null,
     };
@@ -211,6 +223,7 @@ public sealed partial class PlaneWorld
         switch (o)
         {
             case OpticWall w: w.Centre -= by; break;
+            case BiomeLandmark m: m.Position -= by; break;
             case PlaneFlora f: f.Position -= by; break;
             case LightRoom r: r.Centre -= by; break;
             case WaterPocket p: p.Centre -= by; break;

@@ -162,7 +162,8 @@ public sealed partial class PlaneWorld
             if (!Clear(p, r) || Map.InShaft(p)) return false;
             foreach (var poi in Map.Pois)
                 if (poi.Kind != PoiKind.Start && Vector2.Distance(p, poi.Position) < poi.Radius + r + 2f) return false;
-            return !Springs.Exists(s => Vector2.Distance(s.Position, p) < r + SpringTuning.Radius + 1f);
+            return !Springs.Exists(s => Vector2.Distance(s.Position, p) < r + SpringTuning.Radius + 1f)
+                && !BiomeLandmarks.Exists(m => Vector2.Distance(m.Position, p) < m.Radius + r + 2f);
         }
         var spots = new List<Vector2>(GridSpots(4f, 3f));
         for (int i = spots.Count - 1; i > 0; i--)
@@ -212,7 +213,14 @@ public sealed partial class PlaneWorld
             if (placed >= AreaCount(FloraTuning.Loose) || !HasFeature(LightFeature.Plants)) break;
             if (Vector2.Distance(p, FeatureStart) < 8f || !Fits(p, 1.6f) || !TidySpot(p)) continue;
             if (LightRooms.Exists(r => Vector2.Distance(r.Centre, p) < FloraTuning.RoomClear + 3f) || Flora.Exists(f => Vector2.Distance(f.Position, p) < 9f)) continue;
-            var f = AddFlora(loose[rng.Int(loose.Length)], p, rng);
+            FloraKind kind;
+            if (Map.Reef?.Layout is not null)
+            {
+                if (HabitatForSpawn(p, rng.NextFloat()) is not { Plants.Count: > 0 } habitat) continue;
+                kind = BiomeCatalog.Pick(habitat.Plants, rng.NextFloat());
+            }
+            else kind = loose[rng.Int(loose.Length)];
+            var f = AddFlora(kind, p, rng);
             float a = rng.Range(0f, MathF.Tau);
             f.Way = new Vector2(MathF.Cos(a), MathF.Sin(a));
             placed++;

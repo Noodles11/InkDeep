@@ -19,8 +19,8 @@ public readonly record struct ChartCell(int X, int Z)
 }
 
 public readonly record struct ChartSounding(ChartCell Cell, byte Mask);
-public enum ChartPlace { Arrival, Spring, GuardedPearl, Treasure, Cache, Shop, Shrine, Crab, Arena, LightRoom, Dive }
-public readonly record struct ChartMark(SeaPoint Point, ChartPlace Place, bool Complete = false, bool Lead = false);
+public enum ChartPlace { Arrival, Spring, GuardedPearl, Treasure, Cache, Shop, Shrine, Crab, Arena, LightRoom, Dive, HabitatSite }
+public readonly record struct ChartMark(SeaPoint Point, ChartPlace Place, bool Complete = false, bool Lead = false, string? Name = null);
 
 /// <summary>Save data for one depth. Its coordinates are independent of the simulation window.</summary>
 public sealed class SeaChartState
@@ -78,10 +78,10 @@ public sealed class SeaChart
             _trail.Add(new SeaPoint(player));
     }
 
-    public void Mark(Vector2 at, ChartPlace place, bool complete = false, bool lead = false)
+    public void Mark(Vector2 at, ChartPlace place, bool complete = false, bool lead = false, string? name = null)
     {
         var point = new SeaPoint(MathF.Round(at.X * 4f) / 4f, MathF.Round(at.Y * 4f) / 4f);
-        var mark = new ChartMark(point, place, complete, lead);
+        var mark = new ChartMark(point, place, complete, lead, name);
         _marks[(point, place)] = mark;
         if (Pin is { } pin && pin.Point == point && pin.Place == place) Pin = complete ? null : mark;
     }

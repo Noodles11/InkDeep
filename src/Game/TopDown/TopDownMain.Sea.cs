@@ -50,9 +50,11 @@ public partial class TopDownMain
     /// </summary>
     static int SliceOf(LevelId id) => Crossover.DepthOf(id);
 
-    static OpenSea SeaFor(SeedCode seed, LevelId id, Biome biome, bool finiteReef)
+    static OpenSea SeaFor(SeedCode seed, LevelId id, Biome biome, bool finiteReef, BiomeRunPlan? biomePlan)
     {
-        var finite = finiteReef && !_dbgClosed ? FiniteReef.For(seed.Value) : null;
+        var finite = finiteReef && !_dbgClosed
+            ? biomePlan?.Rebuild(seed.Value) ?? NewBiomeReef(seed.Value)
+            : null;
         bool silent = finite is null && Crossover.IsApproach(id);
         return new OpenSea(new RunStreams(seed).TopDown(id, 0, "open sea").NextU64(), biome, reef: seed.Value, slice: SliceOf(id),
             arena: finite is null && !silent, barren: silent || Crossover.IsFinale(id), finite: finite);
@@ -63,12 +65,12 @@ public partial class TopDownMain
     /// dived, or the sea's middle) and the sim's window round it, filled from the field. Pure: any thread.
     /// </summary>
     /// <param name="luck">Her luck (LevelMap.Luck: a light spring's pool, the bubble vaults' density).</param>
-    static LevelShape SeaShape(SeedCode seed, LevelId id, float luck, SVec? at, bool finiteReef)
+    static LevelShape SeaShape(SeedCode seed, LevelId id, float luck, SVec? at, bool finiteReef, BiomeRunPlan? biomePlan)
     {
         id = Crossover.Normalize(id);
         var plan = LevelPlan.For(seed, id);
         // (Its reef the run's one volume, this level's slice of it: dived into at a spot, the level below lies under it.)
-        var sea = SeaFor(seed, id, plan.Biome, finiteReef);
+        var sea = SeaFor(seed, id, plan.Biome, finiteReef, biomePlan);
         bool silent = sea.Finite is null && Crossover.IsApproach(id);
         var start = sea.Start(at ?? sea.Finite?.Start(sea.Slice) ?? new SVec(OpenSea.Cell / 2f));
         var boss = sea.BossCenter;
@@ -111,6 +113,7 @@ public partial class TopDownMain
     /// <summary>An open level entered: its reef streamed from its slice (the tiles kept from the level above, if she dived).</summary>
     void EnterSea()
     {
+        EnterBiomeVisuals(Sea?.Finite?.Layout);
         _seaDecor.Clear();
         _seaDecorWaiting.Clear();
         _seaLife.Clear();
@@ -227,6 +230,7 @@ public partial class TopDownMain
     /// <summary>The reef volume's globals (level_frame): on for an open level, her plane, her, the camera's back axis.</summary>
     void SetReefGlobals()
     {
+        SyncBiomeVisuals(_level.Reef?.Depth ?? 0f);
         RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_plane_y"), _level.Position.Y + LevelMap.SwimBand);
         RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_player"), _bell.GlobalPosition);
         RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_camera_back"), _camera.Camera.GlobalBasis.Z);
@@ -292,6 +296,7 @@ public partial class TopDownMain
         // (She left a fight under way: it is forgotten, the boss fresh when its arena comes back.)
         if (_world.BossBattle) DropSeaArena();
         _seaW += by;
+        SyncBiomeVisuals(_level.Reef?.Depth ?? 0f);
         Timed("shift Fill", () => Sea!.Fill(_map, _seaW, tiles: HerTile));
         Timed("shift ShiftWindow", () => _world.ShiftWindow(by));
         _level.ShiftSeaSeal(by);

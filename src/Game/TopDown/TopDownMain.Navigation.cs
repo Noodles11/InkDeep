@@ -138,8 +138,8 @@ public partial class TopDownMain
         _seaMini.MiniRange = _view.MinimapRange * 2f;
         string here = Crossover.Where(_id);
         _seaMini.HereTitle = here;
-        string region = Sea is { Finite: not null } current && !_map.FinalArena
-            ? Biomes.Name(current.BiomeAt(player)) : DiveForecast.Destination(_id);
+        string region = CurrentBiomeName(player, dt);
+        _seaMini.BiomeTitle = region;
         _seaReview.HereTitle = $"{here} · {region}";
         Track(_seaMini);
         Track(_seaReview);
@@ -156,7 +156,9 @@ public partial class TopDownMain
             var next = DestinationOf(-1);
             bool finite = sea.Finite is not null;
             string below = sea.Finite is { } reef && !Crossover.IsFinale(next)
-                ? Biomes.Name(reef.BiomeAt(sea.NearestDive(player) ?? player, sea.Slice + 1)) : DiveForecast.Destination(next);
+                ? reef.BiomeBlendAt(sea.NearestDive(player) ?? player, sea.Slice + 1)?.Dominant.Name
+                    ?? Biomes.Name(reef.BiomeAt(sea.NearestDive(player) ?? player, sea.Slice + 1))
+                : DiveForecast.Destination(next);
             var destination = $"{Crossover.Where(next)} · {below}";
             _seaReview.BelowTitle = destination;
             if (_dbgChartBelow && _seaReview.Visible)
@@ -205,6 +207,8 @@ public partial class TopDownMain
             if (spring.Found || spring.RouteLandmark) _chart.Mark(spring.Position + origin, ChartPlace.Spring, spring.Spent, !spring.Found);
         foreach (var room in _world.LightRooms)
             if (room.Found) _chart.Mark(room.Centre + origin, ChartPlace.LightRoom, room.Opened);
+        foreach (var site in _world.BiomeLandmarks)
+            if (site.Found) _chart.Mark(site.Position + origin, ChartPlace.HabitatSite, site.Opened, name: site.Name);
         if (Sea?.Arena is { } arena) _chart.Mark(arena.At, ChartPlace.Arena, _seaBossFreed);
         if (Sea is { Finite: not null } sea)
         {
@@ -228,7 +232,8 @@ public partial class TopDownMain
             _seaReview.BelowTerrain = null;
             var seed = _seed;
             var anchor = _diveLanding ?? player;
-            _chartPreview = Task.Run(() => SampleBelow(seed, next, player, anchor, finite));
+            var biomePlan = _requestedBiomePlan;
+            _chartPreview = Task.Run(() => SampleBelow(seed, next, player, anchor, finite, biomePlan));
         }
         if (_chartPreview is not { IsCompleted: true } finished) return;
         _chartPreview = null;
@@ -236,12 +241,12 @@ public partial class TopDownMain
         else GD.PushWarning(finished.Exception?.GetBaseException().Message ?? "The depth preview could not be read.");
     }
 
-    static Dictionary<ChartCell, byte> SampleBelow(SeedCode seed, LevelId next, SVec player, SVec landing, bool finite)
+    static Dictionary<ChartCell, byte> SampleBelow(SeedCode seed, LevelId next, SVec player, SVec landing, bool finite, BiomeRunPlan? biomePlan)
     {
         const int span = 110;
         var map = !finite && Crossover.IsFinale(next) ? RunFinale.Arena(seed) : new LevelMap(span);
         var origin = map.FinalArena ? landing - map.Start.Position : new SVec(MathF.Floor(player.X), MathF.Floor(player.Y)) - new SVec(span / 2f);
-        if (!map.FinalArena) SeaFor(seed, next, Biomes.Of(next), finite).Fill(map, origin);
+        if (!map.FinalArena) SeaFor(seed, next, Biomes.Of(next), finite, biomePlan).Fill(map, origin);
         var cells = new Dictionary<ChartCell, byte>();
         const float reach = 48f;
         var lo = ChartCell.Of(player - new SVec(reach));

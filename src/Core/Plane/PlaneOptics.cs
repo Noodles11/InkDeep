@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
+using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Run;
 
 namespace OctoShoots.Core.Plane;
@@ -132,6 +135,26 @@ public static class BiomeOptics
 {
     /// <summary>The reference water: the Sunlit Reef's (her reach and punch are measured against it).</summary>
     public static readonly WaterMedium Reference = new("clear reef water", new Spectrum(0.045f, 0.020f, 0.016f), 0.012f, 1.333f, 1f);
+    static readonly ConcurrentDictionary<(Biome First, Biome Second, int Mix), WaterMedium> MixedWater = new();
+    static readonly RockMaterial[] RockProfiles = Enum.GetValues<Biome>().Select(MakeRock).ToArray();
+    const int WaterSteps = 64;
+
+    internal static WaterMedium Water(BiomeBlend habitat)
+    {
+        var first = habitat.First.LegacyProfile;
+        var second = habitat.Second.LegacyProfile;
+        int mix = first == second ? 0 : (int)MathF.Round(habitat.SecondWeight * WaterSteps);
+        if (mix == WaterSteps) { first = second; mix = 0; }
+        return MixedWater.GetOrAdd((first, mix == 0 ? first : second, mix), static key =>
+        {
+            var a = Water(key.First);
+            if (key.Mix == 0) return a;
+            var b = Water(key.Second);
+            float t = key.Mix / (float)WaterSteps;
+            return new WaterMedium(t < 0.5f ? a.Name : b.Name, a.Absorb.Scale(1f - t) + b.Absorb.Scale(t),
+                a.Scatter + (b.Scatter - a.Scatter) * t, a.Index + (b.Index - a.Index) * t, a.Density + (b.Density - a.Density) * t);
+        });
+    }
 
     public static WaterMedium Water(Biome biome) => biome switch
     {
@@ -144,7 +167,10 @@ public static class BiomeOptics
         _ => Reference,
     };
 
-    public static RockMaterial Rock(Biome biome) => biome switch
+    public static RockMaterial Rock(Biome biome) =>
+        (uint)biome < (uint)RockProfiles.Length ? RockProfiles[(int)biome] : RockProfiles[0];
+
+    static RockMaterial MakeRock(Biome biome) => biome switch
     {
         Biome.KelpForest => new("kelp holdfast rock", new Spectrum(0.25f, 0.55f, 0.20f), 0.08f, 0f, 1.5f, 0f, 0.30f),
         Biome.Shipwreck => new("iron hull", new Spectrum(0.60f, 0.50f, 0.40f), 0.65f, 0f, 1.5f, 0f, 0f),
@@ -267,6 +293,7 @@ public sealed partial class PlaneWorld
     /// <summary>This level's water and rock (the reef's in a level that is not a biome's).</summary>
     public WaterMedium Water => _water ??= Options.Optics && Map.Templated ? BiomeOptics.Water(Map.Biome) : BiomeOptics.Reference;
     public RockMaterial Rock => _rockMaterial ??= BiomeOptics.Rock(Options.Optics && Map.Templated ? Map.Biome : Biome.SunlitReef);
+    RockMaterial RockAt(Vector2 at) => Map.HabitatAt(at) is { } habitat ? BiomeOptics.Rock(habitat.LegacyProfile) : Rock;
     WaterMedium? _water;
     RockMaterial? _rockMaterial;
 
@@ -321,6 +348,7 @@ public sealed partial class PlaneWorld
     /// <summary>Her light's properties, and what this water does to them: reach, punch at mid reach, halo.</summary>
     void StepOptics()
     {
+        if (Options.Optics && Map.BiomeBlendAt(Player.Position) is { } habitat) _water = BiomeOptics.Water(habitat);
         var manual = SetLight();
         HerPulseHz = manual?.PulseHz ?? 0f;
         if (!Options.Optics && manual is null)
@@ -466,7 +494,7 @@ public sealed partial class PlaneWorld
         var g = Map.Gradient(wallAt);
         // (Uphill is into the wall: its face looks the other way.)
         var face = g.LengthSquared() > 1e-6f ? -Vector2.Normalize(g) : -dir;
-        var rock = Rock;
+        var rock = RockAt(wallAt);
         var meet = Optics.Meet(HerLightPhysics.Spectrum, rock, Vector2.Dot(dir, face), Water.Index);
         float roll = _bubbleRng.NextFloat();
         if (roll < meet.Mirrored)

@@ -20,6 +20,12 @@ render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, fog_
 
 global uniform vec3 reef_water_deep;
 global uniform vec3 reef_murk;
+global uniform float reef_biome_on;
+global uniform sampler3D reef_biome_rock : filter_linear, repeat_disable;
+global uniform sampler3D reef_biome_water : filter_linear, repeat_disable;
+global uniform vec3 reef_biome_scale;
+global uniform vec3 reef_biome_offset;
+global uniform vec2 reef_biome_baseline;
 // A cave's dark (ReefLook.Dark): never black, the outlines of what is there drawn faintly.
 global uniform float reef_dark;
 global uniform vec3 reef_sun;
@@ -499,7 +505,8 @@ float marine_snow(vec3 origin, vec3 ray, float y, float cell, vec2 drift) {
 }
 
 // The Lantern look's paint at a point of the screen (h: its height over the swim level; the open deep's -40).
-vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec3 void_color, out float h) {
+vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec3 void_color,
+	vec3 rock_hue, vec3 water_hue, float haze, out float h) {
 	float depth = texture(depth_tex, uv).r;
 	if (depth <= 1e-6) {
 		h = -40.0;
@@ -518,13 +525,13 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 	float value = dot(raw, vec3(0.26, 0.56, 0.18));
 	float light = reef_lit(world, eye);
 	float hollow = hole_at(world);
-	vec3 reef = paint_reef(world, h, normal, value, hollow, light, to_light / max(length(to_light), 0.01));
+	vec3 reef = paint_reef(world, h, normal, value, hollow, light, to_light / max(length(to_light), 0.01), rock_hue, water_hue);
 	vec3 paint = reef;
 	// Only rock takes the reef's paint: the rock shaders mark it with roughness 0 (stored as 0, or 1 once flagged
 	// moving); a creature, a clam's shell or any other object keeps the look its own shader gives it.
 	// (0.144.0: graded to the biome's hue too, partly; what shines, her body, a pearl, a burst, keeps its colour.)
 	if (packed_normal.a > 0.5 / 255.0 && packed_normal.a < 254.5 / 255.0)
-		paint = study_grade(raw, 0.6 * (1.0 - smoothstep(0.22, 0.5, max(raw.r, max(raw.g, raw.b)))));
+		paint = study_grade(raw, 0.6 * (1.0 - smoothstep(0.22, 0.5, max(raw.r, max(raw.g, raw.b)))), rock_hue);
 	// The cutout's cap (topdown_ground's, flat at the cut's height, LevelView.CapHeight).
 	// (Its hatching blends into the reef's top: the stone's own paint there, the strokes and the fine-liner a lighter
 	// shade of it rather than lines of their own. The cap is drawn near-black, see_cap, with its ink see_line: how much ink
@@ -543,9 +550,9 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 			// (The top layer's lift eased in off the plane: the cut lies right on it, and a hard step there flickered in
 			// rows with the depth buffer's precision.)
 			float top = mix(1.0, study_layer_top, smoothstep(0.15, 0.6, under));
-			paint = mix(paint * top * pow(study_layer_dark, k), void_color * 0.8, min(study_layer_haze * k, 0.85));
+			paint = mix(paint * top * pow(study_layer_dark, k), void_color * 0.8, min(study_layer_haze * k * haze, 0.85));
 		} else
-			paint = mix(paint, study_hue() * 0.006, study_over_black * smoothstep(0.0, 0.6, -under) * (1.0 - 0.75 * clamp(light, 0.0, 1.0)));
+			paint = mix(paint, rock_hue * 0.006, study_over_black * smoothstep(0.0, 0.6, -under) * (1.0 - 0.75 * clamp(light, 0.0, 1.0)));
 	} else
 		// The deeper, the darker.
 		paint *= mix(1.0, study_deep_dark, smoothstep(0.0, study_deep_full, study_focus_low - h));
@@ -671,16 +678,36 @@ void fragment() {
 	bool open_deep = depth <= 1e-6;
 	bool reef_water_fx = reef_volume > 0.5 && floor_fog;
 	float reef_gap = open_deep ? reef_view.x : reef_plane_y - world.y;
+	vec3 rock_hue = study_hue();
+	vec3 water_hue = rock_hue;
+	float biome_haze = 1.0;
+	float biome_silt = 1.0;
+	if (reef_biome_on > 0.5 && reef_volume > 0.5) {
+		vec3 sample_at = world;
+		if (open_deep) {
+			vec3 cam, ray;
+			view_ray(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, cam, ray);
+			sample_at = cam + ray * (reef_plane_y - cam.y) / min(ray.y, -0.001);
+		}
+		vec3 p = vec3(sample_at.x, sample_at.z, -sample_at.y) * reef_biome_scale + reef_biome_offset;
+		vec4 local_rock = texture(reef_biome_rock, p);
+		vec4 local_water = texture(reef_biome_water, p);
+		rock_hue = local_rock.rgb;
+		water_hue = local_water.rgb;
+		biome_haze = max(0.0, biome_haze + 2.0 * local_rock.a - reef_biome_baseline.x);
+		biome_silt = max(0.0, biome_silt + 2.0 * local_water.a - reef_biome_baseline.y);
+	}
 	if (painted_study && debug_view == 0) {
 		float menace = clamp(reef_menace * 1.2, 0.0, 1.0);
-		vec3 void_color = study_sea() * 0.45;
+		vec3 void_color = study_sea(water_hue) * 0.45;
 		vec3 eye = rs_eye(world, CAMERA_POSITION_WORLD, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 		float h0;
 		// The water bends the picture here too (her swells, the leaks' hot air, the currents, the wakes): the paint is
 		// read through it, the hot air stronger (study_hot_gain) so it shows over the painted reef.
 		float swell_density, wake_glint;
 		vec2 suv = uv + water_bend(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE, study_hot_gain, swell_density, wake_glint) * study_bend_gain;
-		vec3 paint = study_paint(suv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX, CAMERA_POSITION_WORLD, void_color, h0);
+		vec3 paint = study_paint(suv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX, CAMERA_POSITION_WORLD,
+			void_color, rock_hue, water_hue, biome_haze, h0);
 		// Out of focus: the paint gathered from a disc round the pixel, as wide as the layer lies far from her plane
 		// (a spiral of taps, turned per pixel so no pattern shows).
 		float off = open_deep ? 0.0 : h0 < study_focus_low ? study_focus_low - h0 : max(h0 - study_focus_high, 0.0);
@@ -698,7 +725,8 @@ void fragment() {
 				float a = float(i) * 2.3999632 + turn;
 				vec2 o = vec2(cos(a), sin(a)) * radius * sqrt((float(i) + 0.5) / float(TAPS)) / VIEWPORT_SIZE;
 				float ht;
-				vec3 tap = study_paint(suv + o, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX, CAMERA_POSITION_WORLD, void_color, ht);
+				vec3 tap = study_paint(suv + o, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX, CAMERA_POSITION_WORLD,
+					void_color, rock_hue, water_hue, biome_haze, ht);
 				// Keep the foreground from bleeding into the softer water seen through its dither.
 				float weight = 1.0 - smoothstep(0.0, 0.25, lower_focus) * smoothstep(plane - 0.3, plane, ht);
 				sum += tap * weight;
@@ -718,7 +746,7 @@ void fragment() {
 				if (reef_gap <= sheet_at) break;
 				vec2 q = cam.xz + ray.xz * (reef_plane_y - sheet_at - cam.y) * down + world_origin;
 				float n = value_noise(q * 0.09 + vec2(float(i) * 13.1, TIME * 0.05 * float(i)));
-				paint = mix(paint, void_color * 0.75, 0.16 * smoothstep(0.3, 0.8, n));
+				paint = mix(paint, void_color * 0.75, 0.16 * biome_haze * smoothstep(0.3, 0.8, n));
 			}
 		}
 		// Marine snow at three depths (over her plane, just under it, deep down), each drifting its own way: dim, never
@@ -727,7 +755,7 @@ void fragment() {
 			vec3 cam, ray;
 			view_ray(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, cam, ray);
 			float far = open_deep ? 1e5 : distance(cam, world);
-			vec3 snow_col = study_hue() * 0.4 + vec3(0.25);
+			vec3 snow_col = water_hue * 0.4 + vec3(0.25);
 			float s = 0.0;
 			for (int i = 0; i < 3; i++) {
 				float y = reef_plane_y + (i == 0 ? 3.0 : i == 1 ? -2.0 : -7.0);
@@ -737,7 +765,7 @@ void fragment() {
 				vec2 drift = i == 0 ? vec2(0.22, 0.05) : i == 1 ? vec2(-0.12, 0.08) : vec2(0.05, -0.04);
 				s += marine_snow(cam, ray, y, cell, drift) * (i == 0 ? 1.0 : i == 1 ? 0.7 : 0.4);
 			}
-			paint += snow_col * snow_strength * s;
+			paint += snow_col * snow_strength * s * biome_silt;
 		}
 		// A compact glow is visible around her bell even over a floor beyond the lamp's reach.
 		// Integrate only the water above the swimming plane, stopping at any nearer surface.
@@ -845,6 +873,8 @@ void fragment() {
 	float column_in = clamp((sea_surface_y - (open_deep ? -40.0 : one_reef ? swim_level - seen : world.y)) / 20.0, 0.0, 1.5);
 	// What her own light falls on keeps its warmth: her light travels a few metres, not down from the surface.
 	float lit = open_deep ? 0.0 : her_clear(world) * her_glow_on;
+	if (reef_biome_on > 0.5 && reef_volume > 0.5)
+		col = study_grade(col, 0.48 * (1.0 - lit) * (1.0 - smoothstep(0.20, 0.48, max(col.r, max(col.g, col.b)))), rock_hue);
 	column_in *= 1.0 - 0.55 * reef_showcase;
 	col *= mix(vec3(1.0), vec3(0.64, 0.9, 1.05), column_in * (1.0 - 0.6 * lit));
 	col = mix(col, reef_water_deep * 0.7, 0.13 * column_in);
@@ -852,13 +882,15 @@ void fragment() {
 	// The water over it: clear in the Shallows (a light veil), thick murk deeper down (reef_fog); and past the reef, the
 	// deeps sink into it, the depth's murk far below.
 	vec3 water = mix(reef_water_deep, reef_murk, smoothstep(2.0, 16.0, seen));
+	if (reef_biome_on > 0.5 && reef_volume > 0.5)
+		water = study_grade(water, 0.85, water_hue);
 	float veil = mix(0.18, 0.5, reef_fog) * (reef_art > 0 && reef_art != 5 && !paper ? 0.7 : 1.0);
 	float fog = smoothstep(0.0, 1.8, seen) * (veil + (0.85 - veil) * (1.0 - exp(-seen * deep_fog * (0.6 + reef_fog))));
 	// Drawn in felt tip (look 4), the water a lighter veil, so the stippling under it still reads.
 	if (reef_art == 4) fog *= 0.55;
 	// The water she lights is a thinner veil over what she shows, never none: what lies deeper still sinks into the water
 	// in her light, so the reef keeps its depth round her.
-	col = mix(col, water, fog * (1.0 - 0.45 * lit));
+	col = mix(col, water, min(fog * biome_haze, 0.96) * (1.0 - 0.45 * lit));
 	// Under her plane, the water thickens into a fog that hides the depths (thinner where her light reaches down).
 	if (below_fog > 0.0 && !paper && !open_deep && below > 0.0) {
 		float under = below_fog * smoothstep(0.15, below_fog_depth, below) * (1.0 - 0.5 * lit);

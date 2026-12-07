@@ -56,19 +56,18 @@ global uniform vec3 reef_grade;
 vec3 study_hue() { return reef_grade / max(max(reef_grade.r, max(reef_grade.g, reef_grade.b)), 1e-3); }
 
 // A colour graded to the biome's hue: its own lightness kept, its colour the hue's (by `amount`).
-vec3 study_grade(vec3 c, float amount) {
-	vec3 hue = study_hue();
+vec3 study_grade(vec3 c, float amount, vec3 hue) {
 	const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 	return mix(c, hue * dot(c, LUMA) / max(dot(hue, LUMA), 1e-3), amount);
 }
 
 // The water's colour: the biome's hue, sinking darker as the menace grows with each depth down.
-vec3 study_sea() {
+vec3 study_sea(vec3 hue) {
 	float threat = clamp(reef_menace * 1.2, 0.0, 1.0);
-	return study_hue() * mix(0.125, 0.04, smoothstep(0.0, 0.75, threat));
+	return hue * mix(0.125, 0.04, smoothstep(0.0, 0.75, threat));
 }
 
-vec3 paint_reef(vec3 world, float height, vec3 normal, float raw_value, float hollow, float light, vec3 direction) {
+vec3 paint_reef(vec3 world, float height, vec3 normal, float raw_value, float hollow, float light, vec3 direction, vec3 rock_hue, vec3 water_hue) {
 	vec3 w = world + vec3(world_origin.x, 0.0, world_origin.y);
 	vec2 p = w.xz;
 	float threat = clamp(reef_menace * 1.2, 0.0, 1.0);
@@ -77,7 +76,7 @@ vec3 paint_reef(vec3 world, float height, vec3 normal, float raw_value, float ho
 	vec3 ash = vec3(0.085, 0.092, 0.108);
 	vec3 bone = vec3(0.212, 0.220, 0.229);
 	vec3 verdigris = vec3(0.064, 0.085, 0.084);
-	vec3 sea = study_sea();
+	vec3 sea = study_sea(water_hue);
 
 	// Broad wash, streaked dry brush, and sparse granules in the stone's own coordinates.
 	vec3 weights = abs(normal);
@@ -118,7 +117,7 @@ vec3 paint_reef(vec3 world, float height, vec3 normal, float raw_value, float ho
 	ink = mix(ink, mix(shadow, verdigris * 0.42, fan.y), fan.x * 0.58);
 
 	// The stone graded to the biome's one hue before her light falls on it (her light keeps its own colour).
-	ink = study_grade(ink, 0.85);
+	ink = study_grade(ink, 0.85, rock_hue);
 
 	// Light reveals dry pigment on the ridges, with the pores contributing only diffuse relief.
 	float incident = max(dot(normal, direction), 0.0);

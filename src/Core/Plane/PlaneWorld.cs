@@ -149,7 +149,8 @@ public enum PlaneEventType { JetStarted, DashStarted, HitWall, Shot, MobHit, Mob
     /// <summary>She swam over a light spring for the first time: it lights up (LightSpring.Found).</summary>
     SpringFound,
     /// <summary>A shut clam opened by light; a school lit long enough to show her a place (Size: its index).</summary>
-    ClamOpened, PlaceRevealed, FastShotImpact }
+    ClamOpened, PlaceRevealed, FastShotImpact,
+    BiomeLandmarkOpened, SporeBloomReleased }
 
 /// <summary>What hurt Clementine (the killing blow names what ended a run; saved by number, so Gloomvine stays though nothing deals it now).</summary>
 public enum DamageSource { None, PufferNeedle, PufferSpines, BossPearl, RoyalPearl, BossSnap, BossContact, Murkling, MurkShot, Gloomvine, Blightroot, Blotter, Thumpsquirt, Lashjaw, Curse, Hearthguard, Leak, LeakWater, Debris, Dart, Mantis, BossTentacle }
@@ -408,6 +409,7 @@ public sealed partial class PlaneWorld
         StepOpticWalls();
         SyncLights(input);
         StepHerLight();
+        StepBiomeLandmarks();
         // Pistol Shrimp Claw's snaps where her beam ends on a creature (PlaneRhythm.cs).
         StepSnap();
         // Murklings as big as their corruption (shrunk by her light, grown back in the dark).

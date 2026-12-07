@@ -132,6 +132,30 @@ reef_grade={
 "type": "vec3",
 "value": Vector3(0.03, 0.55, 0.6)
 }
+reef_biome_on={
+"type": "float",
+"value": 0.0
+}
+reef_biome_rock={
+"type": "sampler3D",
+"value": ""
+}
+reef_biome_water={
+"type": "sampler3D",
+"value": ""
+}
+reef_biome_scale={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+reef_biome_offset={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+reef_biome_baseline={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
 reef_murk={
 "type": "vec3",
 "value": Vector3(0.5, 0.5, 0.5)

@@ -367,6 +367,28 @@ public partial class HudView : Control
             int hole = world.HoleUnder;
             _prompt = !world.HoleOpen(hole) ? (world.IsCrack(hole) ? "The Crack is sealed" : "Seal the leak over it to open the way") : "Not while fighting";
         }
+        if (!world.Defeated && !Diving)
+        {
+            foreach (var site in world.BiomeLandmarks)
+            {
+                if (!site.Found || site.Opened || (site.Position - world.Player.Position).LengthSquared() >= 36f
+                    || !world.LineOfSight(site.Position, world.Player.Position)) continue;
+                over = true;
+                _prompt = site.Kind switch
+                {
+                    BiomeLandmarkKind.SporeNursery => site.Active ? "Swim clear of the spores" :
+                        site.Warning ? "Spores stirring · dim your lamp" : "Bright blue light wakes spores",
+                    BiomeLandmarkKind.DrownedOrrery => "Reflected light charges the orrery faster",
+                    _ => site.Band switch
+                    {
+                        LightHue.Red => "Hold red light on the receiver",
+                        LightHue.Green => "Hold green light on the receiver",
+                        _ => "Hold blue light on the receiver",
+                    },
+                };
+                break;
+            }
+        }
         // (In a light spring with energy to lay: its button, first.)
         if (GrowPrompt is { } grow && !Diving)
         {
