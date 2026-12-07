@@ -562,6 +562,9 @@ public partial class TopDownMain : Node3D
         _fauna = new FaunaView();
         AddChild(_fauna);
         await Breathe();
+        _biomeLandmarks = new BiomeLandmarkView();
+        AddChild(_biomeLandmarks);
+        await Breathe();
         _vaults = new VaultView();
         AddChild(_vaults);
         await Breathe();
@@ -802,6 +805,7 @@ public partial class TopDownMain : Node3D
             (_seed, _id, _) = DiveStart(_jelly);
             _resume = _jelly.Dive;
             _finiteReef = _resume?.FiniteReef ?? true;
+            _requestedBiomePlan = _resume is { } saved ? saved.BiomePlan ?? BiomeRunPlan.Legacy : null;
             return;
         }
         _seed = RunLaunch.Seed;
@@ -869,6 +873,7 @@ public partial class TopDownMain : Node3D
             Branch = _id.Branch,
             FinaleLayout = _map.Barren,
             FiniteReef = _map.FiniteReef,
+            BiomePlan = RecordBiomePlan(),
             SeaArrival = _levelShape?.SeaArrival,
             Reefs = _reefs.Select(SuspendedRun.ReefKey).ToList(),
             Items = _run.Items.ToList(),
@@ -973,13 +978,13 @@ public partial class TopDownMain : Node3D
     readonly OctoShoots.Game.Fx.FlowField _flow = new();
 
     Task<LevelShape> Shape(LevelId id, bool background = false) =>
-        Shape(_seed, id, Luck, background, id == _id ? _resume?.SeaArrival : null, _finiteReef);
+        Shape(_seed, id, Luck, background, id == _id ? _resume?.SeaArrival : null, _finiteReef, _requestedBiomePlan);
 
     public static Task<LevelShape> Shape(SeedCode seed, LevelId id, float luck, bool background = false,
-        SeaPoint? seaArrival = null, bool finiteReef = true)
+        SeaPoint? seaArrival = null, bool finiteReef = true, BiomeRunPlan? biomePlan = null)
     {
         // An open level: its sea, only round her start (TopDownMain.Sea.cs).
-        if (OpenLevel(seed, id, finiteReef)) return Task.Run(() => SeaShape(seed, id, luck, seaArrival?.Position, finiteReef));
+        if (OpenLevel(seed, id, finiteReef)) return Task.Run(() => SeaShape(seed, id, luck, seaArrival?.Position, finiteReef, biomePlan));
         var streams = new RunStreams(seed);
         return Task.Run(() => LevelShape.Prepare(Abyss(TopDownGenerator.Generate(streams, id, background: background, luck: luck))));
     }
@@ -1158,6 +1163,7 @@ public partial class TopDownMain : Node3D
     /// <summary>A level's own look: a hand-drawn map's depth's, else its own.</summary>
     static ReefLook LookOf(LevelMap map) =>
         map.LookDepth is { } shown ? ReefLook.For(shown)
+        : !map.FinalArena && map.BiomeBlendAt(map.Start.Position) is not null ? ReefLook.For(map.Id.Depth)
         : map.FiniteReef && !map.FinalArena ? ReefLook.ForBiome(map.Biome, map.Id.Depth) : ReefLook.Of(map.Id);
 
     static ReefLook LookAt(LevelMap map, System.Numerics.Vector2 p) => LookOf(map);
@@ -1335,6 +1341,7 @@ public partial class TopDownMain : Node3D
             Resume();
             _recorder.RunAbandoned(_elapsed);
             _seed = SeedCode.NewRandom();
+            ResetBiomePlan();
             _customSeed = false;
             _id = RunStart();
             Regenerate();
@@ -1397,6 +1404,7 @@ public partial class TopDownMain : Node3D
         random.Pressed += () =>
         {
             _seed = SeedCode.NewRandom();
+            ResetBiomePlan();
             _id = RunStart();
             _seedField.Text = _seed.ToString();
             Regenerate();
@@ -1486,11 +1494,15 @@ public partial class TopDownMain : Node3D
                 _info.Text = "Not a seed: 8 characters from A–Z and 2–9 (no 0, O, 1 or I)";
                 return;
             }
-            if (!parsed.Equals(_seed)) _id = RunStart();
+            if (!parsed.Equals(_seed))
+            {
+                _id = RunStart();
+                ResetBiomePlan();
+            }
             _seed = parsed;
         }
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var shape = OpenLevel(_seed, _id, _finiteReef) ? SeaShape(_seed, _id, Luck, _resume?.SeaArrival?.Position, _finiteReef)
+        var shape = OpenLevel(_seed, _id, _finiteReef) ? SeaShape(_seed, _id, Luck, _resume?.SeaArrival?.Position, _finiteReef, _requestedBiomePlan)
             : LevelShape.Prepare(Abyss(TopDownGenerator.Generate(new RunStreams(_seed), _id, luck: Luck)));
         ShowLevel(shape, keepRun, watch.ElapsedMilliseconds);
     }
@@ -1828,6 +1840,7 @@ public partial class TopDownMain : Node3D
         await Breathe();
         _pockets.Clear();
         _fauna.Clear();
+        _biomeLandmarks.Clear();
         _vaults.Show(_world);
         await Breathe();
         _relics.Show(_world);
@@ -1913,11 +1926,13 @@ public partial class TopDownMain : Node3D
     /// where it is over it (a new depth's first level names the depth too). On the open reef: Lantern Bay in the bay's
     /// water, else her zone and its area level; a leak cave, under its zone's name.
     /// </summary>
-    (string Title, string Where) PlaceTitle() => PlaceTitle(_map, _id);
+    (string Title, string Where) PlaceTitle() => PlaceTitle(_map, _id, _world.Player.Position);
 
-    public static (string Title, string Where) PlaceTitle(LevelMap map, LevelId id)
+    /// <param name="at">Where she is (her habitat names the level), if known.</param>
+    public static (string Title, string Where) PlaceTitle(LevelMap map, LevelId id, System.Numerics.Vector2? at = null)
     {
         if (map.SilentApproach || map.FinalArena) return (ReefLook.Of(id).Name, Crossover.Where(id));
+        if (at is { } her && map.HabitatAt(her) is { } habitat) return (habitat.Name, Crossover.Where(id));
         // (A crossover level's place is its biome, CROSSOVER.md §8.)
         string place = map.Templated ? Biomes.Name(map.Biome) : ReefLook.For(id.Depth).Name;
         string title = map.Template is { Name.Length: > 0 } template ? template.Name : id.Level == 1 ? place : $"Level {id.Level}";
@@ -2275,6 +2290,7 @@ public partial class TopDownMain : Node3D
             "cave" => _map.Caves.Select(c => (System.Numerics.Vector2?)(c.Mouth + c.Facing * 5f)).FirstOrDefault(),
             "exit" => _map.Exit.Position + new System.Numerics.Vector2(0f, _map.Exit.Radius + 3f),
             "hole" => _map.Exit.Position,
+            "biome-site" => BiomeSiteArrival(),
             // Before the charge stone nearest her start, a few metres out from its wall.
             "charge" => _world.ChargeStones.OrderBy(c => System.Numerics.Vector2.Distance(c.Position, _map.Start.Position)).Select(c => (System.Numerics.Vector2?)(c.Position + c.Out * 3f)).FirstOrDefault(),
             // Over a reef's holes left to right (hole0 the leftmost), or a few metres south of one (rim0…).
@@ -2427,6 +2443,13 @@ public partial class TopDownMain : Node3D
             p -= shift;
         }
         _world.Player.Position = _world.Player.PrevPosition = p;
+        _dbgBiomeSite = where == "biome-site";
+        if (_dbgBiomeSite)
+        {
+            var (title, depth) = PlaceTitle();
+            _hud.ShowTitle(title, depth);
+            _fullMap.Title = title;
+        }
         if (where == "gate")
         {
             var toward = _world.ArenaCenter - p;
@@ -3276,6 +3299,7 @@ public partial class TopDownMain : Node3D
         Guard("flora", () => _flora.Sync(_world, dt));
         Guard("pockets", () => _pockets.Sync(_world, dt));
         Guard("fauna", () => _fauna.Sync(_world, _blight, dt));
+        Guard("biome landmarks", () => _biomeLandmarks.Sync(_world, dt));
         // Her colours follow her light (HerColor.FollowLight): her body, glow, light and tips, as her beam and shots.
         if (_world is not null)
         {
@@ -3448,7 +3472,8 @@ public partial class TopDownMain : Node3D
         if (_sliding) BeginSlide(next);
         _lookFrom = Look;
         _lookTo = _sliding && Sea?.Finite is { } reef && !Crossover.IsFinale(next)
-            ? ReefLook.ForBiome(reef.BiomeAt(_slideLanding, SliceOf(next)), next.Depth) : ReefLook.Of(next);
+            ? reef.Layout is null ? ReefLook.ForBiome(reef.BiomeAt(_slideLanding, SliceOf(next)), next.Depth) : ReefLook.For(next.Depth)
+            : ReefLook.Of(next);
         _bell.Kick();
         _hud.Diving = true;
         _holes.Visible = false;
@@ -3848,6 +3873,7 @@ public partial class TopDownMain : Node3D
                 {
                     // Her next dive: a new reef from her seed, at the top, with what she has banked.
                     (_seed, _id, _) = DiveStart(diver);
+                    ResetBiomePlan();
                     _customSeed = false;
                     ResetRunTotals();
                     _splash.Working("Shaping a new reef");
@@ -3857,6 +3883,7 @@ public partial class TopDownMain : Node3D
                 {
                     // A clean new game: new seed, the first level, no pearls or shells.
                     _seed = SeedCode.NewRandom();
+                    ResetBiomePlan();
                     _customSeed = false;
                     _id = RunStart();
                     ResetRunTotals();
@@ -4032,6 +4059,13 @@ public partial class TopDownMain : Node3D
             case PlaneEventType.SpringCleansed:
                 _sfx.PlayPitched("bell_ring", 1.4f, -10f);
                 Say("Wholly cleansed");
+                break;
+            case PlaneEventType.BiomeLandmarkOpened:
+                _sfx.PlayAt("chime", new Vector3(e.Position.X, LevelMap.SwimBand, e.Position.Y), -6f, 0.1f);
+                _combat.LightBurst(e.Position, 1.3f);
+                break;
+            case PlaneEventType.SporeBloomReleased:
+                _sfx.PlayAt("gurgle", new Vector3(e.Position.X, LevelMap.SwimBand, e.Position.Y), -8f, 0.15f);
                 break;
             case PlaneEventType.PrismSplit:
             case PlaneEventType.PrismJoined:
@@ -4731,6 +4765,7 @@ public partial class TopDownMain : Node3D
 
     public override void _ExitTree()
     {
+        ReleaseBiomeVisuals();
         _haptics.Stop();
         // Back to the system's arrow off the reef.
         Input.MouseMode = Input.MouseModeEnum.Visible;
@@ -4741,6 +4776,14 @@ public partial class TopDownMain : Node3D
     {
         if (!_autoFire) return false;
         var from = _world.Player.Position;
+        if (_dbgBiomeSite && _world.BiomeLandmarks.FirstOrDefault(site => (site.Position - from).LengthSquared() < 36f) is { } biomeSite)
+        {
+            var aim = biomeSite.Focus - from;
+            if (aim.LengthSquared() < 0.0001f) return false;
+            input.Aim = System.Numerics.Vector2.Normalize(aim);
+            input.Beam = _frame > 30;
+            return true;
+        }
         if (_dbgMurks)
         {
             if (_dbgRow.Count == 0)

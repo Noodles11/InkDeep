@@ -10,5 +10,6 @@
   <ItemGroup>
     <!-- The level templates: every level of every build is made by the same ones. -->
     <EmbeddedResource Include="../../data/level_templates.json" LogicalName="OctoShoots.Core.level_templates.json" />
+    <EmbeddedResource Include="../../data/biomes.json" LogicalName="OctoShoots.Core.biomes.json" />
   </ItemGroup>
 </Project>

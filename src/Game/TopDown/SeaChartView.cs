@@ -23,6 +23,7 @@ public partial class SeaChartView : Control
     public SVec Heading { get; set; }
     public IReadOnlyList<SVec> Hostiles { get; set; } = Array.Empty<SVec>();
     public string HereTitle { get; set; } = "";
+    public string BiomeTitle { get; set; } = "";
     public string BelowTitle { get; set; } = "";
     public string BelowNote { get; set; } = "";
     public string Alternate { get; set; } = "";
@@ -150,11 +151,13 @@ public partial class SeaChartView : Control
         ChartPlace.Arena => "Boss arena", ChartPlace.Dive => "Dive shaft", _ => "Light room",
     };
 
+    static string PlaceName(ChartMark mark) => mark.Name ?? PlaceName(mark.Place);
+
     static string Sign(ChartPlace kind) => kind switch
     {
         ChartPlace.Arrival => "·", ChartPlace.Spring => "+", ChartPlace.GuardedPearl => "!", ChartPlace.Treasure => "*", ChartPlace.Cache => "o",
         ChartPlace.Shop => "$", ChartPlace.Shrine => "^", ChartPlace.Crab => "%", ChartPlace.Arena => "X",
-        ChartPlace.Dive => "↓", _ => "~",
+        ChartPlace.Dive => "↓", ChartPlace.HabitatSite => "◇", _ => "~",
     };
 
     static Color Tint(ChartPlace kind) => kind is ChartPlace.GuardedPearl or ChartPlace.Arena ? new Color("f6aa9c")
@@ -216,6 +219,7 @@ public partial class SeaChartView : Control
     void DrawHeader(Rect2 panel)
     {
         float w = panel.Size.X - 32f;
+
         Write(panel.Position + new Vector2(16, 33), "Dive chart", 24, Text);
         foreach (bool deeper in new[] { false, true })
         {
@@ -224,7 +228,7 @@ public partial class SeaChartView : Control
             Write(tab.Position + new Vector2(12, 20), deeper ? "Below" : "Here", 15, deeper && BelowTitle.Length == 0 ? Line : Text);
         }
         Write(panel.Position + new Vector2(226, 70), Below ? BelowTitle : HereTitle, 16, Text, Math.Max(1, w - 208));
-        var note = Below ? BelowNote : Chart!.Pin is { } pin ? PinText(pin) : _selected is { } selected ? PlaceName(selected.Place) : "Select a landmark to pin it";
+        var note = Below ? BelowNote : Chart!.Pin is { } pin ? PinText(pin) : _selected is { } selected ? PlaceName(selected) : "Select a landmark to pin it";
         if (Below && Alternate.Length != 0) note += $" · Across the boundary: {Alternate}";
         Write(panel.Position + new Vector2(16, 98), note, 13, Soft, w);
         Write(panel.End - new Vector2(panel.Size.X - 16, 43), "Gold arrow  You     Yellow dots  Your trail     Diamond  Landing or pin     + Spring     ! Guarded pearl", 13, Soft, w);
@@ -236,8 +240,8 @@ public partial class SeaChartView : Control
     public string PinText(ChartMark mark)
     {
         float direct = SVec.Distance(Player, mark.Point.Position);
-        return Route is { ReachesDestination: true } route ? $"{PlaceName(mark.Place)} · {route.Distance:0} m by water"
-            : $"{PlaceName(mark.Place)} · {direct:0} m bearing";
+        return Route is { ReachesDestination: true } route ? $"{PlaceName(mark)} · {route.Distance:0} m by water"
+            : $"{PlaceName(mark)} · {direct:0} m bearing";
     }
 
     void DrawWater(Rect2 field, IReadOnlyDictionary<ChartCell, byte>? soundings)
@@ -304,7 +308,7 @@ public partial class SeaChartView : Control
             Write(p + new Vector2(-4, 4), Sign(mark.Place), 12, colour);
             if (Expanded && !mark.Complete && (mark.Lead || selected || pinned))
             {
-                string text = PlaceName(mark.Place);
+                string text = PlaceName(mark);
                 float textWidth = TitleStyle.Mono.GetStringSize(text, fontSize: 13).X;
                 float x = p.X + textWidth + 18f < field.End.X ? p.X + 15f : p.X - textWidth - 14f;
                 if (x >= field.Position.X + 2f) Write(new Vector2(x, p.Y + 4f), text, 13, Text, textWidth + 2f);

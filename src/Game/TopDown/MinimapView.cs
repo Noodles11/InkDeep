@@ -164,7 +164,13 @@ public partial class MinimapView : Control
         if (ChartView.Chart is null) return;
         var font = TitleStyle.Mono;
         DrawString(font, new Vector2(0f, Diameter + 16f), ChartView.HereTitle, HorizontalAlignment.Center, Diameter, 15, Rim);
+        float below = Diameter + 32f;
+        if (ChartView.BiomeTitle.Length != 0)
+        {
+            DrawString(font, new Vector2(0f, below), ChartView.BiomeTitle, HorizontalAlignment.Center, Diameter, 12, Rim);
+            below += 15f;
+        }
         string hint = ChartView.Chart.Pin is { } pin ? ChartView.PinText(pin) : $"{InputSetup.Hint(InputSetup.Review)} · chart";
-        DrawString(font, new Vector2(0f, Diameter + 32f), hint, HorizontalAlignment.Center, Diameter, 11, Rim);
+        DrawString(font, new Vector2(0f, below), hint, HorizontalAlignment.Center, Diameter, 11, Rim);
     }
 }

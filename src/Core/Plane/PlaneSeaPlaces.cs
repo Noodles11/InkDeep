@@ -91,20 +91,28 @@ public sealed partial class PlaneWorld
             return null;
         }
         // Its light features first (they keep their own dice: phase 4, PlaneSeaFeatures.cs).
-        var biome = Map.BiomeAt((min + max) * 0.5f);
+        var centre = (min + max) * 0.5f;
+        var biome = Map.BiomeAt(centre);
+        var habitat = Map.BiomeBlendAt(centre);
+        float activity = habitat is { } blend ? BlendRules(blend, blend.First.Rules.AmbientFishScale, blend.Second.Rules.AmbientFishScale) : 1f;
         AddSeaFeatures(min, max, inSea, r => Spot(r, false), biome, depthSalt);
-        for (int i = Rolled(SeaAnemone * PerTile, rng); i > 0; i--)
+        for (int i = Rolled(SeaAnemone * PerTile * activity, rng); i > 0; i--)
             if (Spot(ReefFishTuning.ClownRange, true) is { } a) AddAnemone(a, rng);
-        for (int i = Rolled(SeaTangs * PerTile, rng); i > 0; i--)
+        for (int i = Rolled(SeaTangs * PerTile * activity, rng); i > 0; i--)
             if (Spot(ReefFishTuning.TangRadius + 0.6f, false) is { } t) AddTangs(t, 1 + rng.Int(2), rng);
         // (A school the adventure's size: a template level's few big ones would crowd the sea.)
-        for (int i = Rolled(SeaSchool * PerTile, rng); i > 0; i--)
+        for (int i = Rolled(SeaSchool * PerTile * activity, rng); i > 0; i--)
             if (Spot(2f, false) is { } s) AddSchool(s, AdventureTuning.SchoolMin + rng.Int(AdventureTuning.SchoolMax - AdventureTuning.SchoolMin + 1), rng);
-        for (int i = Rolled(SeaPuffers * PerTile, rng); i > 0; i--)
+        for (int i = Rolled(SeaPuffers * PerTile * activity, rng); i > 0; i--)
             if (Spot(PufferlingTuning.CalmRadius + 0.5f, false) is { } f) AddPufferlings(f, 1 + rng.Int(3), rng);
         // Its biome's traps (the Ruins' darts, the Shipwreck's cannons), as many to the window as a level holds.
         bool ruins = Map.Templated && biome == Biome.SunkenRuins, wreck = Map.Templated && biome == Biome.Shipwreck;
-        if (ruins || wreck)
+        if (habitat is { } local)
+        {
+            if (rng.NextFloat() < BlendRules(local, local.First.Rules.CannonChance, local.Second.Rules.CannonChance))
+                for (int k = 0; k < 18 && !TryTrap(new Vector2(rng.Range(min.X, max.X), rng.Range(min.Y, max.Y)), Player.Position, rng, true); k++) { }
+        }
+        else if (ruins || wreck)
             for (int i = Rolled((ruins ? HazardTuning.DartTraps : HazardTuning.Cannons) / SeaTiles, rng); i > 0; i--)
                 for (int k = 0; k < 40 && !TryTrap(new Vector2(rng.Range(min.X, max.X), rng.Range(min.Y, max.Y)), Player.Position, rng, wreck); k++) { }
         // The reef noise sets this tile's share of the lumens. The patch layout uses absolute sea coordinates.
@@ -116,6 +124,8 @@ public sealed partial class PlaneWorld
         var margin = new Vector2(SpeckTuning.SpeckSpacing * 0.5f);
         PlaceSpeckPatches(min + margin, max - margin, inSea - min, count, worth, lumens, Map.Start.Position);
     }
+
+    static float BlendRules(BiomeBlend blend, float first, float second) => first + (second - first) * blend.SecondWeight;
 
     /// <summary>
     /// How many tiles' life lies in the window at once, by area (each tile brings its share of a level's traps, specks,

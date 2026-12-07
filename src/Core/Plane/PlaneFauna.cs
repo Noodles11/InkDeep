@@ -103,6 +103,19 @@ public sealed partial class PlaneWorld
         Shuffle(spots, rng);
         int next = 0;
         if (!HasFeature(LightFeature.Animals)) return;
+        if (Map.Reef?.Layout is not null)
+        {
+            int limit = AreaCount(3);
+            foreach (var p in spots)
+            {
+                if (limit == 0) break;
+                if (!TidySpot(p) || Fauna.Exists(o => Vector2.DistanceSquared(o.Home, p) < FaunaTuning.Apart * FaunaTuning.Apart)
+                    || HabitatForSpawn(p, rng.NextFloat()) is not { Fauna.Count: > 0 } habitat) continue;
+                AddFauna(BiomeCatalog.Pick(habitat.Fauna, rng.NextFloat()), p, rng.Range(0f, 100f));
+                limit--;
+            }
+            return;
+        }
         foreach (var (kind, count) in FaunaTuning.For(FeatureBiome))
             for (int k = 0; k < AreaCount(count) && next < spots.Count; next++)
             {

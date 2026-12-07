@@ -433,7 +433,7 @@ public sealed partial class PlaneWorld
         }
         // The biome's own rock (not a seal's, nor a pot).
         if (_rocks.Exists(r => r.Contains(at + beam.Direction * 0.1f)) || VaseAt(at + beam.Direction * 0.1f, 0.05f) is not null) return false;
-        var rock = Rock;
+        var rock = RockAt(at);
         var gr = Map.Gradient(at + beam.Direction * 0.2f);
         var face = gr.LengthSquared() > 1e-6f ? -Vector2.Normalize(gr) : -beam.Direction;
         var meet = Optics.Meet(HerLightPhysics.Spectrum, rock, Vector2.Dot(beam.Direction, face), Water.Index);

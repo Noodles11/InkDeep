@@ -55,6 +55,8 @@ public sealed partial class PlaneWorld
     {
         float roll = seed * 0.618034f % 1f;
         if (!Map.FiniteReef) return roll < MurkRosterTuning.BasicShare ? MurkKind.Basic : MurkKind.Thrower;
+        if (HabitatForSpawn(at, seed * 0.41421356f % 1f) is { Mobs.Count: > 0 } habitat)
+            return BiomeCatalog.Pick(habitat.Mobs, roll);
         float basicShare = Map.BiomeAt(at) switch
         {
             Biome.SunlitReef or Biome.KelpForest => 0.76f,

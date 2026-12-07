@@ -22,6 +22,30 @@ internal sealed class DecorGround
     /// <summary>Its own seed (each scatter mixes in its own).</summary>
     public uint Salt;
     public Biome Biome;
+    public BiomeLayout? Habitats;
+    public int Band;
+
+    public BiomeDecoration? DecorationAt(Vector2 point, float blendRoll, float kindRoll)
+    {
+        if (Habitats is not { } layout)
+            return Biome switch
+            {
+                Biome.Shipwreck => BiomeDecoration.ShipTimbers,
+                Biome.SunkenRuins or Biome.DrownedTemple or Biome.Atlantis => BiomeDecoration.RuinPillars,
+                _ => null,
+            };
+        var blend = layout.At(point, Band);
+        var pool = (blendRoll < blend.SecondWeight ? blend.Second : blend.First).Decoration;
+        float weight = 0f;
+        foreach (var item in pool) weight += item.Weight;
+        float pick = kindRoll * weight;
+        foreach (var item in pool)
+        {
+            pick -= item.Weight;
+            if (pick < 0f) return item.Kind;
+        }
+        return pool.Count == 0 ? null : pool[^1].Kind;
+    }
 
     public Vector2 Gradient(Vector2 p)
     {
@@ -33,7 +57,7 @@ internal sealed class DecorGround
     public DecorGround Keeping(Func<Vector2, bool> keep)
     {
         var blocked = Blocked;
-        return new DecorGround { Height = Height, Blocked = (p, m) => !keep(p) || blocked(p, m), Places = Places, Lo = Lo, Hi = Hi, Salt = Salt, Biome = Biome };
+        return new DecorGround { Height = Height, Blocked = (p, m) => !keep(p) || blocked(p, m), Places = Places, Lo = Lo, Hi = Hi, Salt = Salt, Biome = Biome, Habitats = Habitats, Band = Band };
     }
 
     public bool NearPlace(Vector2 p, float more) => Places.Exists(q => Vector2.Distance(q.At, p) < q.Radius + more);
@@ -103,16 +127,22 @@ internal sealed class DecorGround
         var min = new Vector2(t.X, t.Z) * ReefField.Tile;
         var max = min + new Vector2(ReefField.Tile);
         var arena = sea.Arena;
+        var places = sea.Places.In(min - new Vector2(8f), max + new Vector2(8f)).Select(q => (q.At, q.Radius)).ToList();
+        if (sea.Finite is { } reef)
+            foreach (var site in reef.BiomeLandmarks(t.Band))
+                places.Add((site.At, site.Definition.Radius));
         return new DecorGround
         {
             Height = height,
             Blocked = (p, m) => arena is not null && Vector2.Distance(arena.At, p) < arena.Radius + m
                 || sea.DiveSites.Any(at => Vector2.Distance(at, p) < OpenSea.ShaftUseRadius + 1f + m),
-            Places = sea.Places.In(min - new Vector2(8f), max + new Vector2(8f)).Select(q => (q.At, q.Radius)).ToList(),
+            Places = places,
             Lo = min,
             Hi = max,
             Salt = unchecked((uint)(sea.Seed ^ (sea.Seed >> 32))),
             Biome = sea.BiomeAt((min + max) * 0.5f),
+            Habitats = sea.Finite?.Layout,
+            Band = t.Band,
         };
     }
 
@@ -148,6 +178,7 @@ internal sealed class DecorGround
         {
             Height = p => (height(p) - Bilinear(floor, n, (p - lo) / step)) * scale - sink,
             Blocked = Blocked, Places = Places, Lo = Lo, Hi = Hi, Salt = Salt, Biome = Biome,
+            Habitats = Habitats, Band = Band,
         };
     }
 }

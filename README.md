@@ -46,7 +46,7 @@ opened straight in Godot without that build, a new copy fails with "MusicManager
 Arguments after `--`:
 - Level and run setup: `--seed=KELP7Q2Z`, `--cycle=`, `--depth=`, `--level=`, `--pearls=a,b`, `--hp=`, `--boss-hp=`,
   `--calm` (no creatures).
-- Where to start: `--at=start|arch|cave|exit|hole|shop|cache|treasure|ambush|mob|boss|vase`.
+- Where to start: `--at=start|arch|cave|exit|hole|shop|cache|treasure|ambush|mob|boss|vase|biome-site`.
 - Automation: `--autopilot` (swims the shortest route to the exit), `--dive` (dives whenever it can), `--fire`,
   `--use-active` (uses the active pearl whenever it is ready), `--paused`.
 - Views and capture: `--map`, `--f3`, `--no-focus`, `--capture=dir --frames=a,b`.

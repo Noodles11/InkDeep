@@ -87,14 +87,21 @@ the reef was never being called home. It was being kept.
 
 ## 4. The dive
 
-**New runs (0.186.0).** `FiniteReef` builds an irregular, downward-tapering reef from the dive seed. Each depth has
+**New runs (0.186.0, habitats 0.192.0).** `FiniteReef` builds an irregular, downward-tapering reef from the dive seed. Each depth has
 a connected network of chambers and passages behind a solid outer wall. From Depth 1 to 10, several marked
 shafts let Clementine choose where to descend. Each sweeps 21 m onto the same stream of terrain tiles. A
-three-dimensional biome field varies the local inhabitants, flora, decoration and relics across and between
-depths. Depth 11 is the Bedrock Leviathan's arena. The depth IDs and Menace progression carry over.
+three-dimensional field places five habitats across the reef. Every dive begins in Sunlit Reef and draws four
+more from the catalog. Where neighboring habitats meet, their colors, haze, decoration and wildlife blend
+across the boundary. The dive chart names the current habitat under the depth and records discovered landmarks.
+Terrain and the matched shafts hold their shape while the habitat changes.
 
-The original layout below still applies to already suspended runs. Their saved coordinates are interpreted
-using the terrain on which those runs started.
+The other habitats are Kelp Forest, Shipwreck Graveyard, Lost Atlantis, Abyss, Treasure Shoals and Spore Grottos.
+Each has its own look, animals, plants and optional landmark. Clementine's beam can bring a beacon to life,
+charge a wreck's salvage hold or wake a cloud of spores. Depth 11 holds the Bedrock Leviathan, with Bedrock
+lighting in the arena. See [Biomes](BIOMES.md) for the catalog and the light reactions.
+
+Suspended runs keep their original terrain, habitats and chart coordinates. Runs started on the finite reef
+before the catalog retain the first finite reef's habitat field.
 
 - **A jelly is a save slot** (three on the title). Choosing one continues her dive or starts a new one (DIVE §1).
 - **No tutorial, no levels** (0.130.0, 0.132.0): every dive starts in Depth 1, and every dive down goes one depth
@@ -550,6 +557,9 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.192.0, seeded habitats:** every dive starts in Sunlit Reef and draws four more habitats from the catalog
+  (`data/biomes.json`, `BiomeLayout`), blended where they meet, with optional landmarks her beam wakes; the round
+  minimap names the habitat under the level's title (§4, BIOMES.md; merged from the `seeded-reef` branch).
 - **0.187.0, diving in:** starting a run from the title (new or saved) no longer cuts to a loading screen: she
   settles centre screen with the game's camera and dives on while the game builds itself between frames, the reef
   rising round her as she lands and the HUD sliding in after (TITLE-MENU.md §5, "Starting a run").

@@ -109,6 +109,8 @@ public sealed partial class PlaneWorld
     bool TryTrap(Vector2 p, Vector2 clear, Rng rng, bool wreck)
     {
         if (!Map.IsOpen(p) || Vector2.Distance(p, clear) < 10f) return false;
+        if (Map.Reef?.Layout is not null && (Map.NearDive(p, 8f) || BiomeLandmarks.Exists(m =>
+            Vector2.DistanceSquared(m.Position, p) < 8f * 8f))) return false;
         if (NearArena(p, 3f)) return false;
         if (DartTraps.Exists(t => Vector2.Distance(t.Position, p) < HazardTuning.DartApart)) return false;
         float a = rng.Int(8) * MathF.Tau / 8f;

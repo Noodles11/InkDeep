@@ -7,7 +7,7 @@ using OctoShoots.Core.Run;
 namespace OctoShoots.Core.Gen.TopDown;
 
 /// <summary>One finite, seeded cave volume. Each depth is an exact slice of the same lattice used for visible rock and dives.</summary>
-public sealed class FiniteReef
+public sealed partial class FiniteReef
 {
     public const int MinCellX = -72, MaxCellX = 72, MinCellZ = -56, MaxCellZ = 56;
     public const int MinSampleDepth = ReefField.Steps - 2, MaxSampleDepth = Crossover.FinalDepth * ReefField.Steps + 2;
@@ -15,7 +15,7 @@ public sealed class FiniteReef
     const int Steps = ReefField.Steps, Bands = Crossover.FinalDepth, CacheLimit = 4;
     const float Solid = 3f, ShaftRadius = 2.65f;
 
-    static readonly LinkedList<(ulong Seed, Lazy<FiniteReef> Reef)> Recent = new();
+    static readonly LinkedList<(ReefKey Key, Lazy<FiniteReef> Reef)> Recent = new();
     static readonly (int X, int Z)[] Cardinal = [(-1, 0), (1, 0), (0, -1), (0, 1)];
     static readonly (int X, int Z)[] Directions = [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)];
     readonly float[] _density = new float[(MaxSampleDepth - MinSampleDepth + 1) * Plane];
@@ -32,18 +32,22 @@ public sealed class FiniteReef
     readonly record struct Shape(Vector2 Center, Vector2 Radii);
     readonly record struct Passage(Vector2 Across, Vector2 Center);
     readonly record struct Relief(Vector2 At, Vector2 Radii, float Angle, int Offset);
+    readonly record struct ReefKey(ulong Seed, BiomeCatalog? Catalog, string Order);
 
-    public static FiniteReef For(ulong seed)
+    public static FiniteReef For(ulong seed, BiomeCatalog? catalog = null, IReadOnlyList<string>? orderedIds = null)
     {
+        if (catalog is null && orderedIds is not null) throw new ArgumentException("A saved habitat order needs its catalog.", nameof(catalog));
+        var saved = orderedIds?.ToArray();
+        var key = new ReefKey(seed, catalog, saved is null ? "" : string.Join("\n", saved));
         Lazy<FiniteReef> reef;
         lock (Recent)
         {
             var earlier = Recent.First;
-            while (earlier is not null && earlier.Value.Seed != seed) earlier = earlier.Next;
+            while (earlier is not null && earlier.Value.Key != key) earlier = earlier.Next;
             if (earlier is null)
             {
-                reef = new Lazy<FiniteReef>(() => new FiniteReef(seed));
-                Recent.AddFirst((seed, reef));
+                reef = new Lazy<FiniteReef>(() => new FiniteReef(seed, catalog, saved));
+                Recent.AddFirst((key, reef));
                 if (Recent.Count > CacheLimit) Recent.RemoveLast();
             }
             else
@@ -56,7 +60,7 @@ public sealed class FiniteReef
         return reef.Value;
     }
 
-    FiniteReef(ulong seed)
+    FiniteReef(ulong seed, BiomeCatalog? catalog, string[]? orderedIds)
     {
         var rng = new Rng(seed);
         _noiseSeed = (uint)rng.Stream("cave density").NextU64();
@@ -67,9 +71,17 @@ public sealed class FiniteReef
         for (int band = 1; band <= Bands; band++)
             BuildPlane(band, rng.Stream($"chambers {band}"), rng.Stream($"places {band}"));
         BlendPlanes();
+        if (catalog is not null)
+        {
+            Catalog = catalog;
+            Layout = BiomeLayout.Plan(this, seed, catalog, orderedIds);
+            PlanBiomeLandmarks(Layout, seed);
+        }
     }
 
     public Vector2 Boss { get; }
+    public BiomeCatalog? Catalog { get; }
+    public BiomeLayout? Layout { get; }
     public Vector2 Start(int band) => _starts[band];
     public IReadOnlyList<Vector2> DiveSites(int band) => _dives[band];
     public IReadOnlyList<ReefPlace> Places(int band) => _places[band];
@@ -77,9 +89,12 @@ public sealed class FiniteReef
     public bool IsBoundary(long x, long z, long y) => InLattice(x, z, y) && _boundary[Index((int)x, (int)z, (int)y)];
     public float Sample(long x, long z, long y) => InLattice(x, z, y) ? _density[Index((int)x, (int)z, (int)y)] : Solid;
 
-    /// <summary>A warped nearest-anchor field. The same patches of reef span horizontal rooms and multiple depths.</summary>
+    public BiomeBlend? BiomeBlendAt(Vector2 at, float band) => Layout?.At(at, band);
+
+    /// <summary>Compatibility profile for existing light, life and decoration rules.</summary>
     public Biome BiomeAt(Vector2 at, int band)
     {
+        if (Layout is { } layout) return layout.DominantAt(at, band).LegacyProfile;
         if (band >= Bands) return Biome.Atlantis;
         var p = new Vector3(at.X / ReefField.Cell, band * 8f, at.Y / ReefField.Cell);
         p.X += SdfMath.Noise(p / 36f, _noiseSeed ^ 0x7ab5) * 11f;

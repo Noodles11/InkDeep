@@ -356,6 +356,18 @@ public sealed class LevelMap
     public Vector2 SeaOrigin { get; set; }
     public bool FiniteReef => Reef is not null;
     public OctoShoots.Core.Run.Biome BiomeAt(Vector2 point) => Reef?.BiomeAt(point + SeaOrigin, ReefBand) ?? Biome;
+    public BiomeBlend? BiomeBlendAt(Vector2 point) => Reef?.BiomeBlendAt(point + SeaOrigin, ReefBand);
+    public OctoShoots.Core.Run.BiomeDefinition? HabitatAt(Vector2 point) => BiomeBlendAt(point)?.Dominant;
+
+    /// <summary>Checks planned shaft approaches in the current window.</summary>
+    public bool NearDive(Vector2 point, float radius)
+    {
+        if (Reef is not { } reef) return false;
+        Vector2 world = point + SeaOrigin;
+        foreach (var shaft in reef.DiveSites(ReefBand))
+            if (Vector2.DistanceSquared(shaft, world) <= radius * radius) return true;
+        return false;
+    }
     /// <summary>Its share of a level's water (a dive's leak cave half, docs/DIVE.md §6): the validator's area and the way down scale with it.</summary>
     public float AreaScale = 1f;
     public float Menace;

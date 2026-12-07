@@ -52,9 +52,10 @@ public partial class TopDownMain
         var landing = _slideLanding = _diveHole < 0 && _diveLanding is { } allowed ? allowed : Sea!.Landing(at);
         var seed = _seed;
         bool finite = _finiteReef;
+        var biomePlan = _requestedBiomePlan;
         float luck = Luck;
         _slideSpeed = 0f;
-        _slideShape = Task.Run(() => SeaShape(seed, next, luck, landing, finite));
+        _slideShape = Task.Run(() => SeaShape(seed, next, luck, landing, finite, biomePlan));
     }
 
     /// <summary>
@@ -81,6 +82,7 @@ public partial class TopDownMain
         float speed = Mathf.MoveToward(_slideSpeed, Mathf.Min(SweepSpeed, Mathf.Sqrt(2f * SweepAcceleration * remaining)), SweepAcceleration * dt);
         float step = (_slideSpeed + speed) * 0.5f * dt;
         if (!held) reef.Depth = step >= remaining - 1e-3f ? ReefField.Band : reef.Depth + step;
+        SyncBiomeVisuals(reef.Depth);
         _slideSpeed = speed;
         float t = reef.Depth / ReefField.Band, k = Ease(t);
         if (ready && !_belowShaded && t > 0.5f) _belowShaded = OctoShoots.Game.Fx.SunMap.ShowAhead(_belowMap!, _belowOffset);

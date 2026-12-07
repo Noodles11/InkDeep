@@ -736,7 +736,8 @@ public partial class TitleMain : Node3D
         // Her dive, shaped behind the page (docs/DIVE.md §1).
         var (diveSeed, id, luck) = TopDownMain.DiveStart(jelly);
         RunLaunch.Shaping = (diveSeed, id, luck, TopDownMain.Shape(diveSeed, id, luck,
-            seaArrival: jelly.Dive?.SeaArrival, finiteReef: jelly.Dive?.FiniteReef ?? true));
+            seaArrival: jelly.Dive?.SeaArrival, finiteReef: jelly.Dive?.FiniteReef ?? true,
+            biomePlan: jelly.Dive is { } saved ? saved.BiomePlan ?? BiomeRunPlan.Legacy : null));
         TopDownMain.FillDiveCaption(_caption, jelly, id, null);
         // The game scene and its sounds made on workers meanwhile, so the hand-over is quick (TopDownMain boots a piece a frame).
         ResourceLoader.LoadThreadedRequest(RunLaunch.GameScene);
