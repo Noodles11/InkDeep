@@ -5,6 +5,7 @@ using Godot;
 using OctoShoots.Core.Items;
 using OctoShoots.Core.Plane;
 using OctoShoots.Core.Run;
+using OctoShoots.Game.Controls;
 using OctoShoots.Game.Fx;
 using OctoShoots.Game.Title;
 
@@ -79,7 +80,7 @@ public partial class HudView : Control
 
     bool _adventure;
     /// <summary>Her lumens (PlaneLumens.cs), her max, and the flash when she gains light.</summary>
-    float _lumens = LumenTuning.Start, _maxLumens = 1f, _lumenPulse;
+    float _lumens = LumenTuning.Start, _lumenPulse;
     bool _shellsSeen;
     /// <summary>The level's leaks: sealed or not, in order.</summary>
     float _time;
@@ -166,7 +167,7 @@ public partial class HudView : Control
         var ts = font.GetStringSize(_banner, HorizontalAlignment.Left, -1, fs);
         var size = new Vector2(ts.X + 56f, 36f);
         // It drops in a short way to its place (never across the title or the boss's bar).
-        float rest = Margin + Top + (_bossShown > 0.01f ? 50f : _titleShown > 0.01f ? 76f : 6f), hidden = rest - 22f;
+        float rest = Margin + Top + (_bossShown > 0.01f ? 50f : _titleShown > 0.01f && !VisualStudy.Active ? 76f : 6f), hidden = rest - 22f;
         float stay = _banners.Count > 0 ? BannerStayQueued : BannerStay;
         float y, a;
         if (_bannerAge < BannerIn)
@@ -219,13 +220,21 @@ public partial class HudView : Control
     string _title = "", _subtitle = "";
     float _titleAge = 99f, _titleShown;
 
-    /// <summary>She has arrived on a level: its name (the big line) and where it is (the small one) show for a moment.</summary>
+    /// <summary>She has arrived on a level: its name (the big line) and where it is (the small one) show for a moment
+    /// (in the Lantern look, bottom left, they stay: KeepTitle).</summary>
     public void ShowTitle(string title, string subtitle, bool shown = false)
     {
         _title = title;
         _subtitle = subtitle;
         // (Shown: already in place, handed over from the dive's caption, so it stays without fading in.)
         _titleAge = shown ? TitleIn : 0f;
+    }
+
+    /// <summary>The title kept up to date where she is (her habitat's name, her depth), without fading it in again.</summary>
+    public void KeepTitle(string title, string subtitle)
+    {
+        _title = title;
+        _subtitle = subtitle;
     }
 
     /// <summary>The title card, top centre: the name large, where it is small above it, both outlined; no box.</summary>
@@ -315,13 +324,13 @@ public partial class HudView : Control
             float lumens = world.Lumens;
             if (lumens > _lumens + 0.004f) _lumenPulse = 1f;
             _lumens = lumens;
-            _maxLumens = Mathf.Max(world.MaxLumens, 1e-4f);
             _lumenPulse = Mathf.MoveToward(_lumenPulse, 0f, dt * 2.5f);
-            SyncLumenGauge(world.IncorporatedLumens, world.ActiveCost);
+            SyncLumenGauge(world.ActiveCost);
             if (_shells > 0) _shellsSeen = true;
         }
         _titleAge += dt;
-        _titleShown = _titleAge < TitleIn ? _titleAge / TitleIn : _titleAge < TitleIn + TitleStay ? 1f : Mathf.Max(0f, 1f - (_titleAge - TitleIn - TitleStay) / TitleOut);
+        // (In the Lantern look the level's title stays bottom left once in, 0.195.0.)
+        _titleShown = _titleAge < TitleIn ? _titleAge / TitleIn : _titleAge < TitleIn + TitleStay || VisualStudy.Active ? 1f : Mathf.Max(0f, 1f - (_titleAge - TitleIn - TitleStay) / TitleOut);
         _pulse = Mathf.MoveToward(_pulse, 0f, dt * 2.5f);
         _ring = Mathf.MoveToward(_ring, 0f, dt * 3f);
         for (int i = _flights.Count - 1; i >= 0; i--)
@@ -338,22 +347,15 @@ public partial class HudView : Control
             }
         }
         SyncShells(dt);
-        // Over a hole: why she may not dive yet (a template level's holes are open at any time: docs/proposals/CROSSOVER.md §3).
-        bool anywhere = world.Map.DiveAnywhere;
-        // (On an open level, anywhere the reef below is open to a dive: OpenBelow.)
-        bool over = (world.OverShaft || anywhere && world.OpenBelow) && !world.Defeated && !Diving;
-        // (0.143.0) No dive hint: only where she may not dive is it said (on an open level, rock below her).
-        if (anywhere && !world.Defeated && !Diving && !world.Map.FinalArena)
+        // The finite reef supplies shaft eligibility through OpenBelow. On older levels use the marked shaft itself.
+        bool over = !world.Defeated && !Diving && !world.Map.FinalArena
+            && (world.Map.FiniteReef ? world.OpenBelow : world.OverShaft);
+        if (over)
         {
-            over = !world.CanDive;
-            _prompt = world.Map.FiniteReef ? "Find a dive shaft" : "Cannot dive here";
-        }
-        else if (over)
-        {
-            // (Over a hole: why not yet.)
-            over = !world.CanDive;
             int hole = world.HoleUnder;
-            _prompt = !world.HoleOpen(hole) ? (world.IsCrack(hole) ? "The Crack is sealed" : "Seal the leak over it to open the way") : "Not while fighting";
+            if (world.CanDive) _prompt = $"{InputSetup.Hint(InputSetup.Dive)}  Dive";
+            else if (!world.HoleOpen(hole)) _prompt = world.IsCrack(hole) ? "The Crack is sealed" : "Seal the leak over it to open the way";
+            else _prompt = "Not while fighting";
         }
         if (!world.Defeated && !Diving)
         {
@@ -467,15 +469,19 @@ public partial class HudView : Control
         }
     }
 
-    /// <summary>The middle of the counter's shell icon (in the adventure, under the lumens bar's left end).</summary>
-    Vector2 ShellIcon => _adventure ? new Vector2(LumenBar.Position.X + GaugeShell * 0.5f, LumenBar.End.Y + 40f)
+    /// <summary>The minimap's box (the HUD's own coordinates), when there is one: her shells sit under it (0.195.0).</summary>
+    public Rect2? ShellsUnder { get; set; }
+
+    /// <summary>The middle of the counter's shell icon (in the adventure, under the minimap, else under the lumens bar's left end).</summary>
+    Vector2 ShellIcon => _adventure
+        ? ShellsUnder is { } map ? new Vector2(map.GetCenter().X - 14f, map.End.Y + 10f) : new Vector2(LumenBar.Position.X + GaugeShell * 0.5f, LumenBar.End.Y + 40f)
         : new(Margin + 12f, Size.Y - Margin - 22f);
 
     // ───────────────────────── her lumens (the crossover) ─────────────────────────
 
-    const float LumenBarHeight = 14f, LumenBarRim = 2f, LumenBarInset = 0.15f;
+    const float LumenBarHeight = 8f, LumenBarRim = 2f, LumenBarInset = 0.15f;
     const float LumenBarTop = Margin + 4f;
-    /// <summary>The lumens bar: top centre, 70% of the screen across.</summary>
+    /// <summary>The lumens bar: top centre, 70% of the screen across, slim (0.193.0); its fill centred on the screen's middle.</summary>
     Rect2 LumenBar => new(Size.X * LumenBarInset, LumenBarTop, Size.X * (1f - 2f * LumenBarInset), LumenBarHeight);
     /// <summary>How far down what sits at the top (the title, the boss's bar, a banner) goes to clear the bar and its count.</summary>
     float Top => _adventure ? LumenBarHeight + 34f : 0f;
@@ -495,31 +501,26 @@ public partial class HudView : Control
         _lumenMaterial.SetShaderParameter(SN.Of("gauge_size"), _lumenGauge.Size);
     }
 
-    void SyncLumenGauge(float incorporated, float activeCost)
+    void SyncLumenGauge(float activeCost)
     {
-        // Keep room for the next increment when collected lumens go past the refill limit.
-        float range = Mathf.Max(_maxLumens, _lumens + LumenTuning.SizeStep);
+        // (0.204.0) The bar is always the next size step (0.5 lumens apart, one ahead of her): purple, its white fill her
+        // lumens, so the purple left is how far she has to go to grow.
+        float range = (Mathf.Floor(Mathf.Max(_lumens, 0f) / LumenTuning.CameraStep) + 1f) * LumenTuning.CameraStep;
         float fill = Mathf.Clamp(_lumens / range, 0f, 1f);
         float cost = Mathf.Clamp(activeCost / range, 0f, 1f);
         bool affordable = _lumens > activeCost;
-        var span = affordable ? new Vector2(Mathf.Max(0f, fill - cost), fill) : new Vector2(0f, cost);
+        // The active pearl's cost hatched in the middle, where the centred fill is (0.193.0).
+        var span = new Vector2(0.5f - cost * 0.5f, 0.5f + cost * 0.5f);
         _lumenMaterial.SetShaderParameter(SN.Of("fill"), fill);
-        _lumenMaterial.SetShaderParameter(SN.Of("incorporated"), Mathf.Clamp(incorporated / range, 0f, fill));
         _lumenMaterial.SetShaderParameter(SN.Of("gain_pulse"), 0.45f * _lumenPulse * _lumenPulse);
         _lumenMaterial.SetShaderParameter(SN.Of("cost_span"), span);
         _lumenMaterial.SetShaderParameter(SN.Of("cost_on_fill"), affordable);
     }
 
-    /// <summary>The exact lumen count and the shell counter under the gauge.</summary>
+    /// <summary>The shell counter (no lumen count under the gauge since 0.204.0: the bar alone shows her lumens).</summary>
     void DrawLumens(Font font)
     {
-        var bar = LumenBar;
-        string count = $"{_lumens:0.0000} LUMENS";
-        const int fs = 16;
-        var ts = font.GetStringSize(count, HorizontalAlignment.Left, -1, fs);
-        Outlined(font, new Vector2(Size.X * 0.5f - ts.X * 0.5f, bar.End.Y + 20f), count, fs, new Color(1f, 0.98f, 0.94f));
-
-        // Her shells under the bar's left end (the shell itself is drawn in 3D over this).
+        // Her shells (ShellIcon; the shell itself is drawn in 3D over this).
         if (_shellsSeen || _flights.Count > 0)
         {
             float k2 = _pulse * _pulse;
@@ -650,7 +651,7 @@ public partial class HudView : Control
             Outlined(font, c + new Vector2(26f, 8f + 3f * k2), shown.ToString(), fontSize, col);
         }
 
-        // Why she may not dive here, low in the middle (no hint where she may: 0.143.0).
+        // The contextual action prompt, low in the middle.
         if (_promptShown > 0.01f)
         {
             float a = _promptShown;

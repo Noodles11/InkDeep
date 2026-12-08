@@ -32,7 +32,7 @@ public static class FlounderTuning
     public const float SettleMin = 6f, SettleMax = 12f;
 
     /// <summary>The Hearthguard's meter: Meter (+ BlightTuning.MeterPerMenace per Menace), healing as a murkling's.</summary>
-    public const float Meter = 26f;
+    public const float Meter = 52f;
     /// <summary>Its rest between shimmies: RestMin–Max seconds (÷ 1 + RestPerMenace × Menace).</summary>
     public const float RestMin = 2.5f, RestMax = 4f, RestPerMenace = 0.4f;
     /// <summary>A shimmy: Shimmy seconds of wriggling left and right (Wiggle radians, WiggleRate radians a second).</summary>

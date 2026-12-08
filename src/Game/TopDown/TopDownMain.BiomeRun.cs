@@ -65,9 +65,10 @@ public partial class TopDownMain
         _recordedLayout = null;
     }
 
-    SVec? BiomeSiteArrival()
+    SVec? BiomeSiteArrival(string? kind = null)
     {
-        if (Sea is not { Finite: { } reef } sea || reef.BiomeLandmarks(sea.Slice) is not { Count: > 0 } sites)
+        if (Sea is not { Finite: { } reef } sea || reef.BiomeLandmarks(sea.Slice).Where(site => kind is null
+                || site.Definition.Kind.ToString().Equals(kind, StringComparison.OrdinalIgnoreCase)).ToList() is not { Count: > 0 } sites)
             return null;
         var target = sites.MinBy(site => SVec.DistanceSquared(site.At, _world.Player.Position + _seaW)).At;
         var corner = WindowFor(target);

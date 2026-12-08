@@ -192,25 +192,37 @@ public class BeamTests
     }
 
     [Fact]
-    public void Shining_drinks_her_lumens_the_beam_twice_the_glow()
+    public void Shining_drinks_her_lumens_the_beam_twice_the_glow_but_only_on_a_creature()
     {
-        float Spent(bool beam)
+        float Spent(bool beam, bool mob)
         {
             var w = Bare();
             w.ChargeStones.Clear();
             w.Flora.Clear();
             w.Fauna.Clear();
+            // (Held in the beam, not freed by it, so it stays lit the whole time.)
+            w.LightShare = 0f;
+            var way = Line(w, 6f) ?? Vector2.UnitX;
+            var at = w.Map.Start.Position + way * 6f;
+            var m = mob ? Murkling(w, at) : null;
             w.Player.Hp = 60f;
             for (int i = 0; i < 4 * PlaneWorld.TickRate; i++)
             {
+                if (m is not null)
+                {
+                    m.Position = at;
+                    m.Velocity = Vector2.Zero;
+                }
                 w.Player.Position = w.Player.PrevPosition = w.Map.Start.Position;
-                w.Step(new PlaneInput { Aim = Vector2.UnitX, Beam = beam });
+                w.Step(new PlaneInput { Aim = way, Beam = beam });
             }
             return 60f - w.Player.Hp;
         }
-        float glow = Spent(false), beam = Spent(true);
+        float glow = Spent(false, false), beam = Spent(true, true);
         Assert.Equal(4f * LumenTuning.Glow * LumenTuning.Hp, glow, 0.002f);
         Assert.Equal(2f * glow, beam, 0.002f);
+        // (0.204.0) Lighting only rock and water, it drinks nothing.
+        Assert.Equal(0f, Spent(true, false), 0.0001f);
     }
 
     [Fact]

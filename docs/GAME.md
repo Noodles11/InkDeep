@@ -57,9 +57,9 @@ the reef was never being called home. It was being kept.
   the camera leads 2.4 m the way she dashes, easing back after.
 - **Her light** (LIGHT-AND-GRAPH §2):
   - her **beam** is the lamp she carries (0.185.0). It starts on and Ctrl or RB toggles it. The radial aura is dormant
-    in the crossover. Rock and creatures cast shadows. A dormant enemy is revealed when the inner part of the cone
-    reaches its centre. Sustained illumination wakes it, and activated Murklings stay visible. The beam gradually
-    dims below 0.15 lumens, and at 0.05 lumens it reaches a faint reserve that keeps revealing enemies for free.
+    in the crossover. Rock and creatures cast shadows. At normal power, the full cone reveals enemies.
+    The beam gradually dims below 0.15 lumens. At 0.05 lumens, its faint reserve reveals enemies for free
+    when its inner cone reaches their centre. Any light can reveal a Murkling's shell while it is illuminated.
     Hits, enemy drain and other spending still reduce her lumens. The beam also charges stones, opens seals and
     burns exposed boss pearls. Its light wears down other enemies while her shots can free them (ADVENTURE §8);
   - her **bubble shots** (since 0.65.0 the right trigger, a mouse click, or the arrow keys, which aim and shoot at once;
@@ -89,14 +89,28 @@ the reef was never being called home. It was being kept.
 
 **New runs (0.186.0, habitats 0.192.0).** `FiniteReef` builds an irregular, downward-tapering reef from the dive seed. Each depth has
 a connected network of chambers and passages behind a solid outer wall. From Depth 1 to 10, several marked
-shafts let Clementine choose where to descend. Each sweeps 21 m onto the same stream of terrain tiles. A
+shafts let Clementine choose where to descend. Water spirals inward over each shaft's downward funnel. Its mouth radius
+is three times the use radius, and light in the destination's colour rises from its throat (0.197.0). The HUD shows the
+bound dive control while she's over a shaft.
+**All water draws toward the nearest open funnel (0.202.0):** a faint hot-air shimmer runs in to it, stronger the
+nearer it (`topdown_post`'s `exit_flow_*`), a background to everything else. It carries only Clementine, and only while
+she holds completely still (no input, no glide left): from 0.2 m/s far out to 0.8 m/s by a funnel, settling in its
+middle (`ExitCurrentTuning`, `PlaneExitCurrent.cs`). Swimming, she does not feel it.
+Each dive sweeps 21 m onto the same stream of terrain tiles. A
 three-dimensional field places five habitats across the reef. Every dive begins in Sunlit Reef and draws four
 more from the catalog. Where neighboring habitats meet, their colors, haze, decoration and wildlife blend
 across the boundary. The dive chart names the current habitat under the depth and records discovered landmarks.
 Terrain and the matched shafts hold their shape while the habitat changes.
+**The reef prototype (0.194.0, launch with `--reef=crossover`; `FiniteReef.CrossoverRock`).** The same plan cut into
+the crossover's own rock: the base is `ReefField`'s warped 3D noise (72% rock at her planes, 50% on the steps between,
+each step with its own cutoff), and each depth's passages, chambers, alcoves, shafts, closed pockets and kept-in-view
+pillars (their outlines broken by noise) are carved into it as before. There is no flat band of rock between depths:
+a passage carries a step or so up and down as a tunnel, and elsewhere the noise's caverns and masses show over and
+under her water. The boss's depth is carved alone as before. Off by default; the plan's tests hold either way.
 
 The other habitats are Kelp Forest, Shipwreck Graveyard, Lost Atlantis, Abyss, Treasure Shoals and Spore Grottos.
-Each has its own look, animals, plants and optional landmark. Clementine's beam can bring a beacon to life,
+Each has its own look, animals, plants and optional landmark, and one silhouette that fills it, so it reads at a glance
+(0.205.0; [Biomes](BIOMES.md)). Clementine's beam can bring a beacon to life,
 charge a wreck's salvage hold or wake a cloud of spores. Depth 11 holds the Bedrock Leviathan, with Bedrock
 lighting in the arena. See [Biomes](BIOMES.md) for the catalog and the light reactions.
 
@@ -106,8 +120,8 @@ before the catalog retain the first finite reef's habitat field.
 - **A jelly is a save slot** (three on the title). Choosing one continues her dive or starts a new one (DIVE §1).
 - **No tutorial, no levels** (0.130.0, 0.132.0): every dive starts in Depth 1, and every dive down goes one depth
   deeper: a run is Depths 1 to 11, one open level each, the HUD naming only the depth (`LevelId.Depth` is the depth
-  the player sees; its `Level` is always 1 in the crossover). The tutorial and its generator code are gone. On an open
-  level the HUD gives no dive hint; it says "Cannot dive here" wherever she may not dive (0.143.0, `PlaneWorld.CanDive`). Saves from before (version 3)
+  the player sees; its `Level` is always 1 in the crossover). The tutorial and its generator code are gone. Dive prompts
+  appear at the shaft (0.191.0, `PlaneWorld.CanDive`). Saves from before (version 3)
   take up at the depth she saw, at its start (`SaveCodec` 3 → 4).
 - **The depths** (`Run.Biomes`, `LevelPlan.Depths` = 11; Menace 0 at Depth 1 to 1 at Depth 11):
 
@@ -160,7 +174,8 @@ before the catalog retain the first finite reef's habitat field.
     tetrahedra in tiles of 48 × 48 m by 21 m depth bands (`ReefField.Tile`, `Band`), seam-free between tiles and bands.
     Each level is the next band of the run's one volume (`TopDownMain.SliceOf`): her plane is the top of her slice's
     band (drawn at `LevelMap.SwimBand`), the level below lies 21 m under it.
-  - **What is drawn**: the walls from 18 m below her plane to 16 m over it (`reef_view`), cut there by a cap (each
+  - **What is drawn**: the walls from 18 m below her plane to 8 m over it (`reef_view`; 16 m before 0.195.0, too tall
+    for the lower camera, whose tilt threw them over the water), cut there by a cap (each
     tile's last quad, laid at that height by `topdown_ground`, its rock read from the tile's density texture) that the
     Lantern look hatches; her layer marked on the walls by a thin line in a lighter shade of the reef's own paint; rock
     under her plane fading into the deep water over the view's lower half. Its depth reads in flat layers (0.144.0, replacing
@@ -169,20 +184,28 @@ before the catalog retain the first finite reef's habitat field.
     hard step right at the cut flickered in rows with the depth buffer's precision), each one below 0.74× the one above, hazier (12% more
     of the deep water's colour) and blurred 1.2 px more, the lowest sinking into the void; a drifting sheet of haze lies at
     each step, so the lower a layer the more sheets cover it. Rock over her plane is painted a near-black silhouette (her
-    light still shows on it). The whole frame is graded to its biome's one hue (`ReefLook.Grade`, the `reef_grade` global:
+    light still shows on it). **Clear value ranges** (0.201.0, `topdown_post`'s `band_under`, `band_over`, `layer_*`):
+    everything seen under her plane reads as the water, mid-dark (0.42 of the depth's sea colour, which here darkens
+    only a little with the menace, so deep depths' water stays mid-dark too), its own light and shade kept at 30% and
+    flattened further each layer down (×0.6) and a little darker (×0.9), so walls going down no longer shine pale; the
+    open deep under her water is that band too; what is dark there (rock cut at her plane, its hatched cap) and rock over
+    her plane are held to 0.06 of it, always darker than any water. Her light still lifts both. The whole frame is graded to its biome's one hue (`ReefLook.Grade`, the `reef_grade` global:
     teal in the Sunlit Reef, green in the Kelp, olive in the Shipwreck and the Ruins, cold blue in the Alien Wreckage, jade
     in the Temple, violet in Atlantis, blue-grey in the Silent Reef and Bedrock): rock and water fully, creatures partly,
-    and anything bright (her, her light, pearls, bursts) not at all. Marine snow drifts at three depths, with a fine film
-    grain and darkened corners. Rock **over her plane** is half-faded everywhere
-    (0.141.0, `lf_reef_dissolve`): from her plane, fully by 1.5 m over it, it keeps only half its pixels (a blue-noise
-    dither), so she shows through its grain wherever she swims under it; nothing is cut out round her any more (the
-    cutout of 0.133.0–0.140.0 and its outline are gone). Her swimming layer and the rock under it always show; through
-    the grain the cut through the reef at her plane shows the old cutout's hatched cap (`reef_plane_cap.gdshader`, a
+    and anything bright (her, her light, pearls, bursts) not at all. The corners darken. Rock **over her plane** is
+    half-faded as in the crossover branch (0.141.0, `lf_reef_dissolve`:
+    a blue-noise dither from her plane, half of it kept from 1.5 m up; 0.194.0 removed it all, 0.195.0 brings it back),
+    except where it hangs over her plane's water: a ceiling or a depth's lid is cut away whole there (0.195.0,
+    `topdown_ground`'s `over_her_water`, the sign of the density at her plane straight under it), so only walls rising
+    from her plane's rock show the grain; nothing is cut out round her any more (the
+    cutout of 0.133.0–0.140.0 and its outline are gone). Her swimming layer and the rock under it always show; where
+    the rock over her plane is gone the cut through the reef at her plane shows the old cutout's hatched cap (`reef_plane_cap.gdshader`, a
     quad per tile at her plane, its rock read from the tile's density): near-black, a grey fine-liner along its edge and
     bands of hatching along it. **The reef's boundary at her plane** (0.141.0, `reef_plane_line.gdshader`, the cap's
     next pass), the very edge the sim collides with (the density at her plane: `OpenSea.Fill`), is drawn everywhere over
-    the rock: a faint thin line in the dark, thicker (1 → 3 px) and brighter wherever her light (aura, beam or
-    lamp) falls on it. Since 0.146.0 it is drawn in the depth's hue (`ReefLook.Grade`, `line_hue_bright`) away from her
+    the rock: a faint thin line in the dark, plainer within a few metres of her (2 → 7 m since 0.194.0; it had reached
+    16 m, most of the screen, so her light made no difference), thicker (by 2.4 px) and much brighter wherever her
+    light (aura, beam or lamp) falls on it. Since 0.146.0 it is drawn in the depth's hue (`ReefLook.Grade`, `line_hue_bright`) away from her
     and turns white as it thickens close to her or in her light; and its course is rounded, the density blended across
     the lattice by Catmull-Rom (through the lattice's own values) instead of the wall mesh's tetrahedra, so it has no
     sharp corners (it may stray a little from the rock's facets within a lattice cell). She never shows past it (0.148.0):
@@ -190,10 +213,7 @@ before the catalog retain the first finite reef's habitat field.
     (the field read at her own place), the push easing off over 1.8 m, so it stretches smoothly in front of her, 3.5 px
     thicker and white there: the hard stop (`line_her_radius`, `line_bend`, `line_press_px`). Only the line moves: the
     sim's wall and the cut's fill stay where they are.
-  - **Water below her plane** (0.142.0, `topdown_post`): submerged reef softens and picks up a faint grain as it falls
-    away. The grain uses the same blue-noise ranks as the foreground, with a gentler change in brightness that leaves
-    the lower surfaces intact. Two slow layers of suspended silt tint the water, with more of the deeper layer exposed
-    over chasms. They stay in place as the reef streams and hold still with Reduced Motion.
+  - **Water below her plane** (`topdown_post`): submerged reef softens and fades into the water with depth.
   - **Streamed** (`ReefStreamer`, docs/STREAMING.md): tiles wanted by how soon each comes into view, built on workers
     and uploaded at most two a frame; one streamer serves a run of open levels, so a dive keeps its tiles.
   - **The sim's window:** the sim's map is a 110 m window onto the sea that follows her, filled from the volume's
@@ -212,20 +232,22 @@ before the catalog retain the first finite reef's habitat field.
     dive from (`ReefPlaces.Settle`, a flood over the field at her plane), never inside the boss arena's ring or cut
     off by it.
   - **Arrival routes** (0.141.0, `SeaRoutes`): the start of each inhabited reef opens with two marked leads, a light
-    spring by a stone arch and a pearl clam beneath a wreck mast. Placement searches swimmable routes from her actual
+    spring and a pearl clam. Placement searches swimmable routes from her actual
     landing and favors separate bearings. The spring heals and repels murklings. The clam waits for its guard to be
     freed, then opens in her light. It is the only clam with a pearl on that depth. From depth 4 an eligible reef
-    has a 50% chance of one Crab Deal, with at least one depth between deals. The detours and arena are optional.
+    has a 50% chance of one Crab Deal, with at least one depth between deals. New points of interest of the same kind
+    are placed at least 24 m apart (0.198.0). Streamed light springs respect the spacing of the planned arrival spring.
+    The detours and arena are optional.
     Depth 10 keeps its bare reef.
   - **Dive chart** (`SeaChart`): the north-up minimap restores the early crossover's circular, inked reef chart
-    (0.175.0). Small yellow dots show Clementine's trail over the charted water. Red dots track active Murklings
-    and engaged bosses (0.182.0). Her trail and known landmarks use fixed sea coordinates. Hold the map control
+    (0.175.0). Small yellow dots show Clementine's trail over the charted water. Red dots track illuminated,
+    triggered Murklings and engaged bosses. Her trail and known landmarks use fixed sea coordinates. Hold the map control
     for Here and Below views. Click a landmark to pin it, or select it with the D-pad and confirm.
     The chart routes the pin through charted water and
     shows a bearing where the route is incomplete. Below shows local terrain, the projected arrival, and the biome
     boundary on fork depths. The chart and pin are saved with the current reef.
-  - **Dive forecast** (0.141.0): the chart's Below view names the actual destination and the landing. The HUD's
-    dive prompt with its forecast is gone (0.143.0): the HUD only says "Cannot dive here" where rock blocks the dive.
+  - **Dive forecast** (0.141.0): the chart's Below view names the actual destination and the landing. The HUD
+    shows the bound dive control while Clementine is over a usable shaft (0.191.0).
   - **Its boss arena** (`ReefPlaces.ArenaOf`, `OpenSea.Arena`; docs/superpowers/specs/2026-12-01-sea-arena-decor-design.md):
     every depth's open level holds one but Depth 10's, which is empty. The ordinary arena sits about
     90 m from the slice's origin in a direction seeded by the reef and slice, a clear disc of 15 m (`CaveLayout.ArenaRadius`) in a
@@ -273,21 +295,9 @@ before the catalog retain the first finite reef's habitat field.
     tile also brings its bubble vaults (0.147.0: every Poisson disk point of the tile, in sea coordinates so tiles meet
     with no seam, where rock lies near), the Ruins' amphorae and the charge stones' trio. An open level carries her luck
     (`LevelMap.Luck`, since 0.147.0; before, 0 there) for the vaults' density and a light spring's pool.
-  - **The reef's decoration** (0.129.0, The Approach's): each of her band's tiles grows its own on a worker as it
-    arrives (`LevelView.GrowSeaDecor`, ~75 ms median), drawn in sea metres so it moves with the window, on the reef as
-    the camera sees it (`DecorGround.Of(sea, tile, above, cap)`, sampled every 0.5 m):
-    - the rock below her plane (`ReefSurface.Height`: the first rock down each column, to a band's depth);
-    - the walls' tops where her plane is rock (`ReefSurface.WallTop`: the highest rock under the view's cap, +16 m,
-      from the band above's lattice, built on the worker as the streamer builds it, the places' nudges in); where the
-      rock reaches the cap (hatched) nothing grows;
-    - the walls' sides where they break her plane (`WallSides`: Decorate's "wall at the swim level" rule, sea fans, sea
-      rods and tube sponges, a modest share, each moved on to the rock face 0.8 m under her plane and rooted in it).
-    The Approach's flora scatter, coral gardens, seagrass meadows and brain-coral bommies (`Meadows`) and its biome's
-    things grow on the rock below and the walls' tops read against the floor nearby (`DecorGround.Relative`: the rise
-    over the height averaged within 6 m, walls counted at her plane, ×0.7, +0.8 m: level rock reads as a template
-    level's wall top, the hollows as its floor), each item set back on the true surface; off the boss arena's disc.
-    About The Approach's amount per area of visible rock (≈ 24–25 items per 100 m² against its 23); a tile's open water
-    deeper than the view and its capped rock grow none. No kelp beds.
+  - **The reef's decoration** (0.200.0): kelp and corals grow on the seabed, walls and ledges. Coral gardens include
+    sea fans, sea rods, staghorn, elkhorn and brain corals. Each tile grows its scenery on a worker
+    (`LevelView.GrowSeaDecor`), using the actual rock surface to place it.
   - **Still apart from a template level:** no shop gates, crab's fake walls or tunnels.
 - **Holes down** (0.95.0, `TopDownGenerator.OpenHoles`, `LevelPlan.DiveHoles`; on open levels 0.96.0 to 0.121.0, none since): a template level but a boss's has one
   to three holes down (one always, a second half the time, a third on about one level in six), each a place on the
@@ -297,7 +307,8 @@ before the catalog retain the first finite reef's habitat field.
   (`topdown_post`'s `holes`, `hole_shade`). No light of its own, no ring; once she has found one (or a school has
   shown it her), its emblem shows with an arrow pointing down (`EdgeArrows.Down`).
 - **Its life**: healthy reef fish (clownfish in anemones, blue tangs, schools of chromis, pufferfish, flounders) going
-  about their day, drawn at twice their former size (0.167.0). A school in her light forms a shining arrow toward the
+  about their day. Reef fish are drawn at twice their former size (0.167.0), with chromis now drawn at half that
+  scale (0.199.0). A school in her light forms a shining arrow toward the
   nearest place she has yet to find. After ten seconds of light, the school reveals that place's emblem for good
   (`ReefFishTuning.RevealSeconds`). The ink leaves the fish healthy. Currents, geysers and the reef director keep the
   reef moving while Clementine is away.
@@ -316,19 +327,22 @@ emptied, it is freed, leaving a core of light.
   itself at her, stretched along its dash, and sticks to her and drinks her light; a middling one strikes her and
   knocks her away (harder the bigger it is); a big one swims within 12 m of her, then stops and draws her in so hard only a dash breaks free. Each
   wears a faint pixel-wide outline in the reef boundary's hue; they wear no ring. Only the black shell squashes and
-  stretches: its core of light stays put and the same size, dithered as if caught behind the shell (0.152.0). Its
-  core looks just like a lumen and wanders like one while it sleeps, turning red only as her light wakes it or once it
-  has her for its target; swum into blind, a sleeping one wakes on her and strikes her (0.153.0). Its outline turns
-  the core's red with it and ripples out three times as it goes red; its wind-up is the old slingshot (a C bent back
+  stretches. The core grows as the shell takes damage. A dormant Murkling drifts like a lumen and only its
+  gold-white core shows. Any light makes it aware. Its shell appears and it holds still while the core keeps its
+  lumen color. One continuous second in light or a hit triggers it. Its core turns red and it starts attacking.
+  The shell disappears whenever the light leaves it. A triggered Murkling returns to dormancy after three seconds
+  in darkness if it hasn't been hit. Its outline ripples out as it goes red; its wind-up is the old slingshot (a C bent back
   from her), its dash a tear drop thick toward her with a dithered tail; an elite's pull is hot air drawn in to it
   (0.154.0). One clinging to her circles her close, drinking her light through a tube of dithered black specks
-  streaming to her with a thin line of her light streaming back up its middle, its core wiggling; struck, only its
-  shell takes her light's fill, its core flashing a lumen's colour on top (0.155.0).
-- **The rush** (0.165.0, CORRUPTION): her light wakes a murkling and it immediately closes ground or begins its attack
-  if in range. A later exposure can dazzle it after it has spent time out of her light.
+  streaming to her with a thin line of her light streaming back up its middle, its core wiggling. A hit brightens
+  the core. Triggered Murklings immediately close ground or begin their attack if in range. Later light can dazzle them.
 - **Backwakes** (CORRUPTION) sometimes come out of the dark from Depth 2. A Backwake flees from the light that woke it,
   leaving a wake four times its old length in open water (0.165.0). It rests round while the ribbon tightens, then
   stretches and accelerates back along the same curve. Swim across the arc and strike from the side.
+- **Teleporters** (0.189.0, CORRUPTION) are spherical Murklings found across all biomes from Depth 1. When woken,
+  they implode in a springing ripple and reappear near Clementine. They wind up and blink toward her before dashing.
+  Once the two-second cooldown after reappearance expires, each nonlethal hit has a 50% chance to trigger another
+  teleport (0.190.0).
 - **Kept, switched off** (CORRUPTION; ADVENTURE §3–4): the war's creatures (Blightroots, Blotters, Thumpsquirts,
   Inkwardens, Lashjaws, their dens) and the fish that turn (spiked, tadpole and shoal murklings, Hearthguards).
 - **Planned** (proposals/DEEP-FISH-PROPOSAL.md): two fish of their own for each depth.
@@ -361,7 +375,8 @@ emptied, it is freed, leaving a core of light.
 - **Lumens, her one resource (0.159.0)** (`PlaneLumens.cs`, `LumenTuning`): she is made of light, so everything she
   does is paid from one pool, her health counted in lumens (1 lumen = 150 HP inside the sim: a 100 HP of hits plus what
   her light and shots need). She starts a new dive with 0.5 lumens. The normal refill limit is 1 lumen.
-  - **What costs:** her beam uses 0.0001 lumens per second above its 0.05-lumen reserve. Each shot costs 0.0005 times
+  - **What costs:** her beam uses 0.0001 lumens per second above its 0.05-lumen reserve, and only while it lights a
+    creature of the ink or a boss (0.204.0, `BeamOnMob`): shone on rock or water it costs nothing. Each shot costs 0.0005 times
     its damage against a plain shot (`PayShots`). An active pearl costs 0.15 lumens (`ActiveNotReady` governs whether
     she can pay). Swimming and the dash are free (the dash keeps its cooldown).
     Spent to nothing, she is out (`PlayerDefeated`).
@@ -418,10 +433,11 @@ emptied, it is freed, leaving a core of light.
 
 - **Pearls are swallowed** in a short ritual and circle her bell. The collectible twelve each have their own
   procedural engraving (`PearlKey`) and shot caption. Older pearl IDs still load from saves.
-- **Pearl calls (0.162.0).** Uncollected pearls, including pearls in clams and on stands, send a
-  curved hot-air ripple toward Clementine; since 0.164.0 only the nearest one calls, once every 2 s, with a thinner
-  trail of sparks (`PearlCallView.CallEvery`). Distant calls start at the screen edge or reef boundary on the pearl's
-  bearing. A short afterimage of magic sparks fades as the arc reaches her. [Finding a pearl](PEARLS.md#finding-a-pearl)
+- **Pearl calls (0.162.0).** Uncollected pearls, including pearls in clams and on stands, call Clementine; since
+  0.164.0 only the nearest one, once every 2 s (`PearlCallView.CallEvery`). Since 0.194.0 a call is a warm, bright light
+  swelling and fading at the screen's edge on the pearl's side (`PearlCallGlow`, `pearl_call_edge.gdshader`: the hit
+  flash's shape in her light), stronger the nearer the pearl (full within 6 m, faint from 60 m); a pearl already on the
+  screen does not call. (Before, a curved hot-air ripple with a trail of sparks ran toward her.) [Finding a pearl](PEARLS.md#finding-a-pearl)
 - **On her beam**: fire rate is its tick rate, shot speed its carry, knockback its light pressure; pearls split it into
   rays, a helix, a floodlight (proposals/BEAM-PEARLS-PLAN.md has the rest of the carry-over).
 - **Her light's colours** (LIGHT-AND-GRAPH §10): Fire Coral, Glowing Moss and Frost Kelp tint her light ember, bloom and
@@ -482,30 +498,34 @@ emptied, it is freed, leaving a core of light.
 - **Only rock takes the reef's paint** (0.120.0, the Lantern look): the rock and floor shaders mark their pixels
   (roughness 0 in the normal buffer) and the post repaints only those; a crab, a clam's ribbed shell, a vase or any
   other object keeps the look its own shader gives it.
-- **Hits and deaths** (0.117.0): a creature her light strikes flashes whole in her light's colour (no magic particles
-  off it); a murkling freed bursts into dots of its ink over 1.5× its radius, which burn away into magic particles once
-  her light falls on them (CORRUPTION.md, DESIGN-TOPDOWN).
+- **Hits and deaths**: a creature's lit shell flashes when struck. Each hit Clementine takes freezes the picture
+  for 0.09 s (0.194.0, `TopDownMain.HitFreeze`). A lit Murkling's shell implodes on defeat with a ripple in the water.
+  It leaves its lumen reward. Regular enemies have twice their previous health (0.203.0).
 - **The water's colour by depth** (0.116.0, the Lantern look; `visual_study.gdshaderinc`'s `study_sea`): what lies
   under her plane and the open deep are washed in the water's colour, turquoise in the first depths and sinking to a
   dark blue as the depth's menace grows (`reef_menace`).
 - **The cutout and the hatched cap** (0.115.0, from inkdeep-cubes; DESIGN-TOPDOWN §12): in a sub-level the rock on
   the camera's side of her is sliced off flat 0.5 m over her plane while it hides her, showing the cap inside all the
   rock: near-black, a grey fine-liner and bands of hatching along its edge.
-- **The reef volume's look** (0.127.0, open levels): the walls rise round her to a hatched cap 16 m over her plane and
-  fall 18 m below it into the deep water; the rock over her plane is half-faded everywhere (she shows through its
-  grain), the cut at her plane is filled with the hatched cap, and its edge is drawn over everything, bold in her light; her layer is a thin pale line on the
+- **The reef volume's look** (0.127.0, open levels): the walls rise round her to a hatched cap 8 m over her plane and
+  fall 18 m below it into the deep water; the rock over her plane is half-faded where it rises from rock and gone where
+  it hangs over her water (0.195.0), the cut at her plane is filled with the hatched cap, and its edge is drawn over everything, bold in her light; her layer is a thin pale line on the
   walls (§5, Open levels).
 
 The [Lantern Passage visual study](VISUAL-STUDY.md) uses procedural chalk-matte reef textures and three lamp shapes, with the crossover's camera (merged in 0.114.0: its tilt and zoom, no yaw, no lead toward her beam). It runs on the same swim-plane simulation with its own light and Murkling tuning.
 
-- **The HUD** (0.178.0, `HudView`): one rounded bar, top centre, 70% of the screen across. Whole size increments
-  fill white, and the remainder is purple. At 1.25 lumens that is 1.2 white and 0.05 purple. The gauge leaves
-  room for the next increment above the refill limit. Diagonal hatching marks
-  the amount her active pearl would spend, ending at the fill edge. It turns red when she cannot pay the cost.
-  The exact count sits beneath the bar, with shells under its left end, the optional clock under its right end
-  and the minimap at the top right. The title, the
+- **The HUD** (0.178.0, `HudView`): one slim rounded bar (8 px since 0.193.0), top centre, 70% of the screen across.
+  Its fill is centred on the screen's middle (0.193.0): it grows and shrinks from the middle out, with no dark track
+  behind it (0.195.0). (0.204.0) The whole bar is her **next size step** (0.5 lumens apart, always one ahead of her),
+  in purple, and the white fill from the middle is her lumens: at 0.4 lumens it is 0.4 of 0.5, at 0.6 it is 0.6 of
+  1.0, so the purple left at both ends is how far she has to go to grow. Diagonal hatching in the
+  bar's middle marks the amount her active pearl would spend. It turns red when she cannot pay the cost.
+  No number sits under the bar (0.204.0; until then the exact count did). The optional clock under its right end and the minimap at the top right,
+  the shells under it (0.195.0). The level's depth and habitat stay at the bottom left the whole dive (0.195.0; the
+  minimap keeps only its hint). The
   boss's bar and messages come in under it. Messages slide down from the top edge. Nothing else stays on
   the screen.
+- **Low health** has no screen effect since 0.196.0 (the violet edge veil is gone).
 - **Taking a hit** (0.182.0): a brief red glow appears at the screen edge on the side the blow came from. Its
   reach into the screen increases with the damage dealt.
 - **On the reef**: corruption rings round the corrupted she can see; the pearl she is absorbing on its own card.
@@ -557,6 +577,36 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.205.0, one silhouette a habitat:** each habitat's signature thing is drawn, and fills it: the Kelp Forest's
+  kelp rising from the floor almost everywhere to a canopy just under her plane, the Treasure Shoals' glinting coins
+  heaped along the reef's edges, Lost Atlantis's columns and the Abyss's chimneys standing up out of the deep, the
+  Spore Grottos' tall spore stalks, the Shipwreck's whole hulls, the Sunlit Reef's coral fans (Biomes, `BiomePropView`).
+- **0.204.0, beam cost, lit pickups, no vaults, the bar, the minimap:** her beam costs lumens only while it lights a
+  creature of the ink; shells and pearls take on a purple outline in her light; no bubble vaults; the light bar is her
+  next size step in purple with her lumens filling it white, and no number under it (§5, The HUD); the minimap no longer
+  stays hidden after a death (dying set the HUD's dive flag, and a new run never cleared it).
+- **0.203.0, Murkling awareness:** shells show only in light. Dormant Murklings pass for lumens, aware ones hold
+  still, and triggered ones attack with red cores. Regular enemies have double health, and Murkling defeats shed no particles.
+- **0.202.0, the water draws toward the way down:** a faint shimmer runs to the nearest open funnel, stronger
+  near it, and drifts her slowly toward it while she holds completely still (§4).
+- **0.201.0, layers read apart, murklings in her light:** water is always mid-dark, rock always darker, the layers
+  below her muted (§5, What is drawn), at every depth; in her light a murkling's outline kindles in its own colour,
+  as the reef's line does (CORRUPTION.md, Shell lighting).
+- **0.196.0, no low-health veil:** the screen's edges no longer darken as her health drains (`LowHealthVeil` and
+  `low_health.gdshader` removed); a hit's red edge glow stays.
+- **0.195.0, camera, HUD and the reef's walls:** the camera tilts further (56°) with a stronger tilt-shift and draws
+  back only every 0.5 lumens; the light bar has no dark track; shells sit under the minimap and the level's depth and
+  habitat stay bottom left; rock over her plane is half-faded again as in the crossover branch, cut away whole where it
+  hangs over her water, and the walls are cut 8 m over her plane (was 16 m).
+- **0.194.0, calls, hits and the reef's line:** a pearl's call is a warm light at the screen's edge on its side
+  (stronger the nearer, none while it is on the screen) instead of the hot-air ripple; each hit she takes freezes the
+  picture for a split second; the water has no grain (no film grain, and the rock over her plane is gone 1.5 m up
+  rather than half kept); the reef's boundary line is plain only close to her, so her light is what makes it stand out.
+  A reef prototype, off by default (`--reef=crossover`, §4): the crossover's noise rock with the seeded plan cut into it.
+- **0.193.0, HUD and camera:** the light bar is slimmer and its fill grows and shrinks from the screen's middle, the
+  active pearl's cost hatched there; the place emblems no longer show on the screen (the minimap keeps them); the
+  camera tilts further (64°, was 72°); her death's silhouette is hers alone again (the dive-in's render layer, 0.187.0,
+  had shared `DeathVeil`'s, so the whole reef lit up in it).
 - **0.192.0, seeded habitats:** every dive starts in Sunlit Reef and draws four more habitats from the catalog
   (`data/biomes.json`, `BiomeLayout`), blended where they meet, with optional landmarks her beam wakes; the round
   minimap names the habitat under the level's title (§4, BIOMES.md; merged from the `seeded-reef` branch).
@@ -654,8 +704,10 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
     each shell of a find is rolled by the find's richness (a freed creature's, a pot's, a cache's, a vault's) and the
     depth (the menace), so the rarer shells lie deeper and better hidden; elsewhere every shell is a cowrie, as before.
     A shell's size grows with its worth. While light falls on the shell, rarer shells glow brighter. The counter
-    counts each in by its worth as it lands.
-  - **Bubble vaults** (`PlaneVault`, `VaultView`): since 0.147.0 a level has no count of them: they lie on Poisson disk
+    counts each in by its worth as it lands. Where her own light falls on a shell or a lying pearl it takes on a purple
+    outline, as strong as her light on it (0.204.0, `lit_outline`, `PlaneWorld.HerLightAt`).
+  - **Bubble vaults** (`PlaneVault`, `VaultView`): **not in the game since 0.204.0** (`PlaneOptions.Vaults` off; the
+    tests still build them). Since 0.147.0 a level has no count of them: they lie on Poisson disk
     points (`PoissonTile`) 4 m apart (6 m before 0.160.0), the spacing shrinking with her luck (÷ 1 + 0.15 a point, never under 2.5 m:
     `VaultTuning.SpacingFor`), anywhere in open water with room round it (since 0.161.0; before, only against rock),
     off the shaft and the quiet water and out of the **bubble-free** patches: water where the level's noise (2-octave
@@ -1036,7 +1088,8 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
     bell's lower left. Her health is a row of beads of her light to the bell's right (one per pip, a half bead a half
     pip, empty ones dark glass); last in the row (0.95.0) her light's energy, its lumens, as a mote of light with its
     count beside it at the shells' size; her shells under the row. The old bell gauge stays dormant.
-  - Arrows at the screen's edges point to places off screen in their colours (`EdgeArrows`,
+  - (Hidden since 0.193.0, `TopDownMain.ArrowsOnScreen`: places show on the minimap alone.) Arrows at the screen's
+    edges point to places off screen in their colours (`EdgeArrows`,
     `TopDownMain.Arrows.cs`): rooms, caches, shrines, light springs, and the boss's arena while its boss waits. They
     supplement the dive chart in the crossover. The boss arena, nearest shop and two arrival leads show from the start; every
     other place (a cache, a clam, a shrine, a den, a crab's deal, a haven, a hole down, a light room, a light spring) only once she
@@ -1047,7 +1100,9 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
   - In the reef's soft edge nothing is cut away round her (no see-through). She rises twice as high (`GooLift` 2.2)
     and is drawn up to 35% larger.
   - Her shots and dashes pop bubble vaults within reach (`VaultShotTests`).
-  - The flat camera defaults to 72° from horizontal (`CameraRig.FlatTilt`). Tilt reaches from 32° to overhead.
+  - The flat camera defaults to 56° from horizontal (`CameraRig.FlatTilt`; 64° in 0.193.0, 72° before). Tilt reaches from 32° to overhead.
+    Its tilt-shift (`passage_frame`) keeps a band about a third of the screen high in focus and blurs harder beyond it (0.195.0).
+    The camera draws back or in only once per 0.5 lumens (`LumenTuning.CameraStep`, 0.195.0), not with each 0.2 step of her size.
 - **From the cubes branch (0.79.0):**
   - **The POI emblems** (`EdgeArrows`, the cubes branch's): each place is a dark disc ringed in its colour with its sign
     inked in the middle. It waits at the screen's edge on the line toward its place, a pointer on its ring, and slides

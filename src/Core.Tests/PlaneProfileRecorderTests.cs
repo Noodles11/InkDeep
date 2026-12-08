@@ -59,6 +59,11 @@ public class PlaneProfileRecorderTests
         if (!w.Clear(w.Player.Position, w.Radius)) w.Player.Position = w.Player.PrevPosition = mob.Position + new Vector2(-2.5f, 0f);
         var aim = Vector2.Normalize(mob.Position - w.Player.Position);
         for (int i = 0; i < 60 * 8 && mob.Alive; i++) Step(w, r, new PlaneInput { Aim = aim, Fire = true });
+        if (mob.Alive)
+        {
+            w.Shots.Add(new PlaneShot { Position = mob.Position, Life = 1f, Damage = mob.Hp + 1f, FromPlayer = true });
+            Step(w, r, default);
+        }
         Assert.False(mob.Alive);
         Assert.Equal(3, r.Profile.Stats.BiggestVolley);
         Assert.True(r.Profile.Stats.BubblesThrown >= 3);

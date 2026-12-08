@@ -19,7 +19,7 @@ namespace OctoShoots.Game.TopDown;
 public partial class ReefStreamer : Node3D
 {
     /// <summary>The view round her plane (metres above and below): the shaders' reef_view (set as an open level is entered).</summary>
-    public const float ViewAbove = 16f, ViewBelow = 18f;
+    public const float ViewAbove = 8f, ViewBelow = 18f;
     /// <summary>The prototype's streaming: margin past the view, look-ahead in her heading, the dive's speed (m/s) for priorities.</summary>
     const float StreamMargin = 28f, LookAhead = 116f, DepthSpeed = 13f;
     const int MaxJobs = 3, UploadsPerFrame = 2;

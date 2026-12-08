@@ -6,9 +6,30 @@ namespace OctoShoots.Core.Plane;
 public sealed partial class PlaneWorld
 {
     public const int MurklingWakeTicks = TickRate;
+    public const int MurklingCalmTicks = 3 * TickRate;
 
     void UpdateMurklingLight(Murkling murk)
     {
+        var source = IlluminatingMurkling(murk);
+        murk.Illuminated = source is not null;
+        murk.UnlitTicks = murk.Activated && !murk.Provoked && !murk.Illuminated ? murk.UnlitTicks + 1 : 0;
+        if (murk.UnlitTicks >= MurklingCalmTicks) CalmMurkling(murk);
+        if (!murk.Activated)
+        {
+            murk.LockedLight = murk.Light = murk.Feeding = null;
+            murk.Clinging = false;
+        }
+
+        if (Options.BeamOnly)
+        {
+            if (murk.Activated)
+            {
+                // Older saves can have an ambient lock or a spent target.
+                if (murk.LockedLight?.Owner != Her) WakeOnPlayer(murk);
+            }
+            else if (ReadyToTrigger(murk)) WakeOnPlayer(murk);
+            return;
+        }
         if (murk.LockedLight is { } target)
         {
             // Turning a lamp off does not remove its owner. A spent or despawned light has no target left.
@@ -22,14 +43,7 @@ public sealed partial class PlaneWorld
         murk.Clinging = false;
         murk.Windup = 0f;
 
-        var source = IlluminatingMurkling(murk);
-        if (source is null)
-        {
-            murk.IlluminationTicks = 0;
-            return;
-        }
-        murk.IlluminationTicks = Math.Min(murk.IlluminationTicks + 1, MurklingWakeTicks);
-        if (murk.IlluminationTicks < MurklingWakeTicks) return;
+        if (!ReadyToTrigger(murk) || source is null) return;
 
         if (!murk.Activated) murk.ThrowTimer = 0f;
         murk.Activated = true;
@@ -41,11 +55,57 @@ public sealed partial class PlaneWorld
         murk.LockedLight = murk.Light = source.Owner == Her ? Aura : source;
     }
 
-    /// <summary>
-    /// (0.153.0) A dormant murkling (its light not yet woken): it wanders as a lumen does (Wander), and its core looks
-    /// like one. Swum into blind (not lit first), it wakes on her at once and strikes her: DashDamage, knocked away as a
-    /// regular one's dash knocks her (by its size), and it bounces off.
-    /// </summary>
+    static bool ReadyToTrigger(Murkling murk)
+    {
+        murk.IlluminationTicks = murk.Illuminated ? Math.Min(murk.IlluminationTicks + 1, MurklingWakeTicks) : 0;
+        return murk.IlluminationTicks >= MurklingWakeTicks;
+    }
+
+    void ProvokeMurkling(Murkling murk)
+    {
+        if (!Options.RubyMurklings) return;
+        murk.Provoked = true;
+        if (!murk.Activated || murk.LockedLight?.Owner != Her) WakeOnPlayer(murk);
+    }
+
+    bool MurklingShellLit(Murkling murk) => !Options.RubyMurklings || IlluminatingMurkling(murk) is not null;
+
+    void ReportMurklingHit(Murkling murk, bool defeated, Vector2 direction, float damage)
+    {
+        Events.Add(new PlaneEvent(defeated ? PlaneEventType.MobDefeated : PlaneEventType.MobHit,
+            murk.Position, direction, damage, Health: murk.Corruption.Max, Visible: MurklingShellLit(murk)));
+    }
+
+    static void CalmMurkling(Murkling murk)
+    {
+        murk.Activated = murk.Clinging = murk.Sucking = murk.TeleportOpened = false;
+        murk.UnlitTicks = murk.IlluminationTicks = 0;
+        murk.LockedLight = murk.Light = murk.Feeding = null;
+        murk.Windup = murk.Dash = murk.Shaken = murk.HopTime = murk.HopRest = 0f;
+        murk.Haunt = murk.Target = murk.Position;
+        murk.Knock = murk.Velocity = Vector2.Zero;
+        murk.Backwake?.Interrupt();
+        murk.Magnet?.Rest();
+    }
+
+    void WakeOnPlayer(Murkling murk)
+    {
+        murk.Activated = true;
+        murk.IlluminationTicks = MurklingWakeTicks;
+        // The dormant aura still gives her body a stable position to track when the beam goes out.
+        murk.LockedLight = murk.Light = Aura;
+        murk.Feeding = null;
+        murk.Target = Player.Position;
+        murk.Windup = murk.Dash = murk.ThrowTimer = 0f;
+        murk.HopTime = murk.HopRest = 0f;
+        murk.Backwake?.Interrupt();
+        // The revealing light gives it a target immediately. Later exposures can still dazzle it.
+        if (!_glare.TryGetValue(murk, out var glare)) _glare[murk] = glare = new Glare();
+        glare.Dark = glare.Frozen = 0f;
+        glare.Seen = Tick;
+    }
+
+    /// <summary>A dormant Murkling drifts like the lumen its core resembles.</summary>
     void StepDormant(Murkling murk)
     {
         murk.Target = murk.Position;
@@ -67,17 +127,6 @@ public sealed partial class PlaneWorld
         }
         // (Met rock: it turns about, as a lumen does.)
         if (meant > 1e-4f && Vector2.Distance(was, murk.Position) < meant * 0.5f) murk.Turn += MathF.PI;
-        var p = Player;
-        var to = p.Position - murk.Position;
-        float d = to.Length();
-        if (d >= murk.Radius + Radius) return;
-        var dir = SafeNormalize(to);
-        murk.IlluminationTicks = MurklingWakeTicks;
-        murk.Activated = true;
-        murk.LockedLight = murk.Light = Aura;
-        if (HurtPlayer(MurkStrikeTuning.DashDamage * MurklingDamageScale(murk), dir, DamageSource.Murkling)) p.Velocity += dir * MurkStrikeTuning.Knock * murk.Radius;
-        murk.Velocity = -dir * MurkStrikeTuning.Bounce;
-        Events.Add(new PlaneEvent(PlaneEventType.MurklingDash, murk.Position, dir));
     }
 
     LightEmitter? IlluminatingMurkling(Murkling murk)
@@ -101,6 +150,7 @@ public sealed partial class PlaneWorld
                 strength = LightQuery.Brightness(source, surface);
                 if (strength > 0f && !LineOfSight(source.Position, surface)) strength = 0f;
             }
+            if (strength > 0f && Options.BeamOnly) return source;
             if (strength <= brightest) continue;
             best = source;
             brightest = strength;

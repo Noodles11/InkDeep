@@ -218,13 +218,6 @@ public sealed partial class PlaneWorld
                 DamageMob(mob, damage, dir, knockScale: knock);
                 break;
             case Murkling m:
-                if (Options.RubyMurklings && !m.Activated)
-                {
-                    m.Activated = true;
-                    m.LockedLight = m.Light = Aura;
-                    m.IlluminationTicks = MurklingWakeTicks;
-                    m.ThrowTimer = 0f;
-                }
                 if (m.Clinging || m.Feeding is not null)
                 {
                     m.Clinging = false;
@@ -234,7 +227,7 @@ public sealed partial class PlaneWorld
                 m.Shaken = Math.Max(m.Shaken, OralArmSnapTuning.Stagger);
                 m.Velocity = Vector2.Zero;
                 Shove(ref m.Knock, dir, m.Body, knock);
-                if (StrikeMeter(m.Corruption, m.Position, Ward(m, m.Position, damage))) BurstMurkling(m, ember: true);
+                if (StrikeMeter(m.Corruption, m.Position, Ward(m, m.Position, damage), murkling: m)) BurstMurkling(m, ember: true);
                 break;
             case Inkwarden w:
                 Shove(ref w.Knock, dir, WardenTuning.Radius, knock);
@@ -267,10 +260,11 @@ public sealed partial class PlaneWorld
                 break;
         }
 
-        bool StrikeMeter(CorruptionMeter meter, Vector2 at, float amount, bool finishes = true)
+        bool StrikeMeter(CorruptionMeter meter, Vector2 at, float amount, bool finishes = true, Murkling? murkling = null)
         {
-            bool emptied = amount > 0f && meter.Hit(amount);
-            Events.Add(new PlaneEvent(emptied && finishes ? PlaneEventType.MobDefeated : PlaneEventType.MobHit, at, dir, amount, Health: meter.Max));
+            bool emptied = murkling is not null ? HitMurkling(murkling, amount) : amount > 0f && meter.Hit(amount);
+            if (murkling is not null) ReportMurklingHit(murkling, emptied && finishes, dir, amount);
+            else Events.Add(new PlaneEvent(emptied && finishes ? PlaneEventType.MobDefeated : PlaneEventType.MobHit, at, dir, amount, Health: meter.Max));
             return emptied;
         }
     }

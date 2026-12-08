@@ -111,7 +111,7 @@ public class CorruptionTests
         float left = root.Corruption.Value;
         for (int i = 0; i < 4 * 60; i++) w.Step(default);
         Assert.Equal(left, root.Corruption.Value);
-        // Its meter's worth of default shots in a row (13 in the Shallows) cleanse it: it bursts, cleansing its reach.
+        // Its remaining meter's worth of default shots cleanse it and the ground around it.
         int shots = (int)MathF.Ceiling(left / 10f);
         for (int i = 0; i < shots && root.Alive; i++)
         {
@@ -125,16 +125,16 @@ public class CorruptionTests
     }
 
     [Fact]
-    public void AMurklingTakesFourShotsInARowOrOneStrongOne()
+    public void AMurklingTakesEightShotsInARowOrOneStrongOne()
     {
         var w = Level(p => TestLevels.General(p) && !p.HasBoss && p.Id.Level > 1);
         Quiet(w);
         var at = w.Player.Position + new Vector2(0f, -3f);
         var m = new Murkling { Position = at, Bud = 0f };
         w.Murklings.Add(m);
-        // Shots at her firing rate: three leave it standing, the fourth bursts it.
+        // Shots at her firing rate: seven leave it standing, the eighth frees it.
         int shots = (int)MathF.Ceiling(m.Corruption.Max / 10f);
-        Assert.Equal(4, shots);
+        Assert.Equal(8, shots);
         for (int shot = 0; shot < shots; shot++)
         {
             m.Position = at;
@@ -358,7 +358,7 @@ public class CorruptionTests
     }
 
     [Fact]
-    public void ABlotterTakesTenShotsAndBurstsCleansingAround()
+    public void ABlotterTakesTwentyShotsAndBurstsCleansingAround()
     {
         var w = Level(p => TestLevels.General(p) && !p.HasBoss && p.Id.Level > 1 && p.Menace == 0f);
         var b = w.Blotters[0];
@@ -375,7 +375,7 @@ public class CorruptionTests
             shots++;
         }
         Assert.False(b.Alive);
-        Assert.InRange(shots, 10, 11);
+        Assert.InRange(shots, 20, 21);
         Assert.Contains(w.Events, e => e.Type == PlaneEventType.BlotterBurst);
         Assert.True(w.Corruption!.At(b.Position) < CorruptionTuning.Clean);
     }

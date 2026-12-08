@@ -97,10 +97,13 @@ public partial class TopDownMain
             if ((sp.Found || sp.RouteLandmark) && (!sp.Spent || _world.Run.Energy > 0f)) yield return (sp.Position, SpringColour, "+", SpringReach);
     }
 
+    /// <summary>Places show on the minimap alone (0.193.0): the screen's emblems stay hidden.</summary>
+    const bool ArrowsOnScreen = false;
+
     /// <summary>The arrows each frame (the crossover's, in place of the minimap).</summary>
     void SyncArrows(float dt)
     {
-        _arrows.Visible = !_readingChart;
+        _arrows.Visible = ArrowsOnScreen && !_readingChart;
         if (!_arrows.Visible) return;
         _arrows.Reserved = _seaMini.Visible ? new Rect2(_seaMini.Position, _seaMini.Size) : default;
         _arrows.SetTargets(ArrowTargets().ToList());

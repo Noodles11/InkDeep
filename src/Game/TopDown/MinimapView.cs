@@ -163,13 +163,8 @@ public partial class MinimapView : Control
     {
         if (ChartView.Chart is null) return;
         var font = TitleStyle.Mono;
-        DrawString(font, new Vector2(0f, Diameter + 16f), ChartView.HereTitle, HorizontalAlignment.Center, Diameter, 15, Rim);
-        float below = Diameter + 32f;
-        if (ChartView.BiomeTitle.Length != 0)
-        {
-            DrawString(font, new Vector2(0f, below), ChartView.BiomeTitle, HorizontalAlignment.Center, Diameter, 12, Rim);
-            below += 15f;
-        }
+        // (Her depth and habitat are bottom left since 0.195.0, the level's title kept there; her shells come under this.)
+        float below = Diameter + 16f;
         string hint = ChartView.Chart.Pin is { } pin ? ChartView.PinText(pin) : $"{InputSetup.Hint(InputSetup.Review)} · chart";
         DrawString(font, new Vector2(0f, below), hint, HorizontalAlignment.Center, Diameter, 11, Rim);
     }

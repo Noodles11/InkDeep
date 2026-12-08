@@ -6,7 +6,7 @@ namespace OctoShoots.Core.Plane;
 /// <summary>
 /// Lumens, her one resource (0.159.0): she is made of light, so everything she does is paid from one pool, her health,
 /// counted in lumens on the HUD (a lumen is <see cref="Hp"/> of health). She starts a dive with half a lumen.
-/// Her beam draws from it above its protected reserve, each shot costs it, and an active pearl costs a good part of it;
+/// Her beam draws from it above its protected reserve while it lights a corrupted creature (0.204.0), each shot costs it, and an active pearl costs a good part of it;
 /// swimming and dashing are free. Specks add to it past her max with no limit; standing in any light source's light
 /// (a crystal, a glowing plant or fish) charges it back up to her max, a fountain far faster till it runs dry. (tune)
 /// </summary>
@@ -17,6 +17,8 @@ public static class LumenTuning
     public const float Start = 0.5f;
     /// <summary>Whole increments are incorporated into her body. The remainder is shown in purple.</summary>
     public const float SizeStep = 0.2f;
+    /// <summary>The camera draws back (or in) only once per CameraStep lumens (0.195.0), her body's size at that step.</summary>
+    public const float CameraStep = 0.5f;
     const float SizeStepHp = SizeStep * Hp;
     /// <summary>Her glow's drink and her beam's (twice the glow's), lumens a second.</summary>
     public const float Glow = 0.00005f, Beam = 0.0001f;
@@ -43,6 +45,8 @@ public static class LumenTuning
             ? 1f + 0.72f * tiers / (4f - tiers)
             : 1f + 1.2f * tiers / (8f + tiers);
     }
+
+    public static float CameraScale(float hp) => BodyScale(MathF.Floor(MathF.Max(hp, 0f) / (CameraStep * Hp)) * CameraStep * Hp);
 }
 
 public sealed partial class PlaneWorld
@@ -52,6 +56,7 @@ public sealed partial class PlaneWorld
     public float MaxLumens => LumenTuning.Of(Run.MaxHp);
     public float IncorporatedLumens => LumenTuning.Incorporated(Player.Hp);
     public float BodyScale => Options.LumenGrowth ? LumenTuning.BodyScale(Player.Hp) : 1f;
+    public float CameraScale => Options.LumenGrowth ? LumenTuning.CameraScale(Player.Hp) : 1f;
 
     /// <summary>She has lost a half pip's worth or more (her glow sips all the time: a heart or a top-up waits for that).</summary>
     public bool Hurt => Player.Hp < Run.MaxHp - LightPips.Half * 0.5f;
@@ -98,7 +103,8 @@ public sealed partial class PlaneWorld
     void StepLumens()
     {
         if (Defeated) return;
-        if (BeamOn) Spend(LumenTuning.Beam * Dt, Options.BeamOnly ? LumenTuning.BeamReserve * LumenTuning.Hp : 0f);
+        // Her beam drinks only while it lights a creature of the ink (0.204.0); lighting rock or water is free.
+        if (BeamOn) { if (BeamOnMob) Spend(LumenTuning.Beam * Dt, Options.BeamOnly ? LumenTuning.BeamReserve * LumenTuning.Hp : 0f); }
         else if (Aura.Shining) Spend(LumenTuning.Glow * Dt);
         if (InLightSource()) Gain(LumenTuning.Source * Dt, pastMax: false);
     }

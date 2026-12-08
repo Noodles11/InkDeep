@@ -114,7 +114,7 @@ public sealed partial class PlaneWorld
         LightBurst(at, reach, burn);
         // What it catches is pushed back, away from her.
         foreach (var m in Murklings)
-            if (m.Alive && !m.Budding && !m.Clinging && Vector2.Distance(m.Position, at) < reach + m.Radius)
+            if (m.Present && !m.Budding && !m.Clinging && Vector2.Distance(m.Position, at) < reach + m.Radius)
                 Shove(ref m.Knock, m.Position - Beam.Position, m.Radius);
         foreach (var b in Blotters)
             if (b.Alive && b.Rise <= 0f && Vector2.Distance(b.Position, at) < reach + BlotterTuning.Radius)

@@ -19,6 +19,7 @@ public static class PlaceRules
 
     /// <summary>How far every place keeps from the start and the exit, from any other, and two caves or two holes from each other.</summary>
     public const float FromStart = 22f, FromExit = 22f, Apart = 12f, CaveApart = 13f, HoleApart = 16f;
+    public const float SameKindApart = 24f;
     /// <summary>The early place (the one she meets first) stands within this far of the start.</summary>
     public const float EarlyMax = 34f;
     /// <summary>From depth four, each depth has a fair roll unless the preceding depth had a deal.</summary>
@@ -59,6 +60,7 @@ public static class PlaceRules
     /// <summary>How far apart two places keep.</summary>
     public static float Between(PoiKind a, PoiKind b) =>
         a == PoiKind.Hole && b == PoiKind.Hole ? HoleApart
+        : a == b ? Math.Max(SameKindApart, Of(a).Apart)
         : Poi.IsCaveHosted(a) && Poi.IsCaveHosted(b) ? Math.Max(CaveApart, Math.Max(Of(a).Apart, Of(b).Apart))
         : Math.Max(Of(a).Apart, Of(b).Apart);
 }

@@ -28,14 +28,24 @@ public class BeamReserveTests
     {
         var world = OpenWater();
         var beam = new PlaneInput { Beam = true, Aim = Vector2.UnitX };
+        // (A creature held in the beam: only lighting one does it drink her lumens, 0.204.0.)
+        var at = world.Player.Position + new Vector2(6f, 0f);
+        var mob = new Murkling { Position = at, Bud = 0f, ThrowTimer = 100f };
+        world.Murklings.Add(mob);
+        void Step()
+        {
+            mob.Position = at;
+            mob.Velocity = Vector2.Zero;
+            world.Step(beam);
+        }
         float fullHp = world.Player.Hp;
-        world.Step(beam);
+        Step();
         Assert.True(world.Player.Hp < fullHp);
         float full = world.Beam.Intensity;
 
         float reserveHp = LumenTuning.BeamReserve * LumenTuning.Hp;
         world.Player.Hp = reserveHp + LumenTuning.Beam * LumenTuning.Hp * PlaneWorld.Dt * 0.5f;
-        for (int i = 0; i < 60; i++) world.Step(beam);
+        for (int i = 0; i < 60; i++) Step();
         Assert.Equal(reserveHp, world.Player.Hp);
         Assert.Equal(reserveHp, world.Run.Hp);
         Assert.True(world.BeamOn);
@@ -43,22 +53,20 @@ public class BeamReserveTests
         Assert.False(world.Aura.Shining);
 
         world.Player.Hp = 0.00001f;
-        for (int i = 0; i < 60; i++) world.Step(beam);
+        for (int i = 0; i < 60; i++) Step();
         Assert.Equal(0.00001f, world.Player.Hp);
         Assert.True(world.BeamOn);
         Assert.False(world.Defeated);
         Assert.True(world.DebugHurt(1f));
-        world.Step(beam);
+        Step();
         Assert.True(world.Defeated);
     }
 
-    [Theory]
-    [InlineData(0.50f)]
-    [InlineData(0.01f)]
-    public void The_centre_reveals_and_wakes_a_murkling_at_full_or_reserve_power(float lumens)
+    [Fact]
+    public void The_reserve_beam_requires_centred_aim_and_sustained_light_to_trigger()
     {
         var world = OpenWater();
-        world.Player.Hp = lumens * LumenTuning.Hp;
+        world.Player.Hp = 0.01f * LumenTuning.Hp;
         var at = world.Player.Position + Vector2.UnitX * 5f;
         var murk = new Murkling { Position = at, Bud = 0f };
         world.Murklings.Add(murk);
@@ -74,9 +82,9 @@ public class BeamReserveTests
 
         Watch(Vector2.UnitX, 1);
         Assert.True(world.BeamSees(murk, at, murk.Radius));
-        Assert.Equal(1, murk.IlluminationTicks);
+        Assert.Equal(MurklingAwareness.Aware, murk.Awareness);
         Watch(Vector2.UnitX, PlaneWorld.MurklingWakeTicks - 1);
-        Assert.True(murk.Activated);
+        Assert.Equal(MurklingAwareness.Triggered, murk.Awareness);
         world.Step(new PlaneInput { ToggleGlow = true });
         Assert.True(murk.Activated);
         Assert.False(world.BeamOn);
@@ -91,6 +99,114 @@ public class BeamReserveTests
                 world.Step(new PlaneInput { Beam = true, Aim = aim });
             }
         }
+    }
+
+    [Theory]
+    [InlineData(0.55f, MurkKind.Basic)]
+    [InlineData(0.90f, MurkKind.Basic)]
+    [InlineData(1.35f, MurkKind.Basic)]
+    [InlineData(0.90f, MurkKind.Backwake)]
+    public void Normal_beam_edges_wake_every_grade_and_the_mob_pursues_her_after_the_beam_turns_off(float radius, MurkKind kind)
+    {
+        var world = OpenWater();
+        var start = world.Player.Position;
+        var at = start + Vector2.UnitX * 9f;
+        var murk = new Murkling { Position = at, Bud = 0f, Full = radius, Radius = radius, Body = radius, Grade = MurkSizeTuning.GradeOf(radius), Kind = kind };
+        world.Murklings.Add(murk);
+        float angle = LightTuning.BeamHalfAngleDeg * MathF.PI / 180f * 0.75f;
+        var edge = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+
+        for (int i = 0; i < PlaneWorld.MurklingWakeTicks; i++)
+            world.Step(new PlaneInput { Beam = true, Aim = edge });
+        Assert.True(world.BeamSees(murk, at, radius));
+        Assert.True(murk.Activated);
+        Assert.Same(world.Her, murk.LockedLight!.Owner);
+        if (murk.IsMagnet) Assert.True(murk.Sucking);
+
+        var from = murk.Position;
+        world.Player.Position = world.Player.PrevPosition = start + new Vector2(-13f, 3f);
+        world.Player.Velocity = Vector2.Zero;
+        // A magnet must straighten its shell before its fins can propel it again.
+        int ticks = murk.IsMagnet ? PlaneWorld.TickRate * 2 : 16;
+        for (int i = 0; i < ticks; i++) world.Step(default);
+        Assert.Equal(world.Player.Position, murk.Target);
+        Assert.True(Vector2.Dot(murk.Position - from, Vector2.Normalize(murk.Target - from)) > 0.1f);
+        Assert.False(world.BeamOn);
+    }
+
+    [Fact]
+    public void Ambient_light_makes_a_mob_pause_then_trigger_and_darkness_calms_it()
+    {
+        var world = OpenWater();
+        var at = world.Player.Position + Vector2.UnitX * 8f;
+        var murk = new Murkling { Position = at, Bud = 0f };
+        world.Murklings.Add(murk);
+        var lamp = world.Lights.Add(new LightEmitter { Owner = new LightPool(40f), Position = at + Vector2.UnitX, Range = 4f, Intensity = 30f });
+
+        for (int i = 0; i < PlaneWorld.MurklingWakeTicks - 1; i++) world.Step(default);
+        Assert.Equal(MurklingAwareness.Aware, murk.Awareness);
+        Assert.Equal(at, murk.Position);
+        Assert.Null(murk.LockedLight);
+
+        lamp.Active = false;
+        world.Step(default);
+        Assert.Equal(MurklingAwareness.Dormant, murk.Awareness);
+        Assert.Equal(0, murk.IlluminationTicks);
+
+        lamp.Active = true;
+        for (int i = 0; i < PlaneWorld.MurklingWakeTicks; i++) world.Step(default);
+        Assert.Equal(MurklingAwareness.Triggered, murk.Awareness);
+        Assert.Same(world.Her, murk.LockedLight!.Owner);
+        Assert.Equal(world.Player.Position, murk.Target);
+
+        lamp.Active = false;
+        for (int i = 0; i < PlaneWorld.MurklingCalmTicks - 1; i++) world.Step(default);
+        Assert.Equal(MurklingAwareness.Triggered, murk.Awareness);
+        Assert.False(murk.Illuminated);
+        world.Step(default);
+        Assert.Equal(MurklingAwareness.Dormant, murk.Awareness);
+        Assert.Null(murk.LockedLight);
+        Assert.False(murk.Clinging);
+    }
+
+    [Fact]
+    public void Hitting_a_dark_murkling_triggers_it_without_revealing_the_shell_or_letting_it_calm()
+    {
+        var world = OpenWater();
+        var murk = new Murkling { Position = world.Player.Position + Vector2.UnitX * 8f, Bud = 0f };
+        world.Murklings.Add(murk);
+        world.Step(default);
+        Assert.Equal(MurklingAwareness.Dormant, murk.Awareness);
+
+        world.DebugBurst(murk.Position, 0f, 1f);
+        Assert.Equal(MurklingAwareness.Triggered, murk.Awareness);
+        for (int i = 0; i < PlaneWorld.MurklingCalmTicks + 1; i++) world.Step(default);
+        Assert.Equal(MurklingAwareness.Triggered, murk.Awareness);
+        Assert.False(murk.Illuminated);
+
+        world.DebugBurst(murk.Position, 0f, murk.Corruption.Max * 2f);
+        Assert.Contains(world.Events, e => e.Type == PlaneEventType.MurklingBurst && !e.Visible);
+    }
+
+    [Fact]
+    public void A_restored_mob_that_was_chasing_an_ambient_light_switches_to_Clementine()
+    {
+        var original = OpenWater(beamOnly: false);
+        var anchors = original.SaveAnchors();
+        var at = original.Player.Position + Vector2.UnitX * 9f;
+        var ambient = original.Lights.Add(new LightEmitter { Owner = new LightPool(40f), Position = at + Vector2.UnitX, Range = 4f, Intensity = 30f });
+        var murk = new Murkling { Position = at, Bud = 0f };
+        original.Murklings.Add(murk);
+        for (int i = 0; i < PlaneWorld.MurklingWakeTicks; i++) original.Step(default);
+        Assert.Same(ambient, murk.LockedLight);
+
+        var restored = OpenWater();
+        restored.LoadState(restored.SaveAnchors(), original.SaveState(anchors));
+        restored.Step(default);
+        var pursuer = Assert.Single(restored.Murklings);
+        Assert.True(pursuer.Activated);
+        Assert.Same(restored.Her, pursuer.LockedLight!.Owner);
+        Assert.Equal(restored.Player.Position, pursuer.Target);
     }
 
     [Theory]

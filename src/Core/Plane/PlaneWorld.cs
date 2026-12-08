@@ -152,7 +152,7 @@ public enum PlaneEventType { JetStarted, DashStarted, HitWall, Shot, MobHit, Mob
     /// <summary>She swam over a light spring for the first time: it lights up (LightSpring.Found).</summary>
     SpringFound,
     /// <summary>A shut clam opened by light; a school lit long enough to show her a place (Size: its index).</summary>
-    ClamOpened, PlaceRevealed, FastShotImpact, OralArmSnapped,
+    ClamOpened, PlaceRevealed, FastShotImpact, OralArmSnapped, MurklingVanished, MurklingReappeared,
     BiomeLandmarkOpened, SporeBloomReleased }
 
 /// <summary>What hurt Clementine (the killing blow names what ended a run; saved by number, so Gloomvine stays though nothing deals it now).</summary>
@@ -165,7 +165,7 @@ public enum DamageSource { None, PufferNeedle, PufferSpines, BossPearl, RoyalPea
 /// hurt her (PlayerHit, PlayerDefeated).
 /// </summary>
 /// <param name="Health">A creature defeated (MobDefeated): its full health (its corruption meter's Max); 0 otherwise.</param>
-public readonly record struct PlaneEvent(PlaneEventType Type, Vector2 Position, Vector2 Direction, float Size = 0f, DamageSource Source = DamageSource.None, float Health = 0f);
+public readonly record struct PlaneEvent(PlaneEventType Type, Vector2 Position, Vector2 Direction, float Size = 0f, DamageSource Source = DamageSource.None, float Health = 0f, bool Visible = true);
 
 /// <summary>
 /// The plane-locked simulation (DESIGN-TOPDOWN §0, §11): fixed 60 Hz, deterministic, engine-free. Positions are 2D map
@@ -390,6 +390,8 @@ public sealed partial class PlaneWorld
             p.Position += p.GooOut * MathF.Min(p.Goo, p.Goo * GooTuning.Return * Dt + 0.01f);
             (p.Goo, p.GooOut) = GooAt(p.Position);
         }
+        // The water's draw toward the nearest funnel, only while she holds still (PlaneExitCurrent.cs).
+        StepExitCurrent(!hasInput && !dashing && !tumbling);
         // The boss level's rising current (PlaneTide.cs).
         StepTide();
 

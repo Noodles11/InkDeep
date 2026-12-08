@@ -68,7 +68,7 @@ public sealed partial class PlaneWorld
     /// time, by its chances its biome's light features, its share of the level's charge stones, and perhaps a light
     /// spring (one to a window, about).
     /// </summary>
-    void AddSeaFeatures(Vector2 min, Vector2 max, Vector2 inSea, Func<float, Vector2?> spot, Biome biome, ulong depthSalt)
+    void AddSeaFeatures(Vector2 min, Vector2 max, Vector2 inSea, Func<Vector2?> springSpot, Biome biome, ulong depthSalt)
     {
         if (_seaLive.ContainsKey(inSea)) return;
         if (_seaParked.Remove(inSea, out var back))
@@ -91,7 +91,7 @@ public sealed partial class PlaneWorld
         var had = (OpticWalls.Count, Flora.Count, LightRooms.Count, Pockets.Count, Fauna.Count, ChargeStones.Count, Springs.Count);
         var more = (Vases.Count, Vaults.Count, Seals.Count, BiomeLandmarks.Count);
         PlaceBiomeLandmarks(min, max);
-        if (rng.NextFloat() < 1f / SeaTiles && spot(SpringTuning.Clearance) is { } at)
+        if (rng.NextFloat() < 1f / SeaTiles && springSpot() is { } at)
         {
             float pool = SpringTuning.Pool * (1f + OctoShoots.Core.Items.LuckTuning.SpringPool(Map.Luck));
             Springs.Add(new LightSpring { Position = at, Pool = pool, PoolMax = pool });
@@ -144,6 +144,22 @@ public sealed partial class PlaneWorld
         mine.Items.AddRange(Seals.GetRange(more.Item3, Seals.Count - more.Item3));
         for (int i = more.Item4; i < BiomeLandmarks.Count; i++) mine.Items.Add(BiomeLandmarks[i]);
         _seaLive[inSea] = mine;
+    }
+
+    // Parked features still occupy their original sea coordinates.
+    bool SeaFeatureNear<T>(Vector2 at, float spacing, List<T> live, Func<T, Vector2> position) where T : class
+    {
+        float squared = spacing * spacing;
+        if (live.Exists(feature => Vector2.DistanceSquared(at, position(feature)) < squared)) return true;
+        var seaPoint = at + _shifted;
+        foreach (var tile in _seaParked.Values)
+        {
+            if (Vector2.DistanceSquared(seaPoint, Vector2.Clamp(seaPoint, tile.Lo, tile.Hi)) >= squared) continue;
+            var local = seaPoint - tile.At;
+            foreach (var item in tile.Items)
+                if (item is T feature && Vector2.DistanceSquared(local, position(feature)) < squared) return true;
+        }
+        return false;
     }
 
     /// <summary>The window moved on: every tile's features with it; those of a tile now out of it altogether parked.</summary>

@@ -69,9 +69,7 @@ public partial class TitleMain : Node3D
     WorldEnvironment _env = null!;
     ReefLook _look = null!, _lookBelow = null!;
     CameraRig _camera = null!;
-    MarineSnow _snow = null!;
     SunLight _sun = null!;
-    readonly DeepShoals _shoals = new();
     Task<LevelShape>? _backdrop;
     PlaneWorld? _world;
     double _accumulator;
@@ -152,7 +150,6 @@ public partial class TitleMain : Node3D
     bool _captioned;
     int _launchFrame;
     /// <summary>The title's water motes (it thins them to the game's count as she dives in).</summary>
-    const int TitleSnow = 900;
     ReefLook? _launchFrom, _launchLook;
     bool _flat;
 
@@ -255,8 +252,6 @@ public partial class TitleMain : Node3D
         }
         _camera = new CameraRig();
         AddChild(_camera);
-        _snow = new MarineSnow(TitleSnow, new Vector3(22f, 7f, 17f), 0.11f);
-        AddChild(_snow);
         _sun.SetStrength(_view.SunLight);
         _camera.SetReducedMotion(_view.ReducedMotion);
 
@@ -329,12 +324,12 @@ public partial class TitleMain : Node3D
     {
         var map = shape.Map;
         _level.Show(shape);
-        var options = new PlaneOptions { Corruption = false, Pufferlings = false, Adventure = false, InkMurklings = false, Shots = false };
+        var options = new PlaneOptions { Corruption = false, Pufferlings = false, Vaults = false, Adventure = false, InkMurklings = false, Shots = false };
         _world = new PlaneWorld(map, _tuning, new PlaneRun(_catalog, _tuning), options);
         _world.Mobs.Clear();
         _world.AddWanderers(Middle, Fish, FishNear, FishFar, 0x7171UL);
         // The slots' jellies are drawn from worlds of their own (never stepped: only where each floats is set).
-        for (int i = 0; i < _slotWorlds.Length; i++) _slotWorlds[i] = new PlaneWorld(map, _tuning, new PlaneRun(_catalog, _tuning), new PlaneOptions { Corruption = false });
+        for (int i = 0; i < _slotWorlds.Length; i++) _slotWorlds[i] = new PlaneWorld(map, _tuning, new PlaneRun(_catalog, _tuning), new PlaneOptions { Corruption = false, Vaults = false });
         _puffers.Show(_world);
         _fish.Show(_world);
         _world.Player.Position = _world.Player.PrevPosition = Middle;
@@ -429,12 +424,6 @@ public partial class TitleMain : Node3D
             float framing = Reduced ? (Dressing ? 1f : 0f) : _dress * _dress * (3f - 2f * _dress);
             _camera.Zoom = Mathf.Lerp(1f, DressZoom, framing) * DiveZoom();
             _camera.Track(Focus(alpha), dt, look: new Vector3(_lead, 0f, 0f));
-            _shoals.Step(new Vector2(_bell.GlobalPosition.X, _bell.GlobalPosition.Z), dt);
-            _camera.SetDeepFish(_shoals);
-            _snow.Her(_bell.GlobalPosition, new Vector3(_world.Player.Velocity.X, 0f, _world.Player.Velocity.Y));
-            // Sinking: the water's motes go up past her.
-            if (_sink > 0f) _snow.Shift(Vector3.Up * _sink * dt);
-            _snow.Tick(dt, Focus(alpha) + Vector3.Up * 6f, _camera.Camera.GlobalBasis);
             _level.UpdateCanopy(_world.Player.Position, dt, _camera.Camera.GlobalPosition);
         }
         StepPhase(dt);
@@ -836,15 +825,12 @@ public partial class TitleMain : Node3D
             _level.Position += Vector3.Down * _sink * 2f * dt;
             _bell.DiveTurn = TopDownMain.Plunge(sinking);
             _bell.DiveDepth = TopDownMain.BootDip * Ease(sinking / 0.6f);
-            // (As many motes as the game's water has by the time it takes over.)
-            _snow.Drawn = Mathf.RoundToInt(Mathf.Lerp(TitleSnow, TopDownMain.SnowCount, Ease(sinking / 0.9f)));
             ApplyGameLook(ReefLook.Blend(_launchFrom!, _launchLook!, Ease(sinking / 0.9f)));
         }
         if (!_flat || _sink < Cruise || ResourceLoader.LoadThreadedGetStatus(RunLaunch.GameScene) != ResourceLoader.ThreadLoadStatus.Loaded
             || !TopDownMain.Warm().IsCompleted) return;
         _leaving = true;
         RunLaunch.Diving = _world;
-        RunLaunch.Snow = (Vector3[])_snow.Positions.Clone();
         RunLaunch.Sink = _sink;
         RunLaunch.Sunk = _launchTime - SinkFrom * SettleSeconds;
         RunLaunch.Captioned = _caption.Shown >= 1f;

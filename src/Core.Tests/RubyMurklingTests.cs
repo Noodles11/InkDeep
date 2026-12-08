@@ -151,7 +151,7 @@ public class RubyMurklingTests
     }
 
     [Fact]
-    public void Swum_into_blind_a_dormant_one_wakes_on_her_and_strikes()
+    public void Swum_into_blind_a_dormant_one_stays_passive()
     {
         var (w, m, aim) = Scenario();
         Step(w, 30);
@@ -160,10 +160,9 @@ public class RubyMurklingTests
         w.Player.Position = w.Player.PrevPosition = m.Position - aim * (m.Radius + 0.2f);
         w.Player.Velocity = Vector2.Zero;
         w.Step(default);
-        Assert.True(m.Activated);
-        Assert.Same(w.Her, m.LockedLight!.Owner);
-        Assert.True(w.Player.Hp < hp);
-        Assert.True(Vector2.Dot(w.Player.Velocity, -aim) > 0f);
+        Assert.Equal(MurklingAwareness.Dormant, m.Awareness);
+        Assert.Null(m.LockedLight);
+        Assert.Equal(hp, w.Player.Hp);
     }
 
     [Fact]

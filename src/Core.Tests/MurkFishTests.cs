@@ -122,9 +122,13 @@ public class MurkFishTests
         Assert.Equal(0, w.Clingers);
         Assert.Equal(1, w.LesserClingers);
 
-        // A dash throws it off with a shot's worth of light: a chromis's meter is less, so it is freed.
+        // A dash throws it off and damages it. An additional hit frees it back into the original fish.
         w.Player.DashTimer = 0.2f;
         typeof(PlaneWorld).GetMethod("DashFreed", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(w, null);
+        Assert.True(lesser.Alive);
+        Assert.False(lesser.Clinging);
+        Assert.True(lesser.Corruption.Value < lesser.Corruption.Max);
+        w.DebugBurst(lesser.Position, 0f, lesser.Corruption.Value + 1f);
         Assert.False(lesser.Alive);
         Assert.False(f.Corrupted);
         Assert.True(f.Freed);

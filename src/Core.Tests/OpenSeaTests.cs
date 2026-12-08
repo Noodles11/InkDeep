@@ -104,8 +104,10 @@ public class OpenSeaTests
         var route = new SeaRoute(SeaRouteKind.GuardedPearl, new Vector2(63f, 60f) + origin, -1f);
         w.AddSeaRoute(route, origin);
         w.AddSeaRoute(route, origin);
-        Assert.Equal(7, w.Clams.Count);
+        Assert.Equal(2, w.Clams.Count);
         var clam = Assert.Single(w.Clams, c => c.Guarded);
+        var trap = Assert.Single(w.Clams, c => !c.Guarded);
+        Assert.True(Vector2.Distance(clam.Position, trap.Position) >= PlaceRules.SameKindApart);
         Assert.Same(clam.Pearl, Assert.Single(w.Pearls));
         Assert.All(w.Clams.Where(c => !c.Guarded), c =>
         {
@@ -127,6 +129,7 @@ public class OpenSeaTests
         var at = new Vector2(60f, 50f);
         foreach (var kind in new[] { PoiKind.TreasureCave, PoiKind.ShellCache, PoiKind.Shop, PoiKind.CrabDeal, PoiKind.Relic })
             w.AddSeaPlace(kind, at, at + origin);
+        Assert.Equal(-1, w.AddSeaPlace(PoiKind.Shop, at + Vector2.UnitX, at + origin + Vector2.UnitX));
         Assert.Equal(-1, w.AddSeaPlace(PoiKind.Shrine, at, at + origin));
         Assert.Equal(-1, w.AddSeaPlace(PoiKind.CrabDeal, at, at + origin));
         Assert.Equal(7, map.Pois.Count);
@@ -173,6 +176,37 @@ public class OpenSeaTests
         });
         Assert.All(w.Anemones, a => Assert.InRange(a.Position.X, 0f, map.Size));
         Assert.All(w.Fish, f => Assert.InRange(f.Position.X, 0f, map.Size));
+    }
+
+    [Fact]
+    public void Streamed_springs_reserve_their_spacing_when_parked()
+    {
+        var map = new LevelMap { Seed = 11UL, Templated = true, Shaft = new Shaft(new Vector2(-100f), Vector2.UnitX, 1f, 1f) };
+        Array.Fill(map.Heights, -2f);
+        map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = new Vector2(85f) });
+        map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = new Vector2(90f) });
+        var world = new PlaneWorld(map, new Tuning(), options: new PlaneOptions { OpenSea = true });
+        var tile = new Vector2(ReefField.Tile);
+        world.AddSeaLife(Vector2.Zero, tile, Vector2.Zero, null);
+        var spring = Assert.Single(world.Springs);
+        var springAt = spring.Position;
+        var nearby = new SeaRoute(SeaRouteKind.Spring, springAt + Vector2.UnitX * 14f, -2f);
+        world.AddSeaRoute(nearby, Vector2.Zero);
+        Assert.Same(spring, Assert.Single(world.Springs));
+
+        var by = Vector2.UnitX * ReefField.Tile;
+        world.ShiftWindow(by);
+        Assert.Empty(world.Springs);
+        world.AddSeaRoute(nearby, by);
+        Assert.Empty(world.Springs);
+        var distant = new SeaRoute(SeaRouteKind.Spring, springAt + Vector2.UnitX * (PlaceRules.SameKindApart + 1f), -2f);
+        world.AddSeaRoute(distant, by);
+        Assert.Single(world.Springs);
+        world.ShiftWindow(-by);
+        world.AddSeaLife(Vector2.Zero, tile, Vector2.Zero, null);
+        Assert.Equal(2, world.Springs.Count);
+        Assert.Equal(springAt, spring.Position);
+        Assert.Contains(spring, world.Springs);
     }
 
     [Fact]

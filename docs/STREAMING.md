@@ -58,7 +58,7 @@ sample the same finite lattice. Tile requests remain asynchronous, and a shaft s
 neighboring terrain because neither water nor POI carving changes after the layout is built.
 
 - **Tiles:** 48 × 48 m (24 field cells of 2 m) by one 21 m depth band (three 7 m steps), keyed by tile x, z and band.
-  Her slice's band has its top at her plane; the bands in view (16 m over her plane to 18 m under it) are drawn, the one
+  Her slice's band has its top at her plane; the bands in view (8 m over her plane to 18 m under it; 16 m over it before 0.195.0) are drawn, the one
   under them is kept ready for a dive. Chunks, secret rooms and kelp curtains are gone.
 - **Priorities:** visible tiles load first. The next requests reserve room for two growth tiers and eight degrees of
   lower tilt, then look ahead along her movement. The base 28 m margin and 116 m look-ahead grow with her body size.
@@ -69,8 +69,8 @@ neighboring terrain because neither water nor POI carving changes after the layo
   worker, `--dbg-perf`'s `SPAN tile build`), its mesh arrays and density bytes readied there.
 - **Uploads:** at most 2 finished tiles a frame are uploaded (a mesh, and its density as a 27 × 162 `RF` texture for its
   cap); a build no longer wanted is let go. Each of her band's tiles then fills its part of the sim's window, brings its
-  places and grows its decoration on a worker (`LevelView.GrowSeaDecor`: the flora on the walls at her plane and The
-  Approach's set on the reef's surface below it and on the walls' tops under the cap, `ReefSurface` sampled every
+  places and grows its decorative kelp and corals on a worker (`LevelView.GrowSeaDecor`), on the walls,
+  the reef below her plane and the walls' tops under the cap (`ReefSurface` sampled every
   0.5 m, the band above's lattice built again there for the tops; GAME.md), shown one tile a frame (`SPAN ShowTileDecor`).
 - **A dive:** it waits until the band below's tiles in view are uploaded (`ReefStreamer.BandReady`), then the cut
   sweeps the band down (`ReefStreamer.Depth` 0 → 21 m, its tiles lifted by as much, the bands wanted and shown

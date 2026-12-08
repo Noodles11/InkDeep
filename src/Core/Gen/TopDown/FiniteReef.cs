@@ -32,13 +32,14 @@ public sealed partial class FiniteReef
     readonly record struct Shape(Vector2 Center, Vector2 Radii);
     readonly record struct Passage(Vector2 Across, Vector2 Center);
     readonly record struct Relief(Vector2 At, Vector2 Radii, float Angle, int Offset);
-    readonly record struct ReefKey(ulong Seed, BiomeCatalog? Catalog, string Order);
+    readonly record struct ReefKey(ulong Seed, BiomeCatalog? Catalog, string Order, bool CrossoverRock);
 
-    public static FiniteReef For(ulong seed, BiomeCatalog? catalog = null, IReadOnlyList<string>? orderedIds = null)
+    public static FiniteReef For(ulong seed, BiomeCatalog? catalog = null, IReadOnlyList<string>? orderedIds = null, bool? crossoverRock = null)
     {
         if (catalog is null && orderedIds is not null) throw new ArgumentException("A saved habitat order needs its catalog.", nameof(catalog));
         var saved = orderedIds?.ToArray();
-        var key = new ReefKey(seed, catalog, saved is null ? "" : string.Join("\n", saved));
+        bool crossover = crossoverRock ?? CrossoverRock;
+        var key = new ReefKey(seed, catalog, saved is null ? "" : string.Join("\n", saved), crossover);
         Lazy<FiniteReef> reef;
         lock (Recent)
         {
@@ -46,7 +47,7 @@ public sealed partial class FiniteReef
             while (earlier is not null && earlier.Value.Key != key) earlier = earlier.Next;
             if (earlier is null)
             {
-                reef = new Lazy<FiniteReef>(() => new FiniteReef(seed, catalog, saved));
+                reef = new Lazy<FiniteReef>(() => new FiniteReef(seed, catalog, saved, crossover));
                 Recent.AddFirst((key, reef));
                 if (Recent.Count > CacheLimit) Recent.RemoveLast();
             }
@@ -60,12 +61,13 @@ public sealed partial class FiniteReef
         return reef.Value;
     }
 
-    FiniteReef(ulong seed, BiomeCatalog? catalog, string[]? orderedIds)
+    FiniteReef(ulong seed, BiomeCatalog? catalog, string[]? orderedIds, bool crossoverRock)
     {
         var rng = new Rng(seed);
         _noiseSeed = (uint)rng.Stream("cave density").NextU64();
         _biomes = MakeBiomes(rng.Stream("biomes"));
         MakeFootprint(rng.Stream("footprint"));
+        if (crossoverRock) MakeCrossoverRock();
         PlanDives(rng);
         Boss = Meters(Snap(_shapes[Bands].Center));
         for (int band = 1; band <= Bands; band++)
@@ -194,6 +196,8 @@ public sealed partial class FiniteReef
             var entries = band == 1 ? new[] { _starts[1] } : _dives[band - 1];
             int want = band <= 4 ? 3 : 2;
             float spacing = MathF.Min(24f, next.Radii.Y * 0.76f);
+            const float betweenShafts = PlaceRules.SameKindApart / ReefField.Cell;
+            bool Apart(Vector2 candidate) => picked.All(p => Vector2.DistanceSquared(Cell(p), candidate) >= betweenShafts * betweenShafts);
             for (int slot = 0; slot < want; slot++)
             {
                 Vector2 best = next.Center;
@@ -201,7 +205,7 @@ public sealed partial class FiniteReef
                 for (int attempt = 0; attempt < 160; attempt++)
                 {
                     Vector2 candidate = Spot(next, 0.66f, random);
-                    if (!ShaftFits(candidate, band)) continue;
+                    if (!Apart(candidate) || !ShaftFits(candidate, band)) continue;
                     float nearest = float.PositiveInfinity;
                     foreach (var entry in entries) nearest = MathF.Min(nearest, Vector2.Distance(Cell(entry), candidate));
                     foreach (var other in picked) nearest = MathF.Min(nearest, Vector2.Distance(Cell(other), candidate));
@@ -217,7 +221,7 @@ public sealed partial class FiniteReef
                     for (int x = MinCellX + 5; x <= MaxCellX - 5; x++)
                     {
                         var candidate = new Vector2(x, z);
-                        if (((candidate - next.Center) / next.Radii).LengthSquared() > 0.50f || !ShaftFits(candidate, band)) continue;
+                        if (((candidate - next.Center) / next.Radii).LengthSquared() > 0.50f || !Apart(candidate) || !ShaftFits(candidate, band)) continue;
                         float nearest = entries.Concat(picked).Min(p => Vector2.DistanceSquared(Cell(p), candidate));
                         if (nearest <= bestDistance) continue;
                         best = candidate;
@@ -261,7 +265,8 @@ public sealed partial class FiniteReef
             float coarse = SdfMath.Noise(p / 14f, _noiseSeed ^ 0x5ca7);
             float fine = SdfMath.Noise(p / 4.5f, _noiseSeed ^ 0xe820);
             erosion[i] = coarse * 0.92f + fine * 0.67f;
-            _density[offset + i] = 3.4f + coarse * 1.1f + fine * 0.55f;
+            // (The prototype's rock, but for the boss's depth: its arena is carved alone, as planned.)
+            _density[offset + i] = band < Bands && _crossover is { } rock ? rock[offset + i] : 3.4f + coarse * 1.1f + fine * 0.55f;
         }
 
         var required = new List<Vector2>();
@@ -546,12 +551,14 @@ public sealed partial class FiniteReef
             }
             if (at < 0) return;
             Vector2 center = Point(at);
-            (int left, int right, int top, int bottom) = TileBounds(center - new Vector2(2), center + new Vector2(2));
+            // (In the reef prototype a pillar's outline is broken by noise, a rock rather than a block.)
+            float rough = _crossover is null ? 0f : 0.8f;
+            (int left, int right, int top, int bottom) = TileBounds(center - new Vector2(3), center + new Vector2(3));
             for (int z = top; z <= bottom; z++)
             for (int x = left; x <= right; x++)
             {
                 int i = Index(x, z, y);
-                float pillar = 1.64f - Vector2.Distance(new Vector2(x, z), center);
+                float pillar = 1.64f - Vector2.Distance(new Vector2(x, z), center) + rough * SdfMath.Noise(new Vector3(x, y, z) / 1.8f, _noiseSeed ^ 0x91e3);
                 if (pillar > 0f) _density[i] = MathF.Max(pillar, _density[i]);
             }
         }
@@ -559,7 +566,8 @@ public sealed partial class FiniteReef
 
     void BlendPlanes()
     {
-        for (int y = MinSampleDepth + 1; y < MaxSampleDepth; y++)
+        if (_crossover is { } rock) BlendCrossover(rock);
+        else for (int y = MinSampleDepth + 1; y < MaxSampleDepth; y++)
         {
             if (y % Steps == 0) continue;
             int a = Math.Clamp(y / Steps, 1, Bands), b = Math.Min(a + 1, Bands);

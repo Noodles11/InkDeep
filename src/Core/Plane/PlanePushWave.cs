@@ -96,7 +96,7 @@ public sealed partial class PlaneWorld
         foreach (var mob in Mobs)
             if (mob.Alive && Swept(her, front, PufferlingTuning.CalmRadius, ref mob.Position) is { } d) mob.Knock = Throw(mob.Knock, d, kick);
         foreach (var m in Murklings)
-            if (m.Alive && !m.Clinging && m.Bud <= 0f && Swept(her, front, m.Body, ref m.Position) is { } d) m.Knock = Throw(m.Knock, d, kick);
+            if (m.Present && !m.Clinging && m.Bud <= 0f && Swept(her, front, m.Body, ref m.Position) is { } d) m.Knock = Throw(m.Knock, d, kick);
         foreach (var b in Blotters)
             if (b.Alive && b.Rise <= 0f && Swept(her, front, BlotterTuning.Radius, ref b.Position) is { } d) b.Knock = Throw(b.Knock, d, kick);
         foreach (var w in Inkwardens)

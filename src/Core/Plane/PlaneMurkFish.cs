@@ -25,9 +25,9 @@ public static class MurkFishTuning
     /// <summary>A lesser murkling's body radius, corruption meter (before Menace) and drain while clinging (HP/s), by the fish it was.</summary>
     public static (float Radius, float Meter, float Drain) Of(ReefFishKind kind) => kind switch
     {
-        ReefFishKind.Chromis => (0.16f, 8f, 0.8f),
-        ReefFishKind.Clownfish => (0.24f, 14f, 1.2f),
-        _ => (0.32f, 20f, 1.6f),
+        ReefFishKind.Chromis => (0.16f, 16f, 0.8f),
+        ReefFishKind.Clownfish => (0.24f, 28f, 1.2f),
+        _ => (0.32f, 40f, 1.6f),
     };
 
     /// <summary>The chance a struck fish turns, at this Menace.</summary>
@@ -123,7 +123,7 @@ public sealed partial class PlaneWorld
         f.Leaving = SafeNormalize(m.Position - Player.Position);
         if (f.Leaving == Vector2.Zero) f.Leaving = new Vector2(MathF.Cos(f.Heading), MathF.Sin(f.Heading));
         f.Left = 0f;
-        Events.Add(new PlaneEvent(PlaneEventType.FishFreed, m.Position, Vector2.Zero, m.Radius));
+        Events.Add(new PlaneEvent(PlaneEventType.FishFreed, m.Position, Vector2.Zero, m.Radius, Visible: false));
     }
 
     /// <summary>
@@ -190,7 +190,7 @@ public sealed partial class PlaneWorld
         Vector2 push = Vector2.Zero;
         foreach (var m in Murklings)
         {
-            if (!m.Alive || m.Budding || m.Clinging) continue;
+            if (!m.Present || m.Budding || m.Clinging) continue;
             Vector2 away = at - m.Position;
             float d = away.Length();
             if (d >= MurkFishTuning.Fear) continue;
@@ -203,7 +203,7 @@ public sealed partial class PlaneWorld
     bool MurklingNear(Vector2 at, float reach)
     {
         foreach (var m in Murklings)
-            if (m.Alive && !m.Budding && !m.Clinging && Vector2.Distance(m.Position, at) < reach) return true;
+            if (m.Present && !m.Budding && !m.Clinging && Vector2.Distance(m.Position, at) < reach) return true;
         return false;
     }
 }

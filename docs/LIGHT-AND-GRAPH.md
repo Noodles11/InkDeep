@@ -46,10 +46,11 @@ shot of hers 3.4 m (as now), intensity 0.4 to 1.3 by its bubbles (as now).
 
 **Current crossover lamp (0.185.0).** The beam starts on and Ctrl or RB toggles it. Only this aimed lamp lights the
 water around Clementine. The older aura mode below remains available to the simulation. The beam fades below
-0.15 lumens and stops spending at 0.05 lumens. Its reserve shines at 12% of normal strength. To reveal a hidden
-enemy at any power, put its centre in the inner 36% of the beam's half-angle, with a clear path to it. Murklings
-keep their existing wake-up time and remain visible once activated. These rules apply to the beam's creature
-illumination while its outer light can still show the reef. Damage and enemy drain can still spend her last light.
+0.15 lumens and stops spending at 0.05 lumens. Its reserve shines at 12% of normal strength. The whole cone reveals
+enemies above reserve (0.188.0). At reserve power, put the enemy's centre in the inner 36% of the half-angle.
+Any light reveals a Murkling's shell and makes it pause with its regular lumen-colored core. One continuous second
+in light or a hit turns its core red and triggers its attack. Its shell shows only while illuminated. An unhit
+Murkling settles back into dormancy after three seconds in darkness. Damage and enemy drain can still spend her last light.
 
 ### 2.1 Light is her HP
 
@@ -281,13 +282,14 @@ inside a reef (a secret, a shop, a shell cache, a Crab Deal on one reef of a dep
   way (`PoiKind.Hole`), far from the start and the exit and 28 m apart. Sealing the reef's leak (on a boss's reef,
   freeing the boss) opens them all at once.
 - **Which leads where**: left to right across the map as the reefs they lead to lie left to right across the rows below.
-- **Showing where each leads**: each hole's rim is a ring of light in the colour of the reef below (`HoleView`,
-  `ReefKinds`): plain reef pale water, clam room gold, curse den red, haven green, boss violet. Faint while sealed, it
-  brightens and breathes once the holes open. Over a hole the prompt says it too ("dive · a clam room below").
-- **Its emblem** (`HoleEmblems`): in each open hole, lying flat in the middle of its rim's ring (half the hole's width), a faint see-through line
+- **Showing where each leads**: water spirals down through a funnel whose mouth radius is three times the shaft's use radius.
+  Refraction fades out toward the mouth, and a light inside the throat uses the destination colour (`HoleView`,
+  `ReefKinds`). The finite reef uses biome colours, and the older marked holes use reef-kind colours.
+  The HUD shows the bound dive control over an open exit.
+- **Its emblem** (`HoleEmblems`): in each older marked hole, lying flat in the middle, a faint see-through line
   drawing in the same colour, breathing with it: a fish for a plain reef, a lantern for a haven, the Leak's
   five-armed star for the boss, an open clam with its pearl for a clam room, a spiral for a curse den. A fissure,
-  which has no rim, still has its emblem.
+  which has its own light, still has its emblem.
 - **The level below**: each hole's reef is made off the main thread, the nearest first; the one under the hole she is
   nearest shows through it, and she dives into whichever she is over.
 - **The chart**: the pause menu's Chart tab (`ChartView`) shows the depth she is in and the next depth's first row: the
@@ -638,7 +640,10 @@ band's share against her plain light's, `BandShare`).
 | Night lily | ≤ 0.08 (darkness) | Shuts (3/s) | Opens (0.25/s), glowing faint violet | 0.6 energy, if she touches it while open |
 | Fluorescent coral | Light × her blue share | Glows green (0.6 light, 4 m) by what it drinks past 0.2 (fluorescence: high frequency in, lower out) | The glow fades (0.25/s) | Light |
 
-- **Light rooms** (`LightRoom`, 1 or 2 a level, in open water 4.6 m round, 16 m from her start, 22 m apart): a ring
+- **Same-kind spacing** (0.198.0): new landmarks of the same kind keep 24 m between centres, including the finite
+  reef's shafts and the planned and streamed light springs. Each streamed spring or light room reserves its position
+  while its tile is parked.
+- **Light rooms** (`LightRoom`, 1 or 2 a level, in open water 4.6 m round, 16 m from her start, 24 m apart): a ring
   (3.2 m) of the biome's plant (`FloraTuning.For`):
   - Reef: 5 sun anemones; Kelp: 3 giant kelps; Shipwreck: 4 shy anemones; Ruins: 3 sponges;
   - Alien Wreckage and Atlantis: 4 fluorescent corals; Temple: 5 night lilies.

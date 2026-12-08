@@ -53,6 +53,7 @@ public sealed partial class PlaneWorld
     /// <summary>The adventure's kind for a budding murkling, from its own seed (on every depth alike).</summary>
     MurkKind RosterKind(float seed, Vector2 at)
     {
+        if (Options.RubyMurklings && seed * 0.5698403f % 1f < TeleporterTuning.SpawnShare) return MurkKind.Teleporter;
         float roll = seed * 0.618034f % 1f;
         if (!Map.FiniteReef) return roll < MurkRosterTuning.BasicShare ? MurkKind.Basic : MurkKind.Thrower;
         if (HabitatForSpawn(at, seed * 0.41421356f % 1f) is { Mobs.Count: > 0 } habitat)
@@ -99,6 +100,14 @@ public sealed partial class PlaneWorld
             if (Bud(p, -1, drink: false, born: born) is { } o) MakeShoal(o, m.Swarm, meter);
         }
         return true;
+    }
+
+    void EnsureReefTeleporter()
+    {
+        if (!Options.RubyMurklings || Murklings.Any(m => m.Kind == MurkKind.Teleporter)) return;
+        var candidate = Murklings.FirstOrDefault(m => !m.Prime && m.Kind is MurkKind.Basic or MurkKind.Thrower)
+            ?? Murklings.FirstOrDefault(m => !m.Prime && m.Kind == MurkKind.Backwake);
+        if (candidate is not null) candidate.Kind = MurkKind.Teleporter;
     }
 
     /// <summary>A reef's murklings at its start: scattered through its ink, away from where she comes in and from the boss's arena.</summary>

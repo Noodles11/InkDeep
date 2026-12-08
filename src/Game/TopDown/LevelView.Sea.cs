@@ -49,7 +49,7 @@ public partial class LevelView
         int sides = flora.Count;
         Scatter(ground, flora);
         if (ReefLook.Painted) Gardens(ground, flora);
-        Meadows(ground, flora);
+        DeepCorals(ground, flora);
         Vector3 Lift(Vector3 at)
         {
             var p = new System.Numerics.Vector2(at.X, at.Z);
@@ -57,21 +57,8 @@ public partial class LevelView
         }
         for (int i = sides; i < flora.Count; i++)
             flora[i] = flora[i] with { Transform = flora[i].Transform with { Origin = Lift(flora[i].Transform.Origin) } };
-        var props = BiomePropView.Scatter(ground).ConvertAll(q => q with { At = q.At with { Origin = Lift(q.At.Origin) } });
-        foreach (var poi in sea.Places.In(min, min + new System.Numerics.Vector2(ReefField.Tile)))
-        {
-            var key = poi.Kind switch { PoiKind.TreasureCave => "keel", PoiKind.Shop => "yard", PoiKind.Shrine => "broken-arch", _ => null };
-            if (key is null) continue;
-            var at = poi.At + (poi.Facing is { } facing ? facing * 2.5f : new System.Numerics.Vector2(2.5f, 2f));
-            if (at.X < min.X || at.Y < min.Y || at.X >= min.X + ReefField.Tile || at.Y >= min.Y + ReefField.Tile
-                || Exact(at) is not (< -0.5f and > -ReefField.Band + 0.5f)) at = poi.At;
-            float floor = Exact(at);
-            if (floor is < -0.5f and > -ReefField.Band + 0.5f)
-            {
-                var basis = key == "yard" ? new Basis(Vector3.Forward, 0.25f) : new Basis(Vector3.Up, 0.45f);
-                props.Add(new(key, new Transform3D(basis, new Vector3(at.X, floor + (key == "yard" ? 1.4f : 0f), at.Y))));
-            }
-        }
+        // (The habitats' things stand on the surface as the camera sees it, read exactly, however deep: BiomePropView.Scatter.)
+        var props = BiomePropView.Scatter(surface.WithHeight(Exact));
         return new SeaDecor(flora, props, (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
     }
 
@@ -80,7 +67,7 @@ public partial class LevelView
 
     /// <summary>
     /// The walls' growth where they break her plane (TopDownGenerator.Decorate's "reef wall where it breaks the swim
-    /// level": sea fans, sea rods, tube sponges by its zone noise), a modest share of points 2 m apart along the walls,
+    /// level": sea fans and sea rods by its zone noise), a modest share of points 2 m apart along the walls,
     /// each moved on to the rock's face <see cref="SideDepth"/> under her plane and rooted a little into it.
     /// </summary>
     static void WallSides(DecorGround plane, ReefTile t, List<FloraItem> items)
@@ -123,7 +110,8 @@ public partial class LevelView
             p += into * 0.15f;
             if (plane.Blocked(p, 1.5f) || plane.NearPlace(p, 1f)) continue;
             float zone = 0.5f + 0.5f * TerrainNoise.Fbm(p.X * 0.08f, p.Y * 0.08f, seed, 2);
-            var kind = zone > 0.62f ? FloraKind.SeaFan : zone > 0.38f ? FloraKind.SeaRod : FloraKind.TubeSponge;
+            if (zone <= 0.38f) continue;
+            var kind = zone > 0.62f ? FloraKind.SeaFan : FloraKind.SeaRod;
             float scale = (0.7f + 0.7f * Hash(from.X, from.Y, 4)) * (kind == FloraKind.SeaFan ? 1.45f : 1.3f);
             var basis = new Basis(Vector3.Up, Hash(from.X, from.Y, 5) * Mathf.Tau).Scaled(Vector3.One * scale);
             var tint = new Color(Hash(from.X, from.Y, 6) < 0.42f ? 1f : 0f, 0.86f + 0.26f * Hash(from.X, from.Y, 7), 1f, Hash(from.X, from.Y, 8));
@@ -159,30 +147,6 @@ public partial class LevelView
         AddChild(_seaRoot);
         _seaSeal = null;
         SetSeaOrigin(shape.SeaOrigin);
-        if (shape.Sea is { Finite: { } reef } sea && sea.DiveSites.Count > 0)
-        {
-            var rim = new TorusMesh
-            {
-                InnerRadius = OpenSea.ShaftUseRadius - 0.08f, OuterRadius = OpenSea.ShaftUseRadius + 0.14f,
-                Rings = 48, RingSegments = 6,
-            };
-            foreach (var shaft in sea.DiveSites)
-            {
-                var colour = ReefKinds.Colour(reef.BiomeAt(shaft, sea.Slice + 1));
-                var material = new StandardMaterial3D
-                {
-                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                    BlendMode = BaseMaterial3D.BlendModeEnum.Add,
-                    AlbedoColor = new Color(colour, 0.72f),
-                };
-                _seaRoot.AddChild(new MeshInstance3D
-                {
-                    Mesh = rim, MaterialOverride = material, Position = new Vector3(shaft.X, LevelMap.SwimBand + 0.10f, shaft.Y),
-                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-                });
-            }
-        }
         Reef = null;
         // (The level below of a dive has none till she lands: the streamer is handed on to it then.)
         if (!below) AdoptReef(new ReefStreamer());

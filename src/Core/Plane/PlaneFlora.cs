@@ -97,7 +97,7 @@ public static class FloraTuning
     public const float Touch = 1.3f;
     /// <summary>Light rooms: how many a level (1 to Rooms), the open water round one, how far from her start and from each other, the ring's radius.</summary>
     public const int Rooms = 2;
-    public const float FoundReach = 3f, RoomClear = 4.6f, RoomFromStart = 16f, RoomApart = 22f, Ring = 3.2f;
+    public const float FoundReach = 3f, RoomClear = 4.6f, RoomFromStart = 16f, Ring = 3.2f;
     /// <summary>A room's prize: shells, and light specks' energy.</summary>
     public const int RoomShells = 6;
     public const float RoomSpecks = 3f;
@@ -176,7 +176,7 @@ public sealed partial class PlaneWorld
         {
             if (LightRooms.Count - had >= rooms) break;
             if (Vector2.Distance(p, FeatureStart) < FloraTuning.RoomFromStart || !Fits(p, FloraTuning.RoomClear) || InQuietWater(p)) continue;
-            if (LightRooms.Exists(r => Vector2.Distance(r.Centre, p) < FloraTuning.RoomApart)) continue;
+            if (SeaFeatureNear(p, PlaceRules.SameKindApart, LightRooms, static room => room.Centre)) continue;
             bool orrery = FloraTuning.Orrery(FeatureBiome);
             if (orrery && OpticWalls.Exists(w => w.Distance(p) < FloraTuning.RoomClear + 1f)) continue;
             var room = new LightRoom { Centre = p, Orrery = orrery };

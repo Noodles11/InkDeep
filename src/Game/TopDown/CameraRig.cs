@@ -30,9 +30,10 @@ public partial class CameraRig : Node3D
 
     /// <summary>
     /// The render layer of what shows as she dives in from the title (TopDownMain.Boot): her bell, the water's motes, the
-    /// sun, this rig's own pass and the reef's tiles. Till she lands the camera draws it alone.
+    /// sun, this rig's own pass and the reef's tiles. Till she lands the camera draws it alone. (Not layer 20, DeathVeil's:
+    /// there its camera drew the whole reef into her silhouette.)
     /// </summary>
-    public const uint DiveLayer = 1u << 19;
+    public const uint DiveLayer = 1u << 18;
 
     /// <summary>Puts a node's drawn parts (its children's too) on DiveLayer as well as their own.</summary>
     public static void OnDiveLayer(Node node)
@@ -76,7 +77,7 @@ public partial class CameraRig : Node3D
         // (North up, no yaw: the screen's directions are the swim plane's.)
         return new System.Numerics.Vector2(screen.X, screen.Y);
     }
-    public const float FlatTilt = 72f;
+    public const float FlatTilt = 56f;
     /// <summary>A wide lens near (0.118.0; 35° at 55 m before): the swim plane framed as before, the reef's layers drawn apart by their parallax.</summary>
     public const float Fov = 50f;
 
@@ -293,6 +294,15 @@ public partial class CameraRig : Node3D
 
     readonly Vector4[] _holes = new Vector4[4];
 
+    public void SetDiveCurrents(HoleView holes)
+    {
+        int count = holes.Visible ? holes.CurrentCount : 0;
+        _post.SetShaderParameter(SN.Of("dive_current_count"), count);
+        if (count == 0) return;
+        _post.SetShaderParameter(SN.Of("dive_currents"), holes.Currents);
+        _post.SetShaderParameter(SN.Of("dive_colours"), holes.CurrentColours);
+    }
+
     /// <summary>The leaks' hot air (AdventureView): where each is and how open.</summary>
     public void SetLeaks(Vector3[] leaks, int count)
     {
@@ -352,19 +362,6 @@ public partial class CameraRig : Node3D
         _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("swell_count"), swells.Count);
     }
 
-    public void SetPearlCalls(PearlCallView calls)
-    {
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("pearl_call_count"), calls.Count);
-        if (calls.Count > 0) _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("pearl_calls"), calls.Fronts);
-    }
-
-    /// <summary>The fish far under her plane (DeepShoals): where they are and how they swim.</summary>
-    public void SetDeepFish(OctoShoots.Game.Fx.DeepShoals shoals)
-    {
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("deep_fish"), shoals.Fish);
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("deep_fish_ways"), shoals.Ways);
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("deep_fish_count"), shoals.Count);
-    }
 
     /// <summary>
     /// A blast's mark (topdown_post's blurs): a small round smear of the picture on her plane at this point, this wide,

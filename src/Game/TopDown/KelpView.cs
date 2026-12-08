@@ -261,7 +261,7 @@ public partial class KelpView : Node3D
         var her = world.Player.Position;
         const float reach = Awake + 2f * TopDownGenerator.KelpRadiusMax + KelpReachMax + Stir + 2f;
         bool Near(System.Numerics.Vector2 p) => System.Numerics.Vector2.DistanceSquared(p, her) < reach * reach;
-        foreach (var m in world.Murklings) if (m.Alive && !m.Budding && Near(m.Position)) _movers.Add(new Mover(At(m.Position, plane), V(m.Velocity) + V(m.Knock), m.Body));
+        foreach (var m in world.Murklings) if (m.Present && !m.Budding && m.Illuminated && Near(m.Position)) _movers.Add(new Mover(At(m.Position, plane), V(m.Velocity) + V(m.Knock), m.Body));
         foreach (var b in world.Blotters) if (b.Alive && b.Rise <= 0f) _movers.Add(new Mover(At(b.Position, plane - 0.2f), V(b.Velocity) + V(b.Knock), BlotterTuning.Radius));
         foreach (var w in world.Inkwardens) if (w.Alive) _movers.Add(new Mover(At(w.Position, plane + 0.3f), V(w.Velocity) + V(w.Knock), WardenTuning.Radius));
         foreach (var t in world.Thumpsquirts) if (t.Alive) _movers.Add(new Mover(At(t.Position, plane + 0.2f), V(t.Velocity) + V(t.Knock), ThumpTuning.Body));

@@ -134,10 +134,7 @@ public partial class LevelView : Node3D
         return m;
     }
     FloraViews _flora = null!;
-    WovenFish? _wovenFish;
 
-    /// <summary>A woven reef's schools (the look prototype): they wander, and bolt from her (her world position).</summary>
-    public void TickWoven(Vector3 her, float dt) => _wovenFish?.Tick(her - Position, dt);
     readonly List<(System.Numerics.Vector2 At, MeshInstance3D Wall, MeshInstance3D? Remains, float Height)> _seals = new();
 
     /// <summary>A sealed wall's slide down into the sand: how long it takes, and how far down it has gone at t (0..1 of its height).</summary>
@@ -258,12 +255,7 @@ public partial class LevelView : Node3D
             Track(woven.Rigid);
             Track(woven.Soft);
             Track(woven.Fans);
-            _wovenFish = new WovenFish();
-            AddChild(_wovenFish);
-            _wovenFish.Build(map);
-            Track(_wovenFish.Material);
         }
-        else _wovenFish = null;
 
         _lids.Clear();
         _sealedCaves.Clear();
@@ -1776,6 +1768,9 @@ public partial class LevelView : Node3D
 
     IReadOnlyList<FloraItem> _floraItems = Array.Empty<FloraItem>();
 
+    static bool ScenicCoral(FloraKind kind) =>
+        kind is FloraKind.BrainCoral or FloraKind.Elkhorn or FloraKind.Staghorn or FloraKind.SeaFan or FloraKind.SeaRod;
+
     /// <summary>
     /// No corals or grass within this far of these spots (map coordinates): a flounder's patch is open sand, and the
     /// scatter (drawn here, unseen by the sim) may have put a coral head on it.
@@ -1793,7 +1788,7 @@ public partial class LevelView : Node3D
     {
         PaintFlora(ReefLook.Of(shape.Map.Id));
         _floraItems = shape.Flora;
-        _flora.Show(shape.Flora);
+        _flora.Show(_floraItems);
         AddChild(Instances(new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 18, Rings = 9 }, Rock(0.22f), shape.Rocks));
         if (shape.Glows.Count > 0)
             AddChild(Instances(new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 8, Rings = 4 },
@@ -1805,40 +1800,20 @@ public partial class LevelView : Node3D
     {
         foreach (var d in map.Decor)
         {
+            if (d.Kind != DecorKind.Bommie) continue;
             var pos = new Vector3(d.Position.X, d.Height, d.Position.Y);
-            var basis = new Basis(Vector3.Up, d.Yaw).Scaled(Vector3.One * d.Scale);
-            // Only the seagrass meadows and the brain corals (the sponge-like rocks): the rest of the dressing drew the eye
-            // away from what matters (DESIGN-TOPDOWN §4.1).
-            FloraKind? kind = d.Kind switch
-            {
-                DecorKind.GrassMeadow => FloraKind.TurtleGrass,
-                DecorKind.Bommie => FloraKind.BrainCoral,
-                _ => null,
-            };
-            if (kind is { } k)
-            {
-                // Seen from 30 m up, reef life is drawn a little larger than life, so it reads.
-                basis = basis.Scaled(Vector3.One * (d.Kind switch
-                {
-                    DecorKind.Bommie => 2.2f,
-                    DecorKind.GrassMeadow => 1.6f,
-                    DecorKind.SeaFan or DecorKind.CrownGarden => 1.45f,
-                    DecorKind.EncrustingCoral => 1.35f,
-                    _ => 1.3f,
-                }));
-                // Variant (palette a or b) and a little brightness jitter, from the spot's own yaw and scale.
-                float variant = Mathf.PosMod(d.Yaw * 3.7f, 1f) < 0.42f ? 1f : 0f;
-                float bright = 0.88f + 0.24f * Mathf.PosMod(d.Scale * 13.1f, 1f);
-                items.Add(new FloraItem(k, new Transform3D(basis, pos), new Color(variant, bright, 1f, d.Yaw / Mathf.Tau)));
-            }
+            var basis = new Basis(Vector3.Up, d.Yaw).Scaled(Vector3.One * (d.Scale * 2.2f));
+            float variant = Mathf.PosMod(d.Yaw * 3.7f, 1f) < 0.42f ? 1f : 0f;
+            float bright = 0.88f + 0.24f * Mathf.PosMod(d.Scale * 13.1f, 1f);
+            items.Add(new FloraItem(FloraKind.BrainCoral, new Transform3D(basis, pos), new Color(variant, bright, 1f, d.Yaw / Mathf.Tau)));
         }
         var ground = DecorGround.Of(map);
         Scatter(ground, items);
         if (ReefLook.Painted) Gardens(ground, items);
     }
 
-    /// <summary>The decoration's Poisson spacings (PoissonTile): the big coral heads and sponges, the smaller growth, the grass.</summary>
-    internal const float BigSpacing = 3.5f, MidSpacing = 1.6f, GrassSpacing = 0.9f;
+    /// <summary>The decoration's Poisson spacings for coral heads and the smaller growth.</summary>
+    internal const float BigSpacing = 3.5f, MidSpacing = 1.6f;
     /// <summary>The coral gardens' small growth's spacing (packed close, as a garden is; their big heads MidSpacing apart).</summary>
     internal const float GardenSpacing = 1f;
     static readonly HashSet<FloraKind> BigKinds = new() { FloraKind.BrainCoral, FloraKind.Elkhorn, FloraKind.BarrelSponge };
@@ -1940,6 +1915,7 @@ public partial class LevelView : Node3D
                     scale = 1.1f + 1.1f * Hash(p.X, p.Y, 5);
                 }
                 else continue;
+                if (!ScenicCoral(kind)) continue;
                 var at = new Vector3(p.X, h - 0.08f, p.Y);
                 var basis = new Basis(Vector3.Up, Hash(p.X, p.Y, 6) * Mathf.Tau).Scaled(Vector3.One * scale);
                 var tint = new Color(Hash(p.X, p.Y, 7) < 0.5f ? 1f : 0f, 0.9f + 0.25f * Hash(p.X, p.Y, 8), 1f, Hash(p.X, p.Y, 9));
@@ -1949,12 +1925,7 @@ public partial class LevelView : Node3D
     }
 
     /// <summary>
-    /// Ground cover, for the look only (nothing in play depends on it): a deterministic scatter from the ground's seed so
-    /// the seabed reads as a living reef rather than a beach (THEME-BIBLE §7, Depth 1: healthy neighbours everywhere),
-    /// kept sparse so it never draws the eye from play: seagrass meadows in drifting patches, a few small brain corals at
-    /// the feet of the walls and a lone coral head now and then out on the open sand. Ways down are left clear. On Poisson
-    /// disks (PoissonTile: the grass GrassSpacing apart, the small corals MidSpacing, the heads BigSpacing), as many to
-    /// the square metre as the old grid gave.
+    /// Small brain corals at the feet of walls and occasional coral heads on open sand.
     /// </summary>
     internal static void Scatter(DecorGround g, List<FloraItem> items)
     {
@@ -1962,7 +1933,7 @@ public partial class LevelView : Node3D
         float Hash(float x, float y, int k) => DecorHash(seed, x, y, k);
         // (The old grid's points to the square metre, a step of 1.1 m.)
         const float grid = 1f / (1.1f * 1.1f);
-        foreach (var spacing in new[] { GrassSpacing, MidSpacing, BigSpacing })
+        foreach (var spacing in new[] { MidSpacing, BigSpacing })
         {
             float more = grid / Core.Gen.PoissonTile.Density(spacing);
             foreach (var p in Core.Gen.PoissonTile.In(spacing, g.Lo, g.Hi))
@@ -1981,27 +1952,20 @@ public partial class LevelView : Node3D
                     // The reef's foot: a few small brain corals.
                     if (r < 0.06f * more && NearWall(g, p, 2.6f)) items.Add(Item(FloraKind.BrainCoral, 0.55f + 0.4f * size));
                 }
-                else if (spacing == BigSpacing)
+                else
                 {
                     // A lone coral head out on the sand (the open sand: not a wall's foot, not a meadow).
                     if (slope < 0.3f && r < 0.012f * more && TerrainNoise.Fbm(p.X * 0.045f, p.Y * 0.045f, seed, 3) <= 0.1f && !NearWall(g, p, 2.6f))
                         items.Add(Item(FloraKind.BrainCoral, 1.1f + 0.9f * size));
-                }
-                else
-                {
-                    float meadow = TerrainNoise.Fbm(p.X * 0.045f, p.Y * 0.045f, seed, 3);
-                    if (meadow > 0.1f && slope < 0.35f && r < 0.85f * more * Mathf.SmoothStep(0.1f, 0.35f, meadow))
-                        items.Add(Item(FloraKind.TurtleGrass, 1.9f + 1.1f * size));
                 }
             }
         }
     }
 
     /// <summary>
-    /// The generator's meadows and lone brain-coral bommies (TopDownGenerator.Decorate's rules, drawn as DecorItems draws
-    /// them) on a ground with no map of its own: a point to each 2 m cell, jittered, from the ground's seed.
+    /// Lone brain-coral heads in the deeper reaches of the streamed reef.
     /// </summary>
-    internal static void Meadows(DecorGround g, List<FloraItem> items)
+    internal static void DeepCorals(DecorGround g, List<FloraItem> items)
     {
         uint seed = g.Salt ^ 0x3E5A71u;
         float Hash(float x, float y, int k) => DecorHash(seed, x, y, k);
@@ -2010,17 +1974,12 @@ public partial class LevelView : Node3D
             {
                 var p = new System.Numerics.Vector2(cx + 2f * Hash(cx, cy, 1), cy + 2f * Hash(cx, cy, 2));
                 if (p.X < g.Lo.X || p.Y < g.Lo.Y || p.X >= g.Hi.X || p.Y >= g.Hi.Y || g.Blocked(p, 1.5f)) continue;
-                float h = g.Height(p), roll = Hash(cx, cy, 3), slope = g.Gradient(p).Length();
-                FloraKind kind;
-                float big;
-                if (h < -4f && roll < 0.01f) (kind, big) = (FloraKind.BrainCoral, 2.2f);
-                else if (h < -0.5f && h > -6f && !(h < -4f && roll < 0.025f) && slope <= 0.25f && roll < 0.35f
-                    && TerrainNoise.Fbm(p.X * 0.05f, p.Y * 0.05f, seed, 3) > 0.2f) (kind, big) = (FloraKind.TurtleGrass, 1.6f);
-                else continue;
+                float h = g.Height(p);
+                if (h >= -4f || Hash(cx, cy, 3) >= 0.01f) continue;
                 float scale = 0.7f + 0.7f * Hash(cx, cy, 4), yaw = Hash(cx, cy, 5) * Mathf.Tau;
                 float variant = Mathf.PosMod(yaw * 3.7f, 1f) < 0.42f ? 1f : 0f, bright = 0.88f + 0.24f * Mathf.PosMod(scale * 13.1f, 1f);
-                var basis = new Basis(Vector3.Up, yaw).Scaled(Vector3.One * scale * big);
-                items.Add(new FloraItem(kind, new Transform3D(basis, new Vector3(p.X, h, p.Y)), new Color(variant, bright, 1f, yaw / Mathf.Tau)));
+                var basis = new Basis(Vector3.Up, yaw).Scaled(Vector3.One * scale * 2.2f);
+                items.Add(new FloraItem(FloraKind.BrainCoral, new Transform3D(basis, new Vector3(p.X, h, p.Y)), new Color(variant, bright, 1f, yaw / Mathf.Tau)));
             }
     }
 

@@ -87,6 +87,7 @@ public sealed partial class PlaneWorld
     /// </summary>
     void PlaceVaults()
     {
+        if (!Options.Vaults) return;
         var rng = _areaRng ?? VaultRng;
         // (In the sea's own coordinates on an open level, so a tile's points meet its neighbours' with no seam.)
         var (lo, hi) = _area is { } a ? (a.Lo, a.Hi) : (new Vector2(OctoShoots.Core.Gen.TopDown.LevelMap.RimWidth), new Vector2(Map.Size - OctoShoots.Core.Gen.TopDown.LevelMap.RimWidth));

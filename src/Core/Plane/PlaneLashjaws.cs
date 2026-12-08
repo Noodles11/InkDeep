@@ -30,7 +30,7 @@ public static class LashTuning
     /// <summary>A fish caught is reeled in at FishReel m/s and swallowed; it chews it Chew seconds.</summary>
     public const float FishReel = 8f;
     /// <summary>Its meter: Meter (+20% per Menace), regrowing Regen/s after Delay without a hit. Emptied the first time it is stunned Stun seconds.</summary>
-    public const float Meter = 50f, MeterPerMenace = 1.2f, Stun = 3f;
+    public const float Meter = 100f, MeterPerMenace = 1.2f, Stun = 3f;
     /// <summary>Freed: its light washes Burst metres.</summary>
     public const float Burst = 3f;
 }

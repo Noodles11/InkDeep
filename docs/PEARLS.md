@@ -107,10 +107,10 @@ with a dotted trail. Every surface draws the same mark. Older items use the symb
 The nearest uncollected pearl calls to Clementine once every 2 s, including the pearl inside a clam or one on a
 stand. Each inhabited reef depth has one pearl clam. Clams holding Murklings send no call, and bubble vaults
 contain shells or lumens when stocked.
-The call begins at the pearl or at the farthest visible point in its direction, where that bearing reaches the screen
-edge or the reef boundary. A curved shimmer rushes inward, leaves a short trail of magic sparks, and fades at her bell.
-Only the nearest calls, so one bearing at a time. A pearl stops calling when taken, bought, or being absorbed.
-Reduced-motion mode keeps the sparks and suppresses the refraction.
+The call (since 0.194.0) is a warm, bright light that swells and fades at the screen's edge where the pearl's bearing
+from her meets it (`PearlCallGlow`, the hit flash's shape in her light), brighter and wider the nearer the pearl: full
+within 6 m, faint from 60 m. A pearl already on the screen does not call: she can see it. Only the nearest calls, so one
+bearing at a time. A pearl stops calling when taken, bought, or being absorbed.
 
 ## Absorbing a pearl: the ritual
 

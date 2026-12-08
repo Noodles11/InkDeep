@@ -24,13 +24,25 @@ public sealed partial class PlaneWorld
         // (Never in the arena: -1, nothing placed.)
         if (NearArena(at, 2f) || kind == PoiKind.Shrine || kind == PoiKind.CrabDeal && CrabAt is not null
             || guarded && Clams.Any(c => c.Guarded)) return -1;
-        int pi = Map.Pois.Count;
+        int pi = Map.Pois.FindIndex(p => p.Kind == kind &&
+            Vector2.DistanceSquared(p.Position, at) < PlaceRules.SameKindApart * PlaceRules.SameKindApart);
+        var rng = new Rng(Map.Seed ^ 0x5EA9_1ACEUL ^ ((ulong)(uint)(int)MathF.Round(inSea.X) << 32) ^ (uint)(int)MathF.Round(inSea.Y));
+        if (pi >= 0)
+        {
+            // A guaranteed pearl can use a trap's shell if that tile streamed before the route was installed.
+            if (!guarded || kind != PoiKind.TreasureCave || Clams.Find(c => c.Poi == pi && c.Murk) is not { } trap) return -1;
+            Clams.Remove(trap);
+            Map.Pois[pi].RouteLandmark = Revealed[pi] = true;
+            PlaceClam(pi, rng, trap: false, guarded: true);
+            return pi;
+        }
+
+        pi = Map.Pois.Count;
         var poi = new Poi { Kind = kind, Position = at, Radius = SeaPlaceRadius, RouteLandmark = guarded };
         Map.Pois.Add(poi);
         Visited = Grown(Visited);
         Revealed = Grown(Revealed);
         Revealed[pi] = guarded;
-        var rng = new Rng(Map.Seed ^ 0x5EA9_1ACEUL ^ ((ulong)(uint)(int)MathF.Round(inSea.X) << 32) ^ (uint)(int)MathF.Round(inSea.Y));
         switch (kind)
         {
             case PoiKind.TreasureCave:
@@ -60,7 +72,7 @@ public sealed partial class PlaneWorld
             AddSeaPlace(PoiKind.TreasureCave, at, route.At, guarded: true);
         else if (route.Kind == SeaRouteKind.CrabDeal)
             AddSeaPlace(PoiKind.CrabDeal, at, route.At);
-        else if (route.Kind == SeaRouteKind.Spring)
+        else if (route.Kind == SeaRouteKind.Spring && SpringSiteApart(at))
         {
             float pool = SpringTuning.Pool * (1f + LuckTuning.SpringPool(Map.Luck));
             Springs.Add(new LightSpring { Position = at, Pool = pool, PoolMax = pool, RouteLandmark = true });
@@ -78,13 +90,14 @@ public sealed partial class PlaneWorld
         var rng = new Rng(Map.Seed ^ depthSalt ^ 0x11FE_5EAUL ^ ((ulong)(uint)(int)MathF.Round(inSea.X) << 32) ^ (uint)(int)MathF.Round(inSea.Y));
         var taken = new System.Collections.Generic.List<Vector2>();
         if (place is { } pl) taken.Add(pl);
-        Vector2? Spot(float room, bool byRock)
+        Vector2? Spot(float room, bool byRock, Func<Vector2, bool>? allowed = null)
         {
             for (int t = 0; t < 24; t++)
             {
                 var q = new Vector2(rng.Range(min.X + 2f, max.X - 2f), rng.Range(min.Y + 2f, max.Y - 2f));
                 if (!Clear(q, room) || byRock && Clear(q, room + 2.5f) || Map.InShaft(q, 3f) || NearArena(q, 2f)) continue;
                 if (Vector2.Distance(q, Player.Position) < SeaLifeClear || taken.Exists(o => Vector2.Distance(o, q) < 8f)) continue;
+                if (allowed is not null && !allowed(q)) continue;
                 taken.Add(q);
                 return q;
             }
@@ -95,7 +108,7 @@ public sealed partial class PlaneWorld
         var biome = Map.BiomeAt(centre);
         var habitat = Map.BiomeBlendAt(centre);
         float activity = habitat is { } blend ? BlendRules(blend, blend.First.Rules.AmbientFishScale, blend.Second.Rules.AmbientFishScale) : 1f;
-        AddSeaFeatures(min, max, inSea, r => Spot(r, false), biome, depthSalt);
+        AddSeaFeatures(min, max, inSea, () => Spot(SpringTuning.Clearance, false, SpringSiteApart), biome, depthSalt);
         for (int i = Rolled(SeaAnemone * PerTile * activity, rng); i > 0; i--)
             if (Spot(ReefFishTuning.ClownRange, true) is { } a) AddAnemone(a, rng);
         for (int i = Rolled(SeaTangs * PerTile * activity, rng); i > 0; i--)

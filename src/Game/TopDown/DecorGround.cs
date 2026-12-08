@@ -60,6 +60,10 @@ internal sealed class DecorGround
         return new DecorGround { Height = Height, Blocked = (p, m) => !keep(p) || blocked(p, m), Places = Places, Lo = Lo, Hi = Hi, Salt = Salt, Biome = Biome, Habitats = Habitats, Band = Band };
     }
 
+    /// <summary>The same ground with another height (the surface read exactly where a thing stands).</summary>
+    public DecorGround WithHeight(Func<Vector2, float> height) =>
+        new() { Height = height, Blocked = Blocked, Places = Places, Lo = Lo, Hi = Hi, Salt = Salt, Biome = Biome, Habitats = Habitats, Band = Band };
+
     public bool NearPlace(Vector2 p, float more) => Places.Exists(q => Vector2.Distance(q.At, p) < q.Radius + more);
 
     /// <summary>A level's square: inside its rim, off its shafts (and a boss level's rift), its POIs its places.</summary>

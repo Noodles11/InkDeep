@@ -97,6 +97,9 @@ public sealed partial class PlaneWorld
     /// <summary>Her beam is burning something this step (the view sears the bodies it lights).</summary>
     public bool BeamBurns { get; private set; }
 
+    /// <summary>Her beam (not her glow) lights a corrupted creature or a boss this step: only then does it drink her lumens (0.204.0).</summary>
+    public bool BeamOnMob { get; private set; }
+
     /// <summary>Whether this creature is in a shot's light now (burning, unless warded).</summary>
     public bool InHerLight(object creature) => _glare.TryGetValue(creature, out var g) && g.Lit;
 
@@ -120,6 +123,7 @@ public sealed partial class PlaneWorld
         _burners.Clear();
         _lights.Clear();
         BeamBurns = false;
+        BeamOnMob = false;
         GatherBodies();
         StepBeam();
         StepArcs();
@@ -138,7 +142,9 @@ public sealed partial class PlaneWorld
         for (int i = 0; i < Murklings.Count; i++)
         {
             var m = Murklings[i];
-            if (!m.Alive || m.Budding || m.Clinging) continue;
+            if (!m.Present || m.Budding || m.Clinging) continue;
+            // (Her beam on it drinks her lumens even where her light does not burn it yet.)
+            if (!BeamOnMob && BeamOn && CreatureBeamLight(Beam, m.Position, 0f, m.Radius, m) > 0f) BeamOnMob = true;
             if (Options.RubyMurklings && m.LockedLight is null) continue;
             // A Backwake can return through her glow. Aimed light can still interrupt the strike.
             float n = Touch(m, m.Position, 0f, m.Radius, auraDazzles: m.Backwake?.Phase != BackwakePhase.Return);
@@ -146,7 +152,7 @@ public sealed partial class PlaneWorld
             // against the knock's easing off).
             Press(ref m.Knock, LightPressure(m, m.Position, m.Radius));
             if (n == 0 || Guarded(m.Position) || !m.Corruption.Sear(m.Trait == MurkTrait.None ? burn * n : TraitBurn(m, burn * n), LightShare)) continue;
-            Events.Add(new PlaneEvent(PlaneEventType.MobDefeated, m.Position, Vector2.Zero, burn, Health: m.Corruption.Max));
+            ReportMurklingHit(m, true, Vector2.Zero, burn);
             BurstMurkling(m, ember: true);
             FreedInColour(m, m.Position);
         }
@@ -280,6 +286,7 @@ public sealed partial class PlaneWorld
                 hue |= RayHue(beam);
                 beamed = true;
                 BeamBurns = true;
+                if (beam != _aura) BeamOnMob = true;
                 float d = Vector2.Distance(beam.Position, at);
                 if (d < nearest)
                 {
@@ -460,7 +467,7 @@ public sealed partial class PlaneWorld
     IEnumerable<(object Kin, Vector2 At)> CorruptedNow(bool includeClinging = false)
     {
         foreach (var m in Murklings)
-            if (m.Alive && !m.Budding && (includeClinging || !m.Clinging)) yield return (m, m.Position);
+            if (m.Present && !m.Budding && (includeClinging || !m.Clinging)) yield return (m, m.Position);
         foreach (var w in Inkwardens)
             if (w.Alive) yield return (w, w.Position);
         foreach (var b in Blotters)

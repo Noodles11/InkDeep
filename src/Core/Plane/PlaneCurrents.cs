@@ -331,7 +331,7 @@ public sealed partial class PlaneWorld
     void KeepFromLeaks()
     {
         foreach (var m in Murklings)
-            if (m.Alive && !m.Clinging) Shove(ref m.Position);
+            if (m.Present && !m.Clinging) Shove(ref m.Position);
         foreach (var w in Inkwardens)
             if (w.Alive) Shove(ref w.Position);
         foreach (var mob in Mobs)

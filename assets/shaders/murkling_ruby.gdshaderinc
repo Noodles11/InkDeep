@@ -25,12 +25,16 @@ instance uniform float core_fill = 0.0;
 instance uniform vec4 core_spots = vec4(0.0);
 instance uniform float dual_core = 0.0;
 instance uniform float tetrahedral = 0.0;
-instance uniform vec4 tetra_tip = vec4(0.0);
-global uniform vec3 her_light;
+instance uniform vec4 dash_cue = vec4(0.0);
 uniform float outline = 0.4;
 uniform float outline_bright = 0.62;
 uniform float dither_cell = 2.0;
 global uniform vec3 reef_grade;
+// (0.201.0) In her light its outline kindles as the reef's line does (reef_plane_line): lit_rim_px wider and lit_rim
+// times brighter, in its own colour, fading in over her light's edge, so its shape reads against the dark water.
+uniform float lit_rim = 1.6;
+uniform float lit_rim_px = 1.2;
+#include "res://assets/shaders/her_burn.gdshaderinc"
 
 varying float v_tail;
 varying float v_ang;
@@ -124,11 +128,14 @@ void fragment() {
 	ALBEDO = hue;
 	ALPHA = sil * fade;
 #else
-	float sil = 1.0 - smoothstep(0.8, 2.0, facing / max(fwidth(facing), 1e-4));
-	vec3 body = hue * sil;
+	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float lit = clamp(max(her_reveal(world), her_reach(world)), 0.0, 1.0);
+	float px = lit_rim_px * lit;
+	float sil = 1.0 - smoothstep(0.8 + px, 2.0 + px, facing / max(fwidth(facing), 1e-4));
+	vec3 body = hue * sil * (1.0 + lit_rim * lit);
 	if (tetrahedral > 0.0) {
 		float reflected = pow(1.0 - facing, 2.0);
-		body = hue * (0.035 + 0.19 * reflected + 0.10 * COLOR.r + 0.48 * bevel_rim);
+		body = hue * (0.035 + 0.19 * reflected + 0.10 * COLOR.r + 0.48 * bevel_rim * (1.0 + lit_rim * lit));
 	}
 	if (core_fill > 0.0) {
 		float first = distance(v_core_plane, core_spots.xy);
@@ -143,9 +150,9 @@ void fragment() {
 		float heart = 1.0 - smoothstep(0.0, radius, distance_to_core);
 		body = mix(body, light * (0.50 + 0.50 * heart), glow * 0.88);
 	}
-	if (tetra_tip.w > 0.0) {
-		float tip = 1.0 - smoothstep(0.13, 0.36, distance(v_shell_point, tetra_tip.xyz));
-		body = mix(body, vec3(1.0, 0.48, 0.42), tip * tetra_tip.w);
+	if (dash_cue.w > 0.0) {
+		float cue = 1.0 - smoothstep(0.13, 0.36, distance(v_shell_point, dash_cue.xyz));
+		body = mix(body, vec3(1.0, 0.48, 0.42), cue * dash_cue.w);
 	}
 	ALBEDO = mix(body, her_light, clamp(hit, 0.0, 1.0));
 	ALPHA = 1.0;

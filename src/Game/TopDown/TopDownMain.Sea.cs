@@ -198,7 +198,7 @@ public partial class TopDownMain
         float tilt = CameraRig.Tilt;
         var view = new Vector2(wide, tall / Mathf.Sin(Mathf.DegToRad(tilt)));
         float next = _world.Options.LumenGrowth
-            ? LumenTuning.BodyScale(_world.Player.Hp + 2f * LumenTuning.SizeStep * LumenTuning.Hp) : 1f;
+            ? LumenTuning.CameraScale(_world.Player.Hp + LumenTuning.CameraStep * LumenTuning.Hp) : 1f;
         float zoomAhead = Mathf.Max(1f, next / _camera.TrackedBodyScale);
         float lowerTilt = Mathf.Max(CameraRig.TiltLeast, tilt - 8f);
         var reserve = new Vector2(wide, tall / Mathf.Sin(Mathf.DegToRad(lowerTilt))) * zoomAhead;
@@ -345,15 +345,12 @@ public partial class TopDownMain
         _origin += new Vector2(by.X, by.Y);
         _camera.Shift(shift);
         _camera.SetWorldOrigin(_origin);
-        _snow.Shift(shift);
-        _plankton.Shift(shift);
         _bell.Shift(shift);
         _blight.Shift(shift);
-        _pearlCalls.Shift(shift);
+        _swells.Shift(new Vector2(shift.X, shift.Z));
         _memory.Shift(by);
         Timed("shift Place", () => _level.Place(Vector3.Zero, _origin));
         _level.SetSeaOrigin(_seaW);
-        MoveSeaLandmarks();
         Timed("shift SunMap", () => OctoShoots.Game.Fx.SunMap.Shifted(_map, OctoShoots.Game.Fx.SunLight.Direction, new Vector3(by.X, 0f, by.Y)));
         _seaSunStale = false;
         SyncSeaArena();

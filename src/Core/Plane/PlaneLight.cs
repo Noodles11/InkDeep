@@ -29,7 +29,7 @@ public static class LightTuning
     public const float LumenGain = 0.01f, BeamFaint = 0.4f;
     /// <summary>Her beam: a cone along her aim.</summary>
     public const float BeamReach = 16f, BeamHalfAngleDeg = 22f, BeamIntensity = 1.2f;
-    /// <summary>The innermost share of each beam ray that can reveal a creature.</summary>
+    /// <summary>The innermost share of each beam ray that can reveal a creature at reserve power.</summary>
     public const float BeamRevealCentre = 0.36f;
     public const float GlowShare = 0.55f, LanceConcentration = 1.65f, LanceRadius = 0.13f;
     /// <summary>
@@ -498,7 +498,8 @@ public sealed partial class PlaneWorld
 
     float CreatureBeamLight(LightEmitter beam, Vector2 at, float height, float radius, object creature)
     {
-        if (Options.BeamOnly && beam.Owner == Her && beam.Shape == LightShape.Cone && !InBeamCentre(beam, at, height))
+        if (Options.BeamOnly && Lumens <= LumenTuning.BeamReserve && beam.Owner == Her
+            && beam.Shape == LightShape.Cone && !InBeamCentre(beam, at, height))
             return 0f;
         return BeamLight(beam, at, height, radius, creature);
     }
@@ -592,7 +593,7 @@ public sealed partial class PlaneWorld
         _bodies.Clear();
         if (Run.Loadout.Shot.Pierce || Molten) return;
         foreach (var m in Murklings)
-            if (m.Alive && !m.Budding && !m.Clinging) _bodies.Add((m, m.Position, m.Body));
+            if (m.Present && !m.Budding && !m.Clinging) _bodies.Add((m, m.Position, m.Body));
         foreach (var w in Inkwardens)
             if (w.Alive) _bodies.Add((w, w.Position, WardenTuning.Radius));
         foreach (var b in Blotters)
@@ -747,6 +748,8 @@ public sealed partial class PlaneWorld
 
     /// <summary>All the light falling on a point, rock blocking it.</summary>
     public float LightAt(Vector2 at) => LightQuery.Total(Lights.All, at, LineOfSight);
+    /// <summary>Her own light here (her glow and beam, in sight): what outlines a shell or pearl it falls on (0.204.0).</summary>
+    public float HerLightAt(Vector2 at) => LightQuery.Total(System.Linq.Enumerable.Where(Lights.All, l => l.Owner == Her), at, LineOfSight);
 
     /// <summary>The brightest drinkable light a light-seeker at <paramref name="at"/> can see (null: none).</summary>
     public LightEmitter? BrightestLight(Vector2 at, float scan = LightTuning.Scan) =>

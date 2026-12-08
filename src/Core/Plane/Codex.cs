@@ -57,6 +57,8 @@ public static class Codex
             "A murkling that goes for you rather than for light. It winds up and flings its whole body at you along a straight line; swim out of it."),
         E("murk:backwake", CodexSection.Creatures, "Backwake", "Watch the ink it leaves behind.",
             "When light wakes it, it swims away and leaves a curved wake of ink. The wake draws tight, then the Backwake snaps back along it. Cut across the arc and take it from the side."),
+        E("murk:teleporter", CodexSection.Creatures, "Teleporter", "A round shell that folds into a point.",
+            "When your light wakes it, the water buckles inward. It reappears near you and flashes on the side it will dash toward. After two seconds, each hit it survives has a one-in-two chance of making it vanish again."),
         E("murk:shoal", CodexSection.Creatures, "Shoal murklings", "Small, quick, many.",
             "A school of small murklings that circles you together. Each is weak; all of them are not."),
         E("murk:prime", CodexSection.Creatures, "Murkling prime", "Five times the murkling.",
@@ -233,6 +235,7 @@ public static class Codex
         {
             MurkKind.Thrower => "murk:thrower",
             MurkKind.Backwake => "murk:backwake",
+            MurkKind.Teleporter => "murk:teleporter",
             MurkKind.Shoal => "murk:shoal",
             _ => "murk:basic",
         };

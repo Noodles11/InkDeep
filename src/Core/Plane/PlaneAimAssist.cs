@@ -22,7 +22,7 @@ public sealed partial class PlaneWorld
 
         foreach (var (kin, at) in CorruptedNow(includeClinging))
         {
-            if (Options.RubyMurklings && kin is Murkling { Activated: false, Clinging: false }) continue;
+            if (Options.RubyMurklings && kin is Murkling { Illuminated: false, Clinging: false }) continue;
             float radius = kin switch
             {
                 Murkling m => m.Body,

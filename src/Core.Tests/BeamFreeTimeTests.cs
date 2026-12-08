@@ -56,11 +56,11 @@ public class BeamFreeTimeTests
     }
 
     [Fact]
-    public void A_middling_murkling_is_freed_in_about_two_seconds_of_her_plain_beam()
+    public void A_middling_murkling_is_freed_in_about_four_seconds_of_her_plain_beam()
     {
         float mid = (MurkSizeTuning.Least + MurkSizeTuning.Most) * 0.5f;
         float t = Seconds(mid, 5f);
         _out.WriteLine($"{t:0.00} s (small {Seconds(MurkSizeTuning.Least, 5f):0.00}, big {Seconds(MurkSizeTuning.Most, 5f):0.00}, far {Seconds(mid, 10f):0.00})");
-        Assert.InRange(t, 1.5f, 2.5f);
+        Assert.InRange(t, 3.5f, 4.5f);
     }
 }

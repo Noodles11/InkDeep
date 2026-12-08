@@ -36,7 +36,7 @@ public sealed partial class PlaneWorld
     void StepKnocks()
     {
         foreach (var m in Murklings)
-            if (m.Alive && !m.Clinging && !m.Budding) Drift(ref m.Position, ref m.Knock, m.Body);
+            if (m.Present && !m.Clinging && !m.Budding) Drift(ref m.Position, ref m.Knock, m.Body);
         foreach (var b in Blotters)
             if (b.Alive && b.Rise <= 0f) Drift(ref b.Position, ref b.Knock, BlotterTuning.Radius);
         foreach (var w in Inkwardens)

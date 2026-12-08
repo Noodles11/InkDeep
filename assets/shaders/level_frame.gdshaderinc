@@ -109,16 +109,21 @@ float lf_reef_line(vec3 world) {
 // from LF_REEF_HIGH_FROM to LF_REEF_HIGH_FULL metres over it: a blue-noise dither, its threshold the screen's, shared by
 // every layer, so the gaps stay open through any stack of rock). She shows through that grain wherever she swims under
 // it (0.141.0: no cutout round her any more); her swimming layer and what lies under it always show, the cut through the
-// rock at her plane filled by its hatched cap (reef_plane_cap.gdshader).
+// rock at her plane filled by its hatched cap (reef_plane_cap.gdshader). Rock hanging over her plane's water keeps none
+// (lf_reef_dissolve_keeping, topdown_ground, 0.195.0): only walls rising from her plane's rock show the grain.
 const float LF_REEF_HIGH_FROM = 0.0, LF_REEF_HIGH_FULL = 1.5, LF_REEF_HIGH_FADE = 0.5;
 
-bool lf_reef_dissolve(vec3 world, vec2 frag, float strength) {
-	float coverage = 1.0 - smoothstep(LF_REEF_HIGH_FROM, LF_REEF_HIGH_FULL, world.y - reef_plane_y) * (1.0 - LF_REEF_HIGH_FADE) * strength;
+bool lf_reef_dissolve_keeping(vec3 world, vec2 frag, float strength, float kept) {
+	float coverage = 1.0 - smoothstep(LF_REEF_HIGH_FROM, LF_REEF_HIGH_FULL, world.y - reef_plane_y) * (1.0 - kept) * strength;
 	if (coverage >= 0.999) return false;
 	ivec2 size = textureSize(reef_dissolve_noise, 0);
 	float rank = texelFetch(reef_dissolve_noise, ivec2(frag) % size, 0).r;
 	float threshold = (rank * 255.0 + 0.5) / 256.0;
 	return threshold >= coverage;
+}
+
+bool lf_reef_dissolve(vec3 world, vec2 frag, float strength) {
+	return lf_reef_dissolve_keeping(world, frag, strength, LF_REEF_HIGH_FADE);
 }
 
 // True where something in front of her is cut away: its edge sharp (in the reef volume, dissolved).

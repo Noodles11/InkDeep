@@ -385,6 +385,10 @@ public partial class CombatView : Node3D
     readonly List<float> _pearlBorn = new();
     /// <summary>Each world pearl's own material (its look, and how pale its ritual has left it) and its light.</summary>
     readonly List<(ShaderMaterial? Look, OmniLight3D Light)> _pearlLooks = new();
+    /// <summary>Shells and pearls take on a purple outline where her light falls on them (lit_outline, 0.204.0).</summary>
+    static ShaderMaterial? _litOutline;
+    static ShaderMaterial LitOutline => _litOutline ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/lit_outline.gdshader") };
+    static void Outline(GeometryInstance3D mesh, float light) => mesh.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("lit"), Mathf.Clamp(light, 0f, 1f));
 
     /// <summary>Where her bell is now (the absorbing ritual circles it).</summary>
     public Vector3 HerAt;
@@ -491,6 +495,7 @@ public partial class CombatView : Node3D
             {
                 Mesh = new SphereMesh { Radius = PearlRadius, Height = 2f * PearlRadius, RadialSegments = 24, Rings = 12 },
                 MaterialOverride = look_ is not null ? look_ : new StandardMaterial3D { AlbedoColor = a, EmissionEnabled = true, Emission = b, EmissionEnergyMultiplier = 1.4f, Roughness = 0.15f, Metallic = 0.3f, RimEnabled = true, Rim = 1f },
+                MaterialOverlay = LitOutline,
             });
             var light = new OmniLight3D { LightColor = b.Lerp(Colors.White, 0.3f), LightEnergy = WorldPearlLight, OmniRange = WorldPearlReach, ShadowEnabled = false };
             node.AddChild(light);
@@ -1339,6 +1344,7 @@ void fragment() {
                 float tremble = pearl.Ritual > PearlRitual.Mimic ? 0.04f * Mathf.Sin(_time * 70f) : 0f;
                 _pearls[i].Scale = Vector3.One * (0.85f + tremble);
                 look?.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("pale"), pale);
+                Outline(_pearls[i].GetChild<MeshInstance3D>(0), 0f);
                 light.LightEnergy = WorldPearlLight * (1f - 0.85f * pale);
                 continue;
             }
@@ -1354,6 +1360,7 @@ void fragment() {
             _pearlLooks[i].Light.ShadowEnabled = resting && OctoShoots.Game.Settings.ViewOptions.Shadows;
             _pearls[i].Position = new Vector3(pearl.Position.X, y + drop, pearl.Position.Y);
             _pearls[i].Rotation = new Vector3(0f, _time * 0.7f, 0f);
+            Outline(_pearls[i].GetChild<MeshInstance3D>(0), world.HerLightAt(pearl.Position));
         }
         // The shattered pearl's pieces tumble out and dissolve.
         for (int i = _shards.Count - 1; i >= 0; i--)
@@ -1379,7 +1386,7 @@ void fragment() {
         foreach (var sh in world.Shells)
         {
             if (_shells.ContainsKey(sh)) continue;
-            var m = new MeshInstance3D { Mesh = OctoShoots.Game.Fx.NautilusShell.Mesh, MaterialOverride = OctoShoots.Game.Fx.NautilusShell.Material, CastShadow = GeometryInstance3D.ShadowCastingSetting.On, Scale = Vector3.One * ShellSize * ShellScale(sh.Kind) };
+            var m = new MeshInstance3D { Mesh = OctoShoots.Game.Fx.NautilusShell.Mesh, MaterialOverride = OctoShoots.Game.Fx.NautilusShell.Material, CastShadow = GeometryInstance3D.ShadowCastingSetting.On, Scale = Vector3.One * ShellSize * ShellScale(sh.Kind), MaterialOverlay = LitOutline };
             float phase = GD.Randf() * Mathf.Tau;
             // Lying in the reef it shimmers (a sweep of light over it, a breathing sheen) inside a soft pearly glow.
             m.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("shimmer"), 1f);
@@ -1405,6 +1412,7 @@ void fragment() {
             view.Halo.Position = view.Mesh.Position;
             float illumination = Mathf.Clamp(world.LightAt(sh.Position), 0f, 1f);
             view.Mesh.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("illumination"), illumination);
+            Outline(view.Mesh, world.HerLightAt(sh.Position));
             view.Halo.Visible = illumination > 0f;
             float rare = 1f + 0.35f * (int)sh.Kind;
             view.Halo.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("strength"), (0.27f + 0.12f * Mathf.Sin(_time * 2.6f + view.Phase)) * rare * illumination);

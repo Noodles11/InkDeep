@@ -33,6 +33,4 @@ public static class RunLaunch
     public static float Sunk { get; set; }
     /// <summary>The title showed her caption (its level's own title): the game's carries on as it was.</summary>
     public static bool Captioned { get; set; }
-    /// <summary>Where the water's motes were (the game's take their places, so none jump).</summary>
-    public static Godot.Vector3[]? Snow { get; set; }
 }

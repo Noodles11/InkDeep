@@ -93,7 +93,9 @@ public sealed partial class PlaneWorld
             foreach (var (beam, worth) in HerLights)
             {
                 if (core && beam.Shape == LightShape.Cone && (beam != Beam || !InCore(beam, at))) continue;
-                n += worth * BeamLight(beam, at, 0f, reach, boss);
+                float lit = worth * BeamLight(beam, at, 0f, reach, boss);
+                if (lit > 0f && beam != _aura) BeamOnMob = true;
+                n += lit;
             }
             if (n <= 0f) continue;
             BeamBurns = true;
@@ -137,6 +139,7 @@ public sealed partial class PlaneWorld
                 if (MathF.Abs(Vector2.Dot(way, boss.Facing)) > BossLightTuning.FlankCos) continue;
             }
             n += worth * light;
+            if (beam != _aura) BeamOnMob = true;
         }
         if (boss.Spec.Concept == BossConcept.SlamAndSigh)
         {

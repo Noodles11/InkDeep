@@ -323,7 +323,8 @@ public sealed partial class PlaneWorld
 
     /// <summary>An active battle: the arena is sealed, or a creature that has noticed her is close.</summary>
     public bool InBattle => BossBattle || Mobs.Any(m => m.Alive && m.Aggro && Vector2.Distance(m.Position, Player.Position) < PlaneCombatTuning.DiveSafeDistance)
-                            || Murklings.Any(m => m.Alive && !m.Budding && Vector2.Distance(m.Position, Player.Position) < PlaneCombatTuning.DiveSafeDistance);
+                            || Murklings.Any(m => m.Alive && !m.Budding && (m.Phasing
+                                || Vector2.Distance(m.Position, Player.Position) < PlaneCombatTuning.DiveSafeDistance));
 
     /// <summary>
     /// She may dive now (DESIGN-TOPDOWN §4.6): over a hole that is open (its leak sealed), and no battle on. On a template
@@ -707,7 +708,7 @@ public sealed partial class PlaneWorld
             case ActiveAction.ConchHorn:
                 foreach (var m in Murklings)
                 {
-                    if (!m.Alive || Vector2.Distance(m.Position, p.Position) > spec.Radius) continue;
+                    if (!m.Present || Vector2.Distance(m.Position, p.Position) > spec.Radius) continue;
                     var away = SafeNormalize(m.Position - p.Position);
                     if (away == Vector2.Zero) away = Vector2.UnitY;
                     if (m.Clinging) m.Position = p.Position + away * (Radius + m.Radius + 0.3f);
@@ -1425,7 +1426,7 @@ public sealed partial class PlaneWorld
             case PlaneMob mob when mob.Alive && shot.Hit?.Contains(mob) != true:
                 at = mob.Position;
                 break;
-            case Murkling m when m.Alive && !m.Budding && shot.Struck != m:
+            case Murkling m when m.Present && !m.Budding && shot.Struck != m:
                 at = m.Position;
                 break;
             case Thumpsquirt t when t.Alive && !t.Airborne && shot.Struck != t:

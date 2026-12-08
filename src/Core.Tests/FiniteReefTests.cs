@@ -19,9 +19,13 @@ public sealed class FiniteReefTests
     [InlineData(4321L)]
     [InlineData(21555082L)]
     [InlineData(59862L)]
-    public void TheRunNarrowsAndAllSwimPlanesLeadToTheBoss(long seed)
+    // The reef prototype (the crossover's rock, the plan cut into it) keeps every rule of the plan.
+    [InlineData(0L, true)]
+    [InlineData(4321L, true)]
+    [InlineData(59862L, true)]
+    public void TheRunNarrowsAndAllSwimPlanesLeadToTheBoss(long seed, bool crossoverRock = false)
     {
-        var reef = FiniteReef.For((ulong)seed);
+        var reef = FiniteReef.For((ulong)seed, crossoverRock: crossoverRock);
         int previousArea = int.MaxValue;
         var biomes = new HashSet<Biome>();
         for (int band = 1; band <= Crossover.FinalDepth; band++)
@@ -57,6 +61,9 @@ public sealed class FiniteReefTests
             }
 
             Assert.InRange(dives.Count, 2, 3);
+            for (int i = 0; i < dives.Count; i++)
+            for (int j = i + 1; j < dives.Count; j++)
+                Assert.True(Vector2.Distance(dives[i], dives[j]) >= PlaceRules.SameKindApart);
             Assert.True(places.Any(p => p.Kind == PoiKind.Shop && p.Facing is not null), $"Depth {band} has a carved shop.");
             Assert.True(places.Any(p => p.Kind == PoiKind.TreasureCave && p.Facing is not null), $"Depth {band} has a carved clam shelf.");
             foreach (var site in dives)
@@ -73,10 +80,12 @@ public sealed class FiniteReefTests
         Assert.True(biomes.Count >= 5);
     }
 
-    [Fact]
-    public void RockReservesTheOuterShellAcrossAllSlices()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RockReservesTheOuterShellAcrossAllSlices(bool crossoverRock)
     {
-        var reef = FiniteReef.For(0x5EAUL);
+        var reef = FiniteReef.For(0x5EAUL, crossoverRock: crossoverRock);
         for (int y = FiniteReef.MinSampleDepth; y <= FiniteReef.MaxSampleDepth; y++)
         for (int z = FiniteReef.MinCellZ; z <= FiniteReef.MaxCellZ; z++)
         for (int x = FiniteReef.MinCellX; x <= FiniteReef.MaxCellX; x++)

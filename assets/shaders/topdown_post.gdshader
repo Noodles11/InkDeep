@@ -1,4 +1,4 @@
-// The water (THEME-BIBLE Â§6.1 depth focus, Â§6.2 light, Â§6.9 post stack), drawn over the reef as one full-screen pass.
+// The water (THEME-BIBLE Ã‚Â§6.1 depth focus, Ã‚Â§6.2 light, Ã‚Â§6.9 post stack), drawn over the reef as one full-screen pass.
 // Everything is judged by its height against the swim level (0), where Clementine floats; that layer stays sharp.
 //   Below it the world blurs, more the deeper it lies; above it rock blurs into soft foreground silhouettes. The reef's
 //   colour is the same at every height, over the layer and under it, seen through one even water (turquoise in the
@@ -6,7 +6,7 @@
 //   God rays rake across the view: shafts of sunlight marched along each view ray through the water column, parallel
 //   to the sun, ending in the caustics they make below, cut off where the reef shades the water (SunMap). Never into
 //   the lens: the camera looks down.
-//   Her light glows in the water along every view ray, shadowed by the reef (light_field, DESIGN-TOPDOWN §5.3); her bell
+//   Her light glows in the water along every view ray, shadowed by the reef (light_field, DESIGN-TOPDOWN Â§5.3); her bell
 //   and her bubbles throw caustics on the floor.
 //   A faint refraction wobble, a grade (saturation, cool shadows, sunlit highlights) and a vignette tinted by the
 //   water, all deepening with Menace.
@@ -64,7 +64,7 @@ uniform float deep_fog = 0.06;
 /// is no reef of this level (the level below, down the shaft): it sinks into the water as far things do.
 uniform float reef_water = 3.0;
 uniform float far_water = 28.0;
-// Debug (F1 "Floor fog", --dbg-nofog): off, the floor below her plane is seen clear — no murk, no depth blur.
+// Debug (F1 "Floor fog", --dbg-nofog): off, the floor below her plane is seen clear â€” no murk, no depth blur.
 uniform bool floor_fog = true;
 // Prism Pearl's split (CameraRig.Aberrate): the picture's red and blue pulled apart from its middle for a moment, 0..1.
 uniform float aberration = 0.0;
@@ -84,7 +84,7 @@ uniform float below_fog = 0.0;
 uniform float below_fog_depth = 5.0;
 uniform float unlit_saturation = 1.0;
 uniform float unlit_dim = 1.0;
-// Readability (docs/GAME.md §11): outside her light the reef's values are drawn together toward a quiet mid-dark
+// Readability (docs/GAME.md Â§11): outside her light the reef's values are drawn together toward a quiet mid-dark
 // (unlit_flatten: how far), the brightest of the reef is rolled off so nothing of it outshines her (highlight_knee: the
 // brightness it starts at, 0 off).
 uniform float unlit_flatten = 0.0;
@@ -92,8 +92,8 @@ uniform float highlight_knee = 0.0;
 // Her seat: the reef right under her held darker (her_seat: by how much at its middle, over about a metre), so her
 // bell stands off her own pool of light instead of melting into it.
 uniform float her_seat = 0.0;
-// The mountains' tall tops (DESIGN-TOPDOWN §4.1): above peak_from metres over her plane, rock softens further out of
-// focus, rising to full over peak_span — so the range reads as distant and calm, and the floor she plays on stays the
+// The mountains' tall tops (DESIGN-TOPDOWN Â§4.1): above peak_from metres over her plane, rock softens further out of
+// focus, rising to full over peak_span â€” so the range reads as distant and calm, and the floor she plays on stays the
 // sharpest thing on screen.
 uniform float peak_from = 4.0;
 uniform float peak_span = 6.0;
@@ -103,7 +103,7 @@ uniform vec3 player_pos = vec3(0.0);
 /// The bubbles' halos' strength (her own glow in the water is light_field's in-scatter).
 uniform float halo_strength = 0.16;
 /// Light bubbles (docs/archive/LIGHT-BUBBLES.md): up to 16 small halos on the swim layer, from her bubbles and the blooms they
-/// leave where they pop: x, z (world), radius (metres), strength (a share of her halo's, ≤ 0.4).
+/// leave where they pop: x, z (world), radius (metres), strength (a share of her halo's, â‰¤ 0.4).
 uniform vec4 bubble_lights[16];
 // Pearls' glows (xz, radius, strength): a clam room's filling the room and spilling from its mouth (ClamRoomView), and
 // each pearl lying loose or on a stand its own, laid over the water's veil so it reads through the depth; round each
@@ -113,21 +113,13 @@ uniform int clam_count = 0;
 // Each glow in its pearl's colour.
 uniform vec3 clam_colors[12];
 uniform int bubble_count = 0;
-// Fish far under her plane (DeepShoals): x, z (world), how far under it, length; their heading (xy), tail's beat, softness.
-uniform vec4 deep_fish[16];
-uniform vec4 deep_fish_ways[16];
-uniform int deep_fish_count = 0;
-/// How much a fish's shadow darkens what lies under it.
-uniform float deep_fish_shade = 0.65;
-/// Swells in the water where she set off, turned or dashed (WaterSwells): x, z (world), age 0 → 1, strength; and the
+/// Swells in the water where she set off, turned or dashed (WaterSwells): x, z (world), age 0 â†’ 1, strength; and the
 /// way she was going (x, z; none for a ring) and its reach (a share of 2.6 m; 0 for 1). A faint spreading ring of
 /// refraction at her plane, strongest behind her.
 uniform vec4 swells[16];
 uniform vec4 swell_dirs[16];
 uniform int swell_count = 0;
-// Pearl calls: front x/z, direction angle and strength. A short arc travels toward her without widening into a ring.
-uniform vec4 pearl_calls[3];
-uniform int pearl_call_count = 0;
+
 // The currents (CurrentView): over her plane, how far along its course each point lies (m), how far off to its side (m),
 // how strongly it shows and which current it is; and each current's roll along its course (m) and strength.
 uniform sampler2D current_map : filter_linear, repeat_disable;
@@ -151,6 +143,16 @@ uniform vec2 pull_directions[4];
 uniform int pull_count = 0;
 // The bubble vaults dissolving as they rise past her (VaultView.Heats, 0.169.0): where (x, z), how far (m), how hot (0..1).
 uniform vec4 heats[4];
+// Dive shaft centres, outer radii and strengths, with the destination biome's tint.
+uniform int dive_current_count = 0;
+uniform vec4 dive_currents[4];
+uniform vec3 dive_colours[4];
+// The water's draw toward the nearest funnel (0.202.0): its bend, how fast its shimmer runs in (m/s), how far it
+// rises toward a funnel (m) and its share far out.
+uniform float exit_flow_gain = 0.5;
+uniform float exit_flow_speed = 1.2;
+uniform float exit_flow_reach = 30.0;
+uniform float exit_flow_far = 0.25;
 uniform int heat_count = 0;
 uniform vec4 oral_arm_heat = vec4(0.0);
 uniform vec2 oral_arm_heading = vec2(0.0, -1.0);
@@ -162,10 +164,10 @@ uniform int hole_count = 0;
 // they read against a floor painted in the water's wash).
 uniform float hole_shade = 1.0;
 // Blasts' marks (CameraRig.AddBlur): where a burst of her light went off, a small round smear of the picture on her
-// plane — a zoom blur drawn in toward its middle — that fades: world x, z, age (0 → 1), radius (m).
+// plane â€” a zoom blur drawn in toward its middle â€” that fades: world x, z, age (0 â†’ 1), radius (m).
 uniform vec4 blurs[4];
 uniform int blur_count = 0;
-// The crossover's ink look (docs/proposals/CROSSOVER.md §12, CameraRig.SetInk), 0 off .. 1: the world in flat washes
+// The crossover's ink look (docs/proposals/CROSSOVER.md Â§12, CameraRig.SetInk), 0 off .. 1: the world in flat washes
 // of ash and ink with a halftone at the soft edge of each step, bold brush lines round the rock and what lies at her
 // plane, the unlit water near-black blue; her light a sunset (white, gold, hot coral, a magenta rim), and what it shows
 // or has cleansed keeps its colour, its lines traced in coral and magenta light. (The paper's grain lies over all of
@@ -181,7 +183,7 @@ uniform sampler2D passage_normals : hint_normal_roughness_texture, filter_neares
 uniform vec3 ink_tint = vec3(0.32, 0.5, 0.85);
 // Her shots' light on the reef (LightMemory.ShotSpread, ShotShown, via CameraRig.SetShotLight).
 // The world's dithering (the ink look): the whole picture under the pass (the rock, the water, her light on them) is
-// drawn in a few tones of brightness, the steps between them an ordered (8 × 8 Bayer) dither fixed to the world (dither_cell metres a cell, so it never
+// drawn in a few tones of brightness, the steps between them an ordered (8 Ã— 8 Bayer) dither fixed to the world (dither_cell metres a cell, so it never
 // crawls as the camera moves); the washes' soft edges dither too, in place of the halftone dots. (Clementine, her shots and
 // the HUD are drawn after the pass and stay clean.) 0: off.
 uniform float dither = 1.0;
@@ -200,7 +202,7 @@ const vec3 INK_WATER = vec3(0.012, 0.022, 0.05);
 global uniform vec3 her_light;
 global uniform vec3 her_warm;
 #define bubble_color her_light
-/// A big-merge kill: a white lift at the screen's edges only, 1 → 0 over 60 ms.
+/// A big-merge kill: a white lift at the screen's edges only, 1 â†’ 0 over 60 ms.
 uniform float edge_flash = 0.0;
 /// The faint refraction wobble (0 with reduced motion).
 /// The absolute position (xz) of the world's origin: the god rays never jump after a dive.
@@ -208,7 +210,7 @@ uniform vec2 world_origin = vec2(0.0);
 uniform float wobble = 1.0;
 /// Verification (--dbg-lightview): 1 shows where the sun reaches (yellow) and her light reaches (orange) on what is drawn.
 uniform int debug_view = 0;
-// The camera's tilt (CameraRig): how far south of a point what lies a metre under it shows (0.577 tilted 60°, 0 from
+// The camera's tilt (CameraRig): how far south of a point what lies a metre under it shows (0.577 tilted 60Â°, 0 from
 // straight overhead), and how much a level disc is squashed up the screen (0.866; 1 overhead).
 uniform float look_slant = 0.977;
 uniform float look_squash = 0.866;
@@ -260,46 +262,6 @@ float value_noise(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
 	vec2 u = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y);
-}
-
-// Two layers of suspended silt, projected at different heights so they separate as the camera tilts. Each fades in
-// only where there's enough water between the swim plane and the first surface the ray hits.
-vec3 reef_water_layers(vec3 color, vec3 origin, vec3 ray, float gap, vec3 tint, vec2 frag) {
-	float across = smoothstep(0.9, 6.0, gap);
-	float deep = smoothstep(6.0, 17.0, gap);
-	float down = 1.0 / min(ray.y, -0.001);
-	vec2 surface = origin.xz + ray.xz * (reef_plane_y - origin.y) * down + world_origin;
-	vec2 shift = -ray.xz * down;
-	float t = TIME * wobble;
-	vec2 near = surface + shift * 3.5 + vec2(-0.25, 0.11) * t;
-	vec2 far = surface + shift * 12.0 + vec2(0.14, 0.09) * t;
-	float swell = value_noise(far * vec2(0.17, 0.29) + 71.0);
-	vec2 streak = vec2(near.x + 0.7 * near.y, near.y + 1.8 * swell);
-	float silt = value_noise(streak * vec2(0.32, 0.83));
-	float near_haze = across * (smoothstep(0.18, 0.85, silt) - 0.5);
-	float far_haze = deep * (smoothstep(0.15, 0.83, swell) - 0.5);
-	color = max(color + tint * (0.28 * near_haze + 0.48 * far_haze), vec3(0.0));
-
-	// Use the foreground's blue-noise ranks as a fine change in value. Keep the deeper surfaces fully visible.
-	ivec2 size = textureSize(reef_dissolve_noise, 0);
-	float rank = texelFetch(reef_dissolve_noise, ivec2(frag) % size, 0).r;
-	return color * (1.0 + (rank - 0.5) * 0.22 * across);
-}
-
-// A fish's vague shadow at this point of its own depth, 0..1: one soft shape for them all, a long body bending as it swims
-// and a fanned tail beating behind it, in units of its length (nose +0.5).
-float fish_shadow(vec2 p, vec4 fish, vec4 way) {
-	vec2 o = (p - fish.xy) / fish.w;
-	float u = dot(o, way.xy), v = dot(o, vec2(-way.y, way.x));
-	if (abs(u) > 1.3 || abs(v) > 0.9) return 0.0;
-	float soft = way.w * way.w;
-	float aft = clamp(0.5 - u, 0.0, 1.3);
-	v += sin(aft * 5.0 - way.z) * 0.07 * aft * aft;
-	float body = exp(-(u * u / 0.11 + v * v / 0.012) / soft);
-	float t = u + 0.5;
-	float fan = 0.05 + 0.4 * max(-t, 0.0);
-	float tail = exp(-(v * v) / (fan * fan * soft)) * smoothstep(-0.44, -0.16, t) * (1.0 - smoothstep(-0.06, 0.08, t));
-	return max(body, tail * 0.8) / sqrt(way.w);
 }
 
 // How far into the view this pixel's surface lies (metres).
@@ -391,14 +353,14 @@ vec2 ink_line(float h, vec2 wp, vec2 uv, vec2 frag, mat4 ip, mat4 iv, vec2 viewp
 	return vec2(max(rim * dry, floor_line), art_outline(uv, frag, ip, iv, viewport) * 0.9);
 }
 
-// The reef's halftone screen (the ink look), fixed to the world (about 0.22 m a cell): 45° dots, the threshold field they
+// The reef's halftone screen (the ink look), fixed to the world (about 0.22 m a cell): 45Â° dots, the threshold field they
 // grow by. Every biome has it (only its ink's tint differs).
 float ink_screen(vec2 wp) {
 	vec2 g = mat2(vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071)) * wp * 4.5;
 	return length(fract(g) - 0.5) * 1.414;
 }
 
-// An 8 × 8 Bayer threshold (0..1) for a cell: the bits of x and x ^ y interleaved and reversed, the classic ordered dither.
+// An 8 Ã— 8 Bayer threshold (0..1) for a cell: the bits of x and x ^ y interleaved and reversed, the classic ordered dither.
 float bayer8(vec2 cell) {
 	ivec2 i = ivec2(mod(cell, 8.0));
 	int x = i.x, xy = i.x ^ i.y;
@@ -424,7 +386,7 @@ float ink_motif(vec2 wp) {
 }
 
 // The reef's relief (the ink look), from its surface's height (the sun's map, sunlight.gdshaderinc): x its slopes lit from
-// the north-west (0..1), y how far it stands proud of what is round it (+ a crest, − a hollow at a wall's foot, metres),
+// the north-west (0..1), y how far it stands proud of what is round it (+ a crest, âˆ’ a hollow at a wall's foot, metres),
 // z the terrain's own height there (what stands higher than it is a thing on it: a wreck's timbers, a fallen wall).
 vec3 ink_relief(vec3 p) {
 	if (sun_has_shadow < 0.5) return vec3(0.6, 0.0, p.y);
@@ -487,29 +449,50 @@ uniform float study_layer_haze = 0.12;
 uniform float study_over_black = 0.82;
 // The lower layers' blur: this many pixels more a layer.
 uniform float study_layer_blur = 1.2;
-// Marine snow at three depths, the film's grain and the frame's dark corners.
-uniform float snow_strength = 0.05;
-uniform float grain_strength = 0.035;
 uniform float corner_dark = 0.4;
+
+// (0.201.0) Clear value ranges, by the paint's own lightness in units of the sea colour's (study_sea): under her plane
+// what is dark (under layer_split: rock cut at her plane) stays rock, at most layer_rock; the rest reads as the water,
+// mid-dark round layer_water, its own light and shade kept at layer_contrast (so the walls going down no longer shine
+// pale), muted (layer_mute) and sunk (layer_sink) each layer further down. Rock over her plane is held to layer_rock
+// too, darker than any water. Her light lifts both as before.
+uniform float layer_water = 0.42;
+uniform float layer_contrast = 0.3;
+uniform float layer_mute = 0.6;
+uniform float layer_sink = 0.9;
+uniform float layer_rock = 0.06;
+uniform float layer_split = 0.07;
+const vec3 LAYER_LUMA = vec3(0.2126, 0.7152, 0.0722);
+
+// The sea the bands are placed on: the depth's own (study_sea) sinks to a third with the menace, which left the deep
+// depths' water as dark as their rock; this one sinks only a little, so the water stays mid-dark all the way down.
+// (Its brightness from the hue's colour alone: a habitat's local water tint can be a dark one, or none at all, then the
+// depth's own hue.)
+vec3 layer_sea(vec3 hue) {
+	float most = max(hue.r, max(hue.g, hue.b));
+	return (most > 0.02 ? hue / most : study_hue()) * mix(0.125, 0.095, smoothstep(0.0, 0.75, clamp(reef_menace * 1.2, 0.0, 1.0)));
+}
+
+// (Read in units of the depth's own sea, placed in units of layer_sea.)
+vec3 band_under(vec3 paint, float k, float light, vec3 water_hue) {
+	vec3 hue = max(water_hue.r, max(water_hue.g, water_hue.b)) > 0.02 ? water_hue : study_hue();
+	float own = max(dot(study_sea(hue), LAYER_LUMA), 1e-4), placed = dot(layer_sea(water_hue), LAYER_LUMA);
+	float l = dot(paint, LAYER_LUMA) / own;
+	float w = layer_water * pow(layer_sink, k);
+	float water = w * (1.0 + layer_contrast * pow(layer_mute, k) * (clamp(l / w, 0.5, 1.8) - 1.0));
+	float shown = mix(min(l, layer_rock), water, smoothstep(0.8 * layer_split, 1.3 * layer_split, l));
+	return mix(paint * shown * placed / max(l * own, 1e-5), paint, clamp(light, 0.0, 1.0));
+}
+
+vec3 band_over(vec3 paint, float light, vec3 water_hue) {
+	float l = dot(paint, LAYER_LUMA) / max(dot(layer_sea(water_hue), LAYER_LUMA), 1e-4);
+	return l > layer_rock ? paint * mix(layer_rock / l, 1.0, clamp(light, 0.0, 1.0)) : paint;
+}
 
 // Which layer a depth under her plane lies in: whole steps, each edge eased over the last tenth of its step.
 float study_layer(float under) {
 	float x = under / study_layer_step;
 	return floor(x) + smoothstep(0.9, 1.0, fract(x));
-}
-
-// Marine snow: specks drifting at the height y (world), each layer its own drift; 0..1.
-float marine_snow(vec3 origin, vec3 ray, float y, float cell, vec2 drift) {
-	float t = (y - origin.y) / min(ray.y, -1e-3);
-	if (t <= 0.0) return 0.0;
-	vec2 p = (origin.xz + ray.xz * t + world_origin + drift * TIME) / cell;
-	vec2 id = floor(p);
-	float seed = hash12(id + 7.3);
-	if (seed < 0.55) return 0.0;
-	vec2 at = vec2(hash12(id + 1.7), hash12(id + 9.1)) * 0.7 + 0.15;
-	float d = length((fract(p) - at) * cell);
-	float r = cell * 0.012 * (0.6 + seed);
-	return (1.0 - smoothstep(r * 0.4, r, d)) * (0.5 + 0.5 * sin(TIME * (0.6 + seed) + seed * 40.0));
 }
 
 // The Lantern look's paint at a point of the screen (h: its height over the swim level; the open deep's -40).
@@ -518,7 +501,8 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 	float depth = texture(depth_tex, uv).r;
 	if (depth <= 1e-6) {
 		h = -40.0;
-		return void_color;
+		// (0.201.0) In the reef volume the open deep is water too: the water's band, a layer down.
+		return reef_volume > 0.5 ? layer_sea(water_hue) * layer_water * layer_sink : void_color;
 	}
 	vec4 view = inv_proj * vec4(uv * 2.0 - 1.0, depth, 1.0);
 	view.xyz /= view.w;
@@ -535,10 +519,11 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 	float hollow = hole_at(world);
 	vec3 reef = paint_reef(world, h, normal, value, hollow, light, to_light / max(length(to_light), 0.01), rock_hue, water_hue);
 	vec3 paint = reef;
+	bool object = packed_normal.a > 0.5 / 255.0 && packed_normal.a < 254.5 / 255.0;
 	// Only rock takes the reef's paint: the rock shaders mark it with roughness 0 (stored as 0, or 1 once flagged
 	// moving); a creature, a clam's shell or any other object keeps the look its own shader gives it.
 	// (0.144.0: graded to the biome's hue too, partly; what shines, her body, a pearl, a burst, keeps its colour.)
-	if (packed_normal.a > 0.5 / 255.0 && packed_normal.a < 254.5 / 255.0)
+	if (object)
 		paint = study_grade(raw, 0.6 * (1.0 - smoothstep(0.22, 0.5, max(raw.r, max(raw.g, raw.b)))), rock_hue);
 	// The cutout's cap (topdown_ground's, flat at the cut's height, LevelView.CapHeight).
 	// (Its hatching blends into the reef's top: the stone's own paint there, the strokes and the fine-liner a lighter
@@ -559,8 +544,12 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 			// rows with the depth buffer's precision.)
 			float top = mix(1.0, study_layer_top, smoothstep(0.15, 0.6, under));
 			paint = mix(paint * top * pow(study_layer_dark, k), void_color * 0.8, min(study_layer_haze * k * haze, 0.85));
-		} else
+			// (The hatched cap at her plane, read a hair under it by the depth's precision, is rock, not water.)
+			if (!object) paint = under < 0.15 ? band_over(paint, light, water_hue) : band_under(paint, k, light, water_hue);
+		} else {
 			paint = mix(paint, rock_hue * 0.006, study_over_black * smoothstep(0.0, 0.6, -under) * (1.0 - 0.75 * clamp(light, 0.0, 1.0)));
+			if (!object) paint = band_over(paint, light, water_hue);
+		}
 	} else
 		// The deeper, the darker.
 		paint *= mix(1.0, study_deep_dark, smoothstep(0.0, study_deep_full, study_focus_low - h));
@@ -571,12 +560,13 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 
 // The water's bending of the picture at a point of the screen (uv offset): her swells, the leaks' hot air (times
 // hot_gain), the currents and the wakes. Reports the swell density and the glints of the wakes and pulls.
-vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float swell_density, out float wake_glint, out float pull_glint) {
+vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float swell_density, out float wake_glint, out float pull_glint, out vec3 dive_glow) {
 	vec2 shift = vec2(0.0);
 	swell_density = 0.0;
 	wake_glint = 0.0;
 	pull_glint = 0.0;
-	if (swell_count > 0 || pearl_call_count > 0 || current_count > 0 || leak_count > 0 || pull_count > 0 || heat_count > 0 || oral_arm_heat.w > 0.0 || wake_gain > 0.0) {
+	dive_glow = vec3(0.0);
+	if (swell_count > 0 || current_count > 0 || leak_count > 0 || pull_count > 0 || heat_count > 0 || dive_current_count > 0 || oral_arm_heat.w > 0.0 || wake_gain > 0.0) {
 		vec3 cam, ray;
 		view_ray(uv, ip, iv, cam, ray);
 		vec3 sp = cam + ray * ((swim_level + 0.4 - cam.y) / min(ray.y, -1e-3));
@@ -602,6 +592,12 @@ vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float sw
 			bool inward = swell_dirs[i].w < 0.0;
 			float snap = abs(swell_dirs[i].w) > 0.0 ? abs(swell_dirs[i].w) : 2.0;
 			float front = inward ? mix(2.6 * reach, 0.05, pow(age, 1.0 / snap)) : mix(0.25, 2.6 * reach, 1.0 - pow(1.0 - age, snap));
+			if (inward && snap >= 8.0) {
+				// The Teleporter's inward ripple springs past its endpoint and settles at the centre.
+				float left = age - 1.0;
+				float spring = 1.0 + left * left * (2.55 * left + 1.55);
+				front = abs(mix(2.6 * reach, 0.0, spring)) + 0.05;
+			}
 			float width = (0.35 + 0.55 * age) * sqrt(reach);
 			// A sharp leading edge, a softer wake behind it.
 			float ahead = r - front;
@@ -612,24 +608,11 @@ vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float sw
 			bend += ((inward ? -out_dir : out_dir) * 0.6 + eddy) * k;
 			swell_density += k;
 		}
-		for (int i = 0; i < pearl_call_count; i++) {
-			vec4 call = pearl_calls[i];
-			vec2 heading = vec2(cos(call.z), sin(call.z));
-			vec2 from = q - call.xy;
-			float across = dot(from, vec2(-heading.y, heading.x)) / 2.8;
-			float lead = dot(from, heading) + 0.96 * across * across;
-			if (abs(across) >= 1.0 || abs(lead) > 2.0) continue;
-			float width = lead > 0.0 ? 0.33 : 0.77;
-			float edge = lead / width;
-			float band = exp(-edge * edge) * (1.0 - smoothstep(0.55, 1.0, abs(across)));
-			float heat = call.w * band * mix(0.7, 1.0, patch);
-			bend += (heading * 0.56 + eddy * 1.05) * heat;
-			swell_density += heat * 0.55;
-		}
+
 		// Metres on her plane to the screen (east is right, south, +z, is down): the framing shows about 25.6 m top to
 		// bottom.
 		shift += bend * 2.5 / 25.6 * vec2(vp.y / vp.x, 1.0) * wobble;
-		// The leaks: hot air over each one's disc, where the ink comes through (the framing's 60° tilt taken out of its
+		// The leaks: hot air over each one's disc, where the ink comes through (the framing's 60Â° tilt taken out of its
 		// height).
 		for (int i = 0; i < leak_count; i++) {
 			vec2 d = (sp.xz - leaks[i].xy) * vec2(1.0, look_squash);
@@ -669,6 +652,45 @@ vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float sw
 			vec2 hb = vec2(value_noise(hq + 7.3) - 0.5, value_noise(hq * 1.15 + 23.9) - 0.5);
 			float hot = (1.0 - smoothstep(h.z * 0.35, h.z, r)) * h.w;
 			shift += (hb * 1.4 + eddy * 0.4) * hot / 25.6 * vec2(vp.y / vp.x, 1.0);
+		}
+		// The phase advances as the wave travels to smaller radii, drawing the water down the shaft.
+		for (int i = 0; i < dive_current_count; i++) {
+			vec4 shaft = dive_currents[i];
+			vec2 delta = sp.xz - shaft.xy;
+			float distance_to_center = length(delta);
+			float r = distance_to_center / shaft.z;
+			if (r >= 1.0) continue;
+			vec2 radial = delta / max(distance_to_center, 0.001);
+			vec2 tangent = vec2(-radial.y, radial.x);
+			float angle = atan(radial.y, radial.x + 0.00001);
+			float phase = 3.0 * angle + 16.0 * r + 6.0 * TIME * wobble + big * 0.6;
+			float crest = 0.5 + 0.5 * cos(phase);
+			float gradient = (1.0 - smoothstep(0.05, 1.0, r)) * shaft.w;
+			float wave = smoothstep(0.28, 0.95, crest) * smoothstep(0.05, 0.24, r);
+			vec2 swirl = (0.50 * radial + 0.82 * tangent + 1.35 * eddy) * wave;
+			shift += (eddy * 0.42 + swirl) * gradient * wobble * hot_gain / 25.6 * vec2(vp.y / vp.x, 1.0);
+			// A trace of the light under the funnel catches in the water above its mouth.
+			dive_glow += dive_colours[i] * gradient * (0.006 + wave * 0.018);
+		}
+		// The water's slow draw toward the nearest way down (0.202.0): a faint hot-air shimmer carried to the nearest
+		// funnel, stronger the nearer it; a background to everything else. (Faded where two funnels' waters meet.)
+		if (dive_current_count > 0 && exit_flow_gain > 0.0) {
+			float d1 = 1e9, d2 = 1e9;
+			vec2 to = vec2(0.0);
+			for (int i = 0; i < dive_current_count; i++) {
+				if (dive_currents[i].w < 0.05) continue;
+				vec2 delta = dive_currents[i].xy - sp.xz;
+				float d = length(delta);
+				if (d < d1) { d2 = d1; d1 = d; to = delta; } else if (d < d2) { d2 = d; }
+			}
+			if (d1 < 1e8) {
+				vec2 fq = sp.xz - to / max(d1, 1e-3) * TIME * exit_flow_speed * wobble;
+				vec2 fa = vec2(value_noise(fq * 1.3 + 5.1) - 0.5, value_noise(fq * 1.3 + 31.7) - 0.5);
+				vec2 fb = vec2(value_noise(fq * 3.1 + 13.9) - 0.5, value_noise(fq * 3.1 + 47.3) - 0.5);
+				float near = 1.0 - smoothstep(0.0, exit_flow_reach, d1);
+				float amount = mix(exit_flow_far, 1.0, near * near) * smoothstep(0.0, 4.0, d2 - d1);
+				shift += (fa + fb * 0.6) * amount * exit_flow_gain / 25.6 * vec2(vp.y / vp.x, 1.0);
+			}
 		}
 		// The oral arm sheds a thin cone of shimmering water along the strike.
 		if (oral_arm_heat.w > 0.0 && oral_arm_heat.z > 0.05) {
@@ -735,7 +757,6 @@ void fragment() {
 	vec3 rock_hue = study_hue();
 	vec3 water_hue = rock_hue;
 	float biome_haze = 1.0;
-	float biome_silt = 1.0;
 	if (reef_biome_on > 0.5 && reef_volume > 0.5) {
 		vec3 sample_at = world;
 		if (open_deep) {
@@ -749,7 +770,6 @@ void fragment() {
 		rock_hue = local_rock.rgb;
 		water_hue = local_water.rgb;
 		biome_haze = max(0.0, biome_haze + 2.0 * local_rock.a - reef_biome_baseline.x);
-		biome_silt = max(0.0, biome_silt + 2.0 * local_water.a - reef_biome_baseline.y);
 	}
 	if (painted_study && debug_view == 0) {
 		float menace = clamp(reef_menace * 1.2, 0.0, 1.0);
@@ -759,7 +779,8 @@ void fragment() {
 		// The water bends the picture here too (her swells, the leaks' hot air, the currents, the wakes): the paint is
 		// read through it, the hot air stronger (study_hot_gain) so it shows over the painted reef.
 		float swell_density, wake_glint, pull_glint;
-		vec2 suv = uv + water_bend(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE, study_hot_gain, swell_density, wake_glint, pull_glint) * study_bend_gain;
+		vec3 dive_glow;
+		vec2 suv = uv + water_bend(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE, study_hot_gain, swell_density, wake_glint, pull_glint, dive_glow) * study_bend_gain;
 		vec3 paint = study_paint(suv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX, CAMERA_POSITION_WORLD,
 			void_color, rock_hue, water_hue, biome_haze, h0);
 		// Out of focus: the paint gathered from a disc round the pixel, as wide as the layer lies far from her plane
@@ -791,7 +812,6 @@ void fragment() {
 		if (reef_water_fx && reef_gap > 0.9) {
 			vec3 cam, ray;
 			view_ray(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, cam, ray);
-			paint = reef_water_layers(paint, cam, ray, reef_gap, void_color, FRAGCOORD.xy);
 			// (0.144.0) A sheet of haze at each layer's step, drifting, between her plane and what the ray meets: the
 			// lower the layer, the more sheets over it.
 			float down = 1.0 / min(ray.y, -0.001);
@@ -804,24 +824,6 @@ void fragment() {
 			}
 		}
 		paint += vec3(0.54, 0.72, 0.76) * wake_glint * 0.064;
-		// Marine snow at three depths (over her plane, just under it, deep down), each drifting its own way: dim, never
-		// as bright as her.
-		if (reef_volume > 0.5 && snow_strength > 0.0) {
-			vec3 cam, ray;
-			view_ray(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, cam, ray);
-			float far = open_deep ? 1e5 : distance(cam, world);
-			vec3 snow_col = water_hue * 0.4 + vec3(0.25);
-			float s = 0.0;
-			for (int i = 0; i < 3; i++) {
-				float y = reef_plane_y + (i == 0 ? 3.0 : i == 1 ? -2.0 : -7.0);
-				float t = (y - cam.y) / min(ray.y, -1e-3);
-				if (t > far) continue;
-				float cell = i == 0 ? 1.6 : i == 1 ? 1.1 : 0.8;
-				vec2 drift = i == 0 ? vec2(0.22, 0.05) : i == 1 ? vec2(-0.12, 0.08) : vec2(0.05, -0.04);
-				s += marine_snow(cam, ray, y, cell, drift) * (i == 0 ? 1.0 : i == 1 ? 0.7 : 0.4);
-			}
-			paint += snow_col * snow_strength * s * biome_silt;
-		}
 		// A compact glow is visible around her bell even over a floor beyond the lamp's reach.
 		// Integrate only the water above the swimming plane, stopping at any nearer surface.
 		if (her_glow_on > 0.5 && her_scatter > 0.0) {
@@ -834,11 +836,11 @@ void fragment() {
 			vec3 pearl = mix(her_show_light, vec3(1.0, 0.81, 0.60), 0.31);
 			paint += pearl * min(1.20 * glow, 0.09) * falloff;
 		}
-		// (0.144.0) The film's grain and the frame's dark corners.
-		paint *= 1.0 + (hash12(FRAGCOORD.xy + fract(TIME * 7.13) * 311.0) - 0.5) * 2.0 * grain_strength;
+		// The frame's dark corners (no film grain since 0.194.0: it speckled the water).
 		vec2 corner = (uv - 0.5) * vec2(VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, 1.0);
 		paint *= 1.0 - corner_dark * smoothstep(0.4, 1.0, length(corner));
 		paint += vec3(0.018, 0.014, 0.035) * min(pull_glint, 1.0);
+		paint += dive_glow;
 		ALBEDO = mix(paint, vec3(0.84, 0.76, 0.63), edge_flash * 0.30);
 	} else {
 	float below = open_deep ? 40.0 : max(-h - focus_below, 0.0);
@@ -862,11 +864,12 @@ void fragment() {
 	// Refraction: the picture swims very slightly, more for what lies deeper.
 	vec2 wob = vec2(sin(uv.y * 38.0 + TIME * 1.3 + uv.x * 9.0), cos(uv.x * 31.0 + TIME * 1.1 - uv.y * 7.0));
 	vec2 suv = uv + wob * wobble * (0.0006 + 0.0012 * smoothstep(0.0, 6.0, below));
-	// Her swells: where this pixel's ray crosses her plane, a ring of moving water spreading from where she pushed off —
+	// Her swells: where this pixel's ray crosses her plane, a ring of moving water spreading from where she pushed off â€”
 	// the currents' shimmer (CurrentView): the picture wavers, bent by eddies of denser water boiling as they go, and is
 	// shoved outward along the ring; the water thickens a shade where it passes. No surface ripple, no lines.
 	float swell_density, wake_glint, pull_glint;
-	suv += water_bend(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE, 1.0, swell_density, wake_glint, pull_glint);
+	vec3 dive_glow;
+	suv += water_bend(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE, 1.0, swell_density, wake_glint, pull_glint, dive_glow);
 
 	float hole_deep = hole_at(world);
 
@@ -891,7 +894,7 @@ void fragment() {
 	if (reef_water_fx && !open_deep && (reef_art == 0 || reef_art == 5)) lod += 0.65 * smoothstep(0.9, 10.0, reef_gap);
 	vec3 col = blurred(suv, lod);
 	// Blasts' marks: inside each, the picture smeared in toward its middle (a zoom blur), strongest at its heart,
-	// softening out to its rim and fading as it ages — painterly, never a bright disc.
+	// softening out to its rim and fading as it ages â€” painterly, never a bright disc.
 	if (blur_count > 0) {
 		vec3 bcam, bray;
 		view_ray(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, bcam, bray);
@@ -968,19 +971,6 @@ void fragment() {
 		float hollow = smoothstep(0.35, 0.75, tooth);
 		col *= mix(1.0, (0.9 + 0.12 * mottle) * (1.0 - 0.26 * hollow) * (1.0 + 0.08 * (1.0 - hollow)) * (0.7 + 0.6 * cloud), deep);
 	}
-	// Fish far under her plane: their vague shadows on all that lies below it, where this pixel's ray crosses their depth (over the
-	// water's veil, which would wash them away).
-	if (deep_fish_count > 0 && below > 0.0) {
-		vec3 fcam, fray;
-		view_ray(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, fcam, fray);
-		float down = 1.0 / min(fray.y, -1e-3);
-		float shadow = 0.0;
-		for (int i = 0; i < deep_fish_count; i++) {
-			vec2 at = fcam.xz + fray.xz * (swim_level - deep_fish[i].z - fcam.y) * down;
-			shadow = max(shadow, fish_shadow(at, deep_fish[i], deep_fish_ways[i]));
-		}
-		col *= 1.0 - deep_fish_shade * shadow * smoothstep(0.0, 1.5, below);
-	}
 	// A way down: the ground gives way to the water itself.
 	col = mix(col, reef_water_deep * hole_shade, hole_deep);
 	// Her swells thicken the water a shade where they pass.
@@ -988,9 +978,9 @@ void fragment() {
 	// The wakes: a faint shimmer of light along each arm.
 	col += vec3(0.9, 1.0, 1.0) * wake_glint * 0.06 * (0.4 + dot(col, vec3(0.3, 0.5, 0.2)));
 
-	// Her glow lands on the floor (DESIGN-TOPDOWN §5): in daylight bioluminescence reads not as brightness but as a
+	// Her glow lands on the floor (DESIGN-TOPDOWN Â§5): in daylight bioluminescence reads not as brightness but as a
 	// warm tint on what is near, and as shadow contrast. A broad warm pool (her_glow.w metres, showing on pale sand
-	// too) lets the reef advertise her; a small soft dark blob straight under the bell (about 1.2× its radius) gives her
+	// too) lets the reef advertise her; a small soft dark blob straight under the bell (about 1.2Ã— its radius) gives her
 	// bright body the dark anchor it needs to pop. Laid on after the water's veil so neither is washed out; only on what
 	// lies below her (never rock over her head), fading as the gap below her grows. She herself is drawn after this
 	// pass, so the shadow never darkens her.
@@ -1027,9 +1017,9 @@ void fragment() {
 	float span = t1 - t0;
 	float shafts = 0.0;
 	if (reef_rays > 0.0 && span > 0.1) {
-		float jitter = hash12(FRAGCOORD.xy + fract(TIME) * 61.0);
+		// (Evenly spaced samples, not jittered per pixel: the jitter read as grain in the water, 0.194.0.)
 		for (int i = 0; i < 10; i++) {
-			vec3 q = cam + ray * (t0 + span * (float(i) + jitter) / 10.0);
+			vec3 q = cam + ray * (t0 + span * (float(i) + 0.5) / 10.0);
 			// Only where the sun reaches: rock, arches and cave roofs cut the shafts off (SunMap).
 			shafts += sun_shafts(q + vec3(world_origin.x, 0.0, world_origin.y), TIME) * sun_lit(q);
 		}
@@ -1145,7 +1135,7 @@ void fragment() {
 		float wash = value_noise(FRAGCOORD.xy * 0.006) * 0.6 + value_noise(FRAGCOORD.xy * 0.02 + 9.0) * 0.4;
 		col *= 0.955 + 0.05 * tooth + 0.06 * (wash - 0.5);
 	}
-	// The ink look (CROSSOVER.md §12): laid over the graded world, before the vignette.
+	// The ink look (CROSSOVER.md Â§12): laid over the graded world, before the vignette.
 	if (ink_look > 0.0) {
 		// (Read where the water bends the picture, suv: a wake's or a current's bend then ripples the washes, the dots and
 		// the lines too, so what swims shows in the dark as a hot-air shimmer of the reef.)
@@ -1157,7 +1147,7 @@ void fragment() {
 		float il = max(dot(col, vec3(0.299, 0.587, 0.114)), 0.0);
 		// Its light as it was before the unlit reef was dimmed: the wash's value.
 		float il0 = min(il / max(mix(unlit_dim, 1.0, shown), 0.05), 1.0);
-		// Flat washes: the light stepped into four tones, each step's soft edge a halftone (a 45° dot screen whose dots
+		// Flat washes: the light stepped into four tones, each step's soft edge a halftone (a 45Â° dot screen whose dots
 		// grow as the edge goes on), so a shadow is a flat fill with dots at its edge, never a gradient.
 		// (The biome's own screen, fixed to the reef: ink_screen.)
 		// (The rock's steps dithered at their edges, the water's dotted: q0 the rock's, qw the water's.)
@@ -1219,11 +1209,8 @@ void fragment() {
 		col = mix(col, inked, ink_look);
 	}
 
-	if (reef_water_fx && reef_gap > 0.9 && (reef_art == 0 || reef_art == 5)) {
-		vec3 tint = mix(reef_water_deep, INK_WATER, ink_look);
-		col = reef_water_layers(col, cam, ray, reef_gap, tint, FRAGCOORD.xy);
-	}
 	col += vec3(0.018, 0.014, 0.035) * min(pull_glint, 1.0);
+	col += dive_glow;
 
 	// Vignette, oval to the screen, tinted by the deep water; heavier as the depths darken (and for the drawn look's
 	// contrast).

@@ -90,7 +90,7 @@ public sealed partial class PlaneWorld
 
         foreach (var m in Murklings)
         {
-            if (!m.Alive || m.Budding || m.Clinging) continue;
+            if (!m.Present || m.Budding || m.Clinging) continue;
             Sweep(ref m.Position, m.Radius);
             if (AtMouth(m.Position))
             {

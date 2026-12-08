@@ -51,7 +51,7 @@ public partial class TopDownMain : Node3D
     /// <summary>Verification (--dbg-sweep): the auto-fire's aim turns round her (LightMemory's afterimage).</summary>
     bool _dbgSweep;
     float _dbgSealAt;
-    /// <summary>The rims of the reef's holes, each in the colour of where it leads.</summary>
+    /// <summary>The currents over the reef's dive shafts, tinted by where they lead.</summary>
     HoleView _holes = null!;
     /// <summary>the charge stones in the walls.</summary>
     ChargeStoneView _chargeStones = null!;
@@ -129,7 +129,6 @@ public partial class TopDownMain : Node3D
     float _menuBlend;
     /// <summary>How close the level-up brings the camera (a share of its usual distance), and where she sits across the screen.</summary>
     const float MenuZoom = 0.33f, MenuAt = 0.3f, MenuIn = 0.5f, MenuOut = 0.35f;
-    LowHealthVeil _lowHealth = null!;
     DamageEdgeGlow _damageEdge = null!;
     /// <summary>A boss level's Crack: 0 sealed under sand → 1 open (the sand drains over CrackOpenSeconds once it opens).</summary>
     float _crackOpen;
@@ -239,7 +238,6 @@ public partial class TopDownMain : Node3D
     AdventureView _adventure = null!;
     readonly OctoShoots.Game.Fx.WaterSwells _swells = new();
     readonly PearlCallView _pearlCalls = new();
-    readonly OctoShoots.Game.Fx.DeepShoals _shoals = new();
     SpringView _springs = null!;
     InkVapour _vapour = null!;
     /// <summary>Her health last frame: a rise is corruption cleared, which steams off her.</summary>
@@ -376,7 +374,7 @@ public partial class TopDownMain : Node3D
     /// Verification of murklings' sizes (--dbg-murks): a row of five budded across the longest open way from her, held
     /// there; her beam on the middle one for its first 2.5 s, then off (it grows back).
     /// </summary>
-    bool _dbgMurks, _dbgTough, _dbgStrike;
+    bool _dbgMurks, _dbgTough, _dbgStrike, _dbgTeleporter;
     /// <summary>Verification: how long her light waits before she shines it on the tough murklings (s).</summary>
     const float DbgCalm = 1.5f;
     /// <summary>She reveals the map's fog this far round her (metres), over a soft edge this wide.</summary>
@@ -453,7 +451,7 @@ public partial class TopDownMain : Node3D
         {
             Adventure = true, LumenGrowth = true, RubyMurklings = true, SwitchableLight = true, BeamOnly = true,
             Shots = true, Glow = false, Gun = true, FastShots = true,
-            Optics = true, Specks = true, Flora = true, Pockets = true, Fauna = true, Tidy = true,
+            Optics = true, Specks = true, Flora = true, Pockets = true, Fauna = true, Tidy = true, Vaults = false,
             BeamBurn = HerLightTuning.LightOnlyBurn,
         };
         // The bundled fonts: Nunito is every screen's default (THEME-BIBLE §6.8).
@@ -490,10 +488,6 @@ public partial class TopDownMain : Node3D
         CameraRig.Flat = !OS.GetCmdlineUserArgs().Contains("--dbg-tilted");
         _camera = new CameraRig();
         AddChild(_camera);
-        _snow = new MarineSnow(SnowCount, new Vector3(22f, 7f, 17f), 0.11f);
-        AddChild(_snow);
-        _plankton = new GlowPlankton(VisualStudy.Active ? 40 : 120, new Vector3(22f, 6f, 17f)) { Visible = false };
-        AddChild(_plankton);
         var sun = _sunLight = new SunLight();
         AddChild(sun);
         sun.SetStrength(view.SunLight);
@@ -682,6 +676,7 @@ public partial class TopDownMain : Node3D
             else if (arg == "--dbg-murks") _autoFire = _dbgMurks = true;
             // (Verification: a lesser, a regular and an elite murkling 4.5 m off her, let loose on her, her beam off.)
             else if (arg == "--dbg-strike") _autoFire = _dbgMurks = _dbgStrike = true;
+            else if (arg == "--dbg-teleporter") _autoFire = _dbgMurks = _dbgStrike = _dbgTeleporter = true;
             else if (arg == "--dbg-weak") _dbgWeak = true;
             // Verification (with --dbg-murks): the row hardy (25 times its meter), her beam on it and off by turns (2.5 s
             // each), so its burning, its regrowing and its implosion all show.
@@ -822,7 +817,7 @@ public partial class TopDownMain : Node3D
         if (!_map.HasBoss || DebugBossSpec() is not { } spec) return null;
         var d = PlaneOptions.Default;
         GD.Print($"Debug boss: {spec.Name} ({spec.Tier} {spec.Form}, {spec.Concept}, {spec.Theme}, {spec.Exposure}, {spec.Signature})");
-        return new PlaneOptions { Corruption = d.Corruption, Pufferlings = d.Pufferlings, Vases = d.Vases, Adventure = d.Adventure, LumenGrowth = d.LumenGrowth, Shots = d.Shots, Glow = d.Glow, BeamBurn = d.BeamBurn, Gun = d.Gun, FastShots = d.FastShots, RubyMurklings = d.RubyMurklings, SwitchableLight = d.SwitchableLight, BeamOnly = d.BeamOnly, Boss = spec };
+        return new PlaneOptions { Corruption = d.Corruption, Pufferlings = d.Pufferlings, Vases = d.Vases, Vaults = d.Vaults, Adventure = d.Adventure, LumenGrowth = d.LumenGrowth, Shots = d.Shots, Glow = d.Glow, BeamBurn = d.BeamBurn, Gun = d.Gun, FastShots = d.FastShots, RubyMurklings = d.RubyMurklings, SwitchableLight = d.SwitchableLight, BeamOnly = d.BeamOnly, Boss = spec };
     }
 
     /// <summary>The boss `--boss=` names (a boss level's, or an open level's arena's), or null.</summary>
@@ -844,7 +839,7 @@ public partial class TopDownMain : Node3D
     static PlaneOptions SeaOptions()
     {
         var d = PlaneOptions.Default;
-        return new PlaneOptions { OpenSea = true, Corruption = false, Adventure = d.Adventure, LumenGrowth = d.LumenGrowth, InkMurklings = d.InkMurklings, Specks = d.Specks, Tidy = d.Tidy, Optics = d.Optics, Flora = d.Flora, Pockets = d.Pockets, Fauna = d.Fauna, Shots = d.Shots, Glow = d.Glow, BeamBurn = d.BeamBurn, Gun = d.Gun, FastShots = d.FastShots, RubyMurklings = d.RubyMurklings, SwitchableLight = d.SwitchableLight, BeamOnly = d.BeamOnly };
+        return new PlaneOptions { OpenSea = true, Corruption = false, Vaults = d.Vaults, Adventure = d.Adventure, LumenGrowth = d.LumenGrowth, InkMurklings = d.InkMurklings, Specks = d.Specks, Tidy = d.Tidy, Optics = d.Optics, Flora = d.Flora, Pockets = d.Pockets, Fauna = d.Fauna, Shots = d.Shots, Glow = d.Glow, BeamBurn = d.BeamBurn, Gun = d.Gun, FastShots = d.FastShots, RubyMurklings = d.RubyMurklings, SwitchableLight = d.SwitchableLight, BeamOnly = d.BeamOnly };
     }
 
     /// <summary>Saves the run as it stands at the start of this level (continuing puts her back here).</summary>
@@ -1116,25 +1111,7 @@ public partial class TopDownMain : Node3D
     }
 
     WorldEnvironment _environment = null!;
-    MarineSnow _snow = null!;
-    /// <summary>A cave's fluorescent plankton (shown only where the look is Dark).</summary>
-    GlowPlankton _plankton = null!;
     SunLight _sunLight = null!;
-
-    void TickWaterParticles(float dt, Vector3 focus)
-    {
-        var facing = _camera.Camera.GlobalBasis;
-        var snow = focus + Vector3.Up * 6f;
-        var plankton = focus + Vector3.Up * 2f;
-        if (VisualStudy.Active)
-        {
-            // Each box wraps at its lower bound so its particles never drift below the swim plane.
-            snow.Y = LevelMap.SwimBand + 7.25f;
-            plankton.Y = LevelMap.SwimBand + 6.25f;
-        }
-        _snow.Tick(dt, snow, facing);
-        _plankton.Tick(dt, plankton, facing);
-    }
 
     /// <summary>Debug (F1, --dbg-nofog): the floor's fog — the depth focus pass's murk and blur, and the water's fog.</summary>
     bool _floorFog = !OS.GetCmdlineUserArgs().Contains("--dbg-nofog");
@@ -1180,9 +1157,6 @@ public partial class TopDownMain : Node3D
         _sunLight.Configure(look.Sun, VisualStudy.Active ? look.SunEnergy * 0.24f : look.SunEnergy);
         _bell.Lantern = look.Lantern;
         BlightView.Lantern = look.Lantern;
-        // A cave: its fluorescent plankton instead of the water's plain motes (unlit, they would show in the dark).
-        _plankton.Visible = look.Dark;
-        _snow.Visible = !look.Dark;
     }
 
     /// <summary>The water: shared with the title screen's backdrop.</summary>
@@ -1227,15 +1201,15 @@ public partial class TopDownMain : Node3D
         // The view bent slightly toward its edges, over the whole 3D picture, under everything drawn on the screen.
         AddChild(_fisheye = new OctoShoots.Game.Fx.Fisheye());
         await Breathe();
-        // Her low health: a violet veil closing in, over the reef, under the HUD.
+        // The screen's edge lights (a pearl's call, a hit's red), over the reef, under the HUD (no low-health veil since 0.196.0).
         // (Diving in, the screen's overlays wait till she lands: Landed.)
         var darkLayer = new CanvasLayer { Layer = 1, Visible = !_booting };
         _bootUi.Add(darkLayer);
         AddChild(darkLayer);
         await Breathe();
-        _lowHealth = new LowHealthVeil { ReducedMotion = _view.ReducedMotion };
-        darkLayer.AddChild(_lowHealth);
-        await Breathe();
+        // A pearl's call (PearlCallView): a warm light at the edge, under a hit's red.
+        _pearlCalls.Glow = new PearlCallGlow();
+        darkLayer.AddChild(_pearlCalls.Glow);
         _damageEdge = new DamageEdgeGlow();
         darkLayer.AddChild(_damageEdge);
         await Breathe();
@@ -1826,7 +1800,6 @@ public partial class TopDownMain : Node3D
         _currents.Clear(_camera);
         _swells.Clear();
         _pearlCalls.Clear();
-        _camera.SetPearlCalls(_pearlCalls);
         _kelp.Build(map, LookOf(map));
         await Breathe();
         _abyss.Build(map, LookOf(map));
@@ -1846,12 +1819,11 @@ public partial class TopDownMain : Node3D
         _relics.Show(_world);
         await Breathe();
         // (An open level's sea has none yet: its window moves.)
-        if (Sea is null && !map.Barren) _props.Show(_map, ReefLook.Of(_map.Id));
+        if (Sea is null && !map.Barren) _props.Show(_map);
         else
         {
             // (An open level's come with its tiles: TopDownMain.Sea.)
-            _props.SetLook(LookOf(_map));
-            ShowSeaLandmarks();
+            _props.Clear();
         }
         await Breathe();
         _puffers.Show(_world);
@@ -2039,7 +2011,6 @@ public partial class TopDownMain : Node3D
         SyncLantern();
         var focus = new Vector3(p.Position.X, LevelMap.SwimBand + lift, p.Position.Y);
         TrackCamera(focus, dt);
-        TickWaterParticles(dt, focus);
         if (!through)
         {
             var from = new Vector2(_rideFrom.X, _rideFrom.Y);
@@ -2102,7 +2073,6 @@ public partial class TopDownMain : Node3D
         _bell.Sync(_world, 1f, dt);
         SyncLantern();
         TrackCamera(Focus(1f) + Vector3.Up * (drop * 0.5f), dt);
-        TickWaterParticles(dt, Focus(1f));
         // Out of an opening's dark the place is all there, the black lifting off it; else it opens out round her.
         if (_arriveBlack) _blackout.Set(1f - Ease(_arriveTime / DoorLight), loading: false);
         else _level.SetPortal(new Vector2(p.Position.X, p.Position.Y), Mathf.Lerp(0f, 160f, Mathf.Pow(Ease(_arriveTime / ArriveSeconds), 1.5f)), 2);
@@ -2291,6 +2261,8 @@ public partial class TopDownMain : Node3D
             "exit" => _map.Exit.Position + new System.Numerics.Vector2(0f, _map.Exit.Radius + 3f),
             "hole" => _map.Exit.Position,
             "biome-site" => BiomeSiteArrival(),
+            // By a habitat's landmark of that kind (biome-site=SunkenTreasury: captures of its habitat).
+            _ when where is { } w2 && w2.StartsWith("biome-site=") => BiomeSiteArrival(w2["biome-site=".Length..]),
             // Before the charge stone nearest her start, a few metres out from its wall.
             "charge" => _world.ChargeStones.OrderBy(c => System.Numerics.Vector2.Distance(c.Position, _map.Start.Position)).Select(c => (System.Numerics.Vector2?)(c.Position + c.Out * 3f)).FirstOrDefault(),
             // Over a reef's holes left to right (hole0 the leftmost), or a few metres south of one (rim0…).
@@ -2443,7 +2415,7 @@ public partial class TopDownMain : Node3D
             p -= shift;
         }
         _world.Player.Position = _world.Player.PrevPosition = p;
-        _dbgBiomeSite = where == "biome-site";
+        _dbgBiomeSite = where?.StartsWith("biome-site") == true;
         if (_dbgBiomeSite)
         {
             var (title, depth) = PlaceTitle();
@@ -2612,6 +2584,12 @@ public partial class TopDownMain : Node3D
             _sfx.Moving(live && _world.Player.Velocity.LengthSquared() > MovingSound * MovingSound, (float)delta);
             _sfx.Danger(live ? _world.Danger / (float)(DangerTuning.Steps - 1) : 0f, (float)delta);
         }
+        // A hit she takes freezes the picture for a split second (0.194.0): nothing of the run moves meanwhile.
+        if (_hitFreeze > 0f)
+        {
+            _hitFreeze -= (float)delta;
+            return;
+        }
         if (!_perf)
         {
             ProcessFrame(delta);
@@ -2629,6 +2607,9 @@ public partial class TopDownMain : Node3D
 
     double _lastFrameMs;
     float _lastWardSound = -1f;
+    /// <summary>How long (seconds) a hit she takes freezes the picture, and what is left of the freeze.</summary>
+    const float HitFreeze = 0.09f;
+    float _hitFreeze;
     bool _reported;
 
     void ProcessFrame(double delta)
@@ -2712,11 +2693,8 @@ public partial class TopDownMain : Node3D
             Capture();
             return;
         }
-        if (_pearlCalls.Visible && (Paused || _world is { Defeated: true } || _diving || _dying || _riding || _arriving || _transition != Transition.None))
-        {
+        if (Paused || _world is { Defeated: true } || _diving || _dying || _riding || _arriving || _transition != Transition.None)
             _pearlCalls.HideCalls();
-            _camera.SetPearlCalls(_pearlCalls);
-        }
         if (_diving)
         {
             StepDive(dt);
@@ -2857,7 +2835,7 @@ public partial class TopDownMain : Node3D
                 if (Blast(e) is float power) Explode(e.Position, power);
                 // Her light struck something: flares burst round its outline (hits by a shot carry its direction).
                 // A creature struck flashes whole in her light's colour (BlightView.Flash), no sparks off it.
-                if (e.Type == PlaneEventType.MobHit) _blight.Flash(_world, e.Position);
+                if (e.Type == PlaneEventType.MobHit && e.Visible) _blight.Flash(_world, e.Position);
                 if (e.Type is PlaneEventType.MobHit or PlaneEventType.MobDefeated or PlaneEventType.BossHit or PlaneEventType.VaseHit && e.Direction != default)
                 {
                     if (e.Type is PlaneEventType.BossHit or PlaneEventType.VaseHit) _combat.Flares(e.Position, Outline(e), e.Direction, e.Type == PlaneEventType.VaseHit ? 1f : e.Size / PlaneCombatTuning.ShotDamage);
@@ -3018,7 +2996,6 @@ public partial class TopDownMain : Node3D
                 }
                 else if (e.Type == PlaneEventType.DashStarted)
                 {
-                    _snow.Stir(_bell.GlobalPosition, 3.5f, 3f);
                     _combat.DashBurst(e.Position);
                     _haptics.Pulse(0.35f, 0.3f, 0.14f);
                     _sfx.PlayDash();
@@ -3033,6 +3010,7 @@ public partial class TopDownMain : Node3D
                 {
                     _damage.Show(e);
                     ShowHitDirection(e);
+                    _hitFreeze = HitFreeze;
                     _bell.Splatter(e.Direction, e.Size / Mathf.Max(_world.Run.MaxHp, 1f));
                     // Being hurt thuds: harder hits, harder thuds.
                     _haptics.Pulse(0.5f, Mathf.Clamp(0.45f + e.Size * 0.02f, 0.45f, 0.9f), 0.28f);
@@ -3047,10 +3025,10 @@ public partial class TopDownMain : Node3D
                         downed = true;
                         _sfx.PlayMobDown(Sfx.DownPitch(downHealth / BlightTuning.MurkCorruption));
                     }
-                    _damage.Show(e);
+                    if (e.Visible) _damage.Show(e);
                     // Freed by light: the flash grows with the bubble that did it; a big one rings her bell and lifts
                     // the screen's edges (not with reduced motion).
-                    if (_combat.Kill(e.Position) >= CombatView.BigKill)
+                    if (e.Visible && _combat.Kill(e.Position) >= CombatView.BigKill)
                     {
                         if (!_view.ReducedMotion) _camera.EdgeFlash();
                         _sfx.PlayPitched("bell_ring", 1f, -10f);
@@ -3066,7 +3044,7 @@ public partial class TopDownMain : Node3D
                     // A gun's shot (PlaneGun.cs): the view kicked a touch (no sparks sprayed from her).
                     if (_world.Options.Gun && !_view.ReducedMotion) _camera.Shake(Mathf.Min(0.03f + 0.012f * e.Size, 0.09f));
                 }
-                else if (e.Type is PlaneEventType.MobHit or PlaneEventType.BossHit) _damage.Show(e);
+                else if (e.Visible && e.Type is (PlaneEventType.MobHit or PlaneEventType.BossHit)) _damage.Show(e);
                 else if (e.Type == PlaneEventType.ShotPopped) _combat.Pop(e.Position, e.Size * 1.7f, e.Direction);
                 else if (e.Type == PlaneEventType.FastShotImpact) _combat.TracerImpact(e.Position, e.Direction, hit: e.Size > 0f);
                 // Her light on rock (PlaneOptics.cs): a spark where a shot rings off a mirror wall, a flash where it leaves a crystal bent.
@@ -3163,7 +3141,6 @@ public partial class TopDownMain : Node3D
                     int k = Math.Clamp((int)e.Size, 0, PushTuning.At.Length - 1);
                     var pl = _world.Player;
                     float grow = PushTuning.FrontShare * pl.PushLength;
-                    _snow.Stir(_bell.GlobalPosition, 5f + 2f * k, PushTuning.Reach[k] * pl.PushRadius + 1f);
                     _swells.AddRing(new Vector2(_bell.GlobalPosition.X, _bell.GlobalPosition.Z), 1.1f + 0.3f * k,
                         PushTuning.Reach[k] * pl.PushRadius / 2.6f, grow + 0.35f, snap: 6f);
                     _sfx.PlayPitched("spout", 0.75f + 0.12f * k, -6f + 2f * k);
@@ -3243,8 +3220,6 @@ public partial class TopDownMain : Node3D
         _hud.Elapsed = _elapsed;
         SyncSeaNavigation(dt);
         _hud.Track(_world, _catalog, dt);
-        float health = _world.Run.MaxHp > 0f ? _world.Player.Hp / _world.Run.MaxHp : 0f;
-        _lowHealth.Sync(health, dt);
         // Each view on its own: one that fails is reported (once) and the rest carry on.
         bool glowOn = _world.Options.SwitchableLight ? _world.Aura.Shining : _world.Options.Glow;
         _bell.CastsLight = glowOn;
@@ -3269,13 +3244,17 @@ public partial class TopDownMain : Node3D
         Guard("beam", () => _beam.Sync(_world, _bell.LightPosition, dt));
         Guard("cores", () => _cores.Sync(_world));
         Guard("lamps", () => _lamps.Sync(_world, dt));
-        Guard("holes", () => _holes.Sync(_world, dt));
+        Guard("holes", () =>
+        {
+            _holes.Sync(_world, dt, Sea, _seaW, _view.ReducedMotion);
+            _camera.SetDiveCurrents(_holes);
+        });
         Guard("charge stones", () => _chargeStones.Sync(_world));
         Guard("showcase", () => StepShowcase(dt));
         // Her glow out: her bell all but dark (her light going out at the end has its own).
         if (!_dying) _bell.Lit = Mathf.MoveToward(_bell.Lit, !_world.Options.SwitchableLight && _world.GlowOff ? GlowOffLit : 1f, dt * 5f);
         Guard("surge", () => _surgeView.Sync(_world, dt));
-        Guard("geysers", () => _geysers.Sync(_world, dt, _camera.Camera));
+        Guard("geysers", () => _geysers.Sync(_world, dt));
         _camera.SetBubbleLights(_combat.Lights, _combat.LightCount);
         // Her light's afterimage (the ink look): where it has just been keeps its colour a moment.
         if (InkLook) _memory.Step(_world, _combat.Lights, _combat.LightCount);
@@ -3285,14 +3264,11 @@ public partial class TopDownMain : Node3D
             // Where she is in the world (the level is drawn off its map's origin), so the post pass finds it.
             _swells.Watch(new Vector2(_bell.GlobalPosition.X, _bell.GlobalPosition.Z), new Vector2(pl.Velocity.X, pl.Velocity.Y), pl.DashTimer > 0f, dt);
             _camera.SetSwells(_swells);
-            _shoals.Step(new Vector2(_bell.GlobalPosition.X, _bell.GlobalPosition.Z), dt);
-            _camera.SetDeepFish(_shoals);
         }
         Guard("kelp", () => _kelp.Sync(_world, dt, _bell.GlobalPosition, _swells, _camera.Camera));
         // Behind a blade, she wears a thin outline.
         _bell.Covered = _kelp.Covers(_bell.GlobalPosition, _camera.Camera) || _blight.Covers(_bell.GlobalPosition, _camera.Camera);
         Guard("currents", () => _currents.Sync(_world, dt, _camera));
-        Guard("abyss", () => _abyss.Sync(_world, dt));
         Guard("vases", () => _vases.Sync(dt));
         Guard("optic walls", () => _opticWalls.Sync());
         Guard("specks", () => _specks.Sync(_world, dt));
@@ -3375,8 +3351,7 @@ public partial class TopDownMain : Node3D
         _fisheye.TrackFocus(_camera.Camera, focus);
         if (!Paused && !_world.Defeated)
         {
-            _pearlCalls.Step(_world, _level.GlobalPosition, _bell.GlobalPosition, _camera.Camera, dt, !_view.ReducedMotion);
-            _camera.SetPearlCalls(_pearlCalls);
+            _pearlCalls.Step(_world, _level.GlobalPosition, _bell.GlobalPosition, _camera.Camera, dt);
         }
         SyncMovementWakes(dt, trackBodies: !held);
         // The cutout (inkdeep-cubes' rule, level_frame's lf_see_cut): no wall drawn but one that may be. In a sub-level on
@@ -3396,9 +3371,6 @@ public partial class TopDownMain : Node3D
         foreach (var mob in _world.Mobs)
             if (mob.Alive && mob.Velocity.LengthSquared() > 0.5f) _flow.Stir(mob.Position, mob.Velocity, 1.4f, 0.35f);
         _flow.Step(dt);
-        _level.TickWoven(_bell.GlobalPosition, dt);
-        _snow.Her(_bell.GlobalPosition, new Vector3(_world.Player.Velocity.X, 0f, _world.Player.Velocity.Y));
-        TickWaterParticles(dt, Focus(alpha));
         _level.UpdateCanopy(_world.Player.Position, dt, _camera.Camera.GlobalPosition);
         // A hole opens as its leak is sealed: the sand over it drains away into it.
         for (int i = 0; i < _holeOpen.Count && i < _map.Holes.Count; i++)
@@ -3477,6 +3449,7 @@ public partial class TopDownMain : Node3D
         _bell.Kick();
         _hud.Diving = true;
         _holes.Visible = false;
+        _camera.SetDiveCurrents(_holes);
         if (_captureDir is not null) GD.Print($"Dive begins at frame {_frame} from {_diveFrom + _seaW} (sea) to {Crossover.Where(_diveTo)} ({Biomes.Of(_diveTo)}){(_map.SilentApproach ? $" · {RunFinale.Drop} m descent" : "")}");
         // The level's life stays behind (only she goes down): it fades out with the iris (FadeLevelLife).
     }
@@ -3538,7 +3511,6 @@ public partial class TopDownMain : Node3D
         var look = _lookFrom == _lookTo ? _lookFrom : ReefLook.Blend(_lookFrom, _lookTo, sink);
         if (_lookFrom != _lookTo) ApplyLook(look);
         look.SetDrop(drop);
-        TickWaterParticles(dt, focus);
 
         // The iris: the level above is cut away from the hole outward; the level below shows inside the same ring.
         var centre = HoleCenter(_diveHole);
@@ -3592,8 +3564,6 @@ public partial class TopDownMain : Node3D
         _camera.SetWorldOrigin(_origin);
         _camera.SetSwimLevel(0f);
         _camera.Zoom = 1f;
-        _snow.Shift(shift);
-        _plankton.Shift(shift);
         _bell.Shift(shift);
         _bell.DiveDepth = 0f;
         _bell.DiveTurn = 0f;
@@ -4039,6 +4009,12 @@ public partial class TopDownMain : Node3D
                 }
                 else _sfx.PlayPitched("pop", 0.6f, -6f);
                 break;
+            case PlaneEventType.MurklingVanished:
+                _sfx.PlayAt("pop", new Vector3(e.Position.X, LevelMap.SwimBand, e.Position.Y), -12f);
+                break;
+            case PlaneEventType.MurklingReappeared:
+                _sfx.PlayAt("snap", new Vector3(e.Position.X, LevelMap.SwimBand, e.Position.Y), -9f);
+                break;
             case PlaneEventType.BlightrootSwing:
                 // A Blightroot rears back to swing at her: a creak of its pole.
                 _sfx.PlayPitched("pop", 0.55f, -10f);
@@ -4304,8 +4280,14 @@ public partial class TopDownMain : Node3D
     }
 
     // The camera and bell use the same eased scale on every frame, including transitions.
-    void TrackCamera(Vector3 focus, float dt, bool snap = false, Vector3 look = default) =>
-        _camera.Track(focus, dt, snap, look, snap ? _world.BodyScale : _bell.LumenScale);
+    void TrackCamera(Vector3 focus, float dt, bool snap = false, Vector3 look = default)
+    {
+        // (The camera follows her lumens in steps of LumenTuning.CameraStep, not her body's finer ones.)
+        _cameraScale = snap ? _world.CameraScale : Mathf.Lerp(_cameraScale, _world.CameraScale, 1f - Mathf.Exp(-10f * dt));
+        _camera.Track(focus, dt, snap, look, _cameraScale);
+    }
+
+    float _cameraScale = 1f;
 
     void SyncMovementWakes(float dt, bool trackBodies)
     {
@@ -4805,7 +4787,8 @@ public partial class TopDownMain : Node3D
                     if (_dbgTough) m.Corruption.Max = m.Corruption.Value = m.Corruption.Max * 25f;
                     if (_dbgStrike)
                     {
-                        if (k % 2 == 1) { m.Alive = false; continue; }
+                        if (_dbgTeleporter ? k != 2 : k % 2 == 1) { m.Alive = false; continue; }
+                        if (_dbgTeleporter) m.Kind = MurkKind.Teleporter;
                         m.Full = m.Radius = m.Body = k == 0 ? 0.55f : k == 2 ? 0.9f : 1.4f;
                         m.Grade = MurkSizeTuning.GradeOf(m.Full);
                         m.ThrowTimer = 0.5f + k * 0.3f;
@@ -4816,6 +4799,7 @@ public partial class TopDownMain : Node3D
             if (_dbgStrike)
             {
                 input.Aim = _dbgRowWay;
+                if (_dbgTeleporter) input.Beam = _frame >= 36;
                 return true;
             }
             foreach (var (m, held) in _dbgRow)

@@ -67,7 +67,7 @@ public sealed class WakeField
             foreach (var part in world.PrismParts) Track(part, part.Position, world.Radius * PrismTuning.Size);
 
         foreach (var m in world.Murklings)
-            if (m.Alive && !m.Budding) Track(m, m.Position, m.Activated ? m.Radius : 0.20f, m.Activated ? 0.90f : 0.42f);
+            if (m.Present && !m.Budding && m.Illuminated) Track(m, m.Position, m.Radius, 0.90f);
         foreach (var m in world.Mobs)
             if (m.Alive) Track(m, m.Position, m.Radius);
         foreach (var w in world.Inkwardens)

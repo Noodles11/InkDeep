@@ -46,7 +46,11 @@ public static class LevelValidator
             if (Vector2.Distance(others[i].Position, exit.Position) < CaveLayout.FromExit) return $"{others[i].Kind} inside the exit's exclusion zone";
             if (Vector2.Distance(others[i].Position, start.Position) < CaveLayout.FromStart) return $"{others[i].Kind} too close to the start";
             for (int j = i + 1; j < others.Count; j++)
-                if (Vector2.Distance(others[i].Position, others[j].Position) < CaveLayout.Spacing) return $"{others[i].Kind} and {others[j].Kind} closer than {CaveLayout.Spacing:0} m";
+            {
+                float spacing = others[i].Kind == others[j].Kind ? PlaceRules.SameKindApart : CaveLayout.Spacing;
+                if (Vector2.DistanceSquared(others[i].Position, others[j].Position) < spacing * spacing)
+                    return $"{others[i].Kind} and {others[j].Kind} closer than {spacing:0} m";
+            }
         }
         // On a boss's reef its other holes lie outside its walls: each is reached from the start while they stand.
         if (map.HasBoss && holes.Count > 0)

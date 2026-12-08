@@ -11,7 +11,7 @@ public static class PufferlingTuning
 {
     /// <summary>Its body for collision and for her bubbles: calm, and blown up into a ball about 2.2 m across.</summary>
     public const float CalmRadius = 0.5f, InflatedRadius = 1.1f;
-    public const float Hp = 60f;
+    public const float Hp = 120f;
 
     public const float WanderSpeed = 1.5f, Accel = 3f;
     /// <summary>It turns at most this fast, easing into and out of its turns.</summary>

@@ -6,7 +6,8 @@
 // its course rounded (the density blended smoothly across the lattice, not by its tetrahedra), so it has no sharp corners.
 // (0.148.0) She never shows past it: where she comes within line_her_radius of it (or past it), the line round her is
 // pushed back till it clears her by that much, the push easing off over line_bend metres, so it stretches smoothly in
-// front of her, thicker (line_press_px) and white there: the hard stop.
+// front of her, thicker (line_press_px) and white there: the hard stop. (0.194.0) "Close to her" is only the few metres
+// round her (line_near): with the closer camera it had spanned most of the screen, so her light made no difference.
 shader_type spatial;
 render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, blend_mix, shadows_disabled;
 
@@ -22,10 +23,10 @@ uniform float line_hue_bright = 0.62;
 /// Its width (pixels) and opacity far from her (toward the screen's edge) and close by (line_near metres: from .x, full
 /// by .y); her light (any of it) thickens it by line_lit_px more and makes it line_lit_alpha more opaque.
 uniform vec2 line_px = vec2(0.8, 1.8);
-uniform vec2 line_alpha = vec2(0.18, 0.7);
-uniform vec2 line_near = vec2(4.0, 16.0);
-uniform float line_lit_px = 1.6;
-uniform float line_lit_alpha = 0.25;
+uniform vec2 line_alpha = vec2(0.16, 0.45);
+uniform vec2 line_near = vec2(2.0, 7.0);
+uniform float line_lit_px = 2.4;
+uniform float line_lit_alpha = 0.6;
 /// Her body as the line keeps clear of it (metres, her bell and a little room), how far round her the push eases off
 /// (metres), and how much thicker it grows where it is pushed.
 uniform float line_her_radius = 0.6;

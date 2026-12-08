@@ -100,8 +100,6 @@ public partial class TopDownMain
         TrackCamera(focus, dt);
         var look = _lookFrom == _lookTo ? _lookFrom : ReefLook.Blend(_lookFrom, _lookTo, k);
         if (_lookFrom != _lookTo) ApplyLook(look);
-        _snow.Tick(dt, focus + Vector3.Up * 6f, _camera.Camera.GlobalBasis);
-        _plankton.Tick(dt, focus + Vector3.Up * 2f, _camera.Camera.GlobalBasis);
         // This level's life goes as the cut leaves its plane.
         float stay = 1f - k;
         FadeLevelLife(new Vector2(her.X, her.Y), 1000f, stay);

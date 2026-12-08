@@ -17,9 +17,9 @@ void fragment() {
 	vec2 focus = uv - focus_center;
 	float threat = clamp(reef_menace * 1.2, 0.0, 1.0);
 	float scale = 1.0 / (900.0 * SCREEN_PIXEL_SIZE.y);
-	// An approximately 44% high in-focus band, gently rounded toward the sides.
-	float defocus = smoothstep(0.215, 0.485, length(focus * vec2(0.32, 1.0)));
-	float lod = log2(1.0 + 23.0 * scale * defocus);
+	// An approximately 34% high in-focus band, gently rounded toward the sides (0.195.0: narrower, blurrier beyond).
+	float defocus = smoothstep(0.17, 0.44, length(focus * vec2(0.32, 1.0)));
+	float lod = log2(1.0 + 36.0 * scale * defocus);
 	vec3 sharp = textureLod(screen, uv, 0.0).rgb;
 	vec3 soft = textureLod(screen, uv, lod).rgb;
 	vec3 color = mix(sharp, soft, defocus);

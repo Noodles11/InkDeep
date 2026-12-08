@@ -4,6 +4,8 @@
 // as polished silver under light. In the reef, illumination controls the sheen and its animated glint.
 shader_type spatial;
 render_mode cull_disabled;
+// (Marks its silhouette, so lit_outline draws only round it: 0.204.0.)
+stencil_mode write, compare_always, 1;
 
 // Growth lines per turn of the coil.
 uniform float lines = 64.0;

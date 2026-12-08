@@ -53,11 +53,11 @@ public sealed class WaterSwells
     /// A ring of the water drawn in toward a spot (a murkling regrowing: docs/CORRUPTION.md): from reach × 2.6 m in to
     /// it over life seconds, as strong as strength, swelling and fading as it comes.
     /// </summary>
-    public void AddInward(Vector2 at, float strength, float reach, float life)
+    public void AddInward(Vector2 at, float strength, float reach, float life, bool spring = false)
     {
         int i = Count < Max ? Count++ : Oldest();
         Rings[i] = new Vector4(at.X, at.Y, 0f, Mathf.Clamp(strength, 0f, 2f));
-        Dirs[i] = new Vector4(0f, 0f, reach, -2f);
+        Dirs[i] = new Vector4(0f, 0f, reach, spring ? -8f : -2f);
         _age[i] = 0f;
         _life[i] = Mathf.Max(life, 0.05f);
     }
@@ -89,6 +89,15 @@ public sealed class WaterSwells
     }
 
     public void Clear() => Count = 0;
+
+    public void Shift(Vector2 by)
+    {
+        for (int i = 0; i < Count; i++)
+        {
+            Rings[i].X += by.X;
+            Rings[i].Y += by.Y;
+        }
+    }
 
     // ───────────────────────── what sets them off ─────────────────────────
 

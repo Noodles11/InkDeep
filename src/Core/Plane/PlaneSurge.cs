@@ -381,7 +381,7 @@ public sealed partial class PlaneWorld
         foreach (var m in Mobs)
             if (m.Alive && Vector2.Distance(m.Position, p) < m.Radius + r) yield return m;
         foreach (var m in Murklings)
-            if (m.Alive && Vector2.Distance(m.Position, p) < m.Radius + r) yield return m;
+            if (m.Present && Vector2.Distance(m.Position, p) < m.Radius + r) yield return m;
         foreach (var b in Blotters)
             if (b.Alive && b.Rise <= 0f && b.Touches(p, r)) yield return b;
         foreach (var t in Thumpsquirts)
@@ -430,7 +430,7 @@ public sealed partial class PlaneWorld
     Vector2? SurgeTarget(object o) => o switch
     {
         PlaneMob m when m.Alive => m.Position,
-        Murkling m when m.Alive => m.Position,
+        Murkling m when m.Present => m.Position,
         Blotter b when b.Alive && b.Rise <= 0f => b.Position,
         Thumpsquirt t when t.Alive && !t.Airborne => t.Position,
         Inkwarden w when w.Alive => w.Position,
@@ -463,15 +463,17 @@ public sealed partial class PlaneWorld
                     if (!mob.Alive) _surgeTally.Remove(target);
                     break;
                 case Murkling m:
-                    if (!m.Alive) break;
+                    if (!m.Present) break;
                     light = Ward(m, m.Position, light);
+                    if (light <= 0f) break;
                     _surgeTally[target] = told + light;
-                    if (light > 0f && m.Corruption.Hit(light))
+                    if (m.Corruption.Hit(light))
                     {
                         _surgeTally.Remove(target);
-                        Events.Add(new PlaneEvent(PlaneEventType.MobDefeated, m.Position, Vector2.Zero, told + light, Health: m.Corruption.Max));
+                        ReportMurklingHit(m, true, Vector2.Zero, told + light);
                         BurstMurkling(m, ember: true);
                     }
+                    else ProvokeMurkling(m);
                     break;
                 case Blotter b:
                     if (!b.Alive || Corruption is not { } field) break;
@@ -582,8 +584,9 @@ public sealed partial class PlaneWorld
                 case PlaneMob mob when mob.Alive:
                     Events.Add(new PlaneEvent(PlaneEventType.MobHit, mob.Position, Vector2.Zero, light));
                     break;
-                case Murkling m when m.Alive:
-                    Events.Add(new PlaneEvent(PlaneEventType.MobHit, m.Position, Vector2.Zero, light));
+                case Murkling m when m.Present:
+                    ReportMurklingHit(m, false, Vector2.Zero, light);
+                    if (light > 0f) TryHitTeleport(m);
                     break;
                 case Blotter b when b.Alive:
                     Events.Add(new PlaneEvent(PlaneEventType.MobHit, b.Position, Vector2.Zero, light));

@@ -20,7 +20,7 @@ public static class ThumpTuning
     /// <summary>Waking with the level: this far from her start, and apart.</summary>
     public const float FromStart = 20f, Spacing = 18f;
     /// <summary>Its corruption meter: 90 (+20% per Menace); it regrows at Regen once Delay passes without a hit.</summary>
-    public const float Meter = 90f, MeterPerMenace = 1.2f;
+    public const float Meter = 180f, MeterPerMenace = 1.2f;
 
     /// <summary>
     /// A leap: it contracts for Windup (the telegraph), locks onto where she is then (at most Range away), flies

@@ -87,7 +87,6 @@ public partial class BlightView : Node3D
         _motes.Clear();
         _droplets.Clear();
         _peel.Clear();
-        _flecks.Clear();
         _flashes.Clear();
         foreach (var root in world.Blightroots) _roots.Add(MakeRoot(root));
     }
@@ -113,7 +112,6 @@ public partial class BlightView : Node3D
         StepRipples(dt);
         StepGathers(dt);
         StepImplosions(dt);
-        StepFlecks(world, dt);
         StepFlashes(dt);
         StepChunks(dt);
         ForgetBodies();
@@ -330,6 +328,7 @@ public partial class BlightView : Node3D
                 break;
             case PlaneEventType.FishFreed:
             {
+                if (!e.Visible) break;
                 // A fish again: its ink cracks off in flakes, and a little burst of its own colour and light.
                 var tint = FishEmber(e.Size < 0.2f ? ReefFishKind.Chromis : e.Size < 0.28f ? ReefFishKind.Clownfish : ReefFishKind.BlueTang);
                 _droplets.Burst(at, Vector3.Up, 8, 2f, 0.7f, 0.35f, 0.06f, 0.015f, new Color(0.03f, 0.01f, 0.05f, 0.9f), new Color(0.2f, 0.06f, 0.35f, 0f), drag: 4f);
@@ -394,12 +393,21 @@ public partial class BlightView : Node3D
                 break;
             }
             case PlaneEventType.MurklingBurst:
+                if (!e.Visible) break;
                 bool prime = e.Direction.X > 0.5f;
                 bool fullCore = !prime && e.Direction.Y > 0f;
                 float burst = e.Direction.Y > 0f ? e.Direction.Y : BlightTuning.MurkRadius * (prime ? BlightTuning.PrimeScale : 1f);
                 Implode(at, prime ? burst * 0.7f : fullCore ? burst : ImplodeFrom, fullCore);
-                // Its ink bursts out in dots that lie till her light burns them away (BlightView.Spatter).
-                Spatter(at, burst);
+                break;
+            case PlaneEventType.MurklingVanished:
+                if (!e.Visible) break;
+                Implode(at, e.Size, lit: true, teleport: true);
+                break;
+            case PlaneEventType.MurklingReappeared:
+                if (!e.Visible) break;
+                Swells?.AddRing(new Vector2(at.X, at.Z), 0.8f, Mathf.Max(0.6f, e.Size), 0.29f, snap: 3f);
+                _motes.Emit(at, Vector3.Zero, 0.17f, e.Size * 1.6f, 0.07f,
+                    new Color(1.8f, 0.52f, 0.67f), new Color(1f, 0.27f, 0.38f, 0f), drag: 0f);
                 break;
         }
     }

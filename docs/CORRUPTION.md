@@ -302,11 +302,8 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
     a second, flaring to embers of her light's colour. They hurt nothing.
   - *Regrowing*, lit or unseen: rings of the water's shimmer are drawn in from 3 m to where it is, one every 0.6 s, each
     over 0.9 s, for as long as it regrows.
-  - *Freed, it implodes*: its black collapses to a point over 0.25 s, the water drawn in with it; then one flash of her
-    light's colour, a spray of sparks and a quick ring of the water outward. Its core of light, its shells and its ember
-    are left as ever. Its ink **bursts out in dots** (0.117.0, `BlightView.Spatter`): 26 for a murkling (more for a
-    bigger one, a prime's to 4×), flung out over 1.5× its radius in 0.3 s, black and glossy; they lie there till her
-    glow or her beam falls on them (from 0.3 s after), and each then burns away into magic particles.
+  - *Freed, it implodes*: an illuminated shell collapses to a point over 0.25 s, drawing the water in, then sends a
+    quick ripple outward. Defeat produces no sparks, ink flecks, or lingering particles. It leaves the lumen reward.
 - **Her hits dent it** (`BlightView.Struck`): the struck side dents deep (the deeper, the more of its meter the hit
   took) and rebounds past round.
 - **Budding:** each living Blightroot's area buds one from dense ground (≥ 0.6), at least 5 m from her, every
@@ -380,6 +377,10 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
   her (`outline` in `murkling_ruby.gdshaderinc` and `murkling.gdshaderinc`); a ruby murkling's turns the red of its
   core as its core reddens, and as it turns fully red the outline ripples out three times (`murkling_ripple.gdshader`:
   a red copy of it grown to 1.5× (1.25× before 0.164.0) with an ease-out over 0.5 s and fading, 0.18 s apart).
+  In her light (her aura, beams, or lamp's reach) the line kindles as the reef's boundary line does (0.201.0,
+  `lit_rim`, `lit_rim_px`): a ruby murkling's grows 1.2 px wider and up to 2.6× brighter in its own colour (the
+  reef's hue, or its red), a round murkling gains a thin line of its own rim colour (violet, or its kind's), fading in
+  over her light's edge, so its shape reads against the dark water.
   Elites show their directional pull instead of a ring. Primes and the turned fish
   keep their ways.
 - **Clinging, it circles her** (0.155.0, `MurkStrikeTuning.ClingGap`, `ClingSpin`): a murkling stuck to her draining
@@ -389,20 +390,17 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
   back into it, both ordered-dithered; its core wiggles inside its shell as it drinks.
   From 0.170.0, her shots can strike it during the orbit. A shot that empties its corruption frees it and ends the drain.
 - **Struck** (0.155.0): her light's fill (`hit_flash`) takes only a ruby murkling's shell (`hit` in
-  `murkling_ruby.gdshaderinc`, its bend and tear kept); its core shows a lumen's pure colour for a moment (0.3 s),
-  brighter, drawn over the fill.
+  `murkling_ruby.gdshaderinc`, its bend and tear kept). The hit briefly brightens its core.
 - **Its core is caught inside its shell**: the glowing core expands within the silhouette as the murkling takes damage.
   It follows the comma's thicker end or the magnet's poles as the shell moves. A full-size flash marks defeat.
-- **Its core is a lumen's light** (0.153.0; `LightMote`, `light_mote.gdshader`): the same mote as a light speck's, a
-  warm gold-white heart (about 0.1 m) and spill, quantised to four steps and ordered-dithered between them (a 4×4 Bayer
-  grid, 2 px a cell), twinkling. While her light charges it (`IlluminationTicks`) or once it has her for its target
-  (`LockedLight` hers) it turns gradually red (in about a second; back to gold at half that pace if it loses her),
-  its heart growing to 0.22 m and brightening. A dormant murkling's shell is not drawn until her light first touches
-  it, so in the dark it passes for a lumen.
-- **Dormant, it wanders as a lumen does** (`StepDormant`, `PlaneWorld.Wander`; 0.153.0): 0.35 m/s on a slowly turning
-  random way, kept within 2.5 m of where it first slept. **Swum into blind** (her light never woke it), it wakes on her
-  at once, locked on her, and strikes her: 7 damage, knocked away at 11 m/s a metre of its radius, bouncing off.
-  Chasing a lumen she has not lit first is a risk.
+- **Dormant** (0.203.0): only the gold-white core shows, using the same `LightMote` as a lumen. It drifts like a
+  lumen and contact alone is harmless.
+- **Aware**: any light reveals its shell. It holds still with a gold-white core while illuminated. Darkness
+  resets its exposure timer and returns it to dormancy.
+- **Triggered**: one continuous second in light (`MurklingWakeTicks`) or taking a hit triggers the attack.
+  Its core turns red and its shell still needs light to show. A Murkling that has taken no hits settles back into
+  dormancy after three seconds in darkness (`MurklingCalmTicks`). In the seeded reef, an attacker targets Clementine.
+- Regular enemies have twice their previous health. Murkling health still scales with size relative to Clementine.
 
 ### Backwake (`MurkKind.Backwake`)
 
@@ -413,6 +411,18 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
   its path. Her glow burns it as it returns, and her beam or shots can dazzle it. The shell is round at rest and stretches
   smoothly into a drop with speed. Both legs accelerate and ease to a stop.
 - Run `--dbg-backwake --calm` to light one near the start and see its first retreat and return.
+
+### Teleporter (`MurkKind.Teleporter`)
+
+- Teleporters use a spherical shell at every size and can spawn on any ordinary reef from Depth 1, in every biome.
+- When one wakes, it vanishes in the usual defeat implosion with an inward distortion ripple that overshoots and settles.
+  It spends 0.34 s out of reach, then reappears in clear water near Clementine's current position. It winds up and blinks
+  on the side facing its target just before the dash, with the same timing as the tetrahedron. If no clear landing near
+  her exists, it resurfaces where it left and resumes pursuit.
+- The teleport cools down for 2 s from the moment it reappears (0.190.0). It takes damage throughout the cooldown.
+  Afterward, each discrete nonlethal hit has a 50% chance to trigger another teleport. Continuous beam wear still
+  depletes its core normally. The vanish preserves accumulated damage and drops lumens only on defeat.
+- Run `--dbg-teleporter` to see the opener in a clear lane near the start.
 
 ## Murkling primes (`Murkling.Prime`)
 
@@ -667,7 +677,7 @@ pops out in a quick swell, a third to two thirds of a second after it appeared.
 | The floor (`InkVapour.FromField`) | Each texture upload lists the cells whose density fell (`CorruptionTexture.Drops`). Magic particles pop up off them, so the corruption goes quickly in a twinkle: up to two or three per cell cleansed (the chance grows with how much it lost), at most 120 a frame. |
 | Her (`InkVapour.FromHer`) | When her meter drains (a light spring or any healing), the same magic particles twinkle off her body. It is thicker the faster she clears. |
 | Her meter (`MinimapView` frame) | Wisps of ink steam off the arc's receding tip. They drift outward and up, curling, and turn violet, then gold, as they fade. |
-| A creature freed (`InkVapour.Pop`) | Never a flash of light. Every corrupted creature freed (a murkling or prime, a Blightroot's mantle, a Blotter's shell, a Thumpsquirt, an Inkwarden, a Lashjaw) pops like a water balloon full of ink. Its skin snaps and the ink it was made of showers out all round: droplets flung out fast, slowing in the water, each glowing in the creature's own colour as it thins (see the kinds' colours under Presentation). As the spray slows, the magic particles twinkle off it as off the floor. The shower scales with the body: about 40 droplets per metre of radius, 14 at least. Whatever ground it cleanses evaporates as the floor does. |
+| A creature freed (`InkVapour.Pop`) | Blightroots, Blotters, Thumpsquirts, Inkwardens and Lashjaws shed ink droplets that slow and evaporate in the water. A lit Murkling or prime implodes with a water ripple and no particle spray. |
 
 ## Presentation
 

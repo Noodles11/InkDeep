@@ -34,6 +34,7 @@ varying float cap_in;
 // width Row, a row of Row texels a z, Row of those a step, from one before the tile's start), where it is ≥ 0.
 uniform sampler2D density_field : filter_nearest, repeat_disable;
 const float REEF_BAND = 21.0;
+const int REEF_STEPS = 3;
 varying float is_volume_cap;
 varying vec3 grid_position;
 varying float reef_boundary;
@@ -144,6 +145,17 @@ float section_density(vec3 point) {
 		+ sample_grid(cell + ivec3(1), row) * lo;
 }
 
+// How surely a point over her plane hangs over her water (0 over her plane's rock or out of this tile's field, 1 over
+// her water): the density at her plane straight under it, read from this tile's field (which holds her plane in its
+// margin when the tile lies over it).
+float over_her_water(vec3 p, vec3 tile) {
+	if (p.y <= reef_plane_y) return 0.0;
+	vec3 grid = vec3((p.x - tile.x) / 2.0, (tile.y - reef_plane_y) / 7.0, (p.z - tile.z) / 2.0);
+	if (grid.y < -1.0 || grid.y >= float(REEF_STEPS) + 1.0) return 0.0;
+	// (By its sign: open water at her plane can hold a density barely under zero.)
+	return section_density(grid) < 0.0 ? 1.0 : 0.0;
+}
+
 // How far into an opening's dark a point of the ground lies (0 outside, 1 black): along its passage, under its roof.
 float door_dark(vec3 p) {
 	float dark = 0.0;
@@ -168,7 +180,10 @@ void fragment() {
 	if (!IN_SHADOW_PASS) {
 		if (reef_volume > 0.5) {
 			float lip = smoothstep(0.10, 0.45, reef_boundary) * (1.0 - smoothstep(0.5, 1.8, world.y - reef_plane_y));
-			if (lf_reef_dissolve(world, FRAGCOORD.xy, 1.0 - lip)) discard;
+			// (0.195.0) Rock over her plane's water (a ceiling, a depth's lid) is cut away whole; rock over her plane's
+			// rock (a wall rising from it) keeps the crossover's half dither.
+			float kept = LF_REEF_HIGH_FADE * (1.0 - over_her_water(world, MODEL_MATRIX[3].xyz));
+			if (lf_reef_dissolve_keeping(world, FRAGCOORD.xy, 1.0 - lip, kept)) discard;
 		} else if (lf_see_cut(world, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) discard;
 	}
 	// The cap: unlit, inked, everywhere inside the rock at the cut's height (not from the sun's eye).

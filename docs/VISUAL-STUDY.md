@@ -14,6 +14,6 @@ Abyssal ink and cold slate fill the shadows. Clementine’s lamp picks out bone,
 
 Direct gun shots use short tracers and travel at 3.2 times the prior speed and 2.5 times the prior range, with the same damage and rate of fire. Their endpoint uses two brief sparks. Pearls that steer a shot keep their existing flight. Mirrors, optical walls, charge, spread and piercing still use their existing rules.
 
-Murklings stay hidden until gameplay light reaches them. A matte-black sphere appears and its ruby core brightens for one second of continuous exposure. Breaking the light early resets the charge. Once awake, a Murkling stays visible in darkness and pursues the source that woke it. Its target stays locked through changes in illumination and is released when the source is drained or disappears. An awake Murkling needs a fresh second of exposure before pursuing another source.
+In darkness, a Murkling shows only its core. Gameplay light reveals the shell and makes a dormant Murkling hold still. Its core looks like a lumen until a hit or one continuous second of light triggers it. A triggered Murkling attacks with a red core, and its shell still needs light to show. Three seconds in darkness return a Murkling to dormancy if it has taken no hits. On defeat, an illuminated shell implodes with a water ripple and leaves no particle spray.
 
 The new artwork and effects are generated in Godot code. The [screenshot gallery](../Screenshots/index.html) shows the revision in play.

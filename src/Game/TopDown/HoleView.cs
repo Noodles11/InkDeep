@@ -3,6 +3,7 @@ using Godot;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Plane;
 using OctoShoots.Core.Run;
+using OctoShoots.Game.Fx;
 
 namespace OctoShoots.Game.TopDown;
 
@@ -58,21 +59,26 @@ public static class ReefKinds
 }
 
 /// <summary>
-/// The rims of a reef's holes (docs/LIGHT-AND-GRAPH.md §6.3): a ring of light on each hole's floor and a glow
-/// down in it, in the colour of the reef it leads to (ReefKinds). None while a hole lies shut under its leak's sand;
-/// once its leak is sealed and it opens, its rim lights and breathes. A boss arena's Crack has its own light and gets none.
-/// In each open hole lies its emblem (HoleEmblems): a faint sign of what lies below, flat in the middle of its rim's ring.
+/// Marks open dive shafts with a downward water funnel lit from its throat in the destination colour.
 /// </summary>
 public partial class HoleView : Node3D
 {
     const float Lift = 0.35f, OpenEnergy = 1.1f;
-    /// <summary>A branch's vortex (CROSSOVER.md §8): its glow in the biome's colour, stronger and wider than a hole's rim, so the two ways read apart.</summary>
+    /// <summary>Branches have a wider glow in the colour of the biome below.</summary>
     const float BranchEnergy = 3.2f, BranchRange = 9f;
-    /// <summary>The emblem: how far over its rim's ring it lies, how wide against the hole (at least EmblemLeast m), and how strong its light at most.</summary>
+    /// <summary>The emblem's lift above the floor, width relative to the shaft, minimum width and maximum opacity.</summary>
     const float EmblemLift = 0.05f, EmblemSize = 1.3f, EmblemLeast = 1.1f, EmblemAlpha = 0.42f;
     readonly List<(MeshInstance3D Quad, StandardMaterial3D Material)> _emblems = new();
 
-    readonly List<(MeshInstance3D Ring, OmniLight3D Glow, StandardMaterial3D Material)> _rims = new();
+    const float FunnelRadiusScale = 3f, FunnelLipHeight = 0.18f, ThroatDepth = 0.69f;
+    public Vector4[] Currents { get; } = new Vector4[4];
+    public Vector3[] CurrentColours { get; } = new Vector3[4];
+    public int CurrentCount { get; private set; }
+
+    readonly List<OmniLight3D> _glows = new();
+    readonly List<(MeshInstance3D Mesh, OmniLight3D Light)> _funnels = new();
+    Mesh? _funnelMesh;
+    ShaderMaterial? _funnelMaterial;
     LevelMap? _map;
     float _time;
     /// <summary>How open each hole is shown (0 shut → 1 open), eased.</summary>
@@ -80,39 +86,24 @@ public partial class HoleView : Node3D
 
     void Build(LevelMap map)
     {
-        foreach (var (ring, glow, _) in _rims)
-        {
-            ring.QueueFree();
-            glow.QueueFree();
-        }
-        _rims.Clear();
+        foreach (var glow in _glows) glow.QueueFree();
+        _glows.Clear();
         foreach (var (quad, _) in _emblems) quad.QueueFree();
         _emblems.Clear();
         _open.Clear();
         _map = map;
-        // (A template level's holes are openings in its floor, nothing more: no rim, no light, no sign in them.)
+        // Legacy dive-anywhere levels do not use floor glows or emblems.
         if (map.DiveAnywhere) return;
         foreach (var hole in map.Holes)
         {
             var sh = hole.Shaft;
-            var material = new StandardMaterial3D
-            {
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                BlendMode = BaseMaterial3D.BlendModeEnum.Add, AlbedoColor = ReefKinds.Colour(hole.Kind),
-            };
-            var ring = new MeshInstance3D
-            {
-                Mesh = new TorusMesh { InnerRadius = sh.HalfWidth + 0.2f, OuterRadius = sh.HalfWidth + 0.55f, Rings = 48, RingSegments = 6 },
-                MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Scale = new Vector3(1f, 0.25f, 1f),
-            };
-            // Over the floor at the rim, the lowest of a few points round it (so the ring never sinks into the slope).
+            // Sample the floor around the shaft to place the glow and emblem above it.
             float floor = float.MaxValue;
             for (int k = 0; k < 8; k++)
             {
                 float a = k * Mathf.Tau / 8f;
                 floor = Mathf.Min(floor, map.HeightAt(sh.Center + new System.Numerics.Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (sh.HalfWidth + 0.4f)));
             }
-            ring.Position = new Vector3(sh.Center.X, floor + Lift, sh.Center.Y);
             var glow = new OmniLight3D
             {
                 Position = new Vector3(sh.Center.X, floor + 1.6f, sh.Center.Y), OmniRange = 7f, OmniAttenuation = 1.3f,
@@ -120,10 +111,9 @@ public partial class HoleView : Node3D
             };
             // (The Crack's fissure: its own light.)
             bool crack = sh.HalfLength > sh.HalfWidth + 0.5f;
-            ring.Visible = glow.Visible = !crack;
-            AddChild(ring);
+            glow.Visible = !crack;
             AddChild(glow);
-            _rims.Add((ring, glow, material));
+            _glows.Add(glow);
             // Its emblem, flat over the hole just above her plane, its top to the north.
             var sign = new StandardMaterial3D
             {
@@ -145,33 +135,86 @@ public partial class HoleView : Node3D
         }
     }
 
-    public void Sync(PlaneWorld world, float dt)
+    public void Sync(PlaneWorld world, float dt, OpenSea? sea, System.Numerics.Vector2 seaOrigin, bool reducedMotion)
     {
         if (!ReferenceEquals(world.Map, _map)) Build(world.Map);
+        CurrentCount = 0;
+        if (!world.Map.FinalArena && sea is { Finite: { } reef })
+        {
+            foreach (var shaft in sea.DiveSites)
+                AddFunnel(shaft - seaOrigin, OpenSea.ShaftUseRadius, ReefKinds.Colour(reef.BiomeAt(shaft, sea.Slice + 1)), 1f);
+        }
         _time += dt;
         float breathe = 0.85f + 0.15f * Mathf.Sin(_time * 2.2f);
-        for (int i = 0; i < _rims.Count; i++)
+        for (int i = 0; i < _glows.Count; i++)
         {
-            var (ring, glow, material) = _rims[i];
+            var glow = _glows[i];
             float want = world.HoleOpen(i) ? 1f : 0f;
             // (As it was, on arriving; then eased.)
             _open[i] = _open[i] < 0f ? want : Mathf.MoveToward(_open[i], want, dt * 0.8f);
             bool branch = ReefKinds.Branching(world.Map, i);
             var colour = branch ? ReefKinds.Colour(Biomes.Of(world.Map.Holes[i].To)) : ReefKinds.Colour(world.Map.Holes[i].Kind);
-            material.AlbedoColor = new Color(colour, 0.8f * breathe * _open[i]);
             glow.LightEnergy = OpenEnergy * breathe * _open[i] * (branch ? BranchEnergy : 1f);
             if (branch) glow.OmniRange = BranchRange;
             glow.LightColor = colour;
             bool crack = world.IsCrack(i);
-            ring.Visible = !crack && _open[i] > 0.01f;
+            if (!crack && _open[i] > 0.01f)
+            {
+                var shaft = world.Map.Holes[i].Shaft;
+                AddFunnel(shaft.Center, shaft.HalfWidth, colour, _open[i]);
+            }
             // (A branch's two vortices each glow in the colour of the biome below; the Crack's own light is the rest.)
             glow.Visible = (!crack || branch) && _open[i] > 0.01f;
-            // Its emblem shows as it opens, breathing a little out of step with its rim.
+            // Its emblem pulses as the shaft opens.
             var (quad, sign) = _emblems[i];
             float pulse = 0.88f + 0.12f * Mathf.Sin(_time * 1.6f + i * 1.3f);
             sign.AlbedoColor = new Color(colour, EmblemAlpha * pulse * _open[i]);
-            // (A fissure has no rim, but still its emblem.)
             quad.Visible = _open[i] > 0.01f;
         }
+        if (_funnelMaterial is not null) _funnelMaterial.SetShaderParameter(SN.Of("flow_speed"), reducedMotion ? 0f : 1f);
+        for (int i = CurrentCount; i < _funnels.Count; i++)
+            _funnels[i].Mesh.Visible = _funnels[i].Light.Visible = false;
+    }
+
+    void AddFunnel(System.Numerics.Vector2 at, float shaftRadius, Color colour, float strength)
+    {
+        if (CurrentCount >= Currents.Length) return;
+        float radius = shaftRadius * FunnelRadiusScale;
+        int slot = CurrentCount++;
+        Currents[slot] = new Vector4(at.X, at.Y, radius, strength);
+        CurrentColours[slot] = new Vector3(colour.R, colour.G, colour.B);
+        if (slot == _funnels.Count) _funnels.Add(MakeFunnel());
+
+        var (mesh, light) = _funnels[slot];
+        var lip = new Vector3(at.X, FunnelLipHeight, at.Y);
+        mesh.Position = lip;
+        mesh.Scale = Vector3.One * radius;
+        mesh.SetInstanceShaderParameter(SN.Of("tint"), new Color(colour, strength));
+        light.Position = lip - Vector3.Up * (radius * ThroatDepth);
+        light.OmniRange = radius * 0.78f;
+        light.LightColor = colour;
+        light.LightEnergy = 1.55f * strength;
+        mesh.Visible = light.Visible = true;
+    }
+
+    (MeshInstance3D Mesh, OmniLight3D Light) MakeFunnel()
+    {
+        _funnelMesh ??= BossMeshes.Lathe(t =>
+        {
+            float wall = Mathf.Min(t / 0.875f, 1f);
+            float throat = Mathf.SmoothStep(0.875f, 1f, t);
+            float radius = Mathf.Lerp(1f, 0.14f, wall) * (1f - throat);
+            return new Vector2(radius, -0.07f * wall - 0.70f * wall * wall - 0.12f * throat);
+        }, rings: 24, segments: 64, wobble: (t, angle) => (1f - t) * 0.035f * Mathf.Cos(5f * angle + 4f * t));
+        _funnelMaterial ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/dive_funnel.gdshader") };
+        var mesh = new MeshInstance3D
+        {
+            Mesh = _funnelMesh, MaterialOverride = _funnelMaterial,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        var light = new OmniLight3D { OmniAttenuation = 1.5f, ShadowEnabled = false, LightSpecular = 0.15f };
+        AddChild(mesh);
+        AddChild(light);
+        return (mesh, light);
     }
 }

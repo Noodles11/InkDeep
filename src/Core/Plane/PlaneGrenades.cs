@@ -191,7 +191,7 @@ public sealed partial class PlaneWorld
             else if (entry < next) (second, next) = (target, entry);
         }
         foreach (var m in Mobs) if (m.Alive) Consider(m, m.Position, m.Radius);
-        foreach (var m in Murklings) if (m.Alive) Consider(m, m.Position, m.Radius);
+        foreach (var m in Murklings) if (m.Present) Consider(m, m.Position, m.Radius);
         foreach (var b in Blotters) if (b.Alive && b.Rise <= 0f) Consider(b, b.Position, BlotterTuning.Radius);
         foreach (var w in Inkwardens) if (w.Alive) Consider(w, w.Position, WardenTuning.Radius);
         foreach (var l in Lashjaws) if (l.Alive) Consider(l, l.Position, LashTuning.Head);
@@ -279,7 +279,7 @@ public sealed partial class PlaneWorld
                 Shove(ref velocity, center - at, size, knock * (0.25f + 0.75f * strength));
         }
         foreach (var m in Mobs) if (m.Alive) Push(m, m.Position, m.Radius, ref m.Knock);
-        foreach (var m in Murklings) if (m.Alive && !m.Clinging) Push(m, m.Position, m.Radius, ref m.Knock);
+        foreach (var m in Murklings) if (m.Present && !m.Clinging) Push(m, m.Position, m.Radius, ref m.Knock);
         foreach (var b in Blotters) if (b.Alive && b.Rise <= 0f) Push(b, b.Position, BlotterTuning.Radius, ref b.Knock);
         foreach (var w in Inkwardens) if (w.Alive) Push(w, w.Position, WardenTuning.Radius, ref w.Knock);
         foreach (var t in Thumpsquirts) if (t.Alive && !t.Airborne) Push(t, t.Position, ThumpTuning.Radius, ref t.Knock);

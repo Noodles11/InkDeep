@@ -18,7 +18,6 @@ public partial class TopDownMain
     readonly List<SVec> _minimapHostiles = new();
     SeaChart _chart = new();
     ChartRoute? _chartedRoute;
-    Node3D? _seaLandmarks;
     ChartCell? _chartedCell;
     float _chartRefresh;
     bool _readingChart;
@@ -70,37 +69,6 @@ public partial class TopDownMain
         _seaReview.Visible = open;
     }
 
-    void MoveSeaLandmarks()
-    {
-        if (IsInstanceValid(_seaLandmarks)) _seaLandmarks!.Position = new Vector3(-_seaW.X, 0f, -_seaW.Y);
-    }
-
-    void ShowSeaLandmarks()
-    {
-        _seaLandmarks = null;
-        if (_levelShape is not { SeaRoutes.Count: > 0 } shape) return;
-        var parts = new List<BiomePropView.Part>();
-        foreach (var route in shape.SeaRoutes)
-        {
-            var here = new Vector3(route.At.X, route.Floor, route.At.Y);
-            if (route.Kind == SeaRouteKind.GuardedPearl)
-            {
-                var mast = here + new Vector3(1.7f, 0f, -1.6f);
-                parts.Add(new("mast", new Transform3D(new Basis(Vector3.Forward, 0.26f), mast + Vector3.Up * 2.8f)));
-                parts.Add(new("yard", new Transform3D(new Basis(Vector3.Forward, 1.34f), mast + Vector3.Up * 3.9f)));
-                parts.Add(new("keel", new Transform3D(new Basis(Vector3.Up, 0.45f), mast + Vector3.Up * 0.25f)));
-            }
-            else if (route.Kind == SeaRouteKind.Spring)
-            {
-                var arch = here + new Vector3(0f, 0f, -2f);
-                parts.Add(new("broken-arch", new Transform3D(Basis.Identity.Scaled(Vector3.One * 0.8f), arch)));
-            }
-        }
-        _seaLandmarks = _props.Build(parts);
-        _props.AddChild(_seaLandmarks);
-        MoveSeaLandmarks();
-    }
-
     void RestoreSeaChart(SeaChartState chart)
     {
         _chart.Load(chart);
@@ -126,6 +94,7 @@ public partial class TopDownMain
     void SyncSeaNavigation(float dt)
     {
         _seaMini.Visible = UsesSeaChart && !_readingChart && !_hud.Diving;
+        _hud.ShellsUnder = UsesSeaChart ? new Rect2(_seaMini.Position, _seaMini.Size) : null;
         if (!UsesSeaChart) return;
         var origin = ChartOrigin;
         var player = _world.Player.Position + origin;
@@ -147,6 +116,8 @@ public partial class TopDownMain
         mini.HereTitle = here;
         string region = CurrentBiomeName(player, dt);
         mini.BiomeTitle = region;
+        // (Where she is stays bottom left: her habitat, her depth.)
+        if (region.Length != 0) _hud.KeepTitle(region, here);
         _seaReview.HereTitle = $"{here} · {region}";
         Track(mini);
         Track(_seaReview);
@@ -192,7 +163,7 @@ public partial class TopDownMain
         {
             _minimapHostiles.Clear();
             foreach (var murkling in _world.Murklings)
-                if (murkling is { Activated: true, Alive: true, Budding: false })
+                if (murkling is { Activated: true, Illuminated: true, Present: true, Budding: false })
                     _minimapHostiles.Add(murkling.Position + origin);
             if (_world.BossBattle && _world.Boss is { Stage: BossStage.Drop or BossStage.Fight } boss)
                 _minimapHostiles.Add(boss.Position + origin);

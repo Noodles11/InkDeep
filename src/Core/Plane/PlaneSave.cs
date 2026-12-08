@@ -11,6 +11,8 @@ namespace OctoShoots.Core.Plane;
 /// </summary>
 public sealed partial class PlaneWorld
 {
+    bool _mobHealthDoubled = true;
+
     /// <summary>
     /// Right after the world is made, on both sides: the same objects in the same order. <paramref name="kept"/>: the
     /// game's own trackers of the level (its achievements, its profile recorder), saved and restored in place with it;
@@ -47,7 +49,9 @@ public sealed partial class PlaneWorld
     /// <summary>The level put back as it was saved (into a world just made from the same level and run).</summary>
     public void LoadState(Snapshot.Anchors anchors, byte[] state)
     {
+        _mobHealthDoubled = false;
         Snapshot.Restore(anchors, state);
+        if (!_mobHealthDoubled) DoubleSavedMobHealth();
         if (Options.BeamOnly && _aura is { } aura)
         {
             // An older save in glow mode resumes with the beam. A newer save may have deliberately switched it off.
@@ -73,6 +77,26 @@ public sealed partial class PlaneWorld
         foreach (var stone in ChargeStones) stone.KeepFull(Lights);
         // What happened in the step before it was saved has been seen already.
         Events.Clear();
+    }
+
+    void DoubleSavedMobHealth()
+    {
+        foreach (var mob in Mobs) mob.Hp *= 2f;
+        foreach (var murk in Murklings) DoubleMeter(murk.Corruption);
+        foreach (var root in Blightroots) DoubleMeter(root.Corruption);
+        foreach (var blotter in Blotters) DoubleMeter(blotter.Corruption);
+        foreach (var warden in Inkwardens) DoubleMeter(warden.Corruption);
+        foreach (var lashjaw in Lashjaws) DoubleMeter(lashjaw.Corruption);
+        foreach (var thump in Thumpsquirts) DoubleMeter(thump.Corruption);
+        foreach (var flounder in Flounders) DoubleMeter(flounder.Corruption);
+        _mobHealthDoubled = true;
+
+        static void DoubleMeter(CorruptionMeter meter)
+        {
+            meter.Max *= 2f;
+            meter.Value *= 2f;
+            meter.LastHit *= 2f;
+        }
     }
 
     void RestoreVault(PlaneVault vault, System.Numerics.Vector2 origin)

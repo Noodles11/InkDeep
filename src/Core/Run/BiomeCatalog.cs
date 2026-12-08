@@ -9,7 +9,7 @@ using OctoShoots.Core.Plane;
 
 namespace OctoShoots.Core.Run;
 
-public enum BiomeDecoration { CoralFans, KelpCanopy, ShipTimbers, RuinPillars, AbyssChimneys, ShellBanks, SporeCaps }
+public enum BiomeDecoration { CoralFans, KelpCanopy, ShipTimbers, RuinPillars, AbyssChimneys, ShellBanks, SporeCaps, Coins }
 public enum BiomeLandmarkKind { CanopyNursery, SalvageHold, DrownedOrrery, BeaconWell, SunkenTreasury, SporeNursery }
 
 public sealed record BiomeWeighted<T>(T Kind, float Weight) where T : struct, Enum;

@@ -12,7 +12,7 @@ namespace OctoShoots.Game.TopDown;
 /// <summary>
 /// Diving in from the title (docs/TITLE-MENU.md, "Diving in"). The title hands over with her sinking in the game's own
 /// view; the game boots a piece a frame (Breathe) while she goes on sinking — her bell drawn from the title's little world
-/// (RunLaunch.Diving), the water's motes going up past her, the camera drawing only DiveLayer, her caption at the bottom.
+/// (RunLaunch.Diving), the camera drawing only DiveLayer, with her caption at the bottom.
 /// The first level is put in the same way; then its reef rises round her (as a dive between levels sweeps, the other way
 /// up), she rights herself and lands, and the HUD comes in from beyond the screen's edges.
 /// </summary>
@@ -38,9 +38,6 @@ public partial class TopDownMain
     /// she brakes (m/s²), the longest she waits for its tiles (s), and how long the HUD takes to come in (s).
     /// </summary>
     const float BootRise = 14f, LandBrake = 12f, BootHold = 5f, HudArriveSeconds = 0.9f;
-
-    /// <summary>The water's motes: as many in the title's sea as in the game's (the title hands its own over).</summary>
-    public static int SnowCount => VisualStudy.Active ? 240 : 900;
 
     static Task? _warmed;
     static readonly List<Resource> Warmed = new();
@@ -98,7 +95,7 @@ public partial class TopDownMain
         _breath = _piece = Stopwatch.GetTimestamp();
     }
 
-    /// <summary>What the first frame shows, as the title left it: her bell sinking, the motes, her caption, the dive's water.</summary>
+    /// <summary>Set up the sinking bell, caption and water from the title scene.</summary>
     void BeginBoot()
     {
         if (!_booting) return;
@@ -106,8 +103,6 @@ public partial class TopDownMain
         _bootSink = RunLaunch.Sink;
         _sunk = RunLaunch.Sunk;
         RunLaunch.Diving = null;
-        if (RunLaunch.Snow is { } snow) _snow.Adopt(snow);
-        RunLaunch.Snow = null;
         var layer = new CanvasLayer { Layer = 2 };
         AddChild(layer);
         _caption = new DiveCaption();
@@ -124,7 +119,7 @@ public partial class TopDownMain
         var look = ReefLook.Of(_id);
         _bootLook = look with { Menace = Mathf.Min(1f, look.Menace + 0.16f) };
         ApplyLook(_bootLook);
-        foreach (Node drawn in new Node[] { _bell, _camera, _snow, _plankton, _sunLight }) CameraRig.OnDiveLayer(drawn);
+        foreach (Node drawn in new Node[] { _bell, _camera, _sunLight }) CameraRig.OnDiveLayer(drawn);
         _camera.Camera.CullMask = CameraRig.DiveLayer;
         _bell.DiveTurn = Plunge(_sunk);
         _bell.DiveDepth = BootDip;
@@ -155,7 +150,7 @@ public partial class TopDownMain
         Sinking(dt);
     }
 
-    /// <summary>She sinks where the title left her: the camera on her, the motes going up past her.</summary>
+    /// <summary>She sinks where the title left her, with the camera following.</summary>
     /// <summary>
     /// Her turn as she dives in, by how long she has been sinking (s): head down in a plunge, then upright again and
     /// glowing while she keeps sinking, as in the dive between levels (StepDive).
@@ -172,18 +167,14 @@ public partial class TopDownMain
         var her = world.Player.Position;
         var focus = new Vector3(her.X, LevelMap.SwimBand, her.Y);
         _camera.Track(focus, dt, snap: dt == 0f);
-        _snow.Shift(Vector3.Up * _bootSink * dt);
-        _snow.Tick(dt, focus + Vector3.Up * 6f, _camera.Camera.GlobalBasis);
     }
 
     /// <summary>The first level put in a piece a frame; then she lands in it, its reef rising round her.</summary>
     async Task ShowFirstLevel(LevelShape shape)
     {
-        var from = _bootWorld!.Player.Position;
         await ShowLevelAsync(shape, keepRun: false, 0);
-        // The camera is on her where the level put her now: the motes moved with it, so nothing jumps.
+        // Move the camera to the start of the new level.
         var her = _world.Player.Position;
-        _snow.Shift(new Vector3(her.X - from.X, 0f, her.Y - from.Y));
         _bootWorld = null;
         _booting = false;
         _landing = true;
@@ -230,9 +221,6 @@ public partial class TopDownMain
         var focus = new Vector3(her.X, LevelMap.SwimBand, her.Y);
         TrackCamera(focus, dt);
         if (_bootLook is not null) ApplyLook(ReefLook.Blend(_bootLook, Look, Ease(t)));
-        _snow.Shift(Vector3.Up * _bootSink * dt);
-        _snow.Tick(dt, focus + Vector3.Up * 6f, _camera.Camera.GlobalBasis);
-        _plankton.Tick(dt, focus + Vector3.Up * 2f, _camera.Camera.GlobalBasis);
         if (t >= 1f && _bootSink <= 0f) Landed();
     }
 

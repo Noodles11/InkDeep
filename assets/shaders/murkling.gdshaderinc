@@ -60,6 +60,10 @@ instance uniform vec3 swim = vec3(0.0, 0.0, 1.0);
 /// (reef_plane_line's: the depth's hue, its brightest channel outline_bright), seen even where her light is not: how strong.
 uniform float outline = 0.0;
 uniform float outline_bright = 0.62;
+// (0.201.0) In her light a thin line of its own rim colour kindles round its silhouette, as the reef's line does
+// (reef_plane_line), fading in over her light's edge: lit_rim its strength, lit_rim_px its width (pixels).
+uniform float lit_rim = 0.9;
+uniform float lit_rim_px = 2.2;
 global uniform vec3 reef_grade;
 #include "res://assets/shaders/her_burn.gdshaderinc"
 #ifdef OVER
@@ -262,6 +266,13 @@ void fragment() {
 		float stroke = smoothstep(edge, edge + 0.12, 1.0 - facing);
 		float dry = 0.55 + 0.6 * noise2(vec2(around * 18.0 + seed, (1.0 - facing) * 6.0));
 		EMISSION = rim * stroke * dry * (0.55 + 0.6 * skin.a + swell * 0.8) + glow * pow(facing, 6.0) * ember * flicker * 1.4;
+		{
+			vec3 hw = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+			float lit = clamp(max(her_reveal(hw), her_reach(hw)), 0.0, 1.0);
+			float f = abs(dot(NORMAL, VIEW));
+			float line = 1.0 - smoothstep(0.6, 0.6 + lit_rim_px, f / max(fwidth(f), 1e-4));
+			EMISSION += rim * line * lit * lit_rim;
+		}
 		// One soft dab of sheen, as a painter leaves on a drop.
 		float dab = smoothstep(0.86, 0.97, dot(n, normalize(vec3(-0.45, 0.8, 0.4)))) * (0.6 + 0.4 * noise2(vec2(lon * 4.0, p.y * 4.0 + seed)));
 		EMISSION += vec3(0.42, 0.36, 0.55) * dab * (passage_ink ? 0.016 : 0.18);

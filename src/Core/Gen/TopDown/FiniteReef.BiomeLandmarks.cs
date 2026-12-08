@@ -56,7 +56,8 @@ public sealed partial class FiniteReef
                 foreach (var candidate in sites)
                 {
                     if (placed[candidate.Band] is { } existing &&
-                        existing.Exists(o => Vector2.DistanceSquared(o.At, candidate.At) < 18f * 18f)) continue;
+                        existing.Exists(o => Vector2.Distance(o.At, candidate.At)
+                            < (o.Definition.Kind == definition.Kind ? PlaceRules.SameKindApart : 18f))) continue;
                     (placed[candidate.Band] ??= new List<BiomeLandmarkSite>()).Add(new(candidate.At, definition));
                     break;
                 }

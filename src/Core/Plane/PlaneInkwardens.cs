@@ -26,7 +26,7 @@ public static class WardenTuning
     /// <summary>Waking with the level (roamers): this far from her start, and apart.</summary>
     public const float FromStart = 20f, Spacing = 12f;
     /// <summary>Its corruption meter: 60 (+20% per Menace), regrowing at Regen once Delay passes without a hit.</summary>
-    public const float Meter = 60f, MeterPerMenace = 1.2f;
+    public const float Meter = 120f, MeterPerMenace = 1.2f;
     /// <summary>Freed: its light washes this wide.</summary>
     public const float BurstRadius = 3f;
 
@@ -186,7 +186,7 @@ public sealed partial class PlaneWorld
     {
         if (!w.Alive) yield break;
         bool Near(Vector2 at) => Vector2.Distance(w.Position, at) <= WardenTuning.Reach;
-        foreach (var m in Murklings) if (m.Alive && Near(m.Position)) yield return m.Position;
+        foreach (var m in Murklings) if (m.Present && Near(m.Position)) yield return m.Position;
         foreach (var b in Blotters) if (b.Alive && Near(b.Position)) yield return b.Position;
         foreach (var l in Lashjaws) if (l.Alive && Near(l.Position)) yield return l.Position;
         foreach (var t in Thumpsquirts) if (t.Alive && Near(t.Position)) yield return t.Position;
@@ -345,7 +345,7 @@ public sealed partial class PlaneWorld
     {
         var kin = new List<Vector2>();
         foreach (var m in Murklings)
-            if (m.Alive && !m.Budding && !m.Clinging) kin.Add(m.Position);
+            if (m.Present && !m.Budding && !m.Clinging) kin.Add(m.Position);
         foreach (var b in Blotters)
             if (b.Alive) kin.Add(b.Position);
         foreach (var t in Thumpsquirts)

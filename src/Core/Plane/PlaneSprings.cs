@@ -93,6 +93,9 @@ public sealed partial class PlaneWorld
 {
     public List<LightSpring> Springs { get; } = new();
 
+    bool SpringSiteApart(Vector2 at) =>
+        !SeaFeatureNear(at, PlaceRules.SameKindApart, Springs, static spring => spring.Position);
+
     void PlaceSprings()
     {
         if (Map.Labyrinth) return;
@@ -151,7 +154,7 @@ public sealed partial class PlaneWorld
             if (spring.Spent) continue;
             foreach (var m in Murklings)
             {
-                if (!m.Alive) continue;
+                if (!m.Present) continue;
                 if (m.Clinging)
                 {
                     if (Vector2.Distance(m.Position, spring.Position) > SpringTuning.Radius) continue;

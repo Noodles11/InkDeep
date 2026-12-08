@@ -388,6 +388,7 @@ public sealed partial class PlaneWorld
         PlaceReefMurklings(Dots);
         // (A crossover level has no leaks: its murklings come out of the dark, PlaneDanger.cs.)
         PlaceDarkMurklings();
+        EnsureReefTeleporter();
         ExitOpen = Leaks.Count == 0 && Boss is null;
     }
 
@@ -1049,11 +1050,12 @@ public sealed partial class PlaneWorld
         foreach (var m in Murklings)
         {
             m.ArmCooldown -= Dt;
-            if (!m.Alive || m.Budding || m.Clinging || m.ArmCooldown > 0f || ArmDistance(m.Position) > m.Radius + AdventureTuning.ArmWidth) continue;
+            if (!m.Present || m.Budding || m.Clinging || m.ArmCooldown > 0f
+                || Options.RubyMurklings && !m.Activated || ArmDistance(m.Position) > m.Radius + AdventureTuning.ArmWidth) continue;
             m.ArmCooldown = AdventureTuning.ArmEvery;
             float dealt = Ward(m, m.Position, light);
-            bool emptied = dealt > 0f && m.Corruption.Hit(dealt);
-            Events.Add(new PlaneEvent(emptied ? PlaneEventType.MobDefeated : PlaneEventType.MobHit, m.Position, SafeNormalize(m.Position - p.Position), dealt, Health: m.Corruption.Max));
+            bool emptied = HitMurkling(m, dealt);
+            ReportMurklingHit(m, emptied, SafeNormalize(m.Position - p.Position), dealt);
             if (emptied) BurstMurkling(m, ember: true);
         }
         foreach (var w in Inkwardens)

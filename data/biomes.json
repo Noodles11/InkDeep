@@ -284,8 +284,8 @@
         { "kind": "ShyAnemone", "weight": 2 }
       ],
       "decoration": [
-        { "kind": "ShellBanks", "weight": 7 },
-        { "kind": "RuinPillars", "weight": 1 }
+        { "kind": "Coins", "weight": 7 },
+        { "kind": "ShellBanks", "weight": 3 }
       ],
       "landmarks": [
         {
@@ -337,8 +337,7 @@
         { "kind": "GiantKelp", "weight": 1 }
       ],
       "decoration": [
-        { "kind": "SporeCaps", "weight": 8 },
-        { "kind": "AbyssChimneys", "weight": 1 }
+        { "kind": "SporeCaps", "weight": 8 }
       ],
       "landmarks": [
         {

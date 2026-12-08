@@ -1,17 +1,11 @@
 using System.Collections.Generic;
 using Godot;
 using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
 using OctoShoots.Game.Fx;
 
 namespace OctoShoots.Game.TopDown;
 
-/// <summary>
-/// Life in the abyss under an abyss reef (docs/ADVENTURE.md §5), far below her plane, seen only through the water's
-/// blur and murk: kelp fields rising from the abyss floor toward her (never near it), swaying; and big fish — long
-/// fish and rays — cruising round her as dark shadows, keeping over the deep. Cosmetic: seeded per level, the sim
-/// never reads it. Nothing on a level with a seabed.
-/// </summary>
+/// <summary>Kelp fields on the floor of abyss reefs.</summary>
 public partial class AbyssView : Node3D
 {
     /// <summary>Fields' spacing, how many at most, their radius, and how clear of the way down they keep.</summary>
@@ -22,67 +16,28 @@ public partial class AbyssView : Node3D
     /// <summary>Strands per square metre of a field; their length (the tallest in its middle) and the highest a tip reaches.</summary>
     const float StrandDensity = 0.85f, StrandMin = 11f, StrandMax = 17f, TipTop = -8.5f;
     const int Segments = 12;
-    /// <summary>The big fish: how many swim round her, how near and how far from her they come and go, how deep they swim.</summary>
-    const int Shadows = 5;
-    const float SpawnNear = 18f, SpawnFar = 30f, Stray = 22f, Leave = 40f, ShadowTop = -12f, ShadowBottom = -17f;
-    /// <summary>The rock a big fish keeps under it (metres below its depth), and how far ahead it looks for it.</summary>
-    const float Keel = 1.5f, LookAhead = 8f;
-
-    sealed class Shadow
-    {
-        public Vector2 At, Heading;
-        public float Y, Speed, Length, Width, Turn, Wander, Fade, Phase, Beat, Life;
-        public bool Ray, Leaving, Live;
-    }
-
     MeshInstance3D _kelp = null!;
     ShaderMaterial _kelpMaterial = null!;
-    MultiMesh _shadowMesh = null!;
-    ShaderMaterial _shadowMaterial = null!;
-    readonly Shadow[] _shadows = new Shadow[Shadows];
     readonly RandomNumberGenerator _rng = new();
-    LevelMap? _map;
 
     public override void _Ready()
     {
         _kelpMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/abyss_kelp.gdshader") };
         _kelp = new MeshInstance3D { MaterialOverride = _kelpMaterial, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = 4f };
         AddChild(_kelp);
-        _shadowMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/abyss_shadow.gdshader") };
-        _shadowMesh = new MultiMesh
-        {
-            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-            UseCustomData = true,
-            InstanceCount = Shadows,
-            Mesh = new PlaneMesh { Size = new Vector2(1f, 1f), SubdivideWidth = 14, SubdivideDepth = 6 },
-        };
-        AddChild(new MultiMeshInstance3D
-        {
-            Multimesh = _shadowMesh,
-            MaterialOverride = _shadowMaterial,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            ExtraCullMargin = 200f,
-        });
-        for (int i = 0; i < Shadows; i++) _shadows[i] = new Shadow();
     }
 
-    /// <summary>A level's abyss: its kelp fields grown, its big fish yet to come; its colours from the depth's look.</summary>
     public void Build(LevelMap map, ReefLook look)
     {
-        _map = map.Abyss ? map : null;
-        Visible = _map is not null;
-        foreach (var s in _shadows) s.Live = false;
+        Visible = map.Abyss;
         _rng.Seed = (ulong)map.Seed ^ 0xA6155EEDul ^ ((ulong)map.Id.Depth << 20) ^ ((ulong)map.Id.Level << 28);
-        _kelp.Mesh = _map is null ? null : GrowKelp(map);
+        _kelp.Mesh = Visible ? GrowKelp(map) : null;
         _kelpMaterial.SetShaderParameter(SN.Of("base_col"), look.Grass.Darkened(0.72f).Lerp(look.Rock, 0.35f));
         _kelpMaterial.SetShaderParameter(SN.Of("tip_col"), look.Grass.Lerp(look.Butter, 0.15f).Darkened(0.42f));
-        _shadowMaterial.SetShaderParameter(SN.Of("body_col"), look.Murk.Darkened(0.6f));
-        for (int i = 0; i < Shadows; i++) Place(i);
     }
 
     public void Clear()
     {
-        _map = null;
         _kelp.Mesh = null;
         Visible = false;
     }
@@ -173,105 +128,5 @@ public partial class AbyssView : Node3D
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;
-    }
-
-    /// <summary>One frame: the big fish cruise on; one wandered too far fades away and another comes in somewhere else.</summary>
-    public void Sync(PlaneWorld world, float dt)
-    {
-        if (_map is null) return;
-        var her = new Vector2(world.Player.Position.X, world.Player.Position.Y);
-        for (int i = 0; i < Shadows; i++)
-        {
-            var s = _shadows[i];
-            if (!s.Live)
-            {
-                if (!Spawn(s, her)) { Place(i); continue; }
-            }
-            s.Life -= dt;
-            if (s.Life <= 0f || s.At.DistanceTo(her) > Leave) s.Leaving = true;
-            s.Fade = Mathf.MoveToward(s.Fade, s.Leaving ? 0f : 1f, dt / 2.5f);
-            if (s.Leaving && s.Fade <= 0f) { s.Live = false; Place(i); continue; }
-            Steer(s, her, dt);
-            s.At += s.Heading * s.Speed * dt;
-            Place(i);
-        }
-    }
-
-    /// <summary>A big fish comes in, out of sight round her, over the deep; false when there is no room for one.</summary>
-    bool Spawn(Shadow s, Vector2 her)
-    {
-        for (int attempt = 0; attempt < 12; attempt++)
-        {
-            float a = _rng.RandfRange(0f, Mathf.Tau), d = _rng.RandfRange(SpawnNear, SpawnFar);
-            var at = her + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d;
-            s.Ray = _rng.Randf() < 0.4f;
-            s.Y = _rng.RandfRange(ShadowBottom, ShadowTop);
-            if (!Clear(at, s.Y)) continue;
-            // Crossing her way, more or less (toward her, turned aside), along water clear ahead of it.
-            var toward = (her - at).Normalized();
-            bool open = false;
-            for (int k = 0; k < 6 && !open; k++)
-            {
-                s.Heading = toward.Rotated(_rng.RandfRange(-1.1f, 1.1f));
-                open = Clear(at + s.Heading * LookAhead, s.Y) && Clear(at + s.Heading * LookAhead * 2f, s.Y);
-            }
-            if (!open) continue;
-            s.At = at;
-            s.Length = s.Ray ? _rng.RandfRange(3.5f, 5f) : _rng.RandfRange(5f, 8f);
-            s.Width = s.Ray ? s.Length * 1.7f : s.Length * 0.42f;
-            s.Speed = s.Ray ? _rng.RandfRange(1f, 1.6f) : _rng.RandfRange(1.3f, 2.4f);
-            s.Beat = s.Ray ? _rng.RandfRange(1.2f, 1.7f) : _rng.RandfRange(2f, 3f) * 2.2f / s.Speed;
-            s.Phase = _rng.RandfRange(0f, Mathf.Tau);
-            s.Wander = _rng.RandfRange(0f, 100f);
-            s.Turn = 0f;
-            s.Life = _rng.RandfRange(20f, 40f);
-            s.Fade = 0f;
-            s.Leaving = false;
-            s.Live = true;
-            return true;
-        }
-        return false;
-    }
-
-    /// <summary>Whether a big fish at this depth has water under it here (and the rock well below).</summary>
-    bool Clear(Vector2 at, float y) => Deep(_map!, new System.Numerics.Vector2(at.X, at.Y), y - Keel);
-
-    /// <summary>It wanders, turning slowly; it turns away from rock ahead, and back toward her when it strays.</summary>
-    void Steer(Shadow s, Vector2 her, float dt)
-    {
-        s.Wander += dt * 0.35f;
-        float want = Mathf.Sin(s.Wander) * 0.25f + Mathf.Sin(s.Wander * 2.3f + 1.7f) * 0.12f;
-        bool near = !Clear(s.At + s.Heading * LookAhead * 0.5f, s.Y);
-        if (near || !Clear(s.At + s.Heading * LookAhead, s.Y))
-        {
-            // The side with water (looking wider if both are shut), harder the closer the rock.
-            int left = Open(s, -0.7f) + Open(s, -1.4f), right = Open(s, 0.7f) + Open(s, 1.4f);
-            float hard = near ? 1.6f : 1f;
-            want = (left > right ? -hard : right > left ? hard : s.Turn >= 0f ? hard : -hard);
-        }
-        else if (s.At.DistanceTo(her) > Stray && !s.Leaving)
-            want += 0.5f * Mathf.Sign(s.Heading.Cross(her - s.At));
-        s.Turn = Mathf.MoveToward(s.Turn, want, dt * 3f);
-        s.Heading = s.Heading.Rotated(s.Turn * dt).Normalized();
-        // Rock up to its depth after all (it could not turn in time): it fades away.
-        if (!Clear(s.At, s.Y + Keel)) s.Leaving = true;
-    }
-
-    int Open(Shadow s, float turn) => Clear(s.At + s.Heading.Rotated(turn) * LookAhead, s.Y) ? 1 : 0;
-
-    void Place(int i)
-    {
-        var s = _shadows[i];
-        if (!s.Live || s.Fade <= 0f)
-        {
-            _shadowMesh.SetInstanceTransform(i, new Transform3D(Basis.Identity.Scaled(Vector3.One * 0.001f), new Vector3(0f, -100f, 0f)));
-            _shadowMesh.SetInstanceCustomData(i, new Color(0f, 0f, 0f, 0f));
-            return;
-        }
-        var along = new Vector3(s.Heading.X, 0f, s.Heading.Y);
-        var across = new Vector3(-s.Heading.Y, 0f, s.Heading.X);
-        var basis = new Basis(along * s.Length, Vector3.Up * s.Width, across * s.Width);
-        _shadowMesh.SetInstanceTransform(i, new Transform3D(basis, new Vector3(s.At.X, s.Y, s.At.Y)));
-        _shadowMesh.SetInstanceCustomData(i, new Color(s.Ray ? 1f : 0f, s.Phase, s.Fade, s.Beat));
     }
 }

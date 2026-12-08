@@ -217,15 +217,8 @@ different visual channel, so they can never be confused.
   - *Critical:* at a quarter or less, the last ring's light pulses slowly in and
     out — a dying light at the centre of her body, readable in peripheral
     vision without looking away from the fight.
-  - *The low-health veil* (`LowHealthVeil`, `low_health.gdshader`): the screen
-    echoes the rings. Below 85% of her health a dark violet veil, the
-    corruption's colour, creeps in from the corners. It blurs what lies under
-    it radially, streaked toward the middle of the screen. It grows thicker
-    and closes in toward the middle as she drains. At a quarter (critical) it
-    covers 70% of the screen, leaving a clear disc round her, and breathes
-    slowly with her last ring (steady with reduced motion). It closes in fast
-    after a hit and lifts a little slower as she heals. It lies over the reef,
-    under the HUD.
+  - *No low-health veil* (since 0.196.0): the screen's edges no longer darken with her health (the violet
+    `LowHealthVeil` of earlier versions is gone); her health reads on her body alone.
   - *Taking a hit* (`DamageEdgeGlow`): a red glow bursts at the edge facing the attack and fades within 0.4 seconds.
     Stronger hits reach farther toward the centre. The glow sits under the HUD.
   - The centre of the bell is where the eye rests on a jellyfish, which is why
@@ -719,6 +712,10 @@ levels: ~4–5 min rushed, ~25 min explored.
   rate), shown under the hole, and drawn only within a 14 m ring through
   the shaft; the level she leaves is freed when she has dived. Continue
   regenerates only the saved level and the one below.
+- **The water draws toward the nearest way down (0.202.0):** a faint hot-air shimmer runs in to the nearest open
+  funnel (a planned shaft, or an open hole that is not the Crack), stronger the nearer it. While she holds completely
+  still it carries her slowly there (0.2 m/s far out, 0.8 m/s near, `ExitCurrentTuning`); only her, never while she
+  swims or glides.
 - **The dive: Shift** over the shaft. Not in an active battle — while a
   creature that has noticed her is within 12 m or a boss battle runs, the prompt reads "Not while fighting"; the Crack opens
   only when the boss is freed ("The Crack is sealed").
@@ -847,10 +844,8 @@ Deterministic and cheap: the same level always schedules the same events.
   their own tests): no vents are placed and none spray. As built, each level has 2–4 small vents in the seabed (on open floor,
   18 m from the start, clear of the way down, the places and the light spring, 14 m apart), seeded. Each sprays on its
   own clock (from its own `geysers` stream): the first spray 6–25 s into the
-  level, each next 14–35 s after the vent's last. A spray begins with **1.5 s of fizzing** (a stream of small
-  bubbles: the warning, no push), then sprays for **5–10 s**: a froth bursts from the vent, a ring runs out over the
-  floor, and a column of bubbles rises all the way to the surface, leaving fast, wobbling, swelling as they climb.
-  An idle vent trickles a bubble now and then.
+  level, each next 14–35 s after the vent's last. A fixed ring warns for **1.5 s** before the spray and
+  spreads over the floor as the push begins. The spray lasts **5–10 s**.
   - **The push:** while it sprays, the water within 5 m is pushed straight out from the vent like a wave — 4 m/s at
     the vent, plus a burst of 10 m/s at the start that dies away (to a third in half a second), fading to nothing at
     the edge — so it moves her, the creatures, the fish, her shots, shells and

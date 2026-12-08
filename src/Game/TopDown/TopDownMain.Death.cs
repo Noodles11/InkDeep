@@ -59,5 +59,7 @@ public partial class TopDownMain
         _auraShown = 1f;
         _camera.Zoom = 1f;
         _veil.Gone();
+        // (Dying hid the HUD's dive prompt and the minimap with it; a new run shows them again: bug before 0.204.0.)
+        _hud.Diving = false;
     }
 }
