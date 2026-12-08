@@ -26,12 +26,8 @@ public sealed class RunStreams
 
     public Rng Chamber(int depth, int reef, int chamber) => _root.Stream($"chamber/{depth}/{reef}/{chamber}");
     public Rng Items(int depth, int reef, int chamber) => _root.Stream($"items/{depth}/{reef}/{chamber}");
-    public Rng Pickups(int depth, int reef) => _root.Stream($"pickups/{depth}/{reef}");
-    public Rng Chest(int depth, int reef, int chest) => _root.Stream($"chest/{depth}/{reef}/{chest}");
     public Rng Shell(int depth, int reef, int shell) => _root.Stream($"shell/{depth}/{reef}/{shell}");
-    public Rng Nests(int depth, int reef) => _root.Stream($"nests/{depth}/{reef}");
     public Rng Dens(int depth, int reef) => _root.Stream($"dens/{depth}/{reef}");
-    public Rng Critters(int depth, int reef) => _root.Stream($"critters/{depth}/{reef}");
     /// <summary>One stage of the top-down level generator (DESIGN-TOPDOWN §4.1); each attempt gets fresh streams.</summary>
     public Rng TopDown(LevelId id, int attempt, string stage) => _root.Stream($"topdown/{Key(id)}/{attempt}/{stage}");
     /// <summary>What a level holds (LevelPlan).</summary>
@@ -46,7 +42,6 @@ public sealed class RunStreams
     static string Key(LevelId id) => (id.Lane == 0 ? $"{id.Cycle}/{id.Depth}/{id.Level}" : $"{id.Cycle}/{id.Depth}/{id.Level}/lane{id.Lane}")
         // (The crossover's branch past the first: Biomes.)
         + (id.Branch == 0 ? "" : $"/branch{id.Branch}");
-    public Rng Snacks() => _root.Stream("snacks");
     public Rng EnemyAi() => _root.Stream("enemyAI");
     public Rng Combat() => _root.Stream("combat");
     public Rng Cosmetic() => _root.Stream("cosmetic");

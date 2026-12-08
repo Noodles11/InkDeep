@@ -19,7 +19,7 @@ public static class PearlKey
     public const string Damage = "#e63946", FireRate = "#ff9f1c", ShotSpeed = "#3a6ff7", Range = "#3fd0e8",
         MoreShots = "#8a5cf6", Health = "#52d273", Mobility = "#f4f6f8", Luck = "#ffc93c", Wayfinding = "#d4a373",
         Glow = "#fff59d", Knockback = "#b07040", Defence = "#a9b8c9", Freeze = "#c6f1ff", Burn = "#ff4d00",
-        Poison = "#b5e61d", Charm = "#ff6fb5", Slow = "#8e7cc3", Recharge = "#d9c2ff", Echo = "#f0a830";
+        Slow = "#8e7cc3", Recharge = "#d9c2ff", Echo = "#f0a830";
 
     /// <summary>One thing a pearl does: its colour, its family (the icon it stands for) and how much it weighs.</summary>
     public readonly record struct Part(string Color, PearlIcon Family, float Weight);
@@ -99,11 +99,6 @@ public static class PearlKey
             if (s.Ember > 0) Add(Burn, Status, 2f);
             if (s.Bloom > 0) Add(Health, Status, 2f);
             if (s.Frost > 0) Add(Freeze, Status, 2f);
-            if (s.FreezeChance > 0f) Add(Freeze, Status);
-            if (s.BurnChance > 0f) Add(Burn, Status);
-            if (s.PoisonChance > 0f) Add(Poison, Status);
-            if (s.CharmChance > 0f) Add(Charm, Status);
-            if (s.SlowChance > 0f) Add(Slow, Status);
         }
         foreach (var e in item.Effects)
             switch (e.Action)

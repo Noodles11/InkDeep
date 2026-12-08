@@ -102,10 +102,4 @@ public static class BroodBed
         run.Shells = 0;
     }
 
-    /// <summary>She takes back every shell he keeps for her.</summary>
-    public static void TakeBack(Jelly jelly, PlaneRun run)
-    {
-        run.Shells += jelly.Banked;
-        jelly.Banked = 0;
-    }
 }

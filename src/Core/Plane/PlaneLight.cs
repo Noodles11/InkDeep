@@ -743,9 +743,6 @@ public sealed partial class PlaneWorld
     /// <summary>The emitter for this shot of hers, if it is shining.</summary>
     public LightEmitter? LightOf(PlaneShot shot) => _shotLights.TryGetValue(shot, out var e) ? e : null;
 
-    /// <summary>How bright this emitter is at a point, rock between them blocking it.</summary>
-    public float BrightnessAt(LightEmitter e, Vector2 at) => LightQuery.Brightness(e, at, LineOfSight);
-
     /// <summary>All the light falling on a point, rock blocking it.</summary>
     public float LightAt(Vector2 at) => LightQuery.Total(Lights.All, at, LineOfSight);
     /// <summary>Her own light here (her glow and beam, in sight): what outlines a shell or pearl it falls on (0.204.0).</summary>

@@ -29,31 +29,22 @@ public partial class BlightView
         public readonly ShaderMaterial Material;
         public System.Numerics.Vector2 LastVelocity;
         public bool Seen, WasWinding;
-        public float LastThrowAge = 10f;
         /// <summary>How much light on its core shows the whole of it (eased).</summary>
         public float Core;
-        /// <summary>How much of its budding shows (0..1): only while light falls on where it is born.</summary>
-        public float BudSeen;
-        /// <summary>How much a sealed leak's wave of light, passing over it, still shows it (1 as it touches it, fading).</summary>
-        public float Waved;
         /// <summary>Whether it showed at all this frame (her light, a charge stone's, the wave): its health bar is drawn only then.</summary>
         public bool Shown;
         /// <summary>Her light's colour on it as drawn (eased), and the colour it was last.</summary>
         public float Colour;
-        public LightHue ColourHue;
-        /// <summary>How hard her light's current presses it now (eased, 0..1), and which way (world, level).</summary>
+        /// <summary>How hard her light's current presses it now (eased, 0..1).</summary>
         public float Pressed;
-        public Vector3 PressWay;
         /// <summary>Unseen but near her: till its next ripple on the water (s), and whether its coming has been heard.</summary>
         public float Ripple;
         public bool Heard;
-        /// <summary>How long it has been out of her sensing (re-arms its sound).</summary>
-        public float Unsensed;
         /// <summary>A second material drawing it over her (a Blightroot's head: murkling_over), kept in step with Material.</summary>
         public ShaderMaterial? Over;
         public MurkBody(ShaderMaterial material) { Material = material; }
-        /// <summary>A small black hole: how hard her light is burning it now (eased), how much the water round it shows (eased), its meter last frame, and till its next ring drawn in as it regrows (s).</summary>
-        public float Burn, Lens, LastMeter = -1f, Inhale;
+        /// <summary>A small black hole: how hard her light is burning it now (eased) and how much the water round it shows (eased).</summary>
+        public float Burn, Lens;
         /// <summary>How drawn out along its dash it is shown (eased), and how hard it is shown drawing her in (eased).</summary>
         public float Stretch, Suck;
     }

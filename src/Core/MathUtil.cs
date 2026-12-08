@@ -51,14 +51,4 @@ public static class MathUtil
         return MathF.Acos(Math.Clamp(d, -1f, 1f));
     }
 
-    /// <summary>Rotates unit vector <paramref name="from"/> toward unit vector <paramref name="to"/> by at most maxRadians.</summary>
-    public static Vector3 RotateToward(Vector3 from, Vector3 to, float maxRadians)
-    {
-        float angle = AngleBetween(from, to);
-        if (angle <= maxRadians) return to;
-        Vector3 axis = Vector3.Cross(from, to);
-        if (axis.LengthSquared() < 1e-10f) return from;
-        var q = Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), maxRadians);
-        return Vector3.Normalize(Vector3.Transform(from, q));
-    }
 }

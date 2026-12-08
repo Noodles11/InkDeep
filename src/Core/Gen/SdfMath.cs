@@ -23,14 +23,6 @@ public static class SdfMath
         return (pa - ba * h).Length() - r;
     }
 
-    /// <summary>Capsule whose radius blends from ra at a to rb at b.</summary>
-    public static float TaperedCapsule(Vector3 p, Vector3 a, Vector3 b, float ra, float rb)
-    {
-        Vector3 pa = p - a, ba = b - a;
-        float h = MathUtil.Clamp01(Vector3.Dot(pa, ba) / Vector3.Dot(ba, ba));
-        return (pa - ba * h).Length() - MathUtil.Lerp(ra, rb, h);
-    }
-
     /// <summary>Torus around the Z axis (stands upright like an arch in the XY plane).</summary>
     public static float TorusZ(Vector3 p, Vector3 c, float major, float minor)
     {
@@ -57,8 +49,6 @@ public static class SdfMath
         float h = MathUtil.Clamp01(0.5f + 0.5f * (b - a) / k);
         return MathUtil.Lerp(b, a, h) - k * h * (1f - h);
     }
-
-    public static float SMax(float a, float b, float k) => -SMin(-a, -b, k);
 
     /// <summary>Value noise in [-1, 1].</summary>
     public static float Noise(Vector3 p, uint seed)

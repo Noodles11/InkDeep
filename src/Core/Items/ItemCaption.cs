@@ -152,11 +152,6 @@ public static class ItemCaption
         if (s.Ember > 0) lines.Add($"Her light turns ember: what it lights keeps burning {N(ColourTuning.Ember(s.Ember))} s after it leaves");
         if (s.Bloom > 0) lines.Add($"Her light turns to bloom: ink and ash clear ×{N(ColourTuning.Bloom(ColourTuning.BloomClear, s.Bloom))} as fast in it, and a murkling it frees leaves ×{N(ColourTuning.Bloom(ColourTuning.BloomCore, s.Bloom))} the light");
         if (s.Frost > 0) lines.Add($"Her light turns to frost: what it lights slows, and stands still after {N(ColourTuning.Frost(s.Frost))} s");
-        if (s.FreezeChance > 0) lines.Add($"{Pct(s.FreezeChance)} chance to freeze foes for {N(StatusRules.FreezeTime)}s");
-        if (s.BurnChance > 0) lines.Add($"{Pct(s.BurnChance)} chance to burn foes for {N(StatusRules.BurnTime)}s");
-        if (s.PoisonChance > 0) lines.Add($"{Pct(s.PoisonChance)} chance to poison foes for {N(StatusRules.PoisonTime)}s");
-        if (s.CharmChance > 0) lines.Add($"{Pct(s.CharmChance)} chance to charm foes for {N(StatusRules.CharmTime)}s");
-        if (s.SlowChance > 0) lines.Add($"{Pct(s.SlowChance)} chance to slow foes for {N(StatusRules.SlowTime)}s");
         if (s.CritChance > 0) lines.Add(s.CritMult > 1f ? $"{Pct(s.CritChance)} chance of a ×{N(s.CritMult)} critical hit" : $"+{Pct(s.CritChance)} chance of a critical hit");
         if (s.SizeMult != 1f) lines.Add($"{SignedPct(s.SizeMult - 1f)} beam width");
         if (s.DamageMult != 1f) lines.Add($"{SignedPct(s.DamageMult - 1f)} burn of each ray");

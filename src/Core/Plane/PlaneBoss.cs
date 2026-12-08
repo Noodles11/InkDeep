@@ -31,10 +31,10 @@ public static class PlaneBossTuning
     /// <summary>The landing wave reaches the rim in this long; it nudges her outward.</summary>
     public const float WaveSeconds = 0.5f, WaveNudge = 5f;
 
-    public const float PearlDamage = 12f, PearlSpeed = 7f, PearlRadius = 0.3f, PearlLife = 4f;
-    public const float OpenTelegraph = 0.9f, VolleyInterval = 1.2f;
+    public const float PearlSpeed = 7f, PearlRadius = 0.3f, PearlLife = 4f;
+    public const float VolleyInterval = 1.2f;
     public const int Volleys = 4;
-    public const float ClosedPause = 3f, StaggerSeconds = 1.5f;
+    public const float StaggerSeconds = 1.5f;
     /// <summary>A Quicken phase change: the rest between cycles ×this (Queen Clam's 3 s → 2.2 s).</summary>
     public const float Quicken = 2.2f / 3f;
     /// <summary>A ShorterWindow phase change: the window ×this.</summary>

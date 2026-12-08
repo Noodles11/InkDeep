@@ -71,27 +71,10 @@ public sealed class JellyLook
 /// <summary>The rules for a jelly's name and the choices for her look.</summary>
 public static class JellyNames
 {
-    public const int MaxLength = 16;
     /// <summary>How many jellies (save slots) a machine keeps: one must go before a fourth is made.</summary>
     public const int MaxJellies = 3;
     public static readonly string[] Symbols = { "horseshoe", "ring", "clover", "crescent", "star" };
 
-    /// <summary>Why a name cannot be taken (empty, too long, odd characters, or another jelly's already), or null.</summary>
-    public static string? Problem(string name, IEnumerable<Jelly> others)
-    {
-        string n = name.Trim();
-        if (n.Length == 0) return "She needs a name";
-        if (n.Length > MaxLength) return $"At most {MaxLength} letters";
-        foreach (char c in n)
-            if (!char.IsLetterOrDigit(c) && c is not (' ' or '-' or '\'' or '_')) return "Letters, digits, spaces, - ' and _ only";
-        foreach (var o in others)
-            if (string.Equals(o.Name.Trim(), n, System.StringComparison.OrdinalIgnoreCase)) return "Another jelly has that name";
-        return null;
-    }
-
-    /// <summary>Whether a colour is written as the look keeps it (#RRGGBB).</summary>
-    public static bool IsColour(string s) =>
-        s.Length == 7 && s[0] == '#' && System.Linq.Enumerable.All(s.Substring(1), System.Uri.IsHexDigit);
 }
 
 /// <summary>Meta progress: achievements (which unlock pearls), the Sea-pedia's records and the statistics.</summary>

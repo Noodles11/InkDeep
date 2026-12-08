@@ -46,9 +46,6 @@ public sealed class PlaneRun
     /// <summary>The pearls offered anywhere (a place's pool, a boss's, the crab's): the shot pearls.</summary>
     public static readonly string[] InPlay = ShotPearls;
 
-    /// <summary>The crab's legacy pearls, still understood in saves and the catalogue.</summary>
-    public static readonly string[] CrabPearls = { "severed_nerve", "molten_carapace", "last_light", "claw_tithe", "black_sun" };
-
     /// <summary>The active pearl every run starts with (Tide Pulse).</summary>
     public const string StartingPearl = "tide_pulse";
 
@@ -282,10 +279,4 @@ public sealed class PlaneRun
         !StartingPearls.Contains(itemId) && Catalog is not null && Catalog.TryGet(itemId, out var item) && ItemPools.IsUnlocked(item, Unlocked)
             ? ItemPools.WeightFor(item, Items.Count(id => id == itemId)) : 0f;
 
-    /// <summary>
-    /// A passive pearl that does nothing but change her stats (the open reef counts none of it, so offers none of them):
-    /// no shot, no flag, nothing but what it does as it is taken.
-    /// </summary>
-    public static bool OnlyStats(ItemDef item) =>
-        item.Kind == ItemKind.Passive && item.Shot is null && item.Flags.Count == 0 && item.Effects.All(e => e.Trigger == Trigger.OnPickup);
 }

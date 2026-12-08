@@ -250,6 +250,24 @@ public class BeamTests
     }
 
     [Fact]
+    public void The_beams_steady_burn_reports_exactly_what_it_takes_for_the_floating_numbers()
+    {
+        var w = Bare();
+        if (Line(w, 8f) is not { } way) return;
+        var litAt = w.Map.Start.Position + way * 8f;
+        var lit = Murkling(w, litAt);
+        float full = lit.Corruption.Value, reported = 0f;
+        for (int i = 0; i < PlaneWorld.TickRate; i++)
+        {
+            Step(w, way, true, (lit, litAt));
+            foreach (var e in w.Events)
+                if (e.Type == PlaneEventType.LightBurned) reported += e.Size;
+        }
+        Assert.True(reported > 0f);
+        Assert.Equal(full - lit.Corruption.Value, reported, 3);
+    }
+
+    [Fact]
     public void The_beam_burns_harder_the_nearer_her_it_reaches()
     {
         float Burned(float distance)

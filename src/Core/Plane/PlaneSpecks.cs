@@ -239,21 +239,6 @@ public sealed partial class PlaneWorld
         return way * SpeckTuning.WanderSpeed;
     }
 
-    /// <summary>How much a speck's own faint light shows something at <paramref name="at"/> (0..1): near one, in its sight.</summary>
-    public float SpeckSees(Vector2 at, float radius)
-    {
-        float best = 0f;
-        foreach (var s in Specks)
-        {
-            if (s.Gone) continue;
-            float d = Vector2.Distance(s.Position, at) - radius;
-            if (d >= SpeckTuning.Reach) continue;
-            float k = 1f - MathF.Max(d, 0f) / SpeckTuning.Reach;
-            if (k > best && LineOfSight(s.Position, at)) best = k;
-        }
-        return best;
-    }
-
     /// <summary>A murkling drank a speck's light (<paramref name="got"/> of its energy): it keeps it, and grows stronger by it.</summary>
     void MurklingAte(Murkling m, float got)
     {

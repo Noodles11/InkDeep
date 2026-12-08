@@ -52,7 +52,7 @@ public sealed partial class PlaneWorld
         /// chance effects), and what they left: an afterglow burning on (Fire Coral, Sea Nettle), slowed, charmed (it
         /// does not see her), a crit (her burn × CritMult).
         /// </summary>
-        public float BeamTime, Afterglow, Slow, Charm, Crit;
+        public float BeamTime, Afterglow, Charm, Crit;
         /// <summary>
         /// Her light's colours on it (PlaneColour.cs): the mix on it this step, frost's chill (1: stilled), how lately bloom
         /// and sunfire lit it, and whether its afterglow is the ember's.
@@ -72,7 +72,6 @@ public sealed partial class PlaneWorld
     public IReadOnlyList<(Vector2 From, Vector2 To)> Arcs => _arcs;
 
     /// <summary>Whether a creature is slowed (Stingray Barb) or charmed (Siren Song: it does not see her) by her beam.</summary>
-    public bool Slowed(object creature) => _glare.TryGetValue(creature, out var g) && g.Slow > 0f;
     public bool Charmed(object creature) => _glare.TryGetValue(creature, out var g) && g.Charm > 0f;
 
     readonly Dictionary<object, Glare> _glare = new();
@@ -151,7 +150,7 @@ public sealed partial class PlaneWorld
             // Her knockback is her beam's light pressure: it is pushed away from her while it is in it (held steady
             // against the knock's easing off).
             Press(ref m.Knock, LightPressure(m, m.Position, m.Radius));
-            if (n == 0 || Guarded(m.Position) || !m.Corruption.Sear(m.Trait == MurkTrait.None ? burn * n : TraitBurn(m, burn * n), LightShare)) continue;
+            if (n == 0 || Guarded(m.Position) || !SearShown(m.Corruption, m.Trait == MurkTrait.None ? burn * n : TraitBurn(m, burn * n), m.Position, MurklingShellLit(m))) continue;
             ReportMurklingHit(m, true, Vector2.Zero, burn);
             BurstMurkling(m, ember: true);
             FreedInColour(m, m.Position);
@@ -161,7 +160,7 @@ public sealed partial class PlaneWorld
             var w = Inkwardens[i];
             if (!w.Alive) continue;
             float n = Touch(w, w.Position, 0f, WardenTuning.Radius);
-            if (n == 0 || !w.Corruption.Sear(burn * n, LightShare)) continue;
+            if (n == 0 || !SearShown(w.Corruption, burn * n, w.Position)) continue;
             Events.Add(new PlaneEvent(PlaneEventType.MobDefeated, w.Position, Vector2.Zero, burn, Health: w.Corruption.Max));
             FreeWarden(w);
             FreedInColour(w, w.Position);
@@ -171,7 +170,7 @@ public sealed partial class PlaneWorld
             // A Hearthguard lies on its bed under her plane: a shot's light finds it as it passes over it.
             if (!f.Corrupted || f.Freed) continue;
             float n = Touch(f, f.Position, FlounderTuning.Bed(Map, f.Home) - LevelMap.SwimBand, FlounderTuning.Radius);
-            if (n == 0 || Guarded(f.Position) || !f.Corruption.Sear(burn * n, LightShare)) continue;
+            if (n == 0 || Guarded(f.Position) || !SearShown(f.Corruption, burn * n, FlounderSeen(f))) continue;
             Events.Add(new PlaneEvent(PlaneEventType.MobDefeated, FlounderSeen(f), Vector2.Zero, burn, Health: f.Corruption.Max));
             FreeFlounder(f);
             FreedInColour(f, f.Position);
@@ -184,7 +183,7 @@ public sealed partial class PlaneWorld
                 if (!b.Alive || b.Rise > 0f) continue;
                 float n = Touch(b, b.Position, 0f, BlotterTuning.Radius, dazzles: false);
                 Press(ref b.Knock, LightPressure(b, b.Position, BlotterTuning.Radius));
-                if (n == 0 || Guarded(b.Position) || !b.Corruption.Sear(burn * n, LightShare)) continue;
+                if (n == 0 || Guarded(b.Position) || !SearShown(b.Corruption, burn * n, b.Position)) continue;
                 Events.Add(new PlaneEvent(PlaneEventType.MobDefeated, b.Position, Vector2.Zero, burn, Health: b.Corruption.Max));
                 BurstBlotter(b, field);
                 FreedInColour(b, b.Position);
@@ -194,7 +193,7 @@ public sealed partial class PlaneWorld
                 var t = Thumpsquirts[i];
                 if (!t.Alive || t.Airborne) continue;
                 float n = Touch(t, t.Position, 0f, ThumpTuning.Radius, dazzles: false);
-                if (n == 0 || Guarded(t.Position) || !t.Corruption.Sear(burn * n, LightShare)) continue;
+                if (n == 0 || Guarded(t.Position) || !SearShown(t.Corruption, burn * n, t.Position)) continue;
                 Events.Add(new PlaneEvent(PlaneEventType.MobDefeated, t.Position, Vector2.Zero, burn, Health: t.Corruption.Max));
                 BurstThump(t);
                 FreedInColour(t, t.Position);
@@ -203,14 +202,14 @@ public sealed partial class PlaneWorld
             {
                 if (!l.Alive) continue;
                 float n = Touch(l, l.Position, 0f, LashTuning.Head, dazzles: false);
-                if (n == 0 || Guarded(l.Position) || !l.Corruption.Sear(burn * n, LightShare)) continue;
+                if (n == 0 || Guarded(l.Position) || !SearShown(l.Corruption, burn * n, l.Position)) continue;
                 if (l.Phase == 2) Events.Add(new PlaneEvent(PlaneEventType.MobDefeated, l.Position, Vector2.Zero, burn, Health: l.Corruption.Max));
                 BreakLashjaw(l);
             }
             // An emptied Blightroot bursts on its own next step (its sac stands high on its pole).
             foreach (var root in Blightroots)
                 if (root.Alive && Touch(root, root.Position, 1.9f, BlightTuning.SacRadius, dazzles: false) is var n and > 0 && !Guarded(root.Position))
-                    root.Corruption.Sear(burn * n, LightShare);
+                    SearShown(root.Corruption, burn * n, root.Position);
         }
         // A boss burns only where it lies open to the light (its pearl, or Drippus Prime's whole body), by its own rule for
         // her beam (PlaneBossLight.cs), and is never dazzled.
@@ -236,6 +235,16 @@ public sealed partial class PlaneWorld
                 foreach (var (kin, g) in kept) _glare[kin] = g;
             }
         }
+    }
+
+    /// <summary>Her light's steady burn on a creature's meter (CorruptionMeter.Sear), what it took reported for the floating
+    /// numbers (LightBurned): true when it empties the meter.</summary>
+    bool SearShown(CorruptionMeter meter, float light, Vector2 at, bool visible = true)
+    {
+        float before = meter.Value;
+        bool emptied = meter.Sear(light, LightShare);
+        if (meter.Value < before) Events.Add(new PlaneEvent(PlaneEventType.LightBurned, at, Vector2.Zero, before - meter.Value, Visible: visible));
+        return emptied;
     }
 
     /// <summary>
@@ -336,7 +345,6 @@ public sealed partial class PlaneWorld
         bool lightCanDazzle = auraDazzles || n > auraBurn;
         if (n > 0f && g.Crit > 0f) n *= MathF.Max(Run.Loadout.Shot.CritMult, 1f);
         g.Afterglow = MathF.Max(0f, g.Afterglow - Dt);
-        g.Slow = MathF.Max(0f, g.Slow - Dt);
         g.Charm = MathF.Max(0f, g.Charm - Dt);
         g.Crit = MathF.Max(0f, g.Crit - Dt);
         // Her colours on it (a charge stone lit in colour lends its colour to what is in its light).
@@ -414,20 +422,14 @@ public sealed partial class PlaneWorld
     }
 
     /// <summary>
-    /// Her chance pearls on a creature her beam has burned another whole second (§5.1): Frost Kelp holds it still,
-    /// Fire Coral and Sea Nettle leave it burning on, Stingray Barb slows it, Siren Song charms it (it does not see her),
-    /// Giant Squid Eye doubles down (her burn × CritMult for a second). Rolled from the level's own dice.
+    /// Her chance pearl on a creature her beam has burned another whole second (§5.1): Giant Squid Eye doubles down
+    /// (her burn × CritMult for a second). Rolled from the level's own dice.
     /// </summary>
     void RollBeamPearls(Glare g)
     {
         var s = Run.Loadout.Shot;
-        if (s.FreezeChance + s.BurnChance + s.PoisonChance + s.SlowChance + s.CharmChance + s.CritChance <= 0f) return;
+        if (s.CritChance <= 0f) return;
         var rng = _beamRng ??= new Rng(Map.Seed ^ 0xBEA3C0DEUL ^ ((ulong)Map.Level << 24) ^ ((ulong)Map.Depth << 32) ^ ((ulong)Map.Attempt << 48));
-        if (s.FreezeChance > 0f && rng.NextFloat() < s.FreezeChance) g.Frozen = MathF.Max(g.Frozen, StatusRules.FreezeTime);
-        if (s.BurnChance > 0f && rng.NextFloat() < s.BurnChance) g.Afterglow = MathF.Max(g.Afterglow, StatusRules.BurnTime);
-        if (s.PoisonChance > 0f && rng.NextFloat() < s.PoisonChance) g.Afterglow = MathF.Max(g.Afterglow, StatusRules.PoisonTime);
-        if (s.SlowChance > 0f && rng.NextFloat() < s.SlowChance) g.Slow = MathF.Max(g.Slow, StatusRules.SlowTime);
-        if (s.CharmChance > 0f && rng.NextFloat() < s.CharmChance) g.Charm = MathF.Max(g.Charm, StatusRules.CharmTime);
         if (s.CritChance > 0f && rng.NextFloat() < s.CritChance) g.Crit = 1f;
     }
 

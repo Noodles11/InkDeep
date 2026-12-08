@@ -131,9 +131,6 @@ public sealed class Tuning
     [Tune("Enemy", 0f, 8f)] public int MaxOffscreenAttackers = 3;
     [Tune("Enemy", 0f, 10f)] public float EnemyRespawnDelay = 3f;
 
-    public float ShotSpeedMetres => ShotSpeed * ShotSpeedScale;
-    public float RangeMetres => Range * RangeScale;
-
     public (float ConeDeg, float BendDegPerSec, float Slowdown) AimProfile => AimAssist switch
     {
         AimAssistLevel.Low => (LowCone, LowBend, LowSlowdown),

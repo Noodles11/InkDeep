@@ -577,6 +577,15 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.207.0, damage numbers:** the damage her light deals to creatures and bosses floats up as a number: shots,
+  bursts and snaps at once, her steady burn gathered every 0.4 s. A fixed size on the screen whatever the camera's zoom
+  or tilt, pale warm gold in a slim face, outlined to read (Corruption, "Damage numbers"). Hits on her still show none.
+- **0.206.0, unused code removed:** nothing in play changes. Gone are files nothing used (the folk's chibi
+  portraits, `BossIntroArt` and `FolkPortrait`, which broke the no-faces rule; old creature meshes, `LineFx`,
+  `InkStains`, `WovenFish`, the old `Loot` model; five unloaded shaders), the woven-reef look prototype (`--woven`,
+  which only ever reached the template levels), the freeze, burn, poison, slow and charm chances on her shots
+  (no pearl gave them; Giant Squid Eye's crit stays) and about 60 members nothing called. A save made partway
+  through a level in 0.205.0 restarts that level once.
 - **0.205.0, one silhouette a habitat:** each habitat's signature thing is drawn, and fills it: the Kelp Forest's
   kelp rising from the floor almost everywhere to a canopy just under her plane, the Treasure Shoals' glinting coins
   heaped along the reef's edges, Lost Atlantis's columns and the Abyss's chimneys standing up out of the deep, the

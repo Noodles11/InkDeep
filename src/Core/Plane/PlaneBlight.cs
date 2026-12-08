@@ -113,8 +113,6 @@ public static class BlightTuning
     public const float Grab = 0.3f;
     /// <summary>A steady drain (a creature feeding on her) shows as one number: all it took over each second.</summary>
     public const float DrainReport = 1f;
-    /// <summary>The arena buds faster while the boss fights.</summary>
-    public const float ArenaInterval = 6f;
     /// <summary>
     /// Its guardians: while a Blightroot has been struck by her light within GuardWindow seconds, its area buds every
     /// GuardInterval / (1 + GuardPerMenace × Menace) seconds (5 s early, 2 s by the Tank), in a ring GuardNear–GuardFar

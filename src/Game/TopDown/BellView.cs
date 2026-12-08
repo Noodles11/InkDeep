@@ -311,20 +311,6 @@ public partial class BellView : Node3D
     public float DiveDepth { get; set; }
     public float DiveTurn { get; set; }
 
-    /// <summary>A pearl's lustre: creamy white, a pink-gold sheen at the rim, glowing a little (Pearl Diver's throws).</summary>
-    public static StandardMaterial3D PearlMaterial() => new()
-    {
-        AlbedoColor = new Color(1f, 0.97f, 0.92f),
-        Roughness = 0.12f,
-        Metallic = 0.35f,
-        RimEnabled = true,
-        Rim = 1f,
-        RimTint = 0.6f,
-        EmissionEnabled = true,
-        Emission = new Color(1f, 0.85f, 0.9f),
-        EmissionEnergyMultiplier = 0.8f,
-    };
-
     /// <summary>
     /// A hit on her (the way it travelled; how much of her max health it took): the corruption it drove into her splatters
     /// off her bell on the side it struck, like blood — dark ink drops flung back out toward what hit her and spreading,

@@ -289,8 +289,9 @@ what burn the corrupted. Caves are dark. The sim is in `src/Core/Plane/PlaneHerL
   - **Only a share** (0.154.0, `HerLightTuning.LightShare`, `PlaneWorld.LightShare`): her light (her beam, her shots'
     light, her pools) takes at most 30% of a creature's corruption meter and never frees it. Her shots striking it do
     the rest: it is the shooting that frees them.
-  - **Not a hit:** the burn is steady. No flash, no damage numbers, and it does not rouse an Inkwarden. A guarding
-    Inkwarden turns the burn aside as it turns her shots.
+  - **Not a hit:** the burn is steady. No flash, and it does not rouse an Inkwarden. A guarding
+    Inkwarden turns the burn aside as it turns her shots. What it takes shows as a floating number every 0.4 s
+    (CORRUPTION.md, "Damage numbers").
   - **Bosses:** a boss burns only where it lies open to the light (its pearl, or Drippus Prime's whole body).
 - **The look of the burn** (`her_burn.gdshaderinc`, in `murkling.gdshaderinc`, `corruption_orb` and `flounder`):
   - **Which lights:** the first four shots burning something (`PlaneWorld.Burners`), each sent to the shaders as

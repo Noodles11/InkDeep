@@ -2,149 +2,191 @@ using System.Collections.Generic;
 using Godot;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Plane;
+using OctoShoots.Game.Fx;
+using OctoShoots.Game.Title;
 
 namespace OctoShoots.Game.TopDown;
 
 /// <summary>
-/// Floating damage numbers: each hit or heal shows its amount above who took it, rising and fading over about a second.
-/// The game has only two forces, so only two colours: light (bright gold) for her hits on anything and for any
-/// cleansing or healing of her, and corruption (dark violet ink) for whatever corrupts her. Hers are a little larger.
-/// Billboards drawn over everything, never over one another: a new number starts just above any it would cover, and
-/// the live ones are kept apart as they rise (laid out across the camera's view, so they read apart on screen).
+/// Floating numbers for the damage her light deals to creatures and bosses (docs/CORRUPTION.md, "Damage numbers"): each
+/// shot, burst or snap shows its amount where it landed, and her light's steady burn (PlaneEventType.LightBurned, a
+/// sliver each step) is gathered into one number a creature every <see cref="Gather"/> seconds. Hits on her show none
+/// (ink splatters off her bell instead, BellView.Splatter).
+/// <para>
+/// Drawn on the screen, not in the world: the same size in pixels however the camera zooms or tilts (scaled only with
+/// the window, as the HUD is), each pinned to the point it rose from and drifting up the screen. A warm, bright gold in
+/// a slim face (Nunito Regular), kept legible on the water by a dark warm outline and a soft shadow. Never over one
+/// another: a new number starts just above any it would cover, and live ones are eased apart.
+/// </para>
 /// </summary>
-public partial class DamageNumbers : Node3D
+public partial class DamageNumbers : Control
 {
-    const float Life = 0.9f, Rise = 1.5f, Height = 1.4f, Pop = 1.3f;
+    const float Life = 0.95f, Pop = 1.3f;
+    /// <summary>How far a number rises up the screen over its life, and its font size (px at 1080 lines).</summary>
+    const float Rise = 64f, FontPx = 30f;
+    /// <summary>Its start above the point it rose from (m, above her plane; a boss's a little higher).</summary>
+    const float Height = 1.1f;
+    /// <summary>Her steady burn: gathered this long (s) into one number, from whatever burned within this reach (m).</summary>
+    const float Gather = 0.4f, GatherReach = 1.6f;
+    /// <summary>Space kept between two numbers (px at 1080 lines).</summary>
+    const float Gap = 3f;
 
-    /// <summary>Light: her shots, and her corruption cleansed. A bright gold on a dark outline.</summary>
-    static readonly Color Light = new(1f, 0.9f, 0.5f);
-    static readonly Color LightOutline = new(0.12f, 0.06f, 0.02f, 0.95f);
-    /// <summary>Corruption: dark violet ink, edged with a pale violet glow so it reads on the dark sea.</summary>
-    static readonly Color Ink = new(0.22f, 0.06f, 0.38f);
-    static readonly Color InkOutline = new(0.78f, 0.6f, 1f, 0.9f);
+    static readonly Color Gold = new(1f, 0.9f, 0.6f);
+    static readonly Color Outline = new(0.1f, 0.04f, 0.01f, 0.95f);
+    static readonly Color Shadow = new(0f, 0f, 0f, 0.45f);
+    static Font? _font;
+    static Font Slim => _font ??= TitleStyle.Slim;
 
-    readonly List<(Label3D Label, float Age, float Drift)> _live = new();
+    sealed class Number
+    {
+        public Vector3 At;
+        public string Text = "";
+        public float Age, Drift, Lift;
+    }
+
+    readonly List<Number> _live = new();
+    readonly List<(System.Numerics.Vector2 At, float Total, float Age, float Lift)> _gathering = new();
     readonly RandomNumberGenerator _rng = new();
 
-    /// <summary>One number per damage event this step (PlayerHit, MobHit, MobDefeated, BossHit).</summary>
+    public override void _Ready()
+    {
+        MouseFilter = MouseFilterEnum.Ignore;
+        SetAnchorsPreset(LayoutPreset.FullRect);
+    }
+
+    float ScreenScale => Mathf.Clamp(GetViewportRect().Size.Y / 1080f, 0.7f, 2f);
+
+    /// <summary>The damage her light dealt this step (MobHit, MobDefeated, BossHit, LightBurned); others are ignored.</summary>
     public void Show(in PlaneEvent e)
     {
-        if (!Visible) return;
-        if (e.Type is not (PlaneEventType.PlayerHit or PlaneEventType.PlayerDrained or PlaneEventType.MobHit or PlaneEventType.MobDefeated or PlaneEventType.BossHit)) return;
-        // A drain cut short (a tick or two as she leaves the dark) would read as a hit of 0.
-        if (e.Type == PlaneEventType.PlayerDrained && e.Size < 0.5f) return;
+        if (!e.Visible || e.Size <= 0f) return;
+        if (e.Type is not (PlaneEventType.MobHit or PlaneEventType.MobDefeated or PlaneEventType.BossHit or PlaneEventType.LightBurned)) return;
         float lift = e.Type == PlaneEventType.BossHit ? Height * 2f : Height;
-        Show(e.Position, -e.Size, hers: e.Type is PlaneEventType.PlayerHit or PlaneEventType.PlayerDrained, lift);
-    }
-
-    /// <summary>Corruption cleansed (any source: a spring, Whale Song, a healing pearl, the shop): a light −number above Clementine.</summary>
-    public void ShowHeal(System.Numerics.Vector2 at, float amount)
-    {
-        if (Visible) Show(at, amount, hers: true, Height);
-    }
-
-    /// <summary>A signed amount: negative is damage, positive healing.</summary>
-    void Show(System.Numerics.Vector2 at, float amount, bool hers, float lift)
-    {
-        float size = Mathf.Abs(amount);
-        if (size <= 0f) return;
-        // Only a hit on her is corruption; everything else is light.
-        bool corrupts = hers && amount < 0f;
-        string number = size >= 1f ? Mathf.RoundToInt(size).ToString() : size.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
-        var label = new Label3D
+        // A sliver (the steady burn, or the last of it as a creature is freed) joins what is gathering there.
+        if (e.Type == PlaneEventType.LightBurned || e.Size < 1f)
         {
-            // No sign: the colour says what it is, light (gold) or corruption (violet ink).
-            Text = number,
-            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
-            PixelSize = 0.022f,
-            FontSize = hers ? 37 : 31,
-            OutlineSize = 11,
-            OutlineModulate = corrupts ? InkOutline : LightOutline,
-            Modulate = corrupts ? Ink : Light,
-            NoDepthTest = true,
-            RenderPriority = 4,
-            OutlineRenderPriority = 3,
-            Position = new Vector3(at.X, LevelMap.SwimBand + lift, at.Y),
-        };
-        AddChild(label);
-        // Above any live number it would cover (it rises faster than they do, being younger, so it stays clear).
-        if (View() is { } view)
-            for (int tries = 0; tries < 12 && Covering(label, view) is { } over; tries++)
-                label.Position += view.Up * (Top(over, view) + Gap - Bottom(label, view));
-        _live.Add((label, 0f, _rng.RandfRange(-0.5f, 0.5f)));
+            var at = e.Position;
+            int i = _gathering.FindIndex(g => System.Numerics.Vector2.Distance(g.At, at) < GatherReach);
+            if (i < 0) _gathering.Add((e.Position, e.Size, 0f, lift));
+            else _gathering[i] = (e.Position, _gathering[i].Total + e.Size, _gathering[i].Age, _gathering[i].Lift);
+            // Freed: what it gathered shows at once.
+            if (e.Type == PlaneEventType.MobDefeated) Flush(i < 0 ? _gathering.Count - 1 : i);
+            return;
+        }
+        Add(e.Position, e.Size, lift);
     }
 
-    /// <summary>Space kept between two numbers (metres, across the view).</summary>
-    const float Gap = 0.08f;
-
-    /// <summary>The camera's right and up (numbers are laid out across its view), or null with no camera.</summary>
-    (Vector3 Right, Vector3 Up)? View() => GetViewport().GetCamera3D() is { } cam ? (cam.GlobalBasis.X, cam.GlobalBasis.Y) : null;
-
-    /// <summary>A number's half size across the view (metres): its text at its pixel size, room left for its pop.</summary>
-    static Vector2 Extent(Label3D label)
+    void Flush(int i)
     {
-        float h = label.FontSize * label.PixelSize * Pop;
-        return new Vector2(h * 0.32f * label.Text.Length + h * 0.15f, h * 0.42f);
+        var g = _gathering[i];
+        _gathering.RemoveAt(i);
+        Add(g.At, g.Total, g.Lift);
     }
 
-    static Vector2 Across(Label3D label, (Vector3 Right, Vector3 Up) view) => new(label.Position.Dot(view.Right), label.Position.Dot(view.Up));
-    static float Top(Label3D label, (Vector3 Right, Vector3 Up) view) => Across(label, view).Y + Extent(label).Y;
-    static float Bottom(Label3D label, (Vector3 Right, Vector3 Up) view) => Across(label, view).Y - Extent(label).Y;
+    static string Format(float amount) =>
+        amount >= 9.95f ? Mathf.RoundToInt(amount).ToString() : amount.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 
-    static bool Overlap(Label3D a, Label3D b, (Vector3 Right, Vector3 Up) view)
+    void Add(System.Numerics.Vector2 at, float amount, float lift)
     {
-        Vector2 d = Across(a, view) - Across(b, view), e = Extent(a) + Extent(b) + new Vector2(Gap, Gap);
-        return Mathf.Abs(d.X) < e.X && Mathf.Abs(d.Y) < e.Y;
+        string text = Format(amount);
+        if (text == "0" || !IsInsideTree()) return;
+        var n = new Number { At = new Vector3(at.X, LevelMap.SwimBand + lift, at.Y), Text = text, Drift = _rng.RandfRange(-10f, 10f) };
+        // Above any live number it would cover (it rises as fast as they do, so it stays clear).
+        if (GetViewport().GetCamera3D() is { } cam)
+            for (int tries = 0; tries < 12 && Covering(n, cam) is { } over; tries++)
+                n.Lift += Box(n, cam).End.Y - Box(over, cam).Position.Y + Gap * ScreenScale;
+        _live.Add(n);
+    }
+
+    /// <summary>Where a number is drawn (its text's centre, px), or null behind the camera.</summary>
+    Vector2? Where(Number n, Camera3D cam)
+    {
+        if (cam.IsPositionBehind(n.At)) return null;
+        var size = GetViewportRect().Size;
+        float t = n.Age / Life;
+        var p = Fisheye.Shown(cam.UnprojectPosition(n.At), size);
+        return p + new Vector2(n.Drift * (1f - t) * ScreenScale, -(Rise * t * ScreenScale + n.Lift));
+    }
+
+    float FontSize(Number n)
+    {
+        float t = n.Age / Life;
+        float pop = t < 0.12f ? 1f + (Pop - 1f) * (1f - t / 0.12f) : 1f;
+        return FontPx * ScreenScale * pop;
+    }
+
+    /// <summary>A number's box on the screen (px), or an empty one behind the camera.</summary>
+    Rect2 Box(Number n, Camera3D cam)
+    {
+        if (Where(n, cam) is not { } c) return new Rect2();
+        int px = Mathf.RoundToInt(FontPx * ScreenScale * Pop);
+        var size = Slim.GetStringSize(n.Text, HorizontalAlignment.Left, -1, px);
+        size.Y = px * 0.8f;
+        return new Rect2(c - size / 2f, size);
     }
 
     /// <summary>The highest live number this one covers, or null.</summary>
-    Label3D? Covering(Label3D label, (Vector3 Right, Vector3 Up) view)
+    Number? Covering(Number n, Camera3D cam)
     {
-        Label3D? over = null;
-        foreach (var (other, _, _) in _live)
-            if (Overlap(label, other, view) && (over is null || Top(other, view) > Top(over, view))) over = other;
+        var box = Box(n, cam);
+        Number? over = null;
+        foreach (var other in _live)
+            if (box.Intersects(Box(other, cam)) && (over is null || Box(other, cam).Position.Y < Box(over, cam).Position.Y)) over = other;
         return over;
     }
 
-    /// <summary>Rises and fades the live numbers; frozen while paused (not called).</summary>
+    /// <summary>Gathers, rises and fades the numbers; frozen while paused (not called).</summary>
     public void Tick(float dt)
     {
+        for (int i = _gathering.Count - 1; i >= 0; i--)
+        {
+            var g = _gathering[i];
+            _gathering[i] = g with { Age = g.Age + dt };
+            if (g.Age + dt >= Gather) Flush(i);
+        }
         for (int i = _live.Count - 1; i >= 0; i--)
         {
-            var (label, age, drift) = _live[i];
-            age += dt;
-            if (age >= Life)
-            {
-                label.QueueFree();
-                _live.RemoveAt(i);
-                continue;
-            }
-            float t = age / Life;
-            // A quick pop, then a steady rise (all at one speed, so none catches up with the one above it) and a late fade.
-            label.Position += new Vector3(drift * (1f - t), Rise, 0f) * dt;
-            float pop = t < 0.12f ? 1f + (Pop - 1f) * (1f - t / 0.12f) : 1f;
-            label.Scale = Vector3.One * pop;
-            float alpha = t < 0.6f ? 1f : 1f - (t - 0.6f) / 0.4f;
-            label.Modulate = label.Modulate with { A = alpha };
-            label.OutlineModulate = label.OutlineModulate with { A = 0.92f * alpha };
-            _live[i] = (label, age, drift);
+            _live[i].Age += dt;
+            if (_live[i].Age >= Life) _live.RemoveAt(i);
         }
         // Kept apart: where two still cover each other (a pop, a drift), the younger is eased up over the older.
-        if (View() is not { } view) return;
-        for (int i = 0; i < _live.Count; i++)
-        for (int j = i + 1; j < _live.Count; j++)
+        if (GetViewport()?.GetCamera3D() is { } cam)
+            for (int i = 0; i < _live.Count; i++)
+            for (int j = i + 1; j < _live.Count; j++)
+            {
+                Rect2 older = Box(_live[i], cam), younger = Box(_live[j], cam);
+                if (!older.Intersects(younger)) continue;
+                float need = younger.End.Y - older.Position.Y + Gap * ScreenScale;
+                if (need > 0f) _live[j].Lift += need * Mathf.Min(1f, dt * 20f);
+            }
+        QueueRedraw();
+    }
+
+    public override void _Draw()
+    {
+        if (GetViewport().GetCamera3D() is not { } cam) return;
+        float scale = ScreenScale;
+        foreach (var n in _live)
         {
-            Label3D older = _live[i].Label, younger = _live[j].Label;
-            if (!Overlap(older, younger, view)) continue;
-            float need = Top(older, view) + Gap - Bottom(younger, view);
-            if (need > 0f) younger.Position += view.Up * need * Mathf.Min(1f, dt * 20f);
+            if (Where(n, cam) is not { } c) continue;
+            int px = Mathf.RoundToInt(FontSize(n));
+            float t = n.Age / Life;
+            float alpha = t < 0.6f ? 1f : 1f - (t - 0.6f) / 0.4f;
+            var width = Slim.GetStringSize(n.Text, HorizontalAlignment.Left, -1, px).X;
+            // The baseline, so the text is centred on its point.
+            var at = c + new Vector2(-width / 2f, px * 0.36f);
+            int outline = Mathf.Max(2, Mathf.RoundToInt(5.5f * scale));
+            DrawStringOutline(Slim, at + new Vector2(0f, 2f * scale), n.Text, HorizontalAlignment.Left, -1, px, outline + 2, Shadow with { A = Shadow.A * alpha });
+            DrawStringOutline(Slim, at, n.Text, HorizontalAlignment.Left, -1, px, outline, Outline with { A = Outline.A * alpha });
+            DrawString(Slim, at, n.Text, HorizontalAlignment.Left, -1, px, Gold with { A = alpha });
         }
     }
 
     /// <summary>A new room: no numbers carry over.</summary>
     public void Clear()
     {
-        foreach (var (label, _, _) in _live) label.QueueFree();
         _live.Clear();
+        _gathering.Clear();
+        QueueRedraw();
     }
 }

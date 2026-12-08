@@ -53,10 +53,6 @@ public sealed class CreatureDef
     [Tune("", 0f, 40f)] public float ShotRange = 0f;
     [Tune("", 0.05f, 0.6f)] public float ShotRadius = 0.15f;
 
-    /// <summary>Beds of small urchins: no shooting, less health, a weaker thorn (DEPTH1-BESTIARY §3).</summary>
-    public const float BedHp = 12f;
-    public const float BedThorn = 8f;
-    public const float BedScale = 0.6f;
 }
 
 /// <summary>All creature types of the dens (data/creatures.json). The clownfish ninja and lanternfish use tuning instead.</summary>

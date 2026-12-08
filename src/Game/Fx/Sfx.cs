@@ -392,19 +392,6 @@ public partial class Sfx : Node
         p.Play();
     }
 
-    /// <summary>The telegraph tone rises over exactly the telegraph time, so the ear can time the dodge.</summary>
-    public void PlayTelegraph(Vector3 position, float duration)
-    {
-        string key = $"telegraph_{Mathf.RoundToInt(duration * 100f)}";
-        if (!_sounds.ContainsKey(key))
-        {
-            float d = Mathf.Max(duration, 0.05f);
-            _sounds[key] = Make(d, (t, n) =>
-                MathF.Sin(MathF.Tau * (420f * t + 0.5f * (1300f - 420f) / d * t * t)) * (0.6f + 0.4f * MathF.Sin(t * 70f)) * MathF.Min(1f, t / 0.03f) * 0.45f);
-        }
-        PlayAt(key, position, 2f, 0f);
-    }
-
     /// <summary>The synthesized sounds, made once on a worker (the title starts it as a dive begins: 0.3 s kept off the frames).</summary>
     static System.Threading.Tasks.Task<Dictionary<string, AudioStreamWav>>? _made;
 

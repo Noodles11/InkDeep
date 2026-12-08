@@ -10,8 +10,6 @@ namespace OctoShoots.Core.Plane;
 /// <summary>The adventure's numbers (docs/ADVENTURE.md): first guesses, tuned in play.</summary>
 public static class AdventureTuning
 {
-    /// <summary>A leak cave's sealed leak bursts its shells out at least this far (metres), clear of its upwelling.</summary>
-    public const float ShellsClear = 3f;
     /// <summary>
     /// The ink dots lie on an even grid this far apart, each this big, over a seeded level's square (the leaks' levels
     /// and caves; the open reef's big map has none); at most MaxDots on a level.

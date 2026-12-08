@@ -82,9 +82,9 @@ public class ItemTests
     [Fact]
     public void ChancesCombineInsteadOfAdding()
     {
-        var a = new ShotSpec { FreezeChance = 0.5f };
-        a.MergeFrom(new ShotSpec { FreezeChance = 0.5f });
-        Assert.Equal(0.75f, a.FreezeChance, 4);
+        var a = new ShotSpec { CritChance = 0.5f };
+        a.MergeFrom(new ShotSpec { CritChance = 0.5f });
+        Assert.Equal(0.75f, a.CritChance, 4);
     }
 
     [Fact]

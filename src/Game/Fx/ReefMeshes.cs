@@ -194,62 +194,6 @@ public static class ReefMeshes
         }
     }
 
-    /// <summary>
-    /// The ninja's headband, knot and two trailing ribbons, laid over the clownfish's head.
-    /// COLOR.a = 0.75 for the band and knot (glows during a wind-up), 0.4 for the ribbons (flutter).
-    /// </summary>
-    public static ArrayMesh Headband()
-    {
-        var b = new MeshBuilder();
-        var navy = new Color(0.02f, 0.02f, 0.09f, 0.75f);
-        var red = new Color(0.78f, 0.08f, 0.08f, 0.75f);
-        const float s0 = 0.255f, s1 = 0.345f;
-        const int segments = 6, sides = 14;
-
-        // The band: a ring wrapping the head, slightly proud of the body.
-        var rings = new int[segments + 1][];
-        for (int i = 0; i <= segments; i++)
-        {
-            float s = Mathf.Lerp(s0, s1, i / (float)segments);
-            float prof = Profile(s) * 1.1f + 0.004f;
-            rings[i] = new int[sides];
-            for (int k = 0; k < sides; k++)
-            {
-                float a = k / (float)sides * Mathf.Tau;
-                var n = new Vector3(Mathf.Cos(a) / HalfWidth, Mathf.Sin(a) / HalfHeight, 0f).Normalized();
-                rings[i][k] = b.Add(new Vector3(Mathf.Cos(a) * HalfWidth * prof, Mathf.Sin(a) * HalfHeight * prof, ZAt(s)), n, i == segments / 2 ? red : navy);
-            }
-        }
-        for (int i = 0; i < segments; i++)
-        for (int k = 0; k < sides; k++)
-            b.Quad(rings[i][k], rings[i][(k + 1) % sides], rings[i + 1][(k + 1) % sides], rings[i + 1][k]);
-
-        // Knot on the back of the head.
-        float sKnot = s1 + 0.01f;
-        var knotAt = new Vector3(0f, HalfHeight * Profile(sKnot) * 1.12f, ZAt(sKnot));
-        b.Sphere(knotAt, 0.026f, red, 8);
-
-        // Two ribbons streaming back and slightly out, clear of the dorsal fin.
-        var ribbonColor = new Color(0.02f, 0.02f, 0.09f, 0.4f);
-        foreach (float side in new[] { -1f, 1f })
-        {
-            const int steps = 7;
-            int prevA = -1, prevB = -1;
-            for (int i = 0; i <= steps; i++)
-            {
-                float t = i / (float)steps;
-                var p = knotAt + new Vector3(side * (0.01f + 0.07f * t), -0.015f * t - 0.02f * t * t, 0.28f * t);
-                float width = 0.022f * (1f - 0.4f * t);
-                int a = b.Add(p + new Vector3(0f, width, 0f), Vector3.Right, ribbonColor);
-                int bb = b.Add(p - new Vector3(0f, width, 0f), Vector3.Right, ribbonColor);
-                if (prevA >= 0) b.Quad(prevA, a, bb, prevB);
-                prevA = a;
-                prevB = bb;
-            }
-        }
-        return b.Build();
-    }
-
     // ───────────────────────── starfish shuriken ─────────────────────────
 
     /// <summary>A five-armed starfish, unit radius, lying flat (normal +Y), orange with pale dots down each arm.</summary>

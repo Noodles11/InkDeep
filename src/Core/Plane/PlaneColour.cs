@@ -104,11 +104,11 @@ public sealed partial class PlaneWorld
 
     public float ChillOf(object creature) => _glare.TryGetValue(creature, out var g) ? g.Chill : 0f;
 
-    /// <summary>How fast a creature may go now: a Stingray Barb's slow, and frost's chill (none once stilled).</summary>
+    /// <summary>How fast a creature may go now: frost's chill (none once stilled).</summary>
     public float PaceOf(object creature)
     {
         if (!_glare.TryGetValue(creature, out var g)) return 1f;
-        return (g.Slow > 0f ? Items.StatusRules.SlowFactor : 1f) * (1f - ColourTuning.FrostSlow * g.Chill);
+        return 1f - ColourTuning.FrostSlow * g.Chill;
     }
 
     /// <summary>The colour a charge stone she lit in colour lends to a point in its light (none from a plain one).</summary>
@@ -122,15 +122,6 @@ public sealed partial class PlaneWorld
             hue |= c.Lent;
         }
         return hue;
-    }
-
-    /// <summary>Whether a bloom-coloured beam of hers reaches a point (ash there clears the faster).</summary>
-    bool BloomReaches(Vector2 at, float height)
-    {
-        if ((HerHue & LightHue.Green) == 0) return false;
-        foreach (var (beam, _) in HerLights)
-            if ((RayHue(beam) & LightHue.Green) != 0 && BeamReaches(beam, at, height, 0.3f)) return true;
-        return false;
     }
 
     /// <summary>

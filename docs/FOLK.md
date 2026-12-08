@@ -20,8 +20,8 @@ keep the boss rules of docs/BOSS-GENERATOR.md §0 and the Theme Bible's tests (�
   the drip turns gold, true colours flood the arena. Then the camera holds while the true body turns, looks at her
   and swims up and away, trailing gold. The caption reads "Grandmother Tull has gone home to Lantern Bay". Her
   cleansed pearl stays where it sat, as every boss's does.
-- **In the haven.** Each has a home there and is always in it. She swims close to talk: a speech bubble with a
-  portrait. Clementine never speaks; she bobs for yes and turns away for no (Bible §5.3).
+- **In the haven.** Each has a home there and is always in it. She swims close to talk: a speech bubble with her
+  name and her line. Clementine never speaks; she bobs for yes and turns away for no (Bible §5.3).
 - **Each one opens something.** Lantern Bay starts empty: the last clean water, with nobody left in it. The Tide Fan
   hangs bare, the shell shop's cave is dark. Each freed neighbour brings one of them
   back to life (§3). What a haven always has: healing her whole and banking what she carries (docs/DIVE.md §4).
@@ -361,8 +361,8 @@ names and looks below are their design; as built, each fight is in her depth's b
   (`Neighbour.Called`) till she names herself in the bay.
 - **The homecoming:** freed, she swims off, and the caption reads "Grandmother Tull has gone home to Lantern Bay"
   (`Jelly.Freed`).
-- **At home** (`FolkView`, `FolkTalk`, `FolkPortrait`; `HandLayout.Homes`): her true body at her home by the Tide Fan,
-  turning to watch Clementine; within 5 m, a speech bubble with her portrait, her name and her next line.
+- **At home** (`FolkView`, `FolkTalk`; `HandLayout.Homes`): her true body at her home by the Tide Fan,
+  turning to watch Clementine; within 5 m, a speech bubble with her name and her next line.
 - **The bay's services** (`Folk.Opens`): the Tide Fan hangs bare, ties no ribbons and opens no drawer till Tull is
   home; silt lies over the mirror, which opens no drawer, till Kip is home (beside it). Fennel's weed bed, in the
   lagoon's quiet corner, is the Brood Bed: within 2.2 m of it its drawer opens (`FolkMenu`), where she leaves the

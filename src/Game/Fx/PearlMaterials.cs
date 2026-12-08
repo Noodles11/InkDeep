@@ -43,10 +43,4 @@ public static class PearlMaterials
         return material;
     }
 
-    /// <summary>The pearl's middle colour, for its light.</summary>
-    public static Color GlowColor(ItemDef item)
-    {
-        var colors = item.Pearl?.Colors;
-        return colors is { Count: > 0 } ? Color.FromHtml(colors[Math.Min(1, colors.Count - 1)]) : Colors.White;
-    }
 }

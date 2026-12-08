@@ -65,12 +65,6 @@ public partial class PortalView : Node3D
         return material;
     }
 
-    /// <summary>A sealed leak's upwelling (docs/DIVE.md §6): a bright swirl where the leak was.</summary>
-    public void Upwell(System.Numerics.Vector2 at) => Add(at, UpwellSize);
-
-    /// <summary>An upwelling's swirl across (metres).</summary>
-    const float UpwellSize = 7.7f;
-
     MeshInstance3D Add(System.Numerics.Vector2 at, float size)
     {
         _shader ??= GD.Load<Shader>("res://assets/shaders/reef_portal.gdshader");

@@ -78,13 +78,6 @@ public sealed class ShotSpec
     public float ChainRange { get; set; } = 4f;
     public float ChainDamage { get; set; } = 0.5f;
 
-    public float FreezeChance { get; set; }
-    public float BurnChance { get; set; }
-    public float PoisonChance { get; set; }
-    public float CharmChance { get; set; }
-    public float SlowChance { get; set; }
-    /// <summary>Seconds added to a slow's length (an extra Stingray Barb).</summary>
-    public float SlowBonus { get; set; }
     public float CritChance { get; set; }
     public float CritMult { get; set; } = 1f;
 
@@ -125,12 +118,6 @@ public sealed class ShotSpec
             ChainRange = System.MathF.Max(ChainRange, o.ChainRange);
             ChainDamage = System.MathF.Max(ChainDamage, o.ChainDamage);
         }
-        FreezeChance = Combine(FreezeChance, o.FreezeChance);
-        BurnChance = Combine(BurnChance, o.BurnChance);
-        PoisonChance = Combine(PoisonChance, o.PoisonChance);
-        CharmChance = Combine(CharmChance, o.CharmChance);
-        SlowChance = Combine(SlowChance, o.SlowChance);
-        SlowBonus += o.SlowBonus;
         CritChance = Combine(CritChance, o.CritChance);
         CritMult = System.MathF.Max(CritMult, o.CritMult);
         SizeMult *= o.SizeMult;

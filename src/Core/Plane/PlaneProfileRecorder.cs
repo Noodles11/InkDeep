@@ -16,8 +16,6 @@ public sealed class PlaneProfileRecorder
     /// <summary>Sea-pedia ids of the creatures on the plane today.</summary>
     public const string MobId = "pufferling", QueenClamId = "queen_clam";
 
-    public static readonly IReadOnlyList<string> CreatureIds = new[] { MobId, QueenClamId };
-
     public PlaneProfileRecorder(Profile profile) => Profile = profile;
 
     public Profile Profile { get; }

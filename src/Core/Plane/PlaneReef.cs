@@ -12,8 +12,6 @@ public static class ReefTuning
 {
     /// <summary>How far into a cave's opening (past its threshold, Doorway) she must swim to be taken through it.</summary>
     public const float MouthIn = 1.4f;
-    /// <summary>A leak cave is the Leak's own: at least this share of its water starts inked.</summary>
-    public const float CaveInk = 0.9f;
     /// <summary>
     /// A leak cave's murklings (no fish live in it, so nothing turns): CaveMurklings + CaveMurklingsPerMenace × Menace wait
     /// along its path at the start, CaveMurkSpacing apart and at least CaveMurkFromStart from its mouth, and a prime waits

@@ -108,8 +108,6 @@ public partial class MusicManager : Node
         CombatEnded?.Invoke();
     }
 
-    public bool InCombat => _inCombat;
-
     // -------------------------------------------------------------- process ---
 
     public override void _Process(double delta)

@@ -42,15 +42,6 @@ public sealed class Rng
 
     public int Int(int maxExclusive) => (int)((NextU64() >> 33) % (ulong)maxExclusive);
 
-    public Vector3 InsideUnitSphere()
-    {
-        while (true)
-        {
-            var v = new Vector3(Range(-1f, 1f), Range(-1f, 1f), Range(-1f, 1f));
-            if (v.LengthSquared() <= 1f) return v;
-        }
-    }
-
     public static ulong Fnv1a(string s)
     {
         ulong h = 0xcbf29ce484222325UL;

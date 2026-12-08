@@ -284,6 +284,9 @@ public partial class TopDownMain : Node3D
     string? _startAt;
     /// <summary>Verification: bud a murkling ("murk") or a prime ("prime") on the densest ink near her at the start.</summary>
     string? _dbgBud;
+    /// <summary>Verification (`--dbg-numbers`): sample damage numbers round her every half second.</summary>
+    bool _dbgNumbers;
+    float _dbgNumbersIn;
     /// <summary>
     /// The pearl nearest her within PearlHint.Reach, wherever it is (in a clam room, on a shop's or the crab's stand, or
     /// loose on the reef), and the point over it its card floats at (world).
@@ -423,8 +426,6 @@ public partial class TopDownMain : Node3D
     RideWay _rideWay;
     bool _arriveBlack;
     bool RideBlack => _rideWay != RideWay.Current;
-    /// <summary>How near a sealed leak's spot she must swim to be carried up by its upwelling (metres).</summary>
-    const float UpwellReach = 1.8f;
     const float RideLeast = 2.4f, RideSpeed = 16f, RideLift = 2.5f, ArriveSeconds = 1.4f, ArriveDrift = 6f, DoorSpeed = 6f;
     /// <summary>Through an opening: the screen goes black over DoorDark as she swims into its dark, and clears over DoorLight as she swims out of the far one.</summary>
     const float DoorDark = 0.45f, DoorLight = 0.5f;
@@ -614,9 +615,9 @@ public partial class TopDownMain : Node3D
         await Breathe();
         _blight.Vapour = _vapour;
         _camera.ShakeEnabled = view.CameraShake;
-        // The floating numbers are hidden: a hit on her shows as ink splattering off her bell instead (BellView.Splatter).
-        _damage = new DamageNumbers { Visible = false };
-        AddChild(_damage);
+        // The floating numbers of the damage her light deals (on the screen, under the HUD: BuildUi). A hit on her shows none,
+        // only ink splattering off her bell (BellView.Splatter).
+        _damage = new DamageNumbers();
         await Breathe();
         _sfx = new Sfx();
         _crab.Click = () => _sfx.PlayPitched("pop", 2.6f, -16f);
@@ -663,6 +664,7 @@ public partial class TopDownMain : Node3D
             else if (arg == "--autopilot") _autopilot = true;
             else if (arg == "--dbg-explore") _autopilot = _dbgExplore = true;
             else if (arg == "--dbg-closed") _dbgClosed = true;
+            else if (arg == "--dbg-numbers") _dbgNumbers = true;
             else if (arg.StartsWith("--boss-hp=") && float.TryParse(Value("--boss-hp="), NumberStyles.Float, CultureInfo.InvariantCulture, out float bhp)) _bossHp = bhp;
             else if (arg == "--fire") _autoFire = true;
             // (Verification: as --fire, with her bubble shots in place of her beam.)
@@ -962,14 +964,9 @@ public partial class TopDownMain : Node3D
     static LevelMap Abyss(LevelMap map)
     {
         if (map.Barren) return map;
-        if (PlaneOptions.Default.Adventure) map = AbyssReef.Apply(map);
-        // The look prototype (--woven, docs/proposals/REEF-REDO-PROPOSAL.md): the walls give way to a woven reef of coral.
-        return Woven ? WovenReef.Apply(map) : map;
+        return PlaneOptions.Default.Adventure ? AbyssReef.Apply(map) : map;
     }
 
-    /// <summary>The look prototype (--woven): levels are woven reefs (WovenReef), and the water she stirs bends what is soft.</summary>
-    static bool Woven => _woven ??= OS.GetCmdlineUserArgs().Contains("--woven");
-    static bool? _woven;
     readonly OctoShoots.Game.Fx.FlowField _flow = new();
 
     Task<LevelShape> Shape(LevelId id, bool background = false) =>
@@ -1225,6 +1222,7 @@ public partial class TopDownMain : Node3D
         // Thin health bars over the creatures she can see, under the HUD.
         _bars = new HealthBars();
         layer.AddChild(_bars);
+        layer.AddChild(_damage);
         await Breathe();
         _hud = new HudView();
         // The HUD is laid out on a 1080-line screen and scaled with the window (HudScale), so it keeps its share of it.
@@ -1851,7 +1849,6 @@ public partial class TopDownMain : Node3D
         }
         _combat.Visible = _boss.Visible = _puffers.Visible = true;
         _damage.Clear();
-        _springHealed = 0f;
         _camera.SetBubbleLights(_combat.Lights, 0);
         SetupCorruption(map);
         await Breathe();
@@ -1944,26 +1941,6 @@ public partial class TopDownMain : Node3D
         _run.Refresh();
         _run.Hp = _run.MaxHp;
         _run.Shells = jelly.Shells;
-    }
-
-    /// <summary>She is swept off on the current: the next place starts being made.</summary>
-    void BeginRide(Func<LevelMap, Landing?> arrive, Doorway? by, RideWay rideWay, Task<LevelShape> shape)
-    {
-        _accumulator = 0;
-        _rideArrive = arrive;
-        _rideWay = rideWay;
-        _rideTask = shape;
-        _riding = true;
-        _rideTime = 0f;
-        _rideFrom = _world.Player.Position;
-        _rideDoor = by;
-        var way = _world.Player.Velocity;
-        // Through an opening, on into its dark; on a current, the way she was swimming.
-        _rideDir = by is { } door ? door.Into : way.LengthSquared() > 0.25f ? System.Numerics.Vector2.Normalize(way) : -System.Numerics.Vector2.UnitY;
-        _bell.Kick();
-        _hud.Diving = true;
-        _sfx.PlayPitched("dash", 0.6f, -6f);
-        if (_captureDir is not null) GD.Print($"Ride {rideWay} begins at frame {_frame}");
     }
 
     /// <summary>
@@ -2228,7 +2205,7 @@ public partial class TopDownMain : Node3D
         _vapour.Tick(dt, _camera.Camera);
         _blight.Sync(_world, dt, _camera.Camera);
         _camera.SetPulls(_blight.Pulls, _blight.PullDirections, _blight.PullCount);
-        _bars.Visible = _hudRoot.Visible;
+        _bars.Visible = _damage.Visible = _hudRoot.Visible;
         _bars.Sync(_world, _camera.Camera, _blight);
         _adventure.Sync(_world, dt, _camera);
         _crab.Sync(_world, dt);
@@ -2775,7 +2752,6 @@ public partial class TopDownMain : Node3D
         _world.OpenBelow = _diveLanding is not null;
         while (_accumulator >= PlaneWorld.Dt && steps < 8 && !dived && !_world.RunWon)
         {
-            float hpBefore = _world.Player.Hp;
             long simStart = _perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
             long simBytes = _perf ? GC.GetAllocatedBytesForCurrentThread() : 0;
             _world.Step(ReadInput());
@@ -2798,23 +2774,6 @@ public partial class TopDownMain : Node3D
                 })));
             }
             Earned(_achievements.Observe(_world));
-            // Healing from any source shows as a green number: the HP she gained beyond the hits she took this step.
-            float taken = 0f;
-            foreach (var e in _world.Events)
-                if (e.Type == PlaneEventType.PlayerHit) taken += e.Size;
-            float healed = _world.Player.Hp - hpBefore + taken;
-            // A light spring's washing shows as one number: the whole of it, once she is clean or has left the water.
-            bool bathing = _world.Player.Hp < _world.Run.MaxHp && _world.Springs.Exists(sp => sp.Bathing);
-            if (bathing || _springHealed > 0f)
-            {
-                if (healed > 0f) _springHealed += healed;
-                if (!bathing && _springHealed > 0.05f)
-                {
-                    _damage.ShowHeal(_world.Player.Position, _springHealed);
-                    _springHealed = 0f;
-                }
-            }
-            else if (healed > 0.05f) _damage.ShowHeal(_world.Player.Position, healed);
             _levelTime += PlaneWorld.Dt;
             _elapsed += PlaneWorld.Dt;
             _accumulator -= PlaneWorld.Dt;
@@ -2991,7 +2950,6 @@ public partial class TopDownMain : Node3D
                 }
                 else if (e.Type == PlaneEventType.PlayerDrained)
                 {
-                    _damage.Show(e);
                     _haptics.Pulse(0.25f, 0.2f, 0.25f);
                 }
                 else if (e.Type == PlaneEventType.DashStarted)
@@ -3008,7 +2966,6 @@ public partial class TopDownMain : Node3D
                 }
                 else if (e.Type == PlaneEventType.PlayerHit)
                 {
-                    _damage.Show(e);
                     ShowHitDirection(e);
                     _hitFreeze = HitFreeze;
                     _bell.Splatter(e.Direction, e.Size / Mathf.Max(_world.Run.MaxHp, 1f));
@@ -3044,7 +3001,7 @@ public partial class TopDownMain : Node3D
                     // A gun's shot (PlaneGun.cs): the view kicked a touch (no sparks sprayed from her).
                     if (_world.Options.Gun && !_view.ReducedMotion) _camera.Shake(Mathf.Min(0.03f + 0.012f * e.Size, 0.09f));
                 }
-                else if (e.Visible && e.Type is (PlaneEventType.MobHit or PlaneEventType.BossHit)) _damage.Show(e);
+                else if (e.Visible && e.Type is (PlaneEventType.MobHit or PlaneEventType.BossHit or PlaneEventType.LightBurned)) _damage.Show(e);
                 else if (e.Type == PlaneEventType.ShotPopped) _combat.Pop(e.Position, e.Size * 1.7f, e.Direction);
                 else if (e.Type == PlaneEventType.FastShotImpact) _combat.TracerImpact(e.Position, e.Direction, hit: e.Size > 0f);
                 // Her light on rock (PlaneOptics.cs): a spark where a shot rings off a mirror wall, a flash where it leaves a crystal bent.
@@ -3289,6 +3246,13 @@ public partial class TopDownMain : Node3D
         Guard("pufferlings", () => _puffers.Sync(_world, dt));
         Guard("reef fish", () => _reefFish.Sync(_world, dt));
         Guard("corruption", () => SyncCorruption(dt, alpha));
+        // Verification (`--dbg-numbers`): sample hits round her every half second, to check how the numbers read.
+        if (_dbgNumbers && (_dbgNumbersIn -= dt) <= 0f)
+        {
+            _dbgNumbersIn = 0.5f;
+            foreach (var (dx, dy, size) in new[] { (3f, 0f, 12f), (-3f, 1f, 3.4f), (0f, -3f, 27f) })
+                _damage.Show(new PlaneEvent(PlaneEventType.MobHit, _world.Player.Position + new System.Numerics.Vector2(dx, dy), System.Numerics.Vector2.Zero, size));
+        }
         _damage.Tick(dt);
         Guard("boss", () => _boss.Sync(_world, dt));
         Guard("clam rooms", () => _clamRooms.Sync(_world, dt));
@@ -4186,8 +4150,6 @@ public partial class TopDownMain : Node3D
         }
     }
 
-    /// <summary>Corruption a light spring has washed off her since she entered it (shown as one number when she is done).</summary>
-    float _springHealed;
 
 
     /// <summary>A sound at a place is heard full near her, fainter to −14 dB at HeardFar, not past it (null).</summary>

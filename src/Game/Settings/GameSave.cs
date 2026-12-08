@@ -27,9 +27,6 @@ public static class GameSave
         Write();
     }
 
-    /// <summary>Clears the profile and the run.</summary>
-    public static void Erase() => Replace(new SaveFile());
-
     /// <summary>Uses this save in memory only (review captures).</summary>
     public static void UseInMemory(SaveFile save)
     {

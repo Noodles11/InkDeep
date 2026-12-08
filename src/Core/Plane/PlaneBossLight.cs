@@ -100,10 +100,15 @@ public sealed partial class PlaneWorld
             if (n <= 0f) continue;
             BeamBurns = true;
             DamageSac(boss, sac, burn * n, SafeNormalize(at - Player.Position), quiet: true);
+            Events.Add(new PlaneEvent(PlaneEventType.LightBurned, boss.SacAt(sac), Vector2.Zero, burn * n));
         }
         float shots = boss.Open ? Touch(boss, boss.LightAt, 0f, boss.LightReach, dazzles: false, beams: false) : 0f;
         float beams = BeamOnPearl(boss);
-        if (shots + beams > 0) DamageBoss(boss, burn * (shots + beams), Vector2.Zero, quiet: true);
+        if (shots + beams <= 0) return;
+        float before = boss.Hp;
+        DamageBoss(boss, burn * (shots + beams), Vector2.Zero, quiet: true);
+        // (Its pearl is where her light finds it: the number shows there.)
+        if (boss.Hp < before) Events.Add(new PlaneEvent(PlaneEventType.LightBurned, boss.LightAt, Vector2.Zero, before - boss.Hp));
     }
 
     /// <summary>Whether a point lies within the heart of this beam (CoreShare of its half-angle round its axis).</summary>

@@ -25,7 +25,7 @@ public static class TitleStyle
     public static readonly Color Rule = VisualStudy.Active ? VisualStudy.Rule : new Color(1f, 0.85f, 0.82f);
 
     const string Fonts = "res://assets/fonts/";
-    static Font? _display, _body, _bold, _italic, _mono, _symbols;
+    static Font? _display, _body, _bold, _italic, _mono, _slim, _symbols;
 
     /// <summary>Baloo 2 ExtraBold: the logo, screen titles, big numbers, banners.</summary>
     public static Font Display => _display ??= Weighted("Baloo2-Variable.ttf", 800, "Arial Rounded MT Bold", "Segoe UI Black");
@@ -33,6 +33,8 @@ public static class TitleStyle
     public static Font Body => _body ??= Weighted("Nunito-Variable.ttf", 600, "Segoe UI", "Arial");
     /// <summary>Nunito ExtraBold: menu items, names, emphasis.</summary>
     public static Font BodyBold => _bold ??= Weighted("Nunito-Variable.ttf", 800, "Segoe UI", "Arial");
+    /// <summary>Nunito Regular: slim figures over the reef (the floating damage numbers, outlined to read).</summary>
+    public static Font Slim => _slim ??= Weighted("Nunito-Variable.ttf", 400, "Segoe UI", "Arial");
     /// <summary>Nunito Italic: the logo's line, taglines.</summary>
     public static Font Italic => _italic ??= Weighted("Nunito-Italic-Variable.ttf", 600, "Segoe UI", "Arial");
     /// <summary>IBM Plex Mono Medium: seeds and save codes.</summary>
@@ -81,25 +83,6 @@ public static class TitleStyle
     public static string CloseText => OctoShoots.Game.Controls.InputSetup.UsingPad
         ? $"Close  ({OctoShoots.Game.Controls.InputSetup.Hint(OctoShoots.Game.Controls.InputSetup.MenuBack, true)})"
         : "Close  (Esc)";
-
-    public static Button Pill(string text, bool primary = true, int size = 17)
-    {
-        var b = new Button { Text = text, FocusMode = Control.FocusModeEnum.All, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
-        b.AddThemeFontOverride("font", BodyBold);
-        b.AddThemeFontSizeOverride("font_size", size);
-        int radius = VisualStudy.Active ? 5 : 999;
-        var fill = primary ? Coral : new Color(1f, 1f, 1f, 0f);
-        var text_ = primary ? Pearl : Ink;
-        b.AddThemeStyleboxOverride("normal", Pad(Box(fill, Coral, 2, radius)));
-        b.AddThemeStyleboxOverride("hover", Pad(Box(primary ? Coral.Lightened(0.12f) : (Coral with { A = 0.12f }), Coral, 2, radius)));
-        b.AddThemeStyleboxOverride("pressed", Pad(Box(primary ? Coral.Darkened(0.12f) : (Coral with { A = 0.22f }), Coral, 2, radius)));
-        b.AddThemeStyleboxOverride("focus", Pad(Box(new Color(0, 0, 0, 0), Mint, 3, radius)));
-        b.AddThemeStyleboxOverride("disabled", Pad(Box(new Color(0.85f, 0.82f, 0.8f), new Color(0.85f, 0.82f, 0.8f), 2, radius)));
-        foreach (string state in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color" })
-            b.AddThemeColorOverride(state, text_);
-        b.AddThemeColorOverride("font_disabled_color", new Color(0.55f, 0.5f, 0.5f));
-        return b;
-    }
 
     static StyleBoxFlat Pad(StyleBoxFlat box)
     {

@@ -246,16 +246,6 @@ public partial class LevelView : Node3D
             for (int cx = 0; cx < map.Size; cx += CapChunk)
                 if (Cap(map.Size, (x, y) => SmoothHeight(map, x, y), cx, cy, Math.Min(cx + CapChunk, map.Size), Math.Min(cy + CapChunk, map.Size)) is { } cap)
                     AddChild(new MeshInstance3D { Mesh = ToMesh(cap), MaterialOverride = _ground, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        // A woven reef's coral (WovenReef, the look prototype), in its own paint.
-        if (map.Pieces.Count > 0)
-        {
-            var woven = new WovenReefView();
-            AddChild(woven);
-            woven.Build(map);
-            Track(woven.Rigid);
-            Track(woven.Soft);
-            Track(woven.Fans);
-        }
 
         _lids.Clear();
         _sealedCaves.Clear();

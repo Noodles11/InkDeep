@@ -84,8 +84,6 @@ public static class SettingsStore
 
     public static void SaveView(ViewOptions view) => Write(ViewPath, JsonSerializer.Serialize(view, ViewJson));
 
-    public static string GlobalTuningPath => ProjectSettings.GlobalizePath(TuningPath);
-
     static string? Read(string path)
     {
         if (!FileAccess.FileExists(path)) return null;

@@ -52,29 +52,6 @@ public sealed class FogOfWar
         _last = new(-1000f, -1000f);
     }
 
-    /// <summary>Everything seen at once.</summary>
-    public void RevealAll()
-    {
-        Array.Fill(_reveal, 1f);
-        _image.Fill(new Color(1f, 0f, 0f));
-        Texture.Update(_image);
-    }
-
-    /// <summary>Everything in a box seen at once (a haven: she knows her home water), its edge fading over <paramref name="soft"/> metres.</summary>
-    public void RevealBox(System.Numerics.Vector2 min, System.Numerics.Vector2 max, float soft)
-    {
-        for (int y = 0; y < N; y++)
-        for (int x = 0; x < N; x++)
-        {
-            float out_ = MathF.Max(MathF.Max(min.X - x, x - max.X), MathF.Max(min.Y - y, y - max.Y));
-            float v = 1f - Mathf.SmoothStep(0f, soft, out_);
-            if (v <= _reveal[y * N + x]) continue;
-            _reveal[y * N + x] = v;
-            _image.SetPixel(x, y, new Color(v, 0f, 0f));
-        }
-        Texture.Update(_image);
-    }
-
     /// <summary>Reveals a disc of the given radius around p, its last <paramref name="soft"/> metres fading out.</summary>
     public void Reveal(System.Numerics.Vector2 p, float radius, float soft)
     {
@@ -110,30 +87,6 @@ public sealed class FogOfWar
         var bytes = new byte[_reveal.Length];
         for (int i = 0; i < bytes.Length; i++) bytes[i] = (byte)MathF.Round(Math.Clamp(_reveal[i], 0f, 1f) * 255f);
         return Convert.ToBase64String(bytes);
-    }
-
-    /// <summary>What she had charted (as <see cref="Chart"/> wrote it); nothing changes if it does not fit.</summary>
-    public void LoadChart(string chart)
-    {
-        byte[] bytes;
-        try
-        {
-            bytes = Convert.FromBase64String(chart);
-        }
-        catch (FormatException)
-        {
-            return;
-        }
-        if (bytes.Length != _reveal.Length) return;
-        for (int y = 0; y < N; y++)
-        for (int x = 0; x < N; x++)
-        {
-            float v = bytes[y * N + x] / 255f;
-            _reveal[y * N + x] = v;
-            _image.SetPixel(x, y, new Color(v, 0f, 0f));
-        }
-        Texture.Update(_image);
-        _last = new(-1000f, -1000f);
     }
 
     /// <summary>What she had seen, from the save (as <see cref="Save"/> wrote it); nothing changes if it does not fit.</summary>
