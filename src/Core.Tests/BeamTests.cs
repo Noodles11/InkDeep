@@ -72,6 +72,27 @@ public class BeamTests
     }
 
     [Fact]
+    public void A_render_ray_can_follow_a_smooth_contour_and_still_stops_at_seals()
+    {
+        var map = new LevelMap(32) { Templated = true };
+        var start = new Vector2(8f, 16f);
+        map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = start });
+        map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = new Vector2(25f, 16f) });
+        for (int z = 0; z < map.Samples; z++)
+        for (int x = 0; x < map.Samples; x++)
+            map[x, z] = x < 12 ? -1f : 1f;
+        map.WeakRocks.Add(new WeakRock(new Vector2(15f, 16f), 1f, -1));
+        var world = new PlaneWorld(map, new Tuning(), options: new PlaneOptions { OpenSea = true, Adventure = true });
+
+        Assert.InRange(world.LineReach(start, Vector2.UnitX, 10f, out _), 3.48f, 3.52f);
+        float smooth = world.LineReach(start, Vector2.UnitX, 10f, out bool hit, p => p.X > 10.4f);
+        Assert.True(hit);
+        Assert.InRange(smooth, 2.38f, 2.42f);
+        Assert.InRange(world.LineReach(start, Vector2.UnitX, 10f, out _, _ => false), 5.98f, 6.02f);
+        Assert.False(world.LineOfSight(start, new Vector2(13f, 16f)));
+    }
+
+    [Fact]
     public void The_beam_shines_only_while_held_and_points_where_she_aims_not_where_she_swims()
     {
         var w = Bare();

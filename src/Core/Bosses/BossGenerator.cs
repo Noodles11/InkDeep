@@ -62,7 +62,7 @@ public static class BossGenerator
     {
         BodyForm.GiantClam => BodyPlan.Bivalve,
         BodyForm.SeaStar or BodyForm.Urchin => BodyPlan.Echinoderm,
-        BodyForm.MoonJelly or BodyForm.Siphonophore => BodyPlan.Cnidarian,
+        BodyForm.MoonJelly or BodyForm.Siphonophore or BodyForm.HollowMoon => BodyPlan.Cnidarian,
         BodyForm.Murkling => BodyPlan.Ink,
         BodyForm.Turtle => BodyPlan.Reptile,
         BodyForm.Wrasse or BodyForm.Seadragon or BodyForm.Dragonet => BodyPlan.Fish,
@@ -74,7 +74,7 @@ public static class BossGenerator
     public static bool Authored(BossConcept concept) => concept is BossConcept.TheBrood or BossConcept.CleaningDance or BossConcept.TheHiddenOne or BossConcept.TheTreasure;
 
     /// <summary>A body only authored, never rolled (Drippus Prime's, the bay's folk's).</summary>
-    public static bool Authored(BodyForm form) => form is BodyForm.Murkling or BodyForm.Turtle or BodyForm.Wrasse or BodyForm.Seadragon or BodyForm.Octopus or BodyForm.Dragonet or BodyForm.BedrockLeviathan;
+    public static bool Authored(BodyForm form) => form is BodyForm.Murkling or BodyForm.Turtle or BodyForm.Wrasse or BodyForm.Seadragon or BodyForm.Octopus or BodyForm.Dragonet or BodyForm.BedrockLeviathan or BodyForm.HollowMoon;
 
     /// <summary>What each body can throw: an attack only comes from anatomy that could make it (§7.1).</summary>
     public static bool Can(BodyForm form, BossAttack attack) => attack switch

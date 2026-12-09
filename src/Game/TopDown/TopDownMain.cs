@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Godot;
 using OctoShoots.Game.Controls;
 using OctoShoots.Core;
+using OctoShoots.Core.Bosses;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Items;
 using OctoShoots.Core.Plane;
@@ -48,6 +49,7 @@ public partial class TopDownMain : Node3D
     bool _dbgGlowOff;
     /// <summary>Verification (--shoot): the auto-fire throws her bubble shots, not her beam.</summary>
     bool _dbgShoot;
+    bool _dbgSecret;
     /// <summary>Verification (--dbg-sweep): the auto-fire's aim turns round her (LightMemory's afterimage).</summary>
     bool _dbgSweep;
     float _dbgSealAt;
@@ -57,6 +59,7 @@ public partial class TopDownMain : Node3D
     ChargeStoneView _chargeStones = null!;
     /// <summary>Verification (--dbg-charge): every charge stone charged full as she arrives.</summary>
     bool _dbgChargeStones;
+    readonly ReefDarkness _darkness = new();
     CurrentView _currents = null!;
     CrabView _crab = null!;
     float _holeShown;
@@ -216,7 +219,7 @@ public partial class TopDownMain : Node3D
     bool Paused => _pause.Visible || _growth.Visible || _debug.Visible || _menuBlend > 0f;
     /// <summary>F1: the debug menu (level jump, pearls). Once used, the run is neither saved nor recorded.</summary>
     DebugMenu _debug = null!;
-    bool _f1Latched, _debugRun;
+    bool _debugRun;
 
     /// <summary>Opened from the title: the run is recorded in the profile and saved at the start of every level.</summary>
     bool _persist;
@@ -232,8 +235,7 @@ public partial class TopDownMain : Node3D
     /// <summary>The reef she is on as it was made, and the one shown under the hole (its caves with each).</summary>
     LevelShape? _levelShape, _belowShape;
     LevelMap? _belowMap;
-    // The corruption (docs/CORRUPTION.md): its shards and creatures, the live texture, and the shards being laid out.
-    CorruptionView _corruption = null!;
+    // The corruption (docs/CORRUPTION.md): its creatures and live texture.
     BlightView _blight = null!;
     AdventureView _adventure = null!;
     readonly OctoShoots.Game.Fx.WaterSwells _swells = new();
@@ -258,11 +260,9 @@ public partial class TopDownMain : Node3D
         _hudRoot.Size = GetViewport().GetVisibleRect().Size / s;
     }
     CorruptionTexture? _corruptTex;
-    Task<CorruptionView.Layout>? _bladeTask;
-    /// <summary>The level below's corruption, laid out off the main thread while she is still up here.</summary>
-    Task<(CorruptionField Field, CorruptionView.Layout Layout)>? _belowCorruption;
-    LevelMap? _belowCorruptionMap, _belowLayoutMap;
-    CorruptionView.Layout? _belowLayout;
+    /// <summary>The level below's corruption field, prepared off the main thread before the dive.</summary>
+    Task<CorruptionField>? _belowCorruption;
+    LevelMap? _belowCorruptionMap;
     /// <summary>Where the level below sits under this one: its start right under the hole, a level's drop down.</summary>
     Vector3 _belowOffset;
     /// <summary>The absolute position (xz) of the world's origin: each dive moves the world back by the hole's offset.</summary>
@@ -593,8 +593,6 @@ public partial class TopDownMain : Node3D
         _geysers = new GeyserView();
         AddChild(_geysers);
         await Breathe();
-        _corruption = new CorruptionView();
-        AddChild(_corruption);
         await Breathe();
         _blight = new BlightView { Swells = _swells };
         // An unseen murkling coming near is heard from where it is (docs/CORRUPTION.md, "Sensing the unseen").
@@ -869,6 +867,7 @@ public partial class TopDownMain : Node3D
             Lane = _id.Lane,
             Branch = _id.Branch,
             FinaleLayout = _map.Barren,
+            HollowMoonEncounter = _world?.Boss?.HollowMoon?.Encounter ?? 0,
             FiniteReef = _map.FiniteReef,
             BiomePlan = RecordBiomePlan(),
             SeaArrival = _levelShape?.SeaArrival,
@@ -1678,8 +1677,12 @@ public partial class TopDownMain : Node3D
         _levelTime = 0f;
         // Continuing a run left mid-level: the moment it was left (restored once the level is made again).
         var moment = keepRun || map.Barren && _resume?.FinaleLayout != true ? null : _resume?.State;
+        int hollowMoonEncounter = keepRun ? 0 : _resume?.HollowMoonEncounter ?? 0;
         // The look where she arrives (her world is the last place's still).
         ApplyLook(Look);
+        _camera.SetDarkArena(map.FinalArena);
+        _darkness.Begin(map, Sea?.Finite, Sea?.Slice ?? Crossover.DepthOf(_id));
+        _beam.RevealOnly = _darkness.Active;
         // Where the sun reaches into this level's water (its god rays and caustics end at the rock that shades them).
         ReefLook.SetExtent(map.Size);
         // (An open level's wide map is cast once its chunks are in: EnterSea.)
@@ -1738,6 +1741,7 @@ public partial class TopDownMain : Node3D
         _reefs.Add(_id);
         EnterSea();
         await Breathe();
+        if (map.FinalArena && moment is null) _beamOn = false;
         _world = new PlaneWorld(_map, _tuning, _run, Sea is not null ? SeaOptions() : DebugBoss());
         await Breathe();
         if (_world.Options.BeamOnly)
@@ -1789,6 +1793,7 @@ public partial class TopDownMain : Node3D
         // Back at the moment she left (the save keeps it, should she leave again before saving anew); else the level's
         // start is saved.
         if (moment is not null && !RestoreMoment(moment)) moment = null;
+        if (_persist && !_debugRun) _world.BeginHollowMoonEncounter(_recorder.Profile, hollowMoonEncounter);
         await Breathe();
         if (moment is null) SaveRun();
         await Breathe();
@@ -1850,7 +1855,7 @@ public partial class TopDownMain : Node3D
         _combat.Visible = _boss.Visible = _puffers.Visible = true;
         _damage.Clear();
         _camera.SetBubbleLights(_combat.Lights, 0);
-        SetupCorruption(map);
+        SetupCorruption();
         await Breathe();
         _boss.Show(_world);
         await Breathe();
@@ -1995,7 +2000,6 @@ public partial class TopDownMain : Node3D
             _level.SetPortal(from, radius, 1);
             float stay = 1f - Ease(t / 1.2f);
             FadeLevelLife(from, radius, stay);
-            _corruption.Fade(stay);
             _arrows.DiveOut(Ease(t / 0.9f));
         }
         _hud.Elapsed = _elapsed;
@@ -2104,8 +2108,7 @@ public partial class TopDownMain : Node3D
         _below = null;
         _belowMap = null;
         _belowCorruption = null;
-        _belowCorruptionMap = _belowLayoutMap = null;
-        _belowLayout = null;
+        _belowCorruptionMap = null;
     }
 
     /// <summary>
@@ -2138,61 +2141,30 @@ public partial class TopDownMain : Node3D
             _below.Place(_belowOffset, _origin + new Vector2(_belowOffset.X, _belowOffset.Z));
             _below.SetPortal(new Vector2(hole.X, hole.Y), BelowPortal, 2);
         }
-        // Its corruption, laid out off the main thread: the floor's ink for the dive, the shards for when she lands.
+        // Prepare the floor's ink for the dive.
         if (PlaneOptions.Default.Corruption && !shape.Map.Barren)
         {
             var map = _belowCorruptionMap = shape.Map;
-            _belowCorruption = Task.Run(() =>
-            {
-                var field = CorruptionField.ForMap(map);
-                return (field, CorruptionView.Build(map, field));
-            });
+            _belowCorruption = Task.Run(() => CorruptionField.ForMap(map));
         }
     }
 
-    /// <summary>A level's corruption on screen: the live texture on its floor and maps, its creatures, and its shards.</summary>
-    void SetupCorruption(LevelMap map)
+    /// <summary>Show the new level's corruption texture and creatures.</summary>
+    void SetupCorruption()
     {
-        _bladeTask = null;
         _vapour.Clear();
         _lastHp = -1f;
-        if (_world.Corruption is not { } field)
-        {
-            _corruptTex = null;
-            _level.SetCorruption(null);
-            _corruption.Show(null, null);
-            _blight.Show(_world);
-            _adventure.Show(_world);
-            _crab.Show(_world);
-            _springs.Show(_world);
-            return;
-        }
-        _corruptTex = new CorruptionTexture(field);
-        _level.SetCorruption(_corruptTex.Texture);
+        _corruptTex = _world.Corruption is { } field ? new CorruptionTexture(field) : null;
+        _level.SetCorruption(_corruptTex?.Texture);
         _blight.Show(_world);
         _adventure.Show(_world);
         _crab.Show(_world);
         _springs.Show(_world);
-        // The shards were laid out already if she dived here; otherwise they are laid out now, off the main thread.
-        if (_belowLayout is { } ready && ReferenceEquals(_belowLayoutMap, map)) _corruption.Show(ready, _corruptTex.Texture);
-        else
-        {
-            _corruption.Show(null, null);
-            _bladeTask = CorruptionView.Plan(map, field);
-        }
-        _belowLayout = null;
-        _belowLayoutMap = null;
     }
 
-    /// <summary>The corruption's per-frame work: its texture, shards arriving, the creatures.</summary>
+    /// <summary>Update the corruption texture, cleansing effects and creatures.</summary>
     void SyncCorruption(float dt, float alpha)
     {
-        if (_bladeTask is { IsCompleted: true } blades)
-        {
-            _bladeTask = null;
-            if (blades.IsFaulted) GD.PushError(blades.Exception?.ToString());
-            else if (_corruptTex is not null) _corruption.Show(blades.Result, _corruptTex.Texture);
-        }
         if (_world.Corruption is { } field && _corruptTex is not null)
         {
             _corruptTex.Update(field, dt);
@@ -2225,6 +2197,7 @@ public partial class TopDownMain : Node3D
     /// <summary>Verification: start somewhere interesting.</summary>
     void PlaceAt(string? where)
     {
+        _dbgSecret = false;
         System.Numerics.Vector2? at = where switch
         {
             // Under the level's first shortcut tunnel's roof, and at the chamber at its one end ("tunnel-mouth").
@@ -2298,6 +2271,8 @@ public partial class TopDownMain : Node3D
                 .Select(v => (System.Numerics.Vector2?)v).Skip(OS.GetCmdlineUserArgs().Contains("--dbg-hidden2") ? 40 : 0).FirstOrDefault(),
             // Beside the level's first bubble geyser.
             "geyser" => _world.Director.Geysers.Count > 0 ? _world.Director.Geysers[0] + new System.Numerics.Vector2(0f, 3f) : null,
+            "secret" when _map.SecretChamber is { } chamber => chamber.Outside - chamber.Inward * 1.3f - _seaW,
+            "secret-in" when _map.SecretChamber is { } chamber => chamber.Centre - _seaW,
             // Out in front of a secret room's sealed way in.
             "secret" => _map.WeakRocks.Where(r => r.Kind == SealKind.Secret).Select(r => (System.Numerics.Vector2?)(r.Center + LevelView.SealFacing(_map, r) * (r.Thick + 5f))).FirstOrDefault(q => q is { } v && _world.Clear(v, 0.6f)),
             // Outside the boss arena's first way in, that wall already down; she swims in through it (so a barred arena shuts
@@ -2385,13 +2360,15 @@ public partial class TopDownMain : Node3D
             _ => null,
         };
         if (at is not { } p) return;
-        if (where?.StartsWith("hole") == true && Sea is { Finite: not null } && !InWindow(p, 4f))
+        if ((where?.StartsWith("hole") == true || where is "secret" or "secret-in")
+            && Sea is { Finite: not null } && !InWindow(p, 4f))
         {
             var shift = WindowFor(p + _seaW) - _seaW;
             ShiftSea(shift);
             p -= shift;
         }
         _world.Player.Position = _world.Player.PrevPosition = p;
+        _dbgSecret = where is "secret" or "secret-in" && _map.SecretChamber is not null;
         _dbgBiomeSite = where?.StartsWith("biome-site") == true;
         if (_dbgBiomeSite)
         {
@@ -2598,8 +2575,7 @@ public partial class TopDownMain : Node3D
         _hud.ShowClock = _view.ShowClock;
         CapRenderScale();
         // F1, any time in a run: the debug menu.
-        bool f1 = Input.IsPhysicalKeyPressed(Key.F1);
-        if (f1 && !_f1Latched && _world is not null && _run is not null)
+        if (Input.IsActionJustPressed(InputSetup.DebugPanel) && _world is not null && _run is not null)
         {
             if (_debug.IsOpen) CloseDebug();
             else
@@ -2608,7 +2584,6 @@ public partial class TopDownMain : Node3D
                 _debug.Open(_run, _catalog, _seed, _id, _floorFog, _world);
             }
         }
-        _f1Latched = f1;
         if (_world is null)
         {
             if (_firstMap is { IsCompleted: true } first)
@@ -2657,11 +2632,7 @@ public partial class TopDownMain : Node3D
             _belowCorruption = null;
             if (preview.IsFaulted) GD.PushError(preview.Exception?.ToString());
             else if (_below is not null && ReferenceEquals(_belowMap, _belowCorruptionMap))
-            {
-                _below.SetCorruption(new CorruptionTexture(preview.Result.Field).Texture);
-                _belowLayout = preview.Result.Layout;
-                _belowLayoutMap = _belowMap;
-            }
+                _below.SetCorruption(new CorruptionTexture(preview.Result).Texture);
         }
         if (_transition == Transition.None) StepHoles();
         Timed("StepSea", StepSea);
@@ -3119,7 +3090,24 @@ public partial class TopDownMain : Node3D
                     _camera.Shake(0.1f);
                 }
                 else if (e.Type == PlaneEventType.ActiveDenied) Say("Already at full health");
-                else if (e.Type == PlaneEventType.BossLanded) _camera.Shake(0.9f);
+                else if (e.Type == PlaneEventType.BattleBegan && _world.Boss?.HollowMoon is { } moon)
+                {
+                    string pearls = _catalog is null ? "" : string.Join(" · ", moon.Pearls.Where(_catalog.Contains).Select(id => _catalog[id].Name));
+                    Say(pearls.Length > 0 ? $"{HollowMoonBoss.Name}\n{pearls}" : HollowMoonBoss.Name);
+                }
+                else if (e.Type == PlaneEventType.BossLanded && _world.Boss?.HollowMoon is null) _camera.Shake(0.9f);
+                else if (e.Type == PlaneEventType.HollowMoonWave)
+                {
+                    _swells.AddRing(new Vector2(e.Position.X, e.Position.Y), 2f, e.Size, HollowMoonBoss.WaveSeconds, snap: 2f);
+                    _sfx.PlayAt("pop", new Vector3(e.Position.X, LevelMap.SwimBand, e.Position.Y), -4f);
+                    _camera.Shake(0.27f);
+                }
+                else if (e.Type == PlaneEventType.HollowMoonSnap)
+                {
+                    var end = e.Position + e.Direction * e.Size;
+                    _swells.AddRing(new Vector2(end.X, end.Y), 1f, 1.4f, 0.24f, snap: 3f);
+                    _sfx.PlayAt("snap", new Vector3(end.X, LevelMap.SwimBand, end.Y), -6f);
+                }
                 else if (e.Type == PlaneEventType.BossStagger) _camera.Shake(0.45f);
                 else if (e.Type == PlaneEventType.BossSnap) _camera.Shake(0.35f);
                 else if (e.Type == PlaneEventType.BossDefeated)
@@ -3136,7 +3124,8 @@ public partial class TopDownMain : Node3D
                 else if (e.Type == PlaneEventType.BossFreed)
                 {
                     _camera.Shake(0.4f);
-                    Say($"{_world.Boss?.Spec.Name ?? PlaneBossTuning.Name} is freed!");
+                    string name = _world.Boss?.Spec.Name ?? PlaneBossTuning.Name;
+                    Say(_world.Boss?.HollowMoon is null ? $"{name} is freed!" : $"{name} defeated");
                 }
             }
         }
@@ -3228,7 +3217,7 @@ public partial class TopDownMain : Node3D
         Guard("currents", () => _currents.Sync(_world, dt, _camera));
         Guard("vases", () => _vases.Sync(dt));
         Guard("optic walls", () => _opticWalls.Sync());
-        Guard("specks", () => _specks.Sync(_world, dt));
+        Guard("specks", () => _specks.Sync(_world));
         Guard("flora", () => _flora.Sync(_world, dt));
         Guard("pockets", () => _pockets.Sync(_world, dt));
         Guard("fauna", () => _fauna.Sync(_world, _blight, dt));
@@ -3290,6 +3279,7 @@ public partial class TopDownMain : Node3D
             _dbgSeal = 0;
         }
         SyncPearlGlows();
+        Guard("reef darkness", () => _darkness.Sync(_world, _combat.Lights, _combat.LightCount, _pearlGlows, _holes));
         // The pause menu's close framing: nearer, and looking past her so she sits at the screen's left.
         float framing = _menuBlend * _menuBlend * (3f - 2f * _menuBlend);
         const float arenaZoom = 1.7f;
@@ -3395,6 +3385,7 @@ public partial class TopDownMain : Node3D
         Earned(_achievements.LevelCleared(_world));
         AddToRun();
         _diving = true;
+        _darkness.HideBeams();
         SetSeaReview(false);
         _seaMini.Hide();
         // (The sun's shade stays this level's till she sinks; then the level below's, cast ahead: StepDive.)
@@ -3491,7 +3482,6 @@ public partial class TopDownMain : Node3D
         // then follows the iris.
         FadeLevelLife(hole, Mathf.Lerp(-5f, radius, Ease(t / 0.45f)), stay);
         _level.FadeCrack(stay);
-        _corruption.Fade(stay);
         // The minimap dives too: it zooms in on her and fades away (the new level's fades in once she is down).
         _arrows.DiveOut(Ease(t / 0.9f));
         _damage.Tick(dt);
@@ -3705,7 +3695,8 @@ public partial class TopDownMain : Node3D
             ("Seed", _seed.ToString()),
         };
         _runEndSplash = true;
-        string? finaleTitle = victory ? "Dive complete" : _map.FinalArena ? "The Bedrock Leviathan ended the dive" : null;
+        string finaleBoss = _world.Boss?.Spec.Name ?? HollowMoonBoss.Name;
+        string? finaleTitle = victory ? "Dive complete" : _map.FinalArena ? $"{finaleBoss} ended the dive" : null;
         if (_jelly is { } diver)
         {
             // The dive is over (docs/DIVE.md §2): what she carried is lost; her level and what is banked are hers.
@@ -3716,10 +3707,10 @@ public partial class TopDownMain : Node3D
             stats.Insert(2, ("Kept", $"level {diver.Level} · {diver.Passives.Count} pearls · {diver.Shells} shells"));
             stats.RemoveAll(s => s.Item1 is "Pearls absorbed" or "Seed");
             _splash.Fill(finaleTitle ?? $"The Leak dimmed {diver.Name}", stats,
-                victory ? $"{diver.Name} freed the Bedrock Leviathan." : "Her next dive starts at the top of the reef.");
+                victory ? $"{diver.Name} defeated {finaleBoss}." : "Her next dive starts at the top of the reef.");
         }
         else _splash.Fill(finaleTitle ?? "The corruption took Clementine", stats,
-            victory ? "Clementine freed the Bedrock Leviathan." : "Her meter filled with ink. Everything she carried is lost.");
+            victory ? $"Clementine defeated {finaleBoss}." : "Her meter filled with ink. Everything she carried is lost.");
         if (_captureDir is not null) GD.Print($"{(victory ? "Dive complete" : "Dive failed")} at frame {_frame}");
         OpenSplash();
     }
@@ -4709,7 +4700,9 @@ public partial class TopDownMain : Node3D
 
     public override void _ExitTree()
     {
+        _darkness.Release();
         ReleaseBiomeVisuals();
+        if (HerColor.WeaponTint.HasValue) HerColor.SetWeaponTint(null);
         _haptics.Stop();
         // Back to the system's arrow off the reef.
         Input.MouseMode = Input.MouseModeEnum.Visible;
@@ -4720,6 +4713,17 @@ public partial class TopDownMain : Node3D
     {
         if (!_autoFire) return false;
         var from = _world.Player.Position;
+        if (_dbgSecret && _map.SecretChamber is { } chamber)
+        {
+            input.Aim = chamber.Inward;
+            input.Beam = !_dbgShoot;
+            if (_dbgDashes && !_map.SecretFound && _world.Time >= 1f)
+            {
+                input.Move = chamber.Inward;
+                input.Dash = true;
+            }
+            return true;
+        }
         if (_dbgBiomeSite && _world.BiomeLandmarks.FirstOrDefault(site => (site.Position - from).LengthSquared() < 36f) is { } biomeSite)
         {
             var aim = biomeSite.Focus - from;
@@ -4834,7 +4838,7 @@ public partial class TopDownMain : Node3D
             input.Fire = _dbgShoot;
             return true;
         }
-        System.Numerics.Vector2? target = _world.Boss is { Stage: BossStage.Fight } boss ? (_map.FinalArena ? boss.PearlAt : boss.Position)
+        System.Numerics.Vector2? target = _world.Boss is { Stage: BossStage.Fight } boss ? (_map.FinalArena ? boss.LightAt : boss.Position)
             : _world.Mobs.Where(m => m.Alive).OrderBy(m => System.Numerics.Vector2.Distance(m.Position, from)).Select(m => (System.Numerics.Vector2?)m.Position).FirstOrDefault()
               // Else the nearest corrupted creature (not the wardens: what they guard).
               ?? _world.Murklings.Where(m => m.Alive && !m.Budding).Select(m => m.Position)

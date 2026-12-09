@@ -111,11 +111,15 @@ under her water. The boss's depth is carved alone as before. Off by default; the
 The other habitats are Kelp Forest, Shipwreck Graveyard, Lost Atlantis, Abyss, Treasure Shoals and Spore Grottos.
 Each has its own look, animals, plants and optional landmark, and one silhouette that fills it, so it reads at a glance
 (0.205.0; [Biomes](BIOMES.md)). Clementine's beam can bring a beacon to life,
-charge a wreck's salvage hold or wake a cloud of spores. Depth 11 holds the Bedrock Leviathan, with Bedrock
+charge a wreck's salvage hold or wake a cloud of spores. Depth 11 holds the Hollow Moon, with Bedrock
 lighting in the arena. See [Biomes](BIOMES.md) for the catalog and the light reactions.
 
 Suspended runs keep their original terrain, habitats and chart coordinates. Runs started on the finite reef
 before the catalog retain the first finite reef's habitat field.
+
+New runs open shafts through the whole reef above some of the water on each swim plane (0.209.0).
+The open-water targets from Depth 1 through Depth 11 are 70%, 62%, 54%, 47%, 39%, 31%, 23%, 16%, 8%, 0% and 0%.
+The seeded openings form patches. The generator preserves existing dive shafts and keeps each swim plane connected.
 
 - **A jelly is a save slot** (three on the title). Choosing one continues her dive or starts a new one (DIVE §1).
 - **No tutorial, no levels** (0.130.0, 0.132.0): every dive starts in Depth 1, and every dive down goes one depth
@@ -133,7 +137,7 @@ before the catalog retain the first finite reef's habitat field.
   | 7–8 | Alien Wreckage or Drowned Temple | built |
   | 9 | Atlantis | built |
   | 10 | The Silent Reef (Atlantis's empty approach) | built (0.131.0) |
-  | 11 | Bedrock: the final arena, the Bedrock Leviathan | built (0.131.0) |
+  | 11 | Bedrock, the dark arena of the Hollow Moon | built (0.208.0) |
 
   Every depth but 10 and 11 has a boss arena in its sea, its boss from the biome's roster (§7). The looks were drawn for
   five depths: two depths share each (`ReefLook.For`).
@@ -152,16 +156,27 @@ before the catalog retain the first finite reef's habitat field.
   through the water, and murklings bud out of it (ADVENTURE §4). Sealing it with her light opens every hole of the reef, sends
   a wave of light out that dissolves the ink and briefly shows the corrupted it touches. (The game's levels place no
   leaks: its murklings come out of the dark, §14. The sim keeps the leak for its tests.)
-- **Its places** (LIGHT-AND-GRAPH §7): shops, shell caches, Crab Deals, clams and the holes (no secret
-  rooms, leak caves or curse dens in the game). A template gives each reef
-  its subject and cast (DESIGN-TOPDOWN §4.8).
+- **Its places** include shops, shell caches, Crab Deals, clams, dive shafts and secret chambers.
+- **Secret chambers** (0.211.0) are seeded pockets carved after the reef, shafts and other landmarks are set.
+  A depth can hold one wherever solid rock backs onto a swimmable wall. Light reaching the wall shows a faint slit.
+  Dash into it to get inside. Entering cuts away the roof, charts the chamber and reveals a cache of 14–20 shells.
+  Dash back through the same slit to leave. Existing suspended runs keep the reef geometry they started with.
 - **Its light** comes from springs where she heals and charge stones in the reef walls. The stones shine at full
   strength from the first frame and keep the reef around them lit (0.167.0, `ChargeStoneView`, `LightMemory.Keep`).
   Their hue can still come from her light.
+- **Darkness under rock** (0.209.0) leaves open water at its usual brightness. Under a roof, the terrain is almost black.
+  Clementine draws above the darkness. Her beam, shots and other light sources cut holes in it to reveal the reef
+  at its original colour. Unlit walls within roughly 7 m of Clementine at her starting scale have a faint outline.
+  The beam also casts a warm gold glow through its full cone, with feathered edges visible in open water (0.212.0).
+  At a wall, the beam spreads above and below the swim plane (0.210.0). The bright patch follows the rock's slope
+  and tapers toward the sides of the cone. The beam and its reflection share soft shadows along the rounded reef edge. Hostiles can spawn
+  in roofed water only where the light is low enough. A pearl clam can open when its guard has no valid spawn nearby.
+- **Plankton blooms** glow in response to light. Each bloom drifts as one cyan cloud with a fine grain and wisps
+  that feather out into the surrounding water (0.213.0).
 - **Clams** (`PlaneClams.cs`, `ClamRoomView`): each inhabited reef depth has one guarded pearl clam. Further clams
   hold murklings. Light opens a clam once and for good. Its upper valve swings back and the pearl spills its light,
-  or a murkling comes out at her. A loose pearl glows in its own colours and pattern on the floor, with magic particles
-  rising. A clam is 5 m across. One keeping a pearl lies a little ajar (10°): a sliver of the pearl's light shows
+  or a murkling comes out at her. A loose pearl casts its colours and pattern on the floor.
+  A clam is 5 m across. One keeping a pearl lies a little ajar (10°): a sliver of the pearl's light shows
   at its mouth and a fifth of its light spills over the floor before it opens (a murkling's clam lies shut). Pearls
   are drawn half again as big (0.63 m: `CombatView.PearlRadius`), and a shop's price tags twice as big.
 - **Streamed reefs** (`OpenSea`, `ReefStreamer`, `TopDownMain.Sea.cs`). On a new dive, the tile streamer reads
@@ -174,8 +189,7 @@ before the catalog retain the first finite reef's habitat field.
     tetrahedra in tiles of 48 × 48 m by 21 m depth bands (`ReefField.Tile`, `Band`), seam-free between tiles and bands.
     Each level is the next band of the run's one volume (`TopDownMain.SliceOf`): her plane is the top of her slice's
     band (drawn at `LevelMap.SwimBand`), the level below lies 21 m under it.
-  - **What is drawn**: the walls from 18 m below her plane to 8 m over it (`reef_view`; 16 m before 0.195.0, too tall
-    for the lower camera, whose tilt threw them over the water), cut there by a cap (each
+  - **What is drawn**: the walls from 18 m below her plane to 0.35 m over it (`reef_view`, 0.209.0), cut there by a cap (each
     tile's last quad, laid at that height by `topdown_ground`, its rock read from the tile's density texture) that the
     Lantern look hatches; her layer marked on the walls by a thin line in a lighter shade of the reef's own paint; rock
     under her plane fading into the deep water over the view's lower half. Its depth reads in flat layers (0.144.0, replacing
@@ -349,16 +363,20 @@ emptied, it is freed, leaving a core of light.
 
 ## 7. Bosses
 
-- **Every boss holds a corrupted pearl**, its only weak spot. Lighting it cleanses the pearl and washes the arena clean.
+- **Reef bosses hold a corrupted pearl**, their weak spot. Lighting it cleanses the pearl and washes the arena clean.
   The ordinary arenas leave the cleansed pearl as a reward (BOSS-GENERATOR §0, CLAUDE.md).
 - **The folk** (FOLK.md): the five neighbours as the Leak made them, one a depth, each fight built round finding her
   pearl (Tull's sigh, Kip's flank, Fennel hiding in the kelp, Ottilie shielding hers, Bubbles's ink sacs). Freed, each
   goes home to the haven and opens something there.
 - **Drippus Prime** (CORRUPTION): the Leak's own boss, a murkling prime grown huge; every birth costs it some of its body.
-- **The Bedrock Leviathan** (0.131.0): the crossover's final boss rises from the centre of Depth 11's cavern.
-  Eight tentacles sweep across the arena and contact costs one full light pip per hit, with the usual damage grace.
-  Its corrupted pearl stays exposed throughout the fight and has 3,200 HP. Cleansing it completes the run and records
-  a win. Losing the last light pip records a defeat. Enter Depth 11 via one 63 m descent from the empty Depth 10 reef.
+- **The Hollow Moon** (0.208.0) is Depth 11's final boss. Clementine arrives in darkness. Light or contact wakes
+  the jelly and its four dithered red gonads gradually light up. Clementine's beam reveals its ink-black outline.
+  The bell is twice her size at entry and has 3,200 HP. Every quarter lost fades one gonad.
+  The jelly circles slowly and throws ink, reversing if Clementine circles it. It adds Murkling summons at 75% HP,
+  returning volleys at 50%, and a telegraphed copy of her last attack at 25%. Summoning holds it still and fully
+  exposed for three seconds as red pulses run inward along its oral arms, then sends a knockback wave.
+  The first encounter starts with a plain volley. On each new encounter it retains its passive pearls and draws
+  one additional pearl from the eligible pool. Defeating it completes the dive.
 - **The boss generator** (BOSS-GENERATOR): rolls bosses within hard fairness budgets, with Queen Clam as its reference.
 - Each boss is met in a short cut-in (`BossIntro`), real animals, no cartoon faces.
 
@@ -398,9 +416,9 @@ emptied, it is freed, leaving a core of light.
       sparser water between. In the open sea, the same density field sets each tile's share. They start at least 6 m
       away. Their hearts keep a minimum screen size as the camera moves away.
     - A freed creature drops some 90% of the time (worth 0.016–0.048); a freed boss drops a whole lumen.
-    - Each glows faintly with its own light, drawn after the ink look (`SpeckView`), so it shows from across the level:
-      a light mote (0.153.0, `LightMote`, `light_mote.gdshader`), a small warm gold-white heart and spill, dithered as
-      if caught in something, drawn just as a murkling's core is. A murkling whose shell is not seen passes for one.
+    - Each is a steady, round gold-white dot (`SpeckView`, `light_mote.gdshader`). It lights roughly 1.5 m of the reef
+      around it, even in open water. The light falls off toward the edge and stops at obstacles. A dormant Murkling's
+      core has the same glow.
     - It wanders (0.153.0): 0.35 m/s along a way that turns slowly at random, drawn back toward where it lay once
       2.5 m off (`SpeckTuning.WanderSpeed`, `Leash`). A dormant murkling wanders just so.
     - It is a light like any other in the registry (a 4 m reach): it shows the murklings near it (`SpeckSees`), and
@@ -474,8 +492,9 @@ emptied, it is freed, leaving a core of light.
   (0.76.0):** every jelly's colours follow her light, as her beam and her shots do (`HerColor.FollowLight`, each frame
   from `PlaneWorld.HerSpectrum`: her colour words, or her light set by hand in the F1 menu). Her light is the
   spectrum's colour; her bell and arms a deeper, richer shade of its hue; her tentacle tips a paler one; her glow and
-  the warm pool under her follow. Her plain warm gold light gives the tangerine she always had. Old saves' colours are
-  not worn, and `data/clementine_color.cfg` and the F1 menu's colour pickers are gone.
+  the warm pool under her follow. Her plain warm gold light gives the tangerine she always had.
+  The F1 menu's **Beam and shot colour** picker previews a shared visual tint for the beam, shots and their trails
+  during the play session (0.213.0). **Automatic** returns to the colour from her light and pearls.
 
 ## 10. The folk
 
@@ -577,6 +596,14 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.214.0, clearer lumens.** Idle specks are gone from the water. Floating lumens appear as steady dots that light a little of the reef around them.
+- **0.213.0, plankton clouds and light tint.** Plankton drift in grained clouds. The F1 picker tints the beam and shots together.
+- **0.212.0, warm beam.** The whole cone reads in open water. Its shadows and wall contact sweep smoothly over the reef.
+- **0.211.0, secret chambers.** Faint cracks in the reef walls lead to hidden shell caches that can be reached with a dash.
+- **0.210.0, flashlight on the reef.** The beam leaves a tapered patch of light and a soft glow where it meets a wall.
+- **0.209.0, roofed reefs.** The camera looks straight down again. Seeded openings keep pockets of the reef bright, and
+  light reveals almost-black water under the rock.
+- **0.208.0, the Hollow Moon.** A dark jelly with four phases replaces the final boss on Depth 11.
 - **0.207.0, damage numbers:** the damage her light deals to creatures and bosses floats up as a number: shots,
   bursts and snaps at once, her steady burn gathered every 0.4 s. A fixed size on the screen whatever the camera's zoom
   or tilt, pale warm gold in a slim face, outlined to read (Corruption, "Damage numbers"). Hits on her still show none.
@@ -1109,7 +1136,7 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
   - In the reef's soft edge nothing is cut away round her (no see-through). She rises twice as high (`GooLift` 2.2)
     and is drawn up to 35% larger.
   - Her shots and dashes pop bubble vaults within reach (`VaultShotTests`).
-  - The flat camera defaults to 56° from horizontal (`CameraRig.FlatTilt`; 64° in 0.193.0, 72° before). Tilt reaches from 32° to overhead.
+  - The orthographic camera defaults to 90° from horizontal (`CameraRig.FlatTilt`, 0.209.0). Tilt reaches from 32° to overhead.
     Its tilt-shift (`passage_frame`) keeps a band about a third of the screen high in focus and blurs harder beyond it (0.195.0).
     The camera draws back or in only once per 0.5 lumens (`LumenTuning.CameraStep`, 0.195.0), not with each 0.2 step of her size.
 - **From the cubes branch (0.79.0):**

@@ -294,7 +294,7 @@ public partial class HudView : Control
         // Queen Clam's bar: shown while the fight runs, fading out once she is freed.
         var boss = world.Boss;
         if (boss is not null) _bossName = boss.Spec.Name.ToUpperInvariant();
-        _bossFight = boss is { Stage: BossStage.Fight };
+        _bossFight = boss is { Stage: BossStage.Fight, HollowMoon: null };
         _bossShown = Mathf.MoveToward(_bossShown, _bossFight ? 1f : 0f, dt * 2f);
         if (boss is not null)
         {

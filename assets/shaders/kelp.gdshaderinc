@@ -13,6 +13,7 @@ global uniform int reef_art;
 uniform vec3 base_col : source_color = vec3(0.2, 0.3, 0.15);
 uniform vec3 tip_col : source_color = vec3(0.55, 0.7, 0.3);
 #ifdef OVER
+#include "res://assets/shaders/reef_darkness.gdshaderinc"
 #include "res://assets/shaders/over_her.gdshaderinc"
 #endif
 
@@ -51,6 +52,7 @@ void fragment() {
 #ifdef OVER
 	// Only over her (over_her.gdshaderinc).
 	ALPHA = over_her(world_pos, VERTEX.z, VIEW_MATRIX);
+	if (reef_darkness_on) ALPHA *= max(reef_sky(world_pos.xz), reef_revealed(world_pos.xz));
 	if (ALPHA < 0.01) discard;
 	ALBEDO = over_haze(ALBEDO, 0.12);
 	EMISSION = mix(EMISSION * vec3(0.72, 0.92, 1.03), vec3(0.0), 0.12);

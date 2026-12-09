@@ -2,6 +2,8 @@
 shader_type spatial;
 render_mode blend_add, unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
+#include "res://assets/shaders/her_weapon_light.gdshaderinc"
+
 instance uniform vec4 tracer_axis = vec4(1.0, 0.0, 0.0, 1.0);
 instance uniform float tracer_width = 0.16;
 instance uniform vec4 tracer_tint : source_color = vec4(1.0, 0.58, 0.29, 1.0);
@@ -18,6 +20,6 @@ void fragment() {
 	float y = abs(2.0 * UV.y - 1.0);
 	float line = exp(-y * y * 35.0);
 	float glow = exp(-y * y * 7.0) * 0.18;
-	ALBEDO = mix(tracer_tint.rgb * 1.16, vec3(1.0, 0.93, 0.72) * 2.2, line * 0.80);
+	ALBEDO = mix(weapon_light_colour(tracer_tint.rgb) * 1.16, weapon_light_core(vec3(1.0, 0.93, 0.72)) * 2.2, line * 0.80);
 	ALPHA = (line + glow) * tail * tracer_tint.a;
 }

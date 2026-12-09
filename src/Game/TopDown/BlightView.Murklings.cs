@@ -229,6 +229,7 @@ public partial class BlightView
         look.Hit = Mathf.Max(struck, look.Hit - dt / HitFlash);
         float coreRed = look.Red;
         float coreBright = 1f + 0.6f * look.Hit;
+        float corePulse = m.Activated ? LightMote.Twinkle(_time, m.Seed) : LightMote.Steady;
         if (!view.Visible)
         {
             look.WasRed = m.Activated;
@@ -238,7 +239,7 @@ public partial class BlightView
             if (ripples is not null) foreach (var r in ripples) r.Visible = false;
             if ((teleporter || tetrahedron) && m.Windup is > 0f and <= BlightTuning.SnapSeconds)
                 coreBright *= 1f + Mathf.Sin(Mathf.Pi * m.Windup / BlightTuning.SnapSeconds);
-            if (core.Visible) LightMote.Set(core, coreAt, coreRed, heart, LightMote.Twinkle(_time, m.Seed) * fade * coreBright);
+            if (core.Visible) LightMote.Set(core, coreAt, coreRed, heart, corePulse * fade * coreBright);
             return;
         }
 
@@ -381,7 +382,7 @@ public partial class BlightView
         // Drinking her light through its tube, its core wiggles inside it (0.155.0).
         if (m.Clinging)
             coreAt += new Vector3(Mathf.Sin(_time * WiggleRate + m.Seed), 0f, Mathf.Sin(_time * WiggleRate * 0.73f + m.Seed * 2.1f)) * Wiggle * scale;
-        LightMote.Set(core, coreAt, coreRed, heart, LightMote.Twinkle(_time, m.Seed) * fade * coreBright, Mathf.Max(edge, 0.01f));
+        LightMote.Set(core, coreAt, coreRed, heart, corePulse * fade * coreBright, Mathf.Max(edge, 0.01f));
     }
 
     static Basis ShellRotation(Murkling m, RubyLook look, Vector3 aim, Vector3 towardPlayer, float dt)

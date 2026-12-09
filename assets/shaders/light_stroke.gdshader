@@ -7,6 +7,10 @@
 shader_type spatial;
 render_mode blend_add, unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
+#include "res://assets/shaders/her_weapon_light.gdshaderinc"
+
+uniform bool use_weapon_tint = false;
+
 varying vec4 v_col;
 varying vec2 v_pass;
 
@@ -32,8 +36,8 @@ void fragment() {
 	float s = UV.y;
 	float seed = v_pass.y;
 	float pass = v_pass.x;
-	vec3 base = v_col.rgb;
-	vec3 hot = vec3(1.0, 0.97, 0.9);
+	vec3 base = use_weapon_tint ? weapon_light_colour(v_col.rgb) : v_col.rgb;
+	vec3 hot = use_weapon_tint ? weapon_light_core(vec3(1.0, 0.97, 0.9)) : vec3(1.0, 0.97, 0.9);
 	vec3 col;
 	float a;
 	if (pass < 0.5) {

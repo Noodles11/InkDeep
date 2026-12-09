@@ -172,6 +172,8 @@ public partial class BlightView : Node3D
             view.Visible = i < world.MurkShots.Count;
             if (!view.Visible) continue;
             var s = world.MurkShots[i];
+            view.Visible = s.Life > 0f;
+            if (!view.Visible) continue;
             // Flown its range, it drops to the sand, falling faster as it goes.
             float drop = s.Airborne ? 0f : Mathf.Clamp(s.Fall / BlightTuning.ThrowFallSeconds, 0f, 1f);
             // A Hearthguard's drop leaves its flank on the shelf below and arcs up to her plane over its first metre.
@@ -184,7 +186,9 @@ public partial class BlightView : Node3D
             view.Basis = along.LengthSquared() > 1e-4f ? Basis.LookingAt(along.Normalized(), Vector3.Up).Scaled(new Vector3(1f, 1f, 1.8f)) : Basis.Identity;
             // Just thrown, it pinches off from the murkling's body on a neck that thins and snaps, then wobbles into its
             // flying drop.
-            float age = BlightTuning.ThrowLife - s.Life;
+            float age = s.HollowMoon?.Age ?? Mathf.Max(0f, BlightTuning.ThrowLife - s.Life);
+            view.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("skin"), s.HollowMoon is null
+                ? Vector4.Zero : new Vector4(0.52f, 0.065f, 0.12f, 1f));
             view.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("drip"), 1f - Mathf.SmoothStep(0f, 0.12f, age));
             // Pinched off, it rings as a drop does, and keeps a slow wobble as it flies.
             float jiggle = 1f + 0.3f * Mathf.Exp(-9f * age) * Mathf.Sin(30f * age) + 0.07f * Mathf.Sin(14f * age + i * 1.3f);

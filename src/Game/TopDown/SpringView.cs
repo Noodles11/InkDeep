@@ -9,11 +9,11 @@ namespace OctoShoots.Game.TopDown;
 /// <summary>
 /// The light springs (docs/CORRUPTION.md): a god ray — one cone of sunlight falling slantwise from the surface onto the
 /// seabed (god_ray.gdshader), a spotlight lighting the floor it falls on — and her emblem in white light on the floor
-/// there (the gonads and a circle, still), motes drifting down the shaft. While it heals her it glows brighter and
+/// there (the gonads and a circle, still). While it heals her it glows brighter and
 /// warmer, sparkles stream up round it and twirl round her bell (the screen trembles and the controller hums:
 /// TopDownMain); the ray dims a little as its store of healing is used. Once spent, the ray and the emblem fade quickly away (SpentFade).
-/// Until she first swims over it (LightSpring.Found) it lies dormant: no ray, no light, no motes, only the emblem faint on
-/// the floor where her own light falls on it (Faint); found, it lights up over WakeSeconds with a burst of sparkles.
+/// Before she first swims over it (LightSpring.Found) her beam only shows the faint emblem on the floor.
+/// On discovery the spring lights up over WakeSeconds with a burst of sparkles.
 /// </summary>
 public partial class SpringView : Node3D
 {
@@ -23,8 +23,7 @@ public partial class SpringView : Node3D
         public required MeshInstance3D Pool, Ray;
         public required SpotLight3D Light;
         public required float Floor;
-        public required Vector3 Down;
-        public float Glow, Spark, Mote, Halo, Fade = 1f, Wake, Seen;
+        public float Glow, Spark, Halo, Fade = 1f, Wake, Seen;
     }
 
     const float SpentFade = 0.8f;
@@ -107,7 +106,7 @@ public partial class SpringView : Node3D
         AddChild(ray);
         AddChild(light);
         light.LookAtFromPosition(from, at, Mathf.Abs(down.Y) > 0.99f ? Vector3.Forward : Vector3.Up);
-        return new View { Spring = spring, Pool = pool, Ray = ray, Light = light, Floor = floor, Down = down };
+        return new View { Spring = spring, Pool = pool, Ray = ray, Light = light, Floor = floor };
     }
 
     /// <summary>
@@ -187,17 +186,6 @@ public partial class SpringView : Node3D
             v.Light.LightEnergy = (3f + 3.5f * v.Glow) * (0.6f + 0.4f * store) * k;
             v.Light.LightColor = new Color(0.8f, 0.94f, 1f).Lerp(new Color(1f, 0.86f, 0.6f), 0.45f * v.Glow);
             var at = new Vector3(v.Spring.Position.X, v.Floor, v.Spring.Position.Y);
-            // Motes drifting slowly down the shaft, catching the light.
-            v.Mote += dt * 6f * k;
-            while (v.Mote >= 1f)
-            {
-                v.Mote -= 1f;
-                float h = _sparkles.RandRange(0.5f, 7f);
-                var round = _sparkles.RandDir() * SpringTuning.Radius * 0.7f;
-                var from = at - v.Down * (h / Mathf.Max(-v.Down.Y, 0.1f)) + round with { Y = 0f };
-                var c = new Color(0.85f, 0.95f, 1f, 0.7f);
-                _sparkles.Emit(from, v.Down * _sparkles.RandRange(0.3f, 0.6f), _sparkles.RandRange(2.5f, 4f), _sparkles.RandRange(0.03f, 0.06f), 0.01f, c, c with { A = 0f }, drag: 0f, buoyancy: 0f);
-            }
             // While it heals her, gold sparkles twirl up round her bell.
             v.Halo += dt * 40f * v.Glow * k;
             while (v.Halo >= 1f)
@@ -209,8 +197,8 @@ public partial class SpringView : Node3D
                 _sparkles.Emit(her + round * d + Vector3.Up * _sparkles.RandRange(-0.2f, 0.3f), new Vector3(-round.Z, 0.9f, round.X) * _sparkles.RandRange(0.5f, 1f),
                     _sparkles.RandRange(0.7f, 1.2f), _sparkles.RandRange(0.09f, 0.17f), 0.01f, c0, c0 with { A = 0f }, drag: 1f, buoyancy: 0.3f);
             }
-            // Sparkles rise from the floor: a few always, a stream while it heals her.
-            v.Spark += dt * (4f + 30f * v.Glow) * k;
+            // Sparkles rise from the floor while it heals her.
+            v.Spark += dt * 34f * v.Glow * k;
             while (v.Spark >= 1f)
             {
                 v.Spark -= 1f;

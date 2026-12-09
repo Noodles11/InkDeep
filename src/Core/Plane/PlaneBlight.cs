@@ -270,6 +270,7 @@ public sealed class Murkling
     public float Bud = BlightTuning.BudSeconds;
     public int Area = -1;
     public bool Alive = true, Clinging;
+    internal bool SummonedByHollowMoon;
     public Vector2 ClingOffset;
     public float ThrowTimer, Seed;
     /// <summary>The Blotter it guards (it budded round one), if any.</summary>
@@ -338,6 +339,7 @@ public sealed class MurkShot
     /// <summary>A Hearthguard's drop: flung up off its flank from the shelf under her plane (the view lifts it).</summary>
     public bool Lobbed;
     public bool FromMurkling;
+    public HollowMoonInk? HollowMoon;
     public bool Airborne => Fall <= 0f;
 }
 
@@ -380,12 +382,12 @@ public sealed partial class PlaneWorld
 
     IEnumerable<(Vector2 Centre, float Radius)> SafePlaces() => CorruptionField.SafeOf(Map);
 
-    void PlaceCorruption()
+    void PlaceCorruption(bool empty = false)
     {
         _blightRng = new Rng(Map.Seed ^ 0xB1167UL ^ ((ulong)Map.Level << 22) ^ ((ulong)Map.Depth << 30) ^ ((ulong)Map.Attempt << 46));
         // The adventure's ink is in the water (InkDots), not on the ground: its field starts clean.
-        var field = Corruption = Options.Adventure ? new CorruptionField() : CorruptionField.ForMap(Map);
-        if (Options.Adventure) return;
+        var field = Corruption = empty || Options.Adventure ? new CorruptionField() : CorruptionField.ForMap(Map);
+        if (empty || Options.Adventure) return;
         if (Map.HasBoss)
         {
             ArenaArea = new CorruptArea { Center = ArenaCenter, Radius = ArenaRadius, Arena = true, Cells = field.CellsWithin(ArenaCenter, ArenaRadius) };
@@ -431,7 +433,7 @@ public sealed partial class PlaneWorld
         foreach (var at in candidates)
         {
             if (Blightroots.Count >= want) break;
-            if (float.IsPositiveInfinity(LevelValidator.DistanceAt(reach, at)) || !Clear(at, 1.2f)) continue;
+            if (!DarkSpawnAt(at) || float.IsPositiveInfinity(LevelValidator.DistanceAt(reach, at)) || !Clear(at, 1.2f)) continue;
             if (!Anchored(cast, Blightroots.Count, at)) continue;
             // It stands in the corruption, never on clean floor.
             if (field.At(at) < 0.5f) continue;
@@ -1132,6 +1134,12 @@ public sealed partial class PlaneWorld
         // Its throws: they drain light on hit; rock stops them. Flown their range, they fall and stain the sand.
         foreach (var s in MurkShots)
         {
+            if (s.Life <= 0f) continue;
+            if (s.HollowMoon is { } ink)
+            {
+                StepHollowMoonInk(s, ink);
+                continue;
+            }
             var was = s.Position;
             s.Life -= Dt;
             if (!s.Airborne)
@@ -1190,7 +1198,7 @@ public sealed partial class PlaneWorld
             if (!Has("breaksShots")) continue;
             foreach (var s in MurkShots)
             {
-                if (s.Life <= 0f || !s.Airborne || !Reaches(shot, s.Position, s.Radius)) continue;
+                if (s.Life <= 0f || !s.Airborne || s.HollowMoon is not null || !Reaches(shot, s.Position, s.Radius)) continue;
                 SplatterThrow(s);
                 DimBubble(shot, BlightTuning.BubbleDim);
                 if (shot.Life <= 0f) break;
@@ -1256,7 +1264,10 @@ public sealed partial class PlaneWorld
     /// longer holds that much. Without drink it is made of nothing from the ground (a prime's pieces).
     /// Born, it is out at once, out of a body rather than the ground (Drippus Prime's brood): no bud.
     /// </summary>
-    Murkling? Bud(Vector2 at, int area, bool prime = false, bool drink = true, bool born = false, bool fit = false)
+    Murkling? Bud(Vector2 at, int area, bool prime = false, bool drink = true, bool born = false, bool fit = false) =>
+        !Map.RoofLighting || DarkSpawnAt(at) ? MakeMurkling(at, area, prime, drink, born, fit) : null;
+
+    Murkling? MakeMurkling(Vector2 at, int area, bool prime, bool drink, bool born, bool fit)
     {
         InkDraw? draught = null;
         if (drink && Corruption is { } ground)
@@ -1296,7 +1307,9 @@ public sealed partial class PlaneWorld
     }
 
     /// <summary>Verification: a murkling (or a prime) budding here now (of nothing, where there is not ink enough).</summary>
-    public Murkling DebugBud(Vector2 at, bool prime) => Bud(at, -1, prime) ?? Bud(at, -1, prime, drink: false)!;
+    public Murkling DebugBud(Vector2 at, bool prime) =>
+        MakeMurkling(at, -1, prime, drink: true, born: false, fit: false)
+        ?? MakeMurkling(at, -1, prime, drink: false, born: false, fit: false)!;
 
     /// <summary>The share of a disc's open floor whose ink is at least so dense (sampled on a grid).</summary>
     float DenseShare(CorruptionField field, Vector2 at, float radius, float dense = BlightTuning.BudDensity)
@@ -1359,8 +1372,9 @@ public sealed partial class PlaneWorld
                 for (int k = 0; k < 4 && !Clear(at, BlightTuning.MurkRadius); k++) at = Vector2.Lerp(at, m.Position, 0.35f);
                 // (Joining the others at the step's end: a prime bursts while loops walk them.)
                 _budLater = true;
-                var piece = Bud(at, m.Area, drink: false)!;
+                var piece = Bud(at, m.Area, drink: false);
                 _budLater = false;
+                if (piece is null) continue;
                 piece.Bud = 0f;
                 piece.Matter = share;
                 matter -= share;

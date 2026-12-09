@@ -125,7 +125,7 @@ public sealed partial class PlaneWorld
 
     /// <summary>Room for a bubble of this size here: open water clear round it, not bubble-free, off the shaft and the quiet water, apart from the others.</summary>
     bool BubbleRoom(Vector2 at, float radius, PlaneVault? self) =>
-        Clear(at, radius) && Clear(at, radius + VaultTuning.Clearance) && !Map.InShaft(at, 2f) && !InQuietWater(at) && !BubbleFree(at)
+        !Map.ReservesSecret(at) && Clear(at, radius) && Clear(at, radius + VaultTuning.Clearance) && !Map.InShaft(at, 2f) && !InQuietWater(at) && !BubbleFree(at)
         && !Vaults.Exists(v => v != self && Vector2.Distance(v.Position, at) < v.Radius + radius + 0.5f);
 
     /// <summary>A bubble starting anew: somewhere else in open water, MoveMin–MoveMax from where it was (false: no room found this time).</summary>

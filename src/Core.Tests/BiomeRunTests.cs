@@ -28,12 +28,19 @@ public sealed class BiomeRunTests
         Assert.Equal(catalog.Revision, saved.CatalogRevision);
         Assert.Equal(reef.Layout.OrderedIds, replay.Layout!.OrderedIds);
         Assert.Equal(catalog.Default.Id, replay.Layout.At(replay.Start(1), 1f).Dominant.Id);
-        for (int band = 1; band < Crossover.FinalDepth; band++)
+        Assert.True(replay.HasSecretChambers);
+        for (int band = 1; band <= Crossover.FinalDepth; band++)
+        {
             Assert.Equal(reef.BiomeLandmarks(band), replay.BiomeLandmarks(band));
+            Assert.Equal(reef.SecretAt(band), replay.SecretAt(band));
+        }
 
         var legacy = SaveCodec.Deserialize(SaveCodec.Serialize(new SaveFile { Run = new SuspendedRun() })).Run!;
         Assert.Null(legacy.BiomePlan);
         Assert.Null(BiomeRunPlan.Legacy.Rebuild(Seed).Layout);
+        var earlierPlan = BiomeRunPlan.Capture(catalog, reef.Layout.Definitions, secretChambers: false);
+        var earlier = earlierPlan.Rebuild(Seed);
+        Assert.All(Enumerable.Range(1, Crossover.FinalDepth), band => Assert.Null(earlier.SecretAt(band)));
     }
 
     [Theory]

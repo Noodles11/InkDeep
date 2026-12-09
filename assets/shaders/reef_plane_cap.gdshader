@@ -8,6 +8,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 
 #include "res://assets/shaders/level_frame.gdshaderinc"
+#include "res://assets/shaders/reef_density.gdshaderinc"
 
 uniform sampler2D density_field : filter_nearest, repeat_disable;
 // As topdown_ground's cap (its see_* uniforms).
@@ -75,34 +76,11 @@ float see_hatch(vec2 w, float d, float ppm) {
 	return stroke * (1.0 - smoothstep(reach - 0.05, reach + 0.03, d));
 }
 
-float sample_grid(ivec3 cell, int row) {
-	return texelFetch(density_field, ivec2(cell.x + 1, (cell.y + 1) * row + cell.z + 1), 0).r;
-}
-
-// As topdown_ground's section_density: the lattice's density over the wall mesh's own tetrahedra.
-float section_density(vec3 point) {
-	int row = textureSize(density_field, 0).x;
-	ivec3 cell = ivec3(floor(point));
-	vec3 f = fract(point);
-	float xy = step(f.y, f.x);
-	float xz = step(f.z, f.x);
-	float yz = step(f.z, f.y);
-	vec3 first = vec3(xy * xz, (1.0 - xy) * yz, (1.0 - xz) * (1.0 - yz));
-	vec3 last = vec3((1.0 - xy) * (1.0 - xz), xy * (1.0 - yz), xz * yz);
-	float hi = dot(f, first);
-	float lo = dot(f, last);
-	float mid = dot(f, vec3(1.0) - first - last);
-	return sample_grid(cell, row) * (1.0 - hi)
-		+ sample_grid(cell + ivec3(first), row) * (hi - mid)
-		+ sample_grid(cell + ivec3(vec3(1.0) - last), row) * (mid - lo)
-		+ sample_grid(cell + ivec3(1), row) * lo;
-}
-
 void fragment() {
 	float ppm = 1.0 / max(length(fwidth(world.xz)) * 0.7071, 1e-4);
 	// Its rock and how far into it (metres), from the density's slope a metre (taken before the discard so the
 	// derivatives hold along its edge).
-	float density = section_density(grid_position);
+	float density = reef_section_density(density_field, grid_position, MODEL_MATRIX[3].y);
 	float slope = length(vec2(dFdx(density), dFdy(density))) * ppm;
 	if (density < 0.0) discard;
 	float into = min(density / max(slope, 1e-3), CAP_DEPTH);

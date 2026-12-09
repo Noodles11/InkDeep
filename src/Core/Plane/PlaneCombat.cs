@@ -366,7 +366,7 @@ public sealed partial class PlaneWorld
             if (float.IsPositiveInfinity(LevelValidator.DistanceAt(reach, p))) continue;
             if (Vector2.Distance(p, Map.Start.Position) < PlaneCombatTuning.MobStartClearance) continue;
             if (Vector2.Distance(p, Map.Exit.Position) < Map.Exit.Radius + 4f) continue;
-            if (!Clear(p, PlaneCombatTuning.MobRadius)) continue;
+            if (!DarkSpawnAt(p) || !Clear(p, PlaneCombatTuning.MobRadius)) continue;
             if (Mobs.Any(m => Vector2.Distance(m.Position, p) < PlaneCombatTuning.MobSpacing)) continue;
             Mobs.Add(new PlaneMob { Spawn = Mobs.Count, Position = p, Home = p, Heading = rng.Range(0f, MathF.Tau), Wait = rng.Range(0f, 3f), Rng = new Rng(rng.NextU64()) });
         }

@@ -23,6 +23,7 @@
 #define REEF_SHOW_INC
 
 #include "res://assets/shaders/light_field.gdshaderinc"
+#include "res://assets/shaders/reef_darkness.gdshaderinc"
 
 global uniform float reef_showcase;
 global uniform float passage_lamp_power;
@@ -123,6 +124,7 @@ float rs_height(vec3 p, float plane) {
 float reef_lit(vec3 p, vec3 cam) {
 	if (reef_showcase <= 0.0) return 0.0;
 	float plane = her_show_aura.w > 0.0 ? her_show_aura.y : her_beam_show.y;
+	if (reef_darkness_on) return reef_beam_light(p.xz).a * rs_height(p, plane);
 	if (passage_clear_water) {
 		float light = her_show_aura.w > 0.0 ? 1.5 * her_reach(p) : rs_beam(p);
 		return light * sqrt(passage_lamp_power) * rs_height(p, plane);
@@ -147,13 +149,15 @@ float reef_wave_front(vec3 p) {
 	return band * (1.0 - smoothstep(70.0, 170.0, reef_wave.z));
 }
 
-// How much the reef shows as it is at a point (0..1): in her light, and by as much as it is awake: half its colour
-// back while some of its leaks still pour, the whole painting once every one is sealed (the reward of cleansing it).
-float reef_show(vec3 p, vec3 cam) {
-	if (reef_showcase <= 0.0) return 0.0;
+float reef_exposure(vec3 p, float lit) {
 	float awake = reef_awake(p);
 	awake *= 0.5 + 0.5 * smoothstep(0.9, 1.0, awake);
-	return clamp(max(reef_lit(p, cam), max(awake, reef_wave_front(p))), 0.0, 1.0);
+	return clamp(max(lit, max(awake, reef_wave_front(p))), 0.0, 1.0);
+}
+
+// Her light and the colour the reef has recovered as it wakes.
+float reef_show(vec3 p, vec3 cam) {
+	return reef_exposure(p, reef_lit(p, cam));
 }
 
 #endif

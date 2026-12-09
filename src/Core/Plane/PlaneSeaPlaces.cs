@@ -95,7 +95,7 @@ public sealed partial class PlaneWorld
             for (int t = 0; t < 24; t++)
             {
                 var q = new Vector2(rng.Range(min.X + 2f, max.X - 2f), rng.Range(min.Y + 2f, max.Y - 2f));
-                if (!Clear(q, room) || byRock && Clear(q, room + 2.5f) || Map.InShaft(q, 3f) || NearArena(q, 2f)) continue;
+                if (Map.ReservesSecret(q) || !Clear(q, room) || byRock && Clear(q, room + 2.5f) || Map.InShaft(q, 3f) || NearArena(q, 2f)) continue;
                 if (Vector2.Distance(q, Player.Position) < SeaLifeClear || taken.Exists(o => Vector2.Distance(o, q) < 8f)) continue;
                 if (allowed is not null && !allowed(q)) continue;
                 taken.Add(q);

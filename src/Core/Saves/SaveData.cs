@@ -80,6 +80,8 @@ public static class JellyNames
 /// <summary>Meta progress: achievements (which unlock pearls), the Sea-pedia's records and the statistics.</summary>
 public sealed class Profile
 {
+    public int HollowMoonEncounters { get; set; }
+    public List<string> HollowMoonPearls { get; set; } = new();
     public HashSet<string> Achievements { get; set; } = new();
     /// <summary>Pearls she has seen offered (in a room or a shop) or taken.</summary>
     public HashSet<string> SeenItems { get; set; } = new();
@@ -165,6 +167,7 @@ public sealed class CreatureRecord
 /// </summary>
 public sealed class SuspendedRun
 {
+    public int HollowMoonEncounter { get; set; }
     public string Seed { get; set; } = "";
     public bool CustomSeed { get; set; }
     public int Cycle { get; set; } = 1;

@@ -211,15 +211,18 @@ public partial class BellView : Node3D
     {
         _body = new Node3D();
         AddChild(_body);
-        _bellMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/clementine_bell.gdshader"), RenderPriority = 2 };
+        string bellShader = HollowMoon ? "hollow_moon_bell" : "clementine_bell";
+        _bellMaterial = new ShaderMaterial { Shader = GD.Load<Shader>($"res://assets/shaders/{bellShader}.gdshader"), RenderPriority = 2 };
         var bell = _bellMesh = BakeBell();
         _ghostMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/bell_ghost.gdshader") };
         _body.AddChild(new MeshInstance3D { Mesh = bell, MaterialOverride = _bellMaterial, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         // Her outline when something covers her: over everything, the kelp over her included (it draws at 3).
         _outlineMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/clementine_outline.gdshader"), RenderPriority = 5 };
-        _body.AddChild(new MeshInstance3D { Mesh = bell, MaterialOverride = _outlineMaterial, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        if (!HollowMoon)
+            _body.AddChild(new MeshInstance3D { Mesh = bell, MaterialOverride = _outlineMaterial, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
 
-        _strandMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/clementine_trail.gdshader"), RenderPriority = 1 };
+        string strandShader = HollowMoon ? "hollow_moon_strands" : "clementine_trail";
+        _strandMaterial = new ShaderMaterial { Shader = GD.Load<Shader>($"res://assets/shaders/{strandShader}.gdshader"), RenderPriority = 1 };
         _strandMesh = new ArrayMesh();
         _strandArrays.Resize((int)Mesh.ArrayType.Max);
         // The strands live in world space: they trail where she has been, not where she is.
@@ -258,6 +261,15 @@ public partial class BellView : Node3D
                 Pos = new Vector3[32],
                 Prev = new Vector3[32],
             });
+        }
+        if (HollowMoon)
+        {
+            foreach (var strand in _strands)
+            {
+                strand.Length *= HollowMoonScale;
+                if (strand.Arm) strand.Rest = new Vector3(Mathf.Cos(strand.Angle), -0.46f, Mathf.Sin(strand.Angle)).Normalized();
+            }
+            return;
         }
 
         // Her light: smooth all round her, as a bulb's, from her bell's heart. It casts shadows (soft, from a light the size
@@ -1006,8 +1018,11 @@ public partial class BellView : Node3D
     {
         // Under her bell the strands are hidden (only where they come out past its rim do they show).
         var bell = _body.GlobalTransform;
-        _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("bell_centre"), bell.Origin);
-        _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("bell_radius"), BellRadius * bell.Basis.Scale.X);
+        if (!HollowMoon)
+        {
+            _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("bell_centre"), bell.Origin);
+            _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("bell_radius"), BellRadius * bell.Basis.Scale.X);
+        }
         int need = 0;
         foreach (var st in _strands) need += (st.Pos.Length - 1) * 6;
         if (_strandAt.Length != need)
@@ -1031,7 +1046,7 @@ public partial class BellView : Node3D
             for (int i = 0; i < count; i++)
             {
                 float f = (float)i / (count - 1);
-                float width = RibbonWidth(s, f, out turn);
+                float width = RibbonWidth(s, f, out turn) * (HollowMoon ? HollowMoonScale : 1f);
                 Vector3 tangent = points[Mathf.Min(i + 1, count - 1)] - points[Mathf.Max(i - 1, 0)];
                 Vector3 side = tangent.Cross(eye - points[i]);
                 side = side.LengthSquared() > 1e-10f ? side.Normalized() : Vector3.Right;

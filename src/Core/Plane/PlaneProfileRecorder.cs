@@ -54,6 +54,7 @@ public sealed class PlaneProfileRecorder
         DamageSource.BossSnap => "boss_snap",
         DamageSource.BossContact => "boss_contact",
         DamageSource.BossTentacle => "boss_tentacle",
+        DamageSource.HollowMoon => "hollow_moon",
         DamageSource.Leak => "leak_arm",
         _ => "unknown",
     };
@@ -64,6 +65,7 @@ public sealed class PlaneProfileRecorder
         DamageSource.PufferNeedle or DamageSource.PufferSpines => MobId,
         DamageSource.BossPearl or DamageSource.RoyalPearl or DamageSource.BossSnap or DamageSource.BossContact => QueenClamId,
         DamageSource.BossTentacle => OctoShoots.Core.Bosses.BedrockBoss.Id,
+        DamageSource.HollowMoon => OctoShoots.Core.Bosses.HollowMoonBoss.Id,
         _ => null,
     };
 
@@ -100,7 +102,8 @@ public sealed class PlaneProfileRecorder
     public void Observe(PlaneWorld world)
     {
         var s = Profile.Stats;
-        string bossId = world.Map.FinalArena ? OctoShoots.Core.Bosses.BedrockBoss.Id : QueenClamId;
+        string bossId = world.Boss?.HollowMoon is not null ? OctoShoots.Core.Bosses.HollowMoonBoss.Id
+            : world.Map.FinalArena ? OctoShoots.Core.Bosses.BedrockBoss.Id : QueenClamId;
         if (!world.Defeated) s.PlaySeconds += PlaneWorld.Dt;
         foreach (string id in world.Discoveries)
             if (!Knows(Profile, id) && Profile.Discovered.Add(id)) _newEntries.Add(id);

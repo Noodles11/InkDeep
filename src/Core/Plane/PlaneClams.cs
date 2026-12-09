@@ -44,22 +44,42 @@ public sealed partial class PlaneWorld
                 c.Opened += Dt;
                 continue;
             }
+            bool lit = LightAt(c.Position) >= ClamTuning.Touch;
             if (c.Guarded && c.Guard is not { Alive: false })
             {
-                if (Vector2.DistanceSquared(c.Position, Player.Position) <= 17f * 17f && (c.Guard is null || !Murklings.Contains(c.Guard)))
+                if ((Map.RoofLighting && lit || Vector2.DistanceSquared(c.Position, Player.Position) <= 17f * 17f)
+                    && (c.Guard is null || !Murklings.Contains(c.Guard)))
                 {
-                    var direction = SafeNormalize(Player.Position - c.Position);
-                    var ahead = c.Position + direction * 2.5f;
-                    c.Guard = Bud(Clear(ahead, 0.6f) ? ahead : c.Position, -1, drink: false, born: true);
+                    c.Guard = ClamMurkling(c.Position, guard: true);
                     if (c.Guard is { } guard) { guard.Home = c.Position; guard.HomeRadius = 9f; }
                 }
-                continue;
+                if (c.Guard is not null || !Map.RoofLighting) continue;
             }
-            if (LightAt(c.Position) < ClamTuning.Touch) continue;
+            if (!lit) continue;
             c.Open = true;
             Events.Add(new PlaneEvent(PlaneEventType.ClamOpened, c.Position, Vector2.Zero));
-            if (c.Murk) Bud(c.Position, -1, drink: false, born: true);
+            if (c.Murk) ClamMurkling(c.Position);
         }
+    }
+
+    Murkling? ClamMurkling(Vector2 at, bool guard = false)
+    {
+        var toward = SafeNormalize(Player.Position - at);
+        if (!Map.RoofLighting)
+        {
+            var ahead = at + toward * 2.5f;
+            return Bud(guard && Clear(ahead, 0.6f) ? ahead : at, -1, drink: false, born: true);
+        }
+
+        if (toward == Vector2.Zero) toward = Vector2.UnitX;
+        for (int ring = 0; ring < 3; ring++)
+        for (int i = 0; i < 10; i++)
+        {
+            var spot = at + Rotate(toward, i * System.MathF.Tau / 10f) * (2.5f + ring * 1.65f);
+            if (!DarkSpawnAt(spot) || !Clear(spot, 0.6f) || !LineOfSight(at, spot)) continue;
+            if (Bud(spot, -1, drink: false, born: true, fit: true) is { } m) return m;
+        }
+        return null;
     }
 
     /// <summary>A clam's place is done once it has opened and nothing is left in it.</summary>

@@ -10,9 +10,9 @@ how authored pieces combine, never from noise.
 
 ## 0. Rules above every roll
 
-- **Every boss holds a corrupted pearl.** It is the only weak spot and turns white when cleansed. In an ordinary
+- **Reef bosses hold a corrupted pearl.** It is their weak spot and turns white when cleansed. In an ordinary
   arena the pearl stays exactly where it sat, and the freed creature moves away from it as true colour floods back.
-  The Bedrock Leviathan's cleansing ends the run in victory.
+  The Hollow Moon is the authored final encounter. Its entire bell can take damage.
 - **Creatures look real, not cartoonish.** No faces, brows, crowns, eyes that glare or mouths that grin. Behaviour
   reads from the body: a shell opening, a bell contracting, a body creeping, an ink sac swelling.
 - **Corruption shows as mutation** (THEME-BIBLE §6.4): the Leak rewrites bodies — extra limbs, fused parts, ink
@@ -26,8 +26,18 @@ how authored pieces combine, never from noise.
 
 *(On the crossover branch the first depth's boss is Queen Clam, the reference roll: `BossRoster.For(…, crossover)`, GAME.md §14.)*
 
-Depth 11 always uses the authored Bedrock Leviathan. It rises from the centre of its cavern and attacks with eight
-sweeping arms. The sim and the rig share the same arm paths, and contact costs one full light pip.
+Depth 11 uses the Hollow Moon, an authored boss in the dark Bedrock arena. Light or contact wakes it. Its four
+red gonads sit on the same bell mesh Clementine uses. Each fades at the end of one health quarter.
+Its ink volleys gain the effects of passive pearls drawn from a repeat-encounter pool of compatible treasure pearls.
+The first encounter has no pearls. Each later encounter adds one eligible pearl until the pool is exhausted.
+
+- **Orbit.** It circles while aiming its ink volleys. Sustained circling by Clementine prompts a smooth reversal.
+- **Summoning.** It stops moving and shooting for three seconds and takes full damage. Red light pulses toward the
+  bell down each oral arm at its own pace. The charge ends with a knockback wave and three regular Murklings.
+  Each new summon waits for the previous brood to fall.
+- **Undertow.** The last volley retraces its recorded paths. Dashed tracks show the return lanes first.
+- **Reflection.** It copies the shape of the last attack, either a volley or an oral-arm snap, with a fixed warning
+  direction and a longer opening afterward.
 
 **Parked.** For now bosses are hardcoded, one per depth (`BossRoster`; DESIGN-TOPDOWN §12.2): every depth meets
 Drippus Prime (docs/CORRUPTION.md), scaled by Menace. It is authored, not generated: its body plan (Ink: a creature of

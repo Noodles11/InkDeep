@@ -47,11 +47,11 @@ public partial class TopDownMain
 
     BiomeRunPlan? RecordBiomePlan()
     {
-        if (Sea?.Finite is not { Layout: { } layout, Catalog: { } catalog }) return null;
+        if (Sea?.Finite is not { Layout: { } layout, Catalog: { } catalog } reef) return null;
         if (_requestedBiomePlan is { LayoutVersion: BiomeRunPlan.CurrentVersion } saved) return saved;
         if (!ReferenceEquals(layout, _recordedLayout))
         {
-            _recordedBiomePlan = BiomeRunPlan.Capture(catalog, layout.Definitions);
+            _recordedBiomePlan = BiomeRunPlan.Capture(catalog, layout.Definitions, reef.HasPlannedSky, reef.HasSecretChambers);
             _recordedLayout = layout;
         }
         return _recordedBiomePlan;

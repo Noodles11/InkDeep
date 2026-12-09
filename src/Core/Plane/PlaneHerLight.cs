@@ -125,6 +125,7 @@ public sealed partial class PlaneWorld
         BeamOnMob = false;
         GatherBodies();
         StepBeam();
+        if (Boss is { HollowMoon: { } moon } hollow) LightHollowMoon(hollow, moon);
         StepArcs();
         // Pinball Storm's arcs off her glints, and her pools of light (PlaneOpenPaths.cs).
         GlintArcs();

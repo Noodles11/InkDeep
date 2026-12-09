@@ -19,6 +19,7 @@ public partial class TopDownMain
     SeaChart _chart = new();
     ChartRoute? _chartedRoute;
     ChartCell? _chartedCell;
+    bool _chartedSecret;
     float _chartRefresh;
     bool _readingChart;
     bool _dbgChartBelow;
@@ -42,6 +43,7 @@ public partial class TopDownMain
     {
         _chart = new SeaChart();
         _chartedCell = null;
+        _chartedSecret = false;
         _chartedRoute = null;
         _chartRefresh = 0f;
         _chartPreviewKey = null;
@@ -101,12 +103,13 @@ public partial class TopDownMain
         _chart.Follow(player);
         _chartRefresh -= dt;
         var cell = ChartCell.Of(player);
-        bool observed = cell != _chartedCell || _chartRefresh <= 0f;
+        bool observed = cell != _chartedCell || _chartRefresh <= 0f || _chartedSecret != _map.SecretFound;
         if (observed)
         {
             _chartedCell = cell;
+            _chartedSecret = _map.SecretFound;
             _chartRefresh = 0.35f;
-            _chart.Observe(player, at => _world.Clear(at - origin, _world.Radius));
+            _chart.Observe(player, at => !_map.HidesSecret(at - origin) && _world.Clear(at - origin, _world.Radius));
             MarkSeaPlaces(origin);
             _chartedRoute = _chart.Pin is { } pin ? _chart.Route(player, pin.Point.Position) : null;
         }
@@ -181,6 +184,7 @@ public partial class TopDownMain
             {
                 PoiKind.TreasureCave => poi.RouteLandmark ? ChartPlace.GuardedPearl : ChartPlace.Treasure,
                 PoiKind.ShellCache => ChartPlace.Cache, PoiKind.Shop => ChartPlace.Shop, PoiKind.Shrine => ChartPlace.Shrine,
+                PoiKind.Secret when _map.SecretFound => ChartPlace.SecretChamber,
                 PoiKind.CrabDeal => ChartPlace.Crab, _ => null,
             };
             if (place is not { } known) continue;
@@ -243,7 +247,7 @@ public partial class TopDownMain
         {
             var cell = new ChartCell(x, z);
             if (SVec.DistanceSquared(cell.Centre, player) <= reach * reach)
-                cells[cell] = map.IsOpen(cell.Centre - origin) ? SeaChart.Water : (byte)0;
+                cells[cell] = map.IsOpen(cell.Centre - origin) && !map.HidesSecret(cell.Centre - origin) ? SeaChart.Water : (byte)0;
         }
         return cells;
     }

@@ -10,9 +10,8 @@ namespace OctoShoots.Game.TopDown;
 /// The clams (PlaneClams.cs) and every pearl's light. A clam is a giant clam lying shut on the path, three times the
 /// pearl's width, its mouth turned toward the camera; when light touches it its upper valve swings open (easing out past
 /// open and settling back) and shows what it kept: a pearl on its lower valve, whose light (its colours, its pattern)
-/// falls out of the clam's mouth over the floor (pearl_floor_light, a cone of 120°) with a spotlight of its colour and
-/// magic particles floating up round it, all fading once the pearl is taken; or a murkling, which comes out at her. A
-/// pearl lying loose anywhere (a boss's, a crab's, an altar's) lays the same light all round it, with the same particles.
+/// falls out of the clam's mouth over the floor and fades once the pearl is taken. Trap clams release a Murkling.
+/// A loose pearl casts the same light around itself.
 /// </summary>
 public partial class ClamRoomView : Node3D
 {
@@ -27,7 +26,7 @@ public partial class ClamRoomView : Node3D
         public SpotLight3D? Inner;
         /// <summary>The pearl's light inside it, between its valves (drawn after the post pass, so it shows through the gap).</summary>
         public StandardMaterial3D? Glow;
-        public float Light, Magic;
+        public float Light;
         public Color Tint = Gold;
     }
 
@@ -35,7 +34,7 @@ public partial class ClamRoomView : Node3D
     {
         public Node3D Root = null!;
         public ShaderMaterial Floor = null!;
-        public float Light, Magic;
+        public float Light;
         public System.Numerics.Vector2 BuiltAt;
     }
 
@@ -67,18 +66,11 @@ public partial class ClamRoomView : Node3D
 
     readonly List<Clam> _clams = new();
     readonly Dictionary<PlanePearl, Loose> _loose = new();
-    MagicParticles _magic = null!;
 
     /// <summary>The open clams' glows for the water pass (xz, radius, strength), and their colours.</summary>
     public List<Vector4> Glows { get; } = new();
     public List<Color> GlowColors { get; } = new();
     static readonly Color Gold = new(1f, 0.8f, 0.45f);
-
-    public override void _Ready()
-    {
-        _magic = new MagicParticles(384);
-        AddChild(_magic);
-    }
 
     /// <summary>A new level: its clams.</summary>
     public void Show(PlaneWorld world)
@@ -87,7 +79,6 @@ public partial class ClamRoomView : Node3D
         _clams.Clear();
         foreach (var l in _loose.Values) l.Root.QueueFree();
         _loose.Clear();
-        _magic.Clear();
         foreach (var sim in world.Clams) _clams.Add(Build(world, sim));
     }
 
@@ -228,20 +219,6 @@ public partial class ClamRoomView : Node3D
         return null;
     }
 
-    /// <summary>Magic particles floating up round a waiting pearl, so many a second.</summary>
-    void Sparkle(ref float magic, System.Numerics.Vector2 at, float rate, float dt)
-    {
-        magic += dt * rate;
-        while (magic >= 1f)
-        {
-            magic -= 1f;
-            float a = _magic.RandRange(0f, Mathf.Tau), d = _magic.RandRange(0.4f, 2.2f);
-            var from = new Vector3(at.X + Mathf.Cos(a) * d, RestHeight - 0.3f + _magic.RandRange(0f, 0.4f), at.Y + Mathf.Sin(a) * d);
-            var drift = new Vector3(_magic.RandRange(-0.12f, 0.12f), _magic.RandRange(0.35f, 0.75f), _magic.RandRange(-0.12f, 0.12f));
-            _magic.Emit(from, drift, _magic.RandRange(1.6f, 2.6f), _magic.RandRange(0.1f, 0.18f), drag: 0.2f);
-        }
-    }
-
     public void Sync(PlaneWorld world, float dt)
     {
         // Brighter the deeper she goes.
@@ -265,7 +242,6 @@ public partial class ClamRoomView : Node3D
             c.Inner.Visible = c.Light > 0.001f;
             if (c.Glow is { } glow) glow.AlbedoColor = c.Tint with { A = Mathf.Clamp(c.Light * 3f, 0f, 0.9f) };
             c.Floor.SetShaderParameter(SN.Of("glow_strength"), 1.3f * Mathf.Min(bright, 1.2f) * c.Light);
-            if (waiting) Sparkle(ref c.Magic, c.Sim.Position, 7f * t, dt);
             if (c.Light <= 0.001f) continue;
             Glows.Add(new Vector4(c.Sim.Position.X, c.Sim.Position.Y, 6f, 0.45f * bright * c.Light));
             GlowColors.Add(c.Tint);
@@ -288,8 +264,7 @@ public partial class ClamRoomView : Node3D
             Follow(l.Root, l.Floor, l.BuiltAt, pearl.Position);
             l.Light = Mathf.MoveToward(l.Light, waiting ? 1f : 0f, dt / (waiting ? 0.6f : 0.8f));
             l.Floor.SetShaderParameter(SN.Of("glow_strength"), 1.1f * Mathf.Min(bright, 1.2f) * l.Light);
-            if (waiting) Sparkle(ref l.Magic, pearl.Position, 4f, dt);
-            else if (l.Light <= 0f) (gone ??= new()).Add(pearl);
+            if (!waiting && l.Light <= 0f) (gone ??= new()).Add(pearl);
         }
         if (gone is not null)
             foreach (var p in gone)
@@ -297,6 +272,5 @@ public partial class ClamRoomView : Node3D
                 _loose[p].Root.QueueFree();
                 _loose.Remove(p);
             }
-        if (GetViewport().GetCamera3D() is { } camera) _magic.Tick(dt, camera.GlobalBasis);
     }
 }

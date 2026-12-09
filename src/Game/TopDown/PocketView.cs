@@ -7,8 +7,7 @@ namespace OctoShoots.Game.TopDown;
 
 /// <summary>
 /// Local water (PlaneWaterPockets.cs): a brine pool a dark, glossy pool on the floor; a silt cloud soft brown billows,
-/// thinning as it settles; vent shimmer a faint pale haze trembling; a plankton bloom a faint drift of specks that
-/// glows cyan in light (its glow drawn after the ink look, its own light).
+/// thinning as it settles; vent shimmer a faint pale haze trembling; plankton a grainy cloud that glows cyan in light.
 /// </summary>
 public partial class PocketView : Node3D
 {
@@ -16,12 +15,15 @@ public partial class PocketView : Node3D
     {
         public WaterPocket Pocket = null!;
         public Node3D Root = null!;
+        public MeshInstance3D? Bloom;
         public readonly List<MeshInstance3D> Puffs = new();
         public StandardMaterial3D? Material;
     }
 
     readonly Dictionary<WaterPocket, Shown> _shown = new();
     readonly HashSet<WaterPocket> _seen = new();
+    ShaderMaterial? _bloomMaterial;
+    static readonly StringName CloudSeed = "cloud_seed", CloudRadius = "cloud_radius", CloudGlow = "cloud_glow";
     float _time;
 
     static GradientTexture2D Soft() => new()
@@ -54,7 +56,6 @@ public partial class PocketView : Node3D
         var root = new Node3D { Position = new Vector3(w.Centre.X, 0f, w.Centre.Y) };
         AddChild(root);
         var s = new Shown { Pocket = w, Root = root };
-        var rng = new RandomNumberGenerator { Seed = (ulong)(w.Seed * 1000f) + 1 };
         switch (w.Kind)
         {
             case PocketKind.Brine:
@@ -65,14 +66,29 @@ public partial class PocketView : Node3D
                     MaterialOverride = s.Material, Position = new Vector3(0f, floor + 0.12f, 0f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 });
                 break;
+            case PocketKind.Plankton:
+            {
+                _bloomMaterial ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/plankton_bloom.gdshader"), RenderPriority = 2 };
+                var bloom = new MeshInstance3D
+                {
+                    Mesh = new QuadMesh { Size = Vector2.One * (w.Radius * 2.35f), Orientation = PlaneMesh.OrientationEnum.Y },
+                    MaterialOverride = _bloomMaterial,
+                    Position = Vector3.Up * (LevelMap.SwimBand - 0.2f),
+                    Rotation = new Vector3(0f, w.Seed * 1.17f, 0f),
+                    CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                };
+                bloom.SetInstanceShaderParameter(CloudSeed, w.Seed);
+                bloom.SetInstanceShaderParameter(CloudRadius, w.Radius);
+                root.AddChild(bloom);
+                s.Bloom = bloom;
+                break;
+            }
             default:
             {
-                var (colour, add, count, size, y) = w.Kind switch
-                {
-                    PocketKind.Silt => (new Color(0.42f, 0.33f, 0.22f, 0.55f), false, 9, w.Radius * 0.9f, LevelMap.SwimBand - 0.3f),
-                    PocketKind.Vent => (new Color(0.85f, 0.9f, 0.95f, 0.08f), true, 5, w.Radius * 0.8f, LevelMap.SwimBand - 0.6f),
-                    _ => (new Color(0.4f, 0.95f, 1f, 0.5f), true, 7, w.Radius * 0.75f, LevelMap.SwimBand - 0.2f),
-                };
+                var rng = new RandomNumberGenerator { Seed = (ulong)(w.Seed * 1000f) + 1 };
+                var (colour, add, count, size, y) = w.Kind == PocketKind.Silt
+                    ? (new Color(0.42f, 0.33f, 0.22f, 0.55f), false, 9, w.Radius * 0.9f, LevelMap.SwimBand - 0.3f)
+                    : (new Color(0.85f, 0.9f, 0.95f, 0.08f), true, 5, w.Radius * 0.8f, LevelMap.SwimBand - 0.6f);
                 s.Material = Puff(colour, add);
                 for (int k = 0; k < count; k++)
                 {
@@ -112,7 +128,7 @@ public partial class PocketView : Node3D
                         s.Puffs[k].Position = s.Puffs[k].Position with { Y = LevelMap.SwimBand - 0.6f + 0.15f * Mathf.Sin(_time * 3f + k * 1.7f) };
                     break;
                 case PocketKind.Plankton:
-                    s.Material!.AlbedoColor = s.Material.AlbedoColor with { A = 0.06f + 0.6f * w.Glow };
+                    s.Bloom!.SetInstanceShaderParameter(CloudGlow, w.Glow);
                     break;
             }
         }

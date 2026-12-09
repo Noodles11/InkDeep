@@ -197,11 +197,11 @@ ReefSkin reef_surface(vec3 local, vec3 n, float time, float px) {
 // it shows (0 off a showcase reef), for the light() pass.
 float reef_show_skin(inout ReefSkin s, ReefSkin nat, vec3 world, vec3 cam) {
 	if (reef_showcase <= 0.0) return 0.0;
-	float show = reef_show(world, cam);
+	float lit = reef_lit(world, cam);
+	float show = reef_exposure(world, lit);
 	s.albedo = mix(s.albedo, nat.albedo, show);
 	s.normal = normalize(mix(s.normal, nat.normal, show));
 	s.caustic = mix(s.caustic, nat.caustic, show);
-	float lit = reef_lit(world, cam);
 	if (lit > 0.0) {
 		vec3 lamp = passage_clear_water
 			? (her_show_aura.w > 0.0 ? her_light_at.xyz : her_beam_show.xyz)
@@ -211,7 +211,8 @@ float reef_show_skin(inout ReefSkin s, ReefSkin nat, vec3 world, vec3 cam) {
 		// (Watercolour, look 7: seen from straight overhead, the walls' tops face up, away from her; her light brings
 		// their wash out whole.)
 		if (reef_art == 7) ndl = 1.0;
-		s.emission += nat.albedo * her_show_light * lit * (0.3 + 0.7 * ndl) * 1.25;
+		vec3 lamp_tint = her_show_aura.w > 0.0 ? her_show_light : weapon_light_colour(her_show_light);
+		s.emission += nat.albedo * lamp_tint * lit * (0.3 + 0.7 * ndl) * 1.25;
 	}
 	s.emission += (nat.albedo * 0.9 + 0.08) * her_show_light * reef_wave_front(world) * 1.4;
 	// Awake, the reef has a faint light of its own again.

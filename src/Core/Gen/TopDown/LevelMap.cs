@@ -355,6 +355,20 @@ public sealed class LevelMap
     /// <summary>The simulation window's corner in reef metres, used to read local biomes.</summary>
     public Vector2 SeaOrigin { get; set; }
     public bool FiniteReef => Reef is not null;
+    public bool RoofLighting => Reef is not null || Barren;
+    public ReefSecret? SecretChamber => Reef?.SecretAt(ReefBand);
+    public bool SecretFound;
+
+    public bool ReservesSecret(Vector2 at) => SecretChamber is { } room && room.Reserves(at + SeaOrigin);
+    public bool HidesSecret(Vector2 at) => !SecretFound && SecretChamber is { } room && room.Contains(at + SeaOrigin);
+    public float ChartHeightAt(Vector2 at) => HidesSecret(at) ? OpenSea.Top : HeightAt(at);
+
+    public float SkyAt(Vector2 point)
+    {
+        if (FinalArena || SilentApproach || Depth >= 10) return 0f;
+        return Reef?.SkyAt(point + SeaOrigin, ReefBand) ?? 1f;
+    }
+
     public OctoShoots.Core.Run.Biome BiomeAt(Vector2 point) => Reef?.BiomeAt(point + SeaOrigin, ReefBand) ?? Biome;
     public BiomeBlend? BiomeBlendAt(Vector2 point) => Reef?.BiomeBlendAt(point + SeaOrigin, ReefBand);
     public OctoShoots.Core.Run.BiomeDefinition? HabitatAt(Vector2 point) => BiomeBlendAt(point)?.Dominant;

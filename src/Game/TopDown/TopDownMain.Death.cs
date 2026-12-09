@@ -29,6 +29,7 @@ public partial class TopDownMain
         _hud.Diving = true;
         // Her beams fold away (the sim holds still from here).
         foreach (var (beam, _) in _world.HerBeams) beam.Active = false;
+        _darkness.HideBeams();
         _veil.Begin(_bell);
         if (_captureDir is not null) GD.Print($"Her light goes out at frame {_frame}");
     }

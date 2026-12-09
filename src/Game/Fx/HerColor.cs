@@ -24,12 +24,22 @@ public static class HerColor
 
     /// <summary>Her light: bubbles, shots, halos, trails.</summary>
     public static Color Light => LightOverride ?? Shift(Body, hue: 0.041f, sat: 0.78f);
+    /// <summary>A presentation tint for her beam and shots, independent of the simulated spectrum.</summary>
+    public static Color? WeaponTint { get; private set; }
+    static readonly StringName WeaponTintParameter = "her_weapon_tint";
     /// <summary>The colour of her glow in the water (the light she casts): from her light when it is set, else her body.</summary>
     public static Color Glow => Shift(LightOverride ?? Body, hue: 0.004f, sat: 0.65f);
     /// <summary>The tint her glow lays on the floor under her: a deeper, richer shade of the same.</summary>
     public static Color Warm => Shift(LightOverride ?? Body, hue: -0.008f, sat: 1.1f);
 
     public static event Action? Changed;
+
+    public static void SetWeaponTint(Color? colour)
+    {
+        WeaponTint = colour;
+        var linear = colour?.SrgbToLinear();
+        RenderingServer.GlobalShaderParameterSet(WeaponTintParameter, linear is { } c ? new Vector4(c.R, c.G, c.B, 1f) : Vector4.Zero);
+    }
 
     /// <summary>A jelly's tentacle tips (null: they twinkle in random hues, as Clementine's), and her gonads' shape (JellyNames.Symbols).</summary>
     public static Color? Tips { get; private set; }

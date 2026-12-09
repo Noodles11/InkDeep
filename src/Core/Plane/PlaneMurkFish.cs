@@ -91,6 +91,7 @@ public sealed partial class PlaneWorld
     void TurnFish(PlaneReefFish f)
     {
         f.Turning = 0f;
+        if (Map.RoofLighting && !DarkSpawnAt(f.Position)) return;
         f.Corrupted = true;
         var (radius, meter, drain) = MurkFishTuning.Of(f.Kind);
         if (Options.Adventure)

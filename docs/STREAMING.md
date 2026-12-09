@@ -54,12 +54,17 @@ Not the screen's streaming: this is how an open level's reef volume comes in rou
 prototype's `reef_world.gd`; GAME.md §5, Open levels).
 
 New runs generate `FiniteReef` once per seed off the main thread. The simulation window and mesh workers
-sample the same finite lattice. Tile requests remain asynchronous, and a shaft sweep can reuse the same
-neighboring terrain because neither water nor POI carving changes after the layout is built.
+sample the same finite lattice. Secret chambers are carved once the swim planes, shafts, sky openings and
+landmarks are set (0.211.0). Their original rock density is kept for rendering the roof until entry.
+Tile requests remain asynchronous and a shaft sweep can reuse the same neighboring terrain.
+
+The reef uses contiguous paths through that lattice to decide whether water has open sky. The renderer reads the
+same coverage as hostile spawn placement (0.209.0). Older finite-reef saves rebuild their original terrain and use its
+local ceilings for lighting.
 
 - **Tiles:** 48 × 48 m (24 field cells of 2 m) by one 21 m depth band (three 7 m steps), keyed by tile x, z and band.
-  Her slice's band has its top at her plane; the bands in view (8 m over her plane to 18 m under it; 16 m over it before 0.195.0) are drawn, the one
-  under them is kept ready for a dive. Chunks, secret rooms and kelp curtains are gone.
+  Her slice's band has its top at her plane. The bands in view (0.35 m over her plane to 18 m under it) are drawn, the one
+  under them is kept ready for a dive.
 - **Priorities:** visible tiles load first. The next requests reserve room for two growth tiers and eight degrees of
   lower tilt, then look ahead along her movement. The base 28 m margin and 116 m look-ahead grow with her body size.
   Tiles just outside the requested area are kept as an apron. A fresh reef stays covered until all visible terrain
@@ -67,8 +72,9 @@ neighboring terrain because neither water nor POI carving changes after the layo
 - **Jobs:** at most 3 builds on workers at a time (`Task.Run`), one a column; a band's boundary planes are copied from
   its neighbour above or below when that is built. A tile is built by `ReefMesher.Build` (about 2.5 ms median on a
   worker, `--dbg-perf`'s `SPAN tile build`), its mesh arrays and density bytes readied there.
-- **Uploads:** at most 2 finished tiles a frame are uploaded (a mesh, and its density as a 27 × 162 `RF` texture for its
-  cap); a build no longer wanted is let go. Each of her band's tiles then fills its part of the sim's window, brings its
+- **Uploads:** at most 2 finished tiles a frame are uploaded. Each has a mesh and a 27 × 162 density texture.
+  Tiles touching a hidden chamber's carve carry a second density channel that restores its original cap and wall outline.
+  Each of her band's tiles then fills its part of the sim's window, brings its
   places and grows its decorative kelp and corals on a worker (`LevelView.GrowSeaDecor`), on the walls,
   the reef below her plane and the walls' tops under the cap (`ReefSurface` sampled every
   0.5 m, the band above's lattice built again there for the tops; GAME.md), shown one tile a frame (`SPAN ShowTileDecor`).

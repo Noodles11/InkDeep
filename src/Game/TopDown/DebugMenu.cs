@@ -15,8 +15,7 @@ namespace OctoShoots.Game.TopDown;
 /// F1, any time in a run: the debug menu, a drawer sliding in from the right as the pause menu does (DrawerStyle), all of
 /// it one scroll (the mouse wheel, the right stick). The game stands still under it. Jump to any level of the seed
 /// (cycle, depth, level; a depth ends at its boss level), switch the floor fog off (to see the floor clear), set
-/// Clementine's light by hand (its spectrum, power, coherence, width and pulse: PlaneOptics' LightSettings; her colours
-/// follow it, HerColor), and switch any pearl on or off. Everything applies at once.
+/// Clementine's simulated light by hand, tint her beam and shots, and switch any pearl on or off.
 /// </summary>
 public partial class DebugMenu : Control
 {
@@ -48,6 +47,8 @@ public partial class DebugMenu : Control
     LightSettings? _manual;
     CheckBox _byHand = null!;
     HSlider _red = null!, _green = null!, _blue = null!, _power = null!, _coherence = null!, _width = null!, _pulse = null!;
+    ColorPickerButton _weaponColour = null!;
+    Button _automaticTint = null!;
     ColorRect _swatch = null!;
     Label _readout = null!;
     bool _filling;
@@ -196,6 +197,32 @@ public partial class DebugMenu : Control
             ShowLight();
         };
         head.AddChild(fromPearls);
+
+        var colourRow = new HBoxContainer();
+        colourRow.AddThemeConstantOverride("separation", 12);
+        box.AddChild(colourRow);
+        var colourLabel = Inline("Beam and shot colour", 15, Ink);
+        colourLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        colourRow.AddChild(colourLabel);
+        _weaponColour = new ColorPickerButton
+        {
+            CustomMinimumSize = new Vector2(102f, 34f), EditAlpha = false, EditIntensity = false,
+            TooltipText = "Preview a visual tint for the beam and shots.",
+        };
+        _weaponColour.ColorChanged += colour =>
+        {
+            HerColor.SetWeaponTint(colour);
+            _automaticTint.Disabled = false;
+        };
+        colourRow.AddChild(_weaponColour);
+        _automaticTint = new Button { Text = "Automatic", TooltipText = "Restore the colour from her light and pearls." };
+        _automaticTint.Pressed += () =>
+        {
+            HerColor.SetWeaponTint(null);
+            ShowWeaponTint();
+        };
+        colourRow.AddChild(_automaticTint);
+
         box.AddChild(Caption("Its colour from its three bands' mix (its total kept: light is conserved); its reach, punch and halo follow from it and the water.", 13, Soft));
 
         var top = new HBoxContainer();
@@ -218,6 +245,15 @@ public partial class DebugMenu : Control
         _coherence = Gauge(grid, "Coherence", 0, 1, 0.01, v => $"{v:0.00}", Ink);
         _width = Gauge(grid, "Beam width", LightSettings.WidthLeast, LightSettings.WidthMost, 0.05, v => $"x {v:0.00}", Ink);
         _pulse = Gauge(grid, "Pulse", 0, LightSettings.PulseMost, 0.1, v => v <= 0.001 ? "steady" : $"{v:0.0} Hz", Ink);
+    }
+
+    void ShowWeaponTint()
+    {
+        var tint = HerColor.WeaponTint;
+        _weaponColour.SetBlockSignals(true);
+        _weaponColour.Color = tint ?? HerColor.Light;
+        _weaponColour.SetBlockSignals(false);
+        _automaticTint.Disabled = tint is null;
     }
 
     /// <summary>A gauge: its name, a slider, its value; moved, her light is set by hand.</summary>
@@ -285,6 +321,7 @@ public partial class DebugMenu : Control
         _filling = false;
         Fill(_manual ?? world.PearlLight());
         ShowLight();
+        ShowWeaponTint();
         _floorFog.SetPressedNoSignal(floorFog);
         _seed = seed;
         if (!ReferenceEquals(catalog, _catalog) || _pearls.Count == 0)
@@ -303,6 +340,7 @@ public partial class DebugMenu : Control
     /// <summary>Slides away.</summary>
     public void Close()
     {
+        if (_weaponColour.ButtonPressed) _weaponColour.GetPopup().Hide();
         _opening = false;
         GetViewport()?.GuiReleaseFocus();
     }

@@ -63,6 +63,8 @@ uniform float deep_fog = 0.06;
 /// same over her plane and under it, and only its blur tells how deep it lies. What lies past far_water under her plane
 /// is no reef of this level (the level below, down the shaft): it sinks into the water as far things do.
 uniform float reef_water = 3.0;
+uniform bool dark_arena = false;
+#include "res://assets/shaders/reef_darkness.gdshaderinc"
 uniform float far_water = 28.0;
 // Debug (F1 "Floor fog", --dbg-nofog): off, the floor below her plane is seen clear â€” no murk, no depth blur.
 uniform bool floor_fog = true;
@@ -497,7 +499,7 @@ float study_layer(float under) {
 
 // The Lantern look's paint at a point of the screen (h: its height over the swim level; the open deep's -40).
 vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec3 void_color,
-	vec3 rock_hue, vec3 water_hue, float haze, out float h) {
+	vec3 rock_hue, vec3 water_hue, float haze, float beam_coverage, out float h) {
 	float depth = texture(depth_tex, uv).r;
 	if (depth <= 1e-6) {
 		h = -40.0;
@@ -515,7 +517,7 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 	vec3 to_light = source - world;
 	vec3 raw = textureLod(screen_tex, uv, 0.0).rgb;
 	float value = dot(raw, vec3(0.26, 0.56, 0.18));
-	float light = reef_lit(world, eye);
+	float light = reef_darkness_on ? beam_coverage * rs_height(world, swim_level + RS_PLANE) : reef_lit(world, eye);
 	float hollow = hole_at(world);
 	vec3 reef = paint_reef(world, h, normal, value, hollow, light, to_light / max(length(to_light), 0.01), rock_hue, water_hue);
 	vec3 paint = reef;
@@ -743,6 +745,14 @@ vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float sw
 	return shift;
 }
 
+vec3 reveal_paint(vec3 col, vec2 at, vec4 beam) {
+	if (!reef_darkness_on) return col;
+	vec2 glows = reef_glows(at);
+	float reveal = max(reef_sky(at), max(glows.r, beam.a));
+	vec3 lumen_spill = vec3(1.0, 0.74, 0.42) * (0.12 * glows.g);
+	return col * mix(dark_arena ? 0.0 : 0.035, 1.0, reveal) + beam.rgb + lumen_spill;
+}
+
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	float depth = texture(depth_tex, uv).r;
@@ -750,6 +760,13 @@ void fragment() {
 	view.xyz /= view.w;
 	vec3 world = (INV_VIEW_MATRIX * vec4(view.xyz, 1.0)).xyz;
 	float h = world.y - swim_level;
+	vec2 swim_at = world.xz;
+	if (reef_darkness_on) {
+		vec3 cam, ray;
+		view_ray(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, cam, ray);
+		swim_at = cam.xz + ray.xz * (swim_level + RS_PLANE - cam.y) / min(ray.y, -0.001);
+	}
+	vec4 beam = reef_darkness_on ? reef_beam_light(swim_at) : vec4(0.0);
 	// Nothing drawn (reverse-Z far plane): the open deep.
 	bool open_deep = depth <= 1e-6;
 	bool reef_water_fx = reef_volume > 0.5 && floor_fog;
@@ -782,7 +799,7 @@ void fragment() {
 		vec3 dive_glow;
 		vec2 suv = uv + water_bend(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE, study_hot_gain, swell_density, wake_glint, pull_glint, dive_glow) * study_bend_gain;
 		vec3 paint = study_paint(suv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX, CAMERA_POSITION_WORLD,
-			void_color, rock_hue, water_hue, biome_haze, h0);
+			void_color, rock_hue, water_hue, biome_haze, beam.a, h0);
 		// Out of focus: the paint gathered from a disc round the pixel, as wide as the layer lies far from her plane
 		// (a spiral of taps, turned per pixel so no pattern shows).
 		float off = open_deep ? 0.0 : h0 < study_focus_low ? study_focus_low - h0 : max(h0 - study_focus_high, 0.0);
@@ -801,7 +818,7 @@ void fragment() {
 				vec2 o = vec2(cos(a), sin(a)) * radius * sqrt((float(i) + 0.5) / float(TAPS)) / VIEWPORT_SIZE;
 				float ht;
 				vec3 tap = study_paint(suv + o, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX, CAMERA_POSITION_WORLD,
-					void_color, rock_hue, water_hue, biome_haze, ht);
+					void_color, rock_hue, water_hue, biome_haze, beam.a, ht);
 				// Keep the foreground from bleeding into the softer water seen through its dither.
 				float weight = 1.0 - smoothstep(0.0, 0.25, lower_focus) * smoothstep(plane - 0.3, plane, ht);
 				sum += tap * weight;
@@ -841,7 +858,7 @@ void fragment() {
 		paint *= 1.0 - corner_dark * smoothstep(0.4, 1.0, length(corner));
 		paint += vec3(0.018, 0.014, 0.035) * min(pull_glint, 1.0);
 		paint += dive_glow;
-		ALBEDO = mix(paint, vec3(0.84, 0.76, 0.63), edge_flash * 0.30);
+		ALBEDO = mix(reveal_paint(paint, swim_at, beam), vec3(0.84, 0.76, 0.63), edge_flash * 0.30);
 	} else {
 	float below = open_deep ? 40.0 : max(-h - focus_below, 0.0);
 	if (!floor_fog && !open_deep) below = 0.0;
@@ -1211,6 +1228,7 @@ void fragment() {
 
 	col += vec3(0.018, 0.014, 0.035) * min(pull_glint, 1.0);
 	col += dive_glow;
+	col = reveal_paint(col, swim_at, beam);
 
 	// Vignette, oval to the screen, tinted by the deep water; heavier as the depths darken (and for the drawn look's
 	// contrast).

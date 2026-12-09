@@ -126,7 +126,7 @@ public partial class MinimapView : Control
             var local = cell.Centre - worldOrigin;
             // Draw the reef's real coastline inside the live window, under fog. Past the window, use the saved soundings.
             float height = local.X >= 0f && local.Y >= 0f && local.X < map.Size && local.Y < map.Size
-                ? map.HeightAt(local) : LevelMap.BlockHeight + ((mask & SeaChart.Water) != 0 ? -2.5f : 2.5f);
+                ? map.ChartHeightAt(local) : LevelMap.BlockHeight + ((mask & SeaChart.Water) != 0 ? -2.5f : 2.5f);
             changed |= seen != _seen[i] || height != _depths[i];
             _seen[i] = seen;
             _depths[i] = height;

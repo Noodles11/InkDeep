@@ -148,7 +148,7 @@ public partial class SeaChartView : Control
     {
         ChartPlace.Arrival => "Arrival", ChartPlace.Spring => "Light spring", ChartPlace.GuardedPearl => "Guarded pearl", ChartPlace.Treasure => "Treasure clam",
         ChartPlace.Cache => "Shell cache", ChartPlace.Shop => "Shop", ChartPlace.Shrine => "Shrine", ChartPlace.Crab => "Crab Deal",
-        ChartPlace.Arena => "Boss arena", ChartPlace.Dive => "Dive shaft", _ => "Light room",
+        ChartPlace.Arena => "Boss arena", ChartPlace.Dive => "Dive shaft", ChartPlace.SecretChamber => "Secret chamber", _ => "Light room",
     };
 
     static string PlaceName(ChartMark mark) => mark.Name ?? PlaceName(mark.Place);
@@ -157,7 +157,7 @@ public partial class SeaChartView : Control
     {
         ChartPlace.Arrival => "·", ChartPlace.Spring => "+", ChartPlace.GuardedPearl => "!", ChartPlace.Treasure => "*", ChartPlace.Cache => "o",
         ChartPlace.Shop => "$", ChartPlace.Shrine => "^", ChartPlace.Crab => "%", ChartPlace.Arena => "X",
-        ChartPlace.Dive => "↓", ChartPlace.HabitatSite => "◇", _ => "~",
+        ChartPlace.Dive => "↓", ChartPlace.HabitatSite => "◇", ChartPlace.SecretChamber => "✧", _ => "~",
     };
 
     static Color Tint(ChartPlace kind) => kind is ChartPlace.GuardedPearl or ChartPlace.Arena ? new Color("f6aa9c")

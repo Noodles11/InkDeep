@@ -7,12 +7,8 @@ using OctoShoots.Game.Fx;
 namespace OctoShoots.Game.TopDown;
 
 /// <summary>
-/// The adventure on screen (docs/ADVENTURE.md), presentation only: the ink as tiny purple specks through the water's layers,
-/// thicker the nearer its leak (ink_dot.gdshader, one MultiMesh); the leaks, brittle stars of ink floating at her plane —
-/// a dark disc with hot air over it in the post pass, five long arms drawn as tapering ribbons along the sim's joints
-/// (leak_arm.gdshader), a purple shimmer running through them on a beat, gold light-staples snapping in across them one
-/// after another as her inner light works, the stapled stretch's edges searing, and all dissolving once sealed; dots her
-/// light clears go up in magic particles.
+/// The leaks have dark discs with refracted water over them and tapering arms that follow the simulation's joints.
+/// Gold staples seal the arms until the leak dissolves. Clearing ink gives a brief puff.
 /// </summary>
 public partial class AdventureView : Node3D
 {
@@ -41,16 +37,6 @@ public partial class AdventureView : Node3D
         public float Beat, Sealing, Shut = -1f;
     }
 
-    /// <summary>A dot's specks at most (the nearest its leak), how big, and the layers of water they lie on (metres off her plane).</summary>
-    const int Marks = 4;
-    const float MarkSize = 0.075f, Dense = 10f;
-    static readonly float[] Layers = { 0f, 1.5f, -1.7f, 2.8f };
-    /// <summary>Floats per speck in the buffer: its transform and its seed.</summary>
-    const int MarkFloats = 16;
-
-    MultiMesh _dots = null!;
-    float[] _buffer = System.Array.Empty<float>();
-    long _version = -1;
     MagicParticles _magic = null!;
     Shader _armShader = null!, _discShader = null!;
     StandardMaterial3D _staple = null!;
@@ -61,21 +47,6 @@ public partial class AdventureView : Node3D
 
     public override void _Ready()
     {
-        _dots = new MultiMesh
-        {
-            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-            UseCustomData = true,
-            Mesh = new QuadMesh { Size = Vector2.One, Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/ink_dot.gdshader") } },
-            InstanceCount = AdventureTuning.MaxDots * Marks,
-            VisibleInstanceCount = 0,
-        };
-        AddChild(new MultiMeshInstance3D
-        {
-            Multimesh = _dots,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            CustomAabb = new Aabb(new Vector3(-10f, -10f, -10f), new Vector3(LevelMap.Seeded + 20f, 30f, LevelMap.Seeded + 20f)),
-        });
-        _buffer = new float[AdventureTuning.MaxDots * Marks * MarkFloats];
         _magic = new MagicParticles(2400);
         AddChild(_magic);
         _armShader = GD.Load<Shader>("res://assets/shaders/leak_arm.gdshader");
@@ -103,8 +74,6 @@ public partial class AdventureView : Node3D
         }
         _leaks.Clear();
         _magic.Clear();
-        _dots.VisibleInstanceCount = 0;
-        _version = -1;
         Visible = world.Dots is not null;
         foreach (var v in world.Leaks) _leaks.Add(MakeLeak(v));
     }
@@ -221,35 +190,9 @@ public partial class AdventureView : Node3D
 
     public void Sync(PlaneWorld world, float dt, CameraRig camera)
     {
-        if (world.Dots is not { } dots) return;
-        if (dots.Version != _version) SyncDots(dots);
+        if (world.Dots is null) return;
         SyncLeaks(world, dt, camera);
         if (camera.Camera is { } eye) _magic.Tick(dt, eye.GlobalBasis);
-    }
-
-    /// <summary>Lays the specks out afresh (only when the ink has changed): the nearer its leak a dot is, the more of them, up through the layers.</summary>
-    void SyncDots(InkDots dots)
-    {
-        _version = dots.Version;
-        int count = 0;
-        foreach (int i in dots.Live)
-        {
-            if (count >= AdventureTuning.MaxDots * Marks) break;
-            var c = InkDots.Centre(i);
-            float near = 1f - Mathf.Clamp(dots.Far[i] / Dense, 0f, 1f);
-            int marks = 1 + Mathf.RoundToInt((Marks - 1) * near);
-            for (int m = 0; m < marks; m++)
-            {
-                float seed = ((i * Marks + m) * 0.7548777f) % 1f, seed2 = ((i * Marks + m) * 0.5698403f) % 1f;
-                int o = count++ * MarkFloats;
-                _buffer[o] = MarkSize; _buffer[o + 1] = 0f; _buffer[o + 2] = 0f; _buffer[o + 3] = c.X + (seed - 0.5f) * AdventureTuning.Spacing;
-                _buffer[o + 4] = 0f; _buffer[o + 5] = MarkSize; _buffer[o + 6] = 0f; _buffer[o + 7] = LevelMap.SwimBand + Layers[m] + seed * 0.8f;
-                _buffer[o + 8] = 0f; _buffer[o + 9] = 0f; _buffer[o + 10] = MarkSize; _buffer[o + 11] = c.Y + (seed2 - 0.5f) * AdventureTuning.Spacing;
-                _buffer[o + 12] = seed;
-            }
-        }
-        _dots.Buffer = _buffer;
-        _dots.VisibleInstanceCount = count;
     }
 
     void SyncLeaks(PlaneWorld world, float dt, CameraRig camera)

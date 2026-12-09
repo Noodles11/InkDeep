@@ -19,6 +19,7 @@ namespace OctoShoots.Game.TopDown;
 public partial class TopDownMain
 {
     OpenSea? Sea => _levelShape?.Sea;
+    static readonly StringName SecretOpenY = "reef_secret_open_y", SecretCrack = "reef_secret_crack", SecretLight = "reef_secret_light";
     bool _finiteReef = true;
     /// <summary>The window's corner in the sea (sea metres, whole cells).</summary>
     System.Numerics.Vector2 _seaW;
@@ -117,6 +118,8 @@ public partial class TopDownMain
     void EnterSea()
     {
         EnterBiomeVisuals(Sea?.Finite?.Layout);
+        RenderingServer.GlobalShaderParameterSet(SecretOpenY, -1000f);
+        RenderingServer.GlobalShaderParameterSet(SecretLight, 0f);
         _seaDecor.Clear();
         _seaDecorWaiting.Clear();
         _seaLife.Clear();
@@ -268,6 +271,19 @@ public partial class TopDownMain
         RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_plane_y"), _level.Position.Y + LevelMap.SwimBand);
         RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_player"), _bell.GlobalPosition);
         RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_camera_back"), _camera.Camera.GlobalBasis.Z);
+        float openedAt = _map.SecretFound ? _level.Position.Y + LevelMap.SwimBand + (_level.Reef?.Depth ?? 0f) : -1000f;
+        RenderingServer.GlobalShaderParameterSet(SecretOpenY, openedAt);
+        float crackLight = 0f;
+        if (!_diving && _map.SecretChamber is { } chamber)
+        {
+            var at = chamber.Outside - _seaW;
+            if (InWindow(at, 0f) && SVec.DistanceSquared(at, _world.Player.Position) < 52f * 52f)
+            {
+                crackLight = _world.SecretCrackLight();
+                RenderingServer.GlobalShaderParameterSet(SecretCrack, new Vector4(at.X, at.Y, chamber.Inward.X, chamber.Inward.Y));
+            }
+        }
+        RenderingServer.GlobalShaderParameterSet(SecretLight, crackLight);
     }
 
     /// <summary>The places and life of the window come into the sim with the level, once its sim is made (its tiles' decoration as they stream in).</summary>
@@ -281,12 +297,14 @@ public partial class TopDownMain
         AddSeaPlacesIn(sea, _seaW, _seaW + new SVec(LevelMap.Seeded));
         await Breathe();
         await AddingSeaLife(moved: false, entering: true);
+        _world.PlaceStartingMurklings();
     }
 
     void AddSeaPlacesIn(OpenSea sea, SVec min, SVec max)
     {
         foreach (var place in sea.Places.In(min, max))
-            if (_seaPlaced.Add(place.At)) _world.AddSeaPlace(place.Kind, place.At - _seaW, place.At, facing: place.Facing);
+            if (place.Kind != PoiKind.Secret && _seaPlaced.Add(place.At))
+                _world.AddSeaPlace(place.Kind, place.At - _seaW, place.At, facing: place.Facing);
     }
 
     /// <summary>Each tile of the sea lying whole in the window, its life not yet come in: its fish (PlaneWorld.AddSeaLife).</summary>

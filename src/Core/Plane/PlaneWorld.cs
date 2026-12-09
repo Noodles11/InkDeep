@@ -152,14 +152,14 @@ public enum PlaneEventType { JetStarted, DashStarted, HitWall, Shot, MobHit, Mob
     /// <summary>She swam over a light spring for the first time: it lights up (LightSpring.Found).</summary>
     SpringFound,
     /// <summary>A shut clam opened by light; a school lit long enough to show her a place (Size: its index).</summary>
-    ClamOpened, PlaceRevealed, FastShotImpact, OralArmSnapped, MurklingVanished, MurklingReappeared,
+    ClamOpened, PlaceRevealed, FastShotImpact, OralArmSnapped, MurklingVanished, MurklingReappeared, HollowMoonWave, HollowMoonSnap,
     BiomeLandmarkOpened, SporeBloomReleased,
     /// <summary>Her light's steady burn on a creature or a boss this step, not a hit (Size: what it took off; Visible: whether
     /// the creature can be seen). Only the floating numbers read it (DamageNumbers gathers it into one number).</summary>
     LightBurned }
 
 /// <summary>What hurt Clementine (the killing blow names what ended a run; saved by number, so Gloomvine stays though nothing deals it now).</summary>
-public enum DamageSource { None, PufferNeedle, PufferSpines, BossPearl, RoyalPearl, BossSnap, BossContact, Murkling, MurkShot, Gloomvine, Blightroot, Blotter, Thumpsquirt, Lashjaw, Curse, Hearthguard, Leak, LeakWater, Debris, Dart, Mantis, BossTentacle }
+public enum DamageSource { None, PufferNeedle, PufferSpines, BossPearl, RoyalPearl, BossSnap, BossContact, Murkling, MurkShot, Gloomvine, Blightroot, Blotter, Thumpsquirt, Lashjaw, Curse, Hearthguard, Leak, LeakWater, Debris, Dart, Mantis, BossTentacle, HollowMoon }
 
 /// <summary>
 /// Direction: for ShotPopped, the unit direction from the bubble's centre to where its film gave way. Size: a popped
@@ -194,14 +194,20 @@ public sealed partial class PlaneWorld
         // In a leak cave she comes in by its way out, from the dark at its back.
         Player.Position = Player.PrevPosition = map.Way?.Inside ?? map.Start.Position;
         Player.Hp = Run.Hp;
+        PlaceSecretChamber();
         _rocks = new List<WeakRock>(map.WeakRocks);
         _bubbleRng = new Rng(map.Seed ^ 0xB0BB1EUL ^ ((ulong)map.Level << 24) ^ ((ulong)map.Depth << 32) ^ ((ulong)map.Attempt << 48));
+        _drops = new Rng(map.Seed ^ 0x5E115UL ^ ((ulong)map.Level << 24) ^ ((ulong)map.Depth << 32) ^ ((ulong)map.Attempt << 48));
         Director = new ReefDirector(map, Options.Geysers && !map.Barren);
         if (map.Barren)
         {
             Visited = new bool[map.Pois.Count];
             Revealed = new bool[map.Pois.Count];
-            if (map.FinalArena) SpawnBoss(OctoShoots.Core.Bosses.BedrockBoss.Spec(map.Seed, map.Menace));
+            if (map.FinalArena)
+            {
+                PlaceCorruption(empty: true);
+                SpawnBoss(OctoShoots.Core.Bosses.HollowMoonBoss.Spec(map.Seed, map.Menace, Radius));
+            }
             return;
         }
         if (Options.OpenSea)
@@ -280,6 +286,7 @@ public sealed partial class PlaneWorld
     {
         Events.Clear();
         if (Defeated || RunWon) return;
+        PlaceStartingMurklings();
         Tick++;
         // Her light's physics in this water first (PlaneOptics.cs, LIGHT-WORLD.md): her shots and her beam both take it.
         StepOptics();
@@ -378,20 +385,22 @@ public sealed partial class PlaneWorld
         }
         p.JetTimer -= Dt;
 
-        // The reef's soft edge (GooTuning): inside it the water thickens and pushes her back out, the harder the deeper.
-        var (goo, gooOut) = GooAt(p.Position);
-        if (goo > 0f)
+        if (!MoveSecretDash(dashing))
         {
-            p.Velocity += gooOut * (GooTuning.Spring * goo * Dt);
-            p.Velocity /= 1f + GooTuning.Drag * goo * Dt;
-        }
-        Move(ref p.Position, ref p.Velocity, Radius, soft: true);
-        (p.Goo, p.GooOut) = GooAt(p.Position);
-        // (And it eases her back out toward the water, so her own stopping never holds her in it.)
-        if (p.Goo > 0f)
-        {
-            p.Position += p.GooOut * MathF.Min(p.Goo, p.Goo * GooTuning.Return * Dt + 0.01f);
+            // The reef's soft edge: inside it the water thickens and pushes her back out.
+            var (goo, gooOut) = GooAt(p.Position);
+            if (goo > 0f)
+            {
+                p.Velocity += gooOut * (GooTuning.Spring * goo * Dt);
+                p.Velocity /= 1f + GooTuning.Drag * goo * Dt;
+            }
+            Move(ref p.Position, ref p.Velocity, Radius, soft: true);
             (p.Goo, p.GooOut) = GooAt(p.Position);
+            if (p.Goo > 0f)
+            {
+                p.Position += p.GooOut * MathF.Min(p.Goo, p.Goo * GooTuning.Return * Dt + 0.01f);
+                (p.Goo, p.GooOut) = GooAt(p.Position);
+            }
         }
         // The water's draw toward the nearest funnel, only while she holds still (PlaneExitCurrent.cs).
         StepExitCurrent(!hasInput && !dashing && !tumbling);
@@ -399,6 +408,7 @@ public sealed partial class PlaneWorld
         StepTide();
 
         StepReef();
+        StepSecretChamber();
         StepVases();
         StepVaults(dashing);
         StepRelics();
@@ -430,6 +440,7 @@ public sealed partial class PlaneWorld
         StepLumens();
         SyncMurklingThreats();
         StepCorruption();
+        RememberHollowMoonAttacks();
         if (Options.Adventure && !Map.Barren) StepAdventure();
         StepKnocks();
         StepSprings();
@@ -439,7 +450,7 @@ public sealed partial class PlaneWorld
         StepEconomy();
         StepPushWave();
         // Light specks: gathered, drawn to her, dropped where her light freed something (PlaneSpecks.cs).
-        if (!Map.Barren) StepSpecks();
+        if (!Map.Barren || Boss?.HollowMoon is not null) StepSpecks();
         // The plants answer the light on them (PlaneFlora.cs).
         StepFlora();
         // Shut clams opened by any light on them (PlaneClams.cs).

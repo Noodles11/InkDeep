@@ -108,7 +108,7 @@ public sealed partial class PlaneWorld
     /// <summary>A trap at a spot, if it may stand there: open water away from <paramref name="clear"/> and the others, its back to the rock, a clear run of water before it.</summary>
     bool TryTrap(Vector2 p, Vector2 clear, Rng rng, bool wreck)
     {
-        if (!Map.IsOpen(p) || Vector2.Distance(p, clear) < 10f) return false;
+        if (Map.ReservesSecret(p) || !Map.IsOpen(p) || Vector2.Distance(p, clear) < 10f) return false;
         if (Map.Reef?.Layout is not null && (Map.NearDive(p, 8f) || BiomeLandmarks.Exists(m =>
             Vector2.DistanceSquared(m.Position, p) < 8f * 8f))) return false;
         if (NearArena(p, 3f)) return false;

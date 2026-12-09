@@ -1451,7 +1451,8 @@ public partial class LevelView : Node3D
             // Quick to clear the way, gentle to come back; cleared, gone whole (no dithered ghost of it left over her).
             alpha = Mathf.MoveToward(alpha, gone ? Cleared : 1f, dt * (gone ? 7f : 3f));
             // Verification: --dbg-nocanopy keeps every canopy gone.
-            if (_noCanopy) alpha = 0f;
+            if (_noCanopy || CameraRig.Tilt >= 89.5f && !(c.Kind == CanopyKind.CaveRoof && _sealedCaves.Contains(CaveOf(c))))
+                alpha = 0f;
             // A dithered dissolve: the rock stays opaque, so the depth focus still blurs it like other high rock.
             material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("fade"), alpha);
             // A shop's gateway: its golden shells and glow go with it.
@@ -1749,7 +1750,7 @@ public partial class LevelView : Node3D
     /// <summary>A place's name on this level: a boss level's exit is the Crack; the open reef's exits and starts have their own.</summary>
     public static string PlaceName(LevelMap map, PoiKind kind) => kind switch
     {
-        PoiKind.Exit when map.FinalArena => "Bedrock Leviathan",
+        PoiKind.Exit when map.FinalArena => OctoShoots.Core.Bosses.HollowMoonBoss.Name,
         PoiKind.Exit when map.HasBoss => "The Crack",
         _ => PlaceName(kind),
     };

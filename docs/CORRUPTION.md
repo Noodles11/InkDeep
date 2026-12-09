@@ -37,7 +37,7 @@ murklings; 0.152.0: no murkling hunts them).
   streaming into it and the blob it swells into are seen only while her glow, a beam of hers or a lit charge stone
   falls on where it is born (`PlaneWorld.CoreLit`); in the dark it gathers unseen. Born, it rises with a ripple of the
   water over it, wavering as the air over a hot road does, lit or not (`MurklingEmerged`). The ground it drank is left
-  dark and empty: the shards there stop and no gold shows, since she did not cleanse it (`CorruptionField.Drunk`). A
+  dark and empty, with no gold since she did not cleanse it (`CorruptionField.Drunk`). A
   living Blightroot regrows that ground like any other. The creature holds the ink (`CorruptionField.Held`) until she
   frees it; then it is cleansed (`Release`). Costs are in density × m² (1 is a square metre of the thickest ink):
   a murkling 3.6 (about a 1.2 m disc of thick ink), a prime 43.2 (twelve murklings), a Blotter born 21.6 (six
@@ -144,7 +144,6 @@ Hermit crabs the corruption took over: a small crab under a huge shell of ink, s
   - **Freed:** the shell pops. The bare crab, its soft pink tail showing, does a double take (a hop, its eyes shooting
     up, a look one way and the other). Then it scuttles off sideways, away from her and round rock, until it is off the
     screen, where it is gone.
-  - **Shards:** the corruption shards hang over all open floor, so a Blotter's trail grows them.
 
 ## Thumpsquirts (`Thumpsquirt`, `PlaneThumpsquirts.cs`)
 
@@ -660,7 +659,6 @@ the field never seeds there.
     so the rocks and kelp round it cast long slanting shadows.
   - `light_spring.gdshader`: her emblem on the floor in white light, where the ray lands: the four gonad horseshoes,
     open toward the middle at the same quarters as on her bell, inside a white circle. Still: nothing moves in it.
-  - Motes drift slowly down the shaft, and a few aqua and gold sparkles rise from the floor.
   - **While it heals her** (`LightSpring.Healing`), the ray, the spot and the emblem glow brighter and warmer, sparkles
     stream up from the floor, gold sparkles twirl up round her bell, and the magic particles twinkle off her
     (`InkVapour.FromHer`). The screen trembles softly and the controller hums, swelling and easing like a slow breath.
@@ -682,26 +680,9 @@ pops out in a quick swell, a third to two thirds of a second after it appeared.
 
 ## Presentation
 
-- **One texture** (`CorruptionTexture`) holds the field: R is density, G is the gold of corruption dying. G is worked
-  out from how fast each cell falls and fades over ~0.17 s. It uploads at most 30 times a second, and only while
-  something changes. The level's floor and its shards read it.
-- **Ink drip** (`corruption_shards.gdshader`, `CorruptionView`): the corruption's only mark on the floor, as if from
-  another dimension: ink dripping upward out of the ground, as fine as plankton (drops 4–8 cm across, about 70%
-  opaque). From its own spot on corrupted ground (no current moves the spot) each drop wells up out of the floor and
-  swells, lifts drawing a neck of ink up behind it that thins, snaps free with a small wobble, then rises buoyantly
-  0.6–1.5 m (slow off the mark, quicker, easing) with a small sway and fades near the top; then another wells up, on its
-  own loop (3.5–7.5 s, its own phase, so it never pulses together). One to five drops per half-metre cell, more where the
-  corruption is thicker. They take no light, shading or fog from the scene and are drawn after the water pass, so
-  nothing tints or blurs them; their roundness is their own (a fixed soft key, a cold violet rim, a glint). Each is seen
-  out of phase, a fixed chromatic aberration: its red printed a fifth of its radius to the left and its cyan as far to
-  the right, so every drop wears a red fringe on its left and a cyan one on its right. Rock in front
-  still hides them. None within 2.5 m of a dive's gateway (the shaft). Drawn as camera-facing quads shaped in the shader,
-  in 64 chunked MultiMeshes (only those on screen are drawn), laid out off the main thread (a level below while she is
-  still above it). Where the ground is cleansed a spot's drops stop coming, and the last of them light up gold as they
-  go: only the drops glow, never the ground. A level's drift fades in over 1.2 s when it is shown, and fades out with
-  the rest of the level's life as she dives.
-- **The floor** (`reef_surface.gdshaderinc`): the ground keeps its own colour under the drops; nothing covers it and it
-  never glows. The level below shows its own corruption through the shaft.
+- **One texture** (`CorruptionTexture`) holds ink density in R and the gold of cleansing in G. The gold depends on
+  how fast each cell clears and fades over about 0.17 s. The floor and map views read the texture, which uploads at
+  most 30 times a second while the field changes. The level below shows its own corruption through the shaft.
 - **Corrupted bodies** (`corruption_orb.gdshader`: throws, the crust, the other kinds; murklings and the Blightroot are
   `murkling.gdshader`, painted, the same matte ink) are matte, rubbery ink,
   tacky to look at: rough, with a weak broad sheen and a finely dimpled skin, never polished; a soft rim. And

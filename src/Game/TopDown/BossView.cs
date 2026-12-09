@@ -186,6 +186,8 @@ public partial class BossView : Node3D
     /// <summary>A new level: its boss's body (built from its spec) and the arena round its rift.</summary>
     public void Show(PlaneWorld world)
     {
+        _hollowMoon?.QueueFree();
+        _hollowMoon = null;
         if (_rig is not null)
         {
             _rig.QueueFree();
@@ -194,7 +196,12 @@ public partial class BossView : Node3D
         _crust.Clear();
         foreach (var r in _rings) r.QueueFree();
         _rings.Clear();
-        if (world.Boss is { } boss)
+        if (world.Boss?.HollowMoon is { } moon)
+        {
+            _hollowMoon = new HollowMoonView { ScaleOfBell = HollowMoonBoss.Scale * moon.BodyScale };
+            AddChild(_hollowMoon);
+        }
+        else if (world.Boss is { } boss)
         {
             _rig = OctoShoots.Game.TopDown.Bosses.Rigs.For(boss.Spec);
             _root.AddChild(_rig);
@@ -209,7 +216,7 @@ public partial class BossView : Node3D
         _landedAt = _freedAt = -10f;
         _burst = false;
         _pearl.MaterialOverride = _blackPearl;
-        _pearl.Visible = true;
+        _pearl.Visible = _hollowMoon is null;
         _burstLight.LightEnergy = 0f;
         _motes.Clear();
         _drips.Clear();
@@ -222,6 +229,12 @@ public partial class BossView : Node3D
         var boss = world.Boss;
         if (boss is null) return;
         _time += dt;
+        if (boss.HollowMoon is { } moon && _hollowMoon is { } view)
+        {
+            _root.Visible = _shadow.Visible = false;
+            view.Sync(boss, moon, dt);
+            return;
+        }
         if (boss.Stage != _lastStage)
         {
             if (boss.Stage == BossStage.Fight) _landedAt = _time;

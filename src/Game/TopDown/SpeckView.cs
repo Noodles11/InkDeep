@@ -15,6 +15,7 @@ public static class LightMote
     public const float Heart = 0.11f, HeartWoken = 0.22f;
     /// <summary>Above the swim band, as a lumen floats.</summary>
     public const float Lift = 0.15f;
+    public const float Steady = 0.9f;
     const float HalfSize = 0.6f;
     static ShaderMaterial? _material;
     static QuadMesh? _mesh;
@@ -27,7 +28,7 @@ public static class LightMote
         return new MeshInstance3D { Mesh = _mesh, MaterialOverride = _material, ExtraCullMargin = 2f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     }
 
-    /// <summary>Its twinkle (about 0.7–1.1), the same for a lumen and a core.</summary>
+    /// <summary>The pulse of a triggered core.</summary>
     public static float Twinkle(float time, float seed) => 0.8f + 0.2f * Mathf.Sin(time * 3.3f + seed * 7f) + 0.1f * Mathf.Sin(time * 7.9f + seed);
 
     public static void Set(MeshInstance3D view, Vector3 at, float red, float heart, float bright, float clip = 0f)
@@ -41,14 +42,12 @@ public static class LightMote
 }
 
 /// <summary>
-/// The light specks, the lumens (PlaneSpecks.cs): each a light mote (LightMote), twinkling, faint but seen from across
-/// the level, wandering as the sim moves it. A murkling's core in the dark looks just like one.
+/// The loose lumens are steady warm dots that float with the simulation. A dormant murkling's core looks like one.
 /// </summary>
 public partial class SpeckView : Node3D
 {
     readonly Dictionary<LightSpeck, MeshInstance3D> _shown = new();
     readonly HashSet<LightSpeck> _seen = new();
-    float _time;
 
     public void Clear()
     {
@@ -56,9 +55,8 @@ public partial class SpeckView : Node3D
         _shown.Clear();
     }
 
-    public void Sync(PlaneWorld world, float dt)
+    public void Sync(PlaneWorld world)
     {
-        _time += dt;
         _seen.Clear();
         foreach (var s in world.Specks)
         {
@@ -71,7 +69,8 @@ public partial class SpeckView : Node3D
             }
             // (A speck worth more is drawn no bigger than a full one's: fewer, richer specks stay small lights.)
             float worth = Mathf.Clamp(0.55f + 0.45f * s.Value, 0.3f, 1f);
-            LightMote.Set(view, new Vector3(s.Position.X, LevelMap.SwimBand + LightMote.Lift, s.Position.Y), 0f, LightMote.Heart * worth, LightMote.Twinkle(_time, s.Seed));
+            LightMote.Set(view, new Vector3(s.Position.X, LevelMap.SwimBand + LightMote.Lift, s.Position.Y),
+                0f, LightMote.Heart * worth, LightMote.Steady);
         }
         List<LightSpeck>? gone = null;
         foreach (var s in _shown.Keys)

@@ -26,6 +26,7 @@ public partial class BeamView : Node3D
     /// <summary>The spotlight's strength and how far down it tilts.</summary>
     const float SpotEnergy = 3.2f;
     public const float OriginLift = 0.3f;
+    public bool RevealOnly { get; set; }
 
     /// <summary>
     /// How bright her beam is drawn for her light's damage against a plain one's (PlaneWorld.LightPower): twice the damage
@@ -225,7 +226,8 @@ public partial class BeamView : Node3D
             if (on) fan.Out = Mathf.MoveToward(fan.Out, 1f, dt / ExtendTime);
             else if (fan.On <= 0.001f) fan.Out = 0f;
             if (fan.Line is { } line) line.Visible = false;
-            fan.Volume.Visible = fan.On > 0.001f && beam.LineRadius <= 0f;
+            bool coneOn = fan.On > 0.001f && beam.LineRadius <= 0f;
+            fan.Volume.Visible = coneOn && !RevealOnly;
             if (main) _spot.Visible = !VisualStudy.Active && fan.Volume.Visible;
             if (beam.LineRadius > 0f && on)
             {
@@ -242,7 +244,7 @@ public partial class BeamView : Node3D
                 }
                 continue;
             }
-            if (!fan.Volume.Visible)
+            if (!coneOn)
             {
                 if (slot > 0) RenderingServer.GlobalShaderParameterSet(fan.Lit, new Vector4(0f, -1000f, 0f, 0f));
                 if (main)
@@ -274,7 +276,7 @@ public partial class BeamView : Node3D
             float widest = beam.HalfAngle * (1f + beam.Flare);
             // (Cast every other frame, each fan on its own turn: a creature's shadow a frame late does not show; and at once
             // as a beam comes on.)
-            bool castShadows = born is null || VisualStudy.Active && born.Word != PathWord.Ghost;
+            bool castShadows = !RevealOnly && (born is null || VisualStudy.Active && born.Word != PathWord.Ghost);
             if (castShadows && (fan.On < 0.5f || (Engine.GetProcessFrames() + (ulong)i) % 2 == 0))
                 fan.Shadow.Cast(world, beam.Position, origin.Y, beam.Direction, widest, range);
             fan.VolumeMaterial.SetShaderParameter("shadow", castShadows ? fan.Shadow.Texture : _unshadowed);
@@ -327,7 +329,7 @@ public partial class BeamView : Node3D
             m.SetShaderParameter("span", widest * BeamShadow.Margin);
             m.SetShaderParameter("reach", range);
             // Her colours' motes in the water it lights (BeamView.Motes.cs).
-            if (on) EmitMotes(world, beam, rayHue, range, fan.On * Mathf.Min(bright, 1.2f) * (main ? 1f : 0.55f), origin.Y, dt);
+            if (on && !RevealOnly) EmitMotes(world, beam, rayHue, range, fan.On * Mathf.Min(bright, 1.2f) * (main ? 1f : 0.55f), origin.Y, dt);
             if (main)
             {
                 // The reef's own light from her beam (reef_show's rs_beam) is shadowed alike.
@@ -344,7 +346,7 @@ public partial class BeamView : Node3D
                 off = off.LengthSquared() > 1e-6f ? System.Numerics.Vector2.Normalize(off) : System.Numerics.Vector2.Zero;
                 g.Visible = true;
                 g.GlobalPosition = new Vector3(at.X + off.X * 0.35f, LevelMap.SwimBand + 0.35f, at.Y + off.Y * 0.35f);
-                g.LightColor = OctoShoots.Game.Fx.LightColour.Beam(world.RayHue(beam), TopDownMain.ShowcaseOn);
+                g.LightColor = HerColor.WeaponTint ?? LightColour.Beam(world.RayHue(beam), TopDownMain.ShowcaseOn);
                 g.LightEnergy = GlintEnergy * fan.On * dim * world.BeamStrength * Mathf.Clamp(Mathf.Sqrt(born.Worth / HerLightTuning.BeamShots) * 2f, 0.5f, 1.2f)
                     * (0.85f + 0.15f * Mathf.Sin(_time * 11f + i * 1.7f));
             }
@@ -366,13 +368,13 @@ public partial class BeamView : Node3D
                 if (hue != LightHue.None)
                 {
                     _tintLight.Visible = true;
-                    _tintLight.LightColor = LightColour.Of(hue);
+                    _tintLight.LightColor = HerColor.WeaponTint ?? LightColour.Of(hue);
                     _tintLight.LightEnergy = 2.5f * fan.On * dim * world.BeamStrength;
                     var back = world.BeamEnd - beam.Direction * 0.6f;
                     _tintLight.GlobalPosition = new Vector3(back.X, LevelMap.SwimBand + 0.4f, back.Y);
                 }
                 _spot.GlobalTransform = new Transform3D(Basis.LookingAt(dir, Vector3.Up), heart);
-                _spot.LightColor = world.LightSet ? HandTint(world) : LightColour.Beam(rayHue, TopDownMain.ShowcaseOn);
+                _spot.LightColor = HerColor.WeaponTint ?? (world.LightSet ? HandTint(world) : LightColour.Beam(rayHue, TopDownMain.ShowcaseOn));
                 _spot.LightEnergy = SpotEnergy * fan.On * dim * rhythmLook * world.BeamStrength;
                 _spot.SpotRange = range * 1.25f;
                 _spot.SpotAngle = Mathf.RadToDeg(beam.HalfAngle);
@@ -419,7 +421,7 @@ public partial class BeamView : Node3D
         float width = beam.LineRadius * 6f;
         var stretch = new Basis(basis.X * length, basis.Y, basis.Z * width);
         fan.Line.GlobalTransform = new Transform3D(stretch, from + direction * (length * 0.5f));
-        fan.Line.Visible = true;
+        fan.Line.Visible = !RevealOnly;
         var material = (ShaderMaterial)fan.Line.MaterialOverride;
         material.SetShaderParameter("tint", world.LightSet && beam == world.Beam ? HandTint(world) : LightColour.Beam(world.RayHue(beam), TopDownMain.ShowcaseOn));
         material.SetShaderParameter("strength", fan.On * beam.Intensity / LightTuning.BeamIntensity * world.HerLightPhysics.Pulse);

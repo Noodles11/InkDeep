@@ -95,7 +95,7 @@ public sealed partial class PlaneWorld
         bool Fits(Vector2 at) =>
             at.X >= lo.X && at.Y >= lo.Y && at.X < hi.X && at.Y < hi.Y
             && Vector2.DistanceSquared(at, avoid) >= SpeckTuning.FromStart * SpeckTuning.FromStart
-            && Clear(at, SpeckTuning.Clearance) && !Map.InShaft(at) && !InQuietWater(at)
+            && !Map.ReservesSecret(at) && Clear(at, SpeckTuning.Clearance) && !Map.InShaft(at) && !InQuietWater(at)
             && (!Options.OpenSea || !NearArena(at, 2f))
             && !placed.Exists(p => Vector2.DistanceSquared(at, p) < SpeckTuning.SpeckSpacing * SpeckTuning.SpeckSpacing);
         void Scatter(Vector2 at)

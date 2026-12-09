@@ -52,6 +52,22 @@ Any light reveals a Murkling's shell and makes it pause with its regular lumen-c
 in light or a hit turns its core red and triggers its attack. Its shell shows only while illuminated. An unhit
 Murkling settles back into dormancy after three seconds in darkness. Damage and enemy drain can still spend her last light.
 
+Under a roof (0.209.0), the beam cuts a cone through the darkness so the reef shows through at its original
+colour and brightness. It still casts shadows against rock and creatures. Shots, crystals and other glows lift
+the darkness in a radius around them. The cone's middle reaches farther up and down the rock face than its sides
+(0.210.0). The wall's density above and below the swim plane gives the patch its shape, and a soft glow spreads from
+the lit edge. Clementine and the glowing cores remain visible under a roof. Exposure to the sky keeps the usual reef brightness.
+Loose lumens and dormant Murkling cores scatter warm light into a small pool in roofed and open water (0.214.0).
+The point-light mask follows each dot and clips its light at obstacles.
+Warm gold scattering shows the full cone and its soft shoulders in brighter water (0.212.0). The visible beam, the
+darkness mask and the wall contact share ray stops traced along the rounded reef contour each simulation tick.
+At a corner, the renderer blends the visibility of nearby rays so their shadows soften without a wedge of light
+across the rock.
+In F1, **Beam and shot colour** sets their visual tint independently of the wavelength and power gauges (0.213.0).
+The play session keeps the selected tint across depths. **Automatic** restores the spectrum and pearl colours.
+A hidden chamber's slit takes a small fraction of the light that reaches the water side of its wall (0.211.0).
+The glow traces the slit, while the rest of the roof stays solid until Clementine crosses it with a dash.
+
 ### 2.1 Light is her HP
 
 Her HP (`Player.Hp`, `Run.MaxHp`) stays the number the game runs on; it is now *how much light she has*. Her bell
@@ -678,8 +694,9 @@ water (`PocketTuning.For`):
 
 - **The view:** a sun-stone is warm sandstone and a shadow-stone dark slate, a faint ghost of either while it is
   gone; a halocline a pale shimmering sheet at her plane (`OpticWallView`). A brine pool is a dark, glossy pool on the
-  floor; silt soft brown billows thinning as they settle; vent shimmer a pale trembling haze; a bloom a faint drift that
-  glows cyan in light (`PocketView`). Events: `StoneStood`, `StoneFaded`, `SiltRaised`, `BloomLit`.
+  floor; silt soft brown billows thinning as they settle; vent shimmer a pale trembling haze. A plankton bloom forms
+  one fine-grained cloud whose cyan wisps drift and feather into the water when lit (`PocketView`, 0.213.0).
+  Events include `StoneStood`, `StoneFaded`, `SiltRaised` and `BloomLit`.
 - Tests: `LocalWaterTests`.
 
 ## 21. Animals that answer light, corrupted traits, the light pearls (built: phase 5 of proposals/LIGHT-WORLD.md)

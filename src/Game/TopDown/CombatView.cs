@@ -742,6 +742,12 @@ void fragment() {
         if (hit)
         {
             Color hot = new(1f, 0.93f, 0.74f), gold = new(1f, 0.66f, 0.28f), ember = new(0.9f, 0.3f, 0.12f, 0f);
+            if (HerColor.WeaponTint is { } tint)
+            {
+                gold = tint;
+                hot = tint.Lerp(Colors.White, 0.25f);
+                ember = tint.Darkened(0.35f) with { A = 0f };
+            }
             for (int i = 0; i < 16; i++)
             {
                 float a = _fireworks.RandRange(0f, Mathf.Tau);
@@ -793,12 +799,12 @@ void fragment() {
     PlaneWorld? _world;
 
     /// <summary>
-    /// Her shot's colour, as her beam's: a prism's hue; else her light set by hand (its spectrum's colour); else her colour
-    /// words (LightColour.Beam); else her own light. tinted: not her own plain light.
+    /// Her shot's colour follows the visual override, then the prism, manual spectrum or pearl colours.
     /// </summary>
     Color ShotTint(PlaneShot shot, out bool tinted)
     {
         tinted = true;
+        if (HerColor.WeaponTint is { } weaponTint) return weaponTint;
         if (shot.Hue != PrismHue.None) return LightOf(shot.Hue);
         if (_world is { LightSet: true }) return BeamView.HandTint(_world);
         if (shot.Light != LightHue.None) return OctoShoots.Game.Fx.LightColour.Beam(shot.Light, TopDownMain.ShowcaseOn);
@@ -828,6 +834,11 @@ void fragment() {
         var hot = new Color(1.6f, 1.45f, 1.1f);
         var gold = ShotTint(shot, out bool tinted).Lerp(new Color(1f, 0.95f, 0.84f), !tinted ? warmth : warmth * 0.3f) * 1.25f;
         var ember = new Color(1f, 0.4f, 0.1f, 0f);
+        if (HerColor.WeaponTint is { } tint)
+        {
+            hot = tint.Lerp(Colors.White, 0.25f) * 1.6f;
+            ember = tint.Darkened(0.35f) with { A = 0f };
+        }
         float k = Mathf.Clamp(light, 0.3f, 1.3f);
         bool first = !_shed.TryGetValue(shot, out var was);
         float next = first ? _time + _rng.RandfRange(0f, 0.05f) : was.Next;
@@ -1248,9 +1259,10 @@ void fragment() {
         foreach (var w in world.Pockets)
             if (w.Light is { Shining: true } bl)
                 _candidates.Add((w.Centre, GroundStrength * Mathf.Min(bl.Intensity, 1f), GroundRadius * Mathf.Clamp(w.Radius / 2f, 0.8f, 2f)));
-        // Light specks' faint light round them (PlaneSpecks.cs).
-        foreach (var s in world.Specks)
-            _candidates.Add((s.Position, GroundStrength * 0.35f, GroundRadius * 0.7f));
+        // Roof-lit levels draw every lumen's halo through ReefDarkness.
+        if (!world.Map.RoofLighting)
+            foreach (var s in world.Specks)
+                _candidates.Add((s.Position, GroundStrength * 0.35f, GroundRadius * 0.7f));
         // Walls glowing with the light they stored (PlaneOptics.cs): warm, fading, never brighter than her.
         foreach (var g in world.WallGlows)
             _candidates.Add((g.At, GroundStrength * 0.9f * g.Glow, GroundRadius * 1.2f));

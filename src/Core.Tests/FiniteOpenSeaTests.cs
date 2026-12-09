@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Numerics;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Plane;
@@ -51,6 +52,33 @@ public class FiniteOpenSeaTests
         Assert.True(resumed.Map.FiniteReef);
         Assert.Equal(played.Player.Position, resumed.Player.Position);
         Assert.Equal(sea.BiomeAt(played.Player.Position + origin), resumed.Map.BiomeAt(resumed.Player.Position));
+    }
+
+    [Fact]
+    public void Hostiles_can_spawn_only_in_unlit_water_beneath_a_roof()
+    {
+        var sea = SeaAt(FiniteReef.For(Seed), 1);
+        var origin = sea.Start(Vector2.Zero) - new Vector2(64f);
+        var map = new LevelMap(128) { Seed = Seed, Id = Crossover.AtDepth(sea.Slice), Templated = true };
+        map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = new Vector2(64f), Radius = 2f });
+        map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = sea.DiveSites[0] - origin, Radius = 2f });
+        sea.Fill(map, origin);
+        var world = new PlaneWorld(map, new Tuning(), options: new PlaneOptions { Adventure = true, OpenSea = true });
+
+        var water = from x in Enumerable.Range(1, 127)
+                    from z in Enumerable.Range(1, 127)
+                    let at = new Vector2(x, z)
+                    where world.Clear(at, 0.65f)
+                    select at;
+        var sky = water.First(at => map.SkyAt(at) > 0.9f);
+        Assert.False(world.DarkSpawnAt(sky));
+
+        var covered = water.First(world.DarkSpawnAt);
+        world.Lights.Add(new LightEmitter { Owner = new LightPool(1f), Position = covered, Range = 6f, Intensity = 1f });
+        Assert.False(world.DarkSpawnAt(covered));
+        world.PlaceStartingMurklings();
+        Assert.NotEmpty(world.Murklings);
+        Assert.All(world.Murklings, murk => Assert.True(world.DarkSpawnAt(murk.Position)));
     }
 
     [Fact]
@@ -107,6 +135,123 @@ public class FiniteOpenSeaTests
         Assert.Equal(finite.Boss, finale.BossCenter);
         Assert.Empty(finale.DiveSites);
         Assert.False(finale.CanDive(finite.Boss));
-        Assert.Empty(finale.Places.In(new Vector2(-1024f), new Vector2(1024f)));
+        Assert.All(finale.Places.In(new Vector2(-1024f), new Vector2(1024f)), place => Assert.Equal(PoiKind.Secret, place.Kind));
+    }
+
+    [Fact]
+    public void A_secret_chamber_reveals_its_chart_and_shells_only_on_entry_and_can_be_left_by_dashing()
+    {
+        var finite = FiniteReef.For(Seed);
+        int depth = Enumerable.Range(1, Crossover.FinalDepth).First(band => finite.SecretAt(band) is not null);
+        var room = finite.SecretAt(depth)!;
+        var sea = SeaAt(finite, depth);
+        var origin = room.Outside - new Vector2(36f);
+        var outside = room.Outside - origin;
+        var centre = room.Centre - origin;
+        var inward = room.Inward;
+        PlaneWorld World()
+        {
+            var map = new LevelMap(72) { Seed = Seed, Id = Crossover.AtDepth(depth), Templated = true };
+            map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = outside - inward, Radius = 2f });
+            map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = sea.Start(Vector2.Zero) - origin, Radius = 2f });
+            sea.Fill(map, origin);
+            return new PlaneWorld(map, new Tuning(), options: new PlaneOptions
+            {
+                OpenSea = true, Adventure = true, InkMurklings = false, BeamOnly = true, Glow = false,
+            });
+        }
+
+        var world = World();
+        var anchors = world.SaveAnchors();
+        int poi = world.Map.Pois.FindIndex(p => p.Kind == PoiKind.Secret);
+        Assert.True(world.Map.IsOpen(centre));
+        Assert.True(world.Map.ChartHeightAt(centre) > LevelMap.BlockHeight);
+        Assert.Equal(0f, world.SecretCrackLight());
+
+        var lamp = world.Lights.Add(new LightEmitter { Owner = new LightPool(1f), Position = outside - inward, Range = 4f, Intensity = 1f });
+        Assert.True(world.SecretCrackLight() > 0f);
+        for (int i = 0; i < PlaneWorld.TickRate; i++)
+            world.Step(new PlaneInput { Aim = inward, Beam = true, Move = inward });
+        Assert.True(world.SecretCrackLight() > 0f);
+        Assert.False(world.Map.SecretFound);
+        Assert.False(world.Visited[poi]);
+        Assert.False(world.Revealed[poi]);
+        Assert.Empty(world.Shells);
+        Assert.Empty(world.Pearls);
+
+        world.Step(new PlaneInput { Aim = inward, Move = inward, Dash = true });
+        for (int i = 0; i < PlaneWorld.TickRate && !world.Map.SecretFound; i++) world.Step(default);
+        Assert.True(world.Map.SecretFound);
+        Assert.True(world.Visited[poi]);
+        Assert.True(world.Revealed[poi]);
+        Assert.True(world.Map.ChartHeightAt(centre) < LevelMap.BlockHeight);
+        lamp.Position = centre - 1.5f * inward;
+        Assert.True(world.SecretCrackLight() > 0f);
+        world.Lights.Remove(lamp);
+        Assert.Equal(0f, world.SecretCrackLight());
+        Assert.InRange(world.Shells.Count, PlaneWorld.SecretShellMin, PlaneWorld.SecretShellMax);
+        Assert.All(world.Shells, s => Assert.True(room.Contains(s.Position + origin)));
+        Assert.Empty(world.Pearls);
+
+        var resumed = World();
+        resumed.LoadState(resumed.SaveAnchors(), world.SaveState(anchors));
+        Assert.True(resumed.Map.SecretFound);
+        Assert.True(resumed.Visited[poi]);
+        Assert.Equal(world.Shells.Select(s => (s.Position, s.Kind)), resumed.Shells.Select(s => (s.Position, s.Kind)));
+        for (int i = 0; i < 2 * PlaneWorld.TickRate; i++)
+            resumed.Step(new PlaneInput { Aim = -inward, Move = -inward });
+        var beforeExit = resumed.Player.Position + origin;
+        resumed.Step(new PlaneInput { Aim = -inward, Move = -inward, Dash = true });
+        for (int i = 0; i < PlaneWorld.TickRate; i++) resumed.Step(default);
+        Assert.True(room.Along(resumed.Player.Position + origin) <= 0f,
+            $"Dash out started {room.Along(beforeExit):0.00} m in and {room.Across(beforeExit):0.00} m off axis. " +
+            $"It ended {room.Along(resumed.Player.Position + origin):0.00} m in.");
+        Assert.Equal(world.Stats.ShellsCollected + world.Shells.Sum(s => s.Value),
+            resumed.Stats.ShellsCollected + resumed.Shells.Sum(s => s.Value));
+    }
+
+    [Theory]
+    [InlineData(0L)]
+    [InlineData(17L)]
+    [InlineData(4321L, true)]
+    public void Large_Clementine_can_dash_both_ways_through_generated_chambers(long seed, bool crossoverRock = false)
+    {
+        var finite = FiniteReef.For((ulong)seed, crossoverRock: crossoverRock);
+        for (int depth = 1; depth <= Crossover.FinalDepth; depth++)
+        {
+            if (finite.SecretAt(depth) is not { } room) continue;
+            var origin = room.Outside - new Vector2(18f);
+            var map = new LevelMap(36) { Seed = (ulong)seed, Id = Crossover.AtDepth(depth), Templated = true };
+            map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = room.Outside - room.Inward - origin, Radius = 2f });
+            map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = new Vector2(1f), Radius = 2f });
+            SeaAt(finite, depth).Fill(map, origin);
+            var world = new PlaneWorld(map, new Tuning(), options: new PlaneOptions
+            {
+                OpenSea = true, Adventure = true, InkMurklings = false, LumenGrowth = true, BeamOnly = true,
+            });
+            world.Player.Hp = 10_000f;
+            Approach(room.Inward);
+            Assert.False(map.SecretFound);
+            float entry = Along();
+            Dash(room.Inward);
+            Assert.True(map.SecretFound, $"Seed {seed}, depth {depth}, dash in at {entry:0.00} m, finished at {Along():0.00} m.");
+            Approach(-room.Inward);
+            float exit = Along();
+            Dash(-room.Inward);
+            Assert.True(Along() <= 0f, $"Seed {seed}, depth {depth}, dash out at {exit:0.00} m, finished at {Along():0.00} m.");
+
+            float Along() => room.Along(world.Player.Position + origin);
+
+            void Approach(Vector2 dir)
+            {
+                for (int i = 0; i < PlaneWorld.TickRate; i++) world.Step(new PlaneInput { Aim = dir, Move = dir });
+            }
+
+            void Dash(Vector2 dir)
+            {
+                world.Step(new PlaneInput { Aim = dir, Move = dir, Dash = true });
+                for (int i = 0; i < PlaneWorld.TickRate; i++) world.Step(default);
+            }
+        }
     }
 }

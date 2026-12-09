@@ -1,7 +1,9 @@
 using System;
+using System.IO;
 using System.Numerics;
 using OctoShoots.Core.Bosses;
 using OctoShoots.Core.Gen.TopDown;
+using OctoShoots.Core.Items;
 using OctoShoots.Core.Plane;
 using OctoShoots.Core.Run;
 using OctoShoots.Core.Saves;
@@ -47,64 +49,97 @@ public class RunFinaleTests
         Assert.Null(world.Boss);
     }
 
-    static PlaneWorld Arena()
+    static PlaneWorld Arena(ItemCatalog? catalog = null)
     {
         var map = TopDownGenerator.Generate(new RunStreams(Seed), Crossover.FinalReef);
         var tuning = new Tuning();
-        return new PlaneWorld(map, tuning, new PlaneRun(null, tuning) { Pips = true }, new PlaneOptions { Gun = true, Adventure = true, Optics = true });
+        return new PlaneWorld(map, tuning, new PlaneRun(catalog, tuning) { Pips = true },
+            new PlaneOptions { Gun = true, Adventure = true, Optics = true, BeamOnly = true, RubyMurklings = true });
     }
 
-    static void WaitForRise(PlaneWorld world)
+    static PlaneBoss Wake(PlaneWorld world)
     {
-        for (int tick = 0; tick <= MathF.Ceiling(BedrockBoss.RiseSeconds / PlaneWorld.Dt) + 2; tick++) world.Step(default);
-        Assert.Equal(BossStage.Fight, world.Boss!.Stage);
+        var boss = world.Boss!;
+        world.Player.Position = boss.Position + Vector2.UnitY * boss.Radius;
+        world.Step(default);
+        Assert.Equal(BossStage.Drop, boss.Stage);
+        StepUntil(world, () => boss.Stage == BossStage.Fight);
+        return boss;
     }
 
     [Fact]
-    public void Tentacles_take_one_full_pip_and_can_end_the_run()
+    public void The_final_arena_stays_dormant_until_the_bell_is_illuminated_or_touched()
     {
         var world = Arena();
-        WaitForRise(world);
-        Assert.Equal(world.ArenaCenter, world.Boss!.Position);
+        var boss = world.Boss!;
+        Assert.Equal(BodyForm.HollowMoon, boss.Spec.Form);
+        for (int i = 0; i < 2 * PlaneWorld.TickRate; i++) world.Step(default);
+        Assert.Equal(BossStage.Waiting, boss.Stage);
+        Assert.Equal(world.ArenaCenter, boss.Position);
         Assert.Empty(world.Shots);
+        Assert.Empty(world.MurkShots);
         Assert.Empty(world.Murklings);
         Assert.Empty(world.ReefFish);
         Assert.Empty(world.Map.Holes);
         Assert.False(world.CanDive);
         Assert.False(world.Map.IsOpen(Vector2.Zero));
-        Assert.Equal(LightPips.MaxHalves(world.Run.MaxHp), LightPips.Halves(world.Player.Hp));
 
-        const float reach = 0.6f;
-        void StandOnArm() => world.Player.Position = world.ArenaCenter + BedrockBoss.Point(0, reach, world.Boss.StageTime + PlaneWorld.Dt);
-        StandOnArm();
-        int before = LightPips.Halves(world.Player.Hp);
-        world.Step(default);
-        Assert.Equal(before - 2, LightPips.Halves(world.Player.Hp));
-        Assert.Equal(DamageSource.BossTentacle, world.LastHitSource);
-        StandOnArm();
-        world.Step(default);
-        Assert.Equal(before - 2, LightPips.Halves(world.Player.Hp));
-
-        world.Player.Hp = 2f * LightPips.Half;
-        world.Player.HurtTimer = 0f;
-        StandOnArm();
-        world.Step(default);
-        Assert.True(world.Defeated);
-        Assert.False(world.RunWon);
-        Assert.Contains(world.Events, e => e.Type == PlaneEventType.PlayerDefeated);
+        world.Player.Position = boss.Position + Vector2.UnitY * 5f;
+        world.Step(new PlaneInput { Beam = true, Aim = -Vector2.UnitY });
+        Assert.Equal(BossStage.Drop, boss.Stage);
+        Assert.True(boss.HollowMoon!.Illuminated);
+        Assert.Contains(world.Events, e => e.Type == PlaneEventType.BattleBegan);
+        Wake(Arena());
     }
 
     [Fact]
-    public void A_shot_to_the_exposed_pearl_wins_and_freezes_the_run()
+    public void The_summoning_stops_for_three_seconds_and_waits_for_the_whole_brood()
     {
         var world = Arena();
-        WaitForRise(world);
-        var boss = world.Boss!;
-        Assert.Equal(BedrockBoss.Health, boss.Hp);
-        Assert.True(boss.Open);
-        world.DebugHurtBoss(BedrockBoss.Health - 1f);
-        world.Player.Position = boss.PearlAt + Vector2.UnitY * 4f;
-        for (int i = 0; i < 80 && !world.RunWon; i++) world.Step(new PlaneInput { Fire = true, Aim = -Vector2.UnitY });
+        var boss = Wake(world);
+        var moon = boss.HollowMoon!;
+        world.DebugHurtBoss(boss.MaxHp / 4f);
+        Assert.Equal(2, boss.Phase);
+        StepUntil(world, () => boss.Act == BossAct.Telegraph && moon.Attack == HollowMoonAttack.Summon);
+        var origin = boss.Position;
+        float hp = boss.Hp;
+        world.DebugHurtBoss(30f);
+        Assert.Equal(hp - 30f, boss.Hp);
+        for (int i = 0; i < HollowMoonBoss.SummonSeconds * PlaneWorld.TickRate - 2; i++) world.Step(default);
+        Assert.Equal(origin, boss.Position);
+        Assert.Empty(world.MurkShots);
+        Assert.Empty(world.Murklings);
+        StepUntil(world, () => world.Murklings.Count > 0);
+        Assert.Equal(HollowMoonBoss.SummonCount, world.Murklings.Count);
+        Assert.Contains(world.Events, e => e.Type == PlaneEventType.HollowMoonWave);
+        Assert.All(world.Murklings, m => Assert.True(m.Activated));
+        world.Murklings.RemoveRange(1, HollowMoonBoss.SummonCount - 1);
+        for (int i = 0; i < 2 * PlaneWorld.TickRate; i++) world.Step(default);
+        Assert.Single(world.Murklings);
+        Assert.False(boss.Act == BossAct.Telegraph && moon.Attack == HollowMoonAttack.Summon);
+        world.Murklings.Clear();
+        StepUntil(world, () => boss.Act == BossAct.Telegraph && moon.Attack == HollowMoonAttack.Summon);
+    }
+
+    [Fact]
+    public void The_last_phases_recall_projectiles_and_copy_a_snap_before_the_fight_can_end()
+    {
+        var world = Arena();
+        var boss = Wake(world);
+        var moon = boss.HollowMoon!;
+        world.DebugHurtBoss(boss.MaxHp);
+        world.Step(default);
+        world.DebugHurtBoss(boss.MaxHp);
+        Assert.Equal(3, boss.Phase);
+        StepUntil(world, () => boss.Act == BossAct.Telegraph && moon.Attack == HollowMoonAttack.Recall);
+        Assert.Contains(moon.Paths, p => p.Count > 2);
+        StepUntil(world, () => boss.Act == BossAct.Window && world.MurkShots.Exists(s => s.HollowMoon is not null));
+        world.DebugHurtBoss(boss.MaxHp);
+        Assert.Equal(4, boss.Phase);
+        world.Step(new PlaneInput { SnapArm = true, Aim = Vector2.UnitX, SnapArmAim = Vector2.UnitX });
+        StepUntil(world, () => boss.Act == BossAct.Telegraph && moon.Attack == HollowMoonAttack.MirrorSnap);
+        StepUntil(world, () => world.Events.Exists(e => e.Type == PlaneEventType.HollowMoonSnap));
+        world.DebugHurtBoss(boss.MaxHp);
         Assert.True(world.RunWon);
         Assert.False(world.Defeated);
         Assert.Contains(world.Events, e => e.Type == PlaneEventType.BossFreed);
@@ -119,5 +154,35 @@ public class RunFinaleTests
         world.Step(new PlaneInput { Dive = true });
         Assert.Equal(finished, world.Tick);
         Assert.Empty(world.Events);
+    }
+
+    [Fact]
+    public void Repeat_encounters_add_one_unique_pearl_and_resuming_keeps_the_same_encounter()
+    {
+        var catalog = ItemCatalog.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "items.json")));
+        var profile = new Profile();
+        var first = Arena(catalog);
+        first.BeginHollowMoonEncounter(profile, previousEncounter: 0);
+        Assert.Empty(first.Boss!.HollowMoon!.Pearls);
+        var second = Arena(catalog);
+        second.BeginHollowMoonEncounter(profile, previousEncounter: 0);
+        string retained = Assert.Single(second.Boss!.HollowMoon!.Pearls);
+        var restored = Arena(catalog);
+        restored.LoadState(restored.SaveAnchors(), second.SaveState(second.SaveAnchors()));
+        restored.BeginHollowMoonEncounter(profile, previousEncounter: 2);
+        Assert.Equal(retained, Assert.Single(restored.Boss!.HollowMoon!.Pearls));
+        Assert.Equal(2, profile.HollowMoonEncounters);
+
+        var third = Arena(catalog);
+        third.BeginHollowMoonEncounter(profile, previousEncounter: 0);
+        Assert.Equal(2, third.Boss!.HollowMoon!.Pearls.Count);
+        Assert.Equal(retained, third.Boss.HollowMoon.Pearls[0]);
+        Assert.NotEqual(retained, third.Boss.HollowMoon.Pearls[1]);
+    }
+
+    static void StepUntil(PlaneWorld world, Func<bool> reached)
+    {
+        for (int i = 0; i < 8 * PlaneWorld.TickRate && !reached(); i++) world.Step(default);
+        Assert.True(reached());
     }
 }

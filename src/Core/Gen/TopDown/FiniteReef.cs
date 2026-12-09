@@ -32,14 +32,15 @@ public sealed partial class FiniteReef
     readonly record struct Shape(Vector2 Center, Vector2 Radii);
     readonly record struct Passage(Vector2 Across, Vector2 Center);
     readonly record struct Relief(Vector2 At, Vector2 Radii, float Angle, int Offset);
-    readonly record struct ReefKey(ulong Seed, BiomeCatalog? Catalog, string Order, bool CrossoverRock);
+    readonly record struct ReefKey(ulong Seed, BiomeCatalog? Catalog, string Order, bool CrossoverRock, bool PlannedSky, bool Secrets);
 
-    public static FiniteReef For(ulong seed, BiomeCatalog? catalog = null, IReadOnlyList<string>? orderedIds = null, bool? crossoverRock = null)
+    public static FiniteReef For(ulong seed, BiomeCatalog? catalog = null, IReadOnlyList<string>? orderedIds = null,
+        bool? crossoverRock = null, bool skyOpenings = true, bool secretChambers = true)
     {
         if (catalog is null && orderedIds is not null) throw new ArgumentException("A saved habitat order needs its catalog.", nameof(catalog));
         var saved = orderedIds?.ToArray();
         bool crossover = crossoverRock ?? CrossoverRock;
-        var key = new ReefKey(seed, catalog, saved is null ? "" : string.Join("\n", saved), crossover);
+        var key = new ReefKey(seed, catalog, saved is null ? "" : string.Join("\n", saved), crossover, skyOpenings, secretChambers);
         Lazy<FiniteReef> reef;
         lock (Recent)
         {
@@ -47,7 +48,7 @@ public sealed partial class FiniteReef
             while (earlier is not null && earlier.Value.Key != key) earlier = earlier.Next;
             if (earlier is null)
             {
-                reef = new Lazy<FiniteReef>(() => new FiniteReef(seed, catalog, saved, crossover));
+                reef = new Lazy<FiniteReef>(() => new FiniteReef(seed, catalog, saved, crossover, skyOpenings, secretChambers));
                 Recent.AddFirst((key, reef));
                 if (Recent.Count > CacheLimit) Recent.RemoveLast();
             }
@@ -61,7 +62,7 @@ public sealed partial class FiniteReef
         return reef.Value;
     }
 
-    FiniteReef(ulong seed, BiomeCatalog? catalog, string[]? orderedIds, bool crossoverRock)
+    FiniteReef(ulong seed, BiomeCatalog? catalog, string[]? orderedIds, bool crossoverRock, bool skyOpenings, bool secretChambers)
     {
         var rng = new Rng(seed);
         _noiseSeed = (uint)rng.Stream("cave density").NextU64();
@@ -73,12 +74,17 @@ public sealed partial class FiniteReef
         for (int band = 1; band <= Bands; band++)
             BuildPlane(band, rng.Stream($"chambers {band}"), rng.Stream($"places {band}"));
         BlendPlanes();
+        HasPlannedSky = skyOpenings;
+        if (skyOpenings) CarveSkyOpenings();
+        ReadSky();
         if (catalog is not null)
         {
             Catalog = catalog;
             Layout = BiomeLayout.Plan(this, seed, catalog, orderedIds);
             PlanBiomeLandmarks(Layout, seed);
         }
+        HasSecretChambers = secretChambers;
+        if (secretChambers) CarveSecretChambers(rng.Stream("secret chambers"));
     }
 
     public Vector2 Boss { get; }
@@ -89,7 +95,13 @@ public sealed partial class FiniteReef
     public IReadOnlyList<ReefPlace> Places(int band) => _places[band];
     public bool Contains(long x, long z, long y) => InLattice(x, z, y) && _inside[Index((int)x, (int)z, (int)y)];
     public bool IsBoundary(long x, long z, long y) => InLattice(x, z, y) && _boundary[Index((int)x, (int)z, (int)y)];
-    public float Sample(long x, long z, long y) => InLattice(x, z, y) ? _density[Index((int)x, (int)z, (int)y)] : Solid;
+    public float Sample(long x, long z, long y)
+    {
+        if (InLattice(x, z, y)) return _density[Index((int)x, (int)z, (int)y)];
+        if (HasPlannedSky && y < MinSampleDepth && InLattice(x, z, MinSampleDepth))
+            return _density[Index((int)x, (int)z, MinSampleDepth)] < 0f ? -1.15f : Solid;
+        return Solid;
+    }
 
     public BiomeBlend? BiomeBlendAt(Vector2 at, float band) => Layout?.At(at, band);
 

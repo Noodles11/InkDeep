@@ -49,7 +49,10 @@ public sealed partial class PlaneWorld
             : (new Vector2(LevelMap.RimWidth + edge), new Vector2(Map.Size - LevelMap.RimWidth - edge));
         for (float y = lo.Y; y < hi.Y; y += step)
         for (float x = lo.X; x < hi.X; x += step)
-            yield return new Vector2(x, y);
+        {
+            var at = new Vector2(x, y);
+            if (!Map.ReservesSecret(at)) yield return at;
+        }
     }
 
     /// <summary>A tile's features: its box (in the window plus <see cref="_shifted"/>, so it holds still), and the shift when it was parked.</summary>

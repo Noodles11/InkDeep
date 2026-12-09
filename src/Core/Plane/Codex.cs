@@ -115,6 +115,8 @@ public static class Codex
             "A boss that hides in its arena. Find it before you can find its pearl."),
         E("boss:TheTreasure", CodexSection.Bosses, "The Treasure", "Something precious went bad.",
             "A boss made of treasure. Its pearl is the prize at its heart."),
+        E("boss:HollowMoon", CodexSection.Bosses, "The Hollow Moon", "Four red lights in Bedrock.",
+            "Its bell goes dark one gonad at a time. Watch the water for the return of its ink and the direction of its next strike."),
 
         // ── Reef life ──
         E("fish:Clownfish", CodexSection.ReefLife, "Clownfish", "Home is an anemone.",
@@ -245,6 +247,7 @@ public static class Codex
     {
         PlaneProfileRecorder.MobId => "mob:pufferling",
         PlaneProfileRecorder.QueenClamId => "boss:TheLid",
+        OctoShoots.Core.Bosses.HollowMoonBoss.Id => "boss:HollowMoon",
         _ => null,
     };
 
@@ -253,6 +256,7 @@ public static class Codex
     {
         "mob:pufferling" => PlaneProfileRecorder.MobId,
         "boss:TheLid" => PlaneProfileRecorder.QueenClamId,
+        "boss:HollowMoon" => OctoShoots.Core.Bosses.HollowMoonBoss.Id,
         _ => null,
     };
 }

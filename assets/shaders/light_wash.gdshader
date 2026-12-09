@@ -5,6 +5,8 @@
 shader_type spatial;
 render_mode blend_mix, unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
+#include "res://assets/shaders/her_weapon_light.gdshaderinc"
+
 varying vec4 v_col;
 varying float v_seed;
 
@@ -32,6 +34,6 @@ void fragment() {
 	float r = abs(x) / wander;
 	float blot = 0.7 + 0.6 * noise(vec2(s * 1.6 + v_seed * 2.0, x * 1.5));
 	float a = exp(-r * r * 2.2) * blot;
-	ALBEDO = mix(v_col.rgb, vec3(0.95, 0.5, 0.16), 0.55);
+	ALBEDO = weapon_light_colour(mix(v_col.rgb, vec3(0.95, 0.5, 0.16), 0.55));
 	ALPHA = clamp(a * v_col.a * 0.5, 0.0, 0.7);
 }

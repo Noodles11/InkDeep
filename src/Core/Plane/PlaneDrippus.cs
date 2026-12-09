@@ -120,7 +120,7 @@ public sealed partial class PlaneWorld
             if (!CanBrood(boss)) break;
             var at = boss.Position + dir * (boss.Radius * DrippusTuning.Body + BlightTuning.MurkRadius + 0.2f);
             for (int k = 0; k < 4 && !Clear(at, BlightTuning.MurkRadius); k++) at = Vector2.Lerp(at, boss.Position, 0.25f);
-            var m = Bud(at, -1, drink: false, born: true)!;
+            if (Bud(at, -1, drink: false, born: true) is not { } m) continue;
             m.Brood = true;
             m.Velocity = dir * 5f;
             m.Shaken = 0.4f;

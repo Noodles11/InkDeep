@@ -2,10 +2,9 @@
 // each pixel's line of sight through the cone. At each step the water there glows by as much light as gets to it:
 // none where the ray of her light to it was stopped first (shadow: the reach of each ray of a grid over the cone, so
 // every creature casts its own round shadow down the beam, and rock and the seabed stop it), brightest down the cone's
-// middle and soft to nothing at its rim, dimming with the distance as light does (spreading out, and taken up by the
-// water), and a little brighter seen against the way it travels (the water scatters it mostly forward). Tiny motes of
-// plankton drift in it, sparkling only where her light reaches them. The light on what it lands on is the spotlight's
-// and the reef's own (rs_beam), shadowed alike. The march stops at the reef in front (the depth), so nothing behind
+// middle and soft to nothing at its rim. The water absorbs light with distance and scatters it mostly forward.
+// The spotlight and the reef shader (rs_beam) light the surfaces it reaches. The march stops at the reef in front,
+// so nothing behind
 // rock shows and nothing has a hard edge.
 //   tint       her light's colour
 //   strength   how bright (0: off; the view eases it in and out)
@@ -17,6 +16,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, depth_test_disabled, shadows_disabled, fog_disabled;
 
 #include "res://assets/shaders/lantern_optics.gdshaderinc"
+#include "res://assets/shaders/her_weapon_light.gdshaderinc"
 
 uniform bool passage_lighting = false;
 uniform bool clear_below = false;
@@ -60,7 +60,6 @@ void vertex() {
 	v_out = mat3(MODEL_MATRIX) * NORMAL;
 }
 
-float bv_hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 
 // How much of her light gets to a point (v: from her bell), 0..1: inside the cone, softly to its rim, and not shaded.
 float light_at(vec3 v, vec3 across, out float dist, out float dark) {
@@ -121,6 +120,7 @@ float view_water_distance(float t, vec3 cam, vec3 ray) {
 
 void fragment() {
 	if (strength <= 0.0001) discard;
+	vec3 beam_rgb = weapon_light_colour(tint);
 	// The line of sight: from the eye (perspective), or straight along the view from this pixel's own point on the
 	// camera's plane (orthographic: the crossover's straight-down view, whose rays run parallel).
 	bool ortho = PROJECTION_MATRIX[3][3] > 0.5;
@@ -169,9 +169,8 @@ void fragment() {
 	// Each pixel starts a little differently along its line (no banding).
 	float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))) + TIME * 0.618);
 	float g = forward, g2 = g * g;
-	float glow = 0.0, sparkle = 0.0, gloom = 0.0, spine = 0.0;
+	float glow = 0.0, gloom = 0.0, spine = 0.0;
 	vec3 scattered = vec3(0.0);
-	vec3 drift = vec3(TIME * 0.11, TIME * 0.04, TIME * 0.07);
 	for (int i = 0; i < STEPS; i++) {
 		float t = t_in + (float(i) + jitter) * step_len;
 		vec3 p = cam + d * t;
@@ -195,16 +194,6 @@ void fragment() {
 			vec3 trans = optics_transmission(beam_extinction, dist) * optics_transmission(view_extinction, view_water_distance(t, cam, d));
 			scattered += trans * l * phase * water_scatter * step_len / (4.0 * 3.14159265);
 		}
-		// Plankton: a mote in this step's cell of the water, if near the line of sight, catching the light.
-		vec3 cell_at = (p + drift) * 3.2;
-		vec3 cell = floor(cell_at);
-		float seed = bv_hash(cell);
-		if (seed > 0.95) {
-			vec3 mote = (cell + 0.5 + (vec3(bv_hash(cell + 3.1), bv_hash(cell + 7.7), bv_hash(cell + 1.3)) - 0.5) * 0.7) / 3.2 - drift;
-			float off = length(cross(mote - cam, d));
-			float twinkle = 0.5 + 0.5 * sin(TIME * (2.0 + 3.0 * seed) + seed * 50.0);
-			sparkle += l * twinkle * (1.0 - smoothstep(0.012, 0.03, off));
-		}
 	}
 	if (passage_lighting) {
 		vec3 direct = vec3(0.0);
@@ -222,15 +211,15 @@ void fragment() {
 			}
 		}
 		// Calibrate the scene lamp's exposure once. Biome and path data determine hue and reach.
-		ALBEDO = (tint * (scattered + direct * 0.34) * 560.0 + BLACK_SUN * black_sun * gloom * 0.10
-			+ tint * sparkle * 0.09) * strength;
+		ALBEDO = (beam_rgb * (scattered + direct * 0.34) * 560.0 + BLACK_SUN * black_sun * gloom * 0.10) * strength;
 		ALPHA = 1.0;
 	} else {
 		float haze = 1.0 - exp(-density * glow * (clear_below ? 1.24 : 1.0));
 		float dusk = black_sun * (1.0 - exp(-density * 2.5 * gloom));
-		vec3 core = clear_below ? vec3(1.0, 0.93, 0.74) * 1.22 : vec3(1.0);
-		ALBEDO = mix(mix(tint, core, clamp(sparkle * 0.6 + (clear_below ? 0.44 * haze : 0.0), 0.0, 1.0)), BLACK_SUN, dusk / max(haze + dusk, 1e-4));
+		vec3 core = weapon_light_core(clear_below ? vec3(1.0, 0.93, 0.74) * 1.22 : vec3(1.0));
+		vec3 haze_color = mix(beam_rgb, core, clear_below ? 0.44 * haze : 0.0);
+		ALBEDO = mix(haze_color, BLACK_SUN, dusk / max(haze + dusk, 1e-4));
 		ALBEDO += core * (1.0 - exp(-0.42 * spine)) * 0.85;
-		ALPHA = clamp(strength * (haze + dusk + sparkle * 0.8), 0.0, 1.0);
+		ALPHA = clamp(strength * (haze + dusk), 0.0, 1.0);
 	}
 }

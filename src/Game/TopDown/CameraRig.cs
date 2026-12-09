@@ -77,7 +77,7 @@ public partial class CameraRig : Node3D
         // (North up, no yaw: the screen's directions are the swim plane's.)
         return new System.Numerics.Vector2(screen.X, screen.Y);
     }
-    public const float FlatTilt = 56f;
+    public const float FlatTilt = 90f;
     /// <summary>A wide lens near (0.118.0; 35° at 55 m before): the swim plane framed as before, the reef's layers drawn apart by their parallax.</summary>
     public const float Fov = 50f;
 
@@ -155,6 +155,7 @@ public partial class CameraRig : Node3D
     /// <summary>The reduced-motion setting: no refraction wobble in the water.</summary>
     /// <summary>Debug: the floor's fog and depth blur on (the game's look) or off (the floor seen clear).</summary>
     public void SetFloorFog(bool on) => _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("floor_fog"), on);
+    public void SetDarkArena(bool dark) => _post.SetShaderParameter(SN.Of("dark_arena"), dark);
 
     /// <summary>
     /// The showcase reef (docs/VISUAL-SHOWCASE.md): crisp, as the references are — the deeps barely blurred, a thin

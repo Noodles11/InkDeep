@@ -7,6 +7,8 @@
 shader_type spatial;
 render_mode blend_add, unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
+#include "res://assets/shaders/her_weapon_light.gdshaderinc"
+
 instance uniform float lantern = 0.5;
 instance uniform float warmth = 0.0;
 instance uniform float ink = 0.0;
@@ -76,15 +78,15 @@ void fragment() {
 	// The twinkle, turning (whirling for a boomerang).
 	float a = TIME * 1.3 * spin + seed * 6.28;
 	float tw = star(lp, points, a) * (points > 4.5 ? 1.35 : 0.65);
-	vec3 hue = mix(gold, vec3(1.0, 0.95, 0.84), clamp(warmth, 0.0, 1.0));
-	vec3 col = vec3(1.0, 0.98, 0.93) * core * 2.4 + hue * (glow + tw) * 1.4;
+	vec3 hue = weapon_light_colour(mix(gold, vec3(1.0, 0.95, 0.84), clamp(warmth, 0.0, 1.0)));
+	vec3 col = weapon_light_core(vec3(1.0, 0.98, 0.93)) * core * 2.4 + hue * (glow + tw) * 1.4;
 	float alpha = core + glow + tw;
 	// A charged pearl: a ring of nacre round the light, its lustre turning pink to gold.
 	if (pearl > 0.0) {
 		float ring = exp(-pow((r - 0.42) / 0.07, 2.0));
 		float ang = atan(lp.y, lp.x);
 		vec3 nacre = mix(vec3(1.0, 0.78, 0.86), vec3(1.0, 0.9, 0.62), 0.5 + 0.5 * sin(ang * 2.0 + TIME * 2.0 + seed));
-		col += nacre * ring * pearl * 1.3;
+		col += weapon_light_core(nacre) * ring * pearl * 1.3;
 		alpha += ring * pearl * 0.8;
 	}
 	col = mix(col, col * vec3(0.55, 0.3, 0.9) * 0.6, ink);

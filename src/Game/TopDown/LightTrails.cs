@@ -103,6 +103,7 @@ public partial class LightTrails : Node3D
     {
         _washMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/light_wash.gdshader"), RenderPriority = 0 };
         _lightMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/light_stroke.gdshader"), RenderPriority = 1 };
+        _lightMat.SetShaderParameter("use_weapon_tint", true);
         _view = new MeshInstance3D
         {
             Mesh = _mesh,

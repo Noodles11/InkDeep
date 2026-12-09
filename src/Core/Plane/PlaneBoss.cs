@@ -214,7 +214,7 @@ public sealed partial class PlaneBoss
 
     /// <summary>Where her light must strike it, and how near: its pearl (its whole body, for a body of ink).</summary>
     public Vector2 LightAt => Spec.Exposure == Exposure.Whole ? Position : PearlAt;
-    public float LightReach => Spec.Exposure == Exposure.Whole ? Radius * DrippusTuning.Body : Spec.PearlRadius;
+    public float LightReach => HollowMoon is not null ? Radius : Spec.Exposure == Exposure.Whole ? Radius * DrippusTuning.Body : Spec.PearlRadius;
 
     /// <summary>
     /// Every boss holds a corrupted pearl (docs/CORRUPTION.md): it is what makes it fight, the one place her light can
@@ -357,6 +357,7 @@ public sealed partial class PlaneWorld
     void SpawnBoss(BossSpec spec)
     {
         Boss = new PlaneBoss { Spec = spec, Position = ArenaCenter, Hp = spec.Hp, MaxHp = spec.Hp, TelegraphLength = spec.Telegraph };
+        if (spec.Form == BodyForm.HollowMoon) Boss.HollowMoon = new HollowMoonState { BodyScale = BodyScale };
         if (IsDrippus(Boss)) Boss.Mass = DrippusTuning.Mass;
         // It lies with its opening toward the screen (south, the camera's side), so the pearl shows.
         _bossRng = new Rng(Map.Seed ^ 0xB055C1A3UL ^ ((ulong)Map.Level << 24) ^ ((ulong)Map.Depth << 32) ^ ((ulong)Map.Attempt << 50));
@@ -393,7 +394,8 @@ public sealed partial class PlaneWorld
         boss.HitFlash -= Dt;
         if (Map.FinalArena)
         {
-            StepBedrockBoss(boss);
+            if (boss.HollowMoon is { } moon) StepHollowMoon(boss, moon);
+            else StepBedrockBoss(boss);
             return;
         }
         const float intro = PlaneBossTuning.DropDelay;
@@ -1129,6 +1131,15 @@ public sealed partial class PlaneWorld
     {
         var boss = Boss;
         if (boss is null || boss.Stage != BossStage.Fight) return false;
+        if (boss.HollowMoon is not null)
+        {
+            if (shot.Struck == boss || !Reaches(shot, boss.Position, boss.Radius)) return false;
+            DamageBoss(boss, HitDamage(shot), shot.Velocity);
+            ShotImpact(shot, boss);
+            if (shot.Pierce) shot.Struck = boss;
+            else Pop(shot, boss.Position - shot.Position);
+            return true;
+        }
         if (IsDrippus(boss)) return ShotHitsDrippus(boss, shot);
         // Aloft in a dusk rise, it is off her plane: her light passes under it.
         if (boss.Aloft) return false;
@@ -1207,6 +1218,11 @@ public sealed partial class PlaneWorld
     {
         if (Map.FinalArena && Player.Hp <= 0f) return;
         if (boss.Stage != BossStage.Fight) return;
+        if (boss.HollowMoon is { } moon)
+        {
+            DamageHollowMoon(boss, moon, damage, dir, quiet);
+            return;
+        }
         boss.Hp -= damage;
         boss.LostThisAct += damage;
         boss.HitFlash = PlaneCombatTuning.HitFlash;
@@ -1303,6 +1319,13 @@ public sealed partial class PlaneWorld
         // the water burst with it.
         foreach (var s in Shots)
             if (s.BossPearl) s.Life = 0f;
+        if (boss.HollowMoon is not null)
+        {
+            foreach (var shot in MurkShots)
+                if (shot.HollowMoon is not null) shot.Life = 0f;
+            foreach (var mob in Murklings)
+                if (mob.SummonedByHollowMoon) mob.Alive = false;
+        }
         Bombs.RemoveAll(b => b.FromBoss);
         if (IsDrippus(boss)) FreeDrippus(boss);
         if (Corruption is { } field && ArenaArea is { } arena) field.Clear(arena.Cells);

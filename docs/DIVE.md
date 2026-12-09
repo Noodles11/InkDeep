@@ -26,8 +26,8 @@ landmarks can be pinned for a return visit. See [Biomes](BIOMES.md) for the habi
 - **No tutorial, no levels** (0.130.0, 0.132.0). Every dive, a new jelly's first included, starts in Depth 1
   (`Dives.StartOf`, `LevelId.FirstRun`), and the tutorial's code is gone. A dive saved before 0.132.0 takes up at the
   depth she saw, at its start.
-- **The finale.** In a new run a shaft at Depth 10 sweeps 21 m down to the enclosed Depth 11 arena. Entering the
-  arena starts the fight with the Bedrock Leviathan. Freeing it ends the run in victory, and losing the last light
+- **The finale.** In a new run a shaft at Depth 10 sweeps 21 m down to the dark Depth 11 arena. Clementine wakes
+  the Hollow Moon with light or by touching it. Defeating it ends the run in victory, and losing the last light
   pip ends it in defeat. Both clear the suspended run and show the result. Use `--run-depth=10` or
   `--run-depth=11` to jump to either depth in a verification run. Legacy saves keep the Silent Reef and its
   63 m descent.
@@ -90,6 +90,10 @@ small yellow dots (0.175.0). Red dots follow living Murklings once they activate
 controller shoulders to switch between Here and Below. The lower view keeps the same bearing and scale, shows the
 local landing if there is one. On an enclosed reef, discovered shafts can be pinned on the chart and the HUD
 reports when the swimmer reaches a dive site.
+
+Secret chambers (0.211.0) stay covered by rock and off both chart views until Clementine swims inside.
+Look for a faint sliver where light meets a reef wall. An aligned dash goes through the thin lip in either direction.
+The chart records the room on entry and keeps it marked when the shells are gathered.
 
 ## 4. Havens
 

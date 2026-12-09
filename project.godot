@@ -56,6 +56,10 @@ her_light={
 "type": "vec3",
 "value": Vector3(1, 0.769, 0.42)
 }
+her_weapon_tint={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 her_burn_tint={
 "type": "vec4",
 "value": Vector4(1, 0.769, 0.42, 0)
@@ -367,6 +371,54 @@ reef_plane_y={
 reef_player={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
+}
+reef_darkness_on={
+"type": "bool",
+"value": false
+}
+reef_sky_mask={
+"type": "sampler2D",
+"value": ""
+}
+reef_sky_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 1)
+}
+reef_reveal_mask={
+"type": "sampler2D",
+"value": ""
+}
+reef_reveal_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 1)
+}
+reef_beam_field={
+"type": "sampler2D",
+"value": ""
+}
+reef_beam_count={
+"type": "int",
+"value": 0
+}
+reef_beam_bounds={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+reef_outline_scale={
+"type": "float",
+"value": 1.0
+}
+reef_secret_open_y={
+"type": "float",
+"value": -1000.0
+}
+reef_secret_crack={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 0)
+}
+reef_secret_light={
+"type": "float",
+"value": 0.0
 }
 reef_camera_back={
 "type": "vec3",

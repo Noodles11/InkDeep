@@ -6,6 +6,7 @@ shader_type spatial;
 render_mode cull_back;
 
 #include "res://assets/shaders/reef_surface.gdshaderinc"
+#include "res://assets/shaders/reef_density.gdshaderinc"
 
 uniform bool debug_normals = false;
 /// The see floor (no longer laid: the cut never takes the floor).
@@ -121,30 +122,6 @@ float see_hatch(vec2 w, float d, float ppm) {
 	return stroke * (1.0 - smoothstep(reach - 0.05, reach + 0.03, d));
 }
 
-float sample_grid(ivec3 cell, int row) {
-	return texelFetch(density_field, ivec2(cell.x + 1, (cell.y + 1) * row + cell.z + 1), 0).r;
-}
-
-// The rock's density at a lattice point (cells), interpolated over the same tetrahedron as the wall mesh (ReefMesher):
-// the largest to the smallest fractional axis picks it.
-float section_density(vec3 point) {
-	int row = textureSize(density_field, 0).x;
-	ivec3 cell = ivec3(floor(point));
-	vec3 f = fract(point);
-	float xy = step(f.y, f.x);
-	float xz = step(f.z, f.x);
-	float yz = step(f.z, f.y);
-	vec3 first = vec3(xy * xz, (1.0 - xy) * yz, (1.0 - xz) * (1.0 - yz));
-	vec3 last = vec3((1.0 - xy) * (1.0 - xz), xy * (1.0 - yz), xz * yz);
-	float hi = dot(f, first);
-	float lo = dot(f, last);
-	float mid = dot(f, vec3(1.0) - first - last);
-	return sample_grid(cell, row) * (1.0 - hi)
-		+ sample_grid(cell + ivec3(first), row) * (hi - mid)
-		+ sample_grid(cell + ivec3(vec3(1.0) - last), row) * (mid - lo)
-		+ sample_grid(cell + ivec3(1), row) * lo;
-}
-
 // How surely a point over her plane hangs over her water (0 over her plane's rock or out of this tile's field, 1 over
 // her water): the density at her plane straight under it, read from this tile's field (which holds her plane in its
 // margin when the tile lies over it).
@@ -153,7 +130,7 @@ float over_her_water(vec3 p, vec3 tile) {
 	vec3 grid = vec3((p.x - tile.x) / 2.0, (tile.y - reef_plane_y) / 7.0, (p.z - tile.z) / 2.0);
 	if (grid.y < -1.0 || grid.y >= float(REEF_STEPS) + 1.0) return 0.0;
 	// (By its sign: open water at her plane can hold a density barely under zero.)
-	return section_density(grid) < 0.0 ? 1.0 : 0.0;
+	return reef_section_density(density_field, grid, tile.y) < 0.0 ? 1.0 : 0.0;
 }
 
 // How far into an opening's dark a point of the ground lies (0 outside, 1 black): along its passage, under its roof.
@@ -195,7 +172,7 @@ void fragment() {
 		// derivatives hold along its edge; the branch is the whole mesh's).
 		float density = 1.0;
 		if (is_volume_cap > 0.5) {
-			density = section_density(grid_position);
+			density = reef_section_density(density_field, grid_position, MODEL_MATRIX[3].y);
 			float slope = length(vec2(dFdx(density), dFdy(density))) * ppm;
 			if (density < 0.0) discard;
 			into = min(density / max(slope, 1e-3), CAP_DEPTH);

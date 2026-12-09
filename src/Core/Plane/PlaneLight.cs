@@ -663,24 +663,24 @@ public sealed partial class PlaneWorld
     /// How far one line of her light gets from a point along a way before something stops it (its full reach if nothing):
     /// rock, a sealed wall or a pot (found to a few centimetres), or a creature's body across it (unless her light
     /// pierces). Her beam is drawn as a fan of such lines, so its end follows the edge of whatever it falls on, and what
-    /// is not in the way of a line lets it on past (BeamView). <paramref name="hit"/>: something stopped it.
+    /// is not in the way of a line lets it on past (BeamView). The renderer can trace its own smooth terrain contour.
     /// </summary>
-    public float LineReach(Vector2 from, Vector2 dir, float range, out bool hit)
+    public float LineReach(Vector2 from, Vector2 dir, float range, out bool hit, Func<Vector2, bool>? terrainBlocks = null)
     {
         hit = false;
         float len = range;
         // Rock, coarse then narrowed down.
-        const float step = 0.35f;
+        float step = terrainBlocks is null ? 0.35f : 0.24f;
         float open = 0f;
         for (float t = step; t < range; t += step)
         {
-            if (Stops(from + dir * t))
+            if (Stops(from + dir * t, terrainBlocks))
             {
                 float lo = open, hi = t;
                 for (int k = 0; k < 5; k++)
                 {
                     float mid = (lo + hi) * 0.5f;
-                    if (Stops(from + dir * mid)) hi = mid;
+                    if (Stops(from + dir * mid, terrainBlocks)) hi = mid;
                     else lo = mid;
                 }
                 len = lo;
@@ -714,9 +714,9 @@ public sealed partial class PlaneWorld
     /// <summary>Whether her light is stopped at a point of her plane (rock, a sealed wall's rock, a pot).</summary>
     public bool StopsLight(Vector2 q) => Stops(q);
 
-    bool Stops(Vector2 q)
+    bool Stops(Vector2 q, Func<Vector2, bool>? terrainBlocks = null)
     {
-        if (!Map.IsOpen(q)) return true;
+        if (terrainBlocks?.Invoke(q) ?? !Map.IsOpen(q)) return true;
         // (A plain loop: this is asked thousands of times a frame, and a lambda would make garbage each time.)
         for (int i = 0; i < _rocks.Count; i++)
             if (_rocks[i].Contains(q)) return true;

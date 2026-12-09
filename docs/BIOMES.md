@@ -2,8 +2,8 @@
 
 The dive seed selects Sunlit Reef and four other habitats from [data/biomes.json](../data/biomes.json). Their
 boundaries run through the same continuous terrain that Clementine swims through. A habitat can run sideways
-across a depth and carry on through several depths. The Bedrock Leviathan's arena blends into its own lighting
-as she descends to Depth 11.
+across a depth and carry on through several depths. The descent to Depth 11 takes Clementine into the Hollow Moon's
+unlit Bedrock arena.
 
 ## What Clementine finds
 

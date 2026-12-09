@@ -1,8 +1,9 @@
 // The reef's boundary at her plane on an open level (0.141.0; ReefStreamer, the plane cap's next pass): where the reef
 // meets her plane, the very edge the sim collides with (OpenSea.Fill, the density at her plane ≥ 0), drawn everywhere over
 // the rock that would hide it (no depth test): thin and faint toward the screen's edge, plainer the closer to her, and
-// thicker and brighter still where her light falls on it (any of it: her aura or her beam, reef_show's reef_lit; her lamp, her_reach). Pale, never brighter
-// than her. (0.146.0) In the depth's hue (ReefLook.Grade) away from her, white as it thickens near her or in her light;
+// thicker and brighter still where light falls on it. The beam widens the lit face according to its cross-section
+// and the wall's density above and below the swim plane. In the depth's hue (ReefLook.Grade) away from her,
+// white as it thickens near her or in her light;
 // its course rounded (the density blended smoothly across the lattice, not by its tetrahedra), so it has no sharp corners.
 // (0.148.0) She never shows past it: where she comes within line_her_radius of it (or past it), the line round her is
 // pushed back till it clears her by that much, the push easing off over line_bend metres, so it stretches smoothly in
@@ -14,11 +15,15 @@ render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, blen
 #include "res://assets/shaders/sunlight.gdshaderinc"
 #include "res://assets/shaders/level_frame.gdshaderinc"
 #include "res://assets/shaders/reef_show.gdshaderinc"
+#include "res://assets/shaders/reef_darkness.gdshaderinc"
+#include "res://assets/shaders/reef_density.gdshaderinc"
 
 uniform sampler2D density_field : filter_nearest, repeat_disable;
 uniform vec3 line_colour = vec3(0.86, 0.83, 0.74);
 /// Away from her: the depth's hue (its brightest channel line_hue_bright).
 global uniform vec3 reef_grade;
+global uniform vec4 reef_secret_crack;
+global uniform float reef_secret_light;
 uniform float line_hue_bright = 0.62;
 /// Its width (pixels) and opacity far from her (toward the screen's edge) and close by (line_near metres: from .x, full
 /// by .y); her light (any of it) thickens it by line_lit_px more and makes it line_lit_alpha more opaque.
@@ -42,12 +47,8 @@ void vertex() {
 	// (Only the band holding her plane draws it.)
 	if (reef_volume < 0.5 || cut > 0.0 || cut <= -REEF_BAND) VERTEX.xz = vec2(0.0);
 	VERTEX.y = cut;
-	grid_position = vec3(VERTEX.x / 2.0, -cut / 7.0, VERTEX.z / 2.0);
+	grid_position = vec3(VERTEX.x / 2.0, -cut / REEF_VERTICAL_CELL, VERTEX.z / 2.0);
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-
-float sample_grid(ivec3 cell, int row) {
-	return texelFetch(density_field, ivec2(cell.x + 1, (cell.y + 1) * row + cell.z + 1), 0).r;
 }
 
 // Catmull-Rom weights for the four lattice points round t (0..1 between the middle two).
@@ -58,7 +59,7 @@ vec4 cr_weights(float t) {
 
 // The lattice's density, smooth: Catmull-Rom across the plane (through the lattice's own values, so the line keeps close
 // to the wall the sim collides with, its corners rounded), linear between the two layers round it.
-float section_density(vec3 point) {
+float section_density(vec3 point, float tile_y) {
 	int row = textureSize(density_field, 0).x;
 	ivec3 cell = ivec3(floor(point));
 	vec3 f = fract(point);
@@ -71,7 +72,7 @@ float section_density(vec3 point) {
 			for (int i = 0; i < 4; i++) {
 				// (The field carries one point of margin each side: kept within it.)
 				ivec3 c = ivec3(clamp(cell.x + i - 1, -1, row - 2), cell.y + k, clamp(cell.z + j - 1, -1, row - 2));
-				across += wx[i] * sample_grid(c, row);
+				across += wx[i] * reef_density_sample(density_field, c, row, tile_y);
 			}
 			sum += wz[j] * across;
 		}
@@ -80,37 +81,95 @@ float section_density(vec3 point) {
 	return mix(layer[0], layer[1], f.y);
 }
 
+// Estimate the illuminated part of the rock face in this column from the density's zero crossing.
+// The upper face projects into the rock side of the line, and the lower face into the water side.
+float lit_face(vec3 grid, float density, float half_height, float tile_y) {
+	float side = density >= 0.0 ? 1.0 : -1.0;
+	float span = max(half_height + side * RS_BEAM_LIFT, 0.0);
+	float end_density = section_density(grid - vec3(0.0, side * span / REEF_VERTICAL_CELL, 0.0), tile_y);
+	float change = side * (density - end_density);
+	float height_fraction = abs(density) / max(change, 1e-4);
+	return (1.0 - smoothstep(0.08, 1.0, height_fraction)) * smoothstep(0.035, 0.15, change);
+}
+
+// A slit narrower than the reef lattice can resolve. Only the light through the rock appears.
+float crack_light(vec2 at, float density) {
+	if (reef_secret_light <= 0.0 || density <= 0.0) return 0.0;
+	vec2 q = at - reef_secret_crack.xy;
+	vec2 inward = reef_secret_crack.zw;
+	float along = dot(q, inward);
+	if (along < 0.35 || along > 4.65) return 0.0;
+	float centre = sin(along * 2.5) * 0.11 + sin(along * 5.4) * 0.045;
+	float across = abs(dot(q, vec2(-inward.y, inward.x)) - centre);
+	float run = smoothstep(0.35, 0.92, along) * (1.0 - smoothstep(2.3, 4.65, along));
+	float line = 1.0 - smoothstep(0.019, 0.068, across);
+	float glow = 1.0 - smoothstep(0.035, 0.21, across);
+	return reef_secret_light * run * (0.82 * line + 0.18 * glow * glow);
+}
+
 void fragment() {
-	float density = section_density(grid_position);
+	float tile_y = MODEL_MATRIX[3].y;
+	float density = section_density(grid_position, tile_y);
 	// The density as metres from the edge (rock positive): over its slope on her plane, read from the screen's
 	// derivatives (the plane's own metres per pixel undone).
 	vec2 wx = dFdx(world.xz), wy = dFdy(world.xz);
 	mat2 to_screen = transpose(mat2(wx, wy));
 	vec2 slope = abs(determinant(to_screen)) > 1e-12 ? inverse(to_screen) * vec2(dFdx(density), dFdy(density)) : vec2(1.0);
-	float rock = density / max(length(slope), 1e-4);
+	float gradient = max(length(slope), 1e-4);
+	float rock = density / gradient;
 	// Pushed back in front of her: by as much as she has come within line_her_radius of it (the field read at her
 	// own place, in this point's metres), full over her body and easing off line_bend past it.
 	float from_her = distance(world.xz, reef_player.xz);
 	float edge = rock, press = 0.0;
 	if (from_her < line_her_radius + line_bend) {
 		vec3 her_grid = vec3((reef_player.x - MODEL_MATRIX[3].x) / 2.0, grid_position.y, (reef_player.z - MODEL_MATRIX[3].z) / 2.0);
-		float push = max(0.0, line_her_radius + section_density(her_grid) / max(length(slope), 1e-4));
+		float push = max(0.0, line_her_radius + section_density(her_grid, tile_y) / gradient);
 		float reach = 1.0 - smoothstep(line_her_radius, line_her_radius + line_bend, from_her);
 		edge = rock - push * reach;
 		press = smoothstep(0.0, 0.25, push) * reach;
 	}
 	// (Its distance from the edge in pixels: the same weight at any zoom.)
 	float px = abs(edge) / max(fwidth(edge), 1e-5);
-	float lit = clamp(max(reef_lit(world, CAMERA_POSITION_WORLD), her_reach(world)), 0.0, 1.0);
+	float lit = clamp(reef_darkness_on ? reef_revealed(world.xz) : max(reef_lit(world, CAMERA_POSITION_WORLD), her_reach(world)), 0.0, 1.0);
 	// Thin toward the screen's edge, plainer the closer to her; thicker still in her light.
 	float near = 1.0 - smoothstep(line_near.x, line_near.y, distance(world.xz, reef_player.xz));
 	float width = mix(line_px.x, line_px.y, near) + line_lit_px * lit + line_press_px * press;
 	float line = 1.0 - smoothstep(width * 0.5, width * 0.5 + 1.0, px);
-	// (Kept off her body itself.)
-	line *= smoothstep(line_her_radius * 0.6, line_her_radius * 0.85, from_her);
-	if (line <= 0.01) discard;
-	// The depth's hue away from her; white as it thickens close to her or in her light.
+	float exposure = max(reef_sky(world.xz), smoothstep(0.0, 0.12, lit));
+	float ambient_line = mix(reef_near_outline(from_her) * 0.16, mix(line_alpha.x, line_alpha.y, near) + press, exposure);
+	float outline = line * min(1.0, ambient_line + line_lit_alpha * lit);
+	float distance_to_wall = abs(rock);
+	float beam_light = 0.0, other_light = 0.0, core = 0.0;
+	vec3 beam_tint = vec3(0.0);
+	if (distance_to_wall < 2.15 && gradient > 0.01) {
+		vec2 rockward = slope / gradient;
+		vec2 shore = world.xz - rockward * rock;
+		float half_height = 0.0;
+		vec4 beam = reef_darkness_on ? reef_beam_sample(shore - rockward * 0.24, true, half_height) : vec4(0.0);
+		if (beam.a > 0.005 && half_height > 0.01) {
+			// A face nearly edge-on still catches light along its lip. Soft scatter spills on both sides.
+			float width_m = min(0.88, 0.07 + 0.24 * half_height);
+			core = 1.0 - smoothstep(0.12 * width_m, width_m, distance_to_wall);
+			float face = lit_face(grid_position, density, half_height, tile_y) * (1.0 - smoothstep(0.9, 2.15, distance_to_wall));
+			float halo = 1.0 - smoothstep(width_m * 0.25, min(2.15, width_m + 0.24 * half_height + 0.13), distance_to_wall);
+			beam_light = beam.a * (0.66 * core + 0.46 * face * (1.0 - core) + 0.24 * halo * halo);
+			beam_tint = beam.rgb;
+			outline *= 1.0 - 0.47 * beam.a;
+		}
+		// Crystals and smaller sources have a tight halo with the same soft edge.
+		float spill = 1.0 - smoothstep(0.035, 0.15 + 0.26 * lit, distance_to_wall);
+		other_light = spill * spill * lit * lit * 0.17;
+	}
+	// Keep the line and its reflected light off her bell.
+	float reflection = max(beam_light, other_light);
+	float crack = crack_light(world.xz, density);
+	float rim_alpha = max(outline, reflection);
+	float alpha = min(1.0, max(rim_alpha, crack)) * smoothstep(line_her_radius * 0.6, line_her_radius * 0.85, from_her);
+	if (alpha <= 0.008) discard;
 	vec3 hue = reef_grade / max(max(reef_grade.r, max(reef_grade.g, reef_grade.b)), 1e-3) * line_hue_bright;
-	ALBEDO = mix(hue, line_colour, max(max(near * near, lit), press));
-	ALPHA = line * min(1.0, mix(line_alpha.x, line_alpha.y, near) + line_lit_alpha * lit + press);
+	vec3 line_tint = mix(hue, line_colour, max(max(near * near, lit), press));
+	vec3 scatter = mix(line_tint, beam_tint, 0.68 + core * 0.22);
+	vec3 rim_colour = mix(line_tint, scatter, beam_light / max(outline + reflection, 1e-4));
+	ALBEDO = mix(rim_colour, mix(her_show_light, vec3(0.52, 0.76, 0.77), 0.45), crack / max(rim_alpha + crack, 1e-4));
+	ALPHA = alpha;
 }

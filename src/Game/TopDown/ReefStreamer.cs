@@ -19,7 +19,7 @@ namespace OctoShoots.Game.TopDown;
 public partial class ReefStreamer : Node3D
 {
     /// <summary>The view round her plane (metres above and below): the shaders' reef_view (set as an open level is entered).</summary>
-    public const float ViewAbove = 8f, ViewBelow = 18f;
+    public const float ViewAbove = 0.35f, ViewBelow = 18f;
     /// <summary>The prototype's streaming: margin past the view, look-ahead in her heading, the dive's speed (m/s) for priorities.</summary>
     const float StreamMargin = 28f, LookAhead = 116f, DepthSpeed = 13f;
     const int MaxJobs = 3, UploadsPerFrame = 2;
@@ -35,7 +35,8 @@ public partial class ReefStreamer : Node3D
     ShaderMaterial? _material;
     float _lastDepth;
 
-    sealed record Built(ReefTile Tile, Vector3[] Vertices, Vector3[] Normals, Color[] Colors, int[] Indices, byte[] Density, double Ms);
+    sealed record Built(ReefTile Tile, Vector3[] Vertices, Vector3[] Normals, Color[] Colors, int[] Indices,
+        byte[] Density, Image.Format DensityFormat, double Ms);
     sealed record Job((int X, int Z, int Band) Key, int Version, Task<Built> Work);
 
     readonly Dictionary<(int X, int Z, int Band), (ReefTile Tile, MeshInstance3D Node, ShaderMaterial Material)> _tiles = new();
@@ -349,10 +350,12 @@ public partial class ReefStreamer : Node3D
             // (topdown_ground's marks: alpha 0.5 and blue 1 the volume's cap, the rock plain.)
             colors[i] = i >= cap ? new Color(0f, 0f, 1f, 0.5f) : new Color(0f, tile.Colors[i].Y, 0f, 1f);
         }
-        var density = new byte[tile.Density.Length * 4];
-        Buffer.BlockCopy(tile.Density, 0, density, 0, density.Length);
+        var cover = finite?.SecretCoverDensity(tile);
+        var field = cover ?? tile.Density;
+        var density = new byte[field.Length * sizeof(float)];
+        Buffer.BlockCopy(field, 0, density, 0, density.Length);
         double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-        return new Built(tile, vertices, normals, colors, tile.Indices, density, ms);
+        return new Built(tile, vertices, normals, colors, tile.Indices, density, cover is null ? Image.Format.Rf : Image.Format.Rgf, ms);
     }
 
     void Accept()
@@ -410,7 +413,7 @@ public partial class ReefStreamer : Node3D
         arrays[(int)Mesh.ArrayType.Index] = built.Indices;
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        var image = Image.CreateFromData(ReefMesher.Row, ReefMesher.Row * (ReefField.Steps + 3), false, Image.Format.Rf, built.Density);
+        using var image = Image.CreateFromData(ReefMesher.Row, ReefMesher.Row * (ReefField.Steps + 3), false, built.DensityFormat, built.Density);
         var material = (ShaderMaterial)_material!.Duplicate();
         material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("density_field"), ImageTexture.CreateFromImage(image));
         var node = new MeshInstance3D

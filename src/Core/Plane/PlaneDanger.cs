@@ -38,6 +38,21 @@ public sealed partial class PlaneWorld
     public int Danger => !DarkMurklings || Boss is { Freed: true } ? 0 : DangerTuning.StepAt(RunBefore + Time);
 
     float _darkBud = MurkRosterTuning.BudEvery * 0.5f;
+    bool _startingMurklingsPending;
+
+    /// <summary>Open water with room for a hostile to appear out of the dark.</summary>
+    public bool DarkSpawnAt(Vector2 at) => Map.IsOpen(at)
+        && !Map.ReservesSecret(at)
+        && (!Map.RoofLighting || Map.SkyAt(at) < 0.5f && LightAt(at) <= DangerTuning.Dark);
+
+    /// <summary>Seeded seas place their first murklings once the starting light sources are in the world.</summary>
+    public void PlaceStartingMurklings()
+    {
+        if (!_startingMurklingsPending) return;
+        _startingMurklingsPending = false;
+        PlaceDarkMurklings();
+        EnsureReefTeleporter();
+    }
 
     /// <summary>The level's first murklings, in the dark away from where she comes in: as many as an inked reef would start with.</summary>
     void PlaceDarkMurklings()
@@ -47,7 +62,7 @@ public sealed partial class PlaneWorld
         for (int tries = 0, placed = 0; tries < 400 && placed < want; tries++)
         {
             var at = new Vector2(_blightRng.Range(0f, Map.Size), _blightRng.Range(0f, Map.Size));
-            if (!Map.IsOpen(at) || Vector2.Distance(at, Map.Start.Position) < MurkRosterTuning.FromStart) continue;
+            if (!DarkSpawnAt(at) || Vector2.Distance(at, Map.Start.Position) < MurkRosterTuning.FromStart) continue;
             if (!Clear(at, BlightTuning.MurkRadius * MurkGrowth) || Map.InShaft(at, 2f)) continue;
             if (NearArena(at, 4f)) continue;
             if (Murklings.Any(m => Vector2.Distance(m.Position, at) < MurkRosterTuning.Spacing)) continue;
@@ -75,7 +90,7 @@ public sealed partial class PlaneWorld
             var at = her + new Vector2(MathF.Cos(a), MathF.Sin(a)) * d;
             if (!Clear(at, BlightTuning.MurkRadius * MurkGrowth) || Map.InShaft(at, 2f)) continue;
             if (NearArena(at, 2f)) continue;
-            if (LightAt(at) > DangerTuning.Dark) continue;
+            if (!DarkSpawnAt(at) || !Map.RoofLighting && LightAt(at) > DangerTuning.Dark) continue;
             if (BudRoster(at, prime: false, born: false, fromDark: true)) return;
         }
     }

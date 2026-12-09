@@ -77,7 +77,7 @@ public sealed partial class PlaneWorld
     public List<ShopStand> Stands { get; } = new();
     public PlaneStats Stats { get; } = new();
 
-    Rng _drops = null!;
+    readonly Rng _drops;
     /// <summary>The stand she was turned away from (too few shells), so she is told once per approach.</summary>
     int _denied = -1;
 
@@ -94,11 +94,10 @@ public sealed partial class PlaneWorld
     /// </summary>
     void PlaceShells()
     {
-        _drops = new Rng(Map.Seed ^ 0x5E115UL ^ ((ulong)Map.Level << 24) ^ ((ulong)Map.Depth << 32) ^ ((ulong)Map.Attempt << 48));
         for (int pi = 0; pi < Map.Pois.Count; pi++)
         {
             var poi = Map.Pois[pi];
-            // A secret room's reward lies at its labyrinth's heart (a level of its own), not on the reef.
+            // Legacy secrets pay out in their labyrinth. Seeded reef chambers pay out on entry.
             if (poi.Kind == PoiKind.Secret && !Map.Labyrinth) continue;
             if (poi.Kind == PoiKind.Secret && SecretHoldsPearl(Map.Seed, Map.Depth, Map.Level, Map.Attempt, pi))
             {
@@ -115,22 +114,23 @@ public sealed partial class PlaneWorld
     }
 
     /// <summary>A cache's (or a secret room's) shells, scattered round its middle.</summary>
-    void PlaceCache(Poi poi)
+    void PlaceCache(Poi poi, Rng? roll = null, (int Min, int Max)? bounds = null)
     {
-        (int min, int max) = poi.Kind switch
+        var rng = roll ?? _drops;
+        (int min, int max) = bounds ?? (poi.Kind switch
         {
             PoiKind.ShellCache => (PlaneEconomyTuning.CacheMin, PlaneEconomyTuning.CacheMax),
             PoiKind.Secret => (PlaneEconomyTuning.SecretMin, PlaneEconomyTuning.SecretMax),
             _ => (0, 0),
-        };
-        int count = min + (max > min ? _drops.Int(max - min + 1) : 0);
+        });
+        int count = min + (max > min ? rng.Int(max - min + 1) : 0);
         // Pirate's Doubloon: shell caches hold half as many again.
         if (poi.Kind == PoiKind.ShellCache && Run.Loadout.Flags.Contains("richCaches")) count = (int)MathF.Round(count * PlaneEconomyTuning.RichCaches);
         for (int i = 0; i < count; i++)
         {
-            float a = _drops.Range(0f, MathF.Tau), r = _drops.Range(0.8f, MathF.Min(3f, poi.Radius - 1f));
+            float a = rng.Range(0f, MathF.Tau), r = rng.Range(0.8f, MathF.Min(3f, poi.Radius - 1f));
             var at = poi.Position + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
-            Shells.Add(FoundShell(Clear(at, 0.2f) ? at : poi.Position, ShellWorth.Cache, Vector2.Zero));
+            Shells.Add(FoundShell(Clear(at, 0.2f) ? at : poi.Position, ShellWorth.Cache, Vector2.Zero, rng));
         }
     }
 
@@ -166,9 +166,9 @@ public sealed partial class PlaneWorld
     /// A shell of a find (ShellWorth.Roll) at a point, flung a little way: on a template level its worth rolled by the
     /// find's richness and the depth; elsewhere a cowrie worth one.
     /// </summary>
-    PlaneShell FoundShell(Vector2 at, int richness, Vector2 velocity)
+    PlaneShell FoundShell(Vector2 at, int richness, Vector2 velocity, Rng? roll = null)
     {
-        var kind = Map.Templated ? ShellWorth.Roll(_drops, richness, Map.Menace) : ShellKind.Cowrie;
+        var kind = Map.Templated ? ShellWorth.Roll(roll ?? _drops, richness, Map.Menace) : ShellKind.Cowrie;
         return new PlaneShell { Position = at, Velocity = velocity, Kind = kind, Value = ShellWorth.Of(kind) };
     }
 

@@ -27,6 +27,7 @@ public sealed class FiniteReefTests
     {
         var reef = FiniteReef.For((ulong)seed, crossoverRock: crossoverRock);
         int previousArea = int.MaxValue;
+        int chambers = 0;
         var biomes = new HashSet<Biome>();
         for (int band = 1; band <= Crossover.FinalDepth; band++)
         {
@@ -34,28 +35,50 @@ public sealed class FiniteReefTests
             (int sx, int sz) = Cells(reef.Start(band));
             Assert.True(reef.Sample(sx, sz, height) < 0f, $"Depth {band} starts in water.");
             var wet = Flood(reef, (sx, sz), height);
-            int area = 0, water = 0;
+            var secret = reef.SecretAt(band);
+            int area = 0, isolated = 0;
             for (int x = FiniteReef.MinCellX; x <= FiniteReef.MaxCellX; x++)
             for (int z = FiniteReef.MinCellZ; z <= FiniteReef.MaxCellZ; z++)
             {
                 if (reef.Contains(x, z, height)) area++;
                 if (reef.Sample(x, z, height) >= 0f) continue;
-                water++;
-                biomes.Add(reef.BiomeAt(new Vector2(x, z) * ReefField.Cell, band));
+                var at = new Vector2(x, z) * ReefField.Cell;
+                biomes.Add(reef.BiomeAt(at, band));
+                if (wet.Contains((x, z))) continue;
+                Assert.True(secret?.Contains(at) == true, $"Unreachable water at {at}, depth {band}.");
+                Assert.True(reef.Sample(x, z, height - 1) > 0f);
+                isolated++;
             }
-            Assert.Equal(water, wet.Count);
+            Assert.InRange(reef.SkyShare(band), FiniteReef.SkyTarget(band) - 0.012f, FiniteReef.SkyTarget(band) + 0.012f);
+            foreach (var (x, z) in wet)
+            {
+                bool openColumn = Enumerable.Range(FiniteReef.MinSampleDepth, height - FiniteReef.MinSampleDepth)
+                    .All(y => reef.Sample(x, z, y) < 0f);
+                Assert.Equal(openColumn, reef.SkyAt(new Vector2(x, z) * ReefField.Cell, band) >= 0.5f);
+            }
             Assert.True(area < previousArea, $"The footprint shrinks at depth {band}.");
             previousArea = area;
             var places = reef.Places(band);
-            foreach (var place in places) Assert.Contains(Cells(place.At), wet);
+            foreach (var place in places.Where(p => p.Kind != PoiKind.Secret)) Assert.Contains(Cells(place.At), wet);
+            if (secret is not null)
+            {
+                chambers++;
+                Assert.True(isolated > 0);
+                Assert.Contains(Cells(secret.Outside), wet);
+                Assert.DoesNotContain(Cells(secret.Centre), wet);
+                var (rx, rz) = Cells(secret.Centre);
+                Assert.True(reef.VisiblePlaneSample(rx, rz, band, secretFound: false) > 0f);
+                Assert.Equal(reef.Sample(rx, rz, height), reef.VisiblePlaneSample(rx, rz, band, secretFound: true));
+                Assert.Equal(secret.Centre, Assert.Single(places, p => p.Kind == PoiKind.Secret).At);
+            }
 
             var dives = reef.DiveSites(band);
             if (band == Crossover.FinalDepth)
             {
                 Assert.Empty(dives);
-                Assert.Empty(places);
+                Assert.All(places, p => Assert.Equal(PoiKind.Secret, p.Kind));
                 Assert.Contains(Cells(reef.Boss), wet);
-                float screens = water * ReefField.Cell * ReefField.Cell / (48f * 32f);
+                float screens = wet.Count * ReefField.Cell * ReefField.Cell / (48f * 32f);
                 Assert.InRange(screens, 2.4f, 3.7f);
                 continue;
             }
@@ -77,6 +100,7 @@ public sealed class FiniteReefTests
                         $"Shaft at {site} stays clear through depth {band}.");
             }
         }
+        Assert.True(chambers > 0);
         Assert.True(biomes.Count >= 5);
     }
 
@@ -91,11 +115,11 @@ public sealed class FiniteReefTests
         for (int x = FiniteReef.MinCellX; x <= FiniteReef.MaxCellX; x++)
         {
             if (reef.Sample(x, z, y) >= 0f) continue;
-            Assert.True(y > FiniteReef.MinSampleDepth && y < FiniteReef.MaxSampleDepth);
+            Assert.True(y < FiniteReef.MaxSampleDepth);
             for (int dy = -1; dy <= 1; dy++)
             for (int dz = -2; dz <= 2; dz++)
             for (int dx = -2; dx <= 2; dx++)
-                if (!reef.Contains(x + dx, z + dz, y + dy))
+                if (y + dy >= FiniteReef.MinSampleDepth && !reef.Contains(x + dx, z + dz, y + dy))
                     Assert.Fail($"Water at {(x, z, y)} opens through the shell.");
         }
         Assert.True(reef.Sample(1000L, 0L, Steps) > 0f);

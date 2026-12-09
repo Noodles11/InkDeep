@@ -63,8 +63,7 @@ All numbers are first guesses (`AdventureTuning`).
 
 ## 2. The ink
 
-- **Seen** as tiny plain purple specks like the plankton, with no glow, on all the water's layers, thicker the nearer the
-  leak (`ink_dot.gdshader`). In the sim it is one grid of dots at her plane (`InkDots`).
+- The simulation tracks ink on a grid at the swim plane (`InkDots`). Clearing ink produces a brief puff.
 - **Every level starts part inked:** 15% + 80% × Menace of the water the ink can reach, at most 95% (15% at Depth 1, 95% at
   Depth 6; `AdventureTuning.StartInk`). It grows out of every leak at once (`PlaceInk`), through open water and through
   sealed walls, and each cell belongs to the leak that reached it. The safe places (her start, the rooms, the light
@@ -335,8 +334,7 @@ what burn the corrupted. Caves are dark. The sim is in `src/Core/Plane/PlaneHerL
   - **Light:** no sun, no rays or caustics, and her lantern at the Abyss's strength. Never black: a faint cold shade
     (ambient #4A5688 at 0.32) leaves the outlines of the rock and of what swims there just visible, all but hidden. The
     cave's reef wears the Abyss's colours, dulled, so what her light finds there is stone and dim life, not neon.
-  - **What shows:** clearly, only what light falls on. The ink dots in the water are seen only where her light or her shots'
-    reach them (`reef_dark` in `ink_dot.gdshader`), and the water's plain motes are gone.
+  - Her light and her shots show the cave walls and what swims there.
   - **Ash on the walls** (`PlaneAsh.cs`, `AshView`, `ash_flake.gdshader`): a cave's corruption on its rock. Washed-purple
     scraps like ash cling to every wall like torn wallpaper: a ragged outline with one straighter torn cut, pinholes, a
     fibrous grain, darker edges and a faint violet sheen. They lie in patches 0.9 m apart along the walls, at three

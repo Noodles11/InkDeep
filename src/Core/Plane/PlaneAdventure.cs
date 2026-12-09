@@ -384,9 +384,8 @@ public sealed partial class PlaneWorld
         PlaceCurrents();
         PlaceInk(Dots);
         PlaceReefMurklings(Dots);
-        // (A crossover level has no leaks: its murklings come out of the dark, PlaneDanger.cs.)
-        PlaceDarkMurklings();
-        EnsureReefTeleporter();
+        _startingMurklingsPending = true;
+        if (!Options.OpenSea || Map.Reef is not { HasPlannedSky: true }) PlaceStartingMurklings();
         ExitOpen = Leaks.Count == 0 && Boss is null;
     }
 

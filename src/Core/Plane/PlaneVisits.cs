@@ -20,9 +20,10 @@ public sealed partial class PlaneWorld
     {
         var poi = Map.Pois[index];
         bool Within(Vector2 at) => Vector2.Distance(at, poi.Position) <= poi.Radius + 1f;
+        if (poi.Kind == PoiKind.ShellCache || index == _secretPoi)
+            return !Shells.Exists(s => !s.Taken && Within(s.Position));
         return poi.Kind switch
         {
-            PoiKind.ShellCache => !Shells.Exists(s => !s.Taken && Within(s.Position)),
             PoiKind.TreasureCave => ClamDone(index),
             PoiKind.Shop or PoiKind.Shrine or PoiKind.CrabDeal => !Stands.Exists(s => !s.Sold && Within(s.Position)),
             _ => false,
@@ -34,7 +35,7 @@ public sealed partial class PlaneWorld
     void StepVisits()
     {
         for (int i = 0; i < Map.Pois.Count; i++)
-            if (!Visited[i] && Near(Map.Pois[i], Player.Position)) Visited[i] = true;
+            if (i != _secretPoi && !Visited[i] && Near(Map.Pois[i], Player.Position)) Visited[i] = true;
     }
 
     /// <summary>She has been to the place: inside its clearing, or any of its cave's chambers.</summary>

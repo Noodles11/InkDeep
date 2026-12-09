@@ -92,7 +92,14 @@ public sealed partial class PlaneWorld
         foreach (var l in Lashjaws) if (Sees(l.Position)) Found("mob:lashjaw");
         foreach (var mob in Mobs) if (mob.Alive && Sees(mob.Position)) Found("mob:pufferling");
         foreach (var f in Flounders) if (Sees(FlounderSeen(f))) Found(f.Corrupted ? "mob:hearthguard" : "fish:Flounder");
-        if (Boss is { } boss && Sees(boss.Position, SeeReach * 2f)) Found(Codex.Boss(boss.Spec.Concept));
+        if (Boss is { } boss)
+        {
+            if (boss.HollowMoon is not null)
+            {
+                if (boss.Stage != BossStage.Waiting) Found("boss:HollowMoon");
+            }
+            else if (Sees(boss.Position, SeeReach * 2f)) Found(Codex.Boss(boss.Spec.Concept));
+        }
 
         foreach (var fish in ReefFish)
             if (!fish.Gone && Sees(fish.Position)) Found(fish.Corrupted ? "murk:lesser" : "fish:" + fish.Kind);

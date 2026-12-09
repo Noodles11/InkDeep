@@ -126,8 +126,8 @@ public sealed record ReefLook
 
     static ReefLook Bedrock => SilentReef with
     {
-        Name = "Bedrock", WaterShallow = C("31455b"), WaterDeep = C("101d2d"), Murk = C("101925"),
-        Sand = C("5a5863"), Rock = C("393a49"), SunEnergy = 0.22f, AmbientEnergy = 0.65f, Caustics = 0f,
+        Name = "Bedrock", WaterShallow = Colors.Black, WaterDeep = Colors.Black, Murk = Colors.Black,
+        Sand = C("5a5863"), Rock = C("393a49"), SunEnergy = 0f, AmbientEnergy = 0f, Caustics = 0f,
     };
 
     static readonly System.Collections.Generic.Dictionary<(OctoShoots.Core.Run.Biome, int, bool), ReefLook> BiomeLooks = new();
