@@ -12,7 +12,7 @@ namespace OctoShoots.Game.TopDown;
 /// </summary>
 public partial class ChargeStoneView : Node3D
 {
-    const float LitEmission = 3.2f, LightEnergy = 1.3f;
+    const float LitEmission = 3.2f, LightEnergy = 1.3f / 3f;
 
     sealed class Shown
     {
@@ -31,7 +31,7 @@ public partial class ChargeStoneView : Node3D
         return new Color(rgb.X, rgb.Y, rgb.Z);
     }
 
-    static Color GlowColour(ChargeStone stone) => stone.Lent == LightHue.None ? OwnColour(stone) : LightColour.Of(stone.Lent);
+    public static Color GlowColour(ChargeStone stone) => stone.Lent == LightHue.None ? OwnColour(stone) : LightColour.Of(stone.Lent);
 
     /// <summary>One shard: a six-sided prism with a pointed tip, along +Y, its foot at the origin.</summary>
     static ArrayMesh Shard()

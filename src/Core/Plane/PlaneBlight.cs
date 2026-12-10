@@ -218,6 +218,7 @@ public sealed class Murkling
     public int ShoalSlot = -1;
     /// <summary>Its body's radius (a lesser one's follows the fish it was), and what it drains a second while clinging.</summary>
     public float Radius = BlightTuning.MurkRadius, ClingDrain = BlightTuning.ClingDrain;
+    public float ShellRadius => Radius * MurkSizeTuning.ShellScale;
     /// <summary>The light specks' energy it has drunk (PlaneSpecks.cs): let go again when it is freed.</summary>
     public float Specks;
     /// <summary>The body it moves as (a prime collides smaller than it looks, so it can squeeze through the passes).</summary>
@@ -228,13 +229,25 @@ public sealed class Murkling
     public float Full;
     public MurkGrade Grade;
     public bool Sized => Full > 0f;
+    public bool IsSucker => Sized && Grade == MurkGrade.Lesser && Kind is not (MurkKind.Backwake or MurkKind.Teleporter);
     public bool IsRam => Sized && Grade == MurkGrade.Regular && Kind is not (MurkKind.Backwake or MurkKind.Teleporter);
     public bool IsMagnet => Sized && Grade == MurkGrade.Elite && Kind is not (MurkKind.Backwake or MurkKind.Teleporter);
     public bool Phasing => TeleportTime > 0f;
     public bool Present => Alive && !Phasing;
     internal float TeleportTime;
+    internal long TeleportFullTick;
     internal long TeleportReadyTick;
     internal bool TeleportOpened;
+    public float TeleportAppearance(long tick) => TeleportFullTick == 0 ? 1f
+        : Math.Clamp(1f - (float)(TeleportFullTick - tick) / TeleporterTuning.AppearTicks, 0f, 1f);
+    internal float DrainedForDivision;
+    internal int DivisionTicksLeft;
+    public Vector2 DivisionAxis { get; internal set; }
+    internal float OffspringSpacing;
+    public float DivisionHalfSpacing => OffspringSpacing > 0f ? OffspringSpacing : Full * MurkDivisionTuning.DaughterSpacing;
+    public bool Dividing => DivisionTicksLeft > 0;
+    public float DivisionProgress => Dividing ? 1f - (float)DivisionTicksLeft / MurkDivisionTuning.DivisionTicks : 0f;
+    internal float GrownRadius => Full * (1f + DrainedForDivision / (MurkDivisionTuning.LumensToDivide * LumenTuning.Hp));
     public float CoreFill => Math.Clamp(1f - Corruption.Fraction, 0f, 1f);
     internal float AppliedThreat = 1f;
     internal float FixedGrowth = 1f;
@@ -294,7 +307,7 @@ public sealed class Murkling
     public bool Activated { get; internal set; }
     public bool Illuminated { get; internal set; }
     public MurklingAwareness Awareness => Activated ? MurklingAwareness.Triggered
-        : Illuminated ? MurklingAwareness.Aware : MurklingAwareness.Dormant;
+        : IlluminationTicks > 0 ? MurklingAwareness.Aware : MurklingAwareness.Dormant;
     public int IlluminationTicks { get; internal set; }
     internal bool Provoked;
     internal int UnlitTicks;
@@ -360,7 +373,7 @@ public sealed partial class PlaneWorld
     public CorruptionField? Corruption { get; private set; }
     public List<Blightroot> Blightroots { get; } = new();
     public List<Murkling> Murklings { get; } = new();
-    /// <summary>Murklings made during a step that join Murklings at its end (a prime's pieces: Bud while _budLater).</summary>
+    /// <summary>Murklings made during a step that join the list at its end.</summary>
     readonly List<Murkling> _madeLater = new();
     bool _budLater;
     public List<MurkShot> MurkShots { get; } = new();
@@ -564,8 +577,8 @@ public sealed partial class PlaneWorld
         // Over a copy of each list: freeing one may change them.
         foreach (var m in Murklings.ToArray())
         {
-            if (!m.Present || Vector2.Distance(m.Position, at) > reach + m.Radius) continue;
-            float amount = Amount(m, m.Position, m.Radius);
+            if (!m.Present || Vector2.Distance(m.Position, at) > reach + m.ShellRadius) continue;
+            float amount = Amount(m, m.Position, m.ShellRadius);
             if (amount <= 0f) continue;
             float dealt = Ward(m, m.Position, amount);
             bool emptied = HitMurkling(m, dealt);
@@ -962,6 +975,11 @@ public sealed partial class PlaneWorld
                 continue;
             }
             if (Options.RubyMurklings) UpdateMurklingLight(m);
+            if (m.Dividing)
+            {
+                StepSuckerDivision(m);
+                continue;
+            }
             if (m.Budding)
             {
                 // It drinks the ink round it up into itself: the ground it takes is left empty (no gold: she did not cleanse it).
@@ -975,10 +993,19 @@ public sealed partial class PlaneWorld
                 continue;
             }
             if (m.Kind == MurkKind.Teleporter && m.Activated && !m.TeleportOpened && BeginMurklingTeleport(m)) continue;
+            if (m.TeleportFullTick > 0)
+            {
+                if (Tick < m.TeleportReadyTick)
+                {
+                    m.Target = p.Position;
+                    continue;
+                }
+                m.TeleportFullTick = 0;
+            }
             if (Options.RubyMurklings && m.LockedLight is null && m.Backwake is not { Phase: not BackwakePhase.Ready })
             {
                 if (m.IsRam) m.HopTime = m.HopRest = m.Dash = 0f;
-                if (m.Illuminated)
+                if (m.Awareness == MurklingAwareness.Aware || !Options.BeamOnly && m.Illuminated)
                 {
                     m.Velocity = Vector2.Zero;
                     m.Magnet?.Rest();
@@ -995,7 +1022,9 @@ public sealed partial class PlaneWorld
                 float spin = (m.Seed % 2f < 1f ? 1f : -1f) * MurkStrikeTuning.ClingSpin / orbit;
                 m.ClingOffset = Rotate(round, spin * Dt) * orbit;
                 m.Position = p.Position + m.ClingOffset;
+                float before = p.Hp;
                 Drain(MurklingDrainRate(m) * Dt, DamageSource.Murkling);
+                GrowSucker(m, before - p.Hp);
                 continue;
             }
             // Feeding on another light (a shot, a plant, a decoy): it drinks it at the same pace, and lets go once it is
@@ -1177,14 +1206,14 @@ public sealed partial class PlaneWorld
             if (!shot.FromPlayer || shot.Life <= 0f) continue;
             foreach (var m in Murklings)
             {
-                if (!m.Present || shot.Struck == m || !Reaches(shot, m.Position, m.Radius)) continue;
+                if (!m.Present || shot.Struck == m || !Reaches(shot, m.Position, m.ShellRadius)) continue;
                 float light = HitDamage(shot, m, m.Position);
                 // (A trait may turn it away harmless: a chitin shell, a refractor's middle.)
                 if (m.Trait != MurkTrait.None && TraitMeets(shot, m, ref light)) continue;
                 float dealt = Ward(m, m.Position, light);
                 bool emptied = HitMurkling(m, dealt);
                 ReportMurklingHit(m, emptied, SafeNormalize(shot.Velocity), dealt);
-                if (m.Present && !m.Clinging) Shove(ref m.Knock, shot.Velocity, m.Radius, shot.Knock);
+                if (m.Present && !m.Clinging) Shove(ref m.Knock, shot.Velocity, m.Radius, shot.Knock * KnockTuning.ForHit(light));
                 if (emptied) BurstMurkling(m, ember: true);
                 if (shot.Pierce) shot.Struck = m;
                 else

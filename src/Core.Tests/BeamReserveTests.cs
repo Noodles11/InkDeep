@@ -135,7 +135,7 @@ public class BeamReserveTests
     }
 
     [Fact]
-    public void Ambient_light_makes_a_mob_pause_then_trigger_and_darkness_calms_it()
+    public void Ambient_light_reveals_a_dormant_mob_and_only_Clementines_beam_starts_the_wake_timer()
     {
         var world = OpenWater();
         var at = world.Player.Position + Vector2.UnitX * 8f;
@@ -143,30 +143,50 @@ public class BeamReserveTests
         world.Murklings.Add(murk);
         var lamp = world.Lights.Add(new LightEmitter { Owner = new LightPool(40f), Position = at + Vector2.UnitX, Range = 4f, Intensity = 30f });
 
-        for (int i = 0; i < PlaneWorld.MurklingWakeTicks - 1; i++) world.Step(default);
-        Assert.Equal(MurklingAwareness.Aware, murk.Awareness);
-        Assert.Equal(at, murk.Position);
+        Watch(default, PlaneWorld.MurklingWakeTicks + 1);
+        Assert.True(murk.Illuminated);
+        Assert.Equal(MurklingAwareness.Dormant, murk.Awareness);
+        Assert.Equal(0, murk.IlluminationTicks);
         Assert.Null(murk.LockedLight);
 
-        lamp.Active = false;
-        world.Step(default);
+        var beam = new PlaneInput { Beam = true, Aim = Vector2.UnitX };
+        Watch(beam, PlaneWorld.MurklingWakeTicks - 1);
+        Assert.Equal(MurklingAwareness.Aware, murk.Awareness);
+        Assert.Null(murk.LockedLight);
+
+        Watch(default, 1);
+        Assert.True(murk.Illuminated);
         Assert.Equal(MurklingAwareness.Dormant, murk.Awareness);
         Assert.Equal(0, murk.IlluminationTicks);
 
-        lamp.Active = true;
-        for (int i = 0; i < PlaneWorld.MurklingWakeTicks; i++) world.Step(default);
+        Watch(beam, 2 * PlaneWorld.TickRate - 1);
+        Assert.Equal(MurklingAwareness.Aware, murk.Awareness);
+        Watch(beam, 1);
         Assert.Equal(MurklingAwareness.Triggered, murk.Awareness);
         Assert.Same(world.Her, murk.LockedLight!.Owner);
         Assert.Equal(world.Player.Position, murk.Target);
 
-        lamp.Active = false;
-        for (int i = 0; i < PlaneWorld.MurklingCalmTicks - 1; i++) world.Step(default);
+        Watch(default, PlaneWorld.MurklingCalmTicks - 1);
         Assert.Equal(MurklingAwareness.Triggered, murk.Awareness);
-        Assert.False(murk.Illuminated);
-        world.Step(default);
+        Watch(default, 1);
         Assert.Equal(MurklingAwareness.Dormant, murk.Awareness);
+        Assert.True(murk.Illuminated);
         Assert.Null(murk.LockedLight);
         Assert.False(murk.Clinging);
+
+        lamp.Active = false;
+        Watch(default, 1);
+        Assert.False(murk.Illuminated);
+
+        void Watch(PlaneInput input, int ticks)
+        {
+            for (int i = 0; i < ticks; i++)
+            {
+                murk.Position = at;
+                murk.Velocity = Vector2.Zero;
+                world.Step(input);
+            }
+        }
     }
 
     [Fact]
@@ -189,7 +209,7 @@ public class BeamReserveTests
     }
 
     [Fact]
-    public void A_restored_mob_that_was_chasing_an_ambient_light_switches_to_Clementine()
+    public void A_restored_mob_that_was_chasing_an_ambient_light_returns_to_dormancy()
     {
         var original = OpenWater(beamOnly: false);
         var anchors = original.SaveAnchors();
@@ -204,9 +224,9 @@ public class BeamReserveTests
         restored.LoadState(restored.SaveAnchors(), original.SaveState(anchors));
         restored.Step(default);
         var pursuer = Assert.Single(restored.Murklings);
-        Assert.True(pursuer.Activated);
-        Assert.Same(restored.Her, pursuer.LockedLight!.Owner);
-        Assert.Equal(restored.Player.Position, pursuer.Target);
+        Assert.Equal(MurklingAwareness.Dormant, pursuer.Awareness);
+        Assert.True(pursuer.Illuminated);
+        Assert.Null(pursuer.LockedLight);
     }
 
     [Theory]

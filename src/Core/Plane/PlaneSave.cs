@@ -12,6 +12,7 @@ namespace OctoShoots.Core.Plane;
 public sealed partial class PlaneWorld
 {
     bool _mobHealthDoubled = true;
+    bool _clementineWakeOnly = true;
 
     /// <summary>
     /// Right after the world is made, on both sides: the same objects in the same order. <paramref name="kept"/>: the
@@ -40,6 +41,7 @@ public sealed partial class PlaneWorld
     public void LoadState(Snapshot.Anchors anchors, byte[] state)
     {
         _mobHealthDoubled = false;
+        _clementineWakeOnly = false;
         Snapshot.Restore(anchors, state);
         if (!_mobHealthDoubled) DoubleSavedMobHealth();
         if (Options.BeamOnly && _aura is { } aura)
@@ -55,7 +57,8 @@ public sealed partial class PlaneWorld
                 if (feature is PlaneVault vault) RestoreVault(vault, tile.At);
         foreach (var murk in Murklings)
         {
-            if (murk.Sized) murk.Radius = murk.Body = murk.Full;
+            if (murk.Sized) murk.Radius = murk.Body = murk.GrownRadius;
+            if (!_clementineWakeOnly && Options.BeamOnly && !murk.Activated) murk.IlluminationTicks = 0;
             if (Options.LumenGrowth && murk.AppliedThreat <= 0f)
             {
                 // Old snapshots held the absolute, Menace-adjusted meter. Recover its base while preserving damage.
@@ -63,6 +66,7 @@ public sealed partial class PlaneWorld
                 murk.AppliedThreat = System.MathF.Max(0.1f, oldSize) * (1f + BlightTuning.MeterPerMenace * Menace);
             }
         }
+        _clementineWakeOnly = true;
         SyncMurklingThreats();
         foreach (var stone in ChargeStones) stone.KeepFull(Lights);
         // What happened in the step before it was saved has been seen already.

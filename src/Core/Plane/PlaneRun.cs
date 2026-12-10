@@ -107,6 +107,9 @@ public sealed class PlaneRun
     /// </summary>
     public float Energy { get; set; }
 
+    /// <summary>The lumens she has gathered this dive, never spent: her light's tier (PlaneLightTiers.cs).</summary>
+    public float Gathered { get; set; }
+
     /// <summary>What she has grown with it, by characteristic (PlaneGrowth.cs): the energy laid on each, for good.</summary>
     public Dictionary<GrowthStat, float> Growth { get; } = new();
 

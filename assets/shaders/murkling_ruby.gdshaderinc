@@ -21,9 +21,9 @@ instance uniform float backwake = 0.0;
 instance uniform float contoured = 0.0;
 // An elite's open side ripples and frays as it pulls.
 instance uniform float suck = 0.0;
-instance uniform float core_fill = 0.0;
+// Damage fill, core arrangement (feeding, single, magnet, dividing), and scale relative to the shell.
+instance uniform vec3 core_look = vec3(0.0, 0.0, 1.0);
 instance uniform vec4 core_spots = vec4(0.0);
-instance uniform float dual_core = 0.0;
 instance uniform float tetrahedral = 0.0;
 instance uniform vec4 dash_cue = vec4(0.0);
 uniform float outline = 0.4;
@@ -49,7 +49,7 @@ float bayer4(vec2 p) {
 }
 
 void vertex() {
-	if (dual_core > 0.0) {
+	if (core_look.y == 1.0) {
 		// In the tube, swim.xy is the two paddle offsets. The mesh supplies flex and its slope.
 		float fin = UV.x < 0.0 ? swim.x : swim.y;
 		VERTEX.z += abs(UV.x) * fin;
@@ -125,9 +125,10 @@ void fragment() {
 	float sil = 1.0 - smoothstep(1.0, 3.0, facing / max(fwidth(facing), 1e-4));
 	sil = mix(sil, bevel_rim * 0.8, tetrahedral);
 	if (sil < 0.05) discard;
-	ALBEDO = hue;
+	ALBEDO = vec3(1.3, 0.83, 0.29);
 	ALPHA = sil * fade;
 #else
+	if (fade < 1.0 && bayer4(floor(FRAGCOORD.xy / dither_cell)) > fade) discard;
 	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float lit = clamp(max(her_reveal(world), her_reach(world)), 0.0, 1.0);
 	float px = lit_rim_px * lit;
@@ -137,18 +138,29 @@ void fragment() {
 		float reflected = pow(1.0 - facing, 2.0);
 		body = hue * (0.035 + 0.19 * reflected + 0.10 * COLOR.r + 0.48 * bevel_rim * (1.0 + lit_rim * lit));
 	}
+	float core_fill = core_look.x;
 	if (core_fill > 0.0) {
 		float first = distance(v_core_plane, core_spots.xy);
 		float second = distance(v_core_plane, core_spots.zw);
-		float distance_to_core = mix(first, min(first, second), dual_core);
-		float radius = mix(0.12, 1.06, pow(core_fill, 1.45));
-		float glow = 1.0 - smoothstep(radius - 0.10, radius + 0.13, distance_to_core);
+		float distance_to_core = core_look.y > 0.0 ? min(first, second) : first;
+		float core_scale = core_look.z;
+		float radius = mix(0.12, 1.06, pow(core_fill, 1.45)) * core_scale;
+		float glow = 1.0 - smoothstep(radius - 0.10 * core_scale, radius + 0.13 * core_scale, distance_to_core);
 		glow = mix(glow, 1.0, smoothstep(0.92, 1.0, core_fill)) * smoothstep(0.0, 0.18, core_fill);
 		glow = floor(glow * 5.0 + bayer4(floor(FRAGCOORD.xy / dither_cell))) / 5.0;
 		vec3 ruby = mix(vec3(0.64, 0.34, 0.16), vec3(0.64, 0.05, 0.11), red);
-		vec3 light = mix(ruby, vec3(0.19, 0.12, 0.61), dual_core * smoothstep(-0.15, 0.15, first - second));
+		vec3 light = core_look.y == 1.0 ? mix(ruby, vec3(0.19, 0.12, 0.61), smoothstep(-0.15, 0.15, first - second)) : ruby;
 		float heart = 1.0 - smoothstep(0.0, radius, distance_to_core);
 		body = mix(body, light * (0.50 + 0.50 * heart), glow * 0.88);
+	}
+	if (core_look.y < 0.0) {
+		vec2 way = core_spots.xy - core_spots.zw;
+		vec2 offset = v_core_plane - core_spots.zw;
+		float along = clamp(dot(offset, way) / max(dot(way, way), 1e-4), 0.0, 1.0);
+		float stream = 1.0 - smoothstep(0.01, 0.095, length(offset - along * way) / core_look.z);
+		float pulse = 0.5 + 0.5 * cos(along * 17.0 - TIME * 13.0 + seed);
+		float shine = stream * pulse * pulse * smoothstep(0.0, 0.12, along) * (1.0 - smoothstep(0.78, 1.0, along));
+		body += her_light * floor(shine * 4.0 + bayer4(floor(FRAGCOORD.xy / dither_cell))) * 0.20;
 	}
 	if (dash_cue.w > 0.0) {
 		float cue = 1.0 - smoothstep(0.13, 0.36, distance(v_shell_point, dash_cue.xyz));

@@ -218,6 +218,8 @@ public sealed class SuspendedRun
     /// <summary>Her light's energy not yet laid, and what she has grown with it (by GrowthStat name): PlaneGrowth.cs.</summary>
     public float Energy { get; set; }
     public Dictionary<string, float> Growth { get; set; } = new();
+    /// <summary>The lumens she has gathered this dive: her light's tier (PlaneLightTiers.cs). Not kept on the jelly.</summary>
+    public float Gathered { get; set; }
     /// <summary>Her luck as the level was made: it is made again with it (her luck can bring a light spring).</summary>
     public float Luck { get; set; }
     /// <summary>Play time of the run so far (the HUD clock).</summary>

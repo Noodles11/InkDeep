@@ -197,7 +197,9 @@ public partial class TopDownMain
         float t;
         if (Sea is not null && _level.Reef is { } reef)
         {
-            bool held = reef.Depth <= -BootRise && !reef.BandReady(Sea.Slice) && _landTime < BootHold;
+            // (Its band's decoration in too: no plant or prop appears on the reef as it rises round her.)
+            bool held = reef.Depth <= -BootRise && !(reef.BandReady(Sea.Slice) && (_map.Barren || reef.DecorReady(Sea.Slice)))
+                && _landTime < BootHold;
             float remaining = -reef.Depth;
             float speed = held ? _bootSink
                 : Mathf.MoveToward(_bootSink, Mathf.Min(TitleMain.Cruise, Mathf.Sqrt(2f * LandBrake * remaining)), LandBrake * dt);

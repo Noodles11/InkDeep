@@ -78,25 +78,21 @@ public partial class CameraRig : Node3D
         return new System.Numerics.Vector2(screen.X, screen.Y);
     }
     public const float FlatTilt = 90f;
-    /// <summary>A wide lens near (0.118.0; 35° at 55 m before): the swim plane framed as before, the reef's layers drawn apart by their parallax.</summary>
+    /// <summary>A wide lens draws the reef's layers apart by their parallax.</summary>
     public const float Fov = 50f;
 
     /// <summary>How much ground (metres, top to bottom) a camera shows at this distance from it, by either projection.</summary>
     public static float ViewHeight(Camera3D camera, float distance) =>
         camera.Projection == Camera3D.ProjectionType.Orthogonal ? camera.Size : 2f * distance * Mathf.Tan(Mathf.DegToRad(camera.Fov) * 0.5f);
+    /// <summary>Base follow distance. At normal body scale this frames about 21 m vertically and 37 m across at 16:9.</summary>
+    public const float Distance = 22.32f;
     /// <summary>
-    /// Distance from the followed point while the reef is calm: ~36 m of ground top to bottom and ~54 m across at 16:9,
-    /// about a tenth of a 140 m level (docs/DIVE.md §3). It holds there with creatures round her; only a boss's arena
-    /// draws it in (BossZoom).
-    /// </summary>
-    public const float Distance = 37.2f;
-    /// <summary>
-    /// In a boss's battle the camera draws in to this share of its distance (47 m: the whole arena stays in view); it
-    /// eases in at ZoomIn a second and back out, slower, at ZoomOut.
+    /// At a regular boss battle the camera draws in to this share of its distance.
+    /// It eases in at ZoomIn and back out at ZoomOut.
     /// </summary>
     public const float BossZoom = 0.85f, ZoomIn = 0.5f, ZoomOut = 0.18f;
     const float Follow = 6f;
-    /// <summary>The zoom: fixed for players at 1 (55 m); the debug menu alone moves it, from 0.5 (farther) to 2 (closer).</summary>
+    /// <summary>The debug zoom ranges from 0.5 (farther) to 2 (closer). The default is 1.</summary>
     public const float DefaultZoom = 1f, MinZoom = 0.5f, MaxZoom = 2f;
     /// <summary>Verification: `--dbg-zoom=metres` brings the camera closer (to inspect Clementine); it overrides the setting.</summary>
     readonly float? _dbgDistance = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--dbg-zoom=")) is { } zoom
@@ -104,7 +100,7 @@ public partial class CameraRig : Node3D
     static float CalmDistance => Distance;
     float _distance = CalmDistance / DefaultZoom;
 
-    /// <summary>The camera-zoom setting (1 is the 55 m framing). The dive's Zoom multiplies it.</summary>
+    /// <summary>Zoom relative to the base follow distance. The dive's Zoom multiplies it.</summary>
     public float ZoomSetting
     {
         set => _distance = _dbgDistance ?? CalmDistance / Mathf.Clamp(value, MinZoom, MaxZoom);
@@ -301,7 +297,6 @@ public partial class CameraRig : Node3D
         _post.SetShaderParameter(SN.Of("dive_current_count"), count);
         if (count == 0) return;
         _post.SetShaderParameter(SN.Of("dive_currents"), holes.Currents);
-        _post.SetShaderParameter(SN.Of("dive_colours"), holes.CurrentColours);
     }
 
     /// <summary>The leaks' hot air (AdventureView): where each is and how open.</summary>

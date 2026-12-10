@@ -42,19 +42,27 @@ emitter and the point blocks it (the sim's `LineOfSight`).
 Starting values *(tune)*: aura reach 5.5 m, intensity 1; beam reach 16 m, half-angle 22°, intensity 1.2; a plain
 shot of hers 3.4 m (as now), intensity 0.4 to 1.3 by its bubbles (as now).
 
+**Her light's tier** (0.227.0, `PlaneLightTiers.cs`, GAME.md §8): at tier n (0 to 6, from the lumens gathered this
+dive) her aura reaches × (1 + 0.08 n), her beam × (1 + 0.06 n), and the beam's half-angle gains 1.5° × n before its 35°
+cap (`LightTuning.MaxHalfAngleDeg`), so a beam already at the cap gets no wider.
+
 ## 2. Clementine: aura, beam, HP
 
 **Current crossover lamp (0.185.0).** The beam starts on and Ctrl or RB toggles it. Only this aimed lamp lights the
 water around Clementine. The older aura mode below remains available to the simulation. The beam fades below
 0.15 lumens and stops spending at 0.05 lumens. Its reserve shines at 12% of normal strength. The whole cone reveals
 enemies above reserve (0.188.0). At reserve power, put the enemy's centre in the inner 36% of the half-angle.
-Any light reveals a Murkling's shell and makes it pause with its regular lumen-colored core. One continuous second
-in light or a hit turns its core red and triggers its attack. Its shell shows only while illuminated. An unhit
-Murkling settles back into dormancy after three seconds in darkness. Damage and enemy drain can still spend her last light.
+Any light reveals a Murkling's shell. Clementine's beam and shot light make a dormant Murkling pause and pulse with
+gold rings. Two continuous seconds in her light or a hit turns its core red and triggers its attack. Its shell shows only while
+illuminated. An unhit Murkling settles back into dormancy after three seconds away from her light. Damage and enemy
+drain can still spend her last light.
+The beam reveals and wakes enemies without burning them (0.220.0). The burn rules farther down describe simulations
+with beam damage enabled.
 
-Under a roof (0.209.0), the beam cuts a cone through the darkness so the reef shows through at its original
-colour and brightness. It still casts shadows against rock and creatures. Shots, crystals and other glows lift
-the darkness in a radius around them. The cone's middle reaches farther up and down the rock face than its sides
+Under a roof (0.209.0), the beam cuts a cone through the darkness and casts shadows against rock and creatures.
+The sky coverage mask feathers the shadow into open water. Shots, crystals and other glows lift the darkness in a
+radius around them. Overlapping lights add in linear RGB, so the colour of the beam and local lights mix according
+to the intensity reaching the water and reef. The cone's middle reaches farther up and down the rock face than its sides
 (0.210.0). The wall's density above and below the swim plane gives the patch its shape, and a soft glow spreads from
 the lit edge. Clementine and the glowing cores remain visible under a roof. Exposure to the sky keeps the usual reef brightness.
 Loose lumens and dormant Murkling cores scatter warm light into a small pool in roofed and open water (0.214.0).
@@ -63,6 +71,13 @@ Warm gold scattering shows the full cone and its soft shoulders in brighter wate
 darkness mask and the wall contact share ray stops traced along the rounded reef contour each simulation tick.
 At a corner, the renderer blends the visibility of nearby rays so their shadows soften without a wedge of light
 across the rock.
+Her beam split into rays by her pearls is drawn as one fan (0.218.0): `ReefBeamField` merges her rays that touch or
+nearly do (a gap narrower than the narrower ray's half-width) into a single row spanning them, its rays' colours
+blended along it, and `reef_beam_light` lights overlapping rows as one beam (the shoulder band only at the union's
+edge, the rays' cores summed to an even middle), so no seam or dark gap shows between them. The rays still cast
+their own shadows.
+Every continuous stretch of wall hit by a beam gets its own spindle (0.216.0). The width tapers toward both ends
+along the shoreline. Short contacts have a smaller spindle or stay as a thin lit edge.
 In F1, **Beam and shot colour** sets their visual tint independently of the wavelength and power gauges (0.213.0).
 The play session keeps the selected tint across depths. **Automatic** restores the spectrum and pearl colours.
 A hidden chamber's slit takes a small fraction of the light that reaches the water side of its wall (0.211.0).
@@ -120,6 +135,14 @@ moment it shines.
 
 Since 0.167.0, the crystal shards and the light they cast are steady at full strength from the first frame, including
 when a reef is restored from a save. Clementine's light can lend them its hue.
+
+Since 0.215.0, under a roof the reef a crystal lights takes the crystal's colour (or the hue lent to it): `ReefDarkness`
+stamps a colour mask (`reef_tint_mask`) beside the reveal mask, and `topdown_post`'s `reveal_paint` tints the revealed
+reef toward it with a faint glow of that colour on top, kept under her own light. Since 0.218.0 a crystal lights the
+reef round it at a third of its former strength (`ReefDarkness.CrystalLight`, its omni light likewise); the pool keeps
+the crystal's full colour.
+Crystal shadows follow the beam's rounded shoreline. Their visibility blends across nearby rays, and the light fades
+just over the rock face (0.216.0).
 
 *(Since 0.159.0: every charge stone glows on its own from the start, for good, never fading and never drunk, and no
 trio is placed; standing in one's light charges her lumens back up to her max, GAME.md §8 "Lumens". Her coloured light

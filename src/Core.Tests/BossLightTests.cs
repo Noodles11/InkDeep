@@ -20,12 +20,12 @@ public class BossLightTests
     static readonly SeedCode Seed = SeedCode.Parse("KELP7Q2Z");
 
     /// <summary>A neighbour's depth's boss level, its fight begun with her at <paramref name="her"/> (from the arena's middle).</summary>
-    static PlaneWorld Fight(string folk, Vector2 her)
+    static PlaneWorld Fight(string folk, Vector2 her, float beamBurn = 1f)
     {
         int depth = Array.FindIndex(Folk.All, n => n.Id == folk) + 1;
         var n = Folk.Get(folk)!;
         var map = TopDownGenerator.Generate(new RunStreams(Seed), new LevelId(1, depth, LevelStocking.LevelsPerDepth));
-        var options = new PlaneOptions { Adventure = true, Boss = FolkBosses.For(folk, n.Level, map.Menace) };
+        var options = new PlaneOptions { Adventure = true, BeamBurn = beamBurn, Boss = FolkBosses.For(folk, n.Level, map.Menace) };
         var w = new PlaneWorld(map, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()), options);
         for (int i = 0; i < 3 * PlaneWorld.TickRate && w.Boss!.Stage != BossStage.Fight; i++) Step(w, w.ArenaCenter + her, default, null);
         Assert.Equal(BossStage.Fight, w.Boss!.Stage);
@@ -70,6 +70,20 @@ public class BossLightTests
         for (int i = 0; i < (int)(BossLightTuning.HoldSeconds * PlaneWorld.TickRate) - 3; i++)
             Step(w, her, BeamAt(w, boss.PearlAt), BossAct.Window, Vector2.UnitY);
         Assert.Equal(hp, boss.Hp);
+    }
+
+    [Fact]
+    public void The_lamp_can_illuminate_an_open_pearl_without_burning_it()
+    {
+        var her = new Vector2(0f, 7f);
+        var w = Fight("tull", her, beamBurn: 0f);
+        var boss = w.Boss!;
+        float hp = boss.Hp;
+        for (int i = 0; i < PlaneWorld.TickRate; i++)
+            Step(w, w.ArenaCenter + her, BeamAt(w, boss.PearlAt), BossAct.Window, Vector2.UnitY);
+        Assert.True(w.BeamOnMob);
+        Assert.Equal(hp, boss.Hp);
+        Assert.False(w.BeamBurns);
     }
 
     [Fact]

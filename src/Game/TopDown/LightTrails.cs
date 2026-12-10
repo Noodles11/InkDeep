@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using Godot;
 using OctoShoots.Core.Plane;
@@ -21,6 +22,12 @@ namespace OctoShoots.Game.TopDown;
 /// (the hit outline its shader draws) — jagged at every scale, some forking — re-striking at new places a dozen times a
 /// second, most on the side struck, shorter and fewer as the charge drains. The harder the hit, the more, the longer
 /// and the longer-lasting they are.
+/// </para>
+/// <para>
+/// Since 0.219.0 her shots' afterlight is neon (<see cref="Style.Neon"/>): light painting, a long exposure of the shot's
+/// glowing particle — a smooth line in a clean glow, saturated tube and white-hot thread, brightest a moment after the
+/// particle has passed (a delayed afterimage) and gone within a fifth of a second. The same neon draws the line a shot
+/// leaves stopped in a body it pierced (<see cref="Pierce"/>) and the streaks a hit throws (<see cref="Streak"/>).
 /// </para>
 /// All of it is one mesh, built in one upload a frame.
 /// </summary>
@@ -51,7 +58,9 @@ public partial class LightTrails : Node3D
         public readonly float Jag, Life, Width;
         /// <summary>A second strand weaving round it (Double Helix, a wave), out of phase.</summary>
         public readonly bool Twin;
-        public Style(float jag = 1f, float life = 1f, float width = 1f, bool twin = false) { Jag = jag; Life = life; Width = width; Twin = twin; }
+        /// <summary>Neon light painting, not a painted stroke: smooth, clean-edged, its afterimage delayed.</summary>
+        public readonly bool Neon;
+        public Style(float jag = 1f, float life = 1f, float width = 1f, bool twin = false, bool neon = false) { Jag = jag; Life = life; Width = width; Twin = twin; Neon = neon; }
         public static readonly Style Plain = new();
     }
 
@@ -64,6 +73,8 @@ public partial class LightTrails : Node3D
         public float Life;
         public bool Fed;
         public int Seed;
+        /// <summary>A pierce line: its width held (it does not narrow to her end, nor close in a head).</summary>
+        public bool Pierced;
     }
 
     sealed class Flare
@@ -76,6 +87,33 @@ public partial class LightTrails : Node3D
     }
 
     readonly List<Flare> _flares = new();
+
+    /// <summary>A hit's streak: a short neon line flying off (its head where it is, its tail back along its flight).</summary>
+    sealed class Spark
+    {
+        public Vector3 At, Velocity;
+        public float Age, Life, Width, Drag;
+        public Color Color;
+    }
+    readonly List<Spark> _streaks = new();
+
+    /// <summary>Her light's tier this dive (its neon tails last longer for each: LightTierTuning.TailStep).</summary>
+    public int Tier { get; set; }
+
+    /// <summary>A ring of her light spreading from her to a reach, fading as it goes (a tier reached).</summary>
+    sealed class Ring
+    {
+        public Vector3 Center;
+        public float Reach, Age, Life;
+        public Color Color;
+    }
+    readonly List<Ring> _rings = new();
+    const int RingSegments = 56;
+    const int MaxStreaks = 260;
+    /// <summary>A neon afterimage's life (s): at least and at most, whatever the shot's speed and reach.</summary>
+    const float NeonLeast = 0.13f, NeonMost = 0.22f;
+    /// <summary>Neon passes' widths: its glow and its white-hot thread, as shares of the tube's.</summary>
+    const float NeonGlow = 3.4f, NeonCore = 0.34f;
 
     readonly Dictionary<PlaneShot, Trail> _live = new();
     readonly List<Trail> _fading = new();
@@ -119,7 +157,8 @@ public partial class LightTrails : Node3D
     /// <summary>One of her shots this frame: where it is drawn, how warm and how bright its light is, and its pearls' style.</summary>
     public void Feed(PlaneShot shot, Vector3 at, float warmth, float strength, Style style, Color? tint = null)
     {
-        if (!_live.TryGetValue(shot, out var trail)) _live[shot] = trail = new Trail { Seed = _ids++ * 17, Life = LifeOf(shot) };
+        if (!_live.TryGetValue(shot, out var trail))
+            _live[shot] = trail = new Trail { Seed = _ids++ * 17, Life = style.Neon ? Mathf.Clamp(LifeOf(shot), NeonLeast, NeonMost) * (1f + OctoShoots.Core.Plane.LightTierTuning.TailStep * Tier) : LifeOf(shot) };
         trail.Fed = true;
         // (Prism Pearl: a third of her split light keeps its own colour.)
         // (Her light's colour, as her shot's own: CombatView.ShotTint.)
@@ -196,9 +235,90 @@ public partial class LightTrails : Node3D
         }
     }
 
+    /// <summary>
+    /// A shot stopped in a body it pierced: a straight neon line from where it went in, on into the jelly, held a moment
+    /// (bright as it lands) and fading.
+    /// </summary>
+    public void Pierce(Vector3 from, Vector3 to, Color color, float strength, float life, float width)
+    {
+        if (from.DistanceTo(to) < 0.05f) return;
+        var trail = new Trail { Seed = _ids++ * 17, Life = life, Strength = strength, Color = color, Style = new Style(jag: 0f, width: width, neon: true) };
+        const int Segments = 4;
+        for (int i = 0; i <= Segments; i++) trail.Points.Add((from.Lerp(to, i / (float)Segments), _time, _ids++));
+        trail.Pierced = true;
+        _fading.Add(trail);
+    }
+
+    /// <summary>
+    /// A fast shot ended here, flying along <paramref name="dir"/>: its afterimage is drawn on to this point (a shot is
+    /// gone before it is drawn where it struck), or, for one gone before it was ever drawn, laid whole from
+    /// <paramref name="from"/> (where it was fired from; none: not laid).
+    /// </summary>
+    public void Reach(Vector3 at, Vector3 dir, Vector3? from, Color color, float strength)
+    {
+        Trail? best = null;
+        float nearest = 0.6f;
+        foreach (var trail in _live.Values.Concat(_fading))
+        {
+            if (!trail.Style.Neon || trail.Pierced || trail.Points.Count == 0) continue;
+            var (end, born, _) = trail.Points[^1];
+            if (_time - born > 0.1f) continue;
+            var off = (at - end) with { Y = 0f };
+            float ahead = off.Dot(dir), across = (off - dir * ahead).Length();
+            if (ahead > -0.2f && ahead < 4f && across < nearest)
+            {
+                nearest = across;
+                best = trail;
+            }
+        }
+        if (best is not null)
+        {
+            best.Points.Add((at, _time, _ids++));
+            return;
+        }
+        if (from is not { } start || start.DistanceTo(at) < Spacing) return;
+        var fresh = new Trail { Seed = _ids++ * 17, Life = NeonLeast, Strength = strength, Color = color, Style = new Style(jag: 0f, width: 0.5f, neon: true) };
+        int segments = Mathf.Clamp(Mathf.CeilToInt(start.DistanceTo(at) / 1f), 1, 8);
+        for (int i = 0; i <= segments; i++)
+        {
+            float t = i / (float)segments;
+            fresh.Points.Add((start.Lerp(at, t), _time - (1f - t) * 0.02f, _ids++));
+        }
+        _fading.Add(fresh);
+    }
+
+    /// <summary>A short neon streak thrown off a hit (its velocity in m/s, dragged to a stop by the water).</summary>
+    public void Streak(Vector3 at, Vector3 velocity, float life, float width, Color color, float drag = 6f)
+    {
+        if (_streaks.Count >= MaxStreaks) _streaks.RemoveAt(0);
+        _streaks.Add(new Spark { At = at, Velocity = velocity, Life = life, Width = width, Color = color, Drag = drag });
+    }
+
+    /// <summary>A ring of her light spreading out from her to this reach and gone within its life (no damage, no words).</summary>
+    public void SpreadRing(Vector3 center, float reach, Color color, float life = 0.6f) =>
+        _rings.Add(new Ring { Center = center, Reach = reach, Color = color, Life = life });
+
+    /// <summary>A ring this frame: a closed neon circle, racing out and slowing, thinning and fading as it goes.</summary>
+    void BuildRing(Ring ring)
+    {
+        float k = ring.Age / ring.Life;
+        float radius = ring.Reach * (1f - (1f - k) * (1f - k) * (1f - k));
+        if (radius < 0.05f) return;
+        _scratch.Clear();
+        float width = Mathf.Lerp(0.5f, 0.12f, k);
+        for (int i = 0; i <= RingSegments; i++)
+        {
+            float a = i * Mathf.Tau / RingSegments;
+            _scratch.Add((ring.Center + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * radius, width));
+        }
+        Strokes(_scratch, null, ring.Color, (1f - k) * (1f - k) * 1.2f, 11, neon: true);
+    }
+
     /// <summary>A new level: no afterlight carries over.</summary>
     public void Clear()
     {
+        _rings.Clear();
+        _streaks.Clear();
         _flares.Clear();
         _live.Clear();
         _fading.Clear();
@@ -238,6 +358,25 @@ public partial class LightTrails : Node3D
             if (flare.Age >= flare.Life) _flares.RemoveAt(i);
             else BuildFlare(flare);
         }
+        for (int i = _rings.Count - 1; i >= 0; i--)
+        {
+            _rings[i].Age += dt;
+            if (_rings[i].Age >= _rings[i].Life) _rings.RemoveAt(i);
+            else BuildRing(_rings[i]);
+        }
+        for (int i = _streaks.Count - 1; i >= 0; i--)
+        {
+            var st = _streaks[i];
+            st.Age += dt;
+            if (st.Age >= st.Life)
+            {
+                _streaks.RemoveAt(i);
+                continue;
+            }
+            st.Velocity *= Mathf.Exp(-st.Drag * dt);
+            st.At += st.Velocity * dt;
+            BuildStreak(st);
+        }
         if (camera is not null) _sparks.Tick(dt, camera.GlobalBasis);
         _mesh.ClearSurfaces();
         foreach (var (layer, material) in new[] { (_wash, _washMat), (_light, _lightMat) })
@@ -264,6 +403,11 @@ public partial class LightTrails : Node3D
         var pts = trail.Points;
         while (pts.Count > 0 && _time - pts[0].Born > life) pts.RemoveAt(0);
         if (pts.Count < 2) return pts.Count > 0;
+        if (st.Neon)
+        {
+            BuildNeon(trail, life);
+            return true;
+        }
         int strike = (int)(_time * Strikes);
         for (int strand = 0; strand < (st.Twin ? 2 : 1); strand++)
         {
@@ -298,6 +442,53 @@ public partial class LightTrails : Node3D
             Strokes(_path, fades, trail.Color, strength, trail.Seed + strand * 13, roundHead: true);
         }
         return true;
+    }
+
+    /// <summary>
+    /// A neon afterimage: the points as laid (no crackle), brightest a moment after the particle passed, thinning a little
+    /// as it fades; a twin strand weaving round it as the painted one does.
+    /// </summary>
+    void BuildNeon(Trail trail, float life)
+    {
+        var st = trail.Style;
+        var pts = trail.Points;
+        for (int strand = 0; strand < (st.Twin ? 2 : 1); strand++)
+        {
+            _path.Clear();
+            var fades = new List<float>(pts.Count);
+            for (int k = 0; k < pts.Count; k++)
+            {
+                var (at, born, id) = pts[k];
+                float age = Mathf.Clamp((_time - born) / life, 0f, 1f);
+                var along = (pts[Mathf.Min(k + 1, pts.Count - 1)].At - pts[Mathf.Max(k - 1, 0)].At) with { Y = 0f };
+                var side = along.LengthSquared() > 1e-6f ? new Vector3(-along.Z, 0f, along.X).Normalized() : Vector3.Right;
+                var twin = strand == 1 ? side * Mathf.Sin(id * 0.9f + _time * 9f) * (0.1f + 0.16f * age) : Vector3.Zero;
+                _path.Add((at + twin, Width * st.Width * (0.6f + 0.4f * (1f - age)) * (strand == 1 ? 0.6f : 1f)));
+                fades.Add(NeonFade(age));
+            }
+            if (!trail.Pierced) NarrowTail(_path);
+            Strokes(_path, fades, trail.Color, trail.Strength * (strand == 1 ? 0.7f : 1f), trail.Seed + strand * 13, roundHead: !trail.Pierced, neon: true);
+        }
+    }
+
+    /// <summary>A neon afterimage's brightness by age: a third at once, full a moment later, then gone.</summary>
+    static float NeonFade(float age) => Mathf.Lerp(0.3f, 1f, Mathf.SmoothStep(0f, 0.2f, age)) * Mathf.Pow(1f - age, 1.6f);
+
+    /// <summary>A streak: a line back along its flight (the faster, the longer), fading and thinning as it slows.</summary>
+    void BuildStreak(Spark st)
+    {
+        float speed = st.Velocity.Length();
+        if (speed < 0.05f) return;
+        float k = st.Age / st.Life;
+        float length = Mathf.Clamp(speed * 0.045f, 0.05f, 0.7f);
+        var head = st.At;
+        var tail = head - st.Velocity / speed * length;
+        _scratch.Clear();
+        _scratch.Add((tail, 0f));
+        _scratch.Add(((head + tail) * 0.5f, st.Width));
+        _scratch.Add((head, st.Width * 0.8f));
+        float fade = (1f - k) * (1f - k);
+        Strokes(_scratch, null, st.Color, fade, 7, neon: true);
     }
 
     /// <summary>Draws the end nearest her in to nothing (Strokes keeps it a pixel wide).</summary>
@@ -397,13 +588,15 @@ public partial class LightTrails : Node3D
     /// A painted stroke along a path (each point with its width, and its strength's share: null for all of it): the
     /// wash, the body and the core, one over the other, each with a round head past the path's end if asked.
     /// </summary>
-    void Strokes(List<(Vector3 At, float Width)> path, List<float>? fades, Color color, float strength, int seed, bool roundHead = false)
+    void Strokes(List<(Vector3 At, float Width)> path, List<float>? fades, Color color, float strength, int seed, bool roundHead = false, bool neon = false)
     {
         if (path.Count < 2) return;
         float s0 = (seed & 255) * 0.37f;
-        for (int pass = 0; pass < 3; pass++)
+        for (int stroke = 0; stroke < 3; stroke++)
         {
-            float scale = pass == 0 ? WashWidth : pass == 1 ? 1f : CoreWidth;
+            // (Neon: passes 3–5 of light_stroke, all added on top; painted: 0–2, its wash a glaze.)
+            int pass = neon ? stroke + 3 : stroke;
+            float scale = stroke == 0 ? (neon ? NeonGlow : WashWidth) : stroke == 1 ? 1f : neon ? NeonCore : CoreWidth;
             float along = 0f;
             for (int k = 1; k < path.Count; k++)
             {

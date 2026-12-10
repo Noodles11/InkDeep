@@ -100,10 +100,13 @@ public static class PlaneCombatTuning
     /// <summary>A pearl is picked up within this distance of her edge.</summary>
     public const float PearlReach = 0.8f;
     /// <summary>
-    /// Homing shots lock onto the one creature nearest the shot (within reach, ahead of it) and turn this fast toward
-    /// it, keeping it until it is freed, struck by a piercing shot, out of reach or passed; then they pick the next.
+    /// Homing shots lock onto the one creature nearest the shot (within reach, ahead of it) and turn this many degrees a
+    /// metre flown toward it (the same arc however fast it flies), keeping it until it is freed, struck by a piercing
+    /// shot, out of reach or passed; then they pick the next. Since 0.223.0 a shot never turns more than HomingMaxDeg
+    /// off the heading it was fired on (its path at most a 60° arc), and locks only onto what lies within that; shots of
+    /// one volley share out the creatures (a creature another of them is locked on counts HomingShare metres further).
     /// </summary>
-    public const float HomingDegPerSec = 240f;
+    public const float HomingDegPerM = 20f, HomingMaxDeg = 60f, HomingShare = 4f;
     public const float HomingReach = 12f;
     /// <summary>Wave shots weave this far either side of their line, this many times a second.</summary>
     public const float WaveAmplitude = 0.35f;
@@ -187,6 +190,8 @@ public sealed class PlaneShot
     public bool Homing, Pierce, Boomerang, Returning, Wave;
     /// <summary>A homing shot's locked target (a pufferling or a murkling).</summary>
     public object? Quarry;
+    /// <summary>A homing shot's heading when fired (zero until it first homes): it never turns more than HomingMaxDeg off it.</summary>
+    public Vector2 Aimed;
     /// <summary>Starfish Arm: it grows as it flies. Starburst Gland: it bursts into light where it pops. Mitosis: it splits on a pop.</summary>
     public bool Grow, Explosive, Split;
     /// <summary>Pistol Shrimp Claw: it collapses with a bang where it pops or goes out.</summary>
@@ -1253,6 +1258,7 @@ public sealed partial class PlaneWorld
         else if (shot.Homing)
         {
             // Locked on one creature: kept while it can still be had, else the nearest one ahead is taken.
+            if (shot.Aimed == Vector2.Zero) shot.Aimed = dir;
             if (shot.Quarry is not null && HomingOn(shot, shot.Quarry, dir) is null) shot.Quarry = null;
             if (shot.Quarry is null)
             {
@@ -1273,13 +1279,22 @@ public sealed partial class PlaneWorld
                 {
                     if (HomingOn(shot, o, dir) is not { } at) return;
                     float d = Vector2.Distance(at, shot.Line);
+                    // (Its volley's other shots share out the creatures.)
+                    foreach (var other in Shots)
+                        if (other != shot && other.Volley == shot.Volley && other.FromPlayer && other.Life > 0f && other.Quarry == o) d += PlaneCombatTuning.HomingShare;
                     if (d >= best) return;
                     best = d;
                     shot.Quarry = o;
                 }
             }
             if (shot.Quarry is not null && HomingOn(shot, shot.Quarry, dir) is { } homeOn && Vector2.DistanceSquared(homeOn, shot.Line) > 1e-6f)
-                dir = Turn(dir, Vector2.Normalize(homeOn - shot.Line), PlaneCombatTuning.HomingDegPerSec * MathUtil.Deg2Rad * Dt);
+            {
+                dir = Turn(dir, Vector2.Normalize(homeOn - shot.Line), PlaneCombatTuning.HomingDegPerM * MathUtil.Deg2Rad * speed * Dt);
+                // (At most a 60° arc off its fired heading.)
+                float off = MathF.Atan2(shot.Aimed.X * dir.Y - shot.Aimed.Y * dir.X, Vector2.Dot(shot.Aimed, dir));
+                float most = PlaneCombatTuning.HomingMaxDeg * MathUtil.Deg2Rad;
+                if (MathF.Abs(off) > most) dir = Rotate(shot.Aimed, MathF.CopySign(most, off));
+            }
         }
         shot.Velocity = dir * speed;
 
@@ -1442,6 +1457,8 @@ public sealed partial class PlaneWorld
                 return null;
         }
         if (Vector2.Distance(at, shot.Line) > PlaneCombatTuning.HomingReach || Vector2.Dot(at - shot.Line, dir) <= 0f) return null;
+        // (Only what lies within its arc: no more than HomingMaxDeg off the heading it was fired on.)
+        if (shot.Aimed != Vector2.Zero && Vector2.Dot(Vector2.Normalize(at - shot.Line), shot.Aimed) < MathF.Cos(PlaneCombatTuning.HomingMaxDeg * MathUtil.Deg2Rad)) return null;
         return at;
     }
 

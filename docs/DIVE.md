@@ -53,14 +53,15 @@ landmarks can be pinned for a return visit. See [Biomes](BIOMES.md) for the habi
 
 ## 3. Camera
 
-*(The crossover branch's game camera is straight down and orthographic, framing the same ground: GAME.md §14.)*
-
-While the reef is calm the camera stands 37.2 m from her with a 50° lens (55 m and 35° before 0.118.0, the same
-framing of her plane), about 36 × 54 m of ground, a tenth of a level (`CameraRig.Distance`, `Fov`), and it holds there however many creatures are round her. **Only a boss's battle draws it in**,
-to 47 m (`BossZoom`, so the whole arena stays in view), easing in over about half a second and back out slowly once
-the battle is over (`CameraRig.Tense`). The sun's shadows reach 90 m
+The game camera is straight down and orthographic. At normal body scale, it follows 22.32 m above Clementine,
+40% closer than before (0.219.0). The default 16:9 view frames roughly 21 m vertically and 37 m across
+(`CameraRig.Distance`, `Fov`). The camera tracks her eased size. Ordinary boss fights draw it in using `BossZoom`,
+then ease back after the fight (`CameraRig.Tense`). The final arena uses wider framing. The sun's shadows reach 90 m
 (`SunLight`). The Sunlit Shallows take
 their dimmed look (`ReefLook.OpenShallows`) so the wider view never washes out.
+
+**The way down** is a funnel with a steady light in its throat, coloured by the destination. A clear spiral
+refracts the water and nearby lights as it travels inward (0.220.0).
 
 **The level below is whole before she sinks (0.79.1).** At the lip of a dive she holds until the level below is made,
 its corruption laid, and its sun's shade cast ahead on a worker (`SunMap.Prepare`, `SunMap.Ready`). Her own level

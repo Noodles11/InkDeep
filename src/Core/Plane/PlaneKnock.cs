@@ -8,11 +8,17 @@ namespace OctoShoots.Core.Plane;
 /// Her light's hits shove a corrupted creature a little along the shot (docs/CORRUPTION.md): the smaller it is, the
 /// further. A creature of Reference radius takes Speed metres a second, a smaller or bigger one Reference/radius times
 /// that (within Least–Most of it), easing off at Decay (about Speed/Decay metres all told); hits in quick succession
-/// add up to at most Stack shoves' worth. Rooted creatures (Blightroots, Lashjaws) are not moved.
+/// add up to at most Stack shoves' worth. Rooted creatures (Blightroots, Lashjaws) are not moved. A shot's shove also
+/// follows how hard it hit (0.219.0): the square root of its light over a plain shot's, within Weakest–Hardest.
 /// </summary>
 public static class KnockTuning
 {
-    public const float Speed = 3f, Reference = 0.5f, Least = 0.25f, Most = 1.4f, Decay = 9f, Stack = 1.5f;
+    public const float Speed = 4f, Reference = 0.5f, Least = 0.25f, Most = 1.4f, Decay = 9f, Stack = 1.5f;
+    public const float Weakest = 0.6f, Hardest = 2.2f;
+
+    /// <summary>A shot's shove for the light it struck with (a plain shot's 1).</summary>
+    public static float ForHit(float light) =>
+        Math.Clamp(MathF.Sqrt(MathF.Max(light, 0f) / PlaneCombatTuning.ShotDamage), Weakest, Hardest);
 }
 
 public sealed partial class PlaneWorld
@@ -36,7 +42,7 @@ public sealed partial class PlaneWorld
     void StepKnocks()
     {
         foreach (var m in Murklings)
-            if (m.Present && !m.Clinging && !m.Budding) Drift(ref m.Position, ref m.Knock, m.Body);
+            if (m.Present && !m.Clinging && !m.Budding && !m.Dividing) Drift(ref m.Position, ref m.Knock, m.Body);
         foreach (var b in Blotters)
             if (b.Alive && b.Rise <= 0f) Drift(ref b.Position, ref b.Knock, BlotterTuning.Radius);
         foreach (var w in Inkwardens)

@@ -112,7 +112,7 @@ public partial class VaultView : Node3D
     Node3D Contents(PlaneVault sim)
     {
         var node = new Node3D { Visible = false };
-        int lumens = sim.Lumens > 0f ? Mathf.Max(1, Mathf.RoundToInt(sim.Lumens / SpeckTuning.Typical)) : 0;
+        int lumens = sim.Lumens > 0f ? Mathf.Clamp(Mathf.RoundToInt(sim.Lumens / SpeckTuning.Typical), 1, SpeckTuning.MaxBatchSpecks) : 0;
         int n = sim.Shells.Count + lumens;
         int i = 0;
         Vector3 Spot() => n <= 1 ? Vector3.Zero : new Vector3(Mathf.Cos(i * Mathf.Tau / n), 0f, Mathf.Sin(i * Mathf.Tau / n)) * sim.Radius * 0.42f + Vector3.Down * 0.1f;

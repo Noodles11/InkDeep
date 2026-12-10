@@ -99,29 +99,45 @@ public class TeleporterTests
         Assert.True(resumed.LineOfSight(copy.Position, resumed.Player.Position));
         Assert.True(Vector2.Dot(copy.Aim, Vector2.Normalize(toPlayer)) > 0.99f);
         Assert.Equal(0f, copy.Dash);
-        Assert.Equal(BlightTuning.WindupSeconds, copy.Windup);
+        Assert.Equal(0f, copy.Windup);
+        Assert.Equal(0f, copy.TeleportAppearance(resumed.Tick));
         Assert.Contains(resumed.Events, e => e.Type == PlaneEventType.MurklingReappeared && !e.Visible);
-        Assert.Contains(resumed.Events, e => e.Type == PlaneEventType.MurklingWindup);
+        Assert.DoesNotContain(resumed.Events, e => e.Type == PlaneEventType.MurklingWindup);
         Assert.DoesNotContain(resumed.Events, e => e.Type == PlaneEventType.MurklingDash);
 
         var landing = copy.Position;
         var newAim = new Vector2(-copy.Aim.Y, copy.Aim.X);
         resumed.Player.Position = resumed.Player.PrevPosition = landing + newAim * 4f;
+        for (int tick = 0; tick < TeleporterTuning.AppearTicks; tick++) Rest();
+        Assert.Equal(1f, copy.TeleportAppearance(resumed.Tick));
+        for (int tick = 0; tick < TeleporterTuning.RecoveryTicks - 1; tick++) Rest();
+        resumed.Step(default);
+        Assert.Equal(BlightTuning.WindupSeconds, copy.Windup);
+        Assert.Contains(resumed.Events, e => e.Type == PlaneEventType.MurklingWindup);
+        var woundAt = copy.Position;
         bool reachedBlink = false;
         for (int tick = 0; tick < PlaneWorld.TickRate && copy.Dash == 0f; tick++)
         {
             resumed.Step(default);
-            Assert.Equal(landing, copy.Position);
+            if (copy.Dash == 0f) Assert.Equal(woundAt, copy.Position);
             if (copy.Windup is > 0f and <= BlightTuning.SnapSeconds) reachedBlink = true;
         }
         Assert.True(reachedBlink);
         Assert.True(copy.Dash > 0f);
         Assert.True(Vector2.Dot(copy.Aim, newAim) > 0.99f);
         Assert.Contains(resumed.Events, e => e.Type == PlaneEventType.MurklingDash);
+
+        void Rest()
+        {
+            resumed.Step(default);
+            Assert.Equal(landing, copy.Position);
+            Assert.Equal(0f, copy.Windup);
+            Assert.Equal(0f, copy.Dash);
+        }
     }
 
     [Fact]
-    public void Reappearance_blocks_hit_teleports_for_two_seconds_each_time()
+    public void Hit_teleports_are_blocked_until_appearance_and_recovery_finish()
     {
         var world = OpenWater();
         var murk = PlaceTeleporter(world);
@@ -135,7 +151,7 @@ public class TeleporterTests
             Assert.True(murk.Present);
 
             var before = murk.Corruption.Value;
-            for (int tick = 0; tick < 2 * PlaneWorld.TickRate; tick++)
+            for (int tick = 0; tick < TeleporterTuning.AppearTicks + TeleporterTuning.RecoveryTicks; tick++)
             {
                 world.DebugBurst(murk.Position, 0f, 0.02f);
                 Assert.True(murk.Present);

@@ -21,7 +21,7 @@ public class LumenTests
         var run = new PlaneRun(Catalog.Value, tuning);
         run.BeginWithTreasures(Array.Empty<string>());
         var w = new PlaneWorld(TestLevels.Get(TestLevels.Find(p => p.Id.Depth == 2 && !p.HasBoss)), tuning, run,
-            new PlaneOptions { Adventure = true, LumenGrowth = true, Specks = true });
+            new PlaneOptions { Adventure = true, LumenGrowth = true, LumenSize = true, Specks = true });
         w.Murklings.Clear();
         w.Fish.Clear();
         w.ReefFish.Clear();
@@ -83,7 +83,7 @@ public class LumenTests
         var tuning = new Tuning();
         var run = new PlaneRun(Catalog.Value, tuning) { Pips = true };
         run.BeginWithTreasures(Array.Empty<string>());
-        return new PlaneWorld(map, tuning, run, new PlaneOptions { Adventure = true, LumenGrowth = true, Glow = false });
+        return new PlaneWorld(map, tuning, run, new PlaneOptions { Adventure = true, LumenGrowth = true, LumenSize = true, Glow = false });
     }
 
     [Fact]

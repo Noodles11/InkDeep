@@ -55,8 +55,8 @@ public sealed partial class PlaneWorld
     public float Lumens => LumenTuning.Of(Player.Hp);
     public float MaxLumens => LumenTuning.Of(Run.MaxHp);
     public float IncorporatedLumens => LumenTuning.Incorporated(Player.Hp);
-    public float BodyScale => Options.LumenGrowth ? LumenTuning.BodyScale(Player.Hp) : 1f;
-    public float CameraScale => Options.LumenGrowth ? LumenTuning.CameraScale(Player.Hp) : 1f;
+    public float BodyScale => Options.LumenGrowth && Options.LumenSize ? LumenTuning.BodyScale(Player.Hp) : 1f;
+    public float CameraScale => Options.LumenGrowth && Options.LumenSize ? LumenTuning.CameraScale(Player.Hp) : 1f;
 
     /// <summary>She has lost a half pip's worth or more (her glow sips all the time: a heart or a top-up waits for that).</summary>
     public bool Hurt => Player.Hp < Run.MaxHp - LightPips.Half * 0.5f;

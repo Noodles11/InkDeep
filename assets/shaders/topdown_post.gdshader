@@ -148,7 +148,6 @@ uniform vec4 heats[4];
 // Dive shaft centres, outer radii and strengths, with the destination biome's tint.
 uniform int dive_current_count = 0;
 uniform vec4 dive_currents[4];
-uniform vec3 dive_colours[4];
 // The water's draw toward the nearest funnel (0.202.0): its bend, how fast its shimmer runs in (m/s), how far it
 // rises toward a funnel (m) and its share far out.
 uniform float exit_flow_gain = 0.5;
@@ -561,13 +560,12 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 }
 
 // The water's bending of the picture at a point of the screen (uv offset): her swells, the leaks' hot air (times
-// hot_gain), the currents and the wakes. Reports the swell density and the glints of the wakes and pulls.
-vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float swell_density, out float wake_glint, out float pull_glint, out vec3 dive_glow) {
+// hot_gain), the currents and the wakes. The pull and shaft waves also refract the swimplane's lighting.
+vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float swell_density, out float wake_glint, out vec2 wave_shift) {
 	vec2 shift = vec2(0.0);
+	wave_shift = vec2(0.0);
 	swell_density = 0.0;
 	wake_glint = 0.0;
-	pull_glint = 0.0;
-	dive_glow = vec3(0.0);
 	if (swell_count > 0 || current_count > 0 || leak_count > 0 || pull_count > 0 || heat_count > 0 || dive_current_count > 0 || oral_arm_heat.w > 0.0 || wake_gain > 0.0) {
 		vec3 cam, ray;
 		view_ray(uv, ip, iv, cam, ray);
@@ -632,18 +630,17 @@ vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float sw
 			float forward = dot(out_dir, pull_directions[i]);
 			float front = smoothstep(0.05, 0.78, forward);
 			if (front <= 0.0) continue;
-			vec2 m = out_dir * (r + TIME * 1.8) * 1.4;
-			float pa = value_noise(m * 0.9 + 3.7 + vec2(0.0, TIME * 0.3));
-			float pb = value_noise(m * 1.05 + 19.1 - vec2(TIME * 0.3, 0.0));
+			float age = TIME * wobble;
+			vec2 m = out_dir * (r + age * 1.8) * 1.4;
+			float pa = value_noise(m * 0.9 + 3.7 + vec2(0.0, age * 0.3));
+			float pb = value_noise(m * 1.05 + 19.1 - vec2(age * 0.3, 0.0));
 			float pf = value_noise(m * 2.6 + 41.3);
-			vec2 pbend = vec2(pa - 0.5, pb - 0.5) + (pf - 0.5) * vec2(0.55, -0.55) - out_dir * 0.35;
 			float arc = r + min(r, 6.0) * (1.0 - forward * forward) * 0.18;
-			float crest = 0.5 + 0.5 * sin((arc + TIME * 3.2) * 2.2);
-			float wave = 0.45 + 0.55 * crest * crest;
+			float crest = 0.5 + 0.5 * sin((arc + age * 3.2) * 2.2);
+			float wave = crest * crest;
+			vec2 pbend = vec2(pa - 0.5, pb - 0.5) * 0.42 + (pf - 0.5) * vec2(0.24, -0.24) - out_dir * 0.50;
 			float mask = front * (1.0 - smoothstep(pl.z * 0.55, pl.z, r)) * smoothstep(0.25, 0.85, r) * pl.w;
-			shift += pbend * 1.3 * mask * wave / 25.6 * vec2(vp.y / vp.x, 1.0);
-			// A faint highlight keeps the refracted crest visible over dark water.
-			pull_glint += mask * smoothstep(0.84, 0.98, crest) * mix(0.45, 1.0, pa);
+			wave_shift += pbend * 0.76 * mask * wave * wobble / 25.6 * vec2(vp.y / vp.x, 1.0);
 		}
 		// A bubble vault dissolving (0.169.0): a quick breath of hot air over it, a fast fine shimmer rising through it.
 		for (int i = 0; i < heat_count; i++) {
@@ -668,11 +665,9 @@ vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float sw
 			float phase = 3.0 * angle + 16.0 * r + 6.0 * TIME * wobble + big * 0.6;
 			float crest = 0.5 + 0.5 * cos(phase);
 			float gradient = (1.0 - smoothstep(0.05, 1.0, r)) * shaft.w;
-			float wave = smoothstep(0.28, 0.95, crest) * smoothstep(0.05, 0.24, r);
-			vec2 swirl = (0.50 * radial + 0.82 * tangent + 1.35 * eddy) * wave;
-			shift += (eddy * 0.42 + swirl) * gradient * wobble * hot_gain / 25.6 * vec2(vp.y / vp.x, 1.0);
-			// A trace of the light under the funnel catches in the water above its mouth.
-			dive_glow += dive_colours[i] * gradient * (0.006 + wave * 0.018);
+			float wave = crest * crest * smoothstep(0.10, 0.30, r);
+			vec2 swirl = 0.32 * radial + 0.65 * tangent + 0.26 * eddy;
+			wave_shift += swirl * 0.46 * wave * gradient * wobble / 25.6 * vec2(vp.y / vp.x, 1.0);
 		}
 		// The water's slow draw toward the nearest way down (0.202.0): a faint hot-air shimmer carried to the nearest
 		// funnel, stronger the nearer it; a background to everything else. (Faded where two funnels' waters meet.)
@@ -742,15 +737,27 @@ vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float sw
 			}
 		}
 	}
-	return shift;
+	return shift + wave_shift;
 }
 
-vec3 reveal_paint(vec3 col, vec2 at, vec4 beam) {
+// Read the lighting through the same water as the scene, so a clear wave also bends the light behind it.
+vec2 refracted_light_at(vec2 uv, mat4 ip, mat4 iv) {
+	vec3 cam, ray;
+	view_ray(uv, ip, iv, cam, ray);
+	return cam.xz + ray.xz * (swim_level + RS_PLANE - cam.y) / min(ray.y, -0.001);
+}
+
+vec3 reveal_paint(vec3 col, vec2 at, vec4 beam, vec3 beam_hue) {
 	if (!reef_darkness_on) return col;
-	vec2 glows = reef_glows(at);
-	float reveal = max(reef_sky(at), max(glows.r, beam.a));
-	vec3 lumen_spill = vec3(1.0, 0.74, 0.42) * (0.12 * glows.g);
-	return col * mix(dark_arena ? 0.0 : 0.035, 1.0, reveal) + beam.rgb + lumen_spill;
+	vec4 point_light = reef_point_light(at);
+	float sky = reef_sky(at);
+	float strength = point_light.a + beam.a;
+	vec3 hue = (point_light.rgb + beam_hue * beam.a) / max(strength, 1e-4);
+	float direct = reef_light_coverage(strength);
+	float reveal = mix(sky, 1.0, direct);
+	vec3 tint = mix(vec3(1.0), hue, 0.64 * direct * (1.0 - 0.65 * sky));
+	vec3 lit = col * mix(dark_arena ? 0.0 : 0.035, 1.0, reveal) * tint;
+	return lit + beam.rgb + point_light.rgb * (0.16 / (1.0 + 0.20 * point_light.a));
 }
 
 void fragment() {
@@ -760,13 +767,6 @@ void fragment() {
 	view.xyz /= view.w;
 	vec3 world = (INV_VIEW_MATRIX * vec4(view.xyz, 1.0)).xyz;
 	float h = world.y - swim_level;
-	vec2 swim_at = world.xz;
-	if (reef_darkness_on) {
-		vec3 cam, ray;
-		view_ray(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, cam, ray);
-		swim_at = cam.xz + ray.xz * (swim_level + RS_PLANE - cam.y) / min(ray.y, -0.001);
-	}
-	vec4 beam = reef_darkness_on ? reef_beam_light(swim_at) : vec4(0.0);
 	// Nothing drawn (reverse-Z far plane): the open deep.
 	bool open_deep = depth <= 1e-6;
 	bool reef_water_fx = reef_volume > 0.5 && floor_fog;
@@ -795,9 +795,12 @@ void fragment() {
 		float h0;
 		// The water bends the picture here too (her swells, the leaks' hot air, the currents, the wakes): the paint is
 		// read through it, the hot air stronger (study_hot_gain) so it shows over the painted reef.
-		float swell_density, wake_glint, pull_glint;
-		vec3 dive_glow;
-		vec2 suv = uv + water_bend(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE, study_hot_gain, swell_density, wake_glint, pull_glint, dive_glow) * study_bend_gain;
+		float swell_density, wake_glint;
+		vec2 wave_shift;
+		vec2 suv = uv + water_bend(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE, study_hot_gain, swell_density, wake_glint, wave_shift) * study_bend_gain;
+		vec2 lit_at = reef_darkness_on ? refracted_light_at(uv + wave_shift * study_bend_gain, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX) : world.xz;
+		vec3 beam_hue = vec3(0.0);
+		vec4 beam = reef_darkness_on ? reef_beam_light(lit_at, beam_hue) : vec4(0.0);
 		vec3 paint = study_paint(suv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX, CAMERA_POSITION_WORLD,
 			void_color, rock_hue, water_hue, biome_haze, beam.a, h0);
 		// Out of focus: the paint gathered from a disc round the pixel, as wide as the layer lies far from her plane
@@ -856,9 +859,7 @@ void fragment() {
 		// The frame's dark corners (no film grain since 0.194.0: it speckled the water).
 		vec2 corner = (uv - 0.5) * vec2(VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, 1.0);
 		paint *= 1.0 - corner_dark * smoothstep(0.4, 1.0, length(corner));
-		paint += vec3(0.018, 0.014, 0.035) * min(pull_glint, 1.0);
-		paint += dive_glow;
-		ALBEDO = mix(reveal_paint(paint, swim_at, beam), vec3(0.84, 0.76, 0.63), edge_flash * 0.30);
+		ALBEDO = mix(reveal_paint(paint, lit_at, beam, beam_hue), vec3(0.84, 0.76, 0.63), edge_flash * 0.30);
 	} else {
 	float below = open_deep ? 40.0 : max(-h - focus_below, 0.0);
 	if (!floor_fog && !open_deep) below = 0.0;
@@ -884,9 +885,12 @@ void fragment() {
 	// Her swells: where this pixel's ray crosses her plane, a ring of moving water spreading from where she pushed off â€”
 	// the currents' shimmer (CurrentView): the picture wavers, bent by eddies of denser water boiling as they go, and is
 	// shoved outward along the ring; the water thickens a shade where it passes. No surface ripple, no lines.
-	float swell_density, wake_glint, pull_glint;
-	vec3 dive_glow;
-	suv += water_bend(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE, 1.0, swell_density, wake_glint, pull_glint, dive_glow);
+	float swell_density, wake_glint;
+	vec2 wave_shift;
+	suv += water_bend(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE, 1.0, swell_density, wake_glint, wave_shift);
+	vec2 lit_at = reef_darkness_on ? refracted_light_at(uv + wave_shift, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX) : world.xz;
+	vec3 beam_hue = vec3(0.0);
+	vec4 beam = reef_darkness_on ? reef_beam_light(lit_at, beam_hue) : vec4(0.0);
 
 	float hole_deep = hole_at(world);
 
@@ -1074,7 +1078,7 @@ void fragment() {
 	// and the more: LightMemory.ShotShown.)
 	float shot_shown = 0.0;
 	// (How wide and how strongly: LightMemory's own numbers, so the light now and its afterimage are the same light.)
-	for (int i = 0; i < bubble_count; i++) {
+	for (int i = 0; !reef_darkness_on && i < bubble_count; i++) {
 		vec4 b = bubble_lights[i];
 		vec2 ob = on_layer.xz - b.xy;
 		float e = exp(-dot(ob, ob) / (b.z * b.z));
@@ -1086,7 +1090,7 @@ void fragment() {
 	// water over them, so a room shows from afar what it holds.
 	vec3 clam = vec3(0.0);
 	float pearl_shown = 0.0;
-	for (int i = 0; i < clam_count; i++) {
+	for (int i = 0; !reef_darkness_on && i < clam_count; i++) {
 		vec4 g = clam_glows[i];
 		vec2 og = on_layer.xz - g.xy;
 		float near_glow = exp(-dot(og, og) / (g.z * g.z));
@@ -1226,9 +1230,7 @@ void fragment() {
 		col = mix(col, inked, ink_look);
 	}
 
-	col += vec3(0.018, 0.014, 0.035) * min(pull_glint, 1.0);
-	col += dive_glow;
-	col = reveal_paint(col, swim_at, beam);
+	col = reveal_paint(col, lit_at, beam, beam_hue);
 
 	// Vignette, oval to the screen, tinted by the deep water; heavier as the depths darken (and for the drawn look's
 	// contrast).

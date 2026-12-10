@@ -122,6 +122,9 @@ public partial class TopDownMain
         RenderingServer.GlobalShaderParameterSet(SecretLight, 0f);
         _seaDecor.Clear();
         _seaDecorWaiting.Clear();
+        // (A dive's: what was being grown for this level's band during the sweep is this level's now.)
+        foreach (var (key, task) in _belowDecor) _seaDecor[key] = task;
+        _belowDecor.Clear();
         _seaLife.Clear();
         _seaPlaced.Clear();
         _seaLast = null;
@@ -150,7 +153,7 @@ public partial class TopDownMain
         _waitingForReef = !reef.HasTiles;
         if (_waitingForReef && !_splash.Visible && !_booting) _blackout.Set(1f, loading: true);
         if (sea.Finite is not null && !shape.Map.Barren)
-            foreach (var tile in reef.Tiles.Where(tile => tile.Band == sea.Slice && !reef.HasDecor(tile)))
+            foreach (var tile in reef.Tiles.Where(tile => tile.Band == sea.Slice && !reef.HasDecor(tile) && !_seaDecor.ContainsKey((tile.X, tile.Z))))
                 _seaDecorWaiting[(tile.X, tile.Z)] = tile;
         if (_seaHeard != reef)
         {
@@ -200,7 +203,7 @@ public partial class TopDownMain
         float wide = tall * GetViewport().GetVisibleRect().Size.Aspect();
         float tilt = CameraRig.Tilt;
         var view = new Vector2(wide, tall / Mathf.Sin(Mathf.DegToRad(tilt)));
-        float next = _world.Options.LumenGrowth
+        float next = _world.Options.LumenGrowth && _world.Options.LumenSize
             ? LumenTuning.CameraScale(_world.Player.Hp + LumenTuning.CameraStep * LumenTuning.Hp) : 1f;
         float zoomAhead = Mathf.Max(1f, next / _camera.TrackedBodyScale);
         float lowerTilt = Mathf.Max(CameraRig.TiltLeast, tilt - 8f);
@@ -219,14 +222,11 @@ public partial class TopDownMain
         foreach (var (key, task) in _seaDecor)
         {
             if (!task.IsCompleted) continue;
-            if (task.IsFaulted)
-            {
-                GD.PushError(task.Exception?.ToString());
-                _seaDecor.Remove(key);
-                break;
-            }
+            if (task.IsFaulted) GD.PushError(task.Exception?.ToString());
+            // (A failed one shown bare: the loading cover and her landing wait on every tile in view having its decoration.)
+            var decor = task.IsFaulted ? new LevelView.SeaDecor(new(), new()) : task.Result;
             if (reef.TileAt(key.X, key.Z, sea.Slice) is { } tile)
-                Timed("ShowTileDecor", () => _level.ShowTileDecor(tile, task.Result, _props.Build(task.Result.Props)));
+                Timed("ShowTileDecor", () => _level.ShowTileDecor(tile, decor, _props.Build(decor.Props)));
             _seaDecor.Remove(key);
             break;
         }
@@ -247,7 +247,8 @@ public partial class TopDownMain
     bool AwaitSeaView()
     {
         if (!_waitingForReef) return false;
-        bool waiting = _level.Reef is { ViewReady: false };
+        // (Its band's decoration in too, so the level is not seen bare and then filling in.)
+        bool waiting = _level.Reef is { } reef && (!reef.ViewReady || !_map.Barren && Sea is { } sea && !reef.DecorReady(sea.Slice));
         if (!waiting && _chartedCell is null && UsesSeaChart)
         {
             // Give the minimap's SubViewport a frame to draw before the cover comes off.

@@ -93,6 +93,26 @@ public class CorruptionTests
     }
 
     [Fact]
+    public void AHarderShotShovesFurther()
+    {
+        float Knocked(float damage)
+        {
+            var w = Level(p => TestLevels.General(p) && !p.HasBoss && p.Id.Level > 1);
+            Quiet(w);
+            var m = new Murkling { Position = w.Player.Position + new Vector2(0f, -3f), Bud = 0f };
+            m.Corruption.Max = m.Corruption.Value = 1000f;
+            w.Murklings.Add(m);
+            w.Shots.Add(Light(m.Position, damage));
+            w.Step(default);
+            return m.Knock.Length();
+        }
+        float plain = Knocked(10f), hard = Knocked(40f);
+        Assert.True(hard > plain * 1.5f, $"plain {plain}, hard {hard}");
+        Assert.Equal(KnockTuning.Hardest, KnockTuning.ForHit(1e6f));
+        Assert.Equal(KnockTuning.Weakest, KnockTuning.ForHit(0f));
+    }
+
+    [Fact]
     public void ABlightrootTakesAboutThirteenShotsAndNeverRecovers()
     {
         var w = Rooted();

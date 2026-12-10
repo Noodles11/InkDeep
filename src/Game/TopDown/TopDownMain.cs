@@ -25,7 +25,7 @@ namespace OctoShoots.Game.TopDown;
 /// WASD swims (north is up), Space dashes, Shift dives (InputSetup), the mouse aims, F1 opens the debug menu (any
 /// level, any pearls), F3 toggles the debug map, R regenerates from the seed field.
 /// Verification flags: --seed=, --cycle=, --depth=, --level=, --at=start|arch|arch-near|cave|exit|hole|kelp|shop|shop-out|cache|cache-near|secret|secret-in|clam|clam-pearl|mob|boss|spring|spring-in,
-/// --autopilot, --dive (dives whenever it can), --dbg-pad (on the controller from the start), --calm (no creatures), --fire, --pearls=, --hp=, --luck=, --boss-hp=, --paused, --map, --f3, --no-focus, --dbg-nofog (no floor fog),
+/// --autopilot, --dive (dives whenever it can), --dbg-pad (on the controller from the start), --calm (no creatures), --fire, --pearls=, --light-tier=N, --hp=, --luck=, --boss-hp=, --paused, --map, --f3, --no-focus, --dbg-nofog (no floor fog),
 /// --at=optic (facing the first mirror plate or lightglass pane), --at=room (beside the first light room), --dbg-f1 (the F1 menu open), --dbg-light=r,g,b,power,coherence,width,pulse (her light set by hand), --capture=dir --frames=a,b, --dbg-say=text (a message banner, a second in), --dbg-loose=id (that pearl loose near her), --dbg-clam=id (a shut clam keeping that pearl 8 m off her), --at=trio|charge (a charge stones' trio's
 /// nook, before a charge stone), --dbg-shadow (her beam held
 /// along the most open way, two murklings held still in it), --dbg-sense (the same with her beam dark and the murklings
@@ -163,6 +163,8 @@ public partial class TopDownMain : Node3D
     string[] _dbgFreed = Array.Empty<string>();
     float? _startHp, _dbgLuck;
     string[] _startPearls = Array.Empty<string>();
+    /// <summary>--light-tier=N: a new dive starts with her light at this tier (debug).</summary>
+    int _startTier;
     HudView _hud = null!;
     HealthBars _bars = null!;
     ItemCatalog? _catalog;
@@ -453,7 +455,7 @@ public partial class TopDownMain : Node3D
             Adventure = true, LumenGrowth = true, RubyMurklings = true, SwitchableLight = true, BeamOnly = true,
             Shots = true, Glow = false, Gun = true, FastShots = true,
             Optics = true, Specks = true, Flora = true, Pockets = true, Fauna = true, Tidy = true, Vaults = false,
-            BeamBurn = HerLightTuning.LightOnlyBurn,
+            BeamBurn = 0f,
         };
         // The bundled fonts: Nunito is every screen's default (THEME-BIBLE §6.8).
         TitleStyle.InstallDefaultFont();
@@ -765,6 +767,7 @@ public partial class TopDownMain : Node3D
             else if (arg.StartsWith("--dbg-die=") && float.TryParse(Value("--dbg-die="), NumberStyles.Float, CultureInfo.InvariantCulture, out float die)) _dbgDie = die;
             else if (arg.StartsWith("--hp=") && float.TryParse(Value("--hp="), NumberStyles.Float, CultureInfo.InvariantCulture, out float hp)) _startHp = hp;
             else if (arg.StartsWith("--luck=") && float.TryParse(Value("--luck="), NumberStyles.Float, CultureInfo.InvariantCulture, out float luck)) _dbgLuck = luck;
+            else if (arg.StartsWith("--light-tier=") && int.TryParse(Value("--light-tier="), out int tier)) _startTier = tier;
             else if (arg.StartsWith("--pearls=")) _startPearls = Value("--pearls=").Split(',', StringSplitOptions.RemoveEmptyEntries);
             else if (arg.StartsWith("--capture=")) _captureDir = Value("--capture=");
             else if (arg.StartsWith("--frames="))
@@ -879,6 +882,7 @@ public partial class TopDownMain : Node3D
             ActiveCharge = _run.ActiveCharge,
             Energy = _run.Energy,
             Growth = _run.Growth.ToDictionary(k => k.Key.ToString(), k => k.Value),
+            Gathered = _run.Gathered,
             Luck = _map.Luck,
             Elapsed = _elapsed,
             Foes = _runMobs,
@@ -1675,6 +1679,8 @@ public partial class TopDownMain : Node3D
     {
         _map = map;
         _levelTime = 0f;
+        _hitFreeze = _nextDamageFreeze = 0f;
+        _lastLightBurn = float.NegativeInfinity;
         // Continuing a run left mid-level: the moment it was left (restored once the level is made again).
         var moment = keepRun || map.Barren && _resume?.FinaleLayout != true ? null : _resume?.State;
         int hollowMoonEncounter = keepRun ? 0 : _resume?.HollowMoonEncounter ?? 0;
@@ -1708,6 +1714,7 @@ public partial class TopDownMain : Node3D
                     if (_catalog?.Contains(id) == true) _run.Add(id);
             foreach (string id in _startPearls)
                 if (_catalog?.Contains(id) == true) _run.Add(id);
+            if (_startTier > 0) _run.Gathered = LightTierTuning.Thresholds[Math.Min(_startTier, LightTierTuning.Top) - 1];
             // Her treasures (docs/proposals/CROSSOVER.md §5.2): the Spare Bell's pip; a new run's start cave holds the rest.
             _run.TreasureCatalog = _treasureData;
             var found = (_jelly?.Treasures ?? new HashSet<string>()).Concat(_dbgTreasures).ToList();
@@ -1722,6 +1729,7 @@ public partial class TopDownMain : Node3D
                     if (_catalog?.Contains(id) == true) _run.Add(id);
                 _run.ArmCuts = saved.ArmCuts;
                 LoadGrowth(saved.Energy, saved.Growth);
+                _run.Gathered = saved.Gathered;
                 _run.Refresh();
                 _run.Hp = Mathf.Max(0f, saved.Hp);
                 _run.Shells = saved.Shells;
@@ -2538,7 +2546,7 @@ public partial class TopDownMain : Node3D
             _sfx.Moving(live && _world.Player.Velocity.LengthSquared() > MovingSound * MovingSound, (float)delta);
             _sfx.Danger(live ? _world.Danger / (float)(DangerTuning.Steps - 1) : 0f, (float)delta);
         }
-        // A hit she takes freezes the picture for a split second (0.194.0): nothing of the run moves meanwhile.
+        // Hold the frame after the impact has been drawn.
         if (_hitFreeze > 0f)
         {
             _hitFreeze -= (float)delta;
@@ -2561,10 +2569,25 @@ public partial class TopDownMain : Node3D
 
     double _lastFrameMs;
     float _lastWardSound = -1f;
-    /// <summary>How long (seconds) a hit she takes freezes the picture, and what is left of the freeze.</summary>
-    const float HitFreeze = 0.09f;
-    float _hitFreeze;
+    const float TakenHitFreeze = 0.09f, DealtHitFreeze = 0.16f, DamageFreezeGap = 0.30f;
+    float _hitFreeze, _nextDamageFreeze, _lastLightBurn;
     bool _reported;
+
+    void FreezeOnDamage(in PlaneEvent e)
+    {
+        if (!e.Visible || e.Size <= 0f) return;
+        if (e.Type == PlaneEventType.LightBurned)
+        {
+            // Hold on the first contact of a sustained burn.
+            bool newBurn = _elapsed - _lastLightBurn >= DamageFreezeGap;
+            _lastLightBurn = _elapsed;
+            if (!newBurn) return;
+        }
+        else if (e.Type is not (PlaneEventType.MobHit or PlaneEventType.MobDefeated or PlaneEventType.BossHit)) return;
+        if (_elapsed < _nextDamageFreeze) return;
+        _nextDamageFreeze = _elapsed + DamageFreezeGap;
+        _hitFreeze = Mathf.Max(_hitFreeze, DealtHitFreeze);
+    }
 
     void ProcessFrame(double delta)
     {
@@ -2721,7 +2744,7 @@ public partial class TopDownMain : Node3D
         bool dived = false;
         _diveLanding = DiveLandingHere();
         _world.OpenBelow = _diveLanding is not null;
-        while (_accumulator >= PlaneWorld.Dt && steps < 8 && !dived && !_world.RunWon)
+        while (_accumulator >= PlaneWorld.Dt && steps < 8 && !dived && !_world.RunWon && _hitFreeze <= 0f)
         {
             long simStart = _perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
             long simBytes = _perf ? GC.GetAllocatedBytesForCurrentThread() : 0;
@@ -2756,10 +2779,14 @@ public partial class TopDownMain : Node3D
                 if (e.Type == PlaneEventType.MobDefeated) downHealth = Mathf.Max(downHealth, e.Health);
             foreach (var e in _world.Events)
             {
+                // (A fight: the camera holds its distance until it is over, TrackCamera.)
+                if (e.Type is PlaneEventType.PlayerHit or PlaneEventType.MobHit or PlaneEventType.MobDefeated or PlaneEventType.BossHit
+                    or PlaneEventType.MurklingCling or PlaneEventType.PlayerDrained or PlaneEventType.Shot) _sinceFight = 0f;
                 _blight.OnEvent(e);
                 _adventure.OnEvent(_world, e);
                 _crab.OnEvent(_world, e);
                 _seals.OnEvent(_world, e);
+                FreezeOnDamage(e);
                 // Any explosion (hers, a creature's, the reef's): the screen shakes and the controller kicks, by its size and
                 // how near her it went off.
                 if (Blast(e) is float power) Explode(e.Position, power);
@@ -2797,6 +2824,10 @@ public partial class TopDownMain : Node3D
                     _combat.HitBurst(e.Position, Outline(e), through, HitShare(e), particles: e.Type == PlaneEventType.BossHit);
                     if (e.Type == PlaneEventType.MobHit) _blight.Struck(_world, e.Position, through);
                 }
+                // Her light went into it (0.219.0): a straight bright line stopped in its jelly where the shot went in,
+                // and its light spattering back toward her in a narrow spray of streaks.
+                if (e.Type is PlaneEventType.MobHit or PlaneEventType.MobDefeated && e.Direction != default)
+                    _combat.Pierce(e.Position, Outline(e), e.Direction, e.Size / PlaneCombatTuning.ShotDamage, _world.Player.Position);
                 CorruptionEvent(e);
                 if (e.Type == PlaneEventType.Dived) dived = true;
                 // The boss level's current rises (docs/proposals/CROSSOVER.md §4): a long rumble, and she is told.
@@ -2938,7 +2969,7 @@ public partial class TopDownMain : Node3D
                 else if (e.Type == PlaneEventType.PlayerHit)
                 {
                     ShowHitDirection(e);
-                    _hitFreeze = HitFreeze;
+                    _hitFreeze = Mathf.Max(_hitFreeze, TakenHitFreeze);
                     _bell.Splatter(e.Direction, e.Size / Mathf.Max(_world.Run.MaxHp, 1f));
                     // Being hurt thuds: harder hits, harder thuds.
                     _haptics.Pulse(0.5f, Mathf.Clamp(0.45f + e.Size * 0.02f, 0.45f, 0.9f), 0.28f);
@@ -2974,7 +3005,7 @@ public partial class TopDownMain : Node3D
                 }
                 else if (e.Visible && e.Type is (PlaneEventType.MobHit or PlaneEventType.BossHit or PlaneEventType.LightBurned)) _damage.Show(e);
                 else if (e.Type == PlaneEventType.ShotPopped) _combat.Pop(e.Position, e.Size * 1.7f, e.Direction);
-                else if (e.Type == PlaneEventType.FastShotImpact) _combat.TracerImpact(e.Position, e.Direction, hit: e.Size > 0f);
+                else if (e.Type == PlaneEventType.FastShotImpact) _combat.TracerImpact(e.Position, e.Direction, hit: e.Size > 0f, from: _world.Player.Position);
                 // Her light on rock (PlaneOptics.cs): a spark where a shot rings off a mirror wall, a flash where it leaves a crystal bent.
                 else if (e.Type == PlaneEventType.ShotBounced) _combat.LightBurst(e.Position, 0.3f);
                 else if (e.Type == PlaneEventType.ShotRefracted) _combat.LightBurst(e.Position, 0.45f);
@@ -2994,6 +3025,13 @@ public partial class TopDownMain : Node3D
                 // Phase 5: a mantis shrimp's snap, a firefly squid setting off to lead her.
                 else if (e.Type == PlaneEventType.MantisStruck) _sfx.PlayPitched("splat", 1.6f, -8f);
                 else if (e.Type == PlaneEventType.SquidLeads) _sfx.PlayPitched("bell_ring", 1.3f, -12f);
+                // Her light reached a new tier (PlaneLightTiers.cs): a ring of it to her glow's new reach, a rising chime, a tap.
+                else if (e.Type == PlaneEventType.LightTierReached)
+                {
+                    _combat.TierBurst(_world.Player.Position, _world.Aura.Range);
+                    _sfx.PlayPitched("bell_ring", 1.1f + 0.08f * e.Size, -8f);
+                    _haptics.Pulse(0.25f, 0.15f, 0.12f);
+                }
                 // A light speck gathered: a small flash, a soft chime (PlaneSpecks.cs).
                 else if (e.Type == PlaneEventType.SpeckGathered)
                 {
@@ -3160,6 +3198,8 @@ public partial class TopDownMain : Node3D
         _growthAsked = false;
         _hud.GrowPrompt = _world.CanGrow ? $"{InputSetup.Hint(InputSetup.Active)}  Lay your energy" : null;
         if (steps == 8) _accumulator = 0;
+        // Show the latest pose at impact and resume from the following tick.
+        if (_hitFreeze > 0f) _accumulator = PlaneWorld.Dt;
         float alpha = (float)(_accumulator / PlaneWorld.Dt);
 
         // The readouts first (her meter, the boss's bar, the clock), so they follow the world whatever the views do.
@@ -3192,7 +3232,7 @@ public partial class TopDownMain : Node3D
         Guard("lamps", () => _lamps.Sync(_world, dt));
         Guard("holes", () =>
         {
-            _holes.Sync(_world, dt, Sea, _seaW, _view.ReducedMotion);
+            _holes.Sync(_world, dt, Sea, _seaW);
             _camera.SetDiveCurrents(_holes);
         });
         Guard("charge stones", () => _chargeStones.Sync(_world));
@@ -3279,7 +3319,7 @@ public partial class TopDownMain : Node3D
             _dbgSeal = 0;
         }
         SyncPearlGlows();
-        Guard("reef darkness", () => _darkness.Sync(_world, _combat.Lights, _combat.LightCount, _pearlGlows, _holes));
+        Guard("reef darkness", () => _darkness.Sync(_world, _combat, _pearlGlows, _pearlGlowColors, _holes));
         // The pause menu's close framing: nearer, and looking past her so she sits at the screen's left.
         float framing = _menuBlend * _menuBlend * (3f - 2f * _menuBlend);
         const float arenaZoom = 1.7f;
@@ -4235,12 +4275,18 @@ public partial class TopDownMain : Node3D
     // The camera and bell use the same eased scale on every frame, including transitions.
     void TrackCamera(Vector3 focus, float dt, bool snap = false, Vector3 look = default)
     {
-        // (The camera follows her lumens in steps of LumenTuning.CameraStep, not her body's finer ones.)
-        _cameraScale = snap ? _world.CameraScale : Mathf.Lerp(_cameraScale, _world.CameraScale, 1f - Mathf.Exp(-10f * dt));
+        // (The camera follows her lumens in steps of LumenTuning.CameraStep, not her body's finer ones; since 0.224.0 not
+        // in a fight: it holds its distance until FightCalm seconds after her last shot, hit or hurt, then drifts there
+        // gently. A level's first moments it settles on her at once, fight or not.)
+        _sinceFight += dt;
+        bool settling = _levelTime < Settle;
+        if (snap || settling || _sinceFight >= FightCalm) _cameraTo = _world.CameraScale;
+        _cameraScale = snap ? _cameraTo : Mathf.Lerp(_cameraScale, _cameraTo, 1f - Mathf.Exp((settling ? -10f : -1.5f) * dt));
         _camera.Track(focus, dt, snap, look, _cameraScale);
     }
 
-    float _cameraScale = 1f;
+    float _cameraScale = 1f, _cameraTo = 1f, _sinceFight = FightCalm;
+    const float FightCalm = 3f, Settle = 1.5f;
 
     void SyncMovementWakes(float dt, bool trackBodies)
     {

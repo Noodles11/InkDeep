@@ -48,7 +48,7 @@ public partial class ReefStreamer : Node3D
     readonly List<(int X, int Z, int Band)> _queue = new();
     /// <summary>Tiles shown but to be built again (their places' nudges changed with the level: Rebase).</summary>
     readonly HashSet<(int X, int Z, int Band)> _stale = new();
-    /// <summary>Each tile's decoration (her band's, ShowDecor), freed with its tile.</summary>
+    /// <summary>Each tile's decoration (her band's, and during a dive the band below's: ShowDecor), freed with its tile.</summary>
     readonly Dictionary<(int X, int Z, int Band), Node3D> _decor = new();
     readonly List<(int X, int Z, int Band)> _drop = new();
     int _version;
@@ -106,7 +106,11 @@ public partial class ReefStreamer : Node3D
         return any;
     }
 
-    /// <summary>A tile's decoration (in sea metres), kept while the tile is and shown only while its band is hers; freed at once if the tile is gone.</summary>
+    /// <summary>
+    /// A tile's decoration (in sea metres, grown for its band as her plane's), kept while the tile is; freed at once if the
+    /// tile is gone. Shown on her band and on the band below (grown during a dive, so it is already there as the cut
+    /// reaches that band and when she lands on it: PlaceDecor).
+    /// </summary>
     public void ShowDecor(ReefTile t, Node3D decor)
     {
         var key = (t.X, t.Z, t.Band);
@@ -115,9 +119,28 @@ public partial class ReefStreamer : Node3D
             decor.QueueFree();
             return;
         }
-        decor.Visible = t.Band == _slice;
+        PlaceDecor(key, decor);
         AddChild(decor);
         _decor[key] = decor;
+    }
+
+    void PlaceDecor((int X, int Z, int Band) key, Node3D decor)
+    {
+        decor.Position = new Vector3(0f, -(key.Band - _slice) * ReefField.Band, 0f);
+        decor.Visible = key.Band - _slice is 0 or 1 && key.Band - _slice <= Visible().Lowest;
+    }
+
+    /// <summary>Whether every tile of this band in view has its decoration shown (none yet in view: false).</summary>
+    public bool DecorReady(int band)
+    {
+        bool any = false;
+        foreach (var key in _inView)
+        {
+            if (key.Band != band) continue;
+            if (!_decor.ContainsKey(key)) return false;
+            any = true;
+        }
+        return any;
     }
 
     /// <summary>Whether a tile's decoration is shown.</summary>
@@ -184,7 +207,7 @@ public partial class ReefStreamer : Node3D
             // level above's nudges.)
             if (_finite is null && key.Band - slice is >= -2 and <= 1) _stale.Add(key);
         }
-        foreach (var (key, d) in _decor) d.Visible = key.Band == slice;
+        foreach (var (key, d) in _decor) PlaceDecor(key, d);
         if (_finite is null) _version++;
         _dirty = true;
     }
@@ -287,6 +310,7 @@ public partial class ReefStreamer : Node3D
                 _drop.Add(key);
         foreach (var key in _drop) Drop(key);
         foreach (var (key, t) in _tiles) t.Node.Visible = key.Band - _slice >= highest && key.Band - _slice <= lowest;
+        foreach (var (key, d) in _decor) PlaceDecor(key, d);
         _queue.Clear();
         foreach (var k in _desired.Keys)
             if (!_tiles.ContainsKey(k) || _stale.Contains(k)) _queue.Add(k);

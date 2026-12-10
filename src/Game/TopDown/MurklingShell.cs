@@ -11,7 +11,7 @@ static class MurklingShell
     const int Along = 40, Round = 60;
     const float Pole = 0.79f, HalfLength = 1.21f;
     const float TurnRadius = 0.72f, ArmLength = 0.97f, PoleFace = 0.90f;
-    static ArrayMesh? _comma, _tetrahedron, _magnet;
+    static ArrayMesh? _comma, _division, _tetrahedron, _magnet;
 
     public static readonly Vector3[] TetrahedronTips =
     {
@@ -22,6 +22,7 @@ static class MurklingShell
     };
 
     public static ArrayMesh Comma => _comma ??= Build(CommaPoint);
+    public static ArrayMesh Division => _division ??= Build(CommaPoint, ("Pinch", PinchedCommaPoint));
     public static ArrayMesh Tetrahedron => _tetrahedron ??= BuildTetrahedron();
     public static ArrayMesh Magnet => _magnet ??= Build(
         (t, angle) => MagnetPoint(t, angle, false),
@@ -31,6 +32,9 @@ static class MurklingShell
 
     public static Vector3 CommaCore => CommaCentre(0.25f);
     public static Vector3 CommaHook => CommaCentre(0.90f);
+    public static Vector3 DivisionTip => CommaCentre(1f);
+    public static float DivisionHeading(Vector3 axis) =>
+        Mathf.Atan2(axis.X, axis.Z) - Mathf.Atan2(DivisionTip.X, DivisionTip.Z);
     public static Vector3 MagnetCore(float side, float curl, float fin) =>
         (Vector3.Right * (side * Pole * HalfLength)).Lerp(MagnetBend(side * Pole / PoleFace).Centre, curl)
         + Vector3.Back * (fin * FinFlex(Pole).X);
@@ -66,6 +70,15 @@ static class MurklingShell
         float arc = -1.15f + 2.8f * t;
         var tangent = new Vector3(-0.68f * Mathf.Sin(arc), 0f, 0.82f * Mathf.Cos(arc)).Normalized();
         return CommaCentre(t) + CrossSection(tangent, angle) * Mathf.Lerp(0.58f, 0.29f, t) * Cap(t, 0.19f);
+    }
+
+    // At full pinch these are the two daughter shells with their caps meeting at the middle ring.
+    static Vector3 PinchedCommaPoint(float t, float angle)
+    {
+        bool first = t <= 0.5f;
+        // Reverse the rings on the far half while keeping their tops aligned through the morph.
+        var point = (CommaPoint(first ? 2f * t : 2f * (1f - t), first ? angle : Mathf.Pi - angle) - DivisionTip) * 0.5f;
+        return first ? point : new Vector3(-point.X, point.Y, -point.Z);
     }
 
     static ArrayMesh BuildTetrahedron()

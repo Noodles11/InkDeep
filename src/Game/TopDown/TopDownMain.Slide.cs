@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using OctoShoots.Core.Gen.TopDown;
@@ -22,6 +24,8 @@ public partial class TopDownMain
     (OpenSea? Sea, long X, long Z) _diveLandingCell;
     /// <summary>The sweep's speed down (m/s).</summary>
     float _slideSpeed;
+    /// <summary>The level below's decoration, grown during a sweep on the band below (with that level's own sea: its arena, places and biome).</summary>
+    readonly Dictionary<(int X, int Z), Task<LevelView.SeaDecor>> _belowDecor = new();
 
     /// <summary>The prototype's dive (reef_world.gd depth_step): its top speed (m/s) and acceleration (m/s²).</summary>
     const float SweepSpeed = 13f, SweepAcceleration = 85f;
@@ -77,11 +81,15 @@ public partial class TopDownMain
         var reef = _level.Reef!;
         // She gathers at the lip until the band below is in view whole (its tiles uploaded): no hole in the sweep.
         bool held = reef.Depth == 0f && !reef.BandReady(Sea!.Slice + 1);
+        // The band below's decoration is grown now and shown on it, so it is there as the cut reaches it and when she
+        // lands (not filled in after). The cut waits just before that band comes into view until it is in.
+        bool decorIn = Sea.Finite is null || _belowMap is { Barren: true } || GrowBelowDecor(reef);
+        float limit = decorIn || reef.Depth > ReefField.Band - ReefStreamer.ViewBelow ? ReefField.Band : ReefField.Band - ReefStreamer.ViewBelow;
         // (reef_world.gd depth_step, a band's request: braked so it stops at the band's foot.)
-        float remaining = held ? 0f : ReefField.Band - reef.Depth;
+        float remaining = held ? 0f : limit - reef.Depth;
         float speed = Mathf.MoveToward(_slideSpeed, Mathf.Min(SweepSpeed, Mathf.Sqrt(2f * SweepAcceleration * remaining)), SweepAcceleration * dt);
         float step = (_slideSpeed + speed) * 0.5f * dt;
-        if (!held) reef.Depth = step >= remaining - 1e-3f ? ReefField.Band : reef.Depth + step;
+        if (!held) reef.Depth = step >= remaining - 1e-3f ? limit : reef.Depth + step;
         SyncBiomeVisuals(reef.Depth);
         _slideSpeed = speed;
         float t = reef.Depth / ReefField.Band, k = Ease(t);
@@ -109,5 +117,33 @@ public partial class TopDownMain
         _hud.Elapsed = _elapsed;
         _hud.Track(_world, _catalog, dt);
         if (t >= 1f && ready) FinishDive();
+    }
+
+    /// <summary>
+    /// The band below's decoration grown (a few tiles at a time, the nearest to her first) and shown under the shared
+    /// streamer in the level below's flora skins; true once every tile of that band in view has it.
+    /// </summary>
+    bool GrowBelowDecor(ReefStreamer reef)
+    {
+        if (_below is null || _belowShape?.Sea is not { } below) return false;
+        var her = _world.Player.Position + _seaW;
+        while (_belowDecor.Values.Count(t => !t.IsCompleted) < DecorJobs + 1)
+        {
+            var next = reef.Tiles.Where(t => t.Band == below.Slice && !reef.HasDecor(t) && !_belowDecor.ContainsKey((t.X, t.Z)))
+                .MinBy(t => ((new System.Numerics.Vector2(t.X, t.Z) + new System.Numerics.Vector2(0.5f)) * ReefField.Tile - her).LengthSquared());
+            if (next is null) break;
+            _belowDecor[(next.X, next.Z)] = Task.Run(() => LevelView.GrowSeaDecor(below, next));
+        }
+        foreach (var (key, task) in _belowDecor)
+        {
+            if (!task.IsCompleted) continue;
+            if (task.IsFaulted) GD.PushError(task.Exception?.ToString());
+            var decor = task.IsFaulted ? new LevelView.SeaDecor(new(), new()) : task.Result;
+            if (reef.TileAt(key.X, key.Z, below.Slice) is { } tile)
+                Timed("ShowTileDecor", () => _below.ShowTileDecor(tile, decor, _props.Build(decor.Props), reef));
+            _belowDecor.Remove(key);
+            break;
+        }
+        return reef.DecorReady(below.Slice);
     }
 }

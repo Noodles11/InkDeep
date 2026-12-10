@@ -45,6 +45,7 @@ public static class SpeckTuning
     /// <summary>How far from her start they lie, and the open water round each.</summary>
     public const float FromStart = 6f, Clearance = 0.5f;
     public const float PatchNoiseScale = 34f, PatchRadius = 4.2f, PatchSpacing = 10f, SpeckSpacing = 1.15f;
+    public const int MaxBatchSpecks = 6;
     /// <summary>A freed creature's chance of a speck, and what it is worth (Least to Most × DropWorth); a freed boss's specks.</summary>
     public const float DropChance = 0.9f, DropWorth = 0.8f, BossSpecks = 1f;
     /// <summary>(0.167.0) What stood for a healing orb (a den's, a prime's, a vase's, a vault's): specks worth about the orb's heal.</summary>
@@ -91,20 +92,28 @@ public sealed partial class PlaneWorld
     void PlaceSpeckPatches(Vector2 lo, Vector2 hi, Vector2 origin, int want, float worth, Rng rng, Vector2 avoid)
     {
         var centers = new List<Vector2>();
-        var placed = new List<Vector2>();
-        bool Fits(Vector2 at) =>
-            at.X >= lo.X && at.Y >= lo.Y && at.X < hi.X && at.Y < hi.Y
-            && Vector2.DistanceSquared(at, avoid) >= SpeckTuning.FromStart * SpeckTuning.FromStart
-            && !Map.ReservesSecret(at) && Clear(at, SpeckTuning.Clearance) && !Map.InShaft(at) && !InQuietWater(at)
-            && (!Options.OpenSea || !NearArena(at, 2f))
-            && !placed.Exists(p => Vector2.DistanceSquared(at, p) < SpeckTuning.SpeckSpacing * SpeckTuning.SpeckSpacing);
-        void Scatter(Vector2 at)
+        int first = Specks.Count, target = first + want, batchStart = first;
+        bool Fits(Vector2 at)
         {
-            AddSpeck(at, rng.Range(SpeckTuning.Least, SpeckTuning.Most) * worth, Vector2.Zero);
-            placed.Add(at);
+            if (at.X < lo.X || at.Y < lo.Y || at.X >= hi.X || at.Y >= hi.Y
+                || Vector2.DistanceSquared(at, avoid) < SpeckTuning.FromStart * SpeckTuning.FromStart
+                || Map.ReservesSecret(at) || !Clear(at, SpeckTuning.Clearance) || Map.InShaft(at) || InQuietWater(at)
+                || Options.OpenSea && NearArena(at, 2f)) return false;
+
+            for (int i = 0; i < Specks.Count; i++)
+            {
+                // Give adjacent schools room, including across streamed tile boundaries.
+                float spacing = i < batchStart ? SpeckTuning.PatchRadius : SpeckTuning.SpeckSpacing;
+                if (!Specks[i].Gone && Vector2.DistanceSquared(at, Specks[i].Home) < spacing * spacing) return false;
+            }
+            return true;
         }
-        while (placed.Count < want)
+
+        void Scatter(Vector2 at) => AddSpeck(at, rng.Range(SpeckTuning.Least, SpeckTuning.Most) * worth, Vector2.Zero);
+
+        while (Specks.Count < target)
         {
+            batchStart = Specks.Count;
             Vector2? center = null;
             float best = float.NegativeInfinity;
             for (int i = 0; i < 72; i++)
@@ -121,15 +130,24 @@ public sealed partial class PlaneWorld
             if (center is not { } patch) break;
             centers.Add(patch);
             float noise = SpeckDensity(patch + origin);
-            int end = Math.Min(want, placed.Count + Math.Clamp((int)MathF.Round(4f + 9f * noise), 2, 8));
+            int batchSize = Math.Clamp((int)MathF.Round(4f + 9f * noise), 2, SpeckTuning.MaxBatchSpecks);
+            int end = Math.Min(target, batchStart + batchSize);
             Scatter(patch);
-            for (int i = 0; i < 48 && placed.Count < end; i++)
+            for (int i = 0; i < 48 && Specks.Count < end; i++)
             {
                 float angle = rng.Range(0f, MathF.Tau);
                 var offset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * (SpeckTuning.PatchRadius * MathF.Sqrt(rng.NextFloat()));
                 var at = patch + offset;
                 if (Fits(at)) Scatter(at);
             }
+        }
+
+        int placed = Specks.Count - first;
+        if (placed > 0 && placed < want)
+        {
+            // Tight water keeps its share of light in the schools that fit.
+            float share = want / (float)placed;
+            for (int i = first; i < Specks.Count; i++) Specks[i].Value *= share;
         }
     }
 
@@ -156,18 +174,40 @@ public sealed partial class PlaneWorld
         return s;
     }
 
-    /// <summary>Specks thrown out from where something was freed (worth <paramref name="total"/> in all, in specks of about one).</summary>
+    /// <summary>Drop the full reward within the nearby speck budget.</summary>
     void DropSpecks(Vector2 at, float total)
     {
         if (!Options.Specks || total <= 0.001f) return;
-        var rng = SpeckRng;
-        int n = Math.Max(1, (int)MathF.Round(total / SpeckTuning.Typical));
-        for (int i = 0; i < n; i++)
+        int slots = SpeckTuning.MaxBatchSpecks;
+        float radiusSquared = SpeckTuning.PatchRadius * SpeckTuning.PatchRadius;
+        float nearestDistance = radiusSquared;
+        LightSpeck? nearest = null;
+        foreach (var speck in Specks)
         {
-            float a = rng.Range(0f, MathF.Tau);
-            var way = new Vector2(MathF.Cos(a), MathF.Sin(a));
-            AddSpeck(Clear(at, 0.3f) ? at : at + way * 0.5f, total / n, way * SpeckTuning.Fling * rng.Range(0.5f, 1f));
+            if (speck.Gone) continue;
+            float d = Vector2.DistanceSquared(speck.Position, at);
+            if (d >= radiusSquared) continue;
+            slots--;
+            if (d < nearestDistance)
+            {
+                nearest = speck;
+                nearestDistance = d;
+            }
         }
+
+        if (slots > 0)
+        {
+            var rng = SpeckRng;
+            int n = (int)Math.Clamp(MathF.Round(total / SpeckTuning.Typical), 1f, slots);
+            bool clear = Clear(at, 0.3f);
+            for (int i = 0; i < n; i++)
+            {
+                float a = rng.Range(0f, MathF.Tau);
+                var way = new Vector2(MathF.Cos(a), MathF.Sin(a));
+                AddSpeck(clear ? at : at + way * 0.5f, total / n, way * SpeckTuning.Fling * rng.Range(0.5f, 1f));
+            }
+        }
+        else if (nearest is not null) nearest.Value += total;
         Events.Add(new PlaneEvent(PlaneEventType.SpecksDropped, at, Vector2.Zero, total));
     }
 
@@ -200,7 +240,7 @@ public sealed partial class PlaneWorld
                 {
                     // (Her lumens, past her max with no limit; Energy keeps what she has ever gathered: her beam's look.)
                     Gain(s.Value, pastMax: true);
-                    Run.Energy += s.Value;
+                    GatherLight(s.Value, s.Position);
                     s.Gone = true;
                     Events.Add(new PlaneEvent(PlaneEventType.SpeckGathered, s.Position, Vector2.Zero, s.Value));
                 }

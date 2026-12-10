@@ -9,6 +9,9 @@ namespace OctoShoots.Core.Plane;
 /// </summary>
 public static class MurkSizeTuning
 {
+    /// <summary>The visible, hittable shell relative to the radius used for movement and attacks.</summary>
+    public const float ShellScale = 1.5f;
+
     /// <summary>Its glowing core's radius (the size of the core of light it leaves, CoreView's new core).</summary>
     public const float Core = 0.275f;
     /// <summary>(0.151.0) Bigger: the least as a regular one was, the most a big blot (a lesser one, an elite one, as large a share as before).</summary>
@@ -55,9 +58,9 @@ public sealed partial class PlaneWorld
     }
 
     static float MurklingSizeFactor(Murkling m) => m.Sized
-        ? m.Full / MurkSizeTuning.StandardShell : MathF.Max(1f, m.FixedGrowth);
+        ? m.GrownRadius / MurkSizeTuning.StandardShell : MathF.Max(1f, m.FixedGrowth);
 
-    static float LegacyMurklingDamageScale(Murkling m) => m.Sized ? 0.45f + 0.6f * m.Full : 1f;
+    static float LegacyMurklingDamageScale(Murkling m) => m.Sized ? 0.45f + 0.6f * m.GrownRadius : 1f;
 
     public float MurklingDamageScale(Murkling m) => Options.LumenGrowth
         ? MurklingSizeFactor(m) / BodyScale : LegacyMurklingDamageScale(m);
@@ -95,9 +98,9 @@ public sealed partial class PlaneWorld
         {
             if (!m.Alive || !m.Sized) continue;
             var meter = m.Corruption;
-            if (!m.Budding && meter.Value < meter.Max && DarkFor(m) >= MurkSizeTuning.Grace && meter.Since >= MurkSizeTuning.Grace)
+            if (!m.Budding && !m.Dividing && meter.Value < meter.Max && DarkFor(m) >= MurkSizeTuning.Grace && meter.Since >= MurkSizeTuning.Grace)
                 meter.Value = MathF.Min(meter.Max, meter.Value + MurkSizeTuning.Regrow * meter.Max * Dt);
-            m.Radius = m.Body = m.Full;
+            m.Radius = m.Body = m.GrownRadius;
         }
     }
 }

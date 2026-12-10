@@ -1,5 +1,8 @@
 // Clementine's shot (docs/archive/LIGHT-BUBBLES.md): light itself, no bubble. A small hot mote on a camera-facing quad: a
 // white-hot core, a warm glow (her gold, whitening as it merges: warmth), and a faint twinkle that turns.
+// Since 0.219.0 it is light painting's pen: one glowing particle, a white-hot heart in a saturated halo of its colour,
+// nothing else; the long-exposure line it leaves is LightTrails' neon afterimage (a plain shot has no flare: only
+// Starfish Arm's star shows rays).
 // lantern is its brightness (merging, pulses, dimming); ink (Ink Sac) sinks a violet heart into it.
 // Its pearls show in it (CombatView): motion (xyz its heading in the world, w how far it is drawn out along it: Swordfish
 // Bill's lance), twin (Mitosis: two cores circling each other), points (Starfish Arm: a five-point star, else four),
@@ -45,7 +48,7 @@ void vertex() {
 float star(vec2 p, float n, float a) {
 	float ang = atan(p.y, p.x) - a;
 	float r = length(p);
-	float ray = pow(abs(cos(ang * n * 0.5)), n > 4.5 ? 14.0 : 24.0);
+	float ray = pow(abs(cos(ang * n * 0.5)), n > 4.5 ? 14.0 : 48.0);
 	return ray * exp(-r * 2.2) * smoothstep(0.0, 0.08, r);
 }
 
@@ -58,7 +61,7 @@ void fragment() {
 	vec2 lp = d * al + vec2(-d.y, d.x) * ac;
 	float lance = motion.w;
 	float r = length(lp);
-	float flicker = 0.88 + 0.12 * sin(TIME * 31.0 + seed * 7.0) * sin(TIME * 17.0 + seed * 3.0);
+	float flicker = 0.95 + 0.05 * sin(TIME * 31.0 + seed * 7.0);
 	// The core: one, or two circling each other.
 	float core;
 	if (twin > 0.5) {
@@ -70,15 +73,20 @@ void fragment() {
 		float along_o = dot(lp, ax), across_o = dot(lp, vec2(-ax.y, ax.x));
 		core += exp(-along_o * along_o * 9.0 - across_o * across_o * (40.0 + 60.0 * exp(-along_o * along_o * 60.0))) * 0.35;
 	} else {
-		core = exp(-r * r * 60.0);
+		// The pen's light: a white-hot heart.
+		core = exp(-r * r * 26.0) * 1.7;
 	}
 	// A lance: a white-hot spear along its heading, a short sharp point ahead and a long tail behind.
 	if (lance > 0.0) core += exp(-ac * ac * 260.0) * (al > 0.0 ? exp(-al * 7.0) : exp(al * 1.4 / (0.4 + lance))) * 1.1;
-	float glow = exp(-r * r * 7.0) * 0.55 + exp(-r * 2.6) * 0.25;
+	// Its halo, in its own colour: a tight glow (light dies fast in water) and a faint wider breath.
+	float glow = exp(-r * r * 7.0) * 0.75 + exp(-r * 3.2) * 0.22;
 	// The twinkle, turning (whirling for a boomerang).
 	float a = TIME * 1.3 * spin + seed * 6.28;
-	float tw = star(lp, points, a) * (points > 4.5 ? 1.35 : 0.65);
+	// Starfish Arm's star (a plain shot shows no rays).
+	float tw = points > 4.5 ? star(lp, points, a) * 1.35 : 0.0;
 	vec3 hue = weapon_light_colour(mix(gold, vec3(1.0, 0.95, 0.84), clamp(warmth, 0.0, 1.0)));
+	// Neon: its colour pushed past itself in the halo.
+	hue = max(mix(vec3(dot(hue, vec3(0.299, 0.587, 0.114))), hue, 1.45), vec3(0.0));
 	vec3 col = weapon_light_core(vec3(1.0, 0.98, 0.93)) * core * 2.4 + hue * (glow + tw) * 1.4;
 	float alpha = core + glow + tw;
 	// A charged pearl: a ring of nacre round the light, its lustre turning pink to gold.

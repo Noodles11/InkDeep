@@ -2,31 +2,39 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
+using OctoShoots.Core;
 using OctoShoots.Core.Plane;
 using OctoShoots.Game.Fx;
 using SVec = System.Numerics.Vector2;
 
 namespace OctoShoots.Game.TopDown;
 
-/// <summary>One row per active beam. The renderer uses the same ray stops for the beam, its shadows and reef contact.</summary>
+/// <summary>
+/// One row per drawn beam. The renderer uses the same ray stops for the beam, its shadows and reef contact. Her beam split
+/// into rays by her pearls is drawn as one fan where its rays touch or nearly do: a single row across all of them, its
+/// rays' colours blended along it, so no seam or dark gap shows between them (the rays still strike on their own).
+/// </summary>
 sealed class ReefBeamField
 {
     const int Header = 4, MaxSegments = 128, Width = Header + MaxSegments + 1;
     const float RaySpacing = 0.17f;
-    const int SurfaceWidth = FiniteReef.MaxCellX - FiniteReef.MinCellX + 3;
-    const int SurfaceHeight = FiniteReef.MaxCellZ - FiniteReef.MinCellZ + 3;
+    const float ShortContact = 0.4f, FullContact = 2.4f;
+    const float NeighbourDistance = 0.54f, MaxContactGap = 2.0f;
     static readonly StringName FieldName = "reef_beam_field", CountName = "reef_beam_count", BoundsName = "reef_beam_bounds";
 
-    readonly List<LightEmitter> _active = new();
-    readonly float[] _surface = new float[SurfaceWidth * SurfaceHeight];
+    readonly List<LightEmitter> _active = new(), _drawn = new(), _group = new(), _fans = new();
+    // Per drawn row, its rays' axes (radians from the row's own) and colours: First/Count into _axes; Count 0 for one ray.
+    readonly List<(int First, int Count)> _fanOf = new();
+    readonly List<(float Angle, Color Tint)> _axes = new();
+    readonly List<bool> _taken = new();
+    readonly SVec[] _hits = new SVec[MaxSegments + 1];
+    readonly float[] _arcLength = new float[MaxSegments + 1];
     byte[] _packed = Array.Empty<byte>();
     Image? _image;
     ImageTexture? _texture;
     int _capacity, _count;
-    bool? _surfaceOpened;
 
-    public void Sync(PlaneWorld world, FiniteReef? reef, int band)
+    public void Sync(PlaneWorld world, ReefLightContour? contour, Func<SVec, bool>? terrain)
     {
         _active.Clear();
         foreach (var light in world.Lights.All)
@@ -37,25 +45,23 @@ sealed class ReefBeamField
             return;
         }
 
-        var map = world.Map;
-        if (reef is not null && _surfaceOpened != map.SecretFound) LoadSurface(reef, band, map.SecretFound);
-        Func<SVec, bool>? terrain = reef is null ? null : at => at.X < 0f || at.Y < 0f || at.X > map.Size || at.Y > map.Size
-            || SurfaceDensity(at + map.SeaOrigin) >= 0f;
-
-        EnsureCapacity(_active.Count);
+        Gather(world);
+        EnsureCapacity(_drawn.Count);
         var data = MemoryMarshal.Cast<byte, float>(_packed.AsSpan());
         var low = new SVec(float.PositiveInfinity);
         var high = new SVec(float.NegativeInfinity);
-        for (int row = 0; row < _active.Count; row++)
+        for (int row = 0; row < _drawn.Count; row++)
         {
-            var beam = _active[row];
+            var beam = _drawn[row];
+            var (firstAxis, axisCount) = _fanOf[row];
             var values = data.Slice(row * Width * 4, Width * 4);
             float span = beam.LineRadius > 0f ? MathF.Atan2(beam.LineRadius * 1.3f, 0.28f) : beam.HalfAt(beam.Range) * 1.10f;
             span = Math.Clamp(span, 0.001f, MathF.PI * 0.5f);
             // An even number of segments keeps one ray along the beam axis, including for a narrow lance.
             int segments = Math.Clamp(2 * (int)MathF.Ceiling(span * beam.Range / RaySpacing), 12, MaxSegments);
-            var hue = world.RayHue(beam);
-            var tint = (world.LightSet || hue == LightHue.None ? HerColor.Light : LightColour.Of(hue)).SrgbToLinear();
+            var tint = axisCount > 0 ? _axes[firstAxis].Tint : Tint(world, beam);
+            bool blend = false;
+            for (int k = 1; k < axisCount; k++) blend |= _axes[firstAxis + k].Tint != tint;
 
             Put(values, 0, beam.Position.X, beam.Position.Y, beam.Direction.X, beam.Direction.Y);
             Put(values, 1, beam.Range, beam.HalfAngle, beam.Flare, beam.LineRadius);
@@ -71,18 +77,133 @@ sealed class ReefBeamField
                 var direction = new SVec(cos * beam.Direction.X - sin * beam.Direction.Y, sin * beam.Direction.X + cos * beam.Direction.Y);
                 float reach = world.LineReach(beam.Position, direction, beam.Range, out bool hit, terrain);
                 var at = beam.Position + direction * reach;
-                bool wall = hit && (terrain?.Invoke(at + direction * 0.07f) ?? world.StopsLight(at + direction * 0.07f));
-                Put(values, Header + i, reach, wall ? 1f : 0f, 0f, 0f);
+                float side = beam.LineRadius > 0f ? MathF.Abs(sin) * reach / beam.LineRadius
+                    : MathF.Abs(angle) / MathF.Max(1e-4f, MathF.Min(1.5f, beam.HalfAt(reach)));
+                var ahead = at + direction * 0.07f;
+                bool wall = side < 1.08f && hit && (terrain?.Invoke(ahead) ?? world.StopsLight(ahead));
+                _hits[i] = at;
+                Put(values, Header + i, reach, wall ? 1f : 0f, 0f, blend ? Pack(FanTint(firstAxis, axisCount, angle)) : 0f);
                 low = SVec.Min(low, at);
                 high = SVec.Max(high, at);
             }
+            ShapeContacts(beam, values, segments, contour);
         }
 
         _image!.SetData(Width, _capacity, false, Image.Format.Rgbaf, _packed);
         _texture!.Update(_image);
         RenderingServer.GlobalShaderParameterSet(BoundsName, new Vector4(low.X - 0.6f, low.Y - 0.6f, high.X + 0.6f, high.Y + 0.6f));
-        _count = _active.Count;
+        _count = _drawn.Count;
         RenderingServer.GlobalShaderParameterSet(CountName, _count);
+    }
+
+    static Color Tint(PlaneWorld world, LightEmitter beam)
+    {
+        var hue = world.RayHue(beam);
+        return (world.LightSet || hue == LightHue.None ? HerColor.Light : LightColour.Of(hue)).SrgbToLinear();
+    }
+
+    /// <summary>
+    /// The rows to draw: each beam on its own, except her rays from one point that touch or nearly do (a gap narrower
+    /// than the narrower one's half-width), which are drawn as one fan spanning them all.
+    /// </summary>
+    void Gather(PlaneWorld world)
+    {
+        _drawn.Clear();
+        _fanOf.Clear();
+        _axes.Clear();
+        _taken.Clear();
+        for (int i = 0; i < _active.Count; i++) _taken.Add(false);
+        int fans = 0;
+        for (int i = 0; i < _active.Count; i++)
+        {
+            if (_taken[i]) continue;
+            var reference = _active[i];
+            _group.Clear();
+            for (int j = i; j < _active.Count; j++)
+            {
+                var ray = _active[j];
+                if (_taken[j] || j != i && (ray.Position != reference.Position || ray.Owner != reference.Owner
+                    || ray.LineRadius > 0f || reference.LineRadius > 0f || MathF.Abs(ray.Range - reference.Range) > 0.15f * reference.Range)) continue;
+                _taken[j] = true;
+                _group.Add(ray);
+            }
+            _group.Sort((a, b) => AngleFrom(reference, a).CompareTo(AngleFrom(reference, b)));
+            for (int start = 0; start < _group.Count;)
+            {
+                int end = start;
+                while (end + 1 < _group.Count)
+                {
+                    var (a, b) = (_group[end], _group[end + 1]);
+                    float gap = AngleFrom(reference, b) - b.HalfAngle - (AngleFrom(reference, a) + a.HalfAngle);
+                    if (gap >= MathF.Min(a.HalfAngle, b.HalfAngle)) break;
+                    end++;
+                }
+                if (end == start)
+                {
+                    _drawn.Add(_group[start]);
+                    _fanOf.Add((0, 0));
+                }
+                else _drawn.Add(Fan(world, reference, start, end, fans++));
+                start = end + 1;
+            }
+        }
+    }
+
+    LightEmitter Fan(PlaneWorld world, LightEmitter reference, int start, int end, int index)
+    {
+        float lo = float.PositiveInfinity, hi = float.NegativeInfinity, range = 0f, intensity = 0f;
+        for (int k = start; k <= end; k++)
+        {
+            var ray = _group[k];
+            float angle = AngleFrom(reference, ray);
+            lo = MathF.Min(lo, angle - ray.HalfAngle);
+            hi = MathF.Max(hi, angle + ray.HalfAngle);
+            range = MathF.Max(range, ray.Range);
+            intensity = MathF.Max(intensity, ray.Intensity);
+        }
+        float centre = (lo + hi) * 0.5f, half = (hi - lo) * 0.5f, flare = 0f;
+        _fanOf.Add((_axes.Count, end - start + 1));
+        for (int k = start; k <= end; k++)
+        {
+            var ray = _group[k];
+            _axes.Add((AngleFrom(reference, ray) - centre, Tint(world, ray)));
+            // Its outer rays widen along their length as before (Lean and Flare), so the fan's edges do too.
+            flare = MathF.Max(flare, ray.Flare * ray.HalfAngle / MathF.Max(half, 1e-4f));
+        }
+        while (_fans.Count <= index) _fans.Add(new LightEmitter { Owner = reference.Owner, Shape = LightShape.Cone });
+        if (_fans[index].Owner != reference.Owner) _fans[index] = new LightEmitter { Owner = reference.Owner, Shape = LightShape.Cone };
+        var fan = _fans[index];
+        var (sin, cos) = MathF.SinCos(centre);
+        fan.Position = reference.Position;
+        fan.Direction = new SVec(cos * reference.Direction.X - sin * reference.Direction.Y, sin * reference.Direction.X + cos * reference.Direction.Y);
+        fan.HalfAngle = half;
+        fan.Flare = flare;
+        fan.Range = range;
+        fan.Intensity = intensity;
+        fan.Carry = reference.Carry;
+        return fan;
+    }
+
+    static float AngleFrom(LightEmitter reference, LightEmitter ray) =>
+        MathF.Atan2(reference.Direction.X * ray.Direction.Y - reference.Direction.Y * ray.Direction.X, SVec.Dot(reference.Direction, ray.Direction));
+
+    /// <summary>A fan's colour at an angle from its axis: blended between the two rays either side of it.</summary>
+    Color FanTint(int first, int count, float angle)
+    {
+        if (angle <= _axes[first].Angle) return _axes[first].Tint;
+        for (int k = first; k < first + count - 1; k++)
+        {
+            var (a, b) = (_axes[k], _axes[k + 1]);
+            if (angle <= b.Angle) return a.Tint.Lerp(b.Tint, (angle - a.Angle) / MathF.Max(b.Angle - a.Angle, 1e-4f));
+        }
+        return _axes[first + count - 1].Tint;
+    }
+
+    /// <summary>A colour packed in one float (8 bits a channel, exact in a float's 24-bit mantissa); 0 is none.</summary>
+    static float Pack(Color c)
+    {
+        int r = (int)(Math.Clamp(c.R, 0f, 1f) * 255f + 0.5f), g = (int)(Math.Clamp(c.G, 0f, 1f) * 255f + 0.5f), b = (int)(Math.Clamp(c.B, 0f, 1f) * 255f + 0.5f);
+        return (r << 16 | g << 8 | b) + 1;
     }
 
     static void Put(Span<float> row, int column, float x, float y, float z, float w)
@@ -106,32 +227,55 @@ sealed class ReefBeamField
         RenderingServer.GlobalShaderParameterSet(FieldName, _texture);
     }
 
-    void LoadSurface(FiniteReef reef, int band, bool opened)
+    void ShapeContacts(LightEmitter beam, Span<float> row, int lastRay, ReefLightContour? contour)
     {
-        for (int z = 0; z < SurfaceHeight; z++)
-        for (int x = 0; x < SurfaceWidth; x++)
-            _surface[z * SurfaceWidth + x] = reef.VisiblePlaneSample(FiniteReef.MinCellX + x - 1, FiniteReef.MinCellZ + z - 1, band, opened);
-        _surfaceOpened = opened;
-    }
-
-    // The same Catmull-Rom section as reef_plane_line, read in absolute reef metres.
-    float SurfaceDensity(SVec absolute)
-    {
-        var cell = absolute / ReefField.Cell - new SVec(FiniteReef.MinCellX - 1, FiniteReef.MinCellZ - 1);
-        int x = (int)MathF.Floor(cell.X), z = (int)MathF.Floor(cell.Y);
-        if (x < 1 || x + 2 >= SurfaceWidth || z < 1 || z + 2 >= SurfaceHeight) return OpenSea.Top;
-        float u = cell.X - x, v = cell.Y - z;
-        return Cubic(Row(z - 1), Row(z), Row(z + 1), Row(z + 2), v);
-
-        float Row(int j)
+        for (int first = 0; first <= lastRay;)
         {
-            int i = j * SurfaceWidth + x;
-            return Cubic(_surface[i - 1], _surface[i], _surface[i + 1], _surface[i + 2], u);
+            if (row[(Header + first) * 4 + 1] == 0f)
+            {
+                first++;
+                continue;
+            }
+
+            int end = first;
+            _arcLength[end] = 0f;
+            while (end < lastRay && row[(Header + end + 1) * 4 + 1] > 0f)
+            {
+                var a = _hits[end];
+                var b = _hits[end + 1];
+                float gap = SVec.Distance(a, b);
+                // Rays at either side of a shadow may hit different parts of the reef.
+                if (gap > MaxContactGap || gap > NeighbourDistance && contour?.NearEdge((a + b) * 0.5f, 0.28f) != true) break;
+                _arcLength[end + 1] = _arcLength[end] + gap;
+                end++;
+            }
+
+            float length = _arcLength[end];
+            float size = MathUtil.Smoothstep((length - ShortContact) / (FullContact - ShortContact));
+            if (size > 0f)
+            {
+                float centre = length * 0.5f;
+                int mid = first;
+                while (_arcLength[mid + 1] < centre) mid++;
+                float blend = (centre - _arcLength[mid]) / (_arcLength[mid + 1] - _arcLength[mid]);
+                float peak = size * ContactHeight(beam, SVec.Lerp(_hits[mid], _hits[mid + 1], blend));
+                for (int i = first + 1; i < end; i++)
+                    row[(Header + i) * 4 + 2] = peak * MathF.Sin(MathF.PI * _arcLength[i] / length);
+            }
+            first = end + 1;
         }
     }
 
-    static float Cubic(float a, float b, float c, float d, float t) =>
-        b + 0.5f * t * (c - a + t * (2f * a - 5f * b + 4f * c - d + t * (3f * (b - c) + d - a)));
+    static float ContactHeight(LightEmitter beam, SVec at)
+    {
+        var delta = at - beam.Position;
+        float distance = delta.Length();
+        float across = SVec.Dot(delta, new SVec(-beam.Direction.Y, beam.Direction.X));
+        float radius = beam.LineRadius > 0f ? beam.LineRadius
+            : SVec.Dot(delta, beam.Direction) * MathF.Tan(MathF.Min(1.5f, beam.HalfAt(distance)));
+        float heightSquared = MathF.Min(radius * radius - across * across, beam.Range * beam.Range - distance * distance);
+        return MathF.Min(4f, MathF.Sqrt(MathF.Max(0f, heightSquared)));
+    }
 
     public void Hide()
     {
@@ -149,6 +293,5 @@ sealed class ReefBeamField
         _texture = null;
         _packed = Array.Empty<byte>();
         _capacity = 0;
-        _surfaceOpened = null;
     }
 }

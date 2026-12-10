@@ -1440,7 +1440,7 @@ at mist distance (inherited fade rule).
   pearls she has absorbed circle her bell (`PearlOrbitView`): one small pearl each (non-unique ones as often as she took
   them), in its own colours with its engraving, evenly spaced on a ring 0.8 m out from her middle that turns slowly; a new one
   slots in and the ring respaces itself. The HUD shows no list of them. Taking one shows its name and tagline.
-  - **Shots:** Triple Tentacle (3-shot fan), Hammerhead (5-shot cone), Anglerfish Lure (homing: each shot locks onto the one creature nearest it, ahead and within 12 m, and keeps it until it is freed, passed or out of reach), Swordfish Bill
+  - **Shots:** Triple Tentacle (3-shot fan), Hammerhead (5-shot cone), Anglerfish Lure (homing: each shot locks onto the one creature nearest it, ahead and within 12 m, and keeps it until it is freed, passed or out of reach; since 0.223.0 it bends 20° a metre, never more than 60° off the heading it was fired on, locks only onto what lies within that arc, and a volley's shots share the creatures out, a creature another shot of the volley holds counting 4 m further), Swordfish Bill
     (pierce), Mirror Scale (2 bounces off rock), Boomerang Shrimp (returns to her), Double Helix (2 weaving shots).
   - **Pearl Diver:** holding fire charges the next throw instead of firing (full in 1 s); letting go throws it as a
     pearl, up to ×3 damage and ×2.2 size at full charge (a tap throws a plain bubble). A pearl swells in front of her

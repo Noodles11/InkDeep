@@ -100,6 +100,7 @@ public sealed partial class PlaneWorld
                 if (LightQuery.Brightness(light, edge) <= 0f || !LineOfSight(light.Position, edge)) continue;
             }
             moon.Illuminated = true;
+            if (boss.Stage == BossStage.Waiting && Options.BeamOnly && !IsClementinesLight(light)) continue;
             WakeHollowMoon(boss);
             return;
         }

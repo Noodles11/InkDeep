@@ -72,7 +72,7 @@ public partial class HoleView : Node3D
 
     const float FunnelRadiusScale = 3f, FunnelLipHeight = 0.18f, ThroatDepth = 0.69f;
     public Vector4[] Currents { get; } = new Vector4[4];
-    public Vector3[] CurrentColours { get; } = new Vector3[4];
+    public Color[] ThroatColours { get; } = new Color[4];
     public int CurrentCount { get; private set; }
 
     readonly List<OmniLight3D> _glows = new();
@@ -135,7 +135,7 @@ public partial class HoleView : Node3D
         }
     }
 
-    public void Sync(PlaneWorld world, float dt, OpenSea? sea, System.Numerics.Vector2 seaOrigin, bool reducedMotion)
+    public void Sync(PlaneWorld world, float dt, OpenSea? sea, System.Numerics.Vector2 seaOrigin)
     {
         if (!ReferenceEquals(world.Map, _map)) Build(world.Map);
         CurrentCount = 0;
@@ -171,7 +171,6 @@ public partial class HoleView : Node3D
             sign.AlbedoColor = new Color(colour, EmblemAlpha * pulse * _open[i]);
             quad.Visible = _open[i] > 0.01f;
         }
-        if (_funnelMaterial is not null) _funnelMaterial.SetShaderParameter(SN.Of("flow_speed"), reducedMotion ? 0f : 1f);
         for (int i = CurrentCount; i < _funnels.Count; i++)
             _funnels[i].Mesh.Visible = _funnels[i].Light.Visible = false;
     }
@@ -182,7 +181,7 @@ public partial class HoleView : Node3D
         float radius = shaftRadius * FunnelRadiusScale;
         int slot = CurrentCount++;
         Currents[slot] = new Vector4(at.X, at.Y, radius, strength);
-        CurrentColours[slot] = new Vector3(colour.R, colour.G, colour.B);
+        ThroatColours[slot] = colour;
         if (slot == _funnels.Count) _funnels.Add(MakeFunnel());
 
         var (mesh, light) = _funnels[slot];

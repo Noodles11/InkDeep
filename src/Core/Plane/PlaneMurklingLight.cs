@@ -5,14 +5,18 @@ namespace OctoShoots.Core.Plane;
 
 public sealed partial class PlaneWorld
 {
-    public const int MurklingWakeTicks = TickRate;
+    public const int MurklingWakeTicks = 2 * TickRate;
     public const int MurklingCalmTicks = 3 * TickRate;
 
     void UpdateMurklingLight(Murkling murk)
     {
+        if (Options.BeamOnly && murk.Activated && !murk.Provoked && murk.LockedLight?.Owner != Her)
+            CalmMurkling(murk);
         var source = IlluminatingMurkling(murk);
+        bool herLight = source is not null && IsClementinesLight(source);
         murk.Illuminated = source is not null;
-        murk.UnlitTicks = murk.Activated && !murk.Provoked && !murk.Illuminated ? murk.UnlitTicks + 1 : 0;
+        bool staysAlert = Options.BeamOnly ? herLight || murk.Dividing : murk.Illuminated;
+        murk.UnlitTicks = murk.Activated && !murk.Provoked && !staysAlert ? murk.UnlitTicks + 1 : 0;
         if (murk.UnlitTicks >= MurklingCalmTicks) CalmMurkling(murk);
         if (!murk.Activated)
         {
@@ -24,10 +28,10 @@ public sealed partial class PlaneWorld
         {
             if (murk.Activated)
             {
-                // Older saves can have an ambient lock or a spent target.
+                // A direct hit still gives a hostile creature a stable target.
                 if (murk.LockedLight?.Owner != Her) WakeOnPlayer(murk);
             }
-            else if (ReadyToTrigger(murk)) WakeOnPlayer(murk);
+            else if (ReadyToTrigger(murk, herLight)) WakeOnPlayer(murk);
             return;
         }
         if (murk.LockedLight is { } target)
@@ -43,7 +47,7 @@ public sealed partial class PlaneWorld
         murk.Clinging = false;
         murk.Windup = 0f;
 
-        if (!ReadyToTrigger(murk) || source is null) return;
+        if (!ReadyToTrigger(murk, murk.Illuminated) || source is null) return;
 
         if (!murk.Activated) murk.ThrowTimer = 0f;
         murk.Activated = true;
@@ -55,9 +59,9 @@ public sealed partial class PlaneWorld
         murk.LockedLight = murk.Light = source.Owner == Her ? Aura : source;
     }
 
-    static bool ReadyToTrigger(Murkling murk)
+    static bool ReadyToTrigger(Murkling murk, bool lit)
     {
-        murk.IlluminationTicks = murk.Illuminated ? Math.Min(murk.IlluminationTicks + 1, MurklingWakeTicks) : 0;
+        murk.IlluminationTicks = lit ? Math.Min(murk.IlluminationTicks + 1, MurklingWakeTicks) : 0;
         return murk.IlluminationTicks >= MurklingWakeTicks;
     }
 
@@ -92,6 +96,7 @@ public sealed partial class PlaneWorld
     {
         murk.Activated = true;
         murk.IlluminationTicks = MurklingWakeTicks;
+        murk.UnlitTicks = 0;
         // The dormant aura still gives her body a stable position to track when the beam goes out.
         murk.LockedLight = murk.Light = Aura;
         murk.Feeding = null;
@@ -133,28 +138,32 @@ public sealed partial class PlaneWorld
     {
         LightEmitter? best = null;
         float brightest = 0f;
+        float shell = murk.ShellRadius;
         foreach (var source in Lights.All)
         {
             if (!source.Shining) continue;
 
             float strength;
             if (source.Shape == LightShape.Cone || Options.SwitchableLight && source == Aura)
-                strength = CreatureBeamLight(source, murk.Position, 0f, murk.Radius, murk) * source.Intensity;
+                strength = CreatureBeamLight(source, murk.Position, 0f, shell, murk) * source.Intensity;
             else
             {
                 // An emitter can touch the near surface before its light reaches the center.
                 var offset = murk.Position - source.Position;
                 float distance = offset.Length();
-                if (distance >= source.Range + murk.Radius) continue;
-                var surface = distance > murk.Radius ? source.Position + offset * (1f - murk.Radius / distance) : source.Position;
+                if (distance >= source.Range + shell) continue;
+                var surface = distance > shell ? source.Position + offset * (1f - shell / distance) : source.Position;
                 strength = LightQuery.Brightness(source, surface);
                 if (strength > 0f && !LineOfSight(source.Position, surface)) strength = 0f;
             }
-            if (strength > 0f && Options.BeamOnly) return source;
+            // A dormant creature may be in both kinds of light. Give her light priority over any brighter lamp.
+            if (strength > 0f && Options.BeamOnly && IsClementinesLight(source)) return source;
             if (strength <= brightest) continue;
             best = source;
             brightest = strength;
         }
         return best;
     }
+
+    bool IsClementinesLight(LightEmitter source) => source.Owner == Her || EmittingShot(source) is not null;
 }

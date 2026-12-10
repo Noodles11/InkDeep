@@ -65,7 +65,7 @@ public class VaultShotTests
     public void Growth_thins_the_same_vault_sites_and_shrinking_restores_their_contents()
     {
         var w = World();
-        w.Options.LumenGrowth = true;
+        w.Options.LumenGrowth = w.Options.LumenSize = true;
         w.Vaults.Clear();
         var near = new PlaneVault { Position = w.Player.Position, SpawnRank = 0.4f, Lumens = SpeckTuning.OrbWorth };
         var always = new PlaneVault { Position = near.Position + Vector2.UnitY * 6f, SpawnRank = 0.1f };

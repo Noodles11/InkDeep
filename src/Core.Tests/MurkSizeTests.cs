@@ -198,6 +198,26 @@ public class MurkSizeTests
         return (world, murk);
     }
 
+    [Fact]
+    public void The_shell_catches_hits_beyond_the_radius_used_for_movement_and_threat()
+    {
+        const float radius = 0.9f;
+        var (world, murk) = MurklingInOpenWater(radius, 8f, new PlaneOptions
+        {
+            LumenGrowth = true, RubyMurklings = true, BeamOnly = true, Glow = false,
+        });
+        world.Step(default);
+        Assert.Equal(radius, murk.Radius);
+        Assert.Equal(radius, murk.Body);
+        Assert.Equal(1.35f, murk.ShellRadius, 4);
+        Assert.Equal(BlightTuning.MurkCorruption, murk.Corruption.Max, 4);
+        Assert.Equal(1f, world.MurklingDamageScale(murk), 4);
+        Assert.Equal(BlightTuning.ClingDrain, world.MurklingDrainRate(murk), 4);
+
+        world.DebugBurst(murk.Position + Vector2.UnitY * 1.15f, 0f, 2f);
+        Assert.Equal(BlightTuning.MurkCorruption - 2f, murk.Corruption.Value, 4);
+    }
+
     [Theory]
     [InlineData(0.72f)]
     [InlineData(1.20f)]

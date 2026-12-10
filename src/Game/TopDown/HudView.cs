@@ -79,6 +79,9 @@ public partial class HudView : Control
     // ───────────────────────── the adventure's gonad gauge ─────────────────────────
 
     bool _adventure;
+    /// <summary>Her light's tier this dive and the way to the next (0..1): the thin gold line under the lumen bar.</summary>
+    int _tier;
+    float _tierProgress;
     /// <summary>Her lumens (PlaneLumens.cs), her max, and the flash when she gains light.</summary>
     float _lumens = LumenTuning.Start, _lumenPulse;
     bool _shellsSeen;
@@ -316,6 +319,8 @@ public partial class HudView : Control
         _shells = world.Run.Shells;
         _time += dt;
         _adventure = world.Options.Adventure;
+        _tier = world.LightTier;
+        _tierProgress = LightTierTuning.Progress(world.Run.Gathered);
         _lumenGauge.Visible = _adventure;
         Danger = world.Danger;
         if (_adventure)
@@ -578,6 +583,30 @@ public partial class HudView : Control
         return way * left * left * left * size.Length() * 0.6f;
     }
 
+    const float TierLine = 3f, TierGap = 5f, TierPip = 2.6f, TierPipSpacing = 9f;
+
+    /// <summary>
+    /// Her light's tier (0.226.0): a thin gold line under the lumen bar filling toward the next tier, and a pip at its
+    /// right end for each tier, lit as she reaches it. No words.
+    /// </summary>
+    void DrawLightTier()
+    {
+        var bar = LumenBar;
+        int top = LightTierTuning.Top;
+        float pips = top * TierPipSpacing + 4f;
+        var at = new Vector2(bar.Position.X, bar.End.Y + LumenBarRim + TierGap);
+        float width = bar.Size.X - pips;
+        var gold = HerColor.Light;
+        DrawRect(new Rect2(at, new Vector2(width, TierLine)), new Color(1f, 1f, 1f, 0.12f));
+        DrawRect(new Rect2(at, new Vector2(width * Mathf.Clamp(_tierProgress, 0f, 1f), TierLine)), gold with { A = 0.9f });
+        for (int i = 0; i < top; i++)
+        {
+            var c = new Vector2(at.X + width + 4f + TierPipSpacing * (i + 0.5f), at.Y + TierLine * 0.5f);
+            if (i < _tier) DrawCircle(c, TierPip, gold);
+            else DrawArc(c, TierPip, 0f, Mathf.Tau, 12, new Color(1f, 1f, 1f, 0.35f), 1f, true);
+        }
+    }
+
     public override void _Draw()
     {
         var font = ThemeDB.FallbackFont;
@@ -591,6 +620,7 @@ public partial class HudView : Control
         DrawSetTransform(Arriving(LumenBar.GetCenter(), Size, _arrive));
         // The run's clock, with its setting on: small and faint, top left.
         if (ShowClock) Outlined(font, _adventure ? new Vector2(Size.X - Margin - 48f, LumenBar.End.Y + 20f) : new Vector2(Margin, Margin + 16f), Clock(Elapsed), 16, new Color(1f, 1f, 1f, 0.7f));
+        if (_adventure) DrawLightTier();
 
         // The boss's health, top centre.
         if (_bossShown > 0.01f)

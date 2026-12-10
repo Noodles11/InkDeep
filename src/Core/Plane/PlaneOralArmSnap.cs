@@ -164,7 +164,7 @@ public sealed partial class PlaneWorld
         foreach (var (kin, at) in CorruptedNow(includeClinging: true))
             Consider(kin, at, kin switch
             {
-                Murkling m => m.Body,
+                Murkling m => m.ShellRadius,
                 Inkwarden => WardenTuning.Radius,
                 Blotter => BlotterTuning.Radius,
                 Thumpsquirt => ThumpTuning.Body,

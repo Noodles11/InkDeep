@@ -68,6 +68,8 @@ public class GrowthTests
         Assert.Contains(dense, at => dense.Any(other => Vector2.DistanceSquared(at, other) > 400f));
         Assert.All(points, at => Assert.DoesNotContain(points, other => other != at
             && Vector2.DistanceSquared(other, at) < SpeckTuning.SpeckSpacing * SpeckTuning.SpeckSpacing));
+        Assert.All(points, at => Assert.InRange(points.Count(other =>
+            Vector2.DistanceSquared(at, other) < SpeckTuning.PatchRadius * SpeckTuning.PatchRadius), 1, SpeckTuning.MaxBatchSpecks));
     }
 
     [Fact]
@@ -107,6 +109,24 @@ public class GrowthTests
         }
         Assert.False(m.Alive);
         Assert.True(w.Specks.Count > before, "it let go of no specks");
+    }
+
+    [Fact]
+    public void Overlapping_lumen_drops_fit_the_nearby_batch_without_losing_value()
+    {
+        var w = World();
+        foreach (var speck in w.Specks) w.Lights.Remove(speck.Light);
+        w.Specks.Clear();
+        var at = w.Map.Start.Position;
+        w.AddSpeck(at + Vector2.UnitX, SpeckTuning.Typical, Vector2.Zero);
+        for (int i = 0; i < 2; i++)
+        {
+            var murkling = w.DebugBud(at + Vector2.UnitY * i * 0.25f, prime: false);
+            murkling.Specks = 2f;
+            w.DebugFreeMurkling(murkling);
+            Assert.Equal(SpeckTuning.MaxBatchSpecks, w.Specks.Count);
+            Assert.Equal(2f * (i + 1) + SpeckTuning.Typical, w.Specks.Sum(s => s.Value), 4);
+        }
     }
 
     [Fact(Skip = "Growth at a spring is dormant since 0.159.0 (lumens are her health now: PlaneGrowth.CanGrow)")]

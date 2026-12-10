@@ -33,6 +33,12 @@ public sealed class PlaneOptions
     /// <summary>Clementine's lumen-based body size and Murkling difficulty relative to it.</summary>
     public bool LumenGrowth;
     /// <summary>
+    /// With LumenGrowth: her body grows and shrinks with her lumens, and the camera draws back and in with it. Dormant
+    /// since 0.225.0 (off in the game): she keeps her size 1, everything sized to her body (her reach, the murklings'
+    /// threat, the vaults) as at that size.
+    /// </summary>
+    public bool LumenSize;
+    /// <summary>
     /// The adventure's murklings (PlaneMurkRoster.cs): every reef buds them out of its ink, the four kinds on every depth,
     /// bigger and more with the Menace. On in the game; tests of the older loops turn it off.
     /// </summary>
@@ -60,9 +66,8 @@ public sealed class PlaneOptions
     /// <summary>Clementine's held lamp is the aimed beam, with a protected low-lumen reserve.</summary>
     public bool BeamOnly;
     /// <summary>
-    /// How much of her beam's burn reaches a creature (1 all of it). In the crossover her beam is her light, mostly for
-    /// seeing by (HerLightTuning.LightOnlyBurn): it still dazzles what it falls on and burns a little, and burns a boss's
-    /// pearl in full (lighting the pearl is how a boss is beaten); her bubble shots do the freeing.
+    /// How much of her beam's burn reaches creatures. At zero the beam still lights and reveals them,
+    /// and powers the reef's light-operated fixtures.
     /// </summary>
     public float BeamBurn = 1f;
     /// <summary>

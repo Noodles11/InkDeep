@@ -130,12 +130,24 @@ void fragment() {
 	}
 	// (Its distance from the edge in pixels: the same weight at any zoom.)
 	float px = abs(edge) / max(fwidth(edge), 1e-5);
-	float lit = clamp(reef_darkness_on ? reef_revealed(world.xz) : max(reef_lit(world, CAMERA_POSITION_WORLD), her_reach(world)), 0.0, 1.0);
+	vec4 point_light = vec4(0.0);
+	vec3 direct_hue = vec3(1.0);
+	float lit;
+	if (reef_darkness_on) {
+		point_light = reef_point_light(world.xz);
+		vec3 hue;
+		float beam_strength = reef_beam_light(world.xz, hue).a;
+		float strength = point_light.a + beam_strength;
+		direct_hue = (point_light.rgb + hue * beam_strength) / max(strength, 1e-4);
+		lit = reef_light_coverage(strength);
+	} else {
+		lit = clamp(max(reef_lit(world, CAMERA_POSITION_WORLD), her_reach(world)), 0.0, 1.0);
+	}
 	// Thin toward the screen's edge, plainer the closer to her; thicker still in her light.
 	float near = 1.0 - smoothstep(line_near.x, line_near.y, distance(world.xz, reef_player.xz));
 	float width = mix(line_px.x, line_px.y, near) + line_lit_px * lit + line_press_px * press;
 	float line = 1.0 - smoothstep(width * 0.5, width * 0.5 + 1.0, px);
-	float exposure = max(reef_sky(world.xz), smoothstep(0.0, 0.12, lit));
+	float exposure = mix(reef_sky(world.xz), 1.0, smoothstep(0.0, 0.12, lit));
 	float ambient_line = mix(reef_near_outline(from_her) * 0.16, mix(line_alpha.x, line_alpha.y, near) + press, exposure);
 	float outline = line * min(1.0, ambient_line + line_lit_alpha * lit);
 	float distance_to_wall = abs(rock);
@@ -143,33 +155,51 @@ void fragment() {
 	vec3 beam_tint = vec3(0.0);
 	if (distance_to_wall < 2.15 && gradient > 0.01) {
 		vec2 rockward = slope / gradient;
-		vec2 shore = world.xz - rockward * rock;
-		float half_height = 0.0;
-		vec4 beam = reef_darkness_on ? reef_beam_sample(shore - rockward * 0.24, true, half_height) : vec4(0.0);
-		if (beam.a > 0.005 && half_height > 0.01) {
-			// A face nearly edge-on still catches light along its lip. Soft scatter spills on both sides.
-			float width_m = min(0.88, 0.07 + 0.24 * half_height);
-			core = 1.0 - smoothstep(0.12 * width_m, width_m, distance_to_wall);
-			float face = lit_face(grid_position, density, half_height, tile_y) * (1.0 - smoothstep(0.9, 2.15, distance_to_wall));
-			float halo = 1.0 - smoothstep(width_m * 0.25, min(2.15, width_m + 0.24 * half_height + 0.13), distance_to_wall);
-			beam_light = beam.a * (0.66 * core + 0.46 * face * (1.0 - core) + 0.24 * halo * halo);
-			beam_tint = beam.rgb;
-			outline *= 1.0 - 0.47 * beam.a;
+		vec2 contact = world.xz - rockward * (rock + 0.24);
+		if (reef_darkness_on && reef_beam_in_bounds(contact)) {
+			float total = 0.0, lit_wall = 0.0;
+			for (int row = 0; row < reef_beam_count; row++) {
+				float half_height;
+				vec4 beam = reef_beam_sample(contact, row, true, half_height);
+				if (beam.a <= 0.005 || half_height <= 0.01) continue;
+				// Shade each beam's tapered wall face before mixing overlapping colours.
+				float width_m = min(0.88, 0.045 + 0.24 * half_height);
+				float lip = 1.0 - smoothstep(0.12 * width_m, width_m, distance_to_wall);
+				float face = lit_face(grid_position, density, half_height, tile_y) * (1.0 - smoothstep(0.9, 2.15, distance_to_wall));
+				float halo = 1.0 - smoothstep(width_m * 0.25, min(2.15, width_m + 0.24 * half_height + 0.13), distance_to_wall);
+				float strength = beam.a * smoothstep(0.02, 0.32, half_height);
+				float reflection = strength * (0.66 * lip + 0.46 * face * (1.0 - lip) + 0.24 * halo * halo);
+				beam_light = max(beam_light, reflection);
+				lit_wall = max(lit_wall, strength);
+				beam_tint += beam.rgb * reflection;
+				core += lip * reflection;
+				total += reflection;
+			}
+			beam_tint /= max(total, 1e-4);
+			core /= max(total, 1e-4);
+			outline *= 1.0 - 0.47 * lit_wall;
 		}
-		// Crystals and smaller sources have a tight halo with the same soft edge.
-		float spill = 1.0 - smoothstep(0.035, 0.15 + 0.26 * lit, distance_to_wall);
-		other_light = spill * spill * lit * lit * 0.17;
+		// Radial sources have a tight halo with the same soft edge.
+		float point_lit = reef_darkness_on ? reef_light_coverage(point_light.a) : lit;
+		float spill = 1.0 - smoothstep(0.035, 0.15 + 0.26 * point_lit, distance_to_wall);
+		other_light = spill * spill * point_lit * point_lit * 0.17;
 	}
 	// Keep the line and its reflected light off her bell.
-	float reflection = max(beam_light, other_light);
+	float reflection = beam_light + other_light;
 	float crack = crack_light(world.xz, density);
 	float rim_alpha = max(outline, reflection);
 	float alpha = min(1.0, max(rim_alpha, crack)) * smoothstep(line_her_radius * 0.6, line_her_radius * 0.85, from_her);
 	if (alpha <= 0.008) discard;
 	vec3 hue = reef_grade / max(max(reef_grade.r, max(reef_grade.g, reef_grade.b)), 1e-3) * line_hue_bright;
 	vec3 line_tint = mix(hue, line_colour, max(max(near * near, lit), press));
-	vec3 scatter = mix(line_tint, beam_tint, 0.68 + core * 0.22);
-	vec3 rim_colour = mix(line_tint, scatter, beam_light / max(outline + reflection, 1e-4));
+	vec3 rim_colour = line_tint;
+	if (reef_darkness_on) {
+		line_tint = mix(line_tint, direct_hue, 0.64 * lit);
+		vec3 point_hue = point_light.rgb / max(point_light.a, 1e-4);
+		vec3 wall_hue = (beam_tint * beam_light + point_hue * other_light) / max(reflection, 1e-4);
+		vec3 scatter = mix(line_tint, wall_hue, 0.68 + core * 0.22);
+		rim_colour = mix(line_tint, scatter, reflection / max(outline + reflection, 1e-4));
+	}
 	ALBEDO = mix(rim_colour, mix(her_show_light, vec3(0.52, 0.76, 0.77), 0.45), crack / max(rim_alpha + crack, 1e-4));
 	ALPHA = alpha;
 }

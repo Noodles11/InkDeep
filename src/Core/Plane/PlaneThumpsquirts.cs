@@ -208,7 +208,7 @@ public sealed partial class PlaneWorld
                 float dealt = Ward(t, t.Position, light);
                 bool emptied = dealt > 0f && t.Corruption.Hit(dealt);
                 Events.Add(new PlaneEvent(emptied ? PlaneEventType.MobDefeated : PlaneEventType.MobHit, t.Position, SafeNormalize(shot.Velocity), dealt, Health: t.Corruption.Max));
-                Shove(ref t.Knock, shot.Velocity, ThumpTuning.Radius);
+                Shove(ref t.Knock, shot.Velocity, ThumpTuning.Radius, KnockTuning.ForHit(light));
                 if (emptied) BurstThump(t);
                 if (shot.Pierce) shot.Struck = t;
                 else

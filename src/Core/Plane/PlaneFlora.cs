@@ -296,7 +296,7 @@ public sealed partial class PlaneWorld
                     {
                         // (Its gift: a little light, as a speck's.)
                         Gain(f.Gift, pastMax: true);
-                        Run.Energy += f.Gift;
+                        GatherLight(f.Gift, f.Position);
                         Events.Add(new PlaneEvent(PlaneEventType.SpeckGathered, f.Position, Vector2.Zero, f.Gift));
                         f.Gift = 0f;
                     }

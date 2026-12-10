@@ -237,7 +237,7 @@ public sealed partial class PlaneWorld
                 float light = HitDamage(shot, w, w.Position);
                 bool emptied = w.Corruption.Hit(light);
                 Events.Add(new PlaneEvent(emptied ? PlaneEventType.MobDefeated : PlaneEventType.MobHit, w.Position, SafeNormalize(shot.Velocity), light, Health: w.Corruption.Max));
-                Shove(ref w.Knock, shot.Velocity, WardenTuning.Radius, shot.Knock);
+                Shove(ref w.Knock, shot.Velocity, WardenTuning.Radius, shot.Knock * KnockTuning.ForHit(light));
                 if (emptied) FreeWarden(w);
                 if (shot.Pierce) shot.Struck = w;
                 else

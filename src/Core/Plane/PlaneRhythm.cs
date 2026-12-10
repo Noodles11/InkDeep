@@ -92,7 +92,7 @@ public sealed partial class PlaneWorld
     /// </summary>
     void StepSnap()
     {
-        if (!Run.Loadout.Flags.Contains("cavitation") || !BeamOn)
+        if (Options.BeamBurn <= 0f || !Run.Loadout.Flags.Contains("cavitation") || !BeamOn)
         {
             _snapClock = 0f;
             return;

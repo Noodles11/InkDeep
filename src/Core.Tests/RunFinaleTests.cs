@@ -54,7 +54,7 @@ public class RunFinaleTests
         var map = TopDownGenerator.Generate(new RunStreams(Seed), Crossover.FinalReef);
         var tuning = new Tuning();
         return new PlaneWorld(map, tuning, new PlaneRun(catalog, tuning) { Pips = true },
-            new PlaneOptions { Gun = true, Adventure = true, Optics = true, BeamOnly = true, RubyMurklings = true });
+            new PlaneOptions { Gun = true, Adventure = true, Optics = true, BeamOnly = true, BeamBurn = 0f, RubyMurklings = true });
     }
 
     static PlaneBoss Wake(PlaneWorld world)
@@ -84,11 +84,29 @@ public class RunFinaleTests
         Assert.False(world.CanDive);
         Assert.False(world.Map.IsOpen(Vector2.Zero));
 
+        var ambient = world.Lights.Add(new LightEmitter
+        {
+            Position = boss.Position + Vector2.UnitY * 4f, Range = 8f, Owner = new LightPool(40f),
+        });
+        world.Step(default);
+        Assert.True(boss.HollowMoon!.Illuminated);
+        Assert.Equal(BossStage.Waiting, boss.Stage);
+        ambient.Active = false;
+
         world.Player.Position = boss.Position + Vector2.UnitY * 5f;
         world.Step(new PlaneInput { Beam = true, Aim = -Vector2.UnitY });
         Assert.Equal(BossStage.Drop, boss.Stage);
         Assert.True(boss.HollowMoon!.Illuminated);
         Assert.Contains(world.Events, e => e.Type == PlaneEventType.BattleBegan);
+        StepUntil(world, () => boss.Stage == BossStage.Fight);
+        float hp = boss.Hp;
+        for (int i = 0; i < PlaneWorld.TickRate; i++)
+        {
+            world.Player.Position = boss.Position + Vector2.UnitY * 5f;
+            world.Step(new PlaneInput { Beam = true, Aim = -Vector2.UnitY });
+        }
+        Assert.True(boss.HollowMoon.Illuminated);
+        Assert.Equal(hp, boss.Hp);
         Wake(Arena());
     }
 

@@ -187,8 +187,6 @@ ReefSkin reef_surface(vec3 local, vec3 n, float time, float px) {
 	s.caustic = passage_clear_water ? 0.0 : sun_caustics(lit_at, time) * reef_caustics * light_strength * face;
 	s.emission = vec3(0.0);
 
-	// The corruption leaves the floor itself as it is (docs/CORRUPTION.md): its mark is the ink dripping up out of it
-	// (corruption_shards.gdshader), and when it is cleansed only those drops light up.
 	return s;
 }
 

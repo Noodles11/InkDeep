@@ -333,7 +333,8 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
   already worn down bursts. The dash shows as a small light burst, not an ink cloud.
 - **A murkling's size and corruption** (0.178.0, `PlaneMurkSize.cs`). Each one budded from the ink has a native
   radius from 0.5 to 1.5 m, skewed small. Its shell grows 65% of its native size per point of Menace.
-  Corruption capacity and damage scale with its size relative to Clementine's. When her size changes, the
+  Corruption capacity and damage scale with its size relative to Clementine's (her size is 1 while her growth is
+  dormant, since 0.225.0). When her size changes, the
   corruption meter keeps its remaining percentage, preserving the growth of the core. The collision
   and shell radius stay full while the core grows with damage. The murkling is freed when the core fills the shell
   and the corruption meter is empty. After one second unlit and unhit, corruption recovers at 12% of its meter a second
@@ -359,12 +360,17 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
   decelerating on each hop. For a dash it aims one corner at Clementine and flashes that tip in the final 0.12 s
   of the wind-up. The dash covers 5.6 edges in 0.25 s, accelerating through the end with the shell held steady.
   A collision can cut the motion short.
+- **Sucker growth and division** (0.221.0, `MurkDivisionTuning`): a lesser Murkling absorbs the lumens it drains
+  from Clementine. The black shell expands to twice its original radius after 0.04 lumens. Its core keeps its
+  size while feeding. Once there is room to divide, it lets go and a second core forms as the shell narrows
+  between them. The shell can be struck throughout the 1.5 s division. The two original-size Murklings share
+  the remaining health and attack as soon as they separate.
 - **Silhouettes** (0.172.0, `MurklingShell`): a lesser murkling is a thick comma with a full end and a short,
   blunt hook that turns toward Clementine as it clings. Since 0.177.0, a regular one is a beveled tetrahedron
   with four corners and four visible facets as it rolls. An elite rests as a rounded
   cylinder. As it pulls, it turns its opening toward Clementine and curls into a horseshoe with a rounded back,
-  long parallel arms and flat poles (0.173.0). Each pole holds a core, one indigo. The refracted waves and the
-  fraying edge are on the open side of the horseshoe.
+  long parallel arms and flat poles (0.173.0). Each pole holds a core, one indigo. Clear inward waves bend the
+  water and its lighting on the open side of the horseshoe (0.220.0).
 - **Magnet locomotion** (0.179.0, `PlaneMagnet.cs`): while straight, one end makes a power stroke every
   half-second as the other feathers and recovers. The stroke length is chosen from the thrust needed for the
   current swim, up to what the fin can reach. Quadratic drag from each end's motion through water drives the
@@ -374,14 +380,14 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
 - **Shell lighting**:
   Every murkling body wears a faint line about a pixel wide round its silhouette in the reef boundary's hue away from
   her (`outline` in `murkling_ruby.gdshaderinc` and `murkling.gdshaderinc`); a ruby murkling's turns the red of its
-  core as its core reddens, and as it turns fully red the outline ripples out three times (`murkling_ripple.gdshader`:
-  a red copy of it grown to 1.5× (1.25× before 0.164.0) with an ease-out over 0.5 s and fading, 0.18 s apart).
+  core as its core reddens. Expanding gold copies of the outline pulse throughout exposure and for three beats
+  as it wakes (`murkling_ripple.gdshader`, 0.226.0). The copy grows to 1.5× shell size over 0.5 s, 0.18 s apart.
   In her light (her aura, beams, or lamp's reach) the line kindles as the reef's boundary line does (0.201.0,
   `lit_rim`, `lit_rim_px`): a ruby murkling's grows 1.2 px wider and up to 2.6× brighter in its own colour (the
   reef's hue, or its red), a round murkling gains a thin line of its own rim colour (violet, or its kind's), fading in
   over her light's edge, so its shape reads against the dark water.
-  Elites show their directional pull instead of a ring. Primes and the turned fish
-  keep their ways.
+  Elites show their directional pull during an attack. Every shell is drawn and hittable at 1.5× its original
+  radius. Attacks, health, and movement use the original size scale.
 - **Clinging, it circles her** (0.155.0, `MurkStrikeTuning.ClingGap`, `ClingSpin`): a murkling stuck to her draining
   her (a lesser one's dash, a seeker's cling, a turned fish) circles her 0.9 m off her body at 2 m/s, its way round
   from its seed. Drawn (`murk_tube.gdshader`): a tube from it to her, flat on her plane, under its shell and under her:
@@ -392,13 +398,13 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
   `murkling_ruby.gdshaderinc`, its bend and tear kept). The hit briefly brightens its core.
 - **Its core is caught inside its shell**: the glowing core expands within the silhouette as the murkling takes damage.
   It follows the comma's thicker end or the magnet's poles as the shell moves. A full-size flash marks defeat.
-- **Dormant** (0.203.0): only the gold-white core shows, using the same `LightMote` as a lumen. It drifts like a
-  lumen and contact alone is harmless.
-- **Aware**: any light reveals its shell. It holds still with a gold-white core while illuminated. Darkness
-  resets its exposure timer and returns it to dormancy.
-- **Triggered**: one continuous second in light (`MurklingWakeTicks`) or taking a hit triggers the attack.
+- **Dormant** (0.203.0): it drifts like a lumen and contact alone is harmless. Its gold-white core is always
+  visible. Ambient light reveals the shell while it drifts.
+- **Aware**: Clementine's beam or shot light makes it hold still and pulse with gold rings. When her light
+  leaves, the exposure timer resets and it returns to dormancy.
+- **Triggered**: two continuous seconds in Clementine's light (`MurklingWakeTicks`) or taking a hit triggers the attack.
   Its core turns red and its shell still needs light to show. A Murkling that has taken no hits settles back into
-  dormancy after three seconds in darkness (`MurklingCalmTicks`). In the seeded reef, an attacker targets Clementine.
+  dormancy after three seconds away from her light (`MurklingCalmTicks`). In the seeded reef, an attacker targets Clementine.
 - Regular enemies have twice their previous health. Murkling health still scales with size relative to Clementine.
 
 ### Backwake (`MurkKind.Backwake`)
@@ -415,12 +421,11 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
 
 - Teleporters use a spherical shell at every size and can spawn on any ordinary reef from Depth 1, in every biome.
 - When one wakes, it vanishes in the usual defeat implosion with an inward distortion ripple that overshoots and settles.
-  It spends 0.34 s out of reach, then reappears in clear water near Clementine's current position. It winds up and blinks
-  on the side facing its target just before the dash, with the same timing as the tetrahedron. If no clear landing near
-  her exists, it resurfaces where it left and resumes pursuit.
-- The teleport cools down for 2 s from the moment it reappears (0.190.0). It takes damage throughout the cooldown.
-  Afterward, each discrete nonlethal hit has a 50% chance to trigger another teleport. Continuous beam wear still
-  depletes its core normally. The vanish preserves accumulated damage and drops lumens only on defeat.
+  It spends 0.34 s out of reach, forms over 0.55 s near Clementine's current position, and waits 1.5 s after
+  it is fully formed (0.221.0). It then winds up and blinks on the side facing its target just before the dash.
+  If no clear landing near her exists, it resurfaces where it left and pursues after the pause.
+- It takes damage through materialization and the pause. Once the pause ends, each discrete nonlethal hit has a 50%
+  chance to trigger another teleport. The vanish preserves accumulated damage and drops lumens only on defeat.
 - Run `--dbg-teleporter` to see the opener in a clear lane near the start.
 
 ## Murkling primes (`Murkling.Prime`)
@@ -508,9 +513,10 @@ brighter. A hit does not flash it (the shader's `hit` is left at 0 for now). Reg
 the creature bursts. A freed octopus swims off without it.
 
 **Knockback** (`PlaneKnock.cs`): each shot of her light shoves the creature it strikes a little along the shot, the
-smaller the further: 3 m/s for a 0.5 m body, scaled by 0.5 m over its radius (0.25–1.4 times that), easing off
-quickly (about 0.3 m for a murkling, a few centimetres for a Blotter), quick hits adding up to at most 1.5 shoves'
-worth, and times her knockback stat. Rock stops it dead. A clinging, budding or leaping creature is not moved, nor
+smaller the further: 4 m/s for a 0.5 m body, scaled by 0.5 m over its radius (0.25–1.4 times that), easing off
+quickly (about 0.4 m for a murkling, a few centimetres for a Blotter), quick hits adding up to at most 1.5 shoves'
+worth, and times her knockback stat. Since 0.222.0 a harder hit shoves further: times the square root of the shot's
+light over a plain shot's (0.6–2.2 times). Rock stops it dead. A clinging, budding or leaping creature is not moved, nor
 the rooted ones (Blightroots, Lashjaws).
 
 ## Drippus Prime (every depth's boss)

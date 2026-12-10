@@ -3,9 +3,7 @@
 // none where the ray of her light to it was stopped first (shadow: the reach of each ray of a grid over the cone, so
 // every creature casts its own round shadow down the beam, and rock and the seabed stop it), brightest down the cone's
 // middle and soft to nothing at its rim. The water absorbs light with distance and scatters it mostly forward.
-// The spotlight and the reef shader (rs_beam) light the surfaces it reaches. The march stops at the reef in front,
-// so nothing behind
-// rock shows and nothing has a hard edge.
+// The spotlight and the reef shader (rs_beam) light the surfaces it reaches. The march stops at the nearest rock.
 //   tint       her light's colour
 //   strength   how bright (0: off; the view eases it in and out)
 //   origin     her bell (world), reach the beam's full reach (m)

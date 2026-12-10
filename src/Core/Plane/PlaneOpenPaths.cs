@@ -169,7 +169,7 @@ public sealed partial class PlaneWorld
     /// <summary>Pinball Storm: from each glint where her light bounced, an arc to the nearest corrupted creature in reach.</summary>
     void GlintArcs()
     {
-        if (!Run.Loadout.Has("pinball_storm")) return;
+        if (Options.BeamBurn <= 0f || !Run.Loadout.Has("pinball_storm")) return;
         float reach = Run.Loadout.Shot.ChainRange;
         for (int i = 0; i < _bornCount; i++)
         {

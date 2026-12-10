@@ -69,7 +69,7 @@ public class RubyMurklingTests
     }
 
     [Fact]
-    public void Interrupted_light_resets_charge_and_the_creature_remains_dormant_for_a_full_second()
+    public void Interrupted_light_resets_charge_and_requires_two_full_seconds_again()
     {
         var (w, m, aim) = Scenario();
         var start = m.Position;

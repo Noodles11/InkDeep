@@ -151,9 +151,10 @@ public partial class BlightView : Node3D
                 foreach (var r in gone) r.Visible = false;
             if (!view.Visible && i < _rubyTubes.Count && _rubyTubes[i] is { } tube) tube.Visible = false;
             if (!view.Visible && i < _backwakeTrails.Count && _backwakeTrails[i] is { } trail) trail.Visible = false;
+            if (!view.Visible) HideMurklingDivision(i);
             if (!view.Visible) continue;
             var m = world.Murklings[i];
-            DrawRubyMurkling(m, view, _rubyCores[i], i, playerAt, dt);
+            DrawRubyMurkling(m, view, _rubyCores[i], i, playerAt, world.Tick, dt);
         }
 
         while (_throws.Count < world.MurkShots.Count)
@@ -401,15 +402,16 @@ public partial class BlightView : Node3D
                 bool prime = e.Direction.X > 0.5f;
                 bool fullCore = !prime && e.Direction.Y > 0f;
                 float burst = e.Direction.Y > 0f ? e.Direction.Y : BlightTuning.MurkRadius * (prime ? BlightTuning.PrimeScale : 1f);
-                Implode(at, prime ? burst * 0.7f : fullCore ? burst : ImplodeFrom, fullCore);
+                float shellSize = burst * MurkSizeTuning.ShellScale;
+                Implode(at, prime ? shellSize * 0.7f : fullCore ? shellSize : ImplodeFrom, fullCore);
                 break;
             case PlaneEventType.MurklingVanished:
                 if (!e.Visible) break;
-                Implode(at, e.Size, lit: true, teleport: true);
+                Implode(at, e.Size * MurkSizeTuning.ShellScale, lit: true, teleport: true);
                 break;
             case PlaneEventType.MurklingReappeared:
                 if (!e.Visible) break;
-                Swells?.AddRing(new Vector2(at.X, at.Z), 0.8f, Mathf.Max(0.6f, e.Size), 0.29f, snap: 3f);
+                Swells?.AddRing(new Vector2(at.X, at.Z), 0.8f, Mathf.Max(0.6f, e.Size * MurkSizeTuning.ShellScale), 0.29f, snap: 3f);
                 _motes.Emit(at, Vector3.Zero, 0.17f, e.Size * 1.6f, 0.07f,
                     new Color(1.8f, 0.52f, 0.67f), new Color(1f, 0.27f, 0.38f, 0f), drag: 0f);
                 break;

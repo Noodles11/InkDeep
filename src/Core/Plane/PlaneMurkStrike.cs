@@ -213,7 +213,7 @@ public sealed partial class PlaneWorld
     {
         if (d >= m.Radius + Radius) return;
         var p = Player;
-        if (m.Grade == MurkGrade.Lesser && m.Kind != MurkKind.Teleporter)
+        if (m.IsSucker)
         {
             if (p.ShieldTimer <= 0f && p.DashInvulnerableTimer <= 0f && Clingers < BlightTuning.MaxClingers)
             {

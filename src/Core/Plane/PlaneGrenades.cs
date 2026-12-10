@@ -191,7 +191,7 @@ public sealed partial class PlaneWorld
             else if (entry < next) (second, next) = (target, entry);
         }
         foreach (var m in Mobs) if (m.Alive) Consider(m, m.Position, m.Radius);
-        foreach (var m in Murklings) if (m.Present) Consider(m, m.Position, m.Radius);
+        foreach (var m in Murklings) if (m.Present) Consider(m, m.Position, m.ShellRadius);
         foreach (var b in Blotters) if (b.Alive && b.Rise <= 0f) Consider(b, b.Position, BlotterTuning.Radius);
         foreach (var w in Inkwardens) if (w.Alive) Consider(w, w.Position, WardenTuning.Radius);
         foreach (var l in Lashjaws) if (l.Alive) Consider(l, l.Position, LashTuning.Head);

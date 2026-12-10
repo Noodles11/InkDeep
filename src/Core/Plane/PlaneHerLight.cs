@@ -25,8 +25,6 @@ public static class HerLightTuning
     /// with that many shots' light a second. Along its axis it clears the ink dots within BeamDots metres.
     /// </summary>
     public const int BeamShots = 6;
-    /// <summary>Her beam as a light to see by (PlaneOptions.BeamBurn in the crossover): this share of its burn reaches a creature.</summary>
-    public const float LightOnlyBurn = 0.2f;
     public const float BeamDots = 0.5f;
     public const float Dazzle = 0.8f, Rearm = 2f;
     /// <summary>
@@ -144,7 +142,7 @@ public sealed partial class PlaneWorld
             var m = Murklings[i];
             if (!m.Present || m.Budding || m.Clinging) continue;
             // (Her beam on it drinks her lumens even where her light does not burn it yet.)
-            if (!BeamOnMob && BeamOn && CreatureBeamLight(Beam, m.Position, 0f, m.Radius, m) > 0f) BeamOnMob = true;
+            if (!BeamOnMob && BeamOn && CreatureBeamLight(Beam, m.Position, 0f, m.ShellRadius, m) > 0f) BeamOnMob = true;
             if (Options.RubyMurklings && m.LockedLight is null) continue;
             // A Backwake can return through her glow. Aimed light can still interrupt the strike.
             float n = Touch(m, m.Position, 0f, m.Radius, auraDazzles: m.Backwake?.Phase != BackwakePhase.Return);
@@ -281,7 +279,7 @@ public sealed partial class PlaneWorld
                 if (light <= 0f)
                 {
                     // Black Sun: the shadow of a body in its way burns it as hard (unseen, colourless).
-                    float shade = ShadeLight(beam, at, height, radius, kin);
+                    float shade = Options.BeamBurn > 0f ? ShadeLight(beam, at, height, radius, kin) : 0f;
                     if (shade > 0f)
                     {
                         n += worth * shade;
@@ -289,14 +287,15 @@ public sealed partial class PlaneWorld
                     }
                     continue;
                 }
+                if (beam != _aura) BeamOnMob = true;
                 float rayBurn = worth * light * Options.BeamBurn;
+                if (rayBurn <= 0f) continue;
                 if (beam == _aura) auraBurn = rayBurn;
                 n += rayBurn;
                 // In the colour her pearls give that ray (mixed on it with the others').
                 hue |= RayHue(beam);
                 beamed = true;
                 BeamBurns = true;
-                if (beam != _aura) BeamOnMob = true;
                 float d = Vector2.Distance(beam.Position, at);
                 if (d < nearest)
                 {
@@ -305,7 +304,7 @@ public sealed partial class PlaneWorld
                 }
             }
         // Her pools of light burn on what stands in them, in their colours (Linger).
-        if (!Defeated && beams && Pools.Count > 0)
+        if (!Defeated && beams && Options.BeamBurn > 0f && Pools.Count > 0)
         {
             float pooled = PoolsOn(at, radius, ref hue);
             if (pooled > 0f)
@@ -349,7 +348,7 @@ public sealed partial class PlaneWorld
         g.Charm = MathF.Max(0f, g.Charm - Dt);
         g.Crit = MathF.Max(0f, g.Crit - Dt);
         // Her colours on it (a charge stone lit in colour lends its colour to what is in its light).
-        if (!Defeated && ChargeStones.Count > 0) hue |= LentAt(at);
+        if (!Defeated && Options.BeamBurn > 0f && ChargeStones.Count > 0) hue |= LentAt(at);
         ApplyColour(g, hue, at);
         if (hue == LightHue.White && n > 0f) n *= ColourTuning.WhiteBurn;
         if (from == default && n > 0) from = at;

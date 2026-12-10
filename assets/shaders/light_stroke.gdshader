@@ -1,7 +1,9 @@
 // Her light painted (LightTrails: a shot's afterlight, a strike's bolt; SurgeView: the lightning round Firefly Squid's
 // surge): a stroke laid in passes like paint. The wash under it is light_wash.gdshader (a glaze, mixed over the scene);
 // this draws the light added on top: a body with a ragged, wandering edge and dry-brush bristle streaks, then a broken
-// white-hot core line. (Pass 0 here is a soft additive wash, kept for strokes that want one.) Vertex COLOR: rgb the
+// white-hot core line. (Pass 0 here is a soft additive wash, kept for strokes that want one.) Passes 3–5 are neon
+// (since 0.219.0, her shots' long-exposure afterimage, a pierce line, a hit's streaks): a smooth glow, a saturated
+// tube and a white-hot thread, all clean-edged. Vertex COLOR: rgb the
 // light's colour, a its strength (fading with age). UV: x across the stroke (0 to 1), y along it in metres. UV2: x the
 // pass (0 wash, 1 body, 2 core), y a seed for its brush.
 shader_type spatial;
@@ -40,7 +42,17 @@ void fragment() {
 	vec3 hot = use_weapon_tint ? weapon_light_core(vec3(1.0, 0.97, 0.9)) : vec3(1.0, 0.97, 0.9);
 	vec3 col;
 	float a;
-	if (pass < 0.5) {
+	vec3 neon = max(mix(vec3(dot(base, vec3(0.299, 0.587, 0.114))), base, 1.5), vec3(0.0));
+	if (pass > 4.5) {
+		a = exp(-x * x * 7.0);
+		col = hot * 1.7;
+	} else if (pass > 3.5) {
+		a = exp(-x * x * 4.0) * 0.85;
+		col = mix(neon, hot, 0.12) * 1.3;
+	} else if (pass > 2.5) {
+		a = exp(-x * x * 2.6) * 0.3;
+		col = neon;
+	} else if (pass < 0.5) {
 		// The wash: a soft warm bloom, its breadth breathing along the stroke, a little blotchy.
 		float wander = 0.75 + 0.25 * noise(vec2(s * 0.9 + seed, seed * 3.1));
 		float r = abs(x) / wander;

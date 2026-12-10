@@ -126,19 +126,24 @@ public partial class LevelView
     /// </summary>
     const float SeaFloorRadius = 6f, SeaFloorScale = 0.7f, SeaFloorSink = -0.8f;
 
-    /// <summary>A tile's decoration shown (once), kept by the reef's streamer with its tile: its flora in the level's flora skins, its things as made.</summary>
-    public void ShowTileDecor(ReefTile t, SeaDecor decor, Node3D props)
+    /// <summary>
+    /// A tile's decoration shown (once), kept by the reef's streamer with its tile: its flora in the level's flora skins, its
+    /// things as made. <paramref name="reef"/>: the streamer it goes to (this level's; for the level below of a dive, the
+    /// one above's, which it takes over on landing).
+    /// </summary>
+    public void ShowTileDecor(ReefTile t, SeaDecor decor, Node3D props, ReefStreamer? reef = null)
     {
+        reef ??= Reef;
         var node = new Node3D();
         node.AddChild(props);
-        if (Reef is null || Reef.HasDecor(t))
+        if (reef is null || reef.HasDecor(t))
         {
             node.QueueFree();
             return;
         }
         _flora.AddTo(node, decor.Flora);
-        if (Reef.Perf) GD.Print($"Tile decor {t.X},{t.Z}: {decor.Flora.Count} plants, {decor.Props.Count} parts, grown in {decor.GrowMs:0} ms");
-        Reef.ShowDecor(t, node);
+        if (reef.Perf) GD.Print($"Tile decor {t.X},{t.Z}: {decor.Flora.Count} plants, {decor.Props.Count} parts, grown in {decor.GrowMs:0} ms");
+        reef.ShowDecor(t, node);
     }
 
     void ShowSea(LevelShape shape, bool below)

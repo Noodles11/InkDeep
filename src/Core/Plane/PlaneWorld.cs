@@ -156,7 +156,9 @@ public enum PlaneEventType { JetStarted, DashStarted, HitWall, Shot, MobHit, Mob
     BiomeLandmarkOpened, SporeBloomReleased,
     /// <summary>Her light's steady burn on a creature or a boss this step, not a hit (Size: what it took off; Visible: whether
     /// the creature can be seen). Only the floating numbers read it (DamageNumbers gathers it into one number).</summary>
-    LightBurned }
+    LightBurned,
+    /// <summary>Her light reached a new tier this dive (PlaneLightTiers.cs; Size: the tier, at where she gathered it).</summary>
+    LightTierReached }
 
 /// <summary>What hurt Clementine (the killing blow names what ended a run; saved by number, so Gloomvine stays though nothing deals it now).</summary>
 public enum DamageSource { None, PufferNeedle, PufferSpines, BossPearl, RoyalPearl, BossSnap, BossContact, Murkling, MurkShot, Gloomvine, Blightroot, Blotter, Thumpsquirt, Lashjaw, Curse, Hearthguard, Leak, LeakWater, Debris, Dart, Mantis, BossTentacle, HollowMoon }
@@ -463,7 +465,7 @@ public sealed partial class PlaneWorld
         FinishFastShots();
         // What she found for the Sea-pedia this step (PlaneCodex.cs).
         StepCodex();
-        // Murklings made during the step (a prime's pieces) join the others now, never while a loop walks them.
+        // Newly formed Murklings join the others after the simulation has stepped their parents.
         Murklings.AddRange(_madeLater);
         _madeLater.Clear();
         SyncMurklingThreats();

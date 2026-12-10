@@ -6,8 +6,8 @@ using OctoShoots.Core.Bosses;
 namespace OctoShoots.Core.Plane;
 
 /// <summary>
-/// Her light on a boss (docs/LIGHT-AND-GRAPH.md §5.2). Her shots burn its pearl while it is open, as ever. Her
-/// beams burn it too, and each folk boss asks one thing more of the beam:
+/// Her light on a boss (docs/LIGHT-AND-GRAPH.md §5.2). Her shots burn its pearl while it is open.
+/// These folk boss rules govern how beams reach the target when the simulation enables beam damage.
 /// - Slam and Sigh (Tull): **hold it steady.** The beam burns her pearl only once it has stayed on it HoldSeconds.
 /// - Cleaning dance (Kip): **from the side.** The beam burns her pearl only meeting it within 45° of square-on to her
 ///   flank (|cos| of its way against her facing at most FlankCos).
@@ -95,7 +95,7 @@ public sealed partial class PlaneWorld
                 if (core && beam.Shape == LightShape.Cone && (beam != Beam || !InCore(beam, at))) continue;
                 float lit = worth * BeamLight(beam, at, 0f, reach, boss);
                 if (lit > 0f && beam != _aura) BeamOnMob = true;
-                n += lit;
+                if (Options.BeamBurn > 0f || beam == _aura) n += lit;
             }
             if (n <= 0f) continue;
             BeamBurns = true;
@@ -143,8 +143,8 @@ public sealed partial class PlaneWorld
                 var way = SafeNormalize(boss.LightAt - beam.Position);
                 if (MathF.Abs(Vector2.Dot(way, boss.Facing)) > BossLightTuning.FlankCos) continue;
             }
-            n += worth * light;
             if (beam != _aura) BeamOnMob = true;
+            if (Options.BeamBurn > 0f || beam == _aura) n += worth * light;
         }
         if (boss.Spec.Concept == BossConcept.SlamAndSigh)
         {

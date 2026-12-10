@@ -6,7 +6,8 @@ namespace OctoShoots.Core.Plane;
 public static class TeleporterTuning
 {
     public const float SpawnShare = 0.20f, HitChance = 0.50f;
-    public const float VanishSeconds = 0.25f, TransitSeconds = 0.34f, CooldownSeconds = 2f;
+    public const float VanishSeconds = 0.25f, TransitSeconds = 0.34f;
+    public const int AppearTicks = 33, RecoveryTicks = 3 * PlaneWorld.TickRate / 2;
     public const float Near = 2.8f, Far = 4.2f;
 }
 
@@ -31,7 +32,7 @@ public sealed partial class PlaneWorld
 
     bool BeginMurklingTeleport(Murkling murk)
     {
-        if (Defeated || !murk.Present) return false;
+        if (Defeated || !murk.Present || Tick < murk.TeleportReadyTick) return false;
         WakeOnPlayer(murk);
         murk.Bud = 0f;
         murk.Draw = null;
@@ -57,10 +58,9 @@ public sealed partial class PlaneWorld
         murk.Target = her;
         murk.Aim = SafeNormalize(her - murk.Position);
         murk.Illuminated = IlluminatingMurkling(murk) is not null;
-        murk.TeleportReadyTick = Tick + (long)MathF.Ceiling(TeleporterTuning.CooldownSeconds * TickRate);
+        murk.TeleportFullTick = Tick + TeleporterTuning.AppearTicks;
+        murk.TeleportReadyTick = murk.TeleportFullTick + TeleporterTuning.RecoveryTicks;
         Events.Add(new PlaneEvent(PlaneEventType.MurklingReappeared, murk.Position, murk.Aim, murk.Radius, Visible: !Options.RubyMurklings || murk.Illuminated));
-        // In a sealed pocket it returns to its old position and resumes normal pursuit.
-        if (landing is not null) BeginThrow(murk);
     }
 
     Vector2? TeleporterLanding(Murkling murk, Vector2 her)

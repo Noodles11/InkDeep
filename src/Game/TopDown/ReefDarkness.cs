@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Godot;
 using OctoShoots.Core;
 using OctoShoots.Core.Bosses;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Plane;
+using OctoShoots.Game.Fx;
 using SVec = System.Numerics.Vector2;
 
 namespace OctoShoots.Game.TopDown;
@@ -14,20 +16,27 @@ sealed class ReefDarkness
 {
     const float Cell = 0.5f;
     const float MoteReach = 1.55f, MoteStrength = 0.42f;
-    const int PointRays = 40;
+    const int PointRays = 40, CrystalRays = 80;
+    const float CrystalRockSpill = 1.35f;
+    const float CrystalLight = 1f / 3f;
+    static readonly Color LumenTint = new(1f, 0.74f, 0.42f), CoreRed = new(1f, 0.10f, 0.08f);
     static readonly StringName ActiveName = "reef_darkness_on", SkyName = "reef_sky_mask", SkyRectName = "reef_sky_rect",
         LightName = "reef_reveal_mask", LightRectName = "reef_reveal_rect", OutlineScaleName = "reef_outline_scale";
 
-    readonly float[] _stops = new float[PointRays + 1];
+    readonly record struct PointRay(float Stop, float Feather);
+    readonly PointRay[] _rays = new PointRay[CrystalRays + 1];
     readonly ReefBeamField _beams = new();
-    FiniteReef? _reef;
+    ReefLightContour? _contour;
+    Func<SVec, bool>? _terrain;
     Image? _lightImage;
     ImageTexture? _sky, _light;
     byte[] _pixels = Array.Empty<byte>();
+    // RGB sums the coloured light in linear space. A carries the total intensity.
+    float[] _irradiance = Array.Empty<float>();
     Vector4 _skyRect;
     SVec _origin;
     long _lastTick = long.MinValue, _lastBeamTick = long.MinValue;
-    int _size, _band;
+    int _size;
 
     public bool Active { get; private set; }
 
@@ -38,11 +47,14 @@ sealed class ReefDarkness
         _lastTick = _lastBeamTick = long.MinValue;
         if (!Active) return;
 
-        _reef = reef;
-        _band = band;
+        if (reef is not null)
+        {
+            _contour = new ReefLightContour(map, reef, band);
+            _terrain = _contour.Blocks;
+        }
         int width = reef is not null ? FiniteReef.SkyWidth : 1;
         int height = reef is not null ? FiniteReef.SkyHeight : 1;
-        byte[] sky = reef?.SkySamples(band).ToArray() ?? [0];
+        byte[] sky = reef is not null ? FeatherSky(reef.SkySamples(band).Span, width, height) : [0];
         var corner = reef is not null ? FiniteReef.SkyOrigin : SVec.Zero;
         _skyRect = new Vector4(corner.X, corner.Y, width * ReefField.Cell, height * ReefField.Cell);
         using var coverage = Image.CreateFromData(width, height, false, Image.Format.R8, sky);
@@ -51,10 +63,10 @@ sealed class ReefDarkness
         PlaceSky(map);
 
         int size = (int)MathF.Ceiling(map.Size / Cell) + 1;
-        // R lifts darkness for all point lights. G carries the warm spill from loose light and dormant cores.
-        _pixels = new byte[size * size * 2];
         _size = size;
-        _lightImage = Image.CreateFromData(size, size, false, Image.Format.Rg8, _pixels);
+        _irradiance = new float[size * size * 4];
+        _pixels = new byte[_irradiance.Length * sizeof(ushort)];
+        _lightImage = Image.CreateFromData(size, size, false, Image.Format.Rgbah, _pixels);
         _light = ImageTexture.CreateFromImage(_lightImage);
         RenderingServer.GlobalShaderParameterSet(LightName, _light);
         RenderingServer.GlobalShaderParameterSet(LightRectName, new Vector4(-Cell * 0.5f, -Cell * 0.5f, size * Cell, size * Cell));
@@ -73,7 +85,9 @@ sealed class ReefDarkness
         _lightImage = null;
         _light = _sky = null;
         _pixels = Array.Empty<byte>();
-        _reef = null;
+        _irradiance = Array.Empty<float>();
+        _contour = null;
+        _terrain = null;
     }
 
     public void HideBeams() => _beams.Hide();
@@ -82,7 +96,7 @@ sealed class ReefDarkness
     {
         _origin = map.SeaOrigin;
         var rect = _skyRect;
-        if (_reef is not null)
+        if (_contour is not null)
         {
             rect.X -= _origin.X;
             rect.Y -= _origin.Y;
@@ -90,77 +104,142 @@ sealed class ReefDarkness
         RenderingServer.GlobalShaderParameterSet(SkyRectName, rect);
     }
 
-    public void Sync(PlaneWorld world, Vector4[] combatGlows, int combatCount, IReadOnlyList<Vector4> pearlGlows, HoleView holes)
+    public void Sync(PlaneWorld world, CombatView combat, IReadOnlyList<Vector4> pearlGlows, IReadOnlyList<Color> pearlColours, HoleView holes)
     {
         if (!Active || _light is null || _lightImage is null) return;
         RenderingServer.GlobalShaderParameterSet(OutlineScaleName, world.BodyScale);
         bool shifted = world.Map.SeaOrigin != _origin;
         if (shifted) PlaceSky(world.Map);
+        _contour?.Sync();
         // The beam follows every simulation tick. The isolated glows change slowly enough to reuse a frame.
         if (shifted || _lastBeamTick != world.Tick)
         {
-            _beams.Sync(world, _reef, _band);
+            _beams.Sync(world, _contour, _terrain);
             _lastBeamTick = world.Tick;
         }
         if (!shifted && _lastTick != long.MinValue && world.Tick - _lastTick < 2) return;
         _lastTick = world.Tick;
-        Array.Clear(_pixels);
+        Array.Clear(_irradiance);
         foreach (var light in world.Lights.All)
         {
-            if (light.Shape == LightShape.Cone || !light.Shining) continue;
+            if (light.Shape == LightShape.Cone || !light.Shining || light.Owner is ChargeStone) continue;
             if (light.Owner is LightSpeck speck)
             {
                 float worth = MathF.Sqrt(Math.Clamp(speck.Value / SpeckTuning.Typical, 0.45f, 1.25f));
-                Stamp(world, light.Position, MoteReach * worth, MoteStrength * worth, mote: true);
+                Stamp(world, light.Position, MoteReach * worth, MoteStrength * worth, LumenTint);
             }
             else
             {
-                float intensity = MathF.Sqrt(Math.Clamp(light.Intensity * 2f, 0f, 1f));
-                Stamp(world, light.Position, light.Range * MathUtil.Lerp(0.45f, 1f, intensity), intensity);
+                float intensity = GlowStrength(light.Intensity);
+                var colour = new Color(light.Colour.X, light.Colour.Y, light.Colour.Z);
+                if (PlaneWorld.EmittingShot(light) is { } shot) colour = combat.ShotTint(shot, out _).SrgbToLinear();
+                else if (light.Owner is LingerPool { Hue: not LightHue.None } pool) colour = LightColour.Of(pool.Hue).SrgbToLinear();
+                Stamp(world, light.Position, light.Range * MathUtil.Lerp(0.45f, 1f, MathF.Min(1f, intensity)), intensity, colour);
             }
         }
+        // A crystal shines at full whatever its charge, as its shards and lamp do (ChargeStoneView), in its own colour
+        // (or the hue her light lent it).
+        foreach (var stone in world.ChargeStones)
+            StampCrystal(world, stone);
         foreach (var murk in world.Murklings)
             if (murk.Present && !murk.Budding)
-                Stamp(world, murk.Position, MoteReach, MoteStrength, mote: !murk.Activated);
+                Stamp(world, murk.Position, MoteReach, MoteStrength * murk.TeleportAppearance(world.Tick), murk.Activated ? CoreRed : LumenTint);
         foreach (var core in world.Cores)
-            if (!core.Taken) Stamp(world, core.Position, 2.4f, 0.7f * (1f - core.Fade));
+            if (!core.Taken) Stamp(world, core.Position, 2.4f, 0.7f * (1f - core.Fade), LumenTint);
         foreach (var spring in world.Springs)
-            if (spring.Pool > 0f) Stamp(world, spring.Position, 4.5f, 0.8f * MathF.Sqrt(spring.Pool / MathF.Max(1f, spring.PoolMax)));
+            if (spring.Pool > 0f) Stamp(world, spring.Position, 4.5f,
+                0.8f * MathF.Sqrt(spring.Pool / MathF.Max(1f, spring.PoolMax)), new Color(0.68f, 0.89f, 1f));
         if (world.Boss is { HollowMoon: not null, Stage: BossStage.Drop or BossStage.Fight } boss)
         {
             float brightness = boss.Stage == BossStage.Drop ? Math.Clamp(boss.StageTime / HollowMoonBoss.WakeSeconds, 0f, 1f) : 1f;
-            Stamp(world, boss.Position, 1.45f, 0.35f * brightness);
+            Stamp(world, boss.Position, 1.45f, 0.35f * brightness, CoreRed);
         }
-        for (int i = 0; i < combatCount; i++) StampGlow(combatGlows[i]);
-        foreach (var glow in pearlGlows) StampGlow(glow);
+        // The combat list's untinted entries already have a source in the registry above.
+        foreach (var (at, strength, radius, colour) in combat.SurfaceLights)
+            if (colour is { } tint)
+                Stamp(world, at, radius, GlowStrength(strength), tint.SrgbToLinear());
+        for (int i = 0; i < pearlGlows.Count; i++)
+        {
+            var glow = pearlGlows[i];
+            Stamp(world, new SVec(glow.X, glow.Y), glow.Z, GlowStrength(glow.W), pearlColours[i].SrgbToLinear());
+        }
         for (int i = 0; i < holes.CurrentCount; i++)
         {
             var glow = holes.Currents[i];
-            Stamp(world, new SVec(glow.X, glow.Y), glow.Z, 0.65f * glow.W);
+            Stamp(world, new SVec(glow.X, glow.Y), glow.Z * 0.55f, 0.35f * glow.W, holes.ThroatColours[i].SrgbToLinear());
         }
-        _lightImage.SetData(_size, _size, false, Image.Format.Rg8, _pixels);
+        var packed = MemoryMarshal.Cast<byte, Half>(_pixels);
+        for (int i = 0; i < packed.Length; i++) packed[i] = (Half)_irradiance[i];
+        _lightImage.SetData(_size, _size, false, Image.Format.Rgbah, _pixels);
         _light.Update(_lightImage);
-
-        void StampGlow(Vector4 glow) => Stamp(world, new SVec(glow.X, glow.Y), glow.Z, MathF.Sqrt(Math.Clamp(glow.W * 2f, 0f, 1f)));
     }
 
-    void Stamp(PlaneWorld world, SVec at, float radius, float intensity, bool mote = false)
+    static float GlowStrength(float strength) => MathF.Sqrt(MathF.Max(0f, strength * 2f));
+
+    // Feather the display mask once per level, keeping the simulation's coverage and spawn rules at the original samples.
+    static byte[] FeatherSky(ReadOnlySpan<byte> original, int width, int height)
+    {
+        ReadOnlySpan<int> weights = [1, 4, 6, 4, 1];
+        var horizontal = new int[original.Length];
+        var result = new byte[original.Length];
+        for (int z = 0; z < height; z++)
+        for (int x = 0; x < width; x++)
+            for (int k = -2; k <= 2; k++)
+                horizontal[z * width + x] += original[z * width + Math.Clamp(x + k, 0, width - 1)] * weights[k + 2];
+        for (int z = 0; z < height; z++)
+        for (int x = 0; x < width; x++)
+        {
+            int total = 0;
+            for (int k = -2; k <= 2; k++)
+                total += horizontal[Math.Clamp(z + k, 0, height - 1) * width + x] * weights[k + 2];
+            result[z * width + x] = (byte)((total + 128) / 256);
+        }
+        return result;
+    }
+
+    void StampCrystal(PlaneWorld world, ChargeStone stone)
+    {
+        var at = stone.Position;
+        var terrain = _terrain;
+        // The rounded contour can sit slightly farther out than the collision face that placed the stone.
+        if (terrain?.Invoke(at) == true)
+        {
+            for (float outward = 0.25f; outward <= 1f; outward += 0.25f)
+            {
+                var ahead = stone.Position + stone.Out * outward;
+                if (terrain(ahead)) continue;
+                at = ahead;
+                break;
+            }
+            if (at == stone.Position) terrain = null;
+        }
+        var colour = ChargeStoneView.GlowColour(stone);
+        if (stone.Lent != LightHue.None) colour = colour.SrgbToLinear();
+        Stamp(world, at, ChargeStoneTuning.Reach, CrystalLight, colour, crystal: true, terrain: terrain);
+    }
+
+    void Stamp(PlaneWorld world, SVec at, float radius, float intensity, Color colour, bool crystal = false, Func<SVec, bool>? terrain = null)
     {
         if (radius <= 0f || intensity < 0.01f || at.X < -radius || at.Y < -radius
             || at.X > world.Map.Size + radius || at.Y > world.Map.Size + radius) return;
 
-        int rays = radius <= 2f ? 12 : PointRays;
+        int rays = crystal ? CrystalRays : radius <= 2f ? 12 : PointRays;
         var lo = at;
         var hi = at;
-        for (int i = 0; i <= rays; i++)
+        for (int i = 0; i < rays; i++)
         {
             float angle = -MathF.PI + (MathF.Tau / rays) * i;
             var direction = new SVec(MathF.Cos(angle), MathF.Sin(angle));
-            _stops[i] = world.LineReach(at, direction, radius, out _);
-            var edge = at + direction * (_stops[i] + Cell * 1.25f);
+            float stop = world.LineReach(at, direction, radius, out bool hit, terrain);
+            var ahead = at + direction * (stop + 0.08f);
+            bool reefHit = crystal && hit && (terrain?.Invoke(ahead) ?? !world.Map.IsOpen(ahead));
+            float feather = reefHit ? CrystalRockSpill : Cell;
+            _rays[i] = new PointRay(stop, feather);
+            var edge = at + direction * MathF.Min(radius, stop + feather + Cell * 0.25f);
             lo = SVec.Min(lo, edge);
             hi = SVec.Max(hi, edge);
         }
+        _rays[rays] = _rays[0];
         int left = Math.Clamp((int)MathF.Floor(lo.X / Cell), 0, _size - 1);
         int right = Math.Clamp((int)MathF.Ceiling(hi.X / Cell), 0, _size - 1);
         int top = Math.Clamp((int)MathF.Floor(lo.Y / Cell), 0, _size - 1);
@@ -176,16 +255,37 @@ sealed class ReefDarkness
             float ray = (angle + MathF.PI) * rays / MathF.Tau;
             int sector = Math.Clamp((int)ray, 0, rays - 1);
             float blend = ray - sector;
-            float stop = MathUtil.Lerp(_stops[sector], _stops[sector + 1], blend);
-            float edge = 1f - Smooth(stop - 0.17f, stop + Cell, distance);
+            float edge;
+            if (crystal)
+                edge = CrystalVisibility(sector, blend, distance);
+            else
+            {
+                float stop = MathUtil.Lerp(_rays[sector].Stop, _rays[sector + 1].Stop, blend);
+                edge = 1f - Smooth(stop - 0.17f, stop + Cell, distance);
+            }
             float fade = 1f - Smooth(radius * 0.22f, radius, distance);
-            int i = (z * _size + x) * 2;
-            byte light = ToByte(fade * edge * intensity);
-            if (light > _pixels[i]) _pixels[i] = light;
-            if (mote && light > _pixels[i + 1]) _pixels[i + 1] = light;
+            float strength = fade * edge * intensity;
+            int i = (z * _size + x) * 4;
+            _irradiance[i] += colour.R * strength;
+            _irradiance[i + 1] += colour.G * strength;
+            _irradiance[i + 2] += colour.B * strength;
+            _irradiance[i + 3] += strength;
         }
     }
 
-    static byte ToByte(float value) => (byte)Math.Clamp((int)(value * 255f + 0.5f), 0, 255);
+    // Blend brightness across neighbouring rays so two different wall hits do not form a ramp between their stops.
+    float CrystalVisibility(int sector, float blend, float distance)
+    {
+        float u = 1f - blend, t2 = blend * blend, t3 = t2 * blend;
+        float a = Transmission(_rays[(sector + CrystalRays - 1) % CrystalRays]);
+        float b = Transmission(_rays[sector]);
+        float c = Transmission(_rays[sector + 1]);
+        float d = Transmission(_rays[(sector + 2) % CrystalRays]);
+        return (a * u * u * u + b * (4f - 6f * t2 + 3f * t3)
+            + c * (1f + 3f * (blend + t2 - t3)) + d * t3) / 6f;
+
+        float Transmission(PointRay ray) => 1f - Smooth(ray.Stop - 0.34f, ray.Stop + ray.Feather, distance);
+    }
+
     static float Smooth(float from, float to, float at) => MathUtil.Smoothstep((at - from) / (to - from));
 }

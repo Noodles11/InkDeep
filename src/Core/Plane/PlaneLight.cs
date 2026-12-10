@@ -266,18 +266,21 @@ public sealed partial class PlaneWorld
         }
     }
 
+    /// <summary>The projectile shining through this emitter, if it belongs to a shot.</summary>
+    public static PlaneShot? EmittingShot(LightEmitter emitter) => (emitter.Owner as ShotLightOwner)?.Shot;
+
     /// <summary>A shot's light: drunk, it dims, and goes out when none is left.</summary>
     sealed class ShotLightOwner : ILightOwner
     {
-        readonly PlaneShot _s;
-        public ShotLightOwner(PlaneShot s) => _s = s;
-        public float Energy => _s.Life > 0f ? _s.Dim : 0f;
+        public PlaneShot Shot { get; }
+        public ShotLightOwner(PlaneShot shot) => Shot = shot;
+        public float Energy => Shot.Life > 0f ? Shot.Dim : 0f;
 
         public float Absorb(float amount)
         {
-            float taken = MathF.Min(MathF.Max(amount, 0f), _s.Dim);
-            _s.Dim -= taken;
-            if (_s.Dim <= 0f) _s.Life = 0f;
+            float taken = MathF.Min(MathF.Max(amount, 0f), Shot.Dim);
+            Shot.Dim -= taken;
+            if (Shot.Dim <= 0f) Shot.Life = 0f;
             return taken;
         }
     }
@@ -759,7 +762,8 @@ public sealed partial class PlaneWorld
     {
         var a = _aura!;
         a.Position = HerOrigin;
-        a.Range = LightTuning.AuraReach * MathF.Sqrt(MathF.Max(Run.Loadout.Stats[Stat.Glow], 0.1f));
+        // (Her light's tier this dive reaches it further: PlaneLightTiers.cs.)
+        a.Range = LightTuning.AuraReach * MathF.Sqrt(MathF.Max(Run.Loadout.Stats[Stat.Glow], 0.1f)) * (1f + LightTierTuning.GlowStep * LightTier);
         if (Options.SwitchableLight) a.Intensity = LightTuning.AuraIntensity * LightTuning.GlowShare * LampPower;
         a.Active = !Defeated && !Options.BeamOnly
             && (Options.SwitchableLight ? !(beamActive ?? _beam?.Active ?? false) : !GlowOff && Options.Glow);
@@ -794,14 +798,15 @@ public sealed partial class PlaneWorld
         var aim = input.Aim.LengthSquared() > 1e-6f ? input.Aim : Player.Aim;
         if (aim.LengthSquared() > 1e-6f) beam.Direction = Vector2.Normalize(aim);
         beam.Range = LightTuning.BeamReach * Run.BeamReach * MathF.Sqrt(MathF.Max(Run.Loadout.Stats[Stat.Glow], 0.1f)) * MathF.Sqrt(MathF.Max(RangeScale, 0.1f))
-            * (lance || shape.Laser ? GreatLightTuning.LanceReach : 1f) * HerLightPhysics.Reach;
+            * (lance || shape.Laser ? GreatLightTuning.LanceReach : 1f) * HerLightPhysics.Reach * (1f + LightTierTuning.BeamStep * LightTier);
         beam.Intensity = LightTuning.BeamIntensity * (Options.SwitchableLight ? LampPower : 1f) * BeamStrength
             * (lance ? LightTuning.LanceConcentration : 1f);
         // Her rhythms (PlaneRhythm.cs): focus narrows her beam. Her great lights (PlaneGreatLights.cs).
         bool radial = Options.SwitchableLight && Aura.Shining;
         StepRhythm(beamActive || radial, radial ? Vector2.UnitX : beam.Direction);
         StepGreatLights();
-        float halfDeg = MathF.Min(LightTuning.BeamHalfAngleDeg * MathF.Sqrt(MathF.Max(Run.Loadout.Stats[Stat.ShotSize], 0.1f)), LightTuning.MaxHalfAngleDeg);
+        float halfDeg = MathF.Min(LightTuning.BeamHalfAngleDeg * MathF.Sqrt(MathF.Max(Run.Loadout.Stats[Stat.ShotSize], 0.1f))
+            + LightTierTuning.AngleStepDeg * LightTier, LightTuning.MaxHalfAngleDeg);
         // (The Lance: long and narrow, its light carried to its end; Shark Mode narrower.)
         float half = halfDeg * MathF.PI / 180f * MathF.Sqrt(MathF.Max(shape.SizeMult, 0.1f)) * FocusWidth * HerLightPhysics.Width
             * (shape.Laser ? GreatLightTuning.LanceWidth : 1f) * (Run.Loadout.Has("shark_mode") ? GreatLightTuning.SharkNarrow : 1f);

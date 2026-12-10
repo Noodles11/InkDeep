@@ -59,6 +59,66 @@ public class PlanePearlEffectTests
         Assert.True(popped);
     }
 
+    /// <summary>The direction from her start with the longest open run, room either side of it.</summary>
+    static Vector2 OpenAim(PlaneWorld w, float side = 2.5f)
+    {
+        var from = w.Player.Position;
+        return Enumerable.Range(0, 32).Select(i => new Vector2(MathF.Cos(i * MathF.Tau / 32f), MathF.Sin(i * MathF.Tau / 32f)))
+            .OrderByDescending(d => Enumerable.Range(0, 30).TakeWhile(k => w.Map.IsOpen(from + d * (k * 0.5f)) && w.Map.IsOpen(from + d * (k * 0.5f) + new Vector2(-d.Y, d.X) * side) && w.Map.IsOpen(from + d * (k * 0.5f) - new Vector2(-d.Y, d.X) * side)).Count()).First();
+    }
+
+    static PlaneMob Still(Vector2 at, ulong seed)
+    {
+        var mob = new PlaneMob { Position = at, Rng = new Rng(seed), FireTimer = 99f, Hp = 1000f };
+        mob.Home = at;
+        return mob;
+    }
+
+    [Fact]
+    public void AHomingShotBendsAtMostSixtyDegreesOffItsAim()
+    {
+        var w = World("anglerfish_lure");
+        var aim = OpenAim(w, 3f);
+        var side = new Vector2(-aim.Y, aim.X);
+        // A creature well off to the side, close: the shot bends toward it, but no further than 60° off her aim.
+        var mob = Still(w.Player.Position + aim * 2.5f + side * 2.5f, 1);
+        w.Mobs.Add(mob);
+        w.Step(new PlaneInput { Aim = aim, Fire = true });
+        var shot = w.Shots.Single(s => s.FromPlayer);
+        float most = 0f;
+        for (int i = 0; i < 120 && w.Shots.Contains(shot); i++)
+        {
+            mob.Position = mob.Home;
+            if (shot.Velocity.LengthSquared() > 1e-6f)
+                most = MathF.Max(most, MathF.Acos(Math.Clamp(Vector2.Dot(Vector2.Normalize(shot.Velocity), aim), -1f, 1f)) * 180f / MathF.PI);
+            w.Step(new PlaneInput { Aim = aim });
+        }
+        Assert.True(most > 15f, $"it bent ({most}°)");
+        Assert.True(most <= PlaneCombatTuning.HomingMaxDeg + 0.5f, $"at most 60° ({most}°)");
+    }
+
+    [Fact]
+    public void AVolleyOfHomingShotsSharesOutTheCreatures()
+    {
+        var w = World("anglerfish_lure", "triple_tentacle");
+        var aim = OpenAim(w, 3f);
+        var side = new Vector2(-aim.Y, aim.X);
+        // Both a little left of her aim, one nearer it: every shot alone would take the nearer.
+        var near = Still(w.Player.Position + aim * 6f + side * 0.3f, 1);
+        var far = Still(w.Player.Position + aim * 6f + side * 2.3f, 2);
+        w.Mobs.Add(near);
+        w.Mobs.Add(far);
+        w.Step(new PlaneInput { Aim = aim, Fire = true });
+        Assert.True(w.Shots.Count(s => s.FromPlayer) >= 2);
+        for (int i = 0; i < 120 && w.Shots.Any(s => s.FromPlayer); i++)
+        {
+            near.Position = near.Home;
+            far.Position = far.Home;
+            w.Step(new PlaneInput { Aim = aim });
+        }
+        Assert.True(near.Hp < 1000f && far.Hp < 1000f, $"both struck (near {near.Hp}, far {far.Hp})");
+    }
+
     [Fact]
     public void EveryPortedPearlIsInTheCatalogAndDoesSomethingOnThePlane()
     {
