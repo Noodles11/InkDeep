@@ -93,6 +93,58 @@ public class LightBombTests
     }
 
     [Fact]
+    public void A_blast_sets_off_another_bomb_at_once()
+    {
+        var w = World();
+        w.Step(Drop);
+        for (int i = 0; i < PlaneWorld.TickRate; i++) w.Step(default);
+        w.Player.Position = w.Player.PrevPosition = w.Player.Position + new Vector2(2f, 0f);
+        w.Step(Drop);
+        int bursts = 0;
+        // The first bursts 2 s on; the second, a second younger, goes with it rather than a second later.
+        for (int i = 0; i < (int)((LightBombTuning.Fuse - 1f + 0.2f) * PlaneWorld.TickRate); i++)
+        {
+            w.Step(default);
+            bursts += w.Events.Count(e => e.Type == PlaneEventType.GrenadeBurst);
+        }
+        Assert.Equal(2, bursts);
+        Assert.Empty(w.LightBombs);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_shot_sets_one_off_at_once(bool hers)
+    {
+        var w = World();
+        w.Step(Drop);
+        var bomb = Assert.Single(w.LightBombs);
+        w.Player.Position = w.Player.PrevPosition = bomb.Position + new Vector2(0f, 6f);
+        w.Step(default);
+        var from = bomb.Position - new Vector2(1f, 0f);
+        w.Shots.Add(new PlaneShot { FromPlayer = hers, Position = from, Line = from, Velocity = Vector2.UnitX * 10f, Speed0 = 10f, Range = 10f, Life = 2f, Damage = 1f });
+        int bursts = 0;
+        for (int i = 0; i < 20; i++)
+        {
+            w.Step(default);
+            bursts += w.Events.Count(e => e.Type == PlaneEventType.GrenadeBurst);
+        }
+        Assert.Equal(1, bursts);
+        Assert.Empty(w.LightBombs);
+    }
+
+    [Fact]
+    public void Her_shots_pass_a_bomb_still_under_her()
+    {
+        var w = World();
+        w.Step(Drop);
+        var at = w.Player.Position;
+        w.Shots.Add(new PlaneShot { FromPlayer = true, Position = at, Line = at, Velocity = Vector2.UnitX * 10f, Speed0 = 10f, Range = 10f, Life = 2f, Damage = 1f });
+        for (int i = 0; i < 10; i++) w.Step(default);
+        Assert.Single(w.LightBombs);
+    }
+
+    [Fact]
     public void A_shop_sells_a_pack_of_them()
     {
         var w = new PlaneWorld(TestLevels.WithShop(), new Tuning(), new PlaneRun(Catalog.Value, new Tuning()));

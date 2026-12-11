@@ -529,6 +529,13 @@ public sealed partial class PlaneWorld
                 if (!Map.IsOpen(shot.Position) || _rocks.Any(r => r.Contains(shot.Position)) || VaseAt(shot.Position, shot.Radius) is not null) shot.Life = 0f;
             }
             if (shot.Life <= 0f) continue;
+            // A shot that meets one of her light bombs sets it off, and stops there (hers as on a creature).
+            if (SetOffLightBombHitBy(shot))
+            {
+                if (!shot.FromPlayer) shot.Life = 0f;
+                else if (!shot.Pierce && !shot.Boomerang) Pop(shot);
+                if (shot.Life <= 0f) continue;
+            }
             if (shot.FromPlayer)
             {
                 if (BubbleHitsBoss(shot)) continue;

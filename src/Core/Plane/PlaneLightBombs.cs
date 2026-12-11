@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 
@@ -12,6 +13,8 @@ public static class LightBombTuning
     public const float Fuse = 3f, Radius = 4.5f, Damage = 8f, EdgeDamage = 0.35f, Knock = 10f;
     /// <summary>What it takes off her if she is in it (HP at its middle, EdgeDamage of it at the edge; 0.248.0).</summary>
     public const float SelfDamage = 20f;
+    /// <summary>How near a shot must pass to set one off (m; 0.250.0).</summary>
+    public const float HitRadius = 0.3f;
 }
 
 /// <summary>A light bomb she dropped, ticking where it lies.</summary>
@@ -20,6 +23,9 @@ public sealed class LightBomb
     public Vector2 Position;
     /// <summary>Since it was dropped (s): it bursts at LightBombTuning.Fuse.</summary>
     public float Age;
+    /// <summary>Her own shots set it off only once she has left it (she drops it under herself, where her shots start).</summary>
+    public bool Armed;
+    public bool Burst;
 }
 
 public sealed partial class PlaneWorld
@@ -34,12 +40,37 @@ public sealed partial class PlaneWorld
             Run.LightBombs--;
             LightBombs.Add(new LightBomb { Position = Player.Position });
         }
-        foreach (var bomb in LightBombs)
+        // By index: a burst may set off others (SetOffLightBombs); one already passed bursts next step.
+        for (int i = 0; i < LightBombs.Count; i++)
         {
+            var bomb = LightBombs[i];
             bomb.Age += Dt;
-            if (bomb.Age >= LightBombTuning.Fuse) BurstLightBomb(bomb.Position);
+            bomb.Armed |= Vector2.Distance(bomb.Position, Player.Position) > LightBombTuning.HitRadius + Radius;
+            if (bomb.Age < LightBombTuning.Fuse || bomb.Burst) continue;
+            bomb.Burst = true;
+            BurstLightBomb(bomb.Position);
         }
-        LightBombs.RemoveAll(b => b.Age >= LightBombTuning.Fuse);
+        LightBombs.RemoveAll(b => b.Burst);
+    }
+
+    /// <summary>Any blast that reaches a bomb sets it off at once (0.250.0).</summary>
+    void SetOffLightBombs(Vector2 at, float reach, bool blocked)
+    {
+        foreach (var bomb in LightBombs)
+            if (Vector2.Distance(bomb.Position, at) < reach + LightBombTuning.HitRadius && (!blocked || BlastPathOpen(at, bomb.Position)))
+                bomb.Age = MathF.Max(bomb.Age, LightBombTuning.Fuse);
+    }
+
+    /// <summary>A shot that reaches a bomb sets it off at once (hers once she has left it; 0.250.0).</summary>
+    bool SetOffLightBombHitBy(PlaneShot shot)
+    {
+        foreach (var bomb in LightBombs)
+            if (bomb.Age < LightBombTuning.Fuse && (bomb.Armed || !shot.FromPlayer) && Reaches(shot, bomb.Position, LightBombTuning.HitRadius))
+            {
+                bomb.Age = LightBombTuning.Fuse;
+                return true;
+            }
+        return false;
     }
 
     /// <summary>A grenade's burst, bigger: her light out at a point, hurting and shoving what it reaches (walls shelter).</summary>

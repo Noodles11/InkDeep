@@ -77,7 +77,8 @@ the reef was never being called home. It was being kept.
   she dims and the dive ends (DIVE §2).
 - **Her active pearl** is used with its own button and costs 0.15 lumens a use (no recharge); she carries one at a time.
 - **Light bombs** (0.247.0, `PlaneLightBombs.cs`): she starts every dive with 3 and drops one where she is (G / LB). It
-  bursts 3 s later as her other blasts do (the same flash and rings): 8 shots' damage at its middle, 35% at its 4.5 m
+  bursts 3 s later, or at once if a shot (hers or a creature's) or any blast reaches it (0.250.0: her own shots
+  pass it until she has left it, so it can chain), as her other blasts do (the same flash and rings): 8 shots' damage at its middle, 35% at its 4.5 m
   edge, shoving what it reaches, walls sheltering. It hurts her too (0.248.0): 20 HP at its middle, 35% at its edge
   (more with the level's menace), and throws her out of it; dying to it reads "Her own light bomb". It looks like a
   lumen twice the size, violet, a small gold-white X on its heart; as its fuse runs it pulses faster and faster (once
@@ -640,6 +641,9 @@ The [Lantern Passage visual study](VISUAL-STUDY.md) uses procedural chalk-matte 
 The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). Since 0.156.0 it is the only mode: the
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
+
+- **0.250.0, bombs go off when hit.** A light bomb bursts at once when a shot meets it (hers, once she has moved off it,
+  or a creature's) or any blast reaches it, so one bomb sets off the others near it.
 
 - **0.249.0, the launcher throws light bombs.** The Grenade Launcher's rounds now look like her light bombs (violet,
   the small X), with the grenade's own trail, glow and burst. A light bomb's heart now covers what lies behind it
