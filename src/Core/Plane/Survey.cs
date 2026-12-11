@@ -76,7 +76,6 @@ public static class Survey
         "flora:NightLily" => "A night lily gives its light only to one who comes in the dark. Nobody has ever seen one open in a lit room.",
         "flora:FluorCoral" => "Fluorescent coral turns cold blue into warm green: it was the Atlanteans' first lamp, and their last.",
         "fauna:GlassShrimp" => "Glass shrimp scatter from light and gather in the dark, and always come back to the same stone.",
-        "fauna:LanternShoal" => "A lantern shoal follows a slow light. Fishers once led them home through the kelp like a string of lamps.",
         "fauna:Cuttlefish" => "A cuttlefish wears the light that falls on it. In the Leak's dark it wears nothing, and waits.",
         "fauna:MantisShrimp" => "A mantis shrimp sees colours nobody else has names for, and strikes at all of them.",
         "fauna:FireflySquid" => "A firefly squid answers its own beat. Flash it back, and it will show you where it has been.",

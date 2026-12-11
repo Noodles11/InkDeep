@@ -111,6 +111,7 @@ public sealed partial class PlaneWorld
         float burn = PlaneCombatTuning.ShotDamage * DamageScale * RhythmTuning.SnapShots * (depth ? RhythmTuning.DepthBurn : 1f);
         var at = end + Beam.Direction * 0.3f;
         Events.Add(new PlaneEvent(PlaneEventType.Cavitation, at, Beam.Direction, reach));
+        FlashBlast(at, reach);
         LightBurst(at, reach, burn);
         // What it catches is pushed back, away from her.
         foreach (var m in Murklings)

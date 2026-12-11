@@ -33,6 +33,10 @@ sealed class ReefDarkness
     byte[] _pixels = Array.Empty<byte>();
     // RGB sums the coloured light in linear space. A carries the total intensity.
     float[] _irradiance = Array.Empty<float>();
+    // Each row's stamped cells (first..last x; none when first > last), this time and last time: everything outside them
+    // is 0 and stays so, so only these are cleared and packed (0.235.0: the whole grid each time cost ~2 ms; one span a
+    // row, so many overlapping lights never cost more than the whole grid).
+    int[] _litFirst = Array.Empty<int>(), _litLast = Array.Empty<int>(), _wasFirst = Array.Empty<int>(), _wasLast = Array.Empty<int>();
     Vector4 _skyRect;
     SVec _origin;
     long _lastTick = long.MinValue, _lastBeamTick = long.MinValue;
@@ -66,6 +70,14 @@ sealed class ReefDarkness
         _size = size;
         _irradiance = new float[size * size * 4];
         _pixels = new byte[_irradiance.Length * sizeof(ushort)];
+        _litFirst = new int[size];
+        _litLast = new int[size];
+        _wasFirst = new int[size];
+        _wasLast = new int[size];
+        Array.Fill(_litFirst, int.MaxValue);
+        Array.Fill(_litLast, -1);
+        Array.Fill(_wasFirst, int.MaxValue);
+        Array.Fill(_wasLast, -1);
         _lightImage = Image.CreateFromData(size, size, false, Image.Format.Rgbah, _pixels);
         _light = ImageTexture.CreateFromImage(_lightImage);
         RenderingServer.GlobalShaderParameterSet(LightName, _light);
@@ -119,14 +131,21 @@ sealed class ReefDarkness
         }
         if (!shifted && _lastTick != long.MinValue && world.Tick - _lastTick < 2) return;
         _lastTick = world.Tick;
-        Array.Clear(_irradiance);
+        // (Last time's light cleared; the rest is 0 already.)
+        (_wasFirst, _litFirst) = (_litFirst, _wasFirst);
+        (_wasLast, _litLast) = (_litLast, _wasLast);
+        Array.Fill(_litFirst, int.MaxValue);
+        Array.Fill(_litLast, -1);
+        for (int z = 0; z < _size; z++)
+            if (_wasFirst[z] <= _wasLast[z])
+                Array.Clear(_irradiance, (z * _size + _wasFirst[z]) * 4, (_wasLast[z] - _wasFirst[z] + 1) * 4);
         foreach (var light in world.Lights.All)
         {
             if (light.Shape == LightShape.Cone || !light.Shining || light.Owner is ChargeStone) continue;
-            if (light.Owner is LightSpeck speck)
+            if (light.Owner is LightSpeck)
             {
-                float worth = MathF.Sqrt(Math.Clamp(speck.Value / SpeckTuning.Typical, 0.45f, 1.25f));
-                Stamp(world, light.Position, MoteReach * worth, MoteStrength * worth, LumenTint);
+                // (Every lumen shines alike, loose or dropped: 0.237.0.)
+                Stamp(world, light.Position, MoteReach, MoteStrength, LumenTint);
             }
             else
             {
@@ -145,7 +164,11 @@ sealed class ReefDarkness
             if (murk.Present && !murk.Budding)
                 Stamp(world, murk.Position, MoteReach, MoteStrength * murk.TeleportAppearance(world.Tick), murk.Activated ? CoreRed : LumenTint);
         foreach (var core in world.Cores)
-            if (!core.Taken) Stamp(world, core.Position, 2.4f, 0.7f * (1f - core.Fade), LumenTint);
+            if (!core.Taken)
+            {
+                if (core.Settled) Stamp(world, core.Position, MoteReach, MoteStrength, LumenTint);
+                else Stamp(world, core.Position, 2.4f, 0.7f * (1f - core.Fade), LumenTint);
+            }
         foreach (var spring in world.Springs)
             if (spring.Pool > 0f) Stamp(world, spring.Position, 4.5f,
                 0.8f * MathF.Sqrt(spring.Pool / MathF.Max(1f, spring.PoolMax)), new Color(0.68f, 0.89f, 1f));
@@ -169,7 +192,14 @@ sealed class ReefDarkness
             Stamp(world, new SVec(glow.X, glow.Y), glow.Z * 0.55f, 0.35f * glow.W, holes.ThroatColours[i].SrgbToLinear());
         }
         var packed = MemoryMarshal.Cast<byte, Half>(_pixels);
-        for (int i = 0; i < packed.Length; i++) packed[i] = (Half)_irradiance[i];
+        // (Packed where there is light now or was last time: that last to its 0s.)
+        for (int z = 0; z < _size; z++)
+        {
+            int first = Math.Min(_litFirst[z], _wasFirst[z]), last = Math.Max(_litLast[z], _wasLast[z]);
+            if (first > last) continue;
+            for (int i = (z * _size + first) * 4, end = (z * _size + last) * 4 + 4; i < end; i++)
+                packed[i] = (Half)_irradiance[i];
+        }
         _lightImage.SetData(_size, _size, false, Image.Format.Rgbah, _pixels);
         _light.Update(_lightImage);
     }
@@ -244,6 +274,11 @@ sealed class ReefDarkness
         int right = Math.Clamp((int)MathF.Ceiling(hi.X / Cell), 0, _size - 1);
         int top = Math.Clamp((int)MathF.Floor(lo.Y / Cell), 0, _size - 1);
         int bottom = Math.Clamp((int)MathF.Ceiling(hi.Y / Cell), 0, _size - 1);
+        for (int z = top; z <= bottom; z++)
+        {
+            _litFirst[z] = Math.Min(_litFirst[z], left);
+            _litLast[z] = Math.Max(_litLast[z], right);
+        }
         for (int z = top; z <= bottom; z++)
         for (int x = left; x <= right; x++)
         {

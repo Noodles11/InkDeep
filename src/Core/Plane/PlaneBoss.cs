@@ -473,7 +473,7 @@ public sealed partial class PlaneWorld
                 // Touching it while it fights hurts and bounces her off.
                 if (boss.Stage == BossStage.Fight && boss.StageTime > Dt
                     && HurtPlayer(boss.Damage * PlaneBossTuning.ContactFactor, n, DamageSource.BossContact))
-                    p.Velocity += n * PlaneBossTuning.ContactKnockback;
+                    Push(n * PlaneBossTuning.ContactKnockback);
             }
         }
     }

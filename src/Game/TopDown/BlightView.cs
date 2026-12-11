@@ -84,6 +84,7 @@ public partial class BlightView : Node3D
         ClearLashjaws();
         ClearFlounders();
         ClearMurkBodies();
+        ClearMurklingBursts();
         _motes.Clear();
         _droplets.Clear();
         _peel.Clear();
@@ -112,6 +113,7 @@ public partial class BlightView : Node3D
         StepRipples(dt);
         StepGathers(dt);
         StepImplosions(dt);
+        StepMurklingBursts(dt);
         StepFlashes(dt);
         StepChunks(dt);
         ForgetBodies();
@@ -133,6 +135,7 @@ public partial class BlightView : Node3D
             var m = new MeshInstance3D { Mesh = _sphere, MaterialOverride = _orb, CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
             AddChild(m);
             _murks.Add(m);
+            _rubyOwners.Add(null);
         }
         while (_rubyCores.Count < _murks.Count)
         {
@@ -145,6 +148,7 @@ public partial class BlightView : Node3D
         {
             var view = _murks[i];
             view.Visible = i < world.Murklings.Count;
+            _rubyOwners[i] = view.Visible ? world.Murklings[i] : null;
             if (!view.Visible && i < _rubyCores.Count) _rubyCores[i].Visible = false;
             if (!view.Visible && i < _indigoCores.Count && _indigoCores[i] is { } indigo) indigo.Visible = false;
             if (!view.Visible && i < _rubyRipples.Count && _rubyRipples[i] is { } gone)
@@ -156,6 +160,7 @@ public partial class BlightView : Node3D
             var m = world.Murklings[i];
             DrawRubyMurkling(m, view, _rubyCores[i], i, playerAt, world.Tick, dt);
         }
+        DrawWakeLines();
 
         while (_throws.Count < world.MurkShots.Count)
         {
@@ -398,7 +403,7 @@ public partial class BlightView : Node3D
                 break;
             }
             case PlaneEventType.MurklingBurst:
-                if (!e.Visible) break;
+                if (!e.Visible || e.Source == DamageSource.Murkling) break;
                 bool prime = e.Direction.X > 0.5f;
                 bool fullCore = !prime && e.Direction.Y > 0f;
                 float burst = e.Direction.Y > 0f ? e.Direction.Y : BlightTuning.MurkRadius * (prime ? BlightTuning.PrimeScale : 1f);

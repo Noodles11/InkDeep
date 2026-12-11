@@ -15,11 +15,9 @@ namespace OctoShoots.Game.Title;
 /// </summary>
 public partial class TitleMain
 {
-    /// <summary>An item in a murkling's colour (its ink's deep violet), its dark edge; lit, white with her light's outline.</summary>
+    /// <summary>The unlit menu lettering and its shadow.</summary>
     static readonly Color Murk = VisualStudy.Active ? VisualStudy.Paper : new Color(0.36f, 0.16f, 0.56f);
     static readonly Color MurkEdge = VisualStudy.Active ? VisualStudy.Panel with { A = 0.95f } : new Color(0.05f, 0.02f, 0.09f, 0.55f);
-    static readonly Color LitText = new(1f, 0.98f, 0.93f), LitEdge = new(1f, 0.82f, 0.45f, 0.95f);
-    const int LitOutline = 12;
 
     static Shader? _dissolve;
     static Shader DissolveShader => _dissolve ??= GD.Load<Shader>("res://assets/shaders/menu_dissolve.gdshader");
@@ -32,10 +30,8 @@ public partial class TitleMain
         return GetViewport().GuiGetFocusOwner() is Button b && _items.Any(it => it.Button == b) ? b : null;
     }
 
-    Button? _shownLit;
-
-    /// <summary>An item chosen, its text still dissolving in her beam.</summary>
-    bool Dissolving => _phase == Phase.Choosing && _phaseTime < DissolveSeconds;
+    /// <summary>Keep the beam on the chosen word through the shot, wake rings and dissolve.</summary>
+    bool Dissolving => _phase == Phase.Choosing && WakeTime < WakeLead + DissolveSeconds;
 
     void SetPhase(Phase phase)
     {
@@ -43,18 +39,17 @@ public partial class TitleMain
         _phaseTime = 0f;
     }
 
-    void StepPhase(float dt)
+    void StepPhase()
     {
         switch (_phase)
         {
             case Phase.Revealing: StepReveal(); break;
-            case Phase.Menu: StepMenu(dt); break;
+            case Phase.Menu: StepMenu(); break;
             case Phase.Choosing: StepChoose(); break;
             case Phase.Diving: StepDive(down: true); break;
             case Phase.Climbing: StepDive(down: false); break;
             case Phase.Returning: StepReturn(); break;
         }
-        ShowLit(_phase == Phase.Menu ? Lit() : null);
     }
 
     static float Ease(float t) => Mathf.SmoothStep(0f, 1f, Mathf.Clamp(t, 0f, 1f));
@@ -96,10 +91,8 @@ public partial class TitleMain
 
     // ───────────────────────── the menu ─────────────────────────
 
-    /// <summary>Her beam on an item: it sprays her light and the corruption's brackets as a mob in her beam does.</summary>
-    void StepMenu(float dt)
+    void StepMenu()
     {
-        if (Lit() is { } lit) _spray.Lit(PageRect(lit), HerOnPage(), dt);
         // (Review: --title-pick chooses its item after a moment in her beam.)
         if (_pickPending && _phaseTime > 1.2f && _autoPick is { } pick && _items.Any(it => it.Id == pick))
         {
@@ -108,35 +101,10 @@ public partial class TitleMain
         }
     }
 
-    /// <summary>The lit item white, outlined in her light; the others back in a murkling's colour.</summary>
-    void ShowLit(Button? lit)
-    {
-        if (lit == _shownLit) return;
-        if (_shownLit is { } was && IsInstanceValid(was))
-        {
-            foreach (string state in new[] { "font_color", "font_pressed_color", "font_hover_color", "font_focus_color", "font_hover_pressed_color" }) was.AddThemeColorOverride(state, Murk);
-            was.AddThemeColorOverride("font_outline_color", MurkEdge);
-            was.AddThemeConstantOverride("outline_size", 4);
-        }
-        _shownLit = lit;
-        if (lit is null) return;
-        foreach (string state in new[] { "font_color", "font_pressed_color", "font_hover_color", "font_focus_color", "font_hover_pressed_color" }) lit.AddThemeColorOverride(state, LitText);
-        lit.AddThemeColorOverride("font_outline_color", LitEdge);
-        lit.AddThemeConstantOverride("outline_size", LitOutline);
-    }
-
-    /// <summary>A control's rect on the menu's page.</summary>
-    Rect2 PageRect(Control c)
-    {
-        var r = c.GetGlobalRect();
-        return new Rect2(r.Position / UiScale, r.Size / UiScale);
-    }
-
     // ───────────────────────── choosing ─────────────────────────
 
     /// <summary>
-    /// An item chosen: its text starts to dissolve outward along her beam (from the side it strikes), and her push wave
-    /// runs out from her, throwing the other items, the logo and the footer off the screen.
+    /// Fire at the chosen word. Its outline wakes at impact, then its text dissolves along the beam as her wave clears the menu.
     /// </summary>
     void Choose(string id, Action pressed)
     {
@@ -144,18 +112,19 @@ public partial class TitleMain
         var item = _items.First(it => it.Id == id);
         _chosen = item;
         _chosenAction = pressed;
-        _shownLit = null;
+        _shotArrived = -1f;
+        _shotQueued = true;
         var her = HerOnPage() * UiScale;
-        var centre = item.Button.GetGlobalRect().GetCenter();
+        var centre = MenuTarget(item.Button);
         _strikeFrom = her;
         _strikeDir = (centre - her).LengthSquared() > 1f ? (centre - her).Normalized() : Vector2.Up;
-        foreach (var c in new Control[] { item.Button, item.Detail })
+        foreach (var m in new[] { (ShaderMaterial)item.Button.Material, (ShaderMaterial)item.Detail.Material, _lettering[item.Button].Material })
         {
-            var m = (ShaderMaterial)c.Material;
+            if (m is null) continue;
             m.SetShaderParameter("origin", _strikeFrom);
             m.SetShaderParameter("dir", _strikeDir);
         }
-        _spray.Wave(HerOnPage());
+        SetFront(item, Intact);
         SetPhase(Phase.Choosing);
     }
 
@@ -163,7 +132,10 @@ public partial class TitleMain
     void StepChoose()
     {
         if (_chosen is not { } item) return;
-        float t = Reduced ? 10f : _phaseTime;
+        float wake = WakeTime;
+        if (wake < WakeLead) return;
+        if (_dissolveFront == Intact && !Reduced) _pushWave.Wave(HerOnPage());
+        float t = Reduced ? 10f : wake - WakeLead;
         // The front runs along her beam across the item's rect, past both ends.
         var rect = item.Button.GetGlobalRect().Merge(item.Detail.GetGlobalRect());
         float lo = float.MaxValue, hi = float.MinValue;
@@ -176,16 +148,6 @@ public partial class TitleMain
         float p = Mathf.Clamp(t / DissolveSeconds, 0f, 1f);
         float front = Mathf.Lerp(lo - 30f, hi + 30f, p);
         SetFront(item, front);
-        // Its bits off the front, where it runs through the text.
-        if (p < 1f)
-        {
-            var across = new Vector2(-_strikeDir.Y, _strikeDir.X);
-            for (int k = 0; k < 6; k++)
-            {
-                var at = _strikeFrom + _strikeDir * front + across * (float)GD.RandRange(-rect.Size.Length() * 0.6f, rect.Size.Length() * 0.6f);
-                if (rect.Grow(-2f).HasPoint(at)) _spray.Dissolve(at / UiScale, _strikeDir, 2);
-            }
-        }
         float q = Mathf.Clamp(t / PushSeconds, 0f, 1f);
         _push = q * q;
         if (t < Mathf.Max(DissolveSeconds, PushSeconds) + 0.05f) return;
@@ -203,8 +165,10 @@ public partial class TitleMain
 
     void SetFront(( Button Button, Label Detail, string Id) item, float front)
     {
+        _dissolveFront = front;
         ((ShaderMaterial)item.Button.Material).SetShaderParameter("front", front);
         ((ShaderMaterial)item.Detail.Material).SetShaderParameter("front", front);
+        _lettering[item.Button].Material?.SetShaderParameter("front", front);
     }
 
     /// <summary>Where a part pushed off by her wave stands off its place (page units): away from her, as far as the wave threw it.</summary>
@@ -243,7 +207,7 @@ public partial class TitleMain
         _push = q * q;
         if (_chosen is { } item)
         {
-            SetFront(item, -100000f);
+            SetFront(item, Intact);
             item.Button.GetParent<Control>().Modulate = new Color(1f, 1f, 1f, 1f - q);
         }
         if (t < ReturnSeconds) return;

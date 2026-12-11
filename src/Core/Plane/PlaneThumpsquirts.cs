@@ -247,7 +247,7 @@ public sealed partial class PlaneWorld
         {
             var away = SafeNormalize(p.Position - t.Position);
             if (away == Vector2.Zero) away = SafeNormalize(t.To - t.From);
-            if (HurtPlayer(ThumpTuning.Crush, away, DamageSource.Thumpsquirt)) p.Velocity += away * ThumpTuning.CrushKnock;
+            if (HurtPlayer(ThumpTuning.Crush, away, DamageSource.Thumpsquirt)) Push(away * ThumpTuning.CrushKnock);
             _ringHit = t.RingId;
         }
     }
@@ -272,7 +272,7 @@ public sealed partial class PlaneWorld
             {
                 _ringHit = t.RingId;
                 var away = SafeNormalize(p.Position - t.Position);
-                if (HurtPlayer(ThumpTuning.RingDamage, away, DamageSource.Thumpsquirt)) p.Velocity += away * ThumpTuning.RingKnock;
+                if (HurtPlayer(ThumpTuning.RingDamage, away, DamageSource.Thumpsquirt)) Push(away * ThumpTuning.RingKnock);
             }
         }
         if (r1 >= ThumpTuning.Reach) t.Ring = -1f;
@@ -299,7 +299,7 @@ public sealed partial class PlaneWorld
         {
             var away = SafeNormalize(p.Position - t.Position);
             if (away == Vector2.Zero) away = t.Heading;
-            if (HurtPlayer(ThumpTuning.Bump, away, DamageSource.Thumpsquirt)) p.Velocity += away * ThumpTuning.BumpKnock;
+            if (HurtPlayer(ThumpTuning.Bump, away, DamageSource.Thumpsquirt)) Push(away * ThumpTuning.BumpKnock);
         }
     }
 

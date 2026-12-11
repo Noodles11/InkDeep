@@ -54,7 +54,8 @@ the reef was never being called home. It was being kept.
 - **Moves** (DESIGN-TOPDOWN §2.2): free swimming on her plane; the **ink dash** (a burst, briefly untouchable, leaving a
   slowing ink cloud), and the **fast swim** while the dash is held. A dash reads fast: she leaves afterimages, copies of
   her bell every 0.55 m along her way in her light's colour, fading over 0.32 s (`BellView`, bell_ghost.gdshader), and
-  the camera leads 2.4 m the way she dashes, easing back after.
+  the camera leads 2.4 m the way she dashes, easing back after. When she is shoved (her shot's recoil, a hit's knock)
+  the view leans a little the way she went and eases back, further the harder the shove (0.239.0).
 - **Her light** (LIGHT-AND-GRAPH §2):
   - her **beam** is the lamp she carries (0.185.0). It starts on and Ctrl or RB toggles it. The radial aura is dormant
     in the crossover. Rock and creatures cast shadows. At normal power, the full cone reveals enemies.
@@ -75,11 +76,19 @@ the reef was never being called home. It was being kept.
   back from specks, cores, any light source she stands in, light springs and healing pearls. Spent out,
   she dims and the dive ends (DIVE §2).
 - **Her active pearl** is used with its own button and costs 0.15 lumens a use (no recharge); she carries one at a time.
+- **Light bombs** (0.247.0, `PlaneLightBombs.cs`): she starts every dive with 3 and drops one where she is (G / LB). It
+  bursts 3 s later as her other blasts do (the same flash and rings): 8 shots' damage at its middle, 35% at its 4.5 m
+  edge, shoving what it reaches, walls sheltering. It hurts her too (0.248.0): 20 HP at its middle, 35% at its edge
+  (more with the level's menace), and throws her out of it; dying to it reads "Her own light bomb". It looks like a
+  lumen twice the size, violet, a small gold-white X on its heart; as its fuse runs it pulses faster and faster (once
+  a second to eight), each pulse turning it a lumen's gold-white and its X black for a moment. A shop's third stand sells 2 for 12 shells (one bomb
+  on the stand); bought, they fly to her counter as shells do. The HUD counts them right of her shells. A level resumed
+  mid-fuse loses the bombs then ticking (they are not in the saved moment); her count is kept.
 - **Aim assist** (0.168.0) gives shots and the beam a small nudge toward a nearby visible enemy already close to her
   aim. It is off by default. Change it in Settings under Controls or from the pause menu during a dive.
 - **Clinging murklings** can be shot while they circle her (0.170.0). Aim assist can nudge a shot toward them.
 - **Controls:** move, aim, shoot (RT / LMB / arrows), snap oral arm (B / RMB), beam on/off (RB / Ctrl), dash, dive,
-  active pearl, review pearls, pause; **tilt the camera** (0.138.0): C held and the mouse moved up or down, or Select
+  active pearl, light bomb (G / LB), review pearls, pause; **tilt the camera** (0.138.0): C held and the mouse moved up or down, or Select
   held and the right stick (the map Select holds open stays shut while it tilts), within 32° to overhead, kept for the
   session (`CameraRig.Nudge`, `TiltOffset`; `--dbg-tilt=` for a verification run). (0.65.0 renamed the beam's and the shot's actions, so bindings saved for the old
   ones are left behind.) Every one can be rebound, on the
@@ -89,8 +98,11 @@ the reef was never being called home. It was being kept.
 
 **New runs (0.186.0, habitats 0.192.0).** `FiniteReef` builds an irregular, downward-tapering reef from the dive seed. Each depth has
 a connected network of chambers and passages behind a solid outer wall. From Depth 1 to 10, several marked
-shafts let Clementine choose where to descend. Water spirals inward over each shaft's downward funnel. Its mouth radius
-is three times the use radius, and light in the destination's colour rises from its throat (0.197.0). The HUD shows the
+shafts let Clementine choose where to descend. Water spirals inward over each shaft's downward funnel. The whole
+funnel is the way down (0.246.0: she may dive anywhere within its 6 m mouth; the use radius had been 2 m, a third of
+it), and light in the destination's colour rises from its throat (0.197.0). Since 0.246.0 the funnel is shaded too, so
+it shows over the open water's dark: the spiral's crests catch a faint cool light from the north-west and shade the
+other side, and the water darkens toward the throat (`topdown_post`'s `funnel_shade`). The HUD shows the
 bound dive control while she's over a shaft.
 **All water draws toward the nearest open funnel (0.202.0):** a faint hot-air shimmer runs in to it, stronger the
 nearer it (`topdown_post`'s `exit_flow_*`), a background to everything else. It carries only Clementine, and only while
@@ -219,7 +231,8 @@ The seeded openings form patches. The generator preserves existing dive shafts a
     quad per tile at her plane, its rock read from the tile's density): near-black, a grey fine-liner along its edge and
     bands of hatching along it. **The reef's boundary at her plane** (0.141.0, `reef_plane_line.gdshader`, the cap's
     next pass), the very edge the sim collides with (the density at her plane: `OpenSea.Fill`), is drawn everywhere over
-    the rock: a faint thin line in the dark, plainer within a few metres of her (2 → 7 m since 0.194.0; it had reached
+    the rock: a faint thin line in the dark (barely there since 0.244.0: `line_alpha` 0.04 → 0.1, 0.05 where the sky
+  does not reach; it was 0.16 → 0.45), plainer within a few metres of her (2 → 7 m since 0.194.0; it had reached
     16 m, most of the screen, so her light made no difference), thicker (by 2.4 px) and much brighter wherever her
     light (aura, beam or lamp) falls on it. Since 0.146.0 it is drawn in the depth's hue (`ReefLook.Grade`, `line_hue_bright`) away from her
     and turns white as it thickens close to her or in her light; and its course is rounded, the density blended across
@@ -326,13 +339,14 @@ The seeded openings form patches. The generator preserves existing dive shafts a
   (`topdown_post`'s `holes`, `hole_shade`). No light of its own, no ring; once she has found one (or a school has
   shown it her), its emblem shows with an arrow pointing down (`EdgeArrows.Down`).
 - **Its life**: healthy reef fish (clownfish in anemones, blue tangs, schools of chromis, pufferfish, flounders) going
-  about their day. Reef fish are drawn at twice their former size (0.167.0), with chromis now drawn at half that
+  about their day. (Since 0.233.0 the game places none of the reef fish, anemones or flounders, `PlaneOptions.ReefFish`,
+  for the frame rate.) Reef fish are drawn at twice their former size (0.167.0), with chromis now drawn at half that
   scale (0.199.0). A school in her light forms a shining arrow toward the
   nearest place she has yet to find. After ten seconds of light, the school reveals that place's emblem for good
   (`ReefFishTuning.RevealSeconds`). The ink leaves the fish healthy. Currents, geysers and the reef director keep the
   reef moving while Clementine is away.
-- **Where she is shown**: the minimap (her surroundings, the unseen filled as rock), the Tab map (the whole level under
-  fog), the chart (the dive).
+- **Where she is shown**: the minimap (her surroundings, the unseen filled as rock), the chart (the dive). The minimap
+  never opens into the whole level's map (since 0.231.0).
 
 ## 6. The corrupted
 
@@ -347,11 +361,13 @@ emptied, it is freed, leaving a core of light.
   knocks her away (harder the bigger it is); a big one swims within 12 m of her, then stops and draws her in so hard only a dash breaks free. Each
   wears a faint pixel-wide outline in the reef boundary's hue; they wear no ring. Only the black shell squashes and
   stretches. The core grows as the shell takes damage. A dormant Murkling drifts like a lumen with a gold-white
-  core. Any light reveals its shell. Clementine's beam and shot light make it aware and hold it still.
-  Expanding gold rings pulse while it is aware. Two continuous seconds in her light or a hit triggers it.
+  core. Any light reveals its shell; her beam stops at the shell's edge and lights the rim facing her as it lights
+  the reef's walls, with its tapered contact (0.234.0). Clementine's beam and shot light make it aware and hold it still.
+  Its outline is gold all round its silhouette while it is aware. Two continuous seconds in her light or a hit triggers it,
+  and it throws out three red rings of its outline as it turns (0.242.0; gold rings pulsed while it was aware before).
   Its core turns red and it starts attacking.
   The shell disappears whenever the light leaves it. A triggered Murkling returns to dormancy after three seconds
-  away from Clementine's light if it hasn't been hit. Gold rings continue through wake-up. Its wind-up is the old slingshot (a C bent back
+  away from Clementine's light if it hasn't been hit. Its wind-up is the old slingshot (a C bent back
   from her), its dash a tear drop thick toward her with a dithered tail; an elite's pull is hot air drawn in to it
   (0.154.0). One clinging to her circles her close, drinking her light through a tube of dithered black specks
   streaming to her with a thin line of her light streaming back up its middle, its core wiggling. A hit brightens
@@ -401,7 +417,9 @@ emptied, it is freed, leaving a core of light.
 - **Grenade Launcher.** A fast light round slows, arms with a flash and detonates on armed contact or at the end of
   its fuse. The damage falls off from the center, the pressure wave pushes creatures away, and solid walls block the
   blast. Scatter Shotgun spreads three smaller grenades. A full Charge Rifle round travels farther and has a wider,
-  stronger blast. With both, a quick release spreads three and full charge fires one. See `PlaneGrenades.cs`.
+  stronger blast. With both, a quick release spreads three and full charge fires one. See `PlaneGrenades.cs`. Since
+  0.249.0 each round is drawn as one of her light bombs (violet, its X, steady: no pulse in its short fuse); its trail,
+  halo, light and burst stay a grenade's (`CombatView`, `LightMote.Dress`).
 - **Lumens, her one resource (0.159.0)** (`PlaneLumens.cs`, `LumenTuning`): she is made of light, so everything she
   does is paid from one pool, her health counted in lumens (1 lumen = 150 HP inside the sim: a 100 HP of hits plus what
   her light and shots need). She starts a new dive with 0.5 lumens. The normal refill limit is 1 lumen.
@@ -428,8 +446,9 @@ emptied, it is freed, leaving a core of light.
     tier reached raises `LightTierReached` (one per threshold crossed): a ring of her light spreads to her glow's reach
     in 0.6 s with a rising chime and a haptic tap, no words, no damage. Under the lumen bar a thin gold line fills
     toward the next tier, with six pips lit one per tier. Debug: `--light-tier=N` starts a dive at that tier.
-  - `Run.Energy` keeps what she has ever gathered: each lumen she has gathered still makes her glow 1% stronger
-    (`PlaneWorld.LumenBoost`) and her beam brighter to the eye (`PlaneWorld.BeamGlow`, 40% to full).
+  - `Run.Energy` keeps what she has gathered this dive: each lumen makes her glow 1% stronger
+    (`PlaneWorld.LumenBoost`) and her beam brighter to the eye (`PlaneWorld.BeamGlow`, 40% to full). Since 0.243.0 it
+    is not kept on the jelly: a new dive starts at 0 (a suspended dive keeps its own).
 - **Light specks and growth (0.77.0)** (`PlaneSpecks.cs`, `PlaneGrowth.cs`; `PlaneOptions.Specks`, on in the
   crossover):
   - **Specks:** motes of light worth 0.02–0.06 lumens each (0.159.0: smaller and more of them).
@@ -525,6 +544,11 @@ emptied, it is freed, leaving a core of light.
   before) draws the layers apart by their parallax; her plane (−0.5 to 2 m over the swim level) stays sharp, and every
   layer above or below it is blurred the more the farther it lies from it (1.1 px a metre, to 11 px: topdown_post's
   `study_paint` gathered over a disc), the deep ones darker too (to 55% at 14 m under the focus).
+- **The reef drawn on fine-grained paper** (0.244.0; finer in 0.245.0): the painted reef's floor and walls, lit or
+  not, lie under a dense, even grain as fine as sand, fixed to the world (so it never crawls as the camera moves):
+  each grain up to 10% lighter or darker, and in the darks a faint trace of the paper's pale blue
+  (`topdown_post`'s `reef_grain` 1, `paper_ink`). No blotches or fibres: it softens the reef rather than lying over it
+  as noise. What stands clear of the terrain at her plane (a creature, a boss) stays clean, as Clementine does.
 - **The Lantern look, 0.126.0:** the lamp now uses the crossover's beam-only controls (0.185.0). Under her plane
   the layers blur less (`study_blur_below_px` 0.35 px a metre, to 4 px), the stone's noise fades out and the water's
   veil thins, so what lies below reads by its own shape (the next slice's tops lighter than its open water); the
@@ -539,10 +563,8 @@ emptied, it is freed, leaving a core of light.
   (roughness 0 in the normal buffer) and the post repaints only those; a crab, a clam's ribbed shell, a vase or any
   other object keeps the look its own shader gives it.
 - **Hits and deaths**: a creature's lit shell flashes when struck. Landed hits on visible enemies and the start of a
-  sustained burn hold the impact frame for 0.16 s (0.219.0). A short cooldown spaces out pauses during rapid hits.
-  A hit Clementine takes holds the frame for
-  0.09 s. A lit Murkling's shell implodes on defeat with a ripple in the water.
-  It leaves its lumen reward. Regular enemies have twice their previous health (0.203.0).
+  sustained burn no longer hold the frame, nor does a hit Clementine takes (0.237.0). A lit Murkling's shell implodes on defeat with a ripple in the water.
+  It leaves its lumen reward, drawn like every lumen: a dormant murkling's gold core (0.237.0). Regular enemies have twice their previous health (0.203.0).
 - **The water's colour by depth** (0.116.0, the Lantern look; `visual_study.gdshaderinc`'s `study_sea`): what lies
   under her plane and the open deep are washed in the water's colour, turquoise in the first depths and sinking to a
   dark blue as the depth's menace grows (`reef_menace`).
@@ -582,7 +604,7 @@ The [Lantern Passage visual study](VISUAL-STUDY.md) uses procedural chalk-matte 
   the fish or plant, reaches the biome), which unlocks its details.
 - **A tidy level** (0.91.0, LIGHT-AND-GRAPH.md §23): each level holds only 2–3 of its biome's light features, about a
   third of its water is left quiet (no features or specks), loose things stand in chambers not passages, and specks,
-  wall glows and lantern shoals give off less light. A light spring lies faint and dormant on the floor until she swims
+  and wall glows give off less light. A light spring lies faint and dormant on the floor until she swims
   over it, then lights up (CORRUPTION.md, light springs).
 - **The spectral survey and the keystones** (0.90.0, LIGHT-AND-GRAPH.md §22): every plant and animal that answers light
   fills in as she lights it by ember, bloom, frost and white light, watches it in the dark and lights it with a pulse; a
@@ -619,6 +641,96 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.249.0, the launcher throws light bombs.** The Grenade Launcher's rounds now look like her light bombs (violet,
+  the small X), with the grenade's own trail, glow and burst. A light bomb's heart now covers what lies behind it
+  instead of adding light to it, so its violet and X read even inside her beam (a lumen still adds its light).
+- **0.248.0, bombs bite back.** A light bomb's burst now hurts Clementine too if she is in it (20 HP at its middle, 35%
+  at its 4.5 m edge) and throws her clear; its X turns black, not violet, on each pulse.
+- **0.247.0, light bombs.** She starts each dive with 3 light bombs and drops one with G / LB: a violet lumen twice the
+  size with a small X, pulsing faster and faster (each pulse a lumen's gold-white, the X violet) until it bursts 3 s
+  later as her blasts do, hurting all round it out to 4.5 m. A shop's third stand sells 2 for 12 shells; they fly to
+  the new counter right of her shells.
+- **0.246.0, one number a volley; funnels you can see.** Hits landing on one spot within 0.3 s (a spread's pellets)
+  add up in one floating number, which pops again as each lands. The exit funnels are shaded (the spiral's crests lit
+  and shadowed, the water darkening to the throat) so they show over the open water, and the whole 6 m funnel is now
+  the way down (it was the middle 2 m).
+- **0.245.0, sand-fine grain, no lantern shoal, no blast bubbles.** The reef's paper grain is now a dense, even grain
+  as fine as sand (no blotches or fibres), so it softens the reef instead of lying on it as noise. The lantern shoal
+  (small dark fish with blue photophores, in the kelp forest and the alien wreckage) is gone from the game. Blasts draw
+  no bubble any more (neither the hot-air lens nor the fizz): only their flash and their pressure rings.
+- **0.244.0, the reef drawn on paper.** The reef's floor and walls now lie under a paper's grain fixed to the world,
+  its pits darker in her light and faintly pale in the dark; creatures and Clementine stay clean. The reef's boundary
+  line out of her light is now barely visible.
+- **0.243.0, her light is the dive's.** The 1% stronger glow per lumen (and the brighter beam) counts only what she
+  has gathered this dive: her energy is no longer kept on the jelly, so every new dive starts from 0.
+- **0.242.0, a hit you can feel.** Her shot landing on a creature now reads on the creature itself, and is over in
+  about 0.15 s: a small white-hot spark where it went in (`CombatView.Spark`), the creature flashing in her light even
+  when it is hidden in the dark (her light touched it, so a murkling's shell shows for that flash: `BlightView.Hit`), and
+  its shell pressed in along the shot and springing back. The damage numbers stay. Gone: the grey steam and hot-air
+  ripple of a hit (her shots are light only), the line left in its jelly and the neon spray back toward her. A
+  Murkling no longer pulses rings while her light rouses it (its gold outline stays): it throws out three red rings only
+  as it turns alert.
+- **0.241.0, her shots leave no hot air.** Her shots are light only: they no longer stir the water behind them, so
+  they leave no wake of shimmering hot air (`TrackWaterWakes` skips them; the creatures' shots still leave theirs).
+- **0.240.0, underwater blasts.** Her grenades and her cavitation burst as an underwater blast
+  (docs/superpowers/specs/2026-12-10-underwater-blast-design.md): a flash of warm white light (a real light,
+  LIGHT-AND-GRAPH §1: it reveals creatures, at most 4 at once), a bubble of hot air that swells in 0.09 s, holds
+  trembling and is crushed by the water at 0.2 to 0.26 s (topdown_post's blasts: a lens over it and a shimmering film),
+  the light cut with it, then a rebound ring and a fizz of bubbles; a pressure ring runs 4.5 × its radius (at most
+  18 m). The Starburst's burst and a small creature's get the bubble alone; the corruption's bigger blasts the bubble,
+  the pop and the ring, no light. At most 8 bubbles at once (`BlastView`). Reduced motion keeps the old plain ring.
+  (Since 0.245.0 no bubble is drawn, neither the lens nor the fizz: a blast is its flash and its rings.)
+  `--dbg-blast`: her beam off and a blast every two seconds beside the nearest murkling or rock.
+- **0.239.0, the view leans with a shove.** Each time she is pushed, by her own shot's recoil or by a hit's knock, the
+  camera eases a little the way she went and back (`PlaneBody.Pushed`, `CameraRig.Lurch`: a critically damped spring,
+  the kick's size by the shove's speed to the power 0.6, at most 1.2 m; about 0.8 m for a 9 m/s knock, a few
+  centimetres for a plain shot). Off with camera shake or reduced motion.
+- **0.238.0, every lumen with a core's grain.** A lumen (loose or dropped) and a murkling whose shell is unseen are
+  drawn with the dithered heart and wide spill of a dormant core inside its shell, not the smaller smooth dot
+  (`LightMote.LumenClip`: a clip past the mote's edge picks that look in `light_mote` and cuts nothing).
+- **0.237.0, no hit pause; every lumen alike.** No hit freezes the picture any more, hers or a creature's (the hold
+  of 0.194.0 and 0.219.0 is gone). Every lumen looks like a dormant murkling's gold core, always: the loose ones no
+  longer grow with their worth, and a freed murkling's dropped core is one gold mote (never red, one for a magnet's two
+  poles) shining gold on the reef (`SpeckView`, `CoreView`, `ReefDarkness`).
+- **0.236.0, no reef line under the spindle.** Where her beam's contact lights a wall, the reef's thin outline fades
+  out under it (`reef_plane_line`), coming back only where the spindle tapers away.
+- **0.235.0, her light's grids cost less (frame rate).** The look is unchanged; only the work behind it is cut.
+  The afterimage (`LightMemory`) ages and writes only the cells still showing light, not the whole level's grid, and
+  tests the line of sight to a cell under her beam only where the beam would change it (15 ms to 2–4 ms a frame). The
+  reef's light under a roof (`ReefDarkness`) clears and packs only each row's span of cells that is lit now or was last
+  time (1.7 ms to 0.3 ms); `LineOfSight` checks the weak rocks with a plain loop (no garbage). In a calm scene the
+  frame rate went from 25 to 53. `--dbg-perf` now lists the afterimage as "light memory".
+- **0.234.0, her beam lights a murkling's near rim.** A murkling's shell as seen now stops her light (`GatherBodies`,
+  0.85 of a body being where the rays stop, so the shell's edge), and the beam ends there instead of halfway in. The
+  beam field (`ReefBeamField`) takes a ray stopped by a body as a contact, as it does the reef's walls, so the shell
+  catches the beam as the reef does: the rim facing each beam takes its tapered contact (the spindle), moving with the
+  shell and the beam each frame, and the side away from her none (`murkling_ruby`). A faceted shell is taken as a
+  circle 0.8 of its reach, an elite's horseshoe as its whole circle.
+- **0.233.0, a bare floor under her plane.** For the frame rate, no decoration is drawn below the swim level: no
+  coral, sponge or grass on the rock (`LevelView`), no kelp beds (`KelpView`) or abyss kelp (`AbyssView`), and the
+  game places no reef fish, anemones with clownfish or flounders (`PlaneOptions.ReefFish` off). Each habitat's
+  signature things (`BiomePropView`) stay, as do the plants and animals that answer her light (`FloraView`,
+  `FaunaView`) and fish a boss frees.
+- **0.232.0, burst shells and moving water.** Defeated Murkling shells swell and dissolve, throwing ruby and gold streaks
+  from their cores. A pressure wave spreads along the shell's outline. The cores hold their pose as collectible lumens.
+  Swimmers' wakes, pressure waves and local currents move nearby bodies and loose objects. Water drag acts faster on
+  smaller bodies, and rock shields bodies from flow on the other side.
+- **0.231.0, solid bodies; no map key.** Clementine and the murklings no longer pass through each other: each
+  murkling's body is its visible shell (a faceted shell's 0.8 of its reach), and after every step overlapping bodies
+  are pushed apart, the smaller further, never into rock (`PlaneBodies.cs`, `BodyTests`). Murklings bump each other the
+  same way without harm. A murkling touches her (clings, rams, hurts) where its shell meets her; a clinging one circles
+  just outside her. The minimap has no "Tab · chart" hint and no longer opens into the whole level's map: the Tab /
+  Select binding is gone (the whole map stays for review, `--map`).
+- **0.230.0, title-menu lighting.** The title shares Clementine's gameplay beam and unmodified shot. The letter
+  silhouettes cast shadows and catch the beam in tapered highlights. Selecting an item fires into it and starts the
+  Murkling wake rings before the word dissolves and the menu transitions.
+- **0.229.0, gold wake outline.** While Clementine's light wakes a Murkling, its outline is gold all the way round its
+  visible silhouette. The faceted shell's outline and rings are traced from its corners on the screen, so no edge is
+  left out (its bevels missed the edges turned away from the camera).
+- **0.228.0, true bounced light, whole gonads.** A ray of her light that bounces off or bends through rock or an optic
+  wall is drawn as her beam is (the same colour, falloff and look), not with the passage shading that turned it into a
+  violet cone with a pale wedge where it began. Her bell's four gonads are whole on the title and the loading screens
+  (they showed her health there, as a gauge, since those worlds are not adventures).
 - **0.227.0, light tiers.** The lumens Clementine gathers in a dive raise her light through six tiers (at 1, 2.5, 4.5,
   7, 10 and 14 lumens): each reaches her glow 8% further, her beam 6% further and 1.5° wider, and her shots' neon tails
   15% longer. Spending never lowers a tier; a new dive starts at none. A ring of her light marks each tier, and a thin
@@ -656,6 +768,7 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
 - **0.207.0, damage numbers:** the damage her light deals to creatures and bosses floats up as a number: shots,
   bursts and snaps at once, her steady burn gathered every 0.4 s. A fixed size on the screen whatever the camera's zoom
   or tilt, pale warm gold in a slim face, outlined to read (Corruption, "Damage numbers"). Hits on her still show none.
+  (Since 0.246.0 hits landing on one spot within 0.3 s, a spread's pellets, add up in one number that pops again.)
 - **0.206.0, unused code removed:** nothing in play changes. Gone are files nothing used (the folk's chibi
   portraits, `BossIntroArt` and `FolkPortrait`, which broke the no-faces rule; old creature meshes, `LineFx`,
   `InkStains`, `WovenFish`, the old `Loot` model; five unloaded shaders), the woven-reef look prototype (`--woven`,
@@ -934,7 +1047,7 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
     for 0.1 s after the light has moved on (0.3 s before 0.76.1), then fades back to the muted ash over 0.5 s (was 1.3 s), its edge softened over about a metre. A grid of quarter-metre cells
     over the level, each the light it last had and how long ago, traced as the post pass draws her beam (its fan to
     where it stops, cut by rock) and her shots' light; the post pass takes the larger of it and her light now
-    (`her_after`, `her_after_rect`).
+    (`her_after`, `her_after_rect`). Only the cells still showing light are aged and written each frame (0.235.0).
   - **Her shots' light** shows the reef round them in its colour, as her beam does: the harder a shot hits, the wider
     and stronger (their lights' cap raised, `CombatView.LightMax`, so a hard shot outshines a plain one).
   - **Bubble vaults lie in the water's dark**: out of her light (her beam, her shots', their afterimage) a vault's film
@@ -1062,7 +1175,7 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
   her shots start from the water's edge she came in from (`PlaneWorld.HerOrigin`), never from inside the rock.
 - **The murklings' looks and the wakes, brought over from the cube branch (0.69.0)** (cherry-picked from
   `inkdeep-cubes`; its own docs came with them, in CORRUPTION.md, ADVENTURE.md and VISUAL-SHOWCASE.md):
-  - **wakes** (expanded in 0.184.0): Clementine, creatures, shots, rising bubbles, drifting pickups and the snapping
+  - **wakes** (expanded in 0.184.0): Clementine, creatures, the creatures' shots (hers none since 0.241.0: they are light), rising bubbles, drifting pickups and the snapping
     arm leave soft, motorboat-like refraction in their path. Faster movement leaves a longer trail, which fades
     after it stops. `WakeField` follows the camera's coverage and keeps old trails in place as the reef streams.
     The disturbed water catches a little light in the dark, and Reduced Motion softens it;
@@ -1105,8 +1218,8 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
   light painting: the shot is one glowing particle (`light_shot.gdshader`, no flare) and its afterimage a neon line
   (`LightTrails` neon passes: glow, saturated tube, white-hot thread), brightest a moment after the particle passed
   and drawn on to where it struck. A hit sprays neon streaks back toward her in a narrow fan (`CombatView.Spray`),
-  and a creature struck keeps a straight bright line in its jelly from where the shot went in, for about a third of
-  a second (`CombatView.Pierce`), longer and brighter for a harder hit. The welding sparks of 0.217.0 are gone.
+  and a creature struck shows a small white-hot spark where the shot went in, gone in a few frames (`CombatView.Spark`,
+  0.242.0; it replaced the line left in its jelly and the neon spray of 0.219.0). The welding sparks of 0.217.0 are gone.
 - **Her light as physics (0.72.0, phase 1 of proposals/LIGHT-WORLD.md):** her light has a spectrum (red 640, green
   530, blue 465 nm), so a wavelength, a frequency and a photon energy; a coherence; and each biome's water and rock are
   matter (`PlaneOptics.cs`, `BiomeOptics`; `PlaneOptions.Optics`, on in the crossover). The full rules are in
@@ -1222,9 +1335,9 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
     (`pearl_nearby.ogg`, `Sfx.PlayPearl`, with its knock of shell); her end (`fail_trumpet.ogg`, `Sfx.PlayFail`, as
     she begins to die); her beam switched on and off (`light_on.ogg`, `light_off.ogg`, `Sfx.PlayLight`, in place of the
     pull-chain, which her glow keeps); and `spooky.ogg` (`Sfx.PlaySpooky`) ready for spooky moments, not played yet.
-  - **Its title menu** (`TitleMain`, `TitleMain.Phases`, `MenuSpray`): it opens out of the whitening gonad loader onto
-    Clementine in open water with fish. Her beam lights the items, the chosen one dissolves, her push wave clears the
-    rest, and Play dives to her jellies.
+  - **Its title menu** (`TitleMain`): it opens out of the whitening gonad loader onto Clementine in open water with
+    fish. Her beam lights the edges of the words. Her shot wakes the chosen word in gold rings before it dissolves,
+    her push wave clears the rest, and Play dives to her jellies.
     - Its water is the first depth's here, not the cube reef's.
     - The title launches only a jelly's dive (`RunLaunch.Pending`): no seeded, saved or new run of its own, and the
       save, seed and shots pieces are gone.
@@ -1259,7 +1372,7 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
   - **Vent shimmer:** it wobbles her shots.
   - **Plankton blooms:** they glow when lit, a decoy for the murklings.
 - **The lit world, phase 5 (0.83.0): animals that answer light, corrupted traits, the light pearls** (LIGHT-AND-GRAPH.md §21):
-  - **Animals:** glass shrimp flee light; lantern shoals follow a steady blue light; cuttlefish glow back the colour
+  - **Animals:** glass shrimp flee light; cuttlefish glow back the colour
     lighting them; mantis shrimp strike what comes close while lit; firefly squid lead her to a secret when her light
     pulses at their beat.
   - **Traits:** some murklings are chitin-mirrors (hit their soft side), refractors (hit their edge), band-wards (hurt

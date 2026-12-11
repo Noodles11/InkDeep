@@ -91,7 +91,7 @@ public sealed partial class PlaneWorld
                 bool struck = Geo.SegmentDistance(Player.Position, was, m.Position) < m.Radius + Radius
                     && LineOfSight(m.Position, Player.Position)
                     && HurtPlayer(MurkStrikeTuning.DashDamage * MurklingDamageScale(m), m.Aim, DamageSource.Murkling);
-                if (struck) Player.Velocity += m.Aim * MurkStrikeTuning.Knock * m.Radius;
+                if (struck) Push(m.Aim * MurkStrikeTuning.Knock * m.Radius);
                 if (struck || motion.Progress <= 0f)
                 {
                     motion.Recover();

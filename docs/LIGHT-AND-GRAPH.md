@@ -42,6 +42,13 @@ emitter and the point blocks it (the sim's `LineOfSight`).
 Starting values *(tune)*: aura reach 5.5 m, intensity 1; beam reach 16 m, half-angle 22°, intensity 1.2; a plain
 shot of hers 3.4 m (as now), intensity 0.4 to 1.3 by its bubbles (as now).
 
+**A blast's flash** (0.240.0, `PlaneBlast.cs`): her grenades and her cavitation (Pistol Shrimp, the beam's snap) add
+a point emitter, warm white, reaching 1.5 × the blast's radius at intensity 1.3, for as long as its bubble lasts
+(0.26 s): full while it swells and holds, shrinking with it as the water crushes it (from 0.2 s), then gone. It lights
+the reef and reveals creatures as any light does; it is not hers (it burns nothing) and nothing drinks it. At most 4 at
+once: a blast near a young one's (within 0.75 × the larger radius, in its first 0.09 s) widens that one; past the cap
+it lights nothing of its own.
+
 **Her light's tier** (0.227.0, `PlaneLightTiers.cs`, GAME.md §8): at tier n (0 to 6, from the lumens gathered this
 dive) her aura reaches × (1 + 0.08 n), her beam × (1 + 0.06 n), and the beam's half-angle gains 1.5° × n before its 35°
 cap (`LightTuning.MaxHalfAngleDeg`), so a beam already at the cap gets no wider.
@@ -52,9 +59,9 @@ cap (`LightTuning.MaxHalfAngleDeg`), so a beam already at the cap gets no wider.
 water around Clementine. The older aura mode below remains available to the simulation. The beam fades below
 0.15 lumens and stops spending at 0.05 lumens. Its reserve shines at 12% of normal strength. The whole cone reveals
 enemies above reserve (0.188.0). At reserve power, put the enemy's centre in the inner 36% of the half-angle.
-Any light reveals a Murkling's shell. Clementine's beam and shot light make a dormant Murkling pause and pulse with
-gold rings. Two continuous seconds in her light or a hit turns its core red and triggers its attack. Its shell shows only while
-illuminated. An unhit Murkling settles back into dormancy after three seconds away from her light. Damage and enemy
+Any light reveals a Murkling's shell. Clementine's beam and shot light make a dormant Murkling pause, its outline gold.
+Two continuous seconds in her light or a hit turns its core red and triggers its attack, with three red rings of its
+outline. Its shell shows only while illuminated, and for the flash of a shot of hers landing on it (0.242.0). An unhit Murkling settles back into dormancy after three seconds away from her light. Damage and enemy
 drain can still spend her last light.
 The beam reveals and wakes enemies without burning them (0.220.0). The burn rules farther down describe simulations
 with beam damage enabled.
@@ -77,7 +84,8 @@ blended along it, and `reef_beam_light` lights overlapping rows as one beam (the
 edge, the rays' cores summed to an even middle), so no seam or dark gap shows between them. The rays still cast
 their own shadows.
 Every continuous stretch of wall hit by a beam gets its own spindle (0.216.0). The width tapers toward both ends
-along the shoreline. Short contacts have a smaller spindle or stay as a thin lit edge.
+along the shoreline. Short contacts have a smaller spindle or stay as a thin lit edge. Under a spindle the reef's
+thin outline is not drawn (0.236.0); it returns where the contact tapers away.
 In F1, **Beam and shot colour** sets their visual tint independently of the wavelength and power gauges (0.213.0).
 The play session keeps the selected tint across depths. **Automatic** restores the spectrum and pearl colours.
 A hidden chamber's slit takes a small fraction of the light that reaches the water side of its wall (0.211.0).
@@ -105,7 +113,9 @@ her one pool.
 The beam does what her shots' light did, continuously, and **by how much of its light reaches the thing**
 (`PlaneWorld.BeamLight`): `NearLight` (2) shots' worth at her bell, falling to `FarLight` (0.25) at the end of its reach
 (by (1 − d / reach)^1.4), a little less toward the cone's edge. **A creature's body in the way stops it** as rock does,
-so the one nearest her shades those behind; Swordfish Bill (her shots pierce) lets it through them all.
+so the one nearest her shades those behind; Swordfish Bill (her shots pierce) lets it through them all. A murkling's
+body for this is its shell as seen (`Murkling.Hull`, 0.234.0): the rays stop at its edge, and the rim facing the
+beam takes the beam's tapered contact as a reef wall does (`ReefBeamField`, `murkling_ruby`).
 
 - **Burns** the corrupted it reaches, at `Burn` per second × her damage stat × the light reaching them, freeing them
   when their meter is empty.
@@ -141,6 +151,8 @@ stamps a colour mask (`reef_tint_mask`) beside the reveal mask, and `topdown_pos
 reef toward it with a faint glow of that colour on top, kept under her own light. Since 0.218.0 a crystal lights the
 reef round it at a third of its former strength (`ReefDarkness.CrystalLight`, its omni light likewise); the pool keeps
 the crystal's full colour.
+Since 0.235.0, `ReefDarkness` clears and packs only each row's span of cells lit in this update or the last, not the
+whole grid, so its texture costs ~0.3 ms instead of ~1.7 ms; the light it gives is the same.
 Crystal shadows follow the beam's rounded shoreline. Their visibility blends across nearby rays, and the light fades
 just over the rock face (0.216.0).
 
@@ -222,6 +234,7 @@ it was:
 - It fades over 1 s *(tune)*.
 - Touching it gives her `CoreLight` HP *(tune: 4 for a murkling, 20 for a prime)*, never past her max.
 - The Remora Sucker (magnet) widens how far she gathers cores from, and shells too.
+- It looks like every other lumen (0.237.0): one dormant murkling's gold core, never red, whatever the murkling was.
 
 This is freeing, not killing: the light was hers or the reef's, and it comes back.
 
@@ -321,7 +334,8 @@ inside a reef (a secret, a shop, a shell cache, a Crab Deal on one reef of a dep
   way (`PoiKind.Hole`), far from the start and the exit and 28 m apart. Sealing the reef's leak (on a boss's reef,
   freeing the boss) opens them all at once.
 - **Which leads where**: left to right across the map as the reefs they lead to lie left to right across the rows below.
-- **Showing where each leads**: water spirals down through a funnel whose mouth radius is three times the shaft's use radius.
+- **Showing where each leads**: water spirals down through a funnel whose mouth is the shaft's use radius (6 m since
+  0.246.0: the whole funnel is the way down; three times a 2 m use radius before), shaded so it shows over dark water.
   Refraction fades out toward the mouth, and a light inside the throat uses the destination colour (`HoleView`,
   `ReefKinds`). The finite reef uses biome colours, and the older marked holes use reef-kind colours.
   The HUD shows the bound dive control over an open exit.
@@ -476,6 +490,8 @@ her bell's), so a lattice is wider and cleverer, never simply more.
 - **Drawn** (`BeamView`): each born ray a soft cone of her light's haze in its colour, without the shadow grid her own
   beams cast, ending at the rock its axis meets, drawn by the square root of its worth so even a faint one shows; a
   glint of light where it was born (a ghost's where it went into the rock). `--dbg-paths` aims her at a wall to see it.
+  In the Lantern Passage look it is shaded as her own beam is (its colour, falloff and fade from where it starts), never
+  with the passage lighting her other rays use (0.228.0).
 - Her shots (a charged pearl, the surge) keep their own older paths (bounces, splits, the boomerang loop).
 - Tests: `PathTests`.
 
@@ -730,7 +746,6 @@ target. Each reads the light on it (every light but the animals' own; her share 
 | Animal | Biome | Rule |
 |---|---|---|
 | Glass shrimp | Reef 2, Kelp 2 | Lit ≥ 0.2, the cluster flees the brightest light on it (2.8 m/s); in the dark it drifts home (0.7 m/s) |
-| Lantern shoal | Kelp 1, Alien 2 | A living blue light (0.45, 4 m), always on. Her light on it ≥ 0.15 with blue in it (≥ 0.8 of her plain light's share) and pulsing under 2.5 Hz: it follows her 6 s, 2.2 m behind, lighting the water as she goes. A faster pulse scatters it |
 | Cuttlefish | Reef 1, Ruins 2 | Grey and dark in the dark. Lit ≥ 0.2, its skin takes the colour of the light on it and glows it back (0.5, 4 m): a coloured light the murklings go to |
 | Mantis shrimp | Reef 1, Temple 2 | In its burrow in the dark. Lit ≥ 0.25 it comes out and strikes what is within 2.4 m: her (10, if her light is what brought it out; never with the Polariser Lens) or a murkling (half its meter), resting 2 s after |
 | Firefly squid | Kelp 1, Temple 1 | Glows blue in the dark, flashing at 1.5 Hz. Her light on it pulsing at its beat (±0.5 Hz): it leads her 12 s toward the secret she has not found (else the nearest shut light room), 3 m ahead, waiting if she falls behind |
@@ -755,8 +770,7 @@ trait (`InkTraitTuning.For`; none in the Sunlit Reef):
 | Polariser Lens | `polariser` | Mantis shrimp do not see her | No (ported, dormant: it does not change her shots) |
 | Siltwalker | `siltwalker` | In water that scatters ≥ 0.015/m: 120% reach, half the halo | No (ported, dormant) |
 
-- **The view** (`FaunaView`): glass shrimp a cluster of small clear bodies; a lantern shoal small dark fish wheeling
-  round their centre, each with a blue photophore; a cuttlefish a flat mantle in its fin skirt, arms gathered ahead, its
+- **The view** (`FaunaView`): glass shrimp a cluster of small clear bodies; a cuttlefish a flat mantle in its fin skirt, arms gathered ahead, its
   skin taking the light's colour; a mantis shrimp a dark burrow, its segmented body rising out of it and its claw
   snapping out at what it strikes; a firefly squid a slender mantle in a flashing blue halo. A trait shows where the
   murkling shows: a chitin-mirror's half-shell turning, a refractor's crystal skin, a band-ward's rim in its band, a
@@ -811,6 +825,5 @@ The lit world's features crowded every level with all of its biome's at once. A 
   clear round them, not in a passage.
 - **Fewer small lights**: 60% of the specks, each worth the more (her energy on a level about the same), none in the
   quiet water; a speck's light 70% as bright over 75% of its reach, and a richer speck drawn no bigger. A wall's stored
-  glow lasts 60% as long. A lantern shoal's light (and its halo) shows only while it answers her: lit by her, or
-  following.
+  glow lasts 60% as long. (The lantern shoal, whose light showed only while it answered her, is gone since 0.245.0.)
 - Tests: `TidyTests`.

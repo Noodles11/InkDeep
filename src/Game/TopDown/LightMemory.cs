@@ -21,6 +21,11 @@ public sealed class LightMemory
     int _n;
     float[] _peak = Array.Empty<float>(), _age = Array.Empty<float>();
     byte[] _bytes = Array.Empty<byte>();
+    // The cells still showing some light (lit, not yet faded out): only these age and are written each frame; every other
+    // cell shows nothing and its byte is already 0 (0.235.0: the whole grid every frame cost ~15 ms).
+    int[] _live = Array.Empty<int>();
+    bool[] _isLive = Array.Empty<bool>();
+    int _liveCount;
     Image? _image;
     ImageTexture? _texture;
     LevelMap? _map;
@@ -46,6 +51,9 @@ public sealed class LightMemory
         Array.Fill(_age, Hold + Fade);
         _kept.Clear();
         _bytes = new byte[_n * _n];
+        _live = new int[_n * _n];
+        _isLive = new bool[_n * _n];
+        _liveCount = 0;
         _image = Image.CreateFromData(_n, _n, false, Image.Format.R8, _bytes);
         _texture = ImageTexture.CreateFromImage(_image);
         RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_after"), _texture);
@@ -71,7 +79,24 @@ public sealed class LightMemory
         _peak = peak;
         _age = age;
         _kept.Clear();
+        // (Rare: the live cells and every byte worked out afresh.)
+        Array.Clear(_isLive);
+        _liveCount = 0;
+        for (int i = 0; i < _peak.Length; i++)
+        {
+            _bytes[i] = Byte(i);
+            if (_age[i] < Hold + Fade && _peak[i] > 0f) Live(i);
+        }
     }
+
+    void Live(int i)
+    {
+        if (_isLive[i]) return;
+        _isLive[i] = true;
+        _live[_liveCount++] = i;
+    }
+
+    byte Byte(int i) => (byte)(Mathf.Clamp(Shown(i), 0f, 1f) * 255f);
 
     /// <summary>
     /// A frame: every cell ages; those her beam lights now, and those round her bubbles' lights (each a centre, a reach,
@@ -83,7 +108,7 @@ public sealed class LightMemory
         ulong now = Time.GetTicksUsec();
         float dt = _lastUsec == 0 ? 0f : Mathf.Min((now - _lastUsec) / 1e6f, 0.1f);
         _lastUsec = now;
-        for (int i = 0; i < _age.Length; i++) _age[i] += dt;
+        for (int k = 0; k < _liveCount; k++) _age[_live[k]] += dt;
         if (world.BeamOn)
         {
             // Her beam's light as the post pass draws it (reef_show.gdshaderinc's rs_beam): its fan along her aim to where
@@ -101,7 +126,10 @@ public sealed class LightMemory
                 float cone = (1f - Mathf.SmoothStep(half * 0.6f, half * 1.1f, angle)) * Mathf.SmoothStep(0.15f, 0.9f, d);
                 if (cone <= 0f) return 0f;
                 float fall = MathF.Pow(1f - d / reach, 0.9f) * (1f - Mathf.SmoothStep(reach * 0.55f, reach, d));
-                return fall <= 0.02f || !world.LineOfSight(from, p) ? 0f : cone * fall;
+                // (Line of sight last, and only where the light would change the cell: it is the dear part.)
+                float v = cone * fall;
+                if (fall <= 0.02f || v <= 0.02f || v < Shown(i)) return 0f;
+                return world.LineOfSight(from, p) ? v : 0f;
             });
         }
         for (int s = 0; s < shotCount; s++)
@@ -118,7 +146,18 @@ public sealed class LightMemory
         // A charge stone lit for good keeps the reef round it shown, for good.
         foreach (var c in world.ChargeStones)
             if (c.Kept) Keep(world, c);
-        for (int i = 0; i < _bytes.Length; i++) _bytes[i] = (byte)(Mathf.Clamp(Shown(i), 0f, 1f) * 255f);
+        // The live cells' bytes; one faded out this frame writes its last (0) and leaves the list.
+        for (int k = 0; k < _liveCount;)
+        {
+            int i = _live[k];
+            _bytes[i] = Byte(i);
+            if (_age[i] >= Hold + Fade)
+            {
+                _isLive[i] = false;
+                _live[k] = _live[--_liveCount];
+            }
+            else k++;
+        }
         _image!.SetData(_n, _n, false, Image.Format.R8, _bytes);
         _texture!.Update(_image);
     }
@@ -156,6 +195,7 @@ public sealed class LightMemory
             {
                 _peak[i] = v;
                 _age[i] = 0f;
+                Live(i);
             }
     }
 
@@ -175,6 +215,7 @@ public sealed class LightMemory
             {
                 _peak[i] = v;
                 _age[i] = 0f;
+                Live(i);
             }
         }
     }

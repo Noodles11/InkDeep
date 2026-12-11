@@ -176,7 +176,7 @@ public sealed partial class PlaneWorld
         Move(ref m.Position, ref m.Velocity, m.Radius, report: false);
 
         // It clings on touch: no hit, only the drain.
-        if (Vector2.Distance(m.Position, p.Position) < m.Radius + Radius && p.DashInvulnerableTimer <= 0f && p.ShieldTimer <= 0f
+        if (TouchesHer(m, Vector2.Distance(m.Position, p.Position)) && p.DashInvulnerableTimer <= 0f && p.ShieldTimer <= 0f
             && LesserClingers < MurkFishTuning.MaxClinging)
         {
             m.Clinging = true;

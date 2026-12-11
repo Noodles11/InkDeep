@@ -165,7 +165,8 @@ public partial class MinimapView : Control
         var font = TitleStyle.Mono;
         // (Her depth and habitat are bottom left since 0.195.0, the level's title kept there; her shells come under this.)
         float below = Diameter + 16f;
-        string hint = ChartView.Chart.Pin is { } pin ? ChartView.PinText(pin) : $"{InputSetup.Hint(InputSetup.Review)} · chart";
-        DrawString(font, new Vector2(0f, below), hint, HorizontalAlignment.Center, Diameter, 11, Rim);
+        // (No key hint under it since 0.230.0: the minimap never opens into the whole chart.)
+        if (ChartView.Chart.Pin is { } pin)
+            DrawString(font, new Vector2(0f, below), ChartView.PinText(pin), HorizontalAlignment.Center, Diameter, 11, Rim);
     }
 }

@@ -301,8 +301,9 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
     a second, flaring to embers of her light's colour. They hurt nothing.
   - *Regrowing*, lit or unseen: rings of the water's shimmer are drawn in from 3 m to where it is, one every 0.6 s, each
     over 0.9 s, for as long as it regrows.
-  - *Freed, it implodes*: an illuminated shell collapses to a point over 0.25 s, drawing the water in, then sends a
-    quick ripple outward. Defeat produces no sparks, ink flecks, or lingering particles. It leaves the lumen reward.
+  - *Freed, it bursts*: an illuminated shell swells and dithers away in 0.34 s. Ruby and gold streaks radiate out of its
+    core, and a clear pressure wave expands from its outline and pushes nearby swimmers and loose objects. The core
+    keeps its position and shape as a lumen until Clementine collects it. A magnet's two visible poles remain in place.
 - **Her hits dent it** (`BlightView.Struck`): the struck side dents deep (the deeper, the more of its meter the hit
   took) and rebounds past round.
 - **Budding:** each living Blightroot's area buds one from dense ground (≥ 0.6), at least 5 m from her, every
@@ -355,6 +356,13 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
   can break free. Damage from charges and elite contact, and the light drained while clinging, scale with shell
   size relative to Clementine. Touching an elite hurts and shoves her back out, and
   she is never drawn inside it.
+- **Solid bodies** (0.231.0, `PlaneBodies.cs`, `BodyTuning`; `BodyTests`): a murkling's body is its visible shell (a
+  faceted shell's 0.8 of its reach). Neither she nor another murkling can pass into it: after each step, overlapping
+  bodies are pushed apart along the line between them, each by its share of their areas (the smaller moves more),
+  never into rock, and their closing speed is taken off. Murklings that meet only bump: no damage either way. A
+  budding, dividing or clinging one has no body. It touches her (clings, rams, hurts) where its shell meets her, or
+  when it was pressed against her the step before; a clinging one circles just outside her. The same body stops her
+  light (0.234.0): her beam ends at its edge and lights the rim facing her, the far side in its shadow.
 - **Regular murkling movement** (0.177.0, `MurkStrikeTuning`): once awake, it releases one hop at a time,
   traveling 1.65 shell edges in 0.46 s and pausing for 0.13 s. It rolls around its path, accelerating and
   decelerating on each hop. For a dash it aims one corner at Clementine and flashes that tip in the final 0.12 s
@@ -400,8 +408,11 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
   It follows the comma's thicker end or the magnet's poles as the shell moves. A full-size flash marks defeat.
 - **Dormant** (0.203.0): it drifts like a lumen and contact alone is harmless. Its gold-white core is always
   visible. Ambient light reveals the shell while it drifts.
-- **Aware**: Clementine's beam or shot light makes it hold still and pulse with gold rings. When her light
-  leaves, the exposure timer resets and it returns to dormancy.
+- **Aware**: Clementine's beam or shot light makes it hold still. While aware its outline runs gold all round its
+  visible silhouette (a faceted shell's traced on the screen from its tips, so no edge is missed:
+  `BlightView.DrawWakeLines`, 0.229.0). It throws out three red rings of its outline only as it turns alert (0.242.0;
+  gold rings pulsed while it was aware before). When her light leaves, the exposure timer resets
+  and it returns to dormancy.
 - **Triggered**: two continuous seconds in Clementine's light (`MurklingWakeTicks`) or taking a hit triggers the attack.
   Its core turns red and its shell still needs light to show. A Murkling that has taken no hits settles back into
   dormancy after three seconds away from her light (`MurklingCalmTicks`). In the seeded reef, an attacker targets Clementine.
@@ -420,7 +431,7 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
 ### Teleporter (`MurkKind.Teleporter`)
 
 - Teleporters use a spherical shell at every size and can spawn on any ordinary reef from Depth 1, in every biome.
-- When one wakes, it vanishes in the usual defeat implosion with an inward distortion ripple that overshoots and settles.
+- When one wakes, it vanishes in an implosion with an inward distortion ripple that overshoots and settles.
   It spends 0.34 s out of reach, forms over 0.55 s near Clementine's current position, and waits 1.5 s after
   it is fully formed (0.221.0). It then winds up and blinks on the side facing its target just before the dash.
   If no clear landing near her exists, it resurfaces where it left and pursues after the pause.
@@ -630,7 +641,7 @@ means a full meter. All damage, healing and items work unchanged.
 |---|---|---|
 | Meter | `MinimapView` frame | Replaces the red bezel round the minimap. Dark ink fills it clockwise from 12 o'clock over a pale gold track. A violet sheen sits on the ink's lip and pulses above 75 %. An ink bead with a glint marks the tip. |
 | Hits on her | `BellView.Splatter` | No floating number. A hit on her splatters the corruption it drove into her off her bell on the side it struck, like blood: dark ink drops flung back out toward what hit her and fanning wide, sinking a little as they slow, a few violet-edged motes among them and a puff of ink mist. As many drops as the hit took of her max health (250 for all of it, 3–120), each with a smaller one streaking behind it. A murkling clinging to her oozes drops off her where it clings, as fast as it drains her. |
-| Damage numbers | `DamageNumbers` | (0.207.0) The damage her light deals to creatures and bosses floats up as a number where it landed: each shot, burst or snap at once, and her light's steady burn (`LightBurned`) gathered into one number a creature every 0.4 s. Drawn on the screen under the HUD, the same size in pixels however the camera zooms or tilts (scaled only with the window): pale warm gold in a slim face (Nunito Regular), a dark warm outline and soft shadow so it reads over gold props and pale reef alike. A creature in the dark (an unlit murkling) shows none. `--dbg-numbers` drops sample hits round her for captures. |
+| Damage numbers | `DamageNumbers` | (0.207.0) The damage her light deals to creatures and bosses floats up as a number where it landed: each shot, burst or snap at once (hits on one spot within 0.3 s, a spread's pellets, added up in one number that pops again as each lands, 0.246.0), and her light's steady burn (`LightBurned`) gathered into one number a creature every 0.4 s. Drawn on the screen under the HUD, the same size in pixels however the camera zooms or tilts (scaled only with the window): pale warm gold in a slim face (Nunito Regular), a dark warm outline and soft shadow so it reads over gold props and pale reef alike. A creature in the dark (an unlit murkling) shows none. `--dbg-numbers` drops sample hits round her for captures. |
 | Words | pause menu, save card, resume stats, death splash | "X% corrupted". The death splash reads "The corruption took Clementine". |
 
 ## Light springs (`LightSpring`)
@@ -682,7 +693,7 @@ pops out in a quick swell, a third to two thirds of a second after it appeared.
 | The floor (`InkVapour.FromField`) | Each texture upload lists the cells whose density fell (`CorruptionTexture.Drops`). Magic particles pop up off them, so the corruption goes quickly in a twinkle: up to two or three per cell cleansed (the chance grows with how much it lost), at most 120 a frame. |
 | Her (`InkVapour.FromHer`) | When her meter drains (a light spring or any healing), the same magic particles twinkle off her body. It is thicker the faster she clears. |
 | Her meter (`MinimapView` frame) | Wisps of ink steam off the arc's receding tip. They drift outward and up, curling, and turn violet, then gold, as they fade. |
-| A creature freed (`InkVapour.Pop`) | Blightroots, Blotters, Thumpsquirts, Inkwardens and Lashjaws shed ink droplets that slow and evaporate in the water. A lit Murkling or prime implodes with a water ripple and no particle spray. |
+| A creature freed | Blightroots, Blotters, Thumpsquirts, Inkwardens and Lashjaws shed ink droplets that slow and evaporate. Murklings burst into ruby and gold streaks with an outward pressure wave. |
 
 ## Presentation
 

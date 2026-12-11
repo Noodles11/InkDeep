@@ -36,27 +36,13 @@ public partial class LevelView
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         var flora = new List<FloraItem>();
         if (OS.GetCmdlineUserArgs().Contains("--dbg-nodecor")) return new SeaDecor(flora, new List<BiomePropView.Part>());
-        WallSides(DecorGround.Plane(sea, t), t, flora);
+        // (No coral, sponge or grass on the rock under her plane since 0.233.0, for the frame rate: only the habitats' things.)
         var above = sea.BuildTile(t.X, t.Z, t.Band - 1, below: t.Density).Density;
         var surface = DecorGround.Of(sea, t, above, ReefStreamer.ViewAbove);
-        var relative = surface.Relative(SeaFloorRadius, SeaFloorScale, SeaFloorSink);
         // (The surface read exactly where a thing stands, not between the half-metre samples: at a wall's foot they
         // would put it inside the wall or beside it in the water.)
         var min = new System.Numerics.Vector2(t.X, t.Z) * ReefField.Tile;
         float Exact(System.Numerics.Vector2 p) => ReefSurface.Seen(t.Density, above, p.X - min.X, p.Y - min.Y, ReefStreamer.ViewAbove);
-        // (The rock under her plane, where some lies within the band, and the walls' tops where the cap does not cut them.)
-        var ground = relative.Keeping(p => Exact(p) is (< -0.5f and > -ReefField.Band + 0.5f) or (> 0f and < ReefStreamer.ViewAbove - 0.5f));
-        int sides = flora.Count;
-        Scatter(ground, flora);
-        if (ReefLook.Painted) Gardens(ground, flora);
-        DeepCorals(ground, flora);
-        Vector3 Lift(Vector3 at)
-        {
-            var p = new System.Numerics.Vector2(at.X, at.Z);
-            return at + Vector3.Up * (Exact(p) - relative.Height(p));
-        }
-        for (int i = sides; i < flora.Count; i++)
-            flora[i] = flora[i] with { Transform = flora[i].Transform with { Origin = Lift(flora[i].Transform.Origin) } };
         // (The habitats' things stand on the surface as the camera sees it, read exactly, however deep: BiomePropView.Scatter.)
         var props = BiomePropView.Scatter(surface.WithHeight(Exact));
         return new SeaDecor(flora, props, (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);

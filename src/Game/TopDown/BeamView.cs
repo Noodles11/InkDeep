@@ -308,7 +308,8 @@ public partial class BeamView : Node3D
                 : Mathf.Clamp(Mathf.Sqrt(born.Worth / HerLightTuning.BeamShots) * BornHaze, BornLeast, 1.2f) * world.BeamStrength;
             // (Her light set by hand: brighter with its power, swelling with its pulse.)
             if (world.LightSet) bright *= (world.Options.SwitchableLight ? 1f : Mathf.Sqrt(world.HerLightPhysics.Power)) * world.HerLightPhysics.Pulse;
-            bool passageLighting = VisualStudy.Active && !main;
+            // (A ray her light was bent or thrown into keeps her beam's own colour and look: 0.228.0.)
+            bool passageLighting = VisualStudy.Active && !main && born is null;
             m.SetShaderParameter("passage_lighting", passageLighting);
             m.SetShaderParameter("clear_below", VisualStudy.Active);
             if (passageLighting)

@@ -137,7 +137,7 @@ public sealed partial class PlaneWorld
         }
         foreach (var school in Schools) Drift(ref school.Position);
         foreach (var shell in Shells) Drift(ref shell.Position);
-        foreach (var core in Cores) Drift(ref core.Position);
+        foreach (var core in Cores) if (!core.Settled) Drift(ref core.Position);
         foreach (var pearl in Pearls)
             if (!pearl.Taken && !pearl.Absorbing && !pearl.Placed && !pearl.Deal) Drift(ref pearl.Position);
         foreach (var cloud in Clouds) Drift(ref cloud.Position);

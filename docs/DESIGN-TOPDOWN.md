@@ -182,7 +182,8 @@ What changes is the protagonist's skin:
 
 #### Diegetic vitals — the gonad rings and the bell rim
 In the adventure (docs/ADVENTURE.md §6) these gauges are on the HUD's gonad gauge instead, and her gonads and rim are
-only hers — always whole and lit, never a gauge. Without it:
+only hers — always whole and lit, never a gauge. Since 0.228.0 that holds everywhere, the title and the loading screens
+included (`BellView.SyncVitals`); what follows is history. Without it:
 Clementine's body carries her two most important gauges; there is no HP bar and
 no active-item slot on the HUD (only a quiet echo of her health on the minimap's
 bezel, §9). Each uses a different part of her anatomy and a
@@ -290,6 +291,9 @@ of the corrupted (`PlaneExperience.cs`, `PlaneRun`).
   Below's "map feeling" without flatness.
 - Gentle scroll smoothing; **no camera rotation** (north is always up; the
   minimap and world agree).
+- **A shove leans the view** (0.239.0, `CameraRig.Lurch`): her recoil and a hit's knock (`PlaneWorld.Push`, noted in
+  `PlaneBody.Pushed` each step) kick a critically damped spring (7/s) the way she went, by 4 × speed^0.6, at most
+  1.2 m, scaled with her body. Off with camera shake or reduced motion.
 - Screen-space dressing: plankton drifting *between camera and level* (parallax speed reference; `MarineSnow`,
   `marine_snow.gdshader`): tiny plain dots, one dull grey at every depth, with no glow, glitter or twinkle, sinking
   slowly and swaying. It moves aside as she passes, and her dash and Tide Pulse shove it outward. Also a faint refraction wobble, a vignette that deepens
@@ -510,7 +514,7 @@ its own.
   drawn as the rock it is and fades whole as a canopy (§3).
 
 **Stage 5 — Reef & decoration from the map:**
-- **Kelp beds** (`LevelMap.Kelp`; drawn and moved by `KelpView`): 2–4 a level
+- **Kelp beds** (`LevelMap.Kelp`; drawn and moved by `KelpView`; not built since 0.233.0, for the frame rate): 2–4 a level
   (5–7 in the Kelp depth), each a blob 3–5.5 m across with a wavering edge, its
   strands rooted about 0.55 m apart on the open floor (thinning to the edge),
   each 3.2–4.6 m long, so standing they reach well past her plane: she swims
@@ -712,10 +716,12 @@ levels: ~4–5 min rushed, ~25 min explored.
   rate), shown under the hole, and drawn only within a 14 m ring through
   the shaft; the level she leaves is freed when she has dived. Continue
   regenerates only the saved level and the one below.
-- **The water draws toward the nearest way down (0.202.0):** a faint hot-air shimmer runs in to the nearest open
-  funnel (a planned shaft, or an open hole that is not the Crack), stronger the nearer it. While she holds completely
-  still it carries her slowly there (0.2 m/s far out, 0.8 m/s near, `ExitCurrentTuning`); only her, never while she
-  swims or glides.
+- **The water draws toward the nearest way down.** A faint shimmer runs into the nearest open funnel, with a tighter
+  spiral near its mouth. It carries swimmers and loose objects. Clementine feels a small draw while swimming and
+  drifts more firmly toward it once she holds still (`ExitCurrentTuning`).
+- **Local flow (0.232.0).** Wakes spread sideways and entrain water behind swimmers, and pressure waves carry it inward
+  or outward. The refraction pass reads these same disturbances from the simulation. Bodies respond with drag that
+  depends on size, and reef obstacles interrupt the flow.
 - **The dive: Shift** over the shaft. Not in an active battle — while a
   creature that has noticed her is within 12 m or a boss battle runs, the prompt reads "Not while fighting"; the Crack opens
   only when the boss is freed ("The Crack is sealed").
@@ -1165,10 +1171,9 @@ The FP staging ("look up through the surface") is replaced:
   900 lines, 1.5 at 2160), so it keeps readable on a small window and does not grow huge on a big one.
   - **The level's title** shows for a moment as she arrives (0.4 s in, 2.6 s, 0.7 s out), top centre: what it is
     about large (its template's name, else the depth's on its first level, else "Level 3"), where it is small above
-    it ("Depth 1 · Level 2"; a depth's first level names the depth too: "Sunlit Shallows · Depth 0 · Level 1"). It is
-    also on the Tab map, with the run's clock, at the top left.
+    it ("Depth 1 · Level 2"; a depth's first level names the depth too: "Sunlit Shallows · Depth 0 · Level 1").
   - **The run's clock** is off the HUD unless the **Run clock** setting is on (then small and faint at the top left);
-    it shows in the pause menu's summary and on the Tab map.
+    it shows in the pause menu's summary.
   - **The boss's bar** shows at the top centre while its fight runs (§12.2), its crust's pips inside its right end.
   - **Messages** drop in a short way to the top centre (under the title or the boss's bar when one shows).
 - **The minimap's bezel is a quiet health bar**: four warm-gold segments just
@@ -1213,7 +1218,8 @@ The FP staging ("look up through the surface") is replaced:
   stick scrolls the list.
 - **Minimap**: circular, top-right, rotates so forward is up (inherited); fog of
   war; landmark icons (inherited §27); the map shows your floor only.
-- **Tab map**: full floor, legend, crater-accurate (inherited §26).
+- **No Tab map** (0.231.0): the minimap never opens into the whole floor and carries no key hint under it. The whole
+  map is drawn only for review (`--map`).
 - **Item captions**: name, tagline, one line per effect with numbers (inherited
   §29). No comic onomatopoeia (retired with the comic look); neon event
   language inherited (§11.3 glow events as light, not text).
@@ -1395,7 +1401,8 @@ at mist distance (inherited fade rule).
   is out of sight; it never comes back as a mob. **8–12 healthy pufferlings** live on each level, in ones, twos and
   threes by the plazas and dens: never targets, unbothered by her. Running out of HP ends the run (see the death
   splash below).
-- **Reef fish** (`PlaneReefFish.cs`, `ReefFishView`, `reef_fish.gdshader`; docs/archive/REEF-FISH-PROPOSAL.md): reef life,
+- **Reef fish** (`PlaneReefFish.cs`, `ReefFishView`, `reef_fish.gdshader`; docs/archive/REEF-FISH-PROPOSAL.md; the game
+  places none since 0.233.0, `PlaneOptions.ReefFish` off, for the frame rate): reef life,
   in the sim (seeded per level), never her targets, never in her way, off the minimap. The murklings hunt them and may
   turn them into lesser murklings, which she frees back into fish (docs/CORRUPTION.md, Lesser murklings); fish flee
   murklings. **Clownfish**, a pair or
@@ -1519,7 +1526,7 @@ at mist distance (inherited fade rule).
   not) leaves **one shell**, and 6% of the time a **heart** beside it (it heals 20 HP; she takes it only when hurt,
   otherwise it waits where it fell, a small red heart). The shop
   has three stand slots: a pearl she does not have on half the visits (100 shells), always her gonad emblem in gold (a health top-up:
-  +25 HP, 15 shells, only when hurt), and a third slot kept empty for wares to come. The
+  +25 HP, 15 shells, only when hurt), and a third slot of light bombs (2 for 12 shells, 0.247.0; GAME.md §3). The
   goods float on their own (pearls as in a clam room, the top-up as a red heart), each with a price tag (twice its first
   size since 0.119.0, the price read at a glance) on a
   string (the price and a shell), shown only while she is inside the shop; she buys by touching one. **The shop's way
@@ -1669,7 +1676,9 @@ at mist distance (inherited fade rule).
 - **Life.** Kept sparse, so the stage never pulls focus from the creatures, pickups and places: the generator's
   grass meadows and bommies, and cosmetic ground cover of seagrass meadows, a few sponge-like coral heads at the
   feet of walls and lone ones out on the floor; no rubble, boulders or glowing anemones. It is deterministic from
-  the seed and touches no play. Flora is repainted in the depth's palette, and soft things sway.
+  the seed and touches no play. Flora is repainted in the depth's palette, and soft things sway. Since 0.233.0 none of
+  this ground cover is drawn under her plane (for the frame rate); each habitat's signature things (`BiomePropView`)
+  stay.
 - **The Crack**, open, is a soft rift in the arena floor, the water in it tinted the next depth's colour
   (`crack_rift.gdshader`, on the same sheet as the sand that sealed it); that water's light spills over the floor and
   bubbles rise from it. The ground round it is kept down to the arena's floor (`AbyssReef.LevelRound`), so no rim stands round it.

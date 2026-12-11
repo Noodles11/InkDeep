@@ -32,7 +32,7 @@ public static class InputSetup
 	public const string Dash = "dash";
 	public const string Dive = "dive";
 	public const string Active = "use_active";
-	public const string Review = "review_pearls";
+	public const string Bomb = "drop_bomb";
 	public const string TiltCamera = "tilt_camera";
 	public const string Pause = "pause";
 	public const string Restart = "restart";
@@ -71,7 +71,7 @@ public static class InputSetup
 		new(Glow, "Glow on / off (dark, beam off: unseen)", "", ""),
 		new(Dive, "Dive down the shaft", "key:Shift", "button:X"),
 		new(Active, "Use the active pearl (first slot)", "key:F", "button:Y"),
-		new(Review, "Level map (hold)", "key:Tab", "button:Back"),
+		new(Bomb, "Drop a light bomb", "key:G", "button:LeftShoulder"),
 		// Held with the mouse moved (up: nearer overhead) or the right stick: the camera's tilt (CameraRig.Nudge).
 		new(TiltCamera, "Tilt the camera (hold, with the mouse / right stick)", "key:C", "button:Back"),
 		// Esc always pauses (and cancels a rebind), so its key stays.

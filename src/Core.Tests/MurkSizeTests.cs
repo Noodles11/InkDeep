@@ -315,7 +315,7 @@ public class MurkSizeTests
             w.Step(new PlaneInput());
         }
         Assert.True(m.Clinging);
-        Assert.Equal(w.Radius + m.Radius + MurkStrikeTuning.ClingGap, Vector2.Distance(m.Position, w.Player.Position), 2);
+        Assert.Equal(w.Radius + w.HullOf(m) + MurkStrikeTuning.ClingGap, Vector2.Distance(m.Position, w.Player.Position), 2);
         Assert.True(Vector2.Dot(first, Vector2.Normalize(m.Position - w.Player.Position)) < 0.95f);
     }
 

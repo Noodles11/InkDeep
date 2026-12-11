@@ -21,6 +21,34 @@ public partial class BlightView
         _flashes[node] = (1f, FlashEvery);
     }
 
+    /// <summary>
+    /// A shot of hers landed at <paramref name="at"/>, flying along <paramref name="dir"/> (0.242.0): a murkling there
+    /// flashes even unseen (her light touched it: its shell shows for the flash, Glimpse) and recoils from the shot
+    /// (Squash); any other creature seen there flashes.
+    /// </summary>
+    public void Hit(PlaneWorld world, System.Numerics.Vector2 at, System.Numerics.Vector2 dir)
+    {
+        int best = -1;
+        float near = 0.5f * 0.5f; // (a murkling's hit is reported where it is)
+        for (int i = 0; i < _murks.Count && i < world.Murklings.Count; i++)
+        {
+            var m = world.Murklings[i];
+            float d = System.Numerics.Vector2.DistanceSquared(m.Position, at);
+            if (m.Present && !m.Budding && d < near) (near, best) = (d, i);
+        }
+        if (best < 0)
+        {
+            Flash(world, at);
+            return;
+        }
+        var look = _rubyLooks.GetOrCreateValue(world.Murklings[best]);
+        look.Glimpse = FlashTime;
+        look.Squash = 1f;
+        if (dir.LengthSquared() > 1e-6f) look.SquashDir = new Vector3(dir.X, 0f, dir.Y).Normalized();
+        var node = _murks[best];
+        if (!_flashes.TryGetValue(node, out var was) || was.Cool <= 0f) _flashes[node] = (1f, FlashEvery);
+    }
+
     Node3D? MobNodeAt(PlaneWorld world, System.Numerics.Vector2 at)
     {
         Node3D? best = null;

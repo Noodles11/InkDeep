@@ -71,9 +71,10 @@ public class LaserTests
         w.Step(new PlaneInput { Aim = way });
         float through = w.LineReach(her, way, 12f, out bool hit);
         Assert.True(hit);
-        Assert.InRange(through, 6f - m.Body * 0.85f - 0.05f, 6f);
+        // (Its shell as seen stops it, since 0.234.0.)
+        Assert.InRange(through, 6f - w.HullOf(m) - 0.05f, 6f - w.HullOf(m) + 0.05f);
         // A line just past its side is not in its way.
-        var beside = Vector2.Normalize(m.Position + new Vector2(-way.Y, way.X) * (m.Body + 0.6f) - her);
+        var beside = Vector2.Normalize(m.Position + new Vector2(-way.Y, way.X) * (w.HullOf(m) + 0.6f) - her);
         Assert.Equal(12f, w.LineReach(her, beside, 12f, out bool clear), 3);
         Assert.False(clear);
     }

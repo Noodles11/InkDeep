@@ -38,6 +38,7 @@ public partial class StatsCard : PanelContainer
         "boss_snap" => "Queen Clam's snap",
         "boss_contact" => "Queen Clam's shell",
         "boss_tentacle" => "The Bedrock Leviathan’s arms",
+        "light_bomb" => "Her own light bomb",
         _ => "Something unseen",
     };
 

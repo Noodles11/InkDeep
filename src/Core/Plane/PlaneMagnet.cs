@@ -178,7 +178,7 @@ public sealed partial class PlaneWorld
             if (touching)
             {
                 if (HurtPlayer(BlightTuning.ContactDamage * MurklingDamageScale(m), dir, DamageSource.Murkling))
-                    p.Velocity += dir * MurkStrikeTuning.SuckShove;
+                    Push(dir * MurkStrikeTuning.SuckShove);
                 var outward = dir * ((m.Radius + Radius - distance) / Dt);
                 Move(ref p.Position, ref outward, Radius, report: false, soft: true);
                 return;

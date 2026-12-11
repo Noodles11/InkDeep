@@ -307,7 +307,7 @@ public sealed partial class PlaneWorld
     /// <summary>Her light's strength from the lumens she holds unspent: 1 + 1% a lumen.</summary>
     public float LumenBoost => 1f + LightTuning.LumenGain * MathF.Max(0f, Run.Energy);
 
-    /// <summary>How bright her beam looks (0..1, the eye's only): faint at first, LumenGain more a lumen ever gathered (spent or not).</summary>
+    /// <summary>How bright her beam looks (0..1, the eye's only): faint at first, LumenGain more a lumen gathered this dive (spent or not).</summary>
     public float BeamGlow
     {
         get
@@ -596,7 +596,8 @@ public sealed partial class PlaneWorld
         _bodies.Clear();
         if (Run.Loadout.Shot.Pierce || Molten) return;
         foreach (var m in Murklings)
-            if (m.Present && !m.Budding && !m.Clinging) _bodies.Add((m, m.Position, m.Body));
+            // (Its shell as seen is what stops her light: the stops below take 0.85 of a body, so that is its edge. 0.234.0)
+            if (m.Present && !m.Budding && !m.Clinging) _bodies.Add((m, m.Position, HullOf(m) / 0.85f));
         foreach (var w in Inkwardens)
             if (w.Alive) _bodies.Add((w, w.Position, WardenTuning.Radius));
         foreach (var b in Blotters)
@@ -657,7 +658,8 @@ public sealed partial class PlaneWorld
                 if (across < crossRadius)
                     len = MathF.Min(len, MathF.Max(0.05f, along - MathF.Sqrt(crossRadius * crossRadius - across * across)));
             }
-            else if (across < r * 0.85f) len = MathF.Max(0.5f, along - r * 0.4f);
+            // (At the rim it meets, as the rays stop: LineReach.)
+            else if (across < r * 0.85f) len = MathF.Min(len, MathF.Max(0.5f, along - MathF.Sqrt(r * r * 0.7225f - across * across)));
         }
         return from + b.Direction * len;
     }

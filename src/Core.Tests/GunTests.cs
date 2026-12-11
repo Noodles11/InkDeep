@@ -145,6 +145,22 @@ public class GunTests
     }
 
     [Fact]
+    public void Her_shots_stir_no_water_behind_them()
+    {
+        var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, 1, 2));
+        var w = new PlaneWorld(map, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()),
+            new PlaneOptions { Adventure = true, Glow = false, Gun = true, LocalWater = true });
+        w.Murklings.Clear();
+        var aim = OpenWay(w);
+        var shot = FireOne(w, aim);
+        // (Light only: where it has passed, well clear of her own wake, the water is still.)
+        for (int i = 0; i < 6 && shot.Life > 0f; i++) w.Step(default);
+        var behind = shot.Position - aim * 0.6f;
+        Assert.True(Vector2.Distance(behind, w.Player.Position) > 3f, "the shot is clear of her");
+        Assert.True(w.LocalFlowAt(behind).Length() < 0.01f, $"flow {w.LocalFlowAt(behind)} behind her shot");
+    }
+
+    [Fact]
     public void Each_shot_kicks_her_back_against_her_aim()
     {
         var w = World(gun: true);
@@ -153,6 +169,8 @@ public class GunTests
         // (Barely: a touch back, never more than RecoilMost however strong the volley.)
         float back = -Vector2.Dot(w.Player.Velocity, aim);
         Assert.True(back > 0.05f && back <= GunTuning.RecoilMost + 1e-3f, $"her velocity {w.Player.Velocity} after a shot along {aim}");
+        // (Noted for the camera, which leans the way she was kicked.)
+        Assert.True(-Vector2.Dot(w.Player.Pushed, aim) > 0.05f, $"pushed {w.Player.Pushed}");
         var still = World(gun: false);
         FireOne(still, aim);
         Assert.True(Vector2.Dot(still.Player.Velocity, aim) > -0.5f, "a light bubble kicks her back too");

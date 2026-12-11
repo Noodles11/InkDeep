@@ -142,6 +142,7 @@ public partial class HoleView : Node3D
         if (!world.Map.FinalArena && sea is { Finite: { } reef })
         {
             foreach (var shaft in sea.DiveSites)
+                // (The whole funnel is the way down: drawn as wide as she can dive through it, 0.246.0.)
                 AddFunnel(shaft - seaOrigin, OpenSea.ShaftUseRadius, ReefKinds.Colour(reef.BiomeAt(shaft, sea.Slice + 1)), 1f);
         }
         _time += dt;
@@ -161,7 +162,7 @@ public partial class HoleView : Node3D
             if (!crack && _open[i] > 0.01f)
             {
                 var shaft = world.Map.Holes[i].Shaft;
-                AddFunnel(shaft.Center, shaft.HalfWidth, colour, _open[i]);
+                AddFunnel(shaft.Center, shaft.HalfWidth * FunnelRadiusScale, colour, _open[i]);
             }
             // (A branch's two vortices each glow in the colour of the biome below; the Crack's own light is the rest.)
             glow.Visible = (!crack || branch) && _open[i] > 0.01f;
@@ -175,10 +176,9 @@ public partial class HoleView : Node3D
             _funnels[i].Mesh.Visible = _funnels[i].Light.Visible = false;
     }
 
-    void AddFunnel(System.Numerics.Vector2 at, float shaftRadius, Color colour, float strength)
+    void AddFunnel(System.Numerics.Vector2 at, float radius, Color colour, float strength)
     {
         if (CurrentCount >= Currents.Length) return;
-        float radius = shaftRadius * FunnelRadiusScale;
         int slot = CurrentCount++;
         Currents[slot] = new Vector4(at.X, at.Y, radius, strength);
         ThroatColours[slot] = colour;

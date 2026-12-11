@@ -77,7 +77,6 @@ public class FaunaTests
         Assert.Contains(reef.Fauna, f => f.Kind == FaunaKind.GlassShrimp);
         Assert.Contains(reef.Fauna, f => f.Kind == FaunaKind.MantisShrimp);
         var kelp = World(Biome.KelpForest);
-        Assert.Contains(kelp.Fauna, f => f.Kind == FaunaKind.LanternShoal);
         Assert.Contains(kelp.Fauna, f => f.Kind == FaunaKind.FireflySquid);
         Assert.Contains(World(Biome.SunkenRuins).Fauna, f => f.Kind == FaunaKind.Cuttlefish);
     }
@@ -123,21 +122,6 @@ public class FaunaTests
         struck = false;
         Hold(p, her, new PlaneInput { Beam = true, Aim = aim }, 60, () => struck |= p.Events.Any(e => e.Type == PlaneEventType.MantisStruck));
         Assert.False(struck);
-    }
-
-    [Fact]
-    public void A_lantern_shoal_follows_a_steady_light_and_scatters_from_a_fast_pulse()
-    {
-        var w = Bare(Biome.KelpForest, out var her, out var aim);
-        var s = w.AddFauna(FaunaKind.LanternShoal, her + aim * 4f);
-        Hold(w, her, new PlaneInput { Beam = true, Aim = aim }, 20);
-        Assert.True(s.Follow > 0f, $"her light on it {s.HerLit}");
-
-        var q = Bare(Biome.KelpForest, out her, out aim);
-        q.ManualLight = new LightSettings { PulseHz = 5f };
-        var t = q.AddFauna(FaunaKind.LanternShoal, her + aim * 4f);
-        Hold(q, her, new PlaneInput { Beam = true, Aim = aim }, 20);
-        Assert.True(t.Scatter > 0f && t.Follow <= 0f);
     }
 
     [Fact]

@@ -108,12 +108,6 @@ public partial class BellView : Node3D
     /// <summary>Bubble Shield: a big iridescent bubble round her (how far it has grown in, and a ripple when it turns a hit).</summary>
     MeshInstance3D _shield = null!;
     float _shieldShown, _ripple;
-    /// <summary>
-    /// Her vitals on the bell (DESIGN-TOPDOWN §2.5): health as shown by the gonad rings (eased, so a lost quarter
-    /// gutters out rather than blinking off), and the rim's snuff after the active pearl is used (1 → 0).
-    /// </summary>
-    float _health = 1f, _snuff, _lastCharge = 1f;
-    const float SnuffSeconds = 0.35f;
 
     /// <summary>
     /// The absorbing ritual (docs/PEARLS.md): how far she wears the pearl's look (0..1), the burst of light as she
@@ -757,33 +751,16 @@ public partial class BellView : Node3D
     }
 
     /// <summary>
-    /// Health into the gonad rings (draining at most 0.8 of her max a second, healing back faster) and the active pearl's
-    /// charge into the rim; when the charge drops from ready, the rim snuffs out.
+    /// Her gonads and her rim are only hers, always whole, never a gauge: her health and her pearl's charge are on the
+    /// HUD (0.228.0: the title's and the loading screens' worlds, not adventures, showed her health on them).
     /// </summary>
     void SyncVitals(PlaneWorld world, float h)
     {
         _points = Mathf.MoveToward(_points, 0f, h * 3f);
         _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("points"), _points);
-        // The adventure shows her health and her pearl's charge on the HUD's gonad gauge: her gonads and her rim are
-        // only hers then, always whole, never a gauge.
-        if (world.Options.Adventure)
-        {
-            _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("health"), 1f);
-            _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("charge"), -1f);
-            _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("snuff"), 0f);
-            return;
-        }
-        float target = world.Run.MaxHp > 0f ? Mathf.Clamp(world.Player.Hp / world.Run.MaxHp, 0f, 1f) : 0f;
-        _health = Mathf.MoveToward(_health, target, h * (target < _health ? 0.8f : 1.5f));
-        bool holds = world.Run.Active?.Active is not null;
-        float charge = world.Run.ActiveCharge;
-        if (holds && _lastCharge >= 1f && charge < 1f) _snuff = 1f;
-        _lastCharge = holds ? charge : 1f;
-        _snuff = Mathf.MoveToward(_snuff, 0f, h / SnuffSeconds);
-        _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("health"), _health);
-        _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("charge"), holds ? charge : -1f);
-        _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("snuff"), _snuff);
-        _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("spin"), _spin);
+        _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("health"), 1f);
+        _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("charge"), -1f);
+        _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("snuff"), 0f);
     }
 
     /// <summary>Bubble Shield: it swells round her, shimmers, wobbles when it turns a hit, and flickers before it goes.</summary>

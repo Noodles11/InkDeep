@@ -53,6 +53,7 @@ global uniform float her_lantern;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform float swim_level = 0.0;
+uniform bool beam_in_open_water = false;
 /// Heights within this band of the swim level stay in focus (the bell floats ~0.7 m above it).
 uniform float focus_above = 1.6;
 uniform float focus_below = 0.6;
@@ -120,6 +121,8 @@ uniform int bubble_count = 0;
 /// refraction at her plane, strongest behind her.
 uniform vec4 swells[16];
 uniform vec4 swell_dirs[16];
+uniform vec4 swell_shapes[64];
+uniform float swell_bases[16];
 uniform int swell_count = 0;
 
 // The currents (CurrentView): over her plane, how far along its course each point lies (m), how far off to its side (m),
@@ -191,6 +194,10 @@ uniform float dither = 1.0;
 uniform float dither_cell = 0.05;
 uniform float dither_levels = 9.0;
 uniform float dither_strength = 0.75;
+// The paper the reef is drawn on (0.244.0): how strong its grain is on the floor and walls, and the paper's own colour
+// where it shows through the darks. 0: none.
+uniform float reef_grain = 1.0;
+uniform vec3 paper_ink = vec3(0.31, 0.35, 0.53);
 // What is dithered: 0 the rock and what stands on it; 1 the water and the floor too; 2 everything, her light included.
 uniform int dither_scope = 2;
 uniform float shot_spread = 3.0;
@@ -561,6 +568,37 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 
 // The water's bending of the picture at a point of the screen (uv offset): her swells, the leaks' hot air (times
 // hot_gain), the currents and the wakes. The pull and shaft waves also refract the swimplane's lighting.
+// The exit funnels' spiral (0.246.0), as water_bend turns it: its crests over every funnel (0 off them), fading in
+// from the throat and out at the rim.
+float funnel_spiral(vec2 p) {
+	float f = 0.0;
+	for (int i = 0; i < dive_current_count; i++) {
+		vec4 shaft = dive_currents[i];
+		vec2 delta = p - shaft.xy;
+		float r = length(delta) / shaft.z;
+		if (r >= 1.0) continue;
+		float phase = 3.0 * atan(delta.y, delta.x + 0.00001) + 16.0 * r + 6.0 * TIME * wobble;
+		f += (0.5 + 0.5 * cos(phase)) * smoothstep(0.08, 0.3, r) * (1.0 - smoothstep(0.75, 1.0, r)) * shaft.w;
+	}
+	return f;
+}
+
+// The funnels' shading at a pixel (0.246.0), so they read over the open water's dark too: x its spiral's relief (+ the
+// crest's side facing the north-west light, − the side in its shadow), y how deep into a throat (darker toward it).
+vec2 funnel_shade(vec2 uv, mat4 ip, mat4 iv) {
+	if (dive_current_count == 0) return vec2(0.0);
+	vec3 cam, ray;
+	view_ray(uv, ip, iv, cam, ray);
+	vec2 p = (cam + ray * ((swim_level + 0.4 - cam.y) / min(ray.y, -1e-3))).xz;
+	const vec2 L = vec2(-0.7071, -0.7071) * 0.14;
+	float depth = 0.0;
+	for (int i = 0; i < dive_current_count; i++) {
+		float r = length(p - dive_currents[i].xy) / dive_currents[i].z;
+		depth = max(depth, (1.0 - smoothstep(0.0, 1.0, r)) * dive_currents[i].w);
+	}
+	return vec2(funnel_spiral(p + L) - funnel_spiral(p - L), depth);
+}
+
 vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float swell_density, out float wake_glint, out vec2 wave_shift) {
 	vec2 shift = vec2(0.0);
 	wave_shift = vec2(0.0);
@@ -583,6 +621,7 @@ vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float sw
 			vec4 s = swells[i];
 			vec2 d = sp.xz - s.xy;
 			float r = length(d);
+			if (r > 2.6 * swell_dirs[i].z + 3.0) continue;
 			vec2 out_dir = d / max(r, 1e-3);
 			float age = s.z;
 			// Out to about 2.6 m (times its reach, z), quick at first (sharper still with a snap, w), easing; widening as
@@ -591,7 +630,13 @@ vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float sw
 			// (A snap below naught: drawn in toward its middle rather than out: a murkling regrowing.)
 			bool inward = swell_dirs[i].w < 0.0;
 			float snap = abs(swell_dirs[i].w) > 0.0 ? abs(swell_dirs[i].w) : 2.0;
-			float front = inward ? mix(2.6 * reach, 0.05, pow(age, 1.0 / snap)) : mix(0.25, 2.6 * reach, 1.0 - pow(1.0 - age, snap));
+			float sample_at = mod(atan(d.y, d.x + 0.00001) * (16.0 / TAU), 16.0);
+			int start_sample = int(sample_at);
+			int next_sample = (start_sample + 1) % 16;
+			float start = mix(swell_shapes[i * 4 + start_sample / 4][start_sample % 4],
+				swell_shapes[i * 4 + next_sample / 4][next_sample % 4], fract(sample_at));
+			float end = 2.6 * reach + (start - swell_bases[i]) * 0.62;
+			float front = inward ? mix(2.6 * reach, 0.05, pow(age, 1.0 / snap)) : mix(start, end, 1.0 - pow(1.0 - age, snap));
 			if (inward && snap >= 8.0) {
 				// The Teleporter's inward ripple springs past its endpoint and settles at the centre.
 				float left = age - 1.0;
@@ -618,7 +663,7 @@ vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float sw
 			vec2 d = (sp.xz - leaks[i].xy) * vec2(1.0, look_squash);
 			if (dot(d, d) > 4.0) continue;
 			float hot = (1.0 - smoothstep(0.35, 1.1, length(d))) * leaks[i].z;
-			shift += (eddy * 0.9 + vec2(0.0, sin(TIME * 5.0 + sp.x * 3.0) * 0.12)) * hot * 0.6 * hot_gain / 25.6 * vec2(vp.y / vp.x, 1.0);
+			shift += (d / max(length(d), 0.06) * 0.28 + eddy * 0.9) * hot * 0.6 * hot_gain / 25.6 * vec2(vp.y / vp.x, 1.0);
 		}
 		// An elite murkling's pull: inward waves on the open side of its horseshoe, fading toward its flanks.
 		for (int i = 0; i < pull_count; i++) {
@@ -650,7 +695,8 @@ vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float sw
 			vec2 hq = sp.xz * 3.2 + vec2(0.0, TIME * 3.5);
 			vec2 hb = vec2(value_noise(hq + 7.3) - 0.5, value_noise(hq * 1.15 + 23.9) - 0.5);
 			float hot = (1.0 - smoothstep(h.z * 0.35, h.z, r)) * h.w;
-			shift += (hb * 1.4 + eddy * 0.4) * hot / 25.6 * vec2(vp.y / vp.x, 1.0);
+			vec2 expansion = (sp.xz - h.xy) / max(r, 0.05);
+			shift += (expansion * 0.36 + hb * 1.4 + eddy * 0.4) * hot / 25.6 * vec2(vp.y / vp.x, 1.0);
 		}
 		// The phase advances as the wave travels to smaller radii, drawing the water down the shaft.
 		for (int i = 0; i < dive_current_count; i++) {
@@ -701,7 +747,7 @@ vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float sw
 			if (cone > 0.0) {
 				vec2 hq = vec2(along * 5.2 - TIME * 23.0, across * 8.5);
 				vec2 jitter = vec2(value_noise(hq) - 0.5, value_noise(hq + vec2(11.0, 4.0)) - 0.5);
-				shift += jitter * cone * 0.085 * vec2(vp.y / vp.x, 1.0);
+				shift += (jitter + oral_arm_heading * 0.28) * cone * 0.085 * vec2(vp.y / vp.x, 1.0);
 			}
 		}
 		// The currents: the picture wavers, like the air over a hot road, bent by eddies of denser water rolling down the
@@ -748,9 +794,9 @@ vec2 refracted_light_at(vec2 uv, mat4 ip, mat4 iv) {
 }
 
 vec3 reveal_paint(vec3 col, vec2 at, vec4 beam, vec3 beam_hue) {
-	if (!reef_darkness_on) return col;
-	vec4 point_light = reef_point_light(at);
-	float sky = reef_sky(at);
+	if (!reef_darkness_on && !beam_in_open_water) return col;
+	vec4 point_light = reef_darkness_on ? reef_point_light(at) : vec4(0.0);
+	float sky = reef_darkness_on ? reef_sky(at) : 1.0;
 	float strength = point_light.a + beam.a;
 	vec3 hue = (point_light.rgb + beam_hue * beam.a) / max(strength, 1e-4);
 	float direct = reef_light_coverage(strength);
@@ -798,9 +844,10 @@ void fragment() {
 		float swell_density, wake_glint;
 		vec2 wave_shift;
 		vec2 suv = uv + water_bend(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE, study_hot_gain, swell_density, wake_glint, wave_shift) * study_bend_gain;
-		vec2 lit_at = reef_darkness_on ? refracted_light_at(uv + wave_shift * study_bend_gain, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX) : world.xz;
+		bool beam_active = reef_darkness_on || beam_in_open_water;
+		vec2 lit_at = beam_active ? refracted_light_at(uv + wave_shift * study_bend_gain, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX) : world.xz;
 		vec3 beam_hue = vec3(0.0);
-		vec4 beam = reef_darkness_on ? reef_beam_light(lit_at, beam_hue) : vec4(0.0);
+		vec4 beam = beam_active ? reef_beam_light(lit_at, beam_hue) : vec4(0.0);
 		vec3 paint = study_paint(suv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX, CAMERA_POSITION_WORLD,
 			void_color, rock_hue, water_hue, biome_haze, beam.a, h0);
 		// Out of focus: the paint gathered from a disc round the pixel, as wide as the layer lies far from her plane
@@ -859,7 +906,26 @@ void fragment() {
 		// The frame's dark corners (no film grain since 0.194.0: it speckled the water).
 		vec2 corner = (uv - 0.5) * vec2(VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, 1.0);
 		paint *= 1.0 - corner_dark * smoothstep(0.4, 1.0, length(corner));
-		ALBEDO = mix(reveal_paint(paint, lit_at, beam, beam_hue), vec3(0.84, 0.76, 0.63), edge_flash * 0.30);
+		vec3 drawn = mix(reveal_paint(paint, lit_at, beam, beam_hue), vec3(0.84, 0.76, 0.63), edge_flash * 0.30);
+		// The exit funnels shaded (0.246.0): the spiral's crests catch a cool glint on their lit side and throw a shadow on
+		// the other, and the water darkens down toward the throat, so a funnel shows over the open water's dark.
+		vec2 funnel = funnel_shade(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
+		if (funnel.y > 0.0) {
+			drawn *= 1.0 - 0.45 * funnel.y * funnel.y - 0.6 * max(-funnel.x, 0.0);
+			drawn += mix(vec3(0.3, 0.4, 0.45), water_hue, 0.4) * 0.09 * max(funnel.x, 0.0);
+		}
+		// The reef drawn on fine-grained paper (0.244.0; finer in 0.245.0): its floor and walls, lit or not, under a dense
+		// even grain fixed to the world, as fine as sand, a little lighter and darker by turns: soft, never blotched.
+		// What stands clear of the terrain at her plane (a creature, a boss) stays clean, as she does.
+		if (reef_grain > 0.0 && !open_deep) {
+			float thing = sun_has_shadow > 0.5 ? smoothstep(0.45, 0.8, world.y - ink_relief(world).z) * smoothstep(-1.0, -0.3, h) : 0.0;
+			vec2 wp = world.xz + world_origin;
+			float sand = value_noise(wp * 52.0) * 0.65 + value_noise(wp * 23.0 + 5.0) * 0.35;
+			float g = reef_grain * (1.0 - thing);
+			float dark = 1.0 - smoothstep(0.0, 0.15, dot(drawn, vec3(0.33)));
+			drawn = drawn * (1.0 + g * 0.2 * (sand - 0.5)) + g * paper_ink * 0.012 * sand * dark;
+		}
+		ALBEDO = drawn;
 	} else {
 	float below = open_deep ? 40.0 : max(-h - focus_below, 0.0);
 	if (!floor_fog && !open_deep) below = 0.0;
@@ -888,9 +954,10 @@ void fragment() {
 	float swell_density, wake_glint;
 	vec2 wave_shift;
 	suv += water_bend(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE, 1.0, swell_density, wake_glint, wave_shift);
-	vec2 lit_at = reef_darkness_on ? refracted_light_at(uv + wave_shift, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX) : world.xz;
+	bool beam_active = reef_darkness_on || beam_in_open_water;
+	vec2 lit_at = beam_active ? refracted_light_at(uv + wave_shift, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX) : world.xz;
 	vec3 beam_hue = vec3(0.0);
-	vec4 beam = reef_darkness_on ? reef_beam_light(lit_at, beam_hue) : vec4(0.0);
+	vec4 beam = beam_active ? reef_beam_light(lit_at, beam_hue) : vec4(0.0);
 
 	float hole_deep = hole_at(world);
 

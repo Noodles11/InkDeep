@@ -180,12 +180,15 @@ public sealed partial class PlaneWorld
     {
         Player.Position -= by;
         Player.PrevPosition -= by;
+        LocalWater.Shift(-by);
+        _armJetAt -= by;
         Shots.Clear();
         Clouds.Clear();
         foreach (var poi in Map.Pois) poi.Position -= by;
         foreach (var c in Clams) c.Position -= by;
         foreach (var q in Pearls) q.Position -= by;
         foreach (var s in Shells) s.Position -= by;
+        foreach (var c in Cores) c.Position -= by;
         foreach (var s in Stands) s.Position -= by;
         foreach (var r in Relics) r.Position -= by;
         if (CrabAt is { } crab) CrabAt = crab - by;

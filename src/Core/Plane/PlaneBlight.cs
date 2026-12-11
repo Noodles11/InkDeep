@@ -219,6 +219,10 @@ public sealed class Murkling
     /// <summary>Its body's radius (a lesser one's follows the fish it was), and what it drains a second while clinging.</summary>
     public float Radius = BlightTuning.MurkRadius, ClingDrain = BlightTuning.ClingDrain;
     public float ShellRadius => Radius * MurkSizeTuning.ShellScale;
+    /// <summary>Its body as it is seen (PlaneBodies.cs): its shell's radius, a faceted shell's a little less.</summary>
+    public float Hull => ShellRadius * (IsRam ? BodyTuning.RamShell : 1f);
+    /// <summary>Its shell was pressed against her body last step (PlaneBodies.cs): it touches her.</summary>
+    internal bool AgainstHer;
     /// <summary>The light specks' energy it has drunk (PlaneSpecks.cs): let go again when it is freed.</summary>
     public float Specks;
     /// <summary>The body it moves as (a prime collides smaller than it looks, so it can squeeze through the passes).</summary>
@@ -810,7 +814,7 @@ public sealed partial class PlaneWorld
             Events.Add(new PlaneEvent(PlaneEventType.BlightrootSlam, at, root.SwingDir, on ? 1f : 0f));
             if (on
                 && HurtPlayer(BlightTuning.HammerDamage, root.SwingDir, DamageSource.Blightroot))
-                p.Velocity += root.SwingDir * BlightTuning.HammerKnock;
+                Push(root.SwingDir * BlightTuning.HammerKnock);
         }
         if (root.Swing >= lands + BlightTuning.HammerRecover)
         {
@@ -888,7 +892,7 @@ public sealed partial class PlaneWorld
         m.Target = hers && locked is not null ? p.Position : light.Position;
         var to = (hers ? p.Position : light.Position) - m.Position;
         float dist = to.Length();
-        if (dist < m.Radius + (hers ? Radius : BlightTuning.Grab))
+        if (hers ? TouchesHer(m, dist) : dist < m.Radius + BlightTuning.Grab)
         {
             if (!hers)
             {
@@ -1017,7 +1021,7 @@ public sealed partial class PlaneWorld
             {
                 // (0.155.0) It circles her close as it drinks her light (its tube to her: BlightView), ClingGap off her
                 // body, ClingSpin m/s round her, its way round from its seed.
-                float orbit = Radius + m.Radius + MurkStrikeTuning.ClingGap;
+                float orbit = Radius + HullOf(m) + MurkStrikeTuning.ClingGap;
                 var round = m.ClingOffset.LengthSquared() > 1e-6f ? Vector2.Normalize(m.ClingOffset) : Vector2.UnitX;
                 float spin = (m.Seed % 2f < 1f ? 1f : -1f) * MurkStrikeTuning.ClingSpin / orbit;
                 m.ClingOffset = Rotate(round, spin * Dt) * orbit;
@@ -1132,14 +1136,14 @@ public sealed partial class PlaneWorld
             Move(ref m.Position, ref m.Velocity, m.Body, report: false);
 
             // A prime is too big to cling: it rams her, shoving her off.
-            if (m.Prime && Vector2.Distance(m.Position, p.Position) < m.Radius * 0.8f + Radius)
+            if (m.Prime && TouchesHer(m, Vector2.Distance(m.Position, p.Position)))
             {
                 var shove = SafeNormalize(p.Position - m.Position);
                 if (HurtPlayer(BlightTuning.ContactDamage * BlightTuning.PrimeHit * MurklingDamageScale(m), shove, DamageSource.Murkling))
-                    p.Velocity += shove * BlightTuning.PrimeShove;
+                    Push(shove * BlightTuning.PrimeShove);
             }
             // It clings on touch.
-            else if (Vector2.Distance(m.Position, p.Position) < BlightTuning.MurkRadius + Radius)
+            else if (TouchesHer(m, Vector2.Distance(m.Position, p.Position)))
             {
                 if (HurtPlayer(BlightTuning.ContactDamage * MurklingDamageScale(m), SafeNormalize(p.Position - m.Position), DamageSource.Murkling) && Clingers < BlightTuning.MaxClingers)
                 {
@@ -1372,15 +1376,19 @@ public sealed partial class PlaneWorld
         }
         Stats.MobsDefeated++;
         m.Feeding = m.Light = m.LockedLight = null;
-        LeaveCore(m);
+        var core = LeaveCore(m);
         // The ink it was made of is cleansed with it (a prime's pieces keep theirs).
         float matter = m.Matter;
         m.Draw = null;
         bool visible = MurklingShellLit(m);
+        float shell = m.ShellRadius;
+        int ripple = Options.LocalWater ? LocalWater.AddRipple(m.Position, Math.Clamp(0.65f + shell * 0.42f, 0.7f, 1.5f),
+            2.6f * MathF.Max(0.65f, shell * 1.25f), CoreTuning.ShellBurstSeconds + 0.24f, startRadius: shell) : 0;
+        MurklingDefeats.Add(new MurklingDefeat(m, core, visible, ripple));
         if (m.Lesser)
         {
             // A lesser one is a fish again (its loot its specks, as every freed one's, 0.167.0).
-            Events.Add(new PlaneEvent(PlaneEventType.MurklingBurst, m.Position, Vector2.Zero, Visible: visible));
+            Events.Add(new PlaneEvent(PlaneEventType.MurklingBurst, m.Position, Vector2.Zero, Source: DamageSource.Murkling, Visible: visible));
             FreeFish(m);
             if (damage > 0f) ReportMurklingHit(m, true, Vector2.Zero, damage);
             return;
@@ -1389,7 +1397,7 @@ public sealed partial class PlaneWorld
         {
             // A prime: its great ember blooms wide wherever it bursts (and now and then it leaves an orb's worth of specks).
             Corruption?.Cleanse(m.Position, BlightTuning.PrimeBloom, 1f);
-            Events.Add(new PlaneEvent(PlaneEventType.MurklingBurst, m.Position, Vector2.UnitX, BlightTuning.PrimeBloom, Visible: visible));
+            Events.Add(new PlaneEvent(PlaneEventType.MurklingBurst, m.Position, Vector2.UnitX, BlightTuning.PrimeBloom, Source: DamageSource.Murkling, Visible: visible));
             if (_drops.NextFloat() < BlightTuning.PrimeOrb) DropSpecks(m.Position, SpeckTuning.OrbWorth);
             // It breaks apart: murklings flung out of it, already out of the ground, each made of a murkling's ink of its own.
             float share = MathF.Min(BlightTuning.Ink / CorruptionTuning.CellArea, matter / BlightTuning.PrimeSplit);
@@ -1422,7 +1430,7 @@ public sealed partial class PlaneWorld
         // (0.167.0) A freed murkling's loot is its specks alone (StepSpecks, on MobDefeated).
         bool blooms = ember && Corruption is { } field && field.At(m.Position) < CorruptionTuning.Clean;
         if (blooms) Corruption!.Cleanse(m.Position, CorruptionTuning.EmberRadius, 1f);
-        Events.Add(new PlaneEvent(PlaneEventType.MurklingBurst, m.Position, new Vector2(0f, m.Sized ? m.Full : 0f), blooms ? CorruptionTuning.EmberRadius : 0f, Visible: visible));
+        Events.Add(new PlaneEvent(PlaneEventType.MurklingBurst, m.Position, new Vector2(0f, m.Sized ? m.Full : 0f), blooms ? CorruptionTuning.EmberRadius : 0f, Source: DamageSource.Murkling, Visible: visible));
         if (damage > 0f) ReportMurklingHit(m, true, Vector2.Zero, damage);
     }
 

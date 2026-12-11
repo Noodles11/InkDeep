@@ -37,7 +37,7 @@ public sealed partial class PlaneWorld
     /// <summary>Her light's tier this dive (LightTierTuning).</summary>
     public int LightTier => LightTierTuning.TierOf(Run.Gathered);
 
-    /// <summary>She gathers light worth this (a speck, a flower's gift): her energy for good, and this dive's count, a tier's event for each crossed.</summary>
+    /// <summary>She gathers light worth this (a speck, a flower's gift): her energy (this dive's, 0.243.0), and this dive's count, a tier's event for each crossed.</summary>
     void GatherLight(float worth, Vector2 at)
     {
         int before = LightTier;

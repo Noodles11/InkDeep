@@ -369,19 +369,10 @@ public partial class KelpView : Node3D
             var outward = flat.LengthSquared() > 1e-6f ? flat.Normalized() : Vector3.Zero;
             w += m.Velocity * Drag * k + outward * speed * Push * k;
         }
-        for (int i = 0; i < swells.Count && _swellHere; i++)
+        if (_swellHere)
         {
-            var s = swells.Rings[i];
-            var d = new Vector2(p.X - s.X, p.Z - s.Y);
-            float r = d.Length();
-            if (r < 1e-3f) continue;
-            float age = s.Z;
-            float reach = swells.Dirs[i].Z > 0f ? swells.Dirs[i].Z : 1f;
-            float front = Mathf.Lerp(0.25f, 2.6f * reach, 1f - (1f - age) * (1f - age));
-            float width = (0.35f + 0.55f * age) * Mathf.Sqrt(reach);
-            float band = Mathf.Exp(-Mathf.Pow((r - front) / width, 2f));
-            float k = s.W * band * (1f - age) * (1f - age) * 2.5f;
-            w += new Vector3(d.X / r, 0f, d.Y / r) * k;
+            var flow = swells.PushAt(new Vector2(p.X, p.Z));
+            w += new Vector3(flow.X, 0f, flow.Y);
         }
         return w;
     }

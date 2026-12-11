@@ -344,7 +344,7 @@ Rule one: diegetic first. The HUD exists only where the body can’t carry the i
 - The minimap's bezel is her corruption meter: dark ink filling over a pale gold track. The same language marks the corrupted: a thin ring of ink round each one she can see, drawing back as it is cleansed. No green, no red, no bars: ink is corruption, gold is her light.
 - No run clock unless asked for (a setting); where the run stands shows as a level arrives.
 - Minimap: north-up, fog of war revealed round her that persists, the unseen filled as solid rock; a place shows as its emblem once she has been there. The map shows the reef she is on only.
-- Tab map: the whole reef under the same fog, with a legend. The chart (pause menu): the dive's graph as far as she has seen it.
+- No whole-reef map in play: the minimap does not expand. The chart (pause menu): the dive's graph as far as she has seen it.
 - Splashes: dark, quiet, typographic. Room-clear splash: time, foes freed, shells collected and spent, pearls found, places visited, damage taken, what she carries. Death splash: how far the run got, and the seed — because a seed is the run’s epitaph and its invitation to a friend.
 - Captions (fixed voice): name, tagline, one line per effect with numbers — “+0.8 damage”, “20% chance to freeze foes for 1.6 s”. No comic onomatopoeia anywhere. Neon event language is light, not text.
 - Accessibility is theme work, not a settings afterthought: shake toggle, reduced-flash, reduced ambient motion, colourblind-safe shot outlines, mist/FOV options. A game whose core pillar is light owes its players control over it.

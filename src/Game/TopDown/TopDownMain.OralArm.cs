@@ -8,7 +8,6 @@ namespace OctoShoots.Game.TopDown;
 
 public partial class TopDownMain
 {
-    const float ArmHeatSeconds = 0.21f;
     bool _snapArmLatched;
     SVec _armHeatOrigin, _armHeatAim;
     float _armHeatReach, _armHeatTime;
@@ -37,7 +36,7 @@ public partial class TopDownMain
         _armHeatOrigin = from + ChartOrigin;
         _armHeatAim = snap.Direction;
         _armHeatReach = snap.Size;
-        _armHeatTime = ArmHeatSeconds;
+        _armHeatTime = OralArmSnapTuning.WaterSeconds;
         TickOralArmHeat(0f);
     }
 
@@ -45,7 +44,7 @@ public partial class TopDownMain
     {
         if (_armHeatTime <= 0f) return;
         _armHeatTime = Mathf.Max(0f, _armHeatTime - dt);
-        float life = _armHeatTime / ArmHeatSeconds;
+        float life = _armHeatTime / OralArmSnapTuning.WaterSeconds;
         var from = _armHeatOrigin - ChartOrigin;
         _camera.SetOralArmHeat(new Vector4(from.X, from.Y, _armHeatReach, _view.ReducedMotion ? 0f : life * life), new Vector2(_armHeatAim.X, _armHeatAim.Y));
     }

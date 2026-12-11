@@ -129,8 +129,6 @@ public static class Codex
             "A flatfish lying on the shelf. The ink can turn it into a Hearthguard."),
         E("fauna:GlassShrimp", CodexSection.ReefLife, "Glass shrimp", "Barely there.",
             "Flee from bright light and gather home again in the dark."),
-        E("fauna:LanternShoal", CodexSection.ReefLife, "Lantern fish", "A living light.",
-            "A shoal with blue photophores. A steady light with blue in it draws them to follow you; a fast pulse scatters them."),
         E("fauna:Cuttlefish", CodexSection.ReefLife, "Cuttlefish", "It wears the light it is given.",
             "Grey in the dark; lit, its skin takes the colour of the light on it and glows it back, a light the murklings go to."),
         E("fauna:MantisShrimp", CodexSection.ReefLife, "Mantis shrimp", "The fastest strike in the sea.",

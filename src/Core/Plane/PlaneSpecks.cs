@@ -238,7 +238,7 @@ public sealed partial class PlaneWorld
                 float d = Vector2.Distance(s.Position, her);
                 if (d <= Radius + SpeckTuning.Gather)
                 {
-                    // (Her lumens, past her max with no limit; Energy keeps what she has ever gathered: her beam's look.)
+                    // (Her lumens, past her max with no limit; Energy keeps what she has gathered this dive: her beam's look.)
                     Gain(s.Value, pastMax: true);
                     GatherLight(s.Value, s.Position);
                     s.Gone = true;

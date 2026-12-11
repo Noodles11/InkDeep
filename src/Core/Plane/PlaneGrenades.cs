@@ -104,7 +104,7 @@ public sealed partial class PlaneWorld
             shot.Velocity = shot.Grenade!.Heading * shot.Speed0;
             LastVolleyDamage += shot.Damage;
         }
-        Player.Velocity -= aim * (shotgun && spread ? GunTuning.PelletKick : GunTuning.RecoilMost);
+        Push(-(aim * (shotgun && spread ? GunTuning.PelletKick : GunTuning.RecoilMost)));
         _lastVolleyGrenades = true;
         return count;
     }
@@ -248,6 +248,7 @@ public sealed partial class PlaneWorld
             BlastBoss(at, flight.Radius, shot.Damage, DamageAt);
             BlastVases(at, flight.Radius, blocked: true);
             Events.Add(new PlaneEvent(PlaneEventType.GrenadeBurst, at, Vector2.Zero, pushReach));
+            FlashBlast(at, flight.Radius);
             SplitBubble(shot, flight.Heading);
         }
         _grenadeBursts.Clear();

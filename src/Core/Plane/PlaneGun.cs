@@ -81,6 +81,6 @@ public sealed partial class PlaneWorld
         }
         float kick = GunTuning.Recoil * (shotgun ? GunTuning.ShotgunKick : 1f) * (1f + GunTuning.RifleKick * charge) * (machine ? GunTuning.MachineKick : 1f);
         // (A pellet shotgun kicks like one: PelletKick, past the cap the others keep to.)
-        Player.Velocity -= aim * (pellets ? GunTuning.PelletKick * (1f + GunTuning.RifleKick * charge) : MathF.Min(kick, GunTuning.RecoilMost));
+        Push(-(aim * (pellets ? GunTuning.PelletKick * (1f + GunTuning.RifleKick * charge) : MathF.Min(kick, GunTuning.RecoilMost))));
     }
 }

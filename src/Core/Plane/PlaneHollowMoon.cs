@@ -280,7 +280,7 @@ public sealed partial class PlaneWorld
         if (!moon.WaveHit && distance + Radius >= previous && distance - Radius <= moon.WaveRadius)
         {
             moon.WaveHit = true;
-            if (Player.DashInvulnerableTimer <= 0f) Player.Velocity += SafeNormalize(away) * 14f;
+            if (Player.DashInvulnerableTimer <= 0f) Push(SafeNormalize(away) * 14f);
         }
         if (moon.WaveRadius >= HollowMoonBoss.WaveReach) moon.WaveRadius = -1f;
     }
@@ -387,7 +387,7 @@ public sealed partial class PlaneWorld
         if (Geo.SegmentDistance(Player.Position, boss.Position, tip) < Radius + 0.4f)
         {
             var away = SafeNormalize(Player.Position - boss.Position);
-            if (HurtPlayer(12f, away, DamageSource.HollowMoon)) Player.Velocity += away * 8f;
+            if (HurtPlayer(12f, away, DamageSource.HollowMoon)) Push(away * 8f);
         }
         Events.Add(new PlaneEvent(PlaneEventType.HollowMoonSnap, boss.Position, moon.Aim, HollowMoonBoss.SnapReach));
     }

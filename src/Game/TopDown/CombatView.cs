@@ -60,6 +60,8 @@ public partial class CombatView : Node3D
     const float GroundRadius = 2.1f, GroundStrength = 0.45f;
     /// <summary>A light's strongest on the water (its share of her halo): high enough that a harder shot shines more.</summary>
     const float LightMax = 0.7f;
+    /// <summary>A blast's flash on the water, against a bubble's (held under LightMax like every light).</summary>
+    const float FlashGlow = 2.2f;
     /// <summary>Halos past this distance from her are off screen and not sent.</summary>
     const float LightReach = 25f;
     public const int MaxLights = 16;
@@ -305,6 +307,13 @@ public partial class CombatView : Node3D
                 MaterialOverride = new StandardMaterial3D { AlbedoColor = a, EmissionEnabled = true, Emission = b, EmissionEnergyMultiplier = 1.4f, Roughness = 0.15f, Metallic = 0.3f, RimEnabled = true, Rim = 1f },
             });
             node.AddChild(new OmniLight3D { LightColor = b.Lerp(Colors.White, 0.3f), LightEnergy = WorldPearlLight, OmniRange = WorldPearlReach, ShadowEnabled = false });
+        }
+        else if (stand.Kind == StandKind.LightBombs)
+        {
+            // A pack of light bombs: one bomb on its stand, as she drops them, still.
+            var bomb = LightMote.Make();
+            node.AddChild(bomb);
+            LightMote.SetBomb(bomb, Vector3.Up * LightMote.Lift, 0f);
         }
         else
         {
@@ -619,10 +628,10 @@ void fragment() {
     /// and the dash's shimmer) racing to the blast's reach, with a hard flash at its heart and a bloom of light on the
     /// water. (Pearl Necklace's burst is the same, smaller.)
     /// </summary>
-    public void Shockwave(System.Numerics.Vector2 at, float reach, float life = 0.38f, bool visibleRing = false, bool refract = true)
+    public void Shockwave(System.Numerics.Vector2 at, float reach, float life = 0.38f, bool visibleRing = false)
     {
         AddBloom(at, 1.4f, 0.5f, Mathf.Min(reach, 4f));
-        if (refract) Swells?.AddRing(new Vector2(at.X, at.Y), 1.6f, reach / 2.6f, life + 0.2f, snap: 5f);
+        Swells?.AddRing(new Vector2(at.X, at.Y), 1.6f, reach / 2.6f, life + 0.2f, snap: 5f);
         var node = new Node3D { Position = new Vector3(at.X, LevelMap.SwimBand, at.Y) };
         AddChild(node);
         var flash = new StandardMaterial3D
@@ -735,6 +744,12 @@ void fragment() {
         _pops.Add(new PopFx { Node = node, Shell = shell, Drops = drops, DropAt = place, DropVel = vel, DropBorn = born, Impact = impact, Radius = radius, Light = bubbles > 0 ? CoreLight(bubbles) : 0f });
     }
 
+    internal void EndShot(PlaneEvent e, System.Numerics.Vector2 from)
+    {
+        if (e.Type == PlaneEventType.FastShotImpact) TracerImpact(e.Position, e.Direction, hit: e.Size > 0f, from: from);
+        else Pop(e.Position, e.Size * 1.7f, e.Direction);
+    }
+
     /// <summary>
     /// A fast shot goes out: where it struck something (hit: rock, a creature, a pot) it bursts in a spray of sparks of
     /// its light thrown back off what it struck (0.149.0); where it only ran out, two motes of dust.
@@ -793,29 +808,52 @@ void fragment() {
             float spread = _rng.RandfRange(-1f, 1f);
             float angle = spread * spread * spread * 0.38f + _rng.RandfRange(-0.1f, 0.1f);
             var d = new Vector2(dir.X, dir.Y).Rotated(angle);
-            float speed = _rng.RandfRange(5f, 15f) * (0.8f + 0.25f * Mathf.Min(k, 3f));
-            var v = new Vector3(d.X, _rng.RandfRange(0.05f, 0.35f), d.Y) * speed;
-            _trails.Streak(from, v, _rng.RandfRange(0.14f, 0.3f), _rng.RandfRange(0.04f, 0.09f) * Mathf.Clamp(Mathf.Sqrt(k), 0.8f, 1.6f), i % 3 == 0 ? hot : colour, drag: _rng.RandfRange(5f, 9f));
+            SplatterStreak(from, new Vector3(d.X, _rng.RandfRange(0.05f, 0.35f), d.Y), k, i % 3 == 0 ? hot : colour);
+        }
+    }
+
+    void SplatterStreak(Vector3 from, Vector3 heading, float strength, Color colour)
+    {
+        float speed = _rng.RandfRange(5f, 15f) * (0.8f + 0.25f * Mathf.Min(strength, 3f));
+        float width = _rng.RandfRange(0.04f, 0.09f) * Mathf.Clamp(Mathf.Sqrt(strength), 0.8f, 1.6f);
+        _trails.Streak(from, heading * speed, _rng.RandfRange(0.14f, 0.3f), width, colour, drag: _rng.RandfRange(5f, 9f));
+    }
+
+    internal void CoreSplatter(Vector3 primary, Vector3? second, float radius, bool triggered)
+    {
+        var ruby = new Color(1f, 0.19f, 0.27f);
+        var gold = new Color(1f, 0.77f, 0.37f);
+        int count = Mathf.Clamp(Mathf.RoundToInt(22f + radius * 9f), 24, 46);
+        float start = _rng.RandfRange(0f, Mathf.Tau);
+        for (int i = 0; i < count; i++)
+        {
+            float angle = start + (i + _rng.RandfRange(-0.3f, 0.3f)) * Mathf.Tau / count;
+            var way = new Vector3(Mathf.Cos(angle), _rng.RandfRange(-0.15f, 0.22f), Mathf.Sin(angle));
+            Color colour = (i % 3 == 0) == triggered ? gold : ruby;
+            var from = i % 2 == 0 && second is { } pole ? pole : primary;
+            SplatterStreak(from + way * radius * 0.12f, way, Mathf.Clamp(radius, 0.65f, 2.4f), colour);
         }
     }
 
     /// <summary>
-    /// Her shot pierced a creature (its middle, its outline's radius, the way the shot flew, the hit's strength): a straight
-    /// bright line left stopped in its jelly from where it went in, toward its core, held a moment and fading; and the
-    /// light it struck sprays back toward her.
+    /// Her shot landed on a creature (its middle, its outline's radius, the way the shot flew, the hit's strength, 0.242.0):
+    /// a small white-hot spark where it went in, gold at its edge, gone in about SparkLife (a few frames); a little bigger
+    /// for a harder hit.
     /// </summary>
-    public void Pierce(System.Numerics.Vector2 at, float radius, System.Numerics.Vector2 dir, float k, System.Numerics.Vector2 her)
+    public void Spark(System.Numerics.Vector2 at, float radius, System.Numerics.Vector2 dir, float k)
     {
         if (dir.LengthSquared() < 1e-6f) return;
         dir = System.Numerics.Vector2.Normalize(dir);
-        var colour = HerColor.WeaponTint ?? (_world is { LightSet: true } ? BeamView.HandTint(_world) : HerColor.Light);
+        // (On its surface where it went in, lifted clear of the shell, or the body hides it.)
         var entry = at - dir * radius;
-        var stop = at + dir * radius * Mathf.Clamp(0.15f + 0.25f * k, 0.2f, 0.75f);
-        float y = LevelMap.SwimBand + 0.3f;
-        _trails.Pierce(new Vector3(entry.X, y, entry.Y), new Vector3(stop.X, y, stop.Y), colour.Lerp(Colors.White, 0.2f),
-            Mathf.Clamp(0.9f + 0.3f * k, 0.9f, 1.8f), Mathf.Clamp(0.32f + 0.1f * k, 0.32f, 0.6f), Mathf.Clamp(0.45f * Mathf.Sqrt(k), 0.4f, 0.9f));
-        Spray(entry, her - entry, 10, k, colour);
+        var colour = HerColor.WeaponTint ?? HerColor.Light;
+        float size = SparkSize * Mathf.Clamp(0.75f + 0.35f * k, 0.75f, 1.5f);
+        _afterimages.Emit(new Vector3(entry.X, LevelMap.SwimBand + 0.35f + radius * 0.6f, entry.Y), Vector3.Zero, SparkLife, size, size * 0.3f,
+            new Color(1.8f, 1.65f, 1.4f), colour with { A = 0f }, drag: 0f);
     }
+
+    /// <summary>A landed shot's spark: its size (m) and how long it lasts (s).</summary>
+    const float SparkSize = 0.8f, SparkLife = 0.09f;
 
     /// <summary>
     /// Her light reached a new tier (0.226.0): a ring of it spreads from her to her glow's new reach and is gone within
@@ -939,7 +977,7 @@ void fragment() {
         const float height = LevelMap.SwimBand + 0.17f;
         _trails.OralArmStreak(new Vector3(from.X, height, from.Y), new Vector3(at.X, height, at.Y));
         TracerImpact(at, aim, hit: true);
-        Shockwave(at, 1.45f, 0.24f, visibleRing: reducedMotion, refract: !reducedMotion);
+        Shockwave(at, 1.45f, 0.24f, visibleRing: reducedMotion);
     }
 
     /// <summary>
@@ -966,8 +1004,8 @@ void fragment() {
         float push = 1f + 0.7f * k;
         // The light bouncing back: from the struck side, fanned wide, back toward her.
         var front = mid - dir * radius;
-        Steam(front, dir, k);
-        // (A creature's hit: the steam only, its flash says the rest: BlightView.Flash.)
+        // (A creature's hit: nothing here; its spark, glimpse and recoil say it: CombatView.Spark, BlightView.Hit. Her
+        // light leaves no steam or hot air: 0.242.0.)
         if (!particles) return;
         for (int i = 0; i < count; i++)
         {
@@ -1235,6 +1273,14 @@ void fragment() {
                 _shots[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("points"), shot.Grow ? 5f : 4f);
                 _shots[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("spin"), shot.Boomerang ? 9f : 1f);
                 _shots[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("pearl"), shot.IsGrenade ? 1f : Mathf.Clamp((shot.Charged - 0.25f) / 0.75f, 0f, 1f));
+                // Grenade Launcher (0.249.0): the shot itself is one of her light bombs, steady violet (its trail,
+                // halo and lamp stay a grenade's).
+                if (shot.IsGrenade)
+                {
+                    LightMote.Dress(_shots[i]);
+                    _shots[i].Scale = Vector3.One;
+                    LightMote.SetBomb(_shots[i], _shots[i].Position, 0f);
+                }
                 float strength = Mathf.Clamp(light * 1.4f, 0.35f, 1.2f) * (shot.Explosive ? 1.25f : 1f);
                 _trails.Feed(shot, _shots[i].Position, warmth, strength, TrailStyle(shot), hue.Lerp(new Color(1f, 0.95f, 0.84f), !tinted ? warmth : warmth * 0.3f));
                 Shed(shot, _shots[i].Position, heading, speed, mote, warmth, light);
@@ -1308,6 +1354,14 @@ void fragment() {
         // Walls glowing with the light they stored (PlaneOptics.cs): warm, fading, never brighter than her.
         foreach (var g in world.WallGlows)
             _candidates.Add((g.At, GroundStrength * 0.9f * g.Glow, GroundRadius * 1.2f, null));
+        // A blast's flash (PlaneBlast.cs) on the water, as wide as its light, cut off with it at the pop.
+        foreach (var f in world.Flashes)
+            if (f.Emitter is { } flash)
+            {
+                _candidates.Add((f.At, GroundStrength * FlashGlow, flash.Range, null));
+                // Its hot heart, white.
+                _candidates.Add((f.At, GroundStrength * FlashGlow * 2f, flash.Range * 0.35f, null));
+            }
         SyncLights(world, dt);
         _trails.Step(dt, _time, GetViewport().GetCamera3D());
         (_shed, _shedNext) = (_shedNext, _shed);

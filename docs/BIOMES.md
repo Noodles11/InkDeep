@@ -12,7 +12,7 @@ unlit Bedrock arena.
 | Sunlit Reef | Blue-green water, coral fans and glass shrimp near the familiar entrance. | Coral fans on every shelf and wall top. | The ordinary reef's places and light features. |
 | Kelp Forest | Layered green fronds, giant kelp and cuttlefish. | Kelp almost everywhere, rising from the floor to a canopy just under her plane. | Green light opens the Canopy Nursery. |
 | Shipwreck Graveyard | Silt, rusted barrels, broken ship ribs, mantis shrimp and occasional cannons. | Whole wrecked hulls, their ribs open, as big as the water over them allows. | Blue light releases the Salvage Hold. |
-| Lost Atlantis | Pale ruins, fallen arches, turquoise water and lantern shoals. | Pale columns standing up out of the deep, some fallen on the shelves. | Green light charges the Drowned Orrery. Reflected light charges it faster. |
+| Lost Atlantis | Pale ruins, fallen arches, turquoise water. | Pale columns standing up out of the deep, some fallen on the shelves. | Green light charges the Drowned Orrery. Reflected light charges it faster. |
 | Abyss | Sparse life, cold dark water, chimneys and firefly squid. | Black chimneys rising from the deep. | Red light wakes the Beacon Well, which stays lit on that depth. |
 | Treasure Shoals | Amber water, banks of shells and sponges. | Heaps of gold coins along the reef's edges, a coin glinting now and then. | The Sunken Treasury opens after light reaches its three receivers in sequence. |
 | Spore Grottos | Violet haze, caps on the cave floor, night lilies and squid. | Tall pale spore stalks from the deep, and caps on the shelves. | Bright blue light first stirs the Spore Nursery, then releases a cloud that slows Clementine while she is in it. |

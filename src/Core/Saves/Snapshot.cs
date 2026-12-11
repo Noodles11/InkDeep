@@ -157,7 +157,7 @@ public static class Snapshot
             var seen = new HashSet<string>();
             for (var at = t; at is not null && at != typeof(object) && at != typeof(ValueType); at = at.BaseType)
                 foreach (var f in at.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-                    if (seen.Add(f.Name)) list.Add(f);
+                    if (!f.IsDefined(typeof(NonSerializedAttribute), inherit: false) && seen.Add(f.Name)) list.Add(f);
             return FieldCache[t] = list.ToArray();
         }
     }

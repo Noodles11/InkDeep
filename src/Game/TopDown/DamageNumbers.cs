@@ -9,7 +9,8 @@ namespace OctoShoots.Game.TopDown;
 
 /// <summary>
 /// Floating numbers for the damage her light deals to creatures and bosses (docs/CORRUPTION.md, "Damage numbers"): each
-/// shot, burst or snap shows its amount where it landed, and her light's steady burn (PlaneEventType.LightBurned, a
+/// shot, burst or snap shows its amount where it landed (hits on one spot within Combine of each other, a spread's pellets,
+/// in one number that pops again as each adds to it), and her light's steady burn (PlaneEventType.LightBurned, a
 /// sliver each step) is gathered into one number a creature every <see cref="Gather"/> seconds. Hits on her show none
 /// (ink splatters off her bell instead, BellView.Splatter).
 /// <para>
@@ -28,6 +29,8 @@ public partial class DamageNumbers : Control
     const float Height = 1.1f;
     /// <summary>Her steady burn: gathered this long (s) into one number, from whatever burned within this reach (m).</summary>
     const float Gather = 0.4f, GatherReach = 1.6f;
+    /// <summary>Hits on one spot this close together (s; a spread of shots, 0.246.0) add up in one number, which pops again.</summary>
+    const float Combine = 0.3f;
     /// <summary>Space kept between two numbers (px at 1080 lines).</summary>
     const float Gap = 3f;
 
@@ -41,7 +44,7 @@ public partial class DamageNumbers : Control
     {
         public Vector3 At;
         public string Text = "";
-        public float Age, Drift, Lift;
+        public float Amount, Age, Popped, Drift, Lift;
     }
 
     readonly List<Number> _live = new();
@@ -88,9 +91,18 @@ public partial class DamageNumbers : Control
 
     void Add(System.Numerics.Vector2 at, float amount, float lift)
     {
+        // A hit just after another on the same spot (each pellet of a spread) adds to its number.
+        var near = _live.Find(o => o.Age < Combine && System.Numerics.Vector2.Distance(new(o.At.X, o.At.Z), at) < GatherReach);
+        if (near is not null)
+        {
+            near.Amount += amount;
+            near.Text = Format(near.Amount);
+            near.Popped = 0f;
+            return;
+        }
         string text = Format(amount);
         if (text == "0" || !IsInsideTree()) return;
-        var n = new Number { At = new Vector3(at.X, LevelMap.SwimBand + lift, at.Y), Text = text, Drift = _rng.RandfRange(-10f, 10f) };
+        var n = new Number { At = new Vector3(at.X, LevelMap.SwimBand + lift, at.Y), Text = text, Amount = amount, Drift = _rng.RandfRange(-10f, 10f) };
         // Above any live number it would cover (it rises as fast as they do, so it stays clear).
         if (GetViewport().GetCamera3D() is { } cam)
             for (int tries = 0; tries < 12 && Covering(n, cam) is { } over; tries++)
@@ -110,7 +122,7 @@ public partial class DamageNumbers : Control
 
     float FontSize(Number n)
     {
-        float t = n.Age / Life;
+        float t = n.Popped / Life;
         float pop = t < 0.12f ? 1f + (Pop - 1f) * (1f - t / 0.12f) : 1f;
         return FontPx * ScreenScale * pop;
     }
@@ -147,6 +159,7 @@ public partial class DamageNumbers : Control
         for (int i = _live.Count - 1; i >= 0; i--)
         {
             _live[i].Age += dt;
+            _live[i].Popped += dt;
             if (_live[i].Age >= Life) _live.RemoveAt(i);
         }
         // Kept apart: where two still cover each other (a pop, a drift), the younger is eased up over the older.

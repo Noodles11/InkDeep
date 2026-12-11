@@ -29,8 +29,7 @@ public sealed class Jelly
     public JellyLook Look { get; set; } = new();
     /// <summary>Her level (an older save's; nothing raises it now).</summary>
     public int Level { get; set; } = 1;
-    /// <summary>Her light's energy not yet laid, and what she has grown with it (by GrowthStat name): PlaneGrowth.cs.</summary>
-    public float Energy { get; set; }
+    /// <summary>What she has grown with her light (by GrowthStat name): PlaneGrowth.cs. Her energy is the dive's only (0.243.0).</summary>
     public Dictionary<string, float> Growth { get; set; } = new();
     /// <summary>Silver shells on her, and those she has left with Fennel in the bay (BroodBed: never lost).</summary>
     public int Shells { get; set; }
@@ -213,6 +212,8 @@ public sealed class SuspendedRun
     /// <summary>The Crab Deals she has struck.</summary>
     public int ArmCuts { get; set; }
     public int Shells { get; set; }
+    /// <summary>Her light bombs (older saves: a dive's three).</summary>
+    public int LightBombs { get; set; } = OctoShoots.Core.Plane.LightBombTuning.Start;
     /// <summary>How charged her active pearl was (0–1).</summary>
     public float ActiveCharge { get; set; } = 1f;
     /// <summary>Her light's energy not yet laid, and what she has grown with it (by GrowthStat name): PlaneGrowth.cs.</summary>
@@ -255,6 +256,7 @@ public sealed class LevelState
     public List<string> Items { get; set; } = new();
     public float Hp { get; set; }
     public int Shells { get; set; }
+    public int LightBombs { get; set; } = OctoShoots.Core.Plane.LightBombTuning.Start;
 }
 
 /// <summary>

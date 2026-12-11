@@ -212,7 +212,7 @@ public sealed partial class PlaneWorld
             if (b.Touches(p.Position, Radius))
             {
                 var away = SafeNormalize(p.Position - b.Position);
-                if (HurtPlayer(BlotterTuning.ContactDamage, away, DamageSource.Blotter)) p.Velocity += away * BlotterTuning.ContactKnockback;
+                if (HurtPlayer(BlotterTuning.ContactDamage, away, DamageSource.Blotter)) Push(away * BlotterTuning.ContactKnockback);
             }
 
             // Its bombs: pushed up out of the top of its shell, at her while she is attacking it, else anywhere near.
@@ -295,7 +295,7 @@ public sealed partial class PlaneWorld
             {
                 var away = SafeNormalize(p.Position - at);
                 if (away == Vector2.Zero) away = SafeNormalize(bomb.To - bomb.From);
-                if (HurtPlayer(BlotterTuning.BombDamage, away, DamageSource.Blotter)) p.Velocity += away * BlotterTuning.BombKnockback;
+                if (HurtPlayer(BlotterTuning.BombDamage, away, DamageSource.Blotter)) Push(away * BlotterTuning.BombKnockback);
             }
         }
         Bombs.RemoveAll(b => b.Age >= BlotterTuning.BombSeconds);

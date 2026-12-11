@@ -10,7 +10,6 @@ namespace OctoShoots.Game.TopDown;
 /// The reef's animals that answer light (PlaneFauna.cs), drawn as the real things (CLAUDE.md: real, never cartoon):
 /// <list type="bullet">
 /// <item>glass shrimp: a cluster of small clear bodies, barely there, each turned along its way;</item>
-/// <item>a lantern shoal: small dark fish wheeling round their centre, each with a blue photophore along its flank;</item>
 /// <item>a cuttlefish: a flat mantle in its fin skirt and its arms gathered ahead, grey; lit, its skin takes the colour
 /// of the light on it and glows it back;</item>
 /// <item>a mantis shrimp: a dark burrow in the floor; lit, its segmented body comes up out of it and its raptorial claw
@@ -93,20 +92,6 @@ public partial class FaunaView : Node3D
                         new Vector3(rng.RandfRange(-0.4f, 0.4f), rng.RandfRange(-0.1f, 0.1f), rng.RandfRange(-0.4f, 0.4f))).RotationDegrees = new Vector3(0f, 0f, 90f);
                 break;
             }
-            case FaunaKind.LanternShoal:
-            {
-                var body = Body(new Color(0.1f, 0.12f, 0.18f), 0.4f);
-                var spot = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.45f, 0.75f, 1f), RenderPriority = 3, Transparency = BaseMaterial3D.TransparencyEnum.Alpha };
-                for (int k = 0; k < 7; k++)
-                {
-                    var fish = Part(s, new CapsuleMesh { Radius = 0.04f, Height = 0.2f }, body, Vector3.Zero, Vector3.One * ReefFishMeshes.DisplayScale);
-                    fish.RotationDegrees = new Vector3(0f, 0f, 90f);
-                    var dot = new MeshInstance3D { Mesh = new SphereMesh { Radius = 0.018f, Height = 0.036f }, MaterialOverride = spot, Position = new Vector3(0f, 0.02f, 0.035f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-                    fish.AddChild(dot);
-                }
-                s.Halo = Part(s, new QuadMesh { Size = Vector2.One * 2.4f }, HaloMaterial(new Color(0.35f, 0.6f, 1f, 0.35f)), Vector3.Zero);
-                break;
-            }
             case FaunaKind.Cuttlefish:
             {
                 s.Skin = new StandardMaterial3D { AlbedoColor = new Color(0.5f, 0.5f, 0.52f), Roughness = 0.6f, EmissionEnabled = true, Emission = Colors.Black };
@@ -158,15 +143,6 @@ public partial class FaunaView : Node3D
                     for (int k = 0; k < s.Parts.Count; k++)
                         s.Parts[k].Position = s.Parts[k].Position with { Y = 0.06f * Mathf.Sin(_time * 3f + k * 1.3f) };
                     break;
-                case FaunaKind.LanternShoal:
-                    for (int k = 0; k < 7; k++)
-                    {
-                        float a = _time * (0.9f + 0.1f * k) + k * Mathf.Tau / 7f;
-                        var fish = s.Parts[k];
-                        fish.Position = new Vector3(Mathf.Cos(a) * 0.6f, 0.08f * Mathf.Sin(a * 2f), Mathf.Sin(a) * 0.6f);
-                        fish.Rotation = new Vector3(0f, -a, Mathf.Pi / 2f);
-                    }
-                    break;
                 case FaunaKind.Cuttlefish:
                 {
                     var c = new Color(f.Colour.X, f.Colour.Y, f.Colour.Z);
@@ -193,8 +169,6 @@ public partial class FaunaView : Node3D
                     ((StandardMaterial3D)s.Halo!.MaterialOverride).AlbedoColor = new Color(0.3f, 0.55f, 1f, 0.6f * glow);
                     break;
             }
-            // (A shoal's halo only while its light is on: a tidy level's shoal lights up as it answers her.)
-            if (f.Kind == FaunaKind.LanternShoal) ((StandardMaterial3D)s.Halo!.MaterialOverride).AlbedoColor = new Color(0.35f, 0.6f, 1f, f.Light is { Active: true } ? 0.3f * glow : 0f);
         }
         List<PlaneFauna>? gone = null;
         foreach (var f in _shown.Keys)

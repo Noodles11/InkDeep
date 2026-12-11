@@ -1,4 +1,4 @@
-// A ruby murkling's gold outline grows and fades as Clementine's light rouses it.
+// A ruby murkling's red outline thrown out as it turns alert (0.242.0; gold while her light roused it before).
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled, fog_disabled;
 

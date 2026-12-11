@@ -1,146 +1,49 @@
 using Godot;
+using OctoShoots.Core.Plane;
+using SVec = System.Numerics.Vector2;
 
 namespace OctoShoots.Game.Fx;
 
-/// <summary>
-/// Swells in the water round Clementine (topdown_post's swells): when she sets off, turns sharply or dashes, the water
-/// she pushes against shifts for a moment — a faint ring of refraction spreading from behind her, a brief change in
-/// the water's density rather than a ripple on a surface. Cosmetic only. Each lives Life seconds, spreading to about
-/// Reach metres, strongest behind her (the way she pushed the water).
-/// </summary>
+/// <summary>Uploads the simulation's pressure fronts for the camera's refraction pass.</summary>
 public sealed class WaterSwells
 {
-    public const int Max = 16;
-    const float Life = 0.7f;
-
-    /// <summary>Per swell: x, z (world), age (0 → 1), strength (0..1).</summary>
+    const int Max = WaterMotion.MaxRipples;
+    public WaterMotion? Motion { get; set; }
     public Vector4[] Rings { get; } = new Vector4[Max];
-    /// <summary>
-    /// Per swell: the way she was going (x, y = world z; unit, or none for a ring), its reach (z: a share of 2.6 m, 0 for 1)
-    /// and how sharply its front runs out (w: the ease's power, 0 for 2).
-    /// </summary>
     public Vector4[] Dirs { get; } = new Vector4[Max];
+    public Vector4[] Shapes { get; } = new Vector4[Max * (WaterRipple.OutlineSamples / 4)];
+    public float[] Bases { get; } = new float[Max];
     public int Count { get; private set; }
 
-    readonly float[] _age = new float[Max], _life = new float[Max];
+    /// <summary>Reach is in multiples of the standard 2.6 metre swell.</summary>
+    public void AddRing(Vector2 at, float strength, float reach, float life = 0.7f, float snap = 2f, float startRadius = 0.25f, float[]? outline = null)
+        => Motion?.AddRipple(new SVec(at.X, at.Y), strength, reach * 2.6f, life, snap, startRadius, outline);
 
-    /// <summary>A new swell at <paramref name="at"/> (world x, z), her heading <paramref name="dir"/>; the oldest gives way when full.</summary>
-    public void Add(Vector2 at, Vector2 dir, float strength)
-    {
-        int i = Count < Max ? Count++ : Oldest();
-        dir = dir.LengthSquared() > 1e-6f ? dir.Normalized() : Vector2.Zero;
-        Rings[i] = new Vector4(at.X, at.Y, 0f, Mathf.Clamp(strength, 0f, 1f));
-        Dirs[i] = new Vector4(dir.X, dir.Y, 0f, 0f);
-        _age[i] = 0f;
-        _life[i] = Life;
-    }
-
-    /// <summary>
-    /// A ring of the water shoved outward (a heavy blow: a Blightroot's head coming down; Tide Pulse's waves; her light
-    /// striking, or bursting with a bang): even all round, out to reach × 2.6 m, as strong as strength (up to 2), over life seconds, its front running out as sharply
-    /// as snap (the ease's power: 2 a plain ease-out, higher reaching its width sooner).
-    /// </summary>
-    public void AddRing(Vector2 at, float strength, float reach, float life = Life, float snap = 2f)
-    {
-        int i = Count < Max ? Count++ : Oldest();
-        Rings[i] = new Vector4(at.X, at.Y, 0f, Mathf.Clamp(strength, 0f, 2f));
-        Dirs[i] = new Vector4(0f, 0f, reach, snap);
-        _age[i] = 0f;
-        _life[i] = Mathf.Max(life, 0.05f);
-    }
-
-    /// <summary>
-    /// A ring of the water drawn in toward a spot (a murkling regrowing: docs/CORRUPTION.md): from reach × 2.6 m in to
-    /// it over life seconds, as strong as strength, swelling and fading as it comes.
-    /// </summary>
     public void AddInward(Vector2 at, float strength, float reach, float life, bool spring = false)
-    {
-        int i = Count < Max ? Count++ : Oldest();
-        Rings[i] = new Vector4(at.X, at.Y, 0f, Mathf.Clamp(strength, 0f, 2f));
-        Dirs[i] = new Vector4(0f, 0f, reach, spring ? -8f : -2f);
-        _age[i] = 0f;
-        _life[i] = Mathf.Max(life, 0.05f);
-    }
+        => Motion?.AddRipple(new SVec(at.X, at.Y), strength, reach * 2.6f, life, spring ? -8f : -2f);
 
-    int Oldest()
+    public void Sync()
     {
-        int o = 0;
-        for (int i = 1; i < Count; i++)
-            if (_age[i] > _age[o]) o = i;
-        return o;
-    }
-
-    public void Tick(float dt)
-    {
-        for (int i = Count - 1; i >= 0; i--)
-        {
-            _age[i] += dt;
-            if (_age[i] >= _life[i])
-            {
-                Count--;
-                Rings[i] = Rings[Count];
-                Dirs[i] = Dirs[Count];
-                _age[i] = _age[Count];
-                _life[i] = _life[Count];
-                continue;
-            }
-            Rings[i].Z = _age[i] / _life[i];
-        }
-    }
-
-    public void Clear() => Count = 0;
-
-    public void Shift(Vector2 by)
-    {
+        Count = Motion?.Ripples.Count ?? 0;
         for (int i = 0; i < Count; i++)
         {
-            Rings[i].X += by.X;
-            Rings[i].Y += by.Y;
+            var wave = Motion!.Ripples[i];
+            Rings[i] = new Vector4(wave.Position.X, wave.Position.Y, wave.Progress, wave.Strength);
+            Dirs[i] = new Vector4(wave.Heading.X, wave.Heading.Y, wave.Reach / 2.6f, wave.Snap);
+            Bases[i] = wave.StartRadius;
+            int groups = WaterRipple.OutlineSamples / 4;
+            for (int j = 0; j < groups; j++)
+            {
+                int k = j * 4;
+                Shapes[i * groups + j] = wave.Outline is { } shape ? new Vector4(shape[k], shape[k + 1], shape[k + 2], shape[k + 3])
+                    : Vector4.One * wave.StartRadius;
+            }
         }
     }
 
-    // ───────────────────────── what sets them off ─────────────────────────
-
-    Vector2 _heading;
-    float _speed, _cooldown;
-    bool _dashing;
-
-    /// <summary>
-    /// Watches her motion each frame (map axes: x east, y south = world z): setting off from near still, a sharp turn
-    /// at speed (over TurnAngle from the way she was holding; gentle curves never count) and a dash each start a swell.
-    /// </summary>
-    public void Watch(Vector2 at, Vector2 velocity, bool dashing, float dt)
+    public Vector2 PushAt(Vector2 at)
     {
-        const float StillBelow = 0.8f, MovingAbove = 1.8f, TurnAngle = 1.0f, Cooldown = 0.28f;
-        _cooldown -= dt;
-        Tick(dt);
-        float speed = velocity.Length();
-        var dir = speed > 1e-3f ? velocity / speed : Vector2.Zero;
-        if (dashing && !_dashing)
-        {
-            Add(at, dir, 1f);
-            _cooldown = Cooldown;
-            _heading = dir;
-        }
-        else if (_cooldown <= 0f && _speed < StillBelow && speed > MovingAbove)
-        {
-            Add(at, dir, 0.5f);
-            _cooldown = Cooldown;
-            _heading = dir;
-        }
-        else if (speed > MovingAbove && _heading != Vector2.Zero)
-        {
-            if (_cooldown <= 0f && Mathf.Abs(_heading.AngleTo(dir)) > TurnAngle)
-            {
-                Add(at, dir, 0.4f);
-                _cooldown = Cooldown;
-                _heading = dir;
-            }
-            // The way she holds follows her slowly, so a long curve never builds up to a turn.
-            else _heading = _heading.Slerp(dir, Mathf.Min(1f, dt * 4f)).Normalized();
-        }
-        else if (speed > MovingAbove) _heading = dir;
-        _speed = speed;
-        _dashing = dashing;
+        var flow = Motion?.FlowAt(new SVec(at.X, at.Y)) ?? SVec.Zero;
+        return new Vector2(flow.X, flow.Y);
     }
 }

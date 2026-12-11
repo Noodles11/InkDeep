@@ -19,6 +19,19 @@ public class ReefFishTests
         return w;
     }
 
+    /// <summary>0.233.0: with ReefFish off (the game's own setting) no reef fish, anemones or flounders are placed.</summary>
+    [Fact]
+    public void With_reef_fish_off_no_reef_life_is_placed()
+    {
+        var on = World();
+        Assert.NotEmpty(on.ReefFish);
+        Assert.NotEmpty(on.Anemones);
+        var off = new PlaneWorld(Level.Value, new Tuning(), options: new PlaneOptions { Corruption = false, Pufferlings = true, Vases = true, ReefFish = false });
+        Assert.Empty(off.ReefFish);
+        Assert.Empty(off.Anemones);
+        Assert.Empty(off.Flounders);
+    }
+
     static void Run(PlaneWorld w, int ticks)
     {
         for (int i = 0; i < ticks; i++)

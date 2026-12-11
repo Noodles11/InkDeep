@@ -14,6 +14,8 @@ instance uniform vec3 swim = vec3(0.0, 0.0, 1.0);
 instance uniform float tear = 0.0;
 instance uniform float seed = 0.0;
 instance uniform float red = 0.0;
+// (0.229.0) Being woken by her light (Aware): its outline in the ripples' gold, all round (0..1).
+instance uniform float wake = 0.0;
 instance uniform float fade = 1.0;
 // Struck by her light (0.155.0): the shell filled with her light's colour for a beat (1 → 0); the core is not.
 instance uniform float hit = 0.0;
@@ -35,6 +37,8 @@ global uniform vec3 reef_grade;
 uniform float lit_rim = 1.6;
 uniform float lit_rim_px = 1.2;
 #include "res://assets/shaders/her_burn.gdshaderinc"
+#include "res://assets/shaders/murkling_wake.gdshaderinc"
+#include "res://assets/shaders/reef_beam_contact.gdshaderinc"
 
 varying float v_tail;
 varying float v_ang;
@@ -120,12 +124,13 @@ void fragment() {
 	}
 	vec3 hue = mix(reef_grade / max(max(reef_grade.r, max(reef_grade.g, reef_grade.b)), 1e-3) * outline_bright * outline,
 		vec3(1.0, 0.12, 0.16) * 1.3, red);
+	vec3 line_hue = mix(hue, murkling_wake_gold, wake * (1.0 - red));
 	float bevel_rim = COLOR.r * (1.0 - smoothstep(0.0, 0.14, facing));
 #ifdef RIPPLE
 	float sil = 1.0 - smoothstep(1.0, 3.0, facing / max(fwidth(facing), 1e-4));
 	sil = mix(sil, bevel_rim * 0.8, tetrahedral);
 	if (sil < 0.05) discard;
-	ALBEDO = vec3(1.3, 0.83, 0.29);
+	ALBEDO = murkling_alert_red;
 	ALPHA = sil * fade;
 #else
 	if (fade < 1.0 && bayer4(floor(FRAGCOORD.xy / dither_cell)) > fade) discard;
@@ -133,10 +138,10 @@ void fragment() {
 	float lit = clamp(max(her_reveal(world), her_reach(world)), 0.0, 1.0);
 	float px = lit_rim_px * lit;
 	float sil = 1.0 - smoothstep(0.8 + px, 2.0 + px, facing / max(fwidth(facing), 1e-4));
-	vec3 body = hue * sil * (1.0 + lit_rim * lit);
+	vec3 body = line_hue * sil * (1.0 + lit_rim * lit);
 	if (tetrahedral > 0.0) {
 		float reflected = pow(1.0 - facing, 2.0);
-		body = hue * (0.035 + 0.19 * reflected + 0.10 * COLOR.r + 0.48 * bevel_rim * (1.0 + lit_rim * lit));
+		body = hue * (0.035 + 0.19 * reflected + 0.10 * COLOR.r) + line_hue * 0.48 * bevel_rim * (1.0 + lit_rim * lit);
 	}
 	float core_fill = core_look.x;
 	if (core_fill > 0.0) {
@@ -161,6 +166,37 @@ void fragment() {
 		float pulse = 0.5 + 0.5 * cos(along * 17.0 - TIME * 13.0 + seed);
 		float shine = stream * pulse * pulse * smoothstep(0.0, 0.12, along) * (1.0 - smoothstep(0.78, 1.0, along));
 		body += her_light * floor(shine * 4.0 + bayer4(floor(FRAGCOORD.xy / dither_cell))) * 0.20;
+	}
+	// (0.234.0) Her beam meets the shell as it meets the reef (reef_plane_line, title_lettering): her rays stop at its rim
+	// (ReefBeamField), so the rim facing each beam takes its tapered contact, the spindle, and the side away from her none.
+	if (reef_beam_count > 0) {
+		vec3 centre = MODEL_MATRIX[3].xyz;
+		// Its body as seen (Murkling.Hull): the unit shell's scale (its height is never stretched), a faceted one's 0.8.
+		float hull = length(MODEL_MATRIX[1].xyz) * (tetrahedral > 0.0 ? 0.8 : 1.0);
+		vec2 from_centre = world.xz - centre.xz;
+		float rho = length(from_centre);
+		vec2 outward = from_centre / max(rho, 1e-4);
+		vec2 edge_at = centre.xz + outward * hull;
+		vec2 contact = edge_at + outward * 0.085;
+		float to_rim = max(hull - rho, 0.0);
+		if (reef_beam_in_bounds(contact)) {
+			vec3 tint = vec3(0.0);
+			float total = 0.0;
+			for (int row = 0; row < reef_beam_count; row++) {
+				vec2 source = texelFetch(reef_beam_field, ivec2(0, row), 0).xy;
+				float toward = smoothstep(0.05, 0.40, dot(outward, normalize(source - edge_at)));
+				float half_height;
+				vec4 beam = reef_beam_sample(contact, row, true, half_height);
+				if (beam.a <= 0.005 || toward <= 0.0) continue;
+				vec2 profile = reef_beam_contact_profile(to_rim, half_height);
+				float face = 1.0 - smoothstep(0.08, 1.0, to_rim / max(0.08, half_height * 0.47));
+				float strength = reef_beam_contact_strength(beam.a, half_height);
+				float light = reef_beam_contact_reflection(profile, face, strength) * toward;
+				tint += mix(beam.rgb, vec3(1.0), profile.x * 0.25) * light;
+				total += light;
+			}
+			body = mix(body, tint / max(total, 1e-4), min(total, 1.0));
+		}
 	}
 	if (dash_cue.w > 0.0) {
 		float cue = 1.0 - smoothstep(0.13, 0.36, distance(v_shell_point, dash_cue.xyz));

@@ -21,7 +21,7 @@ namespace OctoShoots.Core.Plane;
 /// beat (within FlashMatch), it leads her toward the level's secret (or a shut light room).</item>
 /// </list>
 /// </summary>
-public enum FaunaKind { GlassShrimp, LanternShoal, Cuttlefish, MantisShrimp, FireflySquid }
+public enum FaunaKind { GlassShrimp, Cuttlefish, MantisShrimp, FireflySquid }
 
 public sealed class PlaneFauna : ILightOwner
 {
@@ -32,8 +32,8 @@ public sealed class PlaneFauna : ILightOwner
     /// <summary>A cuttlefish's colour (what it glows back), its glow (0..1); a mantis shrimp out of its burrow (0..1).</summary>
     public Vector3 Colour = new(0.55f, 0.55f, 0.55f);
     public float Glow, Out;
-    /// <summary>Seconds left: a shoal following her, a shoal scattered, a squid leading, a mantis's strike again.</summary>
-    public float Follow, Scatter, Lead, Cooldown;
+    /// <summary>Seconds left: a squid leading, a mantis's strike again.</summary>
+    public float Lead, Cooldown;
     /// <summary>A squid's way it leads (where it is going); a mantis's last strike's mark.</summary>
     public Vector2 Toward;
     /// <summary>A mantis's last strike, seconds ago (the view's snap).</summary>
@@ -50,10 +50,8 @@ public static class FaunaTuning
 {
     /// <summary>Glass shrimp: the light they flee, how fast they flee and drift home.</summary>
     public const float ShrimpSense = 0.2f, ShrimpFlee = 2.8f, ShrimpHome = 0.7f;
-    /// <summary>A lantern shoal: the light of hers that draws it, its blue need (× her plain light's share), the slowest pulse that scatters it (Hz), how long it follows, how far behind her it keeps.</summary>
-    public const float ShoalSense = 0.15f, ShoalBlue = 0.8f, ShoalScatterHz = 2.5f, ShoalFollow = 6f, ShoalBehind = 2.2f, ShoalSpeed = 3.2f;
-    /// <summary>A shoal's own light (always on), its reach.</summary>
-    public const float ShoalLight = 0.45f, ShoalReach = 4f;
+    /// <summary>The light of hers a firefly squid answers.</summary>
+    public const float SquidSense = 0.15f;
     /// <summary>A cuttlefish: the light that colours it, how fast its glow comes and goes (/s), its light and reach.</summary>
     public const float CuttleSense = 0.2f, CuttleRise = 2f, CuttleFade = 0.5f, CuttleLight = 0.5f, CuttleReach = 4f;
     /// <summary>A mantis shrimp: the light that brings it out, its reach, its blow on her and on a murkling (a share of its meter), its rest between strikes.</summary>
@@ -67,9 +65,8 @@ public static class FaunaTuning
     public static (FaunaKind Kind, int Count)[] For(Biome biome) => biome switch
     {
         Biome.SunlitReef => new[] { (FaunaKind.GlassShrimp, 2), (FaunaKind.Cuttlefish, 1), (FaunaKind.MantisShrimp, 1) },
-        Biome.KelpForest => new[] { (FaunaKind.GlassShrimp, 2), (FaunaKind.LanternShoal, 1), (FaunaKind.FireflySquid, 1) },
+        Biome.KelpForest => new[] { (FaunaKind.GlassShrimp, 2), (FaunaKind.FireflySquid, 1) },
         Biome.SunkenRuins => new[] { (FaunaKind.Cuttlefish, 2) },
-        Biome.AlienWreckage => new[] { (FaunaKind.LanternShoal, 2) },
         Biome.DrownedTemple => new[] { (FaunaKind.MantisShrimp, 2), (FaunaKind.FireflySquid, 1) },
         _ => Array.Empty<(FaunaKind, int)>(),
     };
@@ -130,12 +127,11 @@ public sealed partial class PlaneWorld
     public PlaneFauna AddFauna(FaunaKind kind, Vector2 at, float seed = 0f)
     {
         var f = new PlaneFauna { Kind = kind, Position = at, Home = at, Seed = seed };
-        if (kind is FaunaKind.LanternShoal or FaunaKind.Cuttlefish or FaunaKind.FireflySquid)
+        if (kind is FaunaKind.Cuttlefish or FaunaKind.FireflySquid)
             f.Light = Lights.Add(new LightEmitter
             {
-                Owner = f, Position = at, Active = kind == FaunaKind.LanternShoal,
-                Intensity = kind == FaunaKind.LanternShoal ? FaunaTuning.ShoalLight : 0f,
-                Range = kind switch { FaunaKind.LanternShoal => FaunaTuning.ShoalReach, FaunaKind.Cuttlefish => FaunaTuning.CuttleReach, _ => FaunaTuning.SquidReach },
+                Owner = f, Position = at, Active = false, Intensity = 0f,
+                Range = kind == FaunaKind.Cuttlefish ? FaunaTuning.CuttleReach : FaunaTuning.SquidReach,
                 Colour = kind == FaunaKind.Cuttlefish ? f.Colour : new Vector3(0.35f, 0.65f, 1f),
             });
         Fauna.Add(f);
@@ -185,35 +181,6 @@ public sealed partial class PlaneWorld
                         speed = FaunaTuning.ShrimpHome;
                     }
                     break;
-                case FaunaKind.LanternShoal:
-                    f.Follow = MathF.Max(0f, f.Follow - Dt);
-                    f.Scatter = MathF.Max(0f, f.Scatter - Dt);
-                    // (Tidy: its light shows only while it answers her: lit by her, or following.)
-                    f.Light!.Active = !Options.Tidy || f.Follow > 0f || f.HerLit >= FaunaTuning.ShoalSense;
-                    if (f.HerLit >= FaunaTuning.ShoalSense)
-                    {
-                        if (HerPulseHz >= FaunaTuning.ShoalScatterHz) (f.Scatter, f.Follow) = (2f, 0f);
-                        else if (BandShare(LightHue.Blue) >= FaunaTuning.ShoalBlue && f.Scatter <= 0f) f.Follow = FaunaTuning.ShoalFollow;
-                    }
-                    if (f.Scatter > 0f)
-                    {
-                        want = SafeNormalize(f.Position - her);
-                        speed = FaunaTuning.ShoalSpeed;
-                    }
-                    else if (f.Follow > 0f)
-                    {
-                        var spot = her + SafeNormalize(f.Position - her) * FaunaTuning.ShoalBehind;
-                        want = SafeNormalize(spot - f.Position);
-                        speed = FaunaTuning.ShoalSpeed * Math.Clamp(Vector2.Distance(spot, f.Position), 0f, 1f);
-                    }
-                    else
-                    {
-                        // Wandering round where it is (its home moves with it once it has followed her).
-                        float a = Time * 0.4f + f.Seed;
-                        want = SafeNormalize(f.Home + new Vector2(MathF.Cos(a), MathF.Sin(a)) * 2f - f.Position);
-                        speed = 0.6f;
-                    }
-                    break;
                 case FaunaKind.Cuttlefish:
                     if (lit >= FaunaTuning.CuttleSense)
                     {
@@ -243,8 +210,6 @@ public sealed partial class PlaneWorld
             var to = f.Position + f.Velocity * Dt;
             if (Clear(to, 0.3f)) f.Position = to;
             else f.Velocity = -f.Velocity * 0.3f;
-            // (A shoal that followed her makes its home where it was left.)
-            if (f.Kind == FaunaKind.LanternShoal && f.Follow > 0f) f.Home = f.Position;
             if (f.Light is { } l) l.Position = f.Position;
         }
     }
@@ -298,7 +263,7 @@ public sealed partial class PlaneWorld
         bool flash = MathF.Sin(Time * FaunaTuning.FlashHz * MathF.Tau + f.Seed) > 0f;
         f.Light!.Active = f.Glow > 0.05f;
         f.Light.Intensity = FaunaTuning.SquidLight * f.Glow * (flash ? 1f : 0.25f);
-        if (f.Lead <= 0f && f.HerLit >= FaunaTuning.ShoalSense && MathF.Abs(HerPulseHz - FaunaTuning.FlashHz) <= FaunaTuning.FlashMatch)
+        if (f.Lead <= 0f && f.HerLit >= FaunaTuning.SquidSense && MathF.Abs(HerPulseHz - FaunaTuning.FlashHz) <= FaunaTuning.FlashMatch)
         {
             var goal = LeadGoal(f.Position);
             if (goal is { } g)

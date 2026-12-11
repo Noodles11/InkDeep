@@ -9,6 +9,8 @@ namespace OctoShoots.Core.Plane;
 /// <summary>What a world runs with. The game uses <see cref="Default"/>; tests may run the older rules.</summary>
 public sealed class PlaneOptions
 {
+    /// <summary>Local currents from swimming, pressure waves and fixtures carry nearby bodies.</summary>
+    public bool LocalWater;
     /// <summary>The corruption war (docs/CORRUPTION.md): the field, Blightroots, murklings, the arena.</summary>
     public bool Corruption = true;
     /// <summary>The pufferling enemies (retracted for now: none are placed).</summary>
@@ -95,6 +97,8 @@ public sealed class PlaneOptions
     /// (PlaneInkTraits.cs, with Optics). On in the crossover.
     /// </summary>
     public bool Fauna;
+    /// <summary>The reef's background life: reef fish, anemones with their clownfish, flounders. Off in the game since 0.233.0 (for the frame rate).</summary>
+    public bool ReefFish = true;
     /// <summary>A tidy level (PlaneTidy.cs): a few of its biome's light features, quiet water, fewer and softer small lights. On in the crossover.</summary>
     public bool Tidy;
     /// <summary>The reef's bubble geysers (PlaneGeysers.cs): off (none are placed or spray); on only for their own tests.</summary>

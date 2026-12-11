@@ -309,7 +309,7 @@ public sealed partial class PlaneWorld
                 if (!f.Struck && !Defeated && Geo.SegmentDistance(p.Position, was, f.Tip) < Radius + 0.1f)
                 {
                     f.Struck = true;
-                    if (HurtPlayer(FlounderTuning.Bite, f.Aim, DamageSource.Hearthguard)) p.Velocity += f.Aim * FlounderTuning.Knock;
+                    if (HurtPlayer(FlounderTuning.Bite, f.Aim, DamageSource.Hearthguard)) Push(f.Aim * FlounderTuning.Knock);
                     Events.Add(new PlaneEvent(PlaneEventType.FlounderBite, f.Tip, f.Aim, FlounderTuning.Bite));
                 }
                 if (f.Timer >= FlounderTuning.Strike + FlounderTuning.Hold) Enter(f, FlounderStage.Retract);

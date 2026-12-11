@@ -30,7 +30,6 @@
       ],
       "fauna": [
         { "kind": "GlassShrimp", "weight": 3 },
-        { "kind": "LanternShoal", "weight": 2 },
         { "kind": "Cuttlefish", "weight": 1 }
       ],
       "plants": [
@@ -71,8 +70,7 @@
       ],
       "fauna": [
         { "kind": "Cuttlefish", "weight": 4 },
-        { "kind": "GlassShrimp", "weight": 2 },
-        { "kind": "LanternShoal", "weight": 1 }
+        { "kind": "GlassShrimp", "weight": 2 }
       ],
       "plants": [
         { "kind": "GiantKelp", "weight": 7 },
@@ -176,7 +174,6 @@
         { "kind": "Shoal", "weight": 0.6 }
       ],
       "fauna": [
-        { "kind": "LanternShoal", "weight": 5 },
         { "kind": "MantisShrimp", "weight": 2 }
       ],
       "plants": [
@@ -226,8 +223,7 @@
         { "kind": "Basic", "weight": 2 }
       ],
       "fauna": [
-        { "kind": "FireflySquid", "weight": 6 },
-        { "kind": "LanternShoal", "weight": 1 }
+        { "kind": "FireflySquid", "weight": 6 }
       ],
       "plants": [
         { "kind": "NightLily", "weight": 7 },

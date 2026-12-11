@@ -42,16 +42,13 @@ It is a menu scene, not the free-swim Tide Pool hub; the hub question stays open
 The title renders the real game behind the menu.
 
 **The scene**
-- **The level.** A fixed, handsome seed (`TIDEPOOL`), shown from the game's own camera and slowly drifting along a
-  canyon (about 0.6 m/s, turning gently).
-- **Clementine** bobs idly in the right third of the screen. Her glow lights the water, and a bubble rises from her
-  every few seconds.
-- **The look:**
-  - the depth focus, caustics and sunlight stay on;
-  - the camera shake and the HUD are off;
-  - the frame is dimmed by 15% under the menu column for legibility.
-- **Trophies.** Once Queen Clam has been freed, she sits in the backdrop in her true colours, on a rock near
-  Clementine. Each freed boss adds itself the same way, so the screen shows progress (DESIGN-2D §13.2).
+
+- Clementine floats in open water surrounded by the menu and wandering fish. The title uses the gameplay bell model and beam.
+- Point at a word with the mouse or focus it with the keyboard or controller. The actual letters stop the beam, with a
+  tapered highlight on each lit stretch of edge. The spaces between the letters let light through.
+- Selecting an item fires Clementine's default shot toward its letters. Gold Murkling wake rings travel around the word's
+  outline after impact. The word then dissolves along the beam and the push wave clears the surrounding menu. Play
+  dives down to the jelly slots.
 
 **Mood**
 - It is calm, bright and underwater: teal water and warm Clementine light, with the game's own dark drawers.

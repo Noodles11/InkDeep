@@ -112,6 +112,18 @@ public class FiniteOpenSeaTests
     }
 
     [Fact]
+    public void A_planned_shaft_takes_her_down_anywhere_in_its_whole_funnel()
+    {
+        // (The funnel is drawn 6 m wide round the shaft: all of it is the way down, 0.246.0.)
+        var sea = SeaAt(FiniteReef.For(Seed), 1);
+        foreach (var shaft in sea.DiveSites)
+        {
+            Assert.Equal(shaft, sea.DiveLanding(shaft + new Vector2(5.5f, 0f)));
+            Assert.Null(sea.DiveLanding(shaft + new Vector2(6.5f, 0f)));
+        }
+    }
+
+    [Fact]
     public void Only_planned_shafts_are_diveable_and_land_at_their_world_coordinates()
     {
         var finite = FiniteReef.For(Seed);

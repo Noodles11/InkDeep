@@ -73,8 +73,9 @@ public sealed class OpenSea
     public const float DiveReach = 12f;
 
     const int DiveCells = (int)(DiveReach / ReefField.Cell);
-    /// <summary>How near Clementine must swim to a planned shaft before diving, in metres.</summary>
-    public const float ShaftUseRadius = 2f;
+    /// <summary>How near Clementine must swim to a planned shaft before diving, in metres: its whole funnel (0.246.0; 2 m
+    /// before, a third of the funnel drawn round it).</summary>
+    public const float ShaftUseRadius = 6f;
 
     /// <summary>
     /// Whether she may dive at a point (sea metres): her landing (Landing's first, narrowest search, cheap enough for

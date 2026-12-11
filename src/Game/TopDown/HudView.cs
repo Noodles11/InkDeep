@@ -49,6 +49,13 @@ public partial class HudView : Control
     /// was taken (s: its rise, its pause, its flight). The counter shows them only once they land.
     /// </summary>
     readonly List<Flight> _flights = new();
+    /// <summary>
+    /// Her light bombs (0.247.0): how many she has, the counter's pulse as one lands, and those bought on their way to it
+    /// (where each set off, its arc's bow, its age: the shells' rise, pause and flight).
+    /// </summary>
+    int _bombs;
+    float _bombPulse;
+    readonly List<(Vector2 From, float Side, float Age)> _bombFlights = new();
 
     sealed class Flight
     {
@@ -317,6 +324,16 @@ public partial class HudView : Control
         }
         _run = world.Run;
         _shells = world.Run.Shells;
+        _bombs = world.Run.LightBombs;
+        _bombPulse = Mathf.MoveToward(_bombPulse, 0f, dt * 2.5f);
+        for (int i = _bombFlights.Count - 1; i >= 0; i--)
+        {
+            var f = _bombFlights[i];
+            _bombFlights[i] = f with { Age = f.Age + dt };
+            if (f.Age + dt < RiseTime + HangTime + FlightTime) continue;
+            _bombFlights.RemoveAt(i);
+            _bombPulse = 1f;
+        }
         _time += dt;
         _adventure = world.Options.Adventure;
         _tier = world.LightTier;
@@ -416,7 +433,7 @@ public partial class HudView : Control
     {
         if (Danger <= 0) return;
         const int fs = 26;
-        var start = ShellIcon + new Vector2(70f, 9f);  // (right of her shells)
+        var start = BombIcon + new Vector2(58f, 9f);  // (right of her shells and bombs)
         float shake = 0.7f + 0.9f * Danger;
         var col = new Color(1f, 0.38f, 0.26f);
         for (int i = 0; i < Danger; i++)
@@ -471,6 +488,52 @@ public partial class HudView : Control
             var tumble = new Quaternion(new Vector3(0.3f, 1f, 0.2f).Normalized(), Mathf.Tau * e * f.Side + drift);
             var lie = f.Lie.Slerp(CounterLie, e * e * (3f - 2f * e)) * tumble;
             PlaceShell(f.Mesh, FlightAt(from, f.Side, e), size, lie.Normalized());
+        }
+    }
+
+    /// <summary>Her light bombs' counter: right of her shells'.</summary>
+    Vector2 BombIcon => ShellIcon + new Vector2(_adventure ? 58f : 76f, 0f);
+
+    /// <summary>Light bombs bought at that point of the screen (HUD units): each flies to the counter as a shell does, one after another.</summary>
+    public void CollectBombs(Vector2 from, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            _bombFlights.Add((from, _side * (0.7f + 0.3f * GD.Randf()), -0.09f * i));
+            _side = -_side;
+        }
+    }
+
+    /// <summary>A light bomb as the HUD draws it: a violet glow round a pale violet heart, a small gold-white X on it.</summary>
+    void DrawBombIcon(Vector2 c, float r, float alpha = 1f)
+    {
+        var violet = new Color(0.66f, 0.36f, 1f);
+        DrawCircle(c, r * 1.7f, violet with { A = 0.22f * alpha });
+        DrawCircle(c, r, violet with { A = alpha });
+        DrawCircle(c, r * 0.62f, new Color(0.86f, 0.72f, 1f, alpha));
+        float s = r * 0.42f;
+        var x = new Color(1f, 0.94f, 0.72f, alpha);
+        DrawLine(c + new Vector2(-s, -s), c + new Vector2(s, s), x, Mathf.Max(1.5f, r * 0.2f), true);
+        DrawLine(c + new Vector2(-s, s), c + new Vector2(s, -s), x, Mathf.Max(1.5f, r * 0.2f), true);
+    }
+
+    /// <summary>Her light bombs: the counter (swelling as one lands; those in flight not counted yet), and those flying to it.</summary>
+    void DrawBombs(Font font, float iconRadius, int fontSize)
+    {
+        float k2 = _bombPulse * _bombPulse;
+        var at = BombIcon;
+        if (k2 > 0.01f) DrawCircle(at, iconRadius * 1.6f * (1f + 0.35f * k2), new Color(0.8f, 0.6f, 1f, 0.35f * k2));
+        DrawBombIcon(at, iconRadius * (1f + 0.3f * k2));
+        int shown = Mathf.Max(_bombs - _bombFlights.Count, 0);
+        Outlined(font, at + new Vector2(iconRadius + 6f, fontSize * 0.36f + 2f * k2), shown.ToString(), (int)(fontSize * (1f + 0.3f * k2)), new Color(1f, 0.9f, 0.8f).Lerp(new Color(1f, 1f, 0.75f), k2));
+        foreach (var f in _bombFlights)
+        {
+            if (f.Age < 0f) continue;
+            float r = Mathf.Clamp(f.Age / RiseTime, 0f, 1f);
+            r = 1f - (1f - r) * (1f - r);
+            float e = FlightEase(Mathf.Clamp((f.Age - RiseTime - HangTime) / FlightTime, 0f, 1f));
+            var from = f.From + Vector2.Up * Rise * r;
+            DrawBombIcon(FlightAt(from, f.Side, e, at), iconRadius * Mathf.Lerp(Swell, 1f, e));
         }
     }
 
@@ -538,10 +601,10 @@ public partial class HudView : Control
         }
     }
 
-    /// <summary>Where a flight is at progress e (0 → 1): a quadratic arc from its start to the counter, bowed to one side.</summary>
-    Vector2 FlightAt(Vector2 from, float side, float e)
+    /// <summary>Where a flight is at progress e (0 → 1): a quadratic arc from its start to the counter (the shells' unless given), bowed to one side.</summary>
+    Vector2 FlightAt(Vector2 from, float side, float e, Vector2? counter = null)
     {
-        var to = ShellIcon;
+        var to = counter ?? ShellIcon;
         var d = to - from;
         var bow = new Vector2(-d.Y, d.X) * 0.22f * side;
         var mid = (from + to) * 0.5f + bow;
@@ -661,6 +724,7 @@ public partial class HudView : Control
         if (_adventure)
         {
             DrawLumens(font);
+            DrawBombs(font, 8f, 19);
             DrawDanger(font);
             DrawSetTransform(Vector2.Zero);
         }
@@ -679,6 +743,7 @@ public partial class HudView : Control
             // Shells still in flight are not counted yet.
             int shown = Mathf.Max(_shells - InFlight, 0);
             Outlined(font, c + new Vector2(26f, 8f + 3f * k2), shown.ToString(), fontSize, col);
+            DrawBombs(font, 11f, 26);
         }
 
         // The contextual action prompt, low in the middle.

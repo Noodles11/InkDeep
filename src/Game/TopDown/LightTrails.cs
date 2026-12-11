@@ -26,8 +26,8 @@ namespace OctoShoots.Game.TopDown;
 /// <para>
 /// Since 0.219.0 her shots' afterlight is neon (<see cref="Style.Neon"/>): light painting, a long exposure of the shot's
 /// glowing particle — a smooth line in a clean glow, saturated tube and white-hot thread, brightest a moment after the
-/// particle has passed (a delayed afterimage) and gone within a fifth of a second. The same neon draws the line a shot
-/// leaves stopped in a body it pierced (<see cref="Pierce"/>) and the streaks a hit throws (<see cref="Streak"/>).
+/// particle has passed (a delayed afterimage) and gone within a fifth of a second. The same neon draws the streaks a hit
+/// throws (<see cref="Streak"/>).
 /// </para>
 /// All of it is one mesh, built in one upload a frame.
 /// </summary>
@@ -73,8 +73,6 @@ public partial class LightTrails : Node3D
         public float Life;
         public bool Fed;
         public int Seed;
-        /// <summary>A pierce line: its width held (it does not narrow to her end, nor close in a head).</summary>
-        public bool Pierced;
     }
 
     sealed class Flare
@@ -236,20 +234,6 @@ public partial class LightTrails : Node3D
     }
 
     /// <summary>
-    /// A shot stopped in a body it pierced: a straight neon line from where it went in, on into the jelly, held a moment
-    /// (bright as it lands) and fading.
-    /// </summary>
-    public void Pierce(Vector3 from, Vector3 to, Color color, float strength, float life, float width)
-    {
-        if (from.DistanceTo(to) < 0.05f) return;
-        var trail = new Trail { Seed = _ids++ * 17, Life = life, Strength = strength, Color = color, Style = new Style(jag: 0f, width: width, neon: true) };
-        const int Segments = 4;
-        for (int i = 0; i <= Segments; i++) trail.Points.Add((from.Lerp(to, i / (float)Segments), _time, _ids++));
-        trail.Pierced = true;
-        _fading.Add(trail);
-    }
-
-    /// <summary>
     /// A fast shot ended here, flying along <paramref name="dir"/>: its afterimage is drawn on to this point (a shot is
     /// gone before it is drawn where it struck), or, for one gone before it was ever drawn, laid whole from
     /// <paramref name="from"/> (where it was fired from; none: not laid).
@@ -260,7 +244,7 @@ public partial class LightTrails : Node3D
         float nearest = 0.6f;
         foreach (var trail in _live.Values.Concat(_fading))
         {
-            if (!trail.Style.Neon || trail.Pierced || trail.Points.Count == 0) continue;
+            if (!trail.Style.Neon || trail.Points.Count == 0) continue;
             var (end, born, _) = trail.Points[^1];
             if (_time - born > 0.1f) continue;
             var off = (at - end) with { Y = 0f };
@@ -466,8 +450,8 @@ public partial class LightTrails : Node3D
                 _path.Add((at + twin, Width * st.Width * (0.6f + 0.4f * (1f - age)) * (strand == 1 ? 0.6f : 1f)));
                 fades.Add(NeonFade(age));
             }
-            if (!trail.Pierced) NarrowTail(_path);
-            Strokes(_path, fades, trail.Color, trail.Strength * (strand == 1 ? 0.7f : 1f), trail.Seed + strand * 13, roundHead: !trail.Pierced, neon: true);
+            NarrowTail(_path);
+            Strokes(_path, fades, trail.Color, trail.Strength * (strand == 1 ? 0.7f : 1f), trail.Seed + strand * 13, roundHead: true, neon: true);
         }
     }
 

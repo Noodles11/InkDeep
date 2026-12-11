@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Plane;
@@ -68,6 +69,17 @@ public partial class BlightView
     public void Shift(Vector3 by)
     {
         foreach (var implosion in _implosions) implosion.Node.Position += by;
+        foreach (var burst in _murklingBursts) burst.Shell.Position += by;
+        foreach (var shell in _murks) shell.Position += by;
+        foreach (var core in _rubyCores) core.Position += by;
+        foreach (var pole in _indigoCores)
+            if (pole is not null) pole.Position += by;
+        foreach (var division in _divisionViews)
+            if (division is { } view)
+            {
+                view.Shell.Position += by;
+                view.Core.Position += by;
+            }
     }
 
     /// <summary>
@@ -151,13 +163,32 @@ public partial class BlightView
     };
     enum RubyShell { Liquid, Comma, Tetrahedron, Magnet, Sphere }
 
+    static RubyShell ShellFor(Murkling m) => m.Kind == MurkKind.Teleporter ? RubyShell.Sphere
+        : !m.Sized || m.Kind == MurkKind.Backwake ? RubyShell.Liquid : m.Grade switch
+        {
+            MurkGrade.Lesser => RubyShell.Comma,
+            MurkGrade.Elite => RubyShell.Magnet,
+            _ => RubyShell.Tetrahedron,
+        };
+
+    Mesh MeshFor(RubyShell shell) => shell switch
+    {
+        RubyShell.Comma => MurklingShell.Comma,
+        RubyShell.Tetrahedron => MurklingShell.Tetrahedron,
+        RubyShell.Magnet => MurklingShell.Magnet,
+        _ => _sphere,
+    };
+
     /// <summary>
     /// A ruby murkling's look kept between frames: its tear, its bend, its core color,
     /// the way it was last swimming, how long its ripples have run, and how hard it is drawing her in.
     /// </summary>
     sealed class RubyLook
     {
-        public float Tear, Pull, Red, Ripple = -1f, Suck, Hit, CoreFill;
+        public float Tear, Pull, Red, Ripple = -1f, Suck, Hit, CoreFill, Wake;
+        /// <summary>Struck by her (BlightView.Hit): its shell shown this long whatever the light, and its recoil (1 → 0) from the shot's way.</summary>
+        public float Glimpse, Squash;
+        public Vector3 SquashDir = Vector3.Forward;
         public bool WasTriggered;
         public int LastRipple;
         public float? Heading;
@@ -177,11 +208,85 @@ public partial class BlightView
     /// <summary>Each slot's three ripples of its outline (made when first wanted).</summary>
     readonly List<MeshInstance3D[]?> _rubyRipples = new();
     ShaderMaterial? _rippleMat;
-    /// <summary>A dormant one's core against a lumen's heart (LightMote.Heart): as big as a lumen of middling worth.</summary>
-    const float CoreAsLumen = 0.9f;
-    /// <summary>Gold outlines overlap during exposure and for three beats as the Murkling wakes.</summary>
-    const float RippleLife = 0.5f, RippleGap = 0.18f, RippleGrow = 0.5f;
+    /// <summary>Red outlines thrown out for three beats as the Murkling turns alert (0.242.0; none while her light rouses it).</summary>
     readonly System.Runtime.CompilerServices.ConditionalWeakTable<Murkling, RubyLook> _rubyLooks = new();
+    /// <summary>This frame's faceted shells to outline (where, its shape, how strongly, red as it turns alert or else gold while aware): drawn by DrawWakeLines.</summary>
+    readonly List<(Vector3 At, Basis Shape, float Alpha, bool Alert)> _wakeOutlines = new();
+    MeshInstance3D? _wakeLines;
+    /// <summary>The outline's width on the screen (px at 900 tall), as the ripples' own line.</summary>
+
+    /// <summary>
+    /// The faceted shells' gold outlines (0.229.0): each one's silhouette, the convex hull of its four tips on the screen,
+    /// as a narrow band centred on it, so every edge of it shows whichever way the shell is turned.
+    /// </summary>
+    void DrawWakeLines()
+    {
+        var cam = GetViewport().GetCamera3D();
+        if (_wakeLines is null)
+        {
+            _wakeLines = new MeshInstance3D
+            {
+                Mesh = new ImmediateMesh(), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/murkling_wake_line.gdshader"), RenderPriority = 1 },
+            };
+            AddChild(_wakeLines);
+        }
+        var im = (ImmediateMesh)_wakeLines.Mesh;
+        im.ClearSurfaces();
+        if (cam is null || _wakeOutlines.Count == 0)
+        {
+            _wakeOutlines.Clear();
+            return;
+        }
+        float w = MurklingWake.LinePixels * GetViewport().GetVisibleRect().Size.Y / 900f;
+        var toView = cam.GlobalTransform.AffineInverse();
+        var tips = new Vector2[4];
+        im.SurfaceBegin(Mesh.PrimitiveType.Triangles);
+        foreach (var (at, shape, alpha, alert) in _wakeOutlines)
+        {
+            float depth = -(toView * at).Z;
+            if (depth <= 0.01f) continue;
+            for (int k = 0; k < 4; k++) tips[k] = cam.UnprojectPosition(at + shape * (MurklingShell.TetrahedronTips[k] * 0.96f));
+            var hull = Hull(tips);
+            var mid = Vector2.Zero;
+            foreach (var p in hull) mid += p;
+            mid /= hull.Count;
+            im.SurfaceSetColor(new Color(alert ? 1f : 0f, 1f, 1f, Mathf.Clamp(alpha, 0f, 1f)));
+            for (int i = 0; i < hull.Count; i++)
+            {
+                Vector2 a = hull[i], b = hull[(i + 1) % hull.Count];
+                var d = (b - a).Normalized();
+                var n = new Vector2(-d.Y, d.X);
+                if (n.Dot((a + b) * 0.5f - mid) < 0f) n = -n;
+                Vector3 P(Vector2 s) => cam.ProjectPosition(s, depth);
+                Vector3 a0 = P(a - d * w * 0.5f - n * w * 0.5f), a1 = P(a - d * w * 0.5f + n * w * 0.5f);
+                Vector3 b0 = P(b + d * w * 0.5f - n * w * 0.5f), b1 = P(b + d * w * 0.5f + n * w * 0.5f);
+                im.SurfaceAddVertex(a0); im.SurfaceAddVertex(b0); im.SurfaceAddVertex(b1);
+                im.SurfaceAddVertex(a0); im.SurfaceAddVertex(b1); im.SurfaceAddVertex(a1);
+            }
+        }
+        im.SurfaceEnd();
+        _wakeOutlines.Clear();
+    }
+
+    /// <summary>The convex hull of a few points (monotone chain), in order round it.</summary>
+    static List<Vector2> Hull(Vector2[] points)
+    {
+        var p = points.OrderBy(q => q.X).ThenBy(q => q.Y).ToArray();
+        var hull = new List<Vector2>();
+        static float Cross(Vector2 o, Vector2 a, Vector2 b) => (a.X - o.X) * (b.Y - o.Y) - (a.Y - o.Y) * (b.X - o.X);
+        for (int pass = 0; pass < 2; pass++)
+        {
+            int start = hull.Count;
+            foreach (var q in pass == 0 ? p : p.Reverse())
+            {
+                while (hull.Count >= start + 2 && Cross(hull[^2], hull[^1], q) <= 0f) hull.RemoveAt(hull.Count - 1);
+                hull.Add(q);
+            }
+            hull.RemoveAt(hull.Count - 1);
+        }
+        return hull;
+    }
 
     /// <summary>The elite murklings drawing her in this frame (x, z, reach, how hard): the post pass's hot air (CameraRig.SetPulls).</summary>
     public Vector4[] Pulls { get; } = new Vector4[4];
@@ -199,24 +304,22 @@ public partial class BlightView
     {
         var look = _rubyLooks.GetOrCreateValue(m);
         bool teleporter = m.Kind == MurkKind.Teleporter;
-        RubyShell shell = teleporter ? RubyShell.Sphere : !m.Sized || m.Kind == MurkKind.Backwake ? RubyShell.Liquid : m.Grade switch
-        {
-            MurkGrade.Lesser => RubyShell.Comma,
-            MurkGrade.Elite => RubyShell.Magnet,
-            _ => RubyShell.Tetrahedron,
-        };
+        var shell = ShellFor(m);
         bool magnet = shell == RubyShell.Magnet;
         bool tetrahedron = shell == RubyShell.Tetrahedron;
         look.Red = m.Awareness == MurklingAwareness.Triggered ? 1f : 0f;
+        look.Wake = Mathf.MoveToward(look.Wake, m.Awareness == MurklingAwareness.Aware ? 1f : 0f, dt * 8f);
         var motion = magnet ? m.Magnet : null;
         float curl = motion?.Curl ?? 0f;
         look.Suck = m.Sucking ? Mathf.Clamp(curl, 0f, 1f) : Mathf.MoveToward(look.Suck, 0f, dt * 4f);
         core.Visible = m.Present;
         float appearance = teleporter ? Mathf.SmoothStep(0f, 1f, m.TeleportAppearance(tick)) : 1f;
         float fade = m.Budding ? Mathf.Clamp(1f - m.Bud / m.BudTotal, 0f, 1f) : appearance;
-        float heart = Mathf.Lerp(LightMote.Heart * CoreAsLumen, LightMote.HeartWoken, look.Red);
+        float heart = Mathf.Lerp(LightMote.LumenHeart, LightMote.HeartWoken, look.Red);
         var coreAt = new Vector3(m.Position.X, LevelMap.SwimBand + LightMote.Lift, m.Position.Y);
-        view.Visible = RubyVisible(m);
+        look.Glimpse = Mathf.Max(0f, look.Glimpse - dt);
+        look.Squash = Mathf.Max(0f, look.Squash - dt / SquashTime);
+        view.Visible = RubyVisible(m) || m.Present && look.Glimpse > 0f;
         var ripples = slot < _rubyRipples.Count ? _rubyRipples[slot] : null;
         var indigo = slot < _indigoCores.Count ? _indigoCores[slot] : null;
         if (indigo is not null) indigo.Visible = false;
@@ -243,18 +346,13 @@ public partial class BlightView
             if (ripples is not null) foreach (var r in ripples) r.Visible = false;
             if ((teleporter || tetrahedron) && m.Windup is > 0f and <= BlightTuning.SnapSeconds)
                 coreBright *= 1f + Mathf.Sin(Mathf.Pi * m.Windup / BlightTuning.SnapSeconds);
-            if (core.Visible) LightMote.Set(core, coreAt, coreRed, heart, corePulse * fade * coreBright);
+            // (Its shell unseen, its core still looks as it does inside the shell, as every lumen does: 0.238.0.)
+            if (core.Visible) LightMote.Set(core, coreAt, coreRed, heart, corePulse * fade * coreBright, LightMote.LumenClip);
             return;
         }
 
         view.MaterialOverride = RubyMaterial();
-        var mesh = shell switch
-        {
-            RubyShell.Comma => MurklingShell.Comma,
-            RubyShell.Tetrahedron => MurklingShell.Tetrahedron,
-            RubyShell.Magnet => MurklingShell.Magnet,
-            _ => (Mesh)_sphere,
-        };
+        var mesh = MeshFor(shell);
         if (view.Mesh != mesh) view.Mesh = mesh;
         view.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         float scale = m.Budding ? m.ShellRadius * Mathf.Max(0.05f, BlobGrowth(1f - m.Bud / m.BudTotal)) : m.ShellRadius;
@@ -301,7 +399,7 @@ public partial class BlightView
             ? new Vector3(1f - 0.07f * look.Pull, 1f, 1f + 0.16f * look.Pull + 0.08f * look.Tear)
             : Vector3.One;
         var basis = rotation * Basis.FromScale(stretch * scale);
-        view.Basis = basis;
+        view.Basis = look.Squash > 0f ? Recoil(look) * basis : basis;
         view.Position = at;
         view.SetInstanceShaderParameter("fade", appearance);
         var fins = motion is null ? System.Numerics.Vector2.Zero : motion.FinOffset / m.Full;
@@ -312,6 +410,8 @@ public partial class BlightView
         }
         Shape(view, m, look, axis, shell);
         if (magnet) view.SetInstanceShaderParameter("swim", new Vector3(fins.X, fins.Y, 0f));
+        // (A faceted shell's bevels miss some of its silhouette's edges: its gold outline is traced on the screen.)
+        if (tetrahedron && look.Wake > 0.01f) _wakeOutlines.Add((at, basis, look.Wake, false));
         float blink = (teleporter || tetrahedron && look.RamCorner >= 0) && m.Windup is > 0f and <= BlightTuning.SnapSeconds
             ? Mathf.Sin(Mathf.Pi * m.Windup / BlightTuning.SnapSeconds)
             : 0f;
@@ -322,29 +422,36 @@ public partial class BlightView
         var hook = shell == RubyShell.Comma ? basis * MurklingShell.CommaHook : Vector3.Zero;
         Tube(m, slot, m.Clinging, at + hook + Vector3.Up * 0.05f, playerAt + Vector3.Up * 0.05f);
         UpdateMurklingRipples(m, look, dt);
-        int newest = look.Ripple < 0f ? -1 : Mathf.Min(look.LastRipple, Mathf.FloorToInt(look.Ripple / RippleGap));
+        int newest = look.Ripple < 0f ? -1 : Mathf.Min(look.LastRipple, Mathf.FloorToInt(look.Ripple / MurklingWake.Gap));
         if (newest >= 0 && ripples is null)
         {
             while (_rubyRipples.Count <= slot) _rubyRipples.Add(null);
             _rippleMat ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/murkling_ripple.gdshader"), RenderPriority = 1 };
-            ripples = _rubyRipples[slot] = new MeshInstance3D[3];
-            for (int r = 0; r < 3; r++)
+            ripples = _rubyRipples[slot] = new MeshInstance3D[MurklingWake.RingCount];
+            for (int r = 0; r < ripples.Length; r++)
             {
                 ripples[r] = new MeshInstance3D { Mesh = _sphere, MaterialOverride = _rippleMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
                 AddChild(ripples[r]);
             }
         }
         if (ripples is not null)
-            for (int r = 0; r < 3; r++)
+            for (int r = 0; r < ripples.Length; r++)
             {
                 var ripple = ripples[r];
                 int beat = newest - r;
-                float t = (look.Ripple - beat * RippleGap) / RippleLife;
+                float t = MurklingWake.Progress(look.Ripple, beat);
                 ripple.Visible = beat >= 0 && t is >= 0f and < 1f;
                 if (!ripple.Visible) continue;
-                float grow = 1f - (1f - t) * (1f - t);
+                float scaleOut = 1f + MurklingWake.Expansion(t);
+                float alpha = MurklingWake.Opacity(t);
+                if (tetrahedron)
+                {
+                    ripple.Visible = false;
+                    _wakeOutlines.Add((at, basis * Basis.FromScale(Vector3.One * scaleOut), alpha, true));
+                    continue;
+                }
                 if (ripple.Mesh != mesh) ripple.Mesh = mesh;
-                ripple.Basis = basis * Basis.FromScale(Vector3.One * (1f + RippleGrow * grow));
+                ripple.Basis = basis * Basis.FromScale(Vector3.One * scaleOut);
                 ripple.Position = at;
                 Shape(ripple, m, look, axis, shell);
                 ripple.SetInstanceShaderParameter("core_look", new Vector3(0f, magnet ? 1f : 0f, 1f));
@@ -353,7 +460,7 @@ public partial class BlightView
                     MurklingShell.SetMagnetCurl(ripple, curl);
                     ripple.SetInstanceShaderParameter("swim", new Vector3(fins.X, fins.Y, 0f));
                 }
-                ripple.SetInstanceShaderParameter("fade", (1f - t) * (1f - t));
+                ripple.SetInstanceShaderParameter("fade", alpha);
             }
         coreAt = at + Vector3.Up * LightMote.Lift;
         float edge = scale;
@@ -397,14 +504,23 @@ public partial class BlightView
         LightMote.Set(core, coreAt, coreRed, heart, corePulse * fade * coreBright, Mathf.Max(edge, 0.01f));
     }
 
+    /// <summary>How long a struck shell takes to spring back (s), and how far it is pressed along the shot at first.</summary>
+    const float SquashTime = 0.15f, SquashDepth = 0.12f;
+
+    /// <summary>A struck shell pressed in along the shot's way and bulging across it, springing back (0.242.0).</summary>
+    static Basis Recoil(RubyLook look)
+    {
+        float k = look.Squash * look.Squash;
+        var d = look.SquashDir;
+        var side = new Vector3(-d.Z, 0f, d.X);
+        var frame = new Basis(d, Vector3.Up, side);
+        return frame * Basis.FromScale(new Vector3(1f - SquashDepth * k, 1f, 1f + 0.5f * SquashDepth * k)) * frame.Inverse();
+    }
+
     static void UpdateMurklingRipples(Murkling m, RubyLook look, float dt)
     {
-        if (m.Awareness == MurklingAwareness.Aware)
-        {
-            look.Ripple = (m.IlluminationTicks - 1) * PlaneWorld.Dt;
-            look.LastRipple = int.MaxValue;
-        }
-        else if (!m.Activated)
+        // (No rings while her light rouses it, only the red burst as it turns alert: 0.242.0.)
+        if (!m.Activated)
             look.Ripple = -1f;
         else if (!look.WasTriggered)
         {
@@ -412,14 +528,14 @@ public partial class BlightView
             if (look.Ripple < 0f)
             {
                 look.Ripple = 0f;
-                look.LastRipple = 2;
+                look.LastRipple = MurklingWake.RingCount - 1;
             }
-            else look.LastRipple = Mathf.FloorToInt(look.Ripple / RippleGap) + 3;
+            else look.LastRipple = Mathf.FloorToInt(look.Ripple / MurklingWake.Gap) + MurklingWake.RingCount;
         }
         else if (look.Ripple >= 0f)
         {
             look.Ripple += dt;
-            if (look.Ripple >= look.LastRipple * RippleGap + RippleLife) look.Ripple = -1f;
+            if (look.Ripple >= look.LastRipple * MurklingWake.Gap + MurklingWake.Life) look.Ripple = -1f;
         }
         look.WasTriggered = m.Activated;
     }
@@ -512,6 +628,7 @@ public partial class BlightView
         view.SetInstanceShaderParameter("tear", look.Tear);
         view.SetInstanceShaderParameter("seed", m.Seed);
         view.SetInstanceShaderParameter("red", look.Red);
+        view.SetInstanceShaderParameter("wake", look.Wake);
         view.SetInstanceShaderParameter("suck", look.Suck);
         view.SetInstanceShaderParameter("contoured", shell == RubyShell.Liquid ? 0f : 1f);
         view.SetInstanceShaderParameter("tetrahedral", shell == RubyShell.Tetrahedron ? 1f : 0f);

@@ -2,13 +2,16 @@
 // The camera-facing quad takes the heart radius in metres. Clip trims the light at a core's shell.
 // Red changes the hue from gold-white to ruby. Bright scales the pulse and fade.
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 
 instance uniform float red = 0.0;
 instance uniform float radius = 0.11;
 instance uniform float bright = 1.0;
 instance uniform float clip = 0.0;
 instance uniform float indigo = 0.0;
+// A light bomb (0.247.0): violet, a small X on its heart. Flash is its pulse: at 1 it is a lumen's gold-white, its X black (0.248.0).
+instance uniform float bomb = 0.0;
+instance uniform float flash = 0.0;
 uniform float half_size = 0.6;
 uniform float spill_wide = 2.4;
 uniform float dither_cell = 2.0;
@@ -49,9 +52,19 @@ void fragment() {
 	vec3 spill_col = mix(vec3(1.0, 0.82, 0.5), vec3(0.91, 0.017, 0.104), red);
 	heart_col = mix(heart_col, vec3(0.41, 0.32, 1.0), indigo);
 	spill_col = mix(spill_col, vec3(0.18, 0.07, 0.82), indigo);
+	heart_col = mix(heart_col, mix(vec3(0.42, 0.15, 0.85), heart_col, flash), bomb);
+	spill_col = mix(spill_col, mix(vec3(0.52, 0.16, 0.92), spill_col, flash), bomb);
 	vec3 c = heart_col * heart * heart_gain + spill_col * spill * mix(0.35, 0.2, red);
+	if (bomb > 0.0) {
+		// The X: two strokes along the heart's diagonals, out to about two thirds of its radius.
+		vec2 v = (UV - 0.5) * 2.0 * draw_half / draw_radius;
+		float arm = abs(abs(v.x) - abs(v.y)) * 0.7071;
+		float x = (1.0 - smoothstep(0.12, 0.2, arm)) * (1.0 - smoothstep(0.62, 0.72, max(abs(v.x), abs(v.y))));
+		c = mix(c, vec3(1.0, 0.8, 0.38) * 1.3 * (1.0 - flash), x * bomb);
+	}
 	if (clip > 0.0) c *= step(off, clip);
 	ALBEDO = c * bright;
-	// Draw the motes as transparent light after the darkness pass.
-	ALPHA = 1.0;
+	// Draw the motes as transparent light after the darkness pass: added (alpha 0, premultiplied), except a light bomb's
+	// heart, which covers what lies behind it so its violet and its X read even in her beam (0.249.0).
+	ALPHA = bomb * clamp(heart, 0.0, 1.0) * (clip > 0.0 ? step(off, clip) : 1.0);
 }

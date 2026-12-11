@@ -2,12 +2,12 @@ using System.Collections.Generic;
 using Godot;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Plane;
+using SVec = System.Numerics.Vector2;
 
 namespace OctoShoots.Game.TopDown;
 
 /// <summary>
-/// Freed murklings' cores (docs/LIGHT-AND-GRAPH.md §4.2; PlaneWorld.Cores): each a soft ball of her light where
-/// it was freed (light_core.gdshader), swelling and thinning out over its second.
+/// Freed Murkling cores. Ruby cores keep the pose and the same light mote material they had inside the shell.
 /// </summary>
 public partial class CoreView : Node3D
 {
@@ -15,6 +15,9 @@ public partial class CoreView : Node3D
     const float SizeNew = 0.55f, SizeGone = 1.5f, Lift = 0.25f;
 
     readonly List<MeshInstance3D> _pool = new();
+    readonly Dictionary<PlaneCore, MeshInstance3D> _settled = new();
+    readonly HashSet<PlaneCore> _seen = new();
+    readonly List<PlaneCore> _gone = new();
     SphereMesh _mesh = null!;
     ShaderMaterial _material = null!;
 
@@ -27,21 +30,34 @@ public partial class CoreView : Node3D
     public void Sync(PlaneWorld world)
     {
         var cores = world.Cores;
-        while (_pool.Count < cores.Count)
-        {
-            var view = new MeshInstance3D { Mesh = _mesh, MaterialOverride = _material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-            AddChild(view);
-            _pool.Add(view);
-        }
-        _material.SetShaderParameter("tint", OctoShoots.Game.Fx.HerColor.Light);
+        _seen.Clear();
+        int i = 0;
         var viewport = GetViewport();
         var camera = viewport.GetCamera3D();
-        for (int i = 0; i < _pool.Count; i++)
+        _material.SetShaderParameter("tint", OctoShoots.Game.Fx.HerColor.Light);
+        foreach (var core in cores)
         {
-            var view = _pool[i];
-            view.Visible = i < cores.Count;
-            if (!view.Visible) continue;
-            var core = cores[i];
+            if (core.Settled)
+            {
+                var pose = core.MainPose ?? new CoreMotePose(SVec.Zero, LevelMap.SwimBand + LightMote.Lift,
+                    core.Triggered ? 1f : 0f, core.Triggered ? LightMote.HeartWoken : LightMote.Heart, LightMote.Steady, 0f, 0f);
+                if (!_settled.TryGetValue(core, out var mote))
+                {
+                    mote = MakeMote();
+                    _settled.Add(core, mote);
+                }
+                mote.Position = At(core, pose);
+                _seen.Add(core);
+                continue;
+            }
+            if (i == _pool.Count)
+            {
+                var node = new MeshInstance3D { Mesh = _mesh, MaterialOverride = _material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+                AddChild(node);
+                _pool.Add(node);
+            }
+            var view = _pool[i++];
+            view.Visible = true;
             float k = core.Fade;
             float size = Mathf.Lerp(SizeNew, SizeGone, Mathf.Sqrt(k)) * (core.Light >= CoreTuning.PrimeLight ? 1.8f : 1f);
             view.Position = new Vector3(core.Position.X, LevelMap.SwimBand + Lift, core.Position.Y);
@@ -54,5 +70,44 @@ public partial class CoreView : Node3D
             view.Scale = Vector3.One * size;
             view.SetInstanceShaderParameter("fade", k);
         }
+        for (; i < _pool.Count; i++) _pool[i].Visible = false;
+        foreach (var core in _settled.Keys)
+            if (!_seen.Contains(core)) _gone.Add(core);
+        foreach (var core in _gone)
+        {
+            _settled[core].QueueFree();
+            _settled.Remove(core);
+        }
+        _gone.Clear();
+    }
+
+    static Vector3 At(PlaneCore core, CoreMotePose pose) => new(core.Position.X + pose.Offset.X, pose.Y, core.Position.Y + pose.Offset.Y);
+
+    internal static void Preserve(PlaneCore core, MeshInstance3D? main, MeshInstance3D? pole)
+    {
+        if (main is not null) core.MainPose = ReadPose(main);
+        if (pole is { Visible: true }) core.OtherPolePose = ReadPose(pole);
+
+        CoreMotePose ReadPose(MeshInstance3D source)
+        {
+            var at = source.Position;
+            return new CoreMotePose(new SVec(at.X - core.Position.X, at.Z - core.Position.Y), at.Y,
+                Read("red", 0f), Read("radius", LightMote.Heart), Read("bright", LightMote.Steady), Read("clip", 0f), Read("indigo", 0f));
+
+            float Read(string name, float fallback)
+            {
+                var value = source.GetInstanceShaderParameter(name);
+                return value.VariantType == Variant.Type.Nil ? fallback : value.AsSingle();
+            }
+        }
+    }
+
+    /// <summary>A dropped core is a lumen like any other (0.237.0): one gold mote where the core was, never red.</summary>
+    MeshInstance3D MakeMote()
+    {
+        var view = LightMote.Make();
+        AddChild(view);
+        LightMote.Set(view, Vector3.Zero, 0f, LightMote.LumenHeart, LightMote.Steady, LightMote.LumenClip);
+        return view;
     }
 }

@@ -211,6 +211,7 @@ public sealed class PlaneShot
     internal HeavyImpact? HeavyImpact;
     internal bool SplitSpent, RicochetSplitSpent;
     internal (Vector2 From, Vector2 At)? PendingObstacle;
+    internal bool PendingSceneContact;
     public float Knock = 1f;
     /// <summary>How long a bubble has hovered (drifting below BubbleStop), and how long it will before it pops.</summary>
     public float Rest, Hover = 1f;
@@ -282,6 +283,9 @@ public static class PearlRitual
 
 public sealed partial class PlaneWorld
 {
+    /// <summary>A scene can supply a first contact along a shot's unobstructed step, for obstacles outside the level map.</summary>
+    [field: NonSerialized] public Func<Vector2, Vector2, Vector2?>? ShotSceneContact { private get; set; }
+
     public List<PlaneMob> Mobs { get; } = new();
     public List<PlaneShot> Shots { get; } = new();
     public List<PlanePearl> Pearls { get; } = new();
@@ -384,7 +388,10 @@ public sealed partial class PlaneWorld
         for (float s = 0.5f; s < d; s += 0.5f)
         {
             var q = Vector2.Lerp(a, b, s / d);
-            if (!Map.IsOpen(q) || _rocks.Any(r => r.Contains(q))) return false;
+            if (!Map.IsOpen(q)) return false;
+            // (A plain loop, as Stops: asked thousands of times a frame, and a lambda would make garbage each time.)
+            for (int i = 0; i < _rocks.Count; i++)
+                if (_rocks[i].Contains(q)) return false;
         }
         // (A grown kelp's stalk stands in the way: PlaneFlora.cs.)
         // (And local water: a brine pool's surface, thick silt: PlaneWaterPockets.cs.)
@@ -1187,6 +1194,7 @@ public sealed partial class PlaneWorld
                 shot.PendingObstacle = null;
                 ResolveShotObstacle(shot, SafeNormalize(shot.Velocity), pending.From, pending.At);
             }
+            if (shot.PendingSceneContact && shot.Life > 0f) Pop(shot, shot.Velocity);
             if (shot.Life > 0f && shot.Traveled + 0.0001f >= shot.Range) Pop(shot);
         }
         Shots.RemoveAll(s => s.Fast && s.Life <= 0f);
@@ -1303,7 +1311,19 @@ public sealed partial class PlaneWorld
         Vector2 next = FirstBlocked(shot.Line, shot.Line + dir * distance, shot.Radius);
         if (shot.Fast)
             next = FastShotEnd(shot, next, shot.Line);
-        else if (ResolveShotObstacle(shot, dir, shot.Line, next))
+        if (ShotSceneContact?.Invoke(shot.Line, next) is { } contact)
+        {
+            if (!shot.Fast)
+            {
+                shot.Position = shot.Line = contact;
+                Pop(shot, dir);
+                return;
+            }
+            next = contact;
+            shot.PendingObstacle = null;
+            shot.PendingSceneContact = true;
+        }
+        else if (!shot.Fast && ResolveShotObstacle(shot, dir, shot.Line, next))
             return;
         float flown = shot.Traveled;
         shot.Traveled += Vector2.Distance(shot.Line, next);
@@ -1417,6 +1437,7 @@ public sealed partial class PlaneWorld
         float damage = shot.Damage * GrowFactor(shot) * PlaneCombatTuning.CavitationDamage * (depth ? PlaneCombatTuning.DepthChargeDamage : 1f);
         var at = shot.Position;
         Events.Add(new PlaneEvent(PlaneEventType.Cavitation, at, Vector2.Zero, reach));
+        FlashBlast(at, reach);
         if (Options.Gun) ShoveWave(at, reach, depth ? 3f : 1.5f);
         BurstOnCorruption(at, reach, damage, cleanse: false);
         foreach (var mob in Mobs)

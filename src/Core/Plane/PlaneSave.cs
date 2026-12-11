@@ -71,6 +71,8 @@ public sealed partial class PlaneWorld
         foreach (var stone in ChargeStones) stone.KeepFull(Lights);
         // What happened in the step before it was saved has been seen already.
         Events.Clear();
+        MurklingDefeats.Clear();
+        ClearLocalWater();
     }
 
     void DoubleSavedMobHealth()

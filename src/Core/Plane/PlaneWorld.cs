@@ -32,6 +32,8 @@ public struct PlaneInput
     public bool Dive;
     /// <summary>Pressed: her glow out, or back on (PlaneWorld.GlowOff).</summary>
     public bool ToggleGlow;
+    /// <summary>Pressed: drop a light bomb where she is (PlaneLightBombs.cs).</summary>
+    public bool DropBomb;
 }
 
 /// <summary>Clementine on the locked depth band: a 2D body (DESIGN-TOPDOWN §2.2).</summary>
@@ -46,6 +48,8 @@ public sealed class PlaneBody
     public Vector2 GooOut;
     public Vector2 PrevPosition;
     public Vector2 Velocity;
+    /// <summary>What shoved her this step (m/s): her shots' recoil and the knock of hits (PlaneWorld.Push). The camera leans along it.</summary>
+    public Vector2 Pushed;
     public Vector2 LastMoveDir = -Vector2.UnitY;
     public Vector2 Aim = -Vector2.UnitY;
     public bool WasMoving;
@@ -158,10 +162,12 @@ public enum PlaneEventType { JetStarted, DashStarted, HitWall, Shot, MobHit, Mob
     /// the creature can be seen). Only the floating numbers read it (DamageNumbers gathers it into one number).</summary>
     LightBurned,
     /// <summary>Her light reached a new tier this dive (PlaneLightTiers.cs; Size: the tier, at where she gathered it).</summary>
-    LightTierReached }
+    LightTierReached,
+    /// <summary>Her light bombs (PlaneLightBombs.cs): bought at a shop (at the stand; Size: how many), they fly to her counter.</summary>
+    LightBombsTaken }
 
 /// <summary>What hurt Clementine (the killing blow names what ended a run; saved by number, so Gloomvine stays though nothing deals it now).</summary>
-public enum DamageSource { None, PufferNeedle, PufferSpines, BossPearl, RoyalPearl, BossSnap, BossContact, Murkling, MurkShot, Gloomvine, Blightroot, Blotter, Thumpsquirt, Lashjaw, Curse, Hearthguard, Leak, LeakWater, Debris, Dart, Mantis, BossTentacle, HollowMoon }
+public enum DamageSource { None, PufferNeedle, PufferSpines, BossPearl, RoyalPearl, BossSnap, BossContact, Murkling, MurkShot, Gloomvine, Blightroot, Blotter, Thumpsquirt, Lashjaw, Curse, Hearthguard, Leak, LeakWater, Debris, Dart, Mantis, BossTentacle, HollowMoon, LightBomb }
 
 /// <summary>
 /// Direction: for ShotPopped, the unit direction from the bubble's centre to where its film gave way. Size: a popped
@@ -284,10 +290,20 @@ public sealed partial class PlaneWorld
     /// <summary>Her cruising speed: the tuning's, times her speed stat (Squid Ink Espresso, Dolphin Fin, Sea Cucumber…).</summary>
     public float CruiseSpeed => Tuning.PlaneCruiseSpeed * Run.Loadout.Stats.Speed;
 
+    /// <summary>Shoves her (her recoil, a hit's knock), noted in Player.Pushed for the camera.</summary>
+    void Push(Vector2 by)
+    {
+        Player.Velocity += by;
+        Player.Pushed += by;
+    }
+
     public void Step(in PlaneInput input)
     {
         Events.Clear();
+        MurklingDefeats.Clear();
+        Player.Pushed = Vector2.Zero;
         if (Defeated || RunWon) return;
+        StepFlashes();
         PlaceStartingMurklings();
         Tick++;
         // Her light's physics in this water first (PlaneOptics.cs, LIGHT-WORLD.md): her shots and her beam both take it.
@@ -424,6 +440,7 @@ public sealed partial class PlaneWorld
         SyncMurklingThreats();
         StepOralArmSnap(input);
         StepCombat(input);
+        StepLightBombs(input.DropBomb);
         if (input.ToggleGlow && !Options.BeamOnly && !Options.SwitchableLight && !Defeated)
         {
             GlowOff = !GlowOff;
@@ -463,6 +480,8 @@ public sealed partial class PlaneWorld
         StepFauna();
         StepTraits();
         FinishFastShots();
+        StepLocalWater();
+        StepBodies();
         // What she found for the Sea-pedia this step (PlaneCodex.cs).
         StepCodex();
         // Newly formed Murklings join the others after the simulation has stepped their parents.

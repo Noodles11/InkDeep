@@ -625,7 +625,7 @@ public sealed partial class PlaneWorld
                         {
                             var away = SafeNormalize(p.Position - near);
                             if (away == Vector2.Zero) away = SafeNormalize(p.Position - v.Position);
-                            if (HurtPlayer(AdventureTuning.LeakSting, away, DamageSource.Leak)) p.Velocity += away * AdventureTuning.LeakKnock;
+                            if (HurtPlayer(AdventureTuning.LeakSting, away, DamageSource.Leak)) Push(away * AdventureTuning.LeakKnock);
                         }
                     }
                     foreach (var shot in Shots)
@@ -902,9 +902,9 @@ public sealed partial class PlaneWorld
         m.Velocity = MoveToward(m.Velocity, SafeNormalize(wish) * pace, BlightTuning.MurkAcceleration * Dt);
         Move(ref m.Position, ref m.Velocity, m.Body, report: false);
 
-        if (Vector2.Distance(m.Position, p.Position) < m.Radius + Radius)
+        if (TouchesHer(m, Vector2.Distance(m.Position, p.Position)))
         {
-            if (HurtPlayer(BlightTuning.ContactDamage * MurklingDamageScale(m), dir, DamageSource.Murkling)) p.Velocity += dir * AdventureTuning.SpikedKnock;
+            if (HurtPlayer(BlightTuning.ContactDamage * MurklingDamageScale(m), dir, DamageSource.Murkling)) Push(dir * AdventureTuning.SpikedKnock);
             m.Velocity -= dir * AdventureTuning.SpikedKnock * 0.5f;
         }
         m.ThrowAge += Dt;
@@ -928,7 +928,7 @@ public sealed partial class PlaneWorld
         m.Target = chase ? p.Position : m.Position;
         m.Velocity = MoveToward(m.Velocity, wish, BlightTuning.MurkAcceleration * Dt);
         Move(ref m.Position, ref m.Velocity, m.Radius, report: false);
-        if (d < m.Radius + Radius && p.DashInvulnerableTimer <= 0f && p.ShieldTimer <= 0f && LesserClingers < MurkFishTuning.MaxClinging)
+        if (TouchesHer(m, d) && p.DashInvulnerableTimer <= 0f && p.ShieldTimer <= 0f && LesserClingers < MurkFishTuning.MaxClinging)
         {
             m.Clinging = true;
             m.ClingOffset = SafeNormalize(m.Position - p.Position) * (Radius * 0.85f);

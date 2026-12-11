@@ -14,10 +14,11 @@ namespace OctoShoots.Game.TopDown;
 /// into rays by her pearls is drawn as one fan where its rays touch or nearly do: a single row across all of them, its
 /// rays' colours blended along it, so no seam or dark gap shows between them (the rays still strike on their own).
 /// </summary>
-sealed class ReefBeamField
+sealed class ReefBeamField(float raySpacing = 0.17f, float contactScale = 1f)
 {
+    public delegate float RayTrace(SVec from, SVec direction, float range, out bool hit);
+
     const int Header = 4, MaxSegments = 128, Width = Header + MaxSegments + 1;
-    const float RaySpacing = 0.17f;
     const float ShortContact = 0.4f, FullContact = 2.4f;
     const float NeighbourDistance = 0.54f, MaxContactGap = 2.0f;
     static readonly StringName FieldName = "reef_beam_field", CountName = "reef_beam_count", BoundsName = "reef_beam_bounds";
@@ -34,7 +35,8 @@ sealed class ReefBeamField
     ImageTexture? _texture;
     int _capacity, _count;
 
-    public void Sync(PlaneWorld world, ReefLightContour? contour, Func<SVec, bool>? terrain)
+    public void Sync(PlaneWorld world, ReefLightContour? contour = null, Func<SVec, bool>? terrain = null,
+        RayTrace? trace = null, Func<SVec, bool>? joinsContact = null)
     {
         _active.Clear();
         foreach (var light in world.Lights.All)
@@ -58,7 +60,7 @@ sealed class ReefBeamField
             float span = beam.LineRadius > 0f ? MathF.Atan2(beam.LineRadius * 1.3f, 0.28f) : beam.HalfAt(beam.Range) * 1.10f;
             span = Math.Clamp(span, 0.001f, MathF.PI * 0.5f);
             // An even number of segments keeps one ray along the beam axis, including for a narrow lance.
-            int segments = Math.Clamp(2 * (int)MathF.Ceiling(span * beam.Range / RaySpacing), 12, MaxSegments);
+            int segments = Math.Clamp(2 * (int)MathF.Ceiling(span * beam.Range / raySpacing), 12, MaxSegments);
             var tint = axisCount > 0 ? _axes[firstAxis].Tint : Tint(world, beam);
             bool blend = false;
             for (int k = 1; k < axisCount; k++) blend |= _axes[firstAxis + k].Tint != tint;
@@ -75,18 +77,21 @@ sealed class ReefBeamField
                 float angle = span * (2f * i / segments - 1f);
                 var (sin, cos) = MathF.SinCos(angle);
                 var direction = new SVec(cos * beam.Direction.X - sin * beam.Direction.Y, sin * beam.Direction.X + cos * beam.Direction.Y);
-                float reach = world.LineReach(beam.Position, direction, beam.Range, out bool hit, terrain);
+                bool hit;
+                float reach = trace is not null ? trace(beam.Position, direction, beam.Range, out hit)
+                    : world.LineReach(beam.Position, direction, beam.Range, out hit, terrain);
                 var at = beam.Position + direction * reach;
                 float side = beam.LineRadius > 0f ? MathF.Abs(sin) * reach / beam.LineRadius
                     : MathF.Abs(angle) / MathF.Max(1e-4f, MathF.Min(1.5f, beam.HalfAt(reach)));
                 var ahead = at + direction * 0.07f;
-                bool wall = side < 1.08f && hit && (terrain?.Invoke(ahead) ?? world.StopsLight(ahead));
+                // (A creature's body it stopped at takes its contact as the reef does: 0.234.0.)
+                bool wall = side < 1.08f && hit && (trace is not null || (terrain?.Invoke(ahead) ?? world.StopsLight(ahead)) || AtBody(world, at));
                 _hits[i] = at;
                 Put(values, Header + i, reach, wall ? 1f : 0f, 0f, blend ? Pack(FanTint(firstAxis, axisCount, angle)) : 0f);
                 low = SVec.Min(low, at);
                 high = SVec.Max(high, at);
             }
-            ShapeContacts(beam, values, segments, contour);
+            ShapeContacts(beam, values, segments, contour, joinsContact);
         }
 
         _image!.SetData(Width, _capacity, false, Image.Format.Rgbaf, _packed);
@@ -94,6 +99,15 @@ sealed class ReefBeamField
         RenderingServer.GlobalShaderParameterSet(BoundsName, new Vector4(low.X - 0.6f, low.Y - 0.6f, high.X + 0.6f, high.Y + 0.6f));
         _count = _drawn.Count;
         RenderingServer.GlobalShaderParameterSet(CountName, _count);
+    }
+
+    /// <summary>Whether a ray's stop lies on the rim of a body in her light's way (PlaneWorld.LightBodies: the rays stop at 0.85 of one).</summary>
+    static bool AtBody(PlaneWorld world, SVec at)
+    {
+        var bodies = world.LightBodies;
+        for (int b = 0; b < bodies.Count; b++)
+            if (SVec.Distance(at, bodies[b].At) <= bodies[b].R * 0.85f + 0.05f) return true;
+        return false;
     }
 
     static Color Tint(PlaneWorld world, LightEmitter beam)
@@ -227,7 +241,7 @@ sealed class ReefBeamField
         RenderingServer.GlobalShaderParameterSet(FieldName, _texture);
     }
 
-    void ShapeContacts(LightEmitter beam, Span<float> row, int lastRay, ReefLightContour? contour)
+    void ShapeContacts(LightEmitter beam, Span<float> row, int lastRay, ReefLightContour? contour, Func<SVec, bool>? joinsContact)
     {
         for (int first = 0; first <= lastRay;)
         {
@@ -245,20 +259,23 @@ sealed class ReefBeamField
                 var b = _hits[end + 1];
                 float gap = SVec.Distance(a, b);
                 // Rays at either side of a shadow may hit different parts of the reef.
-                if (gap > MaxContactGap || gap > NeighbourDistance && contour?.NearEdge((a + b) * 0.5f, 0.28f) != true) break;
+                var middle = (a + b) * 0.5f;
+                bool linked = gap <= MaxContactGap * contactScale && (joinsContact?.Invoke(middle)
+                    ?? (gap <= NeighbourDistance || contour?.NearEdge(middle, 0.28f) == true));
+                if (!linked) break;
                 _arcLength[end + 1] = _arcLength[end] + gap;
                 end++;
             }
 
             float length = _arcLength[end];
-            float size = MathUtil.Smoothstep((length - ShortContact) / (FullContact - ShortContact));
+            float size = MathUtil.Smoothstep((length / contactScale - ShortContact) / (FullContact - ShortContact));
             if (size > 0f)
             {
                 float centre = length * 0.5f;
                 int mid = first;
                 while (_arcLength[mid + 1] < centre) mid++;
                 float blend = (centre - _arcLength[mid]) / (_arcLength[mid + 1] - _arcLength[mid]);
-                float peak = size * ContactHeight(beam, SVec.Lerp(_hits[mid], _hits[mid + 1], blend));
+                float peak = size * contactScale * ContactHeight(beam, SVec.Lerp(_hits[mid], _hits[mid + 1], blend));
                 for (int i = first + 1; i < end; i++)
                     row[(Header + i) * 4 + 2] = peak * MathF.Sin(MathF.PI * _arcLength[i] / length);
             }

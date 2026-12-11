@@ -25,8 +25,8 @@ public static class PlaneEconomyTuning
     public const float PearlOffered = 0.5f;
     /// <summary>A template level's shop prices a pearl by its quality (0–4): 50 to 150 shells.</summary>
     public static int PriceOf(int quality) => 50 + 25 * Math.Clamp(quality, 0, 4);
-    /// <summary>The shop's stand slots, left to right: the pearl, the heart, and a third kept for wares to come.</summary>
-    public const int PearlSlot = 0, HeartSlot = 1, Slots = 3;
+    /// <summary>The shop's stand slots, left to right: the pearl, the heart, and her light bombs (0.247.0).</summary>
+    public const int PearlSlot = 0, HeartSlot = 1, BombSlot = 2, Slots = 3;
     /// <summary>A stand sells when she touches it.</summary>
     public const float StandReach = 0.7f;
 }
@@ -42,8 +42,8 @@ public sealed class PlaneShell
     public bool Taken;
 }
 
-/// <summary>A stand's kind: a pearl or a top-up for shells, a Crab Deal's pearl, a light shrine's pearl for her light.</summary>
-public enum StandKind { Pearl, Health, Deal, Shrine }
+/// <summary>A stand's kind: a pearl or a top-up for shells, a Crab Deal's pearl, a light shrine's pearl for her light, a pack of light bombs.</summary>
+public enum StandKind { Pearl, Health, Deal, Shrine, LightBombs }
 
 /// <summary>Something for sale in the shop: touch it with enough shells to buy it.</summary>
 public sealed class ShopStand
@@ -160,6 +160,7 @@ public sealed partial class PlaneWorld
             Stands.Add(new ShopStand { Kind = StandKind.Pearl, ItemId = id, Price = price, Position = Slot(PlaneEconomyTuning.PearlSlot) });
         }
         Stands.Add(new ShopStand { Kind = StandKind.Health, Price = PlaneEconomyTuning.HealthPrice, Position = Slot(PlaneEconomyTuning.HeartSlot) });
+        Stands.Add(new ShopStand { Kind = StandKind.LightBombs, Price = LightBombTuning.Price, Position = Slot(PlaneEconomyTuning.BombSlot) });
     }
 
     /// <summary>
@@ -228,7 +229,12 @@ public sealed partial class PlaneWorld
             Run.Shells -= stand.Price;
             Stats.ShellsSpent += stand.Price;
             stand.Sold = true;
-            if (stand.Kind == StandKind.Health) p.Hp = Run.Pips ? LightPips.Add(p.Hp, LightPips.ShopHalves, Run.MaxHp) : MathF.Min(p.Hp + PlaneEconomyTuning.HealthAmount, Run.MaxHp);
+            if (stand.Kind == StandKind.LightBombs)
+            {
+                Run.LightBombs += LightBombTuning.Pack;
+                Events.Add(new PlaneEvent(PlaneEventType.LightBombsTaken, stand.Position, Vector2.Zero, LightBombTuning.Pack));
+            }
+            else if (stand.Kind == StandKind.Health) p.Hp = Run.Pips ? LightPips.Add(p.Hp, LightPips.ShopHalves, Run.MaxHp) : MathF.Min(p.Hp + PlaneEconomyTuning.HealthAmount, Run.MaxHp);
             // A bought pearl begins its ritual by her, like a found one.
             else
             {

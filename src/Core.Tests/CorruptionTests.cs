@@ -157,7 +157,9 @@ public class CorruptionTests
         Assert.Equal(8, shots);
         for (int shot = 0; shot < shots; shot++)
         {
+            // (Held where the shot lands: since 0.231.0 it may reach her shell and cling between shots.)
             m.Position = at;
+            m.Clinging = false;
             w.Shots.Add(Light(m.Position));
             w.Step(default);
             if (shot < shots - 1)

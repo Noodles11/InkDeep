@@ -130,6 +130,30 @@ public partial class CameraRig : Node3D
         if (ShakeEnabled) _shake = Mathf.Max(_shake, amount);
     }
 
+    /// <summary>
+    /// She was shoved (m/s, on the swim plane: her recoil, a hit's knock): the view leans after her that way and eases back,
+    /// further the harder the shove (by its LurchPower, so a shot's small kick still shows).
+    /// </summary>
+    public void Lurch(System.Numerics.Vector2 push)
+    {
+        float speed = push.Length();
+        if (speed < 1e-4f) return;
+        var dir = push / speed;
+        _lurchSpeed += new Vector3(dir.X, 0f, dir.Y) * (LurchGain * Mathf.Pow(speed, LurchPower));
+    }
+
+    /// <summary>The lean's spring (1/s, critically damped), its gain and power on the shove, and the most it leans (m).</summary>
+    public const float LurchSpring = 7f, LurchGain = 4f, LurchPower = 0.6f, LurchMost = 1.2f;
+    Vector3 _lurch, _lurchSpeed;
+
+    void TickLurch(float dt)
+    {
+        // (Critically damped: out the way she went and back, no wobble.)
+        _lurchSpeed -= (_lurch * (LurchSpring * LurchSpring) + _lurchSpeed * (2f * LurchSpring)) * dt;
+        _lurch += _lurchSpeed * dt;
+        if (_lurch.Length() > LurchMost) _lurch = _lurch.Normalized() * LurchMost;
+    }
+
     /// <summary>The swim level the depth focus is sharp at (the dive slides it down to the level below).</summary>
     public void SetSwimLevel(float y) => _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("swim_level"), y);
 
@@ -152,6 +176,7 @@ public partial class CameraRig : Node3D
     /// <summary>Debug: the floor's fog and depth blur on (the game's look) or off (the floor seen clear).</summary>
     public void SetFloorFog(bool on) => _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("floor_fog"), on);
     public void SetDarkArena(bool dark) => _post.SetShaderParameter(SN.Of("dark_arena"), dark);
+    public void SetBeamInOpenWater(bool enabled) => _post.SetShaderParameter(SN.Of("beam_in_open_water"), enabled);
 
     /// <summary>
     /// The showcase reef (docs/VISUAL-SHOWCASE.md): crisp, as the references are — the deeps barely blurred, a thin
@@ -355,6 +380,8 @@ public partial class CameraRig : Node3D
     {
         _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("swells"), swells.Rings);
         _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("swell_dirs"), swells.Dirs);
+        _post.SetShaderParameter(SN.Of("swell_shapes"), swells.Shapes);
+        _post.SetShaderParameter(SN.Of("swell_bases"), swells.Bases);
         _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("swell_count"), swells.Count);
     }
 
@@ -467,7 +494,8 @@ public partial class CameraRig : Node3D
         _shakeTime += dt;
         _shake = Mathf.MoveToward(_shake, 0f, dt * 1.6f);
         Vector3 jolt = _shake > 0f ? new Vector3(Mathf.Sin(_shakeTime * 53f), Mathf.Sin(_shakeTime * 61f + 1f), Mathf.Sin(_shakeTime * 47f + 2f)) * _shake * _shake : Vector3.Zero;
-        Camera.GlobalTransform = new Transform3D(basis, _focus + offset + jolt);
+        TickLurch(dt);
+        Camera.GlobalTransform = new Transform3D(basis, _focus + offset + jolt + _lurch * bodyScale);
         _player = focus;
         // (How the tilt shows on the screen, for what the water pass lays on the floor and on her plane.)
         _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("look_slant"), Mathf.Cos(tilt) / Mathf.Sin(tilt));

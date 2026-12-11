@@ -346,7 +346,6 @@ public partial class TopDownMain
         _vases.Show(_world);
         _vaults.Show(_world);
         _seals.Show(_world, _level);
-        _kelp.Build(_map, LookOf(_map));
     }
 
     /// <summary>The window moved on by <paramref name="by"/> (sea metres): the sim's map refilled (from the tiles there), she and the whole world moved back by as much.</summary>
@@ -366,7 +365,6 @@ public partial class TopDownMain
         _camera.SetWorldOrigin(_origin);
         _bell.Shift(shift);
         _blight.Shift(shift);
-        _swells.Shift(new Vector2(shift.X, shift.Z));
         _memory.Shift(by);
         Timed("shift Place", () => _level.Place(Vector3.Zero, _origin));
         _level.SetSeaOrigin(_seaW);

@@ -17,6 +17,7 @@ render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, blen
 #include "res://assets/shaders/reef_show.gdshaderinc"
 #include "res://assets/shaders/reef_darkness.gdshaderinc"
 #include "res://assets/shaders/reef_density.gdshaderinc"
+#include "res://assets/shaders/reef_beam_contact.gdshaderinc"
 
 uniform sampler2D density_field : filter_nearest, repeat_disable;
 uniform vec3 line_colour = vec3(0.86, 0.83, 0.74);
@@ -28,7 +29,7 @@ uniform float line_hue_bright = 0.62;
 /// Its width (pixels) and opacity far from her (toward the screen's edge) and close by (line_near metres: from .x, full
 /// by .y); her light (any of it) thickens it by line_lit_px more and makes it line_lit_alpha more opaque.
 uniform vec2 line_px = vec2(0.8, 1.8);
-uniform vec2 line_alpha = vec2(0.16, 0.45);
+uniform vec2 line_alpha = vec2(0.04, 0.1);
 uniform vec2 line_near = vec2(2.0, 7.0);
 uniform float line_lit_px = 2.4;
 uniform float line_lit_alpha = 0.6;
@@ -148,7 +149,7 @@ void fragment() {
 	float width = mix(line_px.x, line_px.y, near) + line_lit_px * lit + line_press_px * press;
 	float line = 1.0 - smoothstep(width * 0.5, width * 0.5 + 1.0, px);
 	float exposure = mix(reef_sky(world.xz), 1.0, smoothstep(0.0, 0.12, lit));
-	float ambient_line = mix(reef_near_outline(from_her) * 0.16, mix(line_alpha.x, line_alpha.y, near) + press, exposure);
+	float ambient_line = mix(reef_near_outline(from_her) * 0.05, mix(line_alpha.x, line_alpha.y, near) + press, exposure);
 	float outline = line * min(1.0, ambient_line + line_lit_alpha * lit);
 	float distance_to_wall = abs(rock);
 	float beam_light = 0.0, other_light = 0.0, core = 0.0;
@@ -163,21 +164,21 @@ void fragment() {
 				vec4 beam = reef_beam_sample(contact, row, true, half_height);
 				if (beam.a <= 0.005 || half_height <= 0.01) continue;
 				// Shade each beam's tapered wall face before mixing overlapping colours.
-				float width_m = min(0.88, 0.045 + 0.24 * half_height);
-				float lip = 1.0 - smoothstep(0.12 * width_m, width_m, distance_to_wall);
+				vec2 profile = reef_beam_contact_profile(distance_to_wall, half_height);
 				float face = lit_face(grid_position, density, half_height, tile_y) * (1.0 - smoothstep(0.9, 2.15, distance_to_wall));
-				float halo = 1.0 - smoothstep(width_m * 0.25, min(2.15, width_m + 0.24 * half_height + 0.13), distance_to_wall);
-				float strength = beam.a * smoothstep(0.02, 0.32, half_height);
-				float reflection = strength * (0.66 * lip + 0.46 * face * (1.0 - lip) + 0.24 * halo * halo);
+				float strength = reef_beam_contact_strength(beam.a, half_height);
+				float reflection = reef_beam_contact_reflection(profile, face, strength);
 				beam_light = max(beam_light, reflection);
 				lit_wall = max(lit_wall, strength);
 				beam_tint += beam.rgb * reflection;
-				core += lip * reflection;
+				core += profile.x * reflection;
 				total += reflection;
 			}
 			beam_tint /= max(total, 1e-4);
 			core /= max(total, 1e-4);
-			outline *= 1.0 - 0.47 * lit_wall;
+			// (0.236.0) Under the beam's contact the reef's thin line is gone: the spindle is the wall's edge there, the line
+			// coming back only where it tapers away.
+			outline *= 1.0 - max(0.47 * lit_wall, smoothstep(0.02, 0.2, beam_light));
 		}
 		// Radial sources have a tight halo with the same soft edge.
 		float point_lit = reef_darkness_on ? reef_light_coverage(point_light.a) : lit;

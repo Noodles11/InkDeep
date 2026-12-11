@@ -8,6 +8,7 @@ public static class OralArmSnapTuning
 {
     public const int ArmCount = 3;
     public const float Windup = 0.05f, Extension = 0.10f, Recovery = 0.30f, Flick = 0.16f;
+    public const float WaterSeconds = 0.21f;
     public const float ReachShare = 0.94f, TipRadius = 0.10f, Damage = 2f, Knock = 3.2f, Stagger = 0.14f;
 
     static readonly float[] LengthShares = { 1f, 0.82f, 0.94f };

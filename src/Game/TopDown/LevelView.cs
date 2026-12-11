@@ -71,7 +71,8 @@ public sealed class LevelShape
             if (map.Corridors[c].Roofed && LevelView.TunnelRoofSurface(map, map.Corridors[c]) is { } roof) shape.TunnelRoofs[c] = roof;
         foreach (var door in map.Mouths) shape.Doors.Add(LevelView.DoorSurfaces(map, door));
         if (map.Way is { } way) shape.Doors.Add(LevelView.DoorSurfaces(map, way));
-        if (!map.Barren && !OS.GetCmdlineUserArgs().Contains("--dbg-nodecor")) LevelView.DecorItems(map, shape.Flora, shape.Rocks, shape.Glows);
+        // (No coral, sponge or grass decoration under her plane since 0.233.0, for the frame rate: BiomePropView keeps each
+        // habitat's signature things.)
         return shape;
     }
 }

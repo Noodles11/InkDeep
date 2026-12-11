@@ -194,7 +194,7 @@ public sealed partial class PlaneWorld
         }
         // A leak cave is the Leak's own: no fish live in it (its only creatures are murklings, PlaceCaveMurklings); a
         // labyrinth holds nothing.
-        if (Map.Labyrinth) return;
+        if (Map.Labyrinth || !Options.ReefFish) return;
         var rng = new Rng(Map.Seed ^ 0x2EEF15UL ^ ((ulong)Map.Level << 20) ^ ((ulong)Map.Depth << 28) ^ ((ulong)Map.Attempt << 44));
         var n = ReefFishTuning.ForDepth(Map.Depth);
         // The level's template may bring more fish (its fish rule).

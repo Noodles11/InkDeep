@@ -136,7 +136,7 @@ public sealed partial class PlaneWorld
             if (hasTarget)
             {
                 if (!her) course = SafeNormalize(to);
-                else if (distance >= Radius + m.Radius) course = WayToHer(m.Position);
+                else if (distance >= Touching(m)) course = WayToHer(m.Position);
             }
             else if (m.Home is { } home && Vector2.Distance(m.Position, home) > m.HomeRadius)
                 course = SafeNormalize(home - m.Position);
@@ -173,7 +173,7 @@ public sealed partial class PlaneWorld
         m.Velocity = travel / Dt;
         Move(ref m.Position, ref m.Velocity, m.Body, report: false);
         float contact = Geo.SegmentDistance(Player.Position, previous, m.Position);
-        if (contact < m.Radius + Radius && LineOfSight(m.Position, Player.Position))
+        if (TouchesHer(m, contact) && LineOfSight(m.Position, Player.Position))
         {
             var direction = SafeNormalize(Player.Position - previous);
             Touch(m, direction, contact);
@@ -211,7 +211,7 @@ public sealed partial class PlaneWorld
     /// <summary>A dashing (or idling) lesser or regular murkling meeting her: it sticks, or it strikes and bounces off.</summary>
     void Touch(Murkling m, Vector2 dir, float d)
     {
-        if (d >= m.Radius + Radius) return;
+        if (!TouchesHer(m, d)) return;
         var p = Player;
         if (m.IsSucker)
         {
@@ -225,7 +225,7 @@ public sealed partial class PlaneWorld
             }
         }
         else if (m.Dash > 0f && HurtPlayer(MurkStrikeTuning.DashDamage * MurklingDamageScale(m), dir, DamageSource.Murkling))
-            p.Velocity += dir * MurkStrikeTuning.Knock * m.Radius;
+            Push(dir * MurkStrikeTuning.Knock * m.Radius);
         // (Struck, or kept off her: it bounces back.)
         m.Dash = 0f;
         m.Velocity = -dir * MurkStrikeTuning.Bounce;

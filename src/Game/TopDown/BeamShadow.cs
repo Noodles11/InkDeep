@@ -103,7 +103,8 @@ public sealed class BeamShadow
                     float along = to.Dot(d3);
                     if (along <= 0f || along - r > byBodies) continue;
                     float across2 = to.LengthSquared() - along * along;
-                    float rr = r * 0.9f;
+                    // (As her rays stop: PlaneWorld.LineReach. A murkling's is its shell's edge.)
+                    float rr = r * 0.85f;
                     if (across2 >= rr * rr) continue;
                     float meet = along - MathF.Sqrt(rr * rr - across2);
                     if (meet > 0.2f) byBodies = MathF.Min(byBodies, meet);

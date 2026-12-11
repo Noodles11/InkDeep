@@ -56,6 +56,7 @@ public sealed class PlaneProfileRecorder
         DamageSource.BossTentacle => "boss_tentacle",
         DamageSource.HollowMoon => "hollow_moon",
         DamageSource.Leak => "leak_arm",
+        DamageSource.LightBomb => "light_bomb",
         _ => "unknown",
     };
 

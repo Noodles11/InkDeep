@@ -92,7 +92,7 @@ public partial class TitleMain : Node3D
     TextureRect _padCross = null!;
     const float PadCrossOut = 120f, PadPush = 0.4f;
     float _padCrossShown;
-    MenuSpray _spray = null!;
+    MenuPushWave _pushWave = null!;
     /// <summary>The item the pointer is over (her beam lights it).</summary>
     Button? _hovered;
 
@@ -176,7 +176,8 @@ public partial class TitleMain : Node3D
         OctoShoots.Game.Fx.ArtLook.Set(OctoShoots.Game.Fx.ArtLook.Painted);
         // The bundled fonts: Nunito is every screen's default (THEME-BIBLE §6.8).
         TitleStyle.InstallDefaultFont();
-        OctoShoots.Game.Fx.HerColor.Load();
+        HerColor.Load();
+        HerColor.FollowLight(HerColor.PlainLight);
         // The title's music is the clean theme.
         if (OctoShoots.Game.Audio.MusicManager.Instance is { } music)
         {
@@ -241,10 +242,13 @@ public partial class TitleMain : Node3D
         AddChild(_puffers);
         _fish = new ReefFishView();
         AddChild(_fish);
-        _bell = new BellView();
+        _bell = new BellView { CastsLight = false };
         AddChild(_bell);
-        _beam = new BeamView();
+        RenderingServer.GlobalShaderParameterSet(SN.Of("her_glow_on"), 0f);
+        _beam = new BeamView { RevealOnly = true };
         AddChild(_beam);
+        _combat = new CombatView();
+        AddChild(_combat);
         for (int i = 0; i < _slotBells.Length; i++)
         {
             _slotBells[i] = new BellView { Puppet = true, Visible = false, Lit = 0f };
@@ -252,12 +256,14 @@ public partial class TitleMain : Node3D
         }
         _camera = new CameraRig();
         AddChild(_camera);
+        _camera.SetBeamInOpenWater(true);
         _sun.SetStrength(_view.SunLight);
         _camera.SetReducedMotion(_view.ReducedMotion);
 
         _backdrop = Task.Run(() => LevelShape.Prepare(OpenWater()));
 
         BuildUi();
+        PrepareLettering();
     }
 
     void SkipToGame()
@@ -267,6 +273,7 @@ public partial class TitleMain : Node3D
 
     public override void _ExitTree()
     {
+        ReleaseMenuLight();
         OctoShoots.Game.Fx.GonadCursor.Release();
         PadMenus.StickFree = false;
     }
@@ -324,8 +331,11 @@ public partial class TitleMain : Node3D
     {
         var map = shape.Map;
         _level.Show(shape);
-        var options = new PlaneOptions { Corruption = false, Pufferlings = false, Vaults = false, Adventure = false, InkMurklings = false, Shots = false };
-        _world = new PlaneWorld(map, _tuning, new PlaneRun(_catalog, _tuning), options);
+        var options = TopDownMain.GameplayOptions();
+        options.LocalWater = false;
+        options.Corruption = options.Adventure = options.InkMurklings = options.LumenGrowth = false;
+        options.Specks = options.Flora = options.Pockets = options.Fauna = false;
+        _world = new PlaneWorld(map, _tuning, new PlaneRun(_catalog, _tuning), options) { ShotSceneContact = MenuShotContact };
         _world.Mobs.Clear();
         _world.AddWanderers(Middle, Fish, FishNear, FishFar, 0x7171UL);
         // The slots' jellies are drawn from worlds of their own (never stepped: only where each floats is set).
@@ -358,11 +368,11 @@ public partial class TitleMain : Node3D
         Vector2? screen = null;
         if (_byPad)
         {
-            if (GetViewport().GuiGetFocusOwner() is Button b && _items.Any(it => it.Button == b)) screen = b.GetGlobalRect().GetCenter();
+            if (GetViewport().GuiGetFocusOwner() is Button b && _lettering.ContainsKey(b)) screen = MenuTarget(b);
         }
-        else screen = _hovered is { } over ? over.GetGlobalRect().GetCenter() : GetViewport().GetMousePosition();
+        else screen = _hovered is { } over ? MenuTarget(over) : GetViewport().GetMousePosition();
         // (Choosing, her beam stays on the item it dissolves.)
-        if (Dissolving && _chosen is { } chosen) screen = chosen.Button.GetGlobalRect().GetCenter();
+        if (Dissolving && _chosen is { } chosen) screen = MenuTarget(chosen.Button);
         if (screen is not { } at) return _world.Player.Aim;
         var cam = _camera.Camera;
         Vector3 origin = cam.ProjectRayOrigin(at), dir = cam.ProjectRayNormal(at);
@@ -401,7 +411,9 @@ public partial class TitleMain : Node3D
             int steps = 0;
             while (_accumulator >= PlaneWorld.Dt && steps < 4)
             {
-                _world.Step(new PlaneInput { Move = SwimInputNow(), Aim = AimNow(), Beam = Lit() is not null || Dissolving });
+                _world.Step(new PlaneInput { Move = SwimInputNow(), Aim = AimNow(), Beam = Lit() is not null || Dissolving, Fire = _shotQueued });
+                _shotQueued = false;
+                StepMenuShot(_world);
                 // (Her light is never spent here.)
                 _world.Player.Hp = PlaneCombatTuning.PlayerMaxHp;
                 _accumulator -= PlaneWorld.Dt;
@@ -426,8 +438,14 @@ public partial class TitleMain : Node3D
             _camera.Track(Focus(alpha), dt, look: new Vector3(_lead, 0f, 0f));
             _level.UpdateCanopy(_world.Player.Position, dt, _camera.Camera.GlobalPosition);
         }
-        StepPhase(dt);
+        StepPhase();
         LayoutRing();
+        if (_world is not null)
+        {
+            SyncMenuLight(_world);
+            _combat.Sync(_world, dt);
+            _camera.SetBubbleLights(_combat.Lights, _combat.LightCount);
+        }
         PadPoint(dt);
         StepLaunch(dt);
         Capture();
@@ -474,9 +492,8 @@ public partial class TitleMain : Node3D
         _logo = logo;
         _ui.AddChild(logo);
 
-        // Her light on the items: its spray, and her push wave, over the ring.
-        _spray = new MenuSpray();
-        _spray.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _pushWave = new MenuPushWave();
+        _pushWave.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 
         // Play opens her save slots (pick a jelly to wake, or make a new one).
         AddItem("reef", "Play", () => OpenCard("jellies"));
@@ -493,7 +510,7 @@ public partial class TitleMain : Node3D
         _ui.AddChild(footer);
         _footer = footer;
 
-        _ui.AddChild(_spray);
+        _ui.AddChild(_pushWave);
 
         _fade = new ColorRect { Color = new Color(0f, 0f, 0f, 0f), MouseFilter = Control.MouseFilterEnum.Ignore };
         _fade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -570,7 +587,7 @@ public partial class TitleMain : Node3D
         var button = new Button { Text = text, Flat = true, FocusMode = Control.FocusModeEnum.All, Alignment = HorizontalAlignment.Center, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
         button.AddThemeFontOverride("font", VisualStudy.Active ? TitleStyle.Mono : TitleStyle.BodyBold);
         button.AddThemeFontSizeOverride("font_size", VisualStudy.Active ? 28 : 32);
-        // In a murkling's colour; lit by her beam, white and outlined in her light (ShowLit).
+        // The text remains on the button for sizing and navigation. The lettering takes over its drawing.
         foreach (string state in new[] { "font_color", "font_pressed_color", "font_hover_color", "font_focus_color", "font_hover_pressed_color" }) button.AddThemeColorOverride(state, Murk);
         button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
         button.AddThemeColorOverride("font_outline_color", MurkEdge);
