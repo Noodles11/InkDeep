@@ -28,10 +28,17 @@ public static class ChargeStoneTuning
     public const float Radius = 0.6f;
     /// <summary>
     /// Any harm shatters it (0.255.0): a shot (hers or a creature's) within HitRadius of it, or any blast
-    /// reaching it. It leaves 0 to MostShells shells, each as likely.
+    /// reaching it. It leaves 0 to MostShells shells, each as likely, the whole range shifted up one per whole point of her
+    /// luck (0.262.0: 0–5, 1–6, 2–7…).
     /// </summary>
     public const float HitRadius = 0.7f;
     public const int MostShells = 5;
+
+    public static (int Least, int Most) ShellRange(float luck)
+    {
+        int shift = Math.Max(0, (int)MathF.Floor(luck));
+        return (shift, shift + MostShells);
+    }
 
     /// <summary>The charge stones' colours (linear RGB): cyan, magenta, amber, lime, violet, ice blue.</summary>
     public static readonly Vector3[] Colours =
@@ -55,6 +62,8 @@ public sealed class ChargeStone : ILightOwner
     public float Seed;
     /// <summary>Lit for good: once any light has charged it, it glows on forever, its place kept shown (nothing drinks it).</summary>
     public bool Kept;
+    /// <summary>One of a secret chamber's crystals (0.263.0): dark till the chamber is opened.</summary>
+    public bool Vault;
 
     /// <summary>How bright it glows (0 dark, 1 full).</summary>
     public float Glow => Kept ? 1f : Charge <= 0f ? 0f : MathF.Min(1f, Charge / ChargeStoneTuning.FadeSeconds);
@@ -159,14 +168,15 @@ public sealed partial class PlaneWorld
 
     Rng? _shatterRng;
 
-    /// <summary>A crystal shatters (ChargeStoneTuning.HitRadius): its light goes out, its shards fly along dir, 0–5 shells.</summary>
+    /// <summary>A crystal shatters (ChargeStoneTuning.HitRadius): its light goes out, its shards fly along dir, 0–5 shells (+ her luck).</summary>
     void ShatterChargeStone(ChargeStone c, Vector2 dir)
     {
         if (!ChargeStones.Remove(c)) return;
         Lights.Remove(c.Light);
         Events.Add(new PlaneEvent(PlaneEventType.ChargeStoneShattered, c.Position, SafeNormalize(dir), c.Colour));
         _shatterRng ??= new Rng(Map.Seed ^ 0x5A77E2UL ^ ((ulong)Map.Level << 20) ^ ((ulong)Map.Depth << 30) ^ ((ulong)Map.Attempt << 46));
-        int count = _shatterRng.Int(ChargeStoneTuning.MostShells + 1);
+        var (least, most) = ChargeStoneTuning.ShellRange(Run.Loadout.Stats.Luck);
+        int count = least + _shatterRng.Int(most - least + 1);
         for (int i = 0; i < count; i++) Shells.Add(FoundShell(c.Position, ShellWorth.Pot, Fling(2f, 4f)));
     }
 

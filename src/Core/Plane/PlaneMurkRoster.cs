@@ -21,20 +21,20 @@ public static class MurkRosterTuning
     public const float BasicShare = 0.5f;
     /// <summary>The native shell grows by this share per point of Menace, keeping its native grade.</summary>
     public const float SizePerMenace = 0.65f;
-    /// <summary>A shoal's school: ShoalLeast + ShoalPerMenace × Menace murklings, each with this share of a murkling's meter.</summary>
+    /// <summary>A shoal's school: ShoalLeast × √MenaceScale murklings (0.259.0), each with this share of a murkling's meter.</summary>
     public const int ShoalLeast = 5;
-    public const float ShoalPerMenace = 4f, ShoalMeter = 0.3f;
+    public const float ShoalMeter = 0.3f;
     /// <summary>
-    /// A reef's murklings at its start: Start + StartPerMenace × Menace, in its ink, Spacing apart and at least FromStart
-    /// from where she comes in.
+    /// A reef's murklings at its start: Start × √MenaceScale (0.259.0, the golden-ratio Menace), in its ink, Spacing apart
+    /// and at least FromStart from where she comes in.
     /// </summary>
     public const int Start = 4;
-    public const float StartPerMenace = 8f, Spacing = 9f, FromStart = 18f;
+    public const float Spacing = 9f, FromStart = 18f;
     /// <summary>
     /// While a leak of the reef is open, one buds out of its ink every BudEvery s ÷ (1 + BudPerMenace × Menace),
-    /// BudNear–BudFar from her, while fewer than Cap + CapPerMenace × Menace are within CapReach of her.
+    /// BudNear–BudFar from her, while fewer than Cap × √MenaceScale (0.259.0) are within CapReach of her.
     /// </summary>
-    public const float BudEvery = 9f, BudPerMenace = 1f, BudNear = 9f, BudFar = 20f, CapPerMenace = 5f, CapReach = 26f;
+    public const float BudEvery = 9f, BudPerMenace = 1f, BudNear = 9f, BudFar = 20f, CapReach = 26f;
     public const int Cap = 4;
 }
 
@@ -90,7 +90,7 @@ public sealed partial class PlaneWorld
             && m.Grade == MurkGrade.Regular && m.Seed * 0.7548777f % 1f < BackwakeTuning.Share)
             m.Kind = MurkKind.Backwake;
         if (m.Kind != MurkKind.Shoal) return true;
-        int more = MurkRosterTuning.ShoalLeast + (int)MathF.Round(MurkRosterTuning.ShoalPerMenace * Menace) - 1;
+        int more = (int)MathF.Round(MurkRosterTuning.ShoalLeast * CountScale) - 1;
         float meter = m.Corruption.Max / MurkRosterTuning.ShoalMeter;
         for (int i = 0; i < more; i++)
         {
@@ -114,7 +114,7 @@ public sealed partial class PlaneWorld
     void PlaceReefMurklings(InkDots dots)
     {
         if (!InkMurklings || dots.Live.Count == 0) return;
-        int want = MurkRosterTuning.Start + (int)MathF.Round(MurkRosterTuning.StartPerMenace * Menace);
+        int want = (int)MathF.Round(MurkRosterTuning.Start * CountScale);
         var cells = dots.Live.ToList();
         Shuffle(cells, _blightRng);
         int placed = 0;
@@ -139,7 +139,7 @@ public sealed partial class PlaneWorld
         _reefBud -= Dt;
         if (_reefBud > 0f) return;
         _reefBud = MurkRosterTuning.BudEvery / (1f + MurkRosterTuning.BudPerMenace * Menace);
-        int cap = MurkRosterTuning.Cap + (int)MathF.Round(MurkRosterTuning.CapPerMenace * Menace);
+        int cap = (int)MathF.Round(MurkRosterTuning.Cap * CountScale);
         var her = Player.Position;
         if (Murklings.Count(m => m.Alive && Vector2.Distance(m.Position, her) < MurkRosterTuning.CapReach) >= cap || dots.Live.Count == 0) return;
         for (int tries = 0; tries < 16; tries++)

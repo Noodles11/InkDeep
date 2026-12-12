@@ -73,8 +73,10 @@ the reef was never being called home. It was being kept.
     Another press during recoil flicks the arm forward until it can snap again.
 - **Her life is her light: her lumens** (0.159.0, §8 "Lumens"). One pool pays for everything she does: hits take from
   it, her beam draws from it above reserve, and every shot and use of her active pearl costs it. Murklings drink it. It comes
-  back from specks, cores, any light source she stands in and healing pearls (springs heal no more: she banks there,
-  0.256.0). Spent out,
+  back from loose lumens (specks), the creatures' drops (cores, their specks) and healing pearls, and from nothing else
+  (0.263.0: no place gives lumens, and light sources no longer charge her; springs heal no more: she banks there,
+  0.256.0). She carries at most her lumen carry (2 lumens, half a lumen more a level at the well): full, she gathers no
+  more till she spends or banks some (0.263.0). Spent out,
   she dims and the dive ends (DIVE §2).
 - **Her active pearl** is used with its own button and costs 0.15 lumens a use (no recharge); she carries one at a time.
 - **Light bombs** (0.247.0, `PlaneLightBombs.cs`): she starts every dive with 3 and drops one where she is (G / LB). It
@@ -87,6 +89,12 @@ the reef was never being called home. It was being kept.
   a second to eight), each pulse turning it a lumen's gold-white and its X black for a moment. A shop's third stand sells 2 for 12 shells (one bomb
   on the stand); bought, they fly to her counter as shells do. The HUD counts them right of her shells. A level resumed
   mid-fuse loses the bombs then ticking (they are not in the saved moment); her count is kept.
+  (0.265.0) **Dormant bombs** lie through each reef level's water she can reach (`PlaceDormantBombs`, not on the
+  final arena): 2 × the Menace's golden-ratio factor of them (2 on Depth 1, 4 on Depth 6, 7 on Depth 11), none within
+  12 m of her landing nor 10 m of each other. Unlit, one is only a purple X, its fuse still; any light on it
+  (`LightAt` ≥ 0.12: her glow, her beam, a shot's light) wakes it as if just dropped, and it bursts 3 s later as hers
+  do (a shot's light wakes it rather than setting it off; a blast still sets it off at once). They move with the
+  window; a resumed level lays them out afresh (not in the saved moment).
 - **Aim assist** (0.168.0) gives shots and the beam a small nudge toward a nearby visible enemy already close to her
   aim. It is off by default. Change it in Settings under Controls or from the pause menu during a dive.
 - **Clinging murklings** can be shot while they circle her (0.170.0). Aim assist can nudge a shot toward them.
@@ -174,11 +182,21 @@ The seeded openings form patches. The generator preserves existing dive shafts a
   leaks: its murklings come out of the dark, §14. The sim keeps the leak for its tests.)
 - **Its places** include shops, shell caches, Crab Deals, clams, dive shafts and secret chambers.
 - **Secret chambers** (0.211.0) are seeded pockets carved after the reef, shafts and other landmarks are set.
-  A depth can hold one wherever solid rock backs onto a swimmable wall. Light reaching the wall shows a faint slit.
-  Dash into it to get inside. Entering cuts away the roof, charts the chamber and reveals a cache of 14–20 shells.
-  Dash back through the same slit to leave. Existing suspended runs keep the reef geometry they started with.
+  A depth can hold one wherever solid rock backs onto a swimmable wall; since 0.262.0 every depth holds one (where none
+  fits it may stand nearer the depth's places, under a thickened roof and floor, or in a small outcrop of rock raised
+  in open water that cuts no water off and roofs no sky). Light reaching the wall shows a faint slit.
+  Dash into it to get inside. Entering cuts away the roof, charts the chamber and reveals a cache of shells (4–8 since
+  0.263.0, 14–20 before). (0.263.0) Its walls hold six crystals (`PlaneWorld.VaultCrystals`), dark till the chamber is
+  opened, then lit for good; shattered, they leave their shells as any crystal does. Its seal (the entry lip) is
+  carved through as a round mouth when the reef is made, hidden and shut to her (`LevelMap.InChamberSeal`) till she
+  dashes through it or a light bomb bursts at it (`BreakSecretSeal`): then it stands open for good, and the chamber is
+  opened (`OpenSecretChamber`).
+  Dash back through the same slit to leave (0.262.0: the dash takes her through a little off its axis, and the reef's
+  soft edge never pops her into a chamber she has not found). Existing suspended runs keep the reef geometry they
+  started with.
 - **Its light** comes from springs where she banks her lumens and charge stones in the reef walls (any harm shatters a stone for
-  0 to 5 shells, 0.255.0: LIGHT-AND-GRAPH §2.5). The stones shine at full
+  0 to 5 shells, 0.255.0: LIGHT-AND-GRAPH §2.5; 0.262.0: each whole point of her luck shifts that range up one, 1 to 6,
+  2 to 7…). The stones shine at full
   strength from the first frame and keep the reef around them lit (0.167.0, `ChargeStoneView`, `LightMemory.Keep`).
   Their hue can still come from her light. Under a roof the reef they light takes their colour (0.215.0), at a third
   of their former brightness (0.218.0).
@@ -192,8 +210,10 @@ The seeded openings form patches. The generator preserves existing dive shafts a
   in roofed water only where the light is low enough. A pearl clam can open when its guard has no valid spawn nearby.
 - **Plankton blooms** glow in response to light. Each bloom drifts as one cyan cloud with a fine grain and wisps
   that feather out into the surrounding water (0.213.0).
-- **Clams** (`PlaneClams.cs`, `ClamRoomView`): each inhabited reef depth has one guarded pearl clam. Further clams
-  hold murklings. Light opens a clam once and for good. Its upper valve swings back and the pearl spills its light,
+- **Clams** (`PlaneClams.cs`, `ClamRoomView`): (0.263.0) every reef depth but the boss's holds one clam with a pearl,
+  the one in its carved clam alcove; now and then (8%, 6% more a point of luck, at most 45%:
+  `LuckTuning.SecondClam`) a second (unguarded since 0.264.0: it opens in her light like the first). Further clams
+  (the open sea's) hold murklings. Light opens a clam once and for good. Its upper valve swings back and the pearl spills its light,
   or a murkling comes out at her. A loose pearl casts its colours and pattern on the floor.
   A clam is 5 m across. One keeping a pearl lies a little ajar (10°): a sliver of the pearl's light shows
   at its mouth and a fifth of its light spills over the floor before it opens (a murkling's clam lies shut). Pearls
@@ -347,8 +367,9 @@ The seeded openings form patches. The generator preserves existing dive shafts a
   about their day. (Since 0.233.0 the game places none of the reef fish, anemones or flounders, `PlaneOptions.ReefFish`,
   for the frame rate.) Reef fish are drawn at twice their former size (0.167.0), with chromis now drawn at half that
   scale (0.199.0). A school in her light forms a shining arrow toward the
-  nearest place she has yet to find. After ten seconds of light, the school reveals that place's emblem for good
-  (`ReefFishTuning.RevealSeconds`). The ink leaves the fish healthy. Currents, geysers and the reef director keep the
+  nearest secret chamber she has yet to find (0.262.0: toward nothing else, at its crack). After ten seconds of light,
+  the school reveals that chamber's emblem for good (`ReefFishTuning.RevealSeconds`) and goes on pointing at it until
+  she is inside. The ink leaves the fish healthy. Currents, geysers and the reef director keep the
   reef moving while Clementine is away.
 - **Where she is shown**: the minimap (her surroundings, the unseen filled as rock), the chart (the dive). The minimap
   never opens into the whole level's map (since 0.231.0).
@@ -363,7 +384,19 @@ emptied, it is freed, leaving a core of light.
   ones bud, a lesser one grazing in each lumen bed, a big one holding each wide chamber, Backwakes in long channels, a
   Teleporter in the darkest place, and clear water (round a light spring, or where she comes in) with none. The
   ordinary roster is half basic murklings and half throwers. Primes are placed as cave or template guards and are the only ones that throw ink.
-  The deeper (the Menace), the bigger and the more of them. Their size is their corruption (0.5–1.5 m) and their size
+  The deeper (the Menace), the bigger, harder and the more of them: since 0.259.0 the Menace works as a golden-ratio
+  factor, G = φ^(2.5 × Menace) (× φ every four depths: 1 on Depth 1, 1.62 on Depth 5, 2.62 on Depth 9, 3.33 on Depth 11),
+  on every Murkling's hit and meter (× G, in place of its drawn growth, which stays a look) and on their numbers (× √G:
+  those at a reef's start, the brood, a shoal, how many may be near her). Their bud rate, dash speed and throws still
+  follow the plain Menace.
+  - **Threat ratings** (0.259.0, `PlaneMurkThreat.cs`): each Murkling is rated once, on its first step after it buds,
+    T = (H / I) × (M / D) / L: its hit on her H (6 for a basic one's touch, 7 for a strike, × its size and G, over her
+    body), every I seconds (1.5 basic, 2.2 the striking kinds), against how long she needs to free it, its meter M over
+    her fire power D (a plain shot's damage over the time between shots, with her stats; 45 a second bare), as a share
+    of her light L then. Under 0.15 it is easy (green), under 0.45 normal (red), else hard (burgundy-purple), its core
+    and outline in that colour; the rating never changes after, in a fight or as she grows. Her beam wakes an easy one
+    in 2 s, a normal one in 1.2 s, a hard one in 0.5 s, and its specks are worth × 1, φ, φ².
+  Their size is their corruption (0.5–1.5 m) and their size
   is how they go for her (0.151.0, CORRUPTION, Murklings): none throws; within 6 m a small one winds up and flings
   itself at her, stretched along its dash, and sticks to her and drinks her light; a middling one strikes her and
   knocks her away (harder the bigger it is); a big one swims within 12 m of her, then stops and draws her in so hard only a dash breaks free. Each
@@ -436,9 +469,10 @@ emptied, it is freed, leaving a core of light.
     its damage against a plain shot (`PayShots`). An active pearl costs 0.15 lumens (`ActiveNotReady` governs whether
     she can pay). Swimming and the dash are free (the dash keeps its cooldown).
     Spent to nothing, she is out (`PlayerDefeated`).
-  - **What gives:** specks and freed Murkling cores add their worth past her refill limit, with no upper limit. Standing in any light source's light (a
-    charge stone, which now always glows; a glowing plant or creature: `InLightSource`, in its reach and in sight)
-    charges her four plain shots' worth a second (0.002) up to her max, never past it. A light spring heals no more, and
+  - **What gives:** specks and freed Murkling cores add their worth past her refill limit, up to her lumen carry
+    (0.263.0, `PlaneRun.Carry`, `LumenCarryTuning`: 2 lumens, +0.5 a level at the well): at it she takes only what fits
+    from a speck and leaves the rest, and a speck no longer drifts to her. Since 0.263.0 a light source (`InLightSource`)
+    no longer charges her, a light room drops no specks and a cleared den no orb. A light spring heals no more, and
     the shop sells no healing (0.256.0). A heart is only taken once she has lost a quarter pip (`Hurt`).
   - **The lumen bank** (0.256.0, `PlaneLumenBank.cs`, CORRUPTION.md "Light springs"): in a light spring (the gonad well)
     she holds the action button (F / Y; "Hold F  Bank your light" on the HUD) and 0.35 lumens a second pour out of her
@@ -454,15 +488,17 @@ emptied, it is freed, leaving a core of light.
     tiles stream no other lumens). Over each exit funnel, "12 lumens still trapped" counts those not yet gathered
     (creatures' drops never count; one a creature drinks is gone from the count); at none, "All lumens freed". Gathering
     every one pays 10 + 5 × depth shells as she lands on the next level ("All lumens freed: +15 shells").
-  - **The well** (`WellCard`, `WellTuning`): before every new dive (Dive on her card, when no dive is under way), her
-    banked lumens buy, saved at once:
+  - **The well** (`WellCard`, `WellTuning`): before a new dive (Dive on her card, when no dive is under way), her
+    banked lumens buy, saved at once (0.260.0: it opens only when her bank buys something, so a new jelly's first dive
+    skips it; it opens with Dive in focus; X on a controller dives from it, and from any title menu dives as Dive on her
+    card does):
     - **A starter pearl** (2 lumens): a random unlocked pearl from the treasure pool, named on the card, that she begins
       this dive with. She may buy more than one.
     - **A stat level, for good** (the next level costs 3 + 2 × its level lumens: 3, 5, 7, 9, 11; five levels at most;
       dear on purpose, 0.257.0, so an upgrade is a few runs' banking, not the first run's): each stat
       shows its level as pips, the real change beside them and the next level's. Shot damage +10%, fire rate +8%, shot
-      range +10%, swim speed +5%, dash cooldown −8%, max light +0.1 lumens (she starts each dive full), luck +1, each
-      per level. Her levels apply on every dive of hers (`PlaneRun.Levels`).
+      range +10%, swim speed +5%, dash cooldown −8%, lumen carry +0.5 lumens (0.263.0: 2, 2.5, 3… up to 4.5; it
+      replaced max light), luck +1, each per level. Her levels apply on every dive of hers (`PlaneRun.Levels`).
   - **Size (dormant since 0.225.0:** `PlaneOptions.LumenSize` is off, so `PlaneWorld.BodyScale` and `CameraScale` stay
     1: she keeps one size and the camera one distance, and everything sized to her body is sized as at 1; the code and
     its tests remain, the tests turning it on**)** (0.178.0): each whole 0.2-lumen increment in the current pool changes her bell scale and collision radius.
@@ -522,7 +558,8 @@ emptied, it is freed, leaving a core of light.
 
 - **Pearls are swallowed** in a short ritual and circle her bell. The collectible twelve each have their own
   procedural engraving (`PearlKey`) and shot caption. Older pearl IDs still load from saves.
-- **Pearl calls (0.162.0).** Uncollected pearls, including pearls in clams and on stands, call Clementine; since
+- **Pearl calls (0.162.0).** Uncollected pearls, including pearls in clams, call Clementine (0.261.0: a shop's stands
+  no longer do); since
   0.164.0 only the nearest one, once every 2 s (`PearlCallView.CallEvery`). Since 0.194.0 a call is a warm, bright light
   swelling and fading at the screen's edge on the pearl's side (`PearlCallGlow`, `pearl_call_edge.gdshader`: the hit
   flash's shape in her light), stronger the nearer the pearl (full within 6 m, faint from 60 m); a pearl already on the
@@ -610,9 +647,10 @@ The [Lantern Passage visual study](VISUAL-STUDY.md) uses procedural chalk-matte 
 
 - **The HUD** (0.178.0, `HudView`): one slim rounded bar (8 px since 0.193.0), top centre, 70% of the screen across.
   Its fill is centred on the screen's middle (0.193.0): it grows and shrinks from the middle out, with no dark track
-  behind it (0.195.0). (0.204.0) The whole bar is her **next size step** (0.5 lumens apart, always one ahead of her),
-  in purple, and the white fill from the middle is her lumens: at 0.4 lumens it is 0.4 of 0.5, at 0.6 it is 0.6 of
-  1.0, so the purple left at both ends is how far she has to go to grow. Diagonal hatching in the
+  behind it (0.195.0). (0.263.0) The bar is full at her lumen carry (she gathers no more past it), the fill from the
+  middle her lumens (0.259.0–0.262.0 it was fixed at 2 lumens), so its length always reads the same (until then it was her next size step and rescaled at each). (0.258.0) The fill is white, but the
+  middle half lumen (her own, the bank's floor) stays in her gold, and below half a lumen the whole fill is red; no
+  purple. Diagonal hatching in the
   bar's middle marks the amount her active pearl would spend. It turns red when she cannot pay the cost.
   No number sits under the bar (0.204.0; until then the exact count did). The optional clock under its right end and the minimap at the top right,
   the shells under it (0.195.0). The level's depth and habitat stay at the bottom left the whole dive (0.195.0; the
@@ -671,6 +709,53 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.266.0, a deep reef runs about four times faster.** Measured on a Depth 10 reef with `--dbg-perf` (no vsync):
+  13 to ~51 frames a second in the editor's Debug build, ~55-60 built for release, with nothing in the picture
+  changed. Her beam set its shadow as a global shader texture
+  each frame, and the currents their flow texture: setting a global texture, even the same one, has Godot rebuild
+  every material that reads one (~8 ms a frame and much of the GPU's time); both are now set only when the texture is
+  new. The reef's crystals keep their light (`ReefDarkness`): its rays over the rock are worked out once, and a
+  creature near one only re-lights the cells its body shadows (~12 ms). The water's wakes ask the costly line test
+  only of the strongest stroke reaching a point (`WaterMotion.FlowAt`), and skip strokes that pass well clear.
+  Her light's afterimage (`LightMemory`) finds what her beam reaches with one fan of rays across its cone
+  (`PlaneWorld.SightReach`, the line-of-sight rule along a ray) instead of a sight line to every cell, visits only the
+  cone's box, and keeps what charge stones lit for good as a floor set once instead of relighting it every frame.
+  (A level also ran slower the slower it ran: the sim catches up in fixed steps.)
+- **0.265.0, dormant bombs.** Light bombs now also lie on each reef level, dormant: a purple X that waits until any
+  light touches it, then ticks and bursts like one she dropped. The higher the Menace, the more of them (2 to 7).
+  (`--at=dormant-bomb` starts a capture 4 m south of one.)
+- **0.264.0, the reef's second clam has no guard.** A reef level's luck-rolled second pearl clam was the open sea's
+  guarded clam, which stays shut in her light until its guard Murkling is freed (and for good if that guard never
+  spawns); it is now a plain pearl clam that opens in her light. (`--at=reef-clam` starts a capture beside a reef
+  level's own clam.)
+- **0.263.0, lumens only from loose light and creatures; lumen carry; crystal vaults; a pearl clam on every level.**
+  No place gives lumens any more: a light room drops no specks, a cleared den no orb, and standing in a light source
+  no longer charges her. A new stat, lumen carry, caps the lumens she holds: 2, and half a lumen more a level bought at
+  the well (it replaces max light); full, she gathers no more till she spends or banks some, and the light bar is full
+  at her carry. A secret chamber's walls hold six crystals, dark till it opens; its shell cache is smaller (4–8). Its
+  seal breaks open for good, a round mouth, when she dashes through it or a light bomb bursts at it. Every reef depth
+  but the boss's holds a clam with a pearl (its carved alcove's), and now and then, likelier with luck, a guarded
+  second.
+- **0.262.0, luck in the crystals, a vault on every level.** Each whole point of luck shifts the shells a crystal
+  leaves up one (0 to 5, then 1 to 6, 2 to 7…). Every depth now holds a secret chamber, and a school of fish in her
+  light points only at the nearest one she has not found, at its crack, until she is inside. The dash through a
+  chamber's crack forgives a little off its axis, and the reef's soft edge no longer pops her into one unfound. (The
+  game still places no reef fish, since 0.233.0, so no schools appear yet.)
+- **0.261.0, quiet shops and a straight dive in.** A shop's pearls and deals no longer call her from off the screen.
+  Diving in from the title she stays head down the whole way and rights herself only as she lands (until now she
+  turned upright after a second of sinking).
+- **0.260.0, the well in the way less.** The well opens before a new dive only when her bank buys something (so a
+  first run goes straight in), with its Dive button in focus. X on a controller dives from any title menu: from the
+  well at once, elsewhere as Dive on her card does.
+- **0.259.0, threat colours and the golden-ratio Menace.** Each Murkling is rated once as it buds by the share of her
+  light a fight to the end would cost her (§6 "Threat ratings"): green easy, red normal, burgundy-purple hard, on its
+  core and outline. Harder ones wake sooner under her beam (2, 1.2, 0.5 s) and leave more light (× 1, φ, φ²). The
+  Menace is now × φ every four depths on Murklings' hits and meters, and × √ that on their numbers. The light bar no
+  longer rescales: it is full at 2 lumens (and stays full above).
+- **0.258.0, the well's count and a gold-and-white bar.** Over each found light spring, "2.35 lumens banked" (her
+  jelly's bank, counting up while she banks, in the funnel label's style). The light bar drops purple: her lumens fill
+  it white, the middle half lumen stays in her gold, and below half a lumen the fill turns red. The Sea-pedia's spring
+  entry no longer says it heals (it has not since 0.256.0).
 - **0.257.0, a scarcer, dearer well.** A whole run's loose lumens are now worth 1.5 lumens together: 3 + depth lone
   lumens a level (4 on Depth 1, 13 on Depth 10), each ≈0.018 and at least 16 m from the next, instead of 50 and more in
   clusters. The well's prices rise: a starter pearl 2 lumens, a stat level 3, 5, 7, 9, 11, so upgrades come every few
@@ -1427,7 +1512,7 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
     - sunflower sponges store light and become lamps the murklings go to;
     - night lilies open and glow only in the dark;
     - fluorescent corals drink blue light and glow green.
-  - Each level has 1 or 2 light rooms: a ring of the biome's plant round a prize (shells and light specks) that opens
+  - Each level has 1 or 2 light rooms: a ring of the biome's plant round a prize (shells; light specks too until 0.263.0) that opens
     when they are all awake at once.
 - **The lit world, phase 4 (0.82.0): local water, sun-stone and shadow-stone** (LIGHT-AND-GRAPH.md §20):
   - **Stones:** sun-stone stands across a passage only while lit; shadow-stone only in the dark (light it to pass).

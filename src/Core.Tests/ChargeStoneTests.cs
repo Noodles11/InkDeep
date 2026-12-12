@@ -46,6 +46,28 @@ public class ChargeStoneTests
     }
 
     [Fact]
+    public void Each_point_of_luck_shifts_a_crystals_shells_up_by_one()
+    {
+        Assert.Equal((0, 5), ChargeStoneTuning.ShellRange(0f));
+        Assert.Equal((1, 6), ChargeStoneTuning.ShellRange(1f));
+        Assert.Equal((2, 7), ChargeStoneTuning.ShellRange(2.4f));
+        var run = new PlaneRun(Catalog.Value, new Tuning());
+        run.Levels["luck"] = 2;
+        run.Refresh();
+        var w = new PlaneWorld(TestLevels.Get(TestLevels.Find(p => p.Id.Depth == 2 && !p.HasBoss)), new Tuning(), run,
+            new PlaneOptions { Adventure = true, Glow = false, Gun = true, FastShots = true });
+        w.Murklings.Clear();
+        for (int round = 0; round < 4; round++)
+        {
+            var (crystal, from) = Target(w);
+            int before = w.Shells.Count;
+            for (int i = 0; i < 40 && w.ChargeStones.Contains(crystal); i++) Hold(w, from, new PlaneInput { Fire = true, Aim = Vector2.Normalize(crystal.Position - from) });
+            Assert.InRange(w.Shells.Count - before, 2, 7);
+            w.Shells.Clear();
+        }
+    }
+
+    [Fact]
     public void Her_shot_shatters_a_crystal_and_it_leaves_up_to_five_shells()
     {
         var counts = new System.Collections.Generic.HashSet<int>();

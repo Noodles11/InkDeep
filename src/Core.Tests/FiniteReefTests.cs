@@ -52,6 +52,8 @@ public sealed class FiniteReefTests
             Assert.InRange(reef.SkyShare(band), FiniteReef.SkyTarget(band) - 0.012f, FiniteReef.SkyTarget(band) + 0.012f);
             foreach (var (x, z) in wet)
             {
+                // (A chamber's roofed pocket, joined through its seal since 0.263.0, is not the sky's.)
+                if (secret?.Reserves(new Vector2(x, z) * ReefField.Cell) == true || secret?.InSeal(new Vector2(x, z) * ReefField.Cell) == true) continue;
                 bool openColumn = Enumerable.Range(FiniteReef.MinSampleDepth, height - FiniteReef.MinSampleDepth)
                     .All(y => reef.Sample(x, z, y) < 0f);
                 Assert.Equal(openColumn, reef.SkyAt(new Vector2(x, z) * ReefField.Cell, band) >= 0.5f);
@@ -63,9 +65,14 @@ public sealed class FiniteReefTests
             if (secret is not null)
             {
                 chambers++;
-                Assert.True(isolated > 0);
+                Assert.Equal(0, isolated);
                 Assert.Contains(Cells(secret.Outside), wet);
-                Assert.DoesNotContain(Cells(secret.Centre), wet);
+                // (0.263.0) Its seal is carved through, so the pocket is joined to the reef's water, but hidden: the rock
+                // shown in it till it is opened.
+                Assert.Contains(Cells(secret.Centre), wet);
+                var (lx, lz) = Cells(secret.Outside + secret.Inward * ReefField.Cell);
+                Assert.True(reef.Sample(lx, lz, height) < 0f);
+                Assert.True(reef.VisiblePlaneSample(lx, lz, band, secretFound: false) > 0f);
                 var (rx, rz) = Cells(secret.Centre);
                 Assert.True(reef.VisiblePlaneSample(rx, rz, band, secretFound: false) > 0f);
                 Assert.Equal(reef.Sample(rx, rz, height), reef.VisiblePlaneSample(rx, rz, band, secretFound: true));

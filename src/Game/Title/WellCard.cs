@@ -50,6 +50,11 @@ public partial class WellCard : PanelContainer
 
     static string L(float lumens) => lumens.ToString("0.00", Inv);
 
+    /// <summary>Whether her bank buys anything here (0.260.0): if not, a new dive skips the well.</summary>
+    public static bool CanBuy(Jelly jelly) => jelly.Lumens + 1e-4f >= WellTuning.Stats
+        .Select(s => WellTuning.CostOrNull(jelly.Levels.GetValueOrDefault(s.Id)) ?? float.MaxValue)
+        .Append(WellTuning.PearlCost).Min();
+
     /// <summary>Lays the card out afresh (after each purchase), keeping the focus on the button that was pressed.</summary>
     void Fill(string? focus = null)
     {
@@ -82,7 +87,7 @@ public partial class WellCard : PanelContainer
             grid.AddChild(name);
             // Her level as pips: lit up to it, the rest dim.
             grid.AddChild(DrawerStyle.Line(new string('●', level) + new string('○', WellTuning.MostLevel - level), DrawerStyle.Gold, 20));
-            grid.AddChild(DrawerStyle.Line(level > 0 ? WellTuning.Effect(stat.Id, level) : "—", DrawerStyle.Soft, 16));
+            grid.AddChild(DrawerStyle.Line(level > 0 || stat.Id == "carry" ? WellTuning.Effect(stat.Id, level) : "—", DrawerStyle.Soft, 16));
             float? cost = WellTuning.CostOrNull(level);
             grid.AddChild(DrawerStyle.Line(cost is { } c ? $"next {WellTuning.Effect(stat.Id, level + 1)}" : "top level", DrawerStyle.Soft, 14));
             grid.AddChild(Buy(stat.Id, cost is { } price ? $"{L(price)}  +1" : "Full", cost ?? float.MaxValue, () => BuyLevel(stat.Id)));

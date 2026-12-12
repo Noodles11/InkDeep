@@ -10,7 +10,7 @@ public partial class BlightView
 {
     readonly List<Murkling?> _rubyOwners = new();
     readonly List<(MeshInstance3D Shell, Basis Basis, float Age)> _murklingBursts = new();
-    static readonly string[] BurstPose = { "aim", "pull", "swim", "tear", "seed", "red", "contoured", "tetrahedral", "backwake", "core_look" };
+    static readonly string[] BurstPose = { "aim", "pull", "swim", "tear", "seed", "red", "form", "backwake", "rating", "core_look" };
 
     internal void BurstMurkling(MurklingDefeat defeat, CombatView combat)
     {

@@ -128,9 +128,13 @@ public sealed class FlowField
         }
         Buffer.BlockCopy(_packed, 0, _bytes, 0, _bytes.Length);
         var image = Image.CreateFromData(N, N, false, Image.Format.Rgf, _bytes);
-        if (_texture is null) _texture = ImageTexture.CreateFromImage(image);
+        // (Set as the global once: setting a global texture again has every material reading one rebuilt: 0.266.0.)
+        if (_texture is null)
+        {
+            _texture = ImageTexture.CreateFromImage(image);
+            RenderingServer.GlobalShaderParameterSet(SN.Of("flow_tex"), _texture);
+        }
         else _texture.Update(image);
-        RenderingServer.GlobalShaderParameterSet(SN.Of("flow_tex"), _texture);
         RenderingServer.GlobalShaderParameterSet(SN.Of("flow_rect"), new Vector4(_ox * Cell, _oz * Cell, Size, 1f));
     }
 

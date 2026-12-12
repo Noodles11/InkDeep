@@ -226,7 +226,7 @@ Every nave (a chamber off the main route) that holds no place holds a den: a kno
 (DESIGN-TOPDOWN §4.9 has the rules). Its ground lies thick with ink. A murkling or more waits in it (1 plus 1 per
 Menace, drifting back into the nave while she is away), and most dens have a heart: a Blightroot (its guardians bud
 round it as ever), a Thumpsquirt, or an Inkwarden warding the murklings (free the warden first). When every creature
-of it is freed and no murkling is left in the nave, the battle is over: it pays out shells (4 plus 2 per Menace) and, 40% of the time, an orb's worth of lumens (0.12, as specks; a light orb before 0.167.0) (`DenCleared`, a bell),
+of it is freed and no murkling is left in the nave, the battle is over: it pays out shells (4 plus 2 per Menace; until 0.263.0 also, 40% of the time, an orb's worth of lumens) (`DenCleared`, a bell),
 and an unseen cleansing wave runs out from its middle over the whole nave at 14 m/s (out to 3 m past its rim,
 `Den.Wave`), clearing all it passes: its work is seen only as the corruption going up in magic particles, ring by ring,
 as her light clears it. No ring of light is drawn.
@@ -242,6 +242,11 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
 
 ## Murklings (`Murkling`)
 
+- **Threat rating and the Menace** (0.259.0, `PlaneMurkThreat.cs`, GAME.md §6 "Threat ratings"): rated once as it buds,
+  T = (H / I) × (M / D) / L, easy (green, under 0.15), normal (red, under 0.45) or hard (burgundy-purple), on its core
+  (`light_mote` `rating`) and outline (`murkling_ruby` `rating`). Wake time 2 / 1.2 / 0.5 s
+  (`MurkThreatTuning.WakeSeconds`), specks × 1 / φ / φ² (`PlaneEvent.Worth`). Hits and meters take
+  `MenaceScale` = φ^(2.5 × Menace) in place of the drawn growth; counts take its square root.
 - **Kinds** (`MurkKind`, `BlightTuning.VariantShare`; docs/LIGHT-AND-GRAPH.md §3): a murkling buds
   **basic**, or as a variant: a **thrower** (goes for her, below). The variants' share grows with depth: none in
   Depth 1, 20 % in Depth 2, 35 % in 3, 45 % in 4, 55 % deeper. The kind comes from the murkling's own seed. (0.152.0:
@@ -682,7 +687,8 @@ the field never seeds there.
 - **It heals no more (0.256.0): it is where she banks her lumens** (GAME.md §8 "The lumen bank", `StepBank`). While
   she is inside and holds the action button, 0.35 lumens a second pour out of her into her jelly's bank, down to half a
   lumen, which she always keeps. It is never spent and never fades. (Before 0.256.0 it gave her a quarter lumen a
-  second out of a half-lumen store, and faded once the store ran dry.)
+  second out of a half-lumen store, and faded once the store ran dry.) Once found, "2.35 lumens banked" floats over
+  its far edge: her jelly's whole bank, counting up while she banks (0.258.0, `SpringView`).
 - **Too bright for the creatures of ink:** while it shines, no murkling, Inkwarden or pufferling may enter it. One that
   swims in is put back at its edge, and one clinging to her is thrown off as she enters (`WardSprings`). Their throws and spikes still fly through it.
 - **Found by swimming over it** (0.91.0, `LightSpring.Found`, `SpringFound`): until she first swims into it, it lies

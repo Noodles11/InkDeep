@@ -1,6 +1,7 @@
 // The lumen fill and diagonal hatching over the active pearl's cost. The fill is centred (0.193.0): it grows and shrinks
-// from the middle out, the cost hatched in the middle. (0.204.0) The whole bar is her next size step, in purple; the
-// white fill is her lumens, so the purple left at both ends is how far she has to go to grow.
+// from the middle out, the cost hatched in the middle. (0.204.0) The whole bar is her next size step; (0.258.0) its track
+// a faint shade, her lumens white, the half lumen she cannot bank (her own) gold in the middle, and all of it red once
+// she is below that half lumen.
 shader_type canvas_item;
 
 uniform vec2 gauge_size = vec2(100.0, 18.0);
@@ -8,6 +9,10 @@ uniform float fill = 1.0;
 uniform float gain_pulse = 0.0;
 uniform vec2 cost_span = vec2(0.0);
 uniform bool cost_on_fill = true;
+// The half lumen's share of the bar, her gold, and whether she is below it.
+uniform float floor_share = 0.5;
+uniform vec3 gold = vec3(1.0, 0.78, 0.35);
+uniform bool low = false;
 
 float rounded_box(vec2 point, vec2 half_size, float radius) {
 	vec2 d = abs(point) - half_size + radius;
@@ -28,12 +33,15 @@ void fragment() {
 	if (width > 0.0)
 		filled = 1.0 - smoothstep(-aa, aa, rounded_box(point, vec2(width, size.y) * 0.5, min(radius, width * 0.5)));
 	float bar = 1.0 - smoothstep(-aa, aa, rounded_box(point, size * 0.5, radius));
-	vec3 purple = mix(vec3(0.65, 0.32, 0.96), vec3(0.82, 0.56, 1.0), gain_pulse);
-	vec3 light = mix(purple, vec3(1.0), filled);
+	float core = 1.0 - smoothstep(-aa, aa, abs(point.x) - floor_share * size.x * 0.5);
+	vec3 lit = low ? vec3(1.0, 0.22, 0.18) : mix(vec3(1.0), gold, core);
+	lit = mix(lit, vec3(1.0), 0.4 * gain_pulse);
+	vec3 track = vec3(0.05, 0.05, 0.07);
+	vec3 light = mix(track, lit, filled);
 	float edge_highlight = 1.0 - smoothstep(-aa, aa, pixel.y - rim - size.y * 0.3);
 	vec3 paint = mix(light, vec3(1.0), 0.18 * edge_highlight);
 
-	float shown = bar;
+	float shown = bar * mix(0.45, 1.0, filled);
 	if (cost_span.y > cost_span.x) {
 		vec2 limits = vec2(rim) + cost_span * size.x;
 		float span = smoothstep(-aa, aa, pixel.x - limits.x) * (1.0 - smoothstep(-aa, aa, pixel.x - limits.y));

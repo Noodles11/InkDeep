@@ -300,6 +300,14 @@ public partial class BlightView
         PullDirections[PullCount++] = new Vector2(direction.X, direction.Z);
     }
 
+    /// <summary>A threat band's colour (0.259.0): easy green, normal red, hard burgundy-purple.</summary>
+    public static Color ThreatColour(MurkThreat threat) => threat switch
+    {
+        MurkThreat.Easy => new Color(0.32f, 0.92f, 0.42f),
+        MurkThreat.Normal => new Color(1f, 0.2f, 0.16f),
+        _ => new Color(0.52f, 0.05f, 0.3f),
+    };
+
     void DrawRubyMurkling(Murkling m, MeshInstance3D view, MeshInstance3D core, int slot, Vector3 playerAt, long tick, float dt)
     {
         var look = _rubyLooks.GetOrCreateValue(m);
@@ -313,6 +321,10 @@ public partial class BlightView
         float curl = motion?.Curl ?? 0f;
         look.Suck = m.Sucking ? Mathf.Clamp(curl, 0f, 1f) : Mathf.MoveToward(look.Suck, 0f, dt * 4f);
         core.Visible = m.Present;
+        // (0.259.0) Its threat band, rated as it budded: its core and outline in green, red or burgundy-purple.
+        var rating = m.Rated ? ThreatColour(m.Threat) : new Color(0f, 0f, 0f, 0f);
+        view.SetInstanceShaderParameter("rating", rating);
+        core.SetInstanceShaderParameter("rating", rating);
         float appearance = teleporter ? Mathf.SmoothStep(0f, 1f, m.TeleportAppearance(tick)) : 1f;
         float fade = m.Budding ? Mathf.Clamp(1f - m.Bud / m.BudTotal, 0f, 1f) : appearance;
         float heart = Mathf.Lerp(LightMote.LumenHeart, LightMote.HeartWoken, look.Red);
@@ -630,8 +642,7 @@ public partial class BlightView
         view.SetInstanceShaderParameter("red", look.Red);
         view.SetInstanceShaderParameter("wake", look.Wake);
         view.SetInstanceShaderParameter("suck", look.Suck);
-        view.SetInstanceShaderParameter("contoured", shell == RubyShell.Liquid ? 0f : 1f);
-        view.SetInstanceShaderParameter("tetrahedral", shell == RubyShell.Tetrahedron ? 1f : 0f);
+        view.SetInstanceShaderParameter("form", shell == RubyShell.Liquid ? 0f : shell == RubyShell.Tetrahedron ? 2f : 1f);
         view.SetInstanceShaderParameter("backwake", m.Kind == MurkKind.Backwake ? 1f : 0f);
     }
     Shader? _murkShader;

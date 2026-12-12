@@ -18,7 +18,18 @@ public static class LuckTuning
     /// <summary>A light spring holds this much more healing per point (a share of SpringTuning.Pool, at most PoolMax).</summary>
     public const float Pool = 0.15f, PoolMax = 1f;
 
+    /// <summary>
+    /// A reef level holds one clam with a pearl; a second (guarded) one with SecondClamBase, SecondClamPer more each point
+    /// of luck, at most SecondClamMax (0.263.0).
+    /// </summary>
+    public const float SecondClamBase = 0.08f, SecondClamPer = 0.06f, SecondClamMax = 0.45f;
+
     public static float ClamChance(float luck) => Math.Clamp(Clam * luck, 0f, ClamMax);
+    public static float SecondClamChance(float luck) => Math.Clamp(SecondClamBase + SecondClamPer * MathF.Max(luck, 0f), 0f, SecondClamMax);
+
+    /// <summary>Whether this reef level holds a second pearl clam (its own roll, apart from the level's streams).</summary>
+    public static bool SecondClam(ulong seed, int depth, float luck) =>
+        new OctoShoots.Core.Rng(seed ^ 0x5EC0_C1A3UL ^ ((ulong)depth << 40)).NextFloat() < SecondClamChance(luck);
     public static float ShellChance(float luck) => Math.Clamp(Shell * luck, 0f, ShellMax);
     public static float SpringBonus(float luck) => Math.Clamp(Spring * luck, 0f, SpringMax);
     public static float SpringPool(float luck) => Math.Clamp(Pool * luck, 0f, PoolMax);

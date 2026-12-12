@@ -61,8 +61,10 @@ public sealed partial class PlaneWorld
 
     static bool ReadyToTrigger(Murkling murk, bool lit)
     {
-        murk.IlluminationTicks = lit ? Math.Min(murk.IlluminationTicks + 1, MurklingWakeTicks) : 0;
-        return murk.IlluminationTicks >= MurklingWakeTicks;
+        // (0.259.0) A harder one wakes sooner (its threat band's wake time).
+        int wake = WakeTicksFor(murk);
+        murk.IlluminationTicks = lit ? Math.Min(murk.IlluminationTicks + 1, wake) : 0;
+        return murk.IlluminationTicks >= wake;
     }
 
     void ProvokeMurkling(Murkling murk)
@@ -77,7 +79,8 @@ public sealed partial class PlaneWorld
     void ReportMurklingHit(Murkling murk, bool defeated, Vector2 direction, float damage)
     {
         Events.Add(new PlaneEvent(defeated ? PlaneEventType.MobDefeated : PlaneEventType.MobHit,
-            murk.Position, direction, damage, Health: murk.Corruption.Max, Visible: MurklingShellLit(murk)));
+            murk.Position, direction, damage, Health: murk.Corruption.Max, Visible: MurklingShellLit(murk),
+            Worth: MurkThreatTuning.Reward[(int)murk.Threat]));
     }
 
     static void CalmMurkling(Murkling murk)
@@ -95,7 +98,7 @@ public sealed partial class PlaneWorld
     void WakeOnPlayer(Murkling murk)
     {
         murk.Activated = true;
-        murk.IlluminationTicks = MurklingWakeTicks;
+        murk.IlluminationTicks = WakeTicksFor(murk);
         murk.UnlitTicks = 0;
         // The dormant aura still gives her body a stable position to track when the beam goes out.
         murk.LockedLight = murk.Light = Aura;

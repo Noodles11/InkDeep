@@ -142,8 +142,8 @@ public sealed partial class PlaneWorld
     public bool[] Revealed { get; private set; } = Array.Empty<bool>();
 
     /// <summary>
-    /// The nearest place a school can point her to: one she has neither been to nor been shown, not done, and not one
-    /// shown from the start (the shop, the way out); −1 for none.
+    /// The nearest secret vault a school can point her to (0.262.0: schools point at nothing else), one she has not found
+    /// yet (shown to her or not); −1 for none.
     /// </summary>
     public int GuideTarget(Vector2 from)
     {
@@ -151,10 +151,7 @@ public sealed partial class PlaneWorld
         float bestD = float.MaxValue;
         for (int i = 0; i < Map.Pois.Count; i++)
         {
-            var poi = Map.Pois[i];
-            if (poi.Kind is PoiKind.Start or PoiKind.Exit or PoiKind.Shop or PoiKind.Relic || !Map.Shown(poi)) continue;
-            if (i < Visited.Length && Visited[i] || i < Revealed.Length && Revealed[i] || PoiDone(i)) continue;
-            if (poi.Kind == PoiKind.Secret && !SecretHidden) continue;
+            if (Map.Pois[i].Kind != PoiKind.Secret || !VaultHidden(i)) continue;
             float d = Vector2.Distance(from, GuideAt(i));
             if (d >= bestD) continue;
             bestD = d;
@@ -163,8 +160,12 @@ public sealed partial class PlaneWorld
         return best;
     }
 
-    /// <summary>Where a school points for a place: a secret's way in, else the place.</summary>
-    public Vector2 GuideAt(int poi) => poi == _secret ? SecretWay : Map.Pois[poi].Position;
+    /// <summary>Where a school points for a place: a reef chamber's crack, a secret's way in, else the place.</summary>
+    public Vector2 GuideAt(int poi) => poi == _secretPoi && Map.SecretChamber is { } chamber ? chamber.Outside - Map.SeaOrigin
+        : poi == _secret ? SecretWay : Map.Pois[poi].Position;
+
+    /// <summary>A vault she has not found: a reef chamber until she is inside it, a sealed secret until it is open or visited.</summary>
+    bool VaultHidden(int poi) => poi == _secretPoi ? !Map.SecretFound : poi == _secret && SecretHidden;
 
     /// <summary>A secret she has not found yet: the schools can guide her to it.</summary>
     bool SecretHidden => _secret >= 0 && !Map.Labyrinth && !(Visited.Length > _secret && Visited[_secret])

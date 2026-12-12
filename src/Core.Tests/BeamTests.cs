@@ -36,6 +36,25 @@ public class BeamTests
         return w;
     }
 
+    [Fact]
+    public void Sight_reach_along_a_ray_agrees_with_line_of_sight()
+    {
+        var w = Bare();
+        var her = w.Map.Start.Position;
+        int blocked = 0;
+        for (int i = 0; i < 48; i++)
+        {
+            float a = i * MathF.Tau / 48f;
+            var dir = new Vector2(MathF.Cos(a), MathF.Sin(a));
+            float reach = w.SightReach(her, dir, 20f);
+            if (reach < 20f) blocked++;
+            // In sight up to its reach, and not past it (a little either side: the samples' and the search's grain).
+            Assert.True(w.LineOfSight(her, her + dir * MathF.Max(0f, reach - 0.2f)));
+            if (reach < 19.8f) Assert.False(w.LineOfSight(her, her + dir * (reach + 0.2f)));
+        }
+        Assert.True(blocked > 0);
+    }
+
     /// <summary>A way from her start with open water this far along it and the other way, both in plain sight.</summary>
     static Vector2? Line(PlaneWorld w, float distance)
     {
@@ -166,6 +185,9 @@ public class BeamTests
     public void Specks_power_the_lamp_until_allocated_and_power_growth_raises_its_floor()
     {
         var w = Bare(switchableLight: true, specks: true);
+        // (Room under her carry for all of it: 0.263.0.)
+        w.Run.Levels["carry"] = 5;
+        w.Run.Refresh();
         Step(w, Vector2.UnitX, beam: false);
         float floor = w.LampPower;
         w.AddSpeck(w.Player.Position, 3f, Vector2.Zero);

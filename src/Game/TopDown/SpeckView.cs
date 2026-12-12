@@ -64,11 +64,12 @@ public static class LightMote
     }
 
     /// <summary>A light bomb's look: a lumen twice the size, violet, an X on it; flash (0–1) turns it a lumen's gold-white, its X black.</summary>
-    public static void SetBomb(MeshInstance3D view, Vector3 at, float flash)
+    public static void SetBomb(MeshInstance3D view, Vector3 at, float flash, bool dormant = false)
     {
         Set(view, at, 0f, BombHeart, Steady * (1f + 0.5f * flash), LumenClip);
         view.SetInstanceShaderParameter("bomb", 1f);
         view.SetInstanceShaderParameter("flash", flash);
+        view.SetInstanceShaderParameter("dormant", dormant ? 1f : 0f);
     }
 
     /// <summary>
@@ -119,7 +120,7 @@ public partial class SpeckView : Node3D
                 AddChild(view);
                 _bombs[b] = view;
             }
-            LightMote.SetBomb(view, new Vector3(b.Position.X, LevelMap.SwimBand + LightMote.Lift, b.Position.Y), LightMote.BombFlash(b.Age));
+            LightMote.SetBomb(view, new Vector3(b.Position.X, LevelMap.SwimBand + LightMote.Lift, b.Position.Y), b.Dormant ? 0f : LightMote.BombFlash(b.Age), b.Dormant);
         }
         foreach (var b in _bombs.Keys.Where(b => !world.LightBombs.Contains(b)).ToList())
         {

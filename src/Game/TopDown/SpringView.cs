@@ -22,6 +22,7 @@ public partial class SpringView : Node3D
         public required LightSpring Spring;
         public required MeshInstance3D Pool, Ray;
         public required SpotLight3D Light;
+        public required Label3D Bank;
         public required float Floor;
         public float Glow, Spark, Halo, Fade = 1f, Wake, Seen;
     }
@@ -39,6 +40,8 @@ public partial class SpringView : Node3D
     ShaderMaterial _pool = null!, _ray = null!;
     FxParticles _sparkles = null!;
     LevelMap? _map;
+    /// <summary>Her jelly's banked lumens as they stand, counting up while she banks (TopDownMain sets it): shown over each found spring.</summary>
+    public float Banked;
 
     public override void _Ready()
     {
@@ -57,6 +60,7 @@ public partial class SpringView : Node3D
             v.Pool.QueueFree();
             v.Ray.QueueFree();
             v.Light.QueueFree();
+            v.Bank.QueueFree();
         }
         _views.Clear();
         _sparkles.Clear();
@@ -102,11 +106,16 @@ public partial class SpringView : Node3D
             ShadowBias = 0.08f,
             ShadowBlur = 1.5f,
         };
+        // Its bank: the lumens banked so far, over the spring's far edge (the top of the screen).
+        var bank = HoleView.WorldTag();
+        bank.Modulate = new Color(1f, 0.88f, 0.55f);
+        bank.Position = at + new Vector3(0f, 0.6f, -r * 0.85f);
         AddChild(pool);
         AddChild(ray);
         AddChild(light);
+        AddChild(bank);
         light.LookAtFromPosition(from, at, Mathf.Abs(down.Y) > 0.99f ? Vector3.Forward : Vector3.Up);
-        return new View { Spring = spring, Pool = pool, Ray = ray, Light = light, Floor = floor };
+        return new View { Spring = spring, Pool = pool, Ray = ray, Light = light, Bank = bank, Floor = floor };
     }
 
     /// <summary>
@@ -150,6 +159,8 @@ public partial class SpringView : Node3D
             if (v.Spring.Spent) v.Fade = Mathf.MoveToward(v.Fade, 0f, dt / SpentFade);
             bool shown = v.Fade > 0f;
             v.Pool.Visible = v.Ray.Visible = v.Light.Visible = shown;
+            v.Bank.Visible = shown && v.Spring.Found;
+            v.Bank.Text = $"{Banked:0.00} {(Mathf.Abs(Banked - 1f) < 0.005f ? "lumen" : "lumens")} banked";
             if (!shown) continue;
             if (!v.Spring.Found)
             {

@@ -98,9 +98,8 @@ public static class FloraTuning
     /// <summary>Light rooms: how many a level (1 to Rooms), the open water round one, how far from her start and from each other, the ring's radius.</summary>
     public const int Rooms = 2;
     public const float FoundReach = 3f, RoomClear = 4.6f, RoomFromStart = 16f, Ring = 3.2f;
-    /// <summary>A room's prize: shells, and light specks' energy.</summary>
+    /// <summary>A room's prize: shells (0.263.0: no lumens, only loose lumens and creatures give them).</summary>
     public const int RoomShells = 6;
-    public const float RoomSpecks = 3f;
     /// <summary>Loose plants on a level, and the shells an anemone hides.</summary>
     public const int Loose = 6, AnemoneShells = 3;
     /// <summary>An orrery (Atlantis's light room): its mirrors, how far out they stand, the mirror light its heart answers, how fast the heart fills and fades (/s), and its prize's shells.</summary>
@@ -325,7 +324,6 @@ public sealed partial class PlaneWorld
             room.Opened = true;
             Events.Add(new PlaneEvent(PlaneEventType.LightRoomOpened, room.Centre, Vector2.Zero, room.Plants.Count));
             for (int i = 0; i < (room.Orrery ? FloraTuning.OrreryShells : FloraTuning.RoomShells); i++) Shells.Add(FoundShell(room.Centre, ShellWorth.Pot, Fling(2f, 4.5f)));
-            if (Options.Specks) DropSpecks(room.Centre, FloraTuning.RoomSpecks);
         }
     }
 

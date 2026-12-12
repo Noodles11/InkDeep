@@ -73,6 +73,7 @@ public partial class BeamView : Node3D
     /// white one: lit all through, to the rock their axis meets), and each has a glint of its light where it was born.
     /// </summary>
     ImageTexture _unshadowed = null!;
+    ImageTexture? _shadowSet;
     readonly List<OmniLight3D> _glints = new();
     /// <summary>How much her rhythms brighten her own beam's haze: at full focus, spun right up, on a pulse's beat; and how white focus turns it.</summary>
     const float FocusGlow = 0.9f, SpinGlow = 0.6f, BeatGlow = 1.2f, FocusWhite = 0.7f;
@@ -334,7 +335,9 @@ public partial class BeamView : Node3D
             if (main)
             {
                 // The reef's own light from her beam (reef_show's rs_beam) is shadowed alike.
-                RenderingServer.GlobalShaderParameterSet(BeamShadowTex, fan.Shadow.Texture);
+                // (Only when it is another texture: setting a global texture, even the same one, has every material
+                // that reads global textures rebuilt, ~8 ms a frame over a reef: 0.266.0.)
+                if (_shadowSet != fan.Shadow.Texture) RenderingServer.GlobalShaderParameterSet(BeamShadowTex, _shadowSet = fan.Shadow.Texture);
                 RenderingServer.GlobalShaderParameterSet(BeamFrame, new Vector4(origin.X, origin.Y, origin.Z, range));
                 RenderingServer.GlobalShaderParameterSet(BeamAxis, new Vector4(dir.X, dir.Z, widest * BeamShadow.Margin, 1f));
             }

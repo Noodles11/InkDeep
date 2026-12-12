@@ -38,6 +38,7 @@ public sealed class StatBlock
         s[Stat.Sink] = 1f;
         s[Stat.DashCooldown] = 1f;
         s[Stat.Glow] = 1f;
+        s[Stat.LumenCarry] = OctoShoots.Core.Plane.LumenCarryTuning.Base;
         s[Stat.EnemyShotSpeed] = 1f;
         s[Stat.Knockback] = 1f;
         s[Stat.Regen] = 0f;

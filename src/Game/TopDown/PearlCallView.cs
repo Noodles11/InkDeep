@@ -6,7 +6,7 @@ using OctoShoots.Game.Fx;
 namespace OctoShoots.Game.TopDown;
 
 /// <summary>
-/// The nearest uncollected pearl (or a shop's pearl or deal) calls Clementine once every CallEvery seconds: since 0.194.0
+/// The nearest uncollected pearl lying in the reef calls Clementine once every CallEvery seconds (0.261.0: a shop's goods never do): since 0.194.0
 /// a warm light swells at the screen's edge on its side (PearlCallGlow, in place of the water's ripple), the brighter
 /// the nearer it is. A pearl already on the screen does not call.
 /// </summary>
@@ -53,7 +53,6 @@ public partial class PearlCallView : Node
             best = d;
         }
         foreach (var pearl in world.Pearls) Hear(pearl, pearl.Position);
-        foreach (var stand in world.Stands) Hear(stand, stand.Position);
         if (next is null) return;
 
         float height = levelOrigin.Y + LevelMap.SwimBand;
@@ -72,7 +71,6 @@ public partial class PearlCallView : Node
     static bool Waiting(object source) => source switch
     {
         PlanePearl pearl => !pearl.Taken && !pearl.Absorbing,
-        ShopStand stand => !stand.Sold && stand.Kind is StandKind.Pearl or StandKind.Deal,
         _ => false,
     };
 }

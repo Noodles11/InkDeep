@@ -398,6 +398,32 @@ public sealed partial class PlaneWorld
         return (Flora.Count == 0 || !KelpBlocks(a, b)) && (Pockets.Count == 0 || !PocketHides(a, b));
     }
 
+    /// <summary>
+    /// How far <see cref="LineOfSight"/> reaches from a point along a direction, up to <paramref name="range"/>: a point
+    /// that far along or nearer is in sight. Rock is found by the same samples; a kelp stalk or a pool across the line is
+    /// narrowed down to a few centimetres. (One ray stands for many sight lines: LightMemory's beam fan, 0.266.0.)
+    /// </summary>
+    public float SightReach(Vector2 from, Vector2 dir, float range)
+    {
+        float reach = range;
+        for (float s = 0.5f; s < range && reach == range; s += 0.5f)
+        {
+            var q = from + dir * s;
+            if (!Map.IsOpen(q)) reach = s;
+            for (int i = 0; i < _rocks.Count && reach == range; i++)
+                if (_rocks[i].Contains(q)) reach = s;
+        }
+        if (LineOfSight(from, from + dir * reach)) return reach;
+        float lo = 0f, hi = reach;
+        for (int k = 0; k < 7; k++)
+        {
+            float mid = (lo + hi) * 0.5f;
+            if (LineOfSight(from, from + dir * mid)) lo = mid;
+            else hi = mid;
+        }
+        return lo;
+    }
+
     void StepCombat(in PlaneInput input)
     {
         var p = Player;

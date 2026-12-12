@@ -347,7 +347,7 @@ public partial class HudView : Control
             if (lumens > _lumens + 0.004f) _lumenPulse = 1f;
             _lumens = lumens;
             _lumenPulse = Mathf.MoveToward(_lumenPulse, 0f, dt * 2.5f);
-            SyncLumenGauge(world.ActiveCost);
+            SyncLumenGauge(world.ActiveCost, world.Run.Carry);
             if (_shells > 0) _shellsSeen = true;
         }
         _titleAge += dt;
@@ -569,11 +569,11 @@ public partial class HudView : Control
         _lumenMaterial.SetShaderParameter(SN.Of("gauge_size"), _lumenGauge.Size);
     }
 
-    void SyncLumenGauge(float activeCost)
+    void SyncLumenGauge(float activeCost, float carry)
     {
-        // (0.204.0) The bar is always the next size step (0.5 lumens apart, one ahead of her): purple, its white fill her
-        // lumens, so the purple left is how far she has to go to grow.
-        float range = (Mathf.Floor(Mathf.Max(_lumens, 0f) / LumenTuning.CameraStep) + 1f) * LumenTuning.CameraStep;
+        // (0.263.0) The bar is full at her lumen carry (she gathers no more past it), its fill her lumens. (0.258.0) White,
+        // but her own half lumen gold in the middle; red below it.
+        float range = Mathf.Max(carry, 0.01f);
         float fill = Mathf.Clamp(_lumens / range, 0f, 1f);
         float cost = Mathf.Clamp(activeCost / range, 0f, 1f);
         bool affordable = _lumens > activeCost;
@@ -583,6 +583,9 @@ public partial class HudView : Control
         _lumenMaterial.SetShaderParameter(SN.Of("gain_pulse"), 0.45f * _lumenPulse * _lumenPulse);
         _lumenMaterial.SetShaderParameter(SN.Of("cost_span"), span);
         _lumenMaterial.SetShaderParameter(SN.Of("cost_on_fill"), affordable);
+        _lumenMaterial.SetShaderParameter(SN.Of("floor_share"), LumenBankTuning.Floor / range);
+        _lumenMaterial.SetShaderParameter(SN.Of("gold"), OctoShoots.Game.Fx.HerColor.Light);
+        _lumenMaterial.SetShaderParameter(SN.Of("low"), _lumens < LumenBankTuning.Floor - 0.001f);
     }
 
     /// <summary>The shell counter (no lumen count under the gauge since 0.204.0: the bar alone shows her lumens).</summary>

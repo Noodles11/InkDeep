@@ -152,15 +152,17 @@ public class ReefFishTests
     }
 
     [Fact]
-    public void A_lit_school_points_her_to_the_nearest_place_she_has_not_found_and_shows_it_her_in_ten_seconds()
+    public void A_lit_school_points_only_at_the_nearest_secret_vault_she_has_not_found_and_shows_it_her_in_ten_seconds()
     {
-        var id = TestLevels.All(p => p.Id.Depth <= 2 && !p.HasBoss)
-            .FirstOrDefault(i => new PlaneWorld(TestLevels.Get(i), new Tuning()) is var t && t.Schools.Count > 0 && t.GuideTarget(t.Schools[0].Position) >= 0);
-        Assert.NotEqual(default, id);
-        var w = World(TestLevels.Get(id));
+        // A level with a school, and a secret room set in it (the template levels hold none).
+        var id = TestLevels.All(p => p.Id.Depth <= 2 && !p.HasBoss).First(i => new PlaneWorld(TestLevels.Get(i), new Tuning()).Schools.Count > 0);
+        var map = TestLevels.Get(id);
+        Assert.Equal(-1, new PlaneWorld(map, new Tuning()).GuideTarget(map.Start.Position));
+        map.Pois.Add(new Poi { Kind = PoiKind.Secret, Position = map.Exit.Position, Radius = 2f });
+        var w = World(map);
         var school = w.Schools[0];
         int target = w.GuideTarget(school.Position);
-        Assert.NotEqual(PoiKind.Shop, w.Map.Pois[target].Kind);
+        Assert.Equal(PoiKind.Secret, w.Map.Pois[target].Kind);
         // In her light (she hangs in the school, her glow on it), it gathers into an arrow at the place.
         void Light(int ticks)
         {
@@ -184,10 +186,10 @@ public class ReefFishTests
         Assert.True(placed > fish.Count * 0.6f, $"{placed} of {fish.Count} in the arrow");
         Assert.True(facing > fish.Count * 0.6f, $"{facing} of {fish.Count} facing the place");
         Assert.False(w.Revealed[target]);
-        // Lit ten seconds on end, the place is hers to see (and the school turns to the next one).
+        // Lit ten seconds on end, the place is hers to see (and the school keeps pointing at it until she finds it).
         Light((int)(ReefFishTuning.RevealSeconds * PlaneWorld.TickRate));
         Assert.True(w.Revealed[target]);
-        Assert.NotEqual(target, w.GuideTarget(school.Position));
+        Assert.Equal(target, w.GuideTarget(school.Position));
         // Out of her light: the arrow loosens back into a school.
         for (int i = 0; i < 3 * PlaneWorld.TickRate; i++)
         {

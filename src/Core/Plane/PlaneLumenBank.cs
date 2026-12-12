@@ -34,7 +34,7 @@ public static class WellTuning
         new("range", "Shot range", Stat.Range, StatOp.Mult, 0.10f),
         new("speed", "Swim speed", Stat.Speed, StatOp.Mult, 0.05f),
         new("dash", "Dash cooldown", Stat.DashCooldown, StatOp.Mult, -0.08f),
-        new("light", "Max light", Stat.MaxHp, StatOp.Add, 0.1f * LumenTuning.Hp),
+        new("carry", "Lumen carry", Stat.LumenCarry, StatOp.Add, LumenCarryTuning.Per),
         new("luck", "Luck", Stat.Luck, StatOp.Add, 1f),
     };
 
@@ -55,7 +55,7 @@ public static class WellTuning
         float v = s.Per * level;
         return s.Stat switch
         {
-            Stat.MaxHp => $"+{v / LumenTuning.Hp:0.0} lumens",
+            Stat.LumenCarry => $"{LumenCarryTuning.Base + v:0.0} lumens",
             Stat.Luck => $"+{v:0}",
             _ => $"{(v < 0f ? "−" : "+")}{MathF.Abs(v) * 100f:0}%",
         };

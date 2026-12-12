@@ -152,10 +152,10 @@ public partial class TopDownMain
 
     /// <summary>She sinks where the title left her, with the camera following.</summary>
     /// <summary>
-    /// Her turn as she dives in, by how long she has been sinking (s): head down in a plunge, then upright again and
-    /// glowing while she keeps sinking, as in the dive between levels (StepDive).
+    /// Her turn as she dives in, by how long she has been sinking (s): head down in a plunge, and so all the way down
+    /// (0.261.0); she rights herself only as she lands (StepLanding).
     /// </summary>
-    public static float Plunge(float sinking) => Ease(sinking / 0.5f) * (1f - Ease((sinking - 0.9f) / 0.4f));
+    public static float Plunge(float sinking) => Ease(sinking / 0.5f);
     float _sunk;
 
     void Sinking(float dt)
@@ -216,7 +216,7 @@ public partial class TopDownMain
         float up = Ease((t - 0.55f) / 0.45f);
         _bell.DiveDepth = BootDip * (1f - up);
         _sunk += dt;
-        _bell.DiveTurn = Plunge(_sunk);
+        _bell.DiveTurn = Plunge(_sunk) * (1f - up);
         _bell.Sync(_world, 1f, dt);
         SyncLantern();
         var her = _world.Player.Position;

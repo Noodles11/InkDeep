@@ -60,7 +60,7 @@ public sealed partial class PlaneWorld
         if (!DarkMurklings) return;
         PlaceMurkHabitats();
         if (BroodAt is not null) return;
-        int want = MurkRosterTuning.Start + (int)MathF.Round(MurkRosterTuning.StartPerMenace * Menace);
+        int want = (int)MathF.Round(MurkRosterTuning.Start * CountScale);
         for (int tries = 0, placed = 0; tries < 400 && placed < want; tries++)
         {
             var at = new Vector2(_blightRng.Range(0f, Map.Size), _blightRng.Range(0f, Map.Size));
@@ -83,7 +83,7 @@ public sealed partial class PlaneWorld
         _darkBud -= Dt * (1f + DangerTuning.RateStep * Danger);
         if (_darkBud > 0f) return;
         _darkBud = MurkRosterTuning.BudEvery / (1f + MurkRosterTuning.BudPerMenace * Menace);
-        int cap = (int)MathF.Round((MurkRosterTuning.Cap + MurkRosterTuning.CapPerMenace * Menace) * (1f + DangerTuning.CapStep * Danger));
+        int cap = (int)MathF.Round(MurkRosterTuning.Cap * CountScale * (1f + DangerTuning.CapStep * Danger));
         var her = Player.Position;
         if (BroodAt is { } brood)
         {

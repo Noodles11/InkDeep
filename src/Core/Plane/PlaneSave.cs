@@ -49,7 +49,7 @@ public sealed partial class PlaneWorld
             if (murk.Sized) murk.Radius = murk.Body = murk.GrownRadius;
         }
         SyncMurklingThreats();
-        foreach (var stone in ChargeStones) stone.KeepFull(Lights);
+        foreach (var stone in ChargeStones) if (!stone.Vault || Map.SecretFound) stone.KeepFull(Lights);
         // What happened in the step before it was saved has been seen already.
         Events.Clear();
         MurklingDefeats.Clear();

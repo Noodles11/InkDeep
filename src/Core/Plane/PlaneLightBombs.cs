@@ -15,6 +15,13 @@ public static class LightBombTuning
     public const float SelfDamage = 20f;
     /// <summary>How near a shot must pass to set one off (m; 0.250.0).</summary>
     public const float HitRadius = 0.3f;
+    /// <summary>
+    /// Dormant ones lying on a reef level (0.265.0): DormantBase × the Menace's factor of them (2 on Depth 1, 7 on Depth
+    /// 11), none within DormantFromStart of her landing nor DormantApart of each other; the light on one that wakes it.
+    /// </summary>
+    public const float DormantBase = 2f, DormantFromStart = 12f, DormantApart = 10f, DormantTouch = 0.12f;
+
+    public static int DormantCount(float menace) => (int)MathF.Round(DormantBase * PlaneWorld.MenaceScaleOf(menace));
 }
 
 /// <summary>A light bomb she dropped, ticking where it lies.</summary>
@@ -26,6 +33,8 @@ public sealed class LightBomb
     /// <summary>Her own shots set it off only once she has left it (she drops it under herself, where her shots start).</summary>
     public bool Armed;
     public bool Burst;
+    /// <summary>Lying on the level unlit (0.265.0): its fuse waits until light touches it, then runs as a dropped one's.</summary>
+    public bool Dormant;
 }
 
 public sealed partial class PlaneWorld
@@ -44,6 +53,12 @@ public sealed partial class PlaneWorld
         for (int i = 0; i < LightBombs.Count; i++)
         {
             var bomb = LightBombs[i];
+            if (bomb.Dormant)
+            {
+                if (LightAt(bomb.Position) < LightBombTuning.DormantTouch) continue;
+                bomb.Dormant = false;
+                Events.Add(new PlaneEvent(PlaneEventType.LightBombWoke, bomb.Position, Vector2.Zero));
+            }
             bomb.Age += Dt;
             bomb.Armed |= Vector2.Distance(bomb.Position, Player.Position) > LightBombTuning.HitRadius + Radius;
             if (bomb.Age < LightBombTuning.Fuse || bomb.Burst) continue;
@@ -58,19 +73,42 @@ public sealed partial class PlaneWorld
     {
         foreach (var bomb in LightBombs)
             if (Vector2.Distance(bomb.Position, at) < reach + LightBombTuning.HitRadius && (!blocked || BlastPathOpen(at, bomb.Position)))
+            {
                 bomb.Age = MathF.Max(bomb.Age, LightBombTuning.Fuse);
+                bomb.Dormant = false;
+            }
     }
 
     /// <summary>A shot that reaches a bomb sets it off at once (hers once she has left it; 0.250.0).</summary>
     bool SetOffLightBombHitBy(PlaneShot shot)
     {
         foreach (var bomb in LightBombs)
-            if (bomb.Age < LightBombTuning.Fuse && (bomb.Armed || !shot.FromPlayer) && Reaches(shot, bomb.Position, LightBombTuning.HitRadius))
+            // (A dormant one is woken by a shot's light, not set off by it.)
+            if (!bomb.Dormant && bomb.Age < LightBombTuning.Fuse && (bomb.Armed || !shot.FromPlayer) && Reaches(shot, bomb.Position, LightBombTuning.HitRadius))
             {
                 bomb.Age = LightBombTuning.Fuse;
                 return true;
             }
         return false;
+    }
+
+    /// <summary>Lays the level's dormant bombs through the reef water she can reach (only on the reef's levels; PlaneLevelLumens.cs).</summary>
+    void PlaceDormantBombs()
+    {
+        if (Map.FinalArena) return;
+        var spots = ReachableReefSpots(LightBombTuning.DormantFromStart);
+        if (spots.Count == 0) return;
+        var rng = new Rng(Map.Seed ^ ((ulong)Map.Depth << 28) ^ 0xB0B0_D0E5UL);
+        var laid = new List<Vector2>();
+        int want = LightBombTuning.DormantCount(Map.Menace);
+        // Kept apart where the water allows (the spacing gives way after many tries, so the count always holds).
+        for (int tries = 0; laid.Count < want; tries++)
+        {
+            var at = spots[rng.Int(spots.Count)];
+            if (tries < 400 && laid.Exists(p => Vector2.Distance(p, at) < LightBombTuning.DormantApart)) continue;
+            laid.Add(at);
+            LightBombs.Add(new LightBomb { Position = at - Map.SeaOrigin, Dormant = true, Armed = true });
+        }
     }
 
     /// <summary>A grenade's burst, bigger: her light out at a point, hurting and shoving what it reaches (walls shelter).</summary>
@@ -90,6 +128,7 @@ public sealed partial class PlaneWorld
                 DamageMob(mob, damage, Vector2.Zero);
         BlastBoss(at, reach, full, DamageAt);
         BlastVases(at, reach, blocked: true);
+        BreakSecretSeal(at, reach);
         // She is not spared: in its reach it hurts her and throws her out of it.
         if (RadialStrength(at, Player.Position, Radius, reach) is > 0f and var strength)
         {

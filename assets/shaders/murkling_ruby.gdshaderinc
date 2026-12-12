@@ -16,17 +16,21 @@ instance uniform float seed = 0.0;
 instance uniform float red = 0.0;
 // (0.229.0) Being woken by her light (Aware): its outline in the ripples' gold, all round (0..1).
 instance uniform float wake = 0.0;
+// (0.259.0) Its threat band's colour (green, red, burgundy-purple), a its strength: its outline, asleep or woken.
+instance uniform vec4 rating = vec4(0.0);
 instance uniform float fade = 1.0;
 // Struck by her light (0.155.0): the shell filled with her light's colour for a beat (1 → 0); the core is not.
 instance uniform float hit = 0.0;
 instance uniform float backwake = 0.0;
-instance uniform float contoured = 0.0;
+// Its shell's form (0.259.0, one slot for the two flags it was): 0 liquid, 1 contoured, 2 contoured and tetrahedral.
+instance uniform float form = 0.0;
+#define contoured step(0.5, form)
+#define tetrahedral step(1.5, form)
 // An elite's open side ripples and frays as it pulls.
 instance uniform float suck = 0.0;
 // Damage fill, core arrangement (feeding, single, magnet, dividing), and scale relative to the shell.
 instance uniform vec3 core_look = vec3(0.0, 0.0, 1.0);
 instance uniform vec4 core_spots = vec4(0.0);
-instance uniform float tetrahedral = 0.0;
 instance uniform vec4 dash_cue = vec4(0.0);
 uniform float outline = 0.4;
 uniform float outline_bright = 0.62;
@@ -122,8 +126,9 @@ void fragment() {
 		float fray = smoothstep(0.45, 0.95, 1.0 - facing + 0.18 * sin(v_ang * 9.0 + TIME * 12.0 + seed * 3.0));
 		if (bayer4(floor(FRAGCOORD.xy / dither_cell)) < suck * v_pole * fray * 0.55) discard;
 	}
-	vec3 hue = mix(reef_grade / max(max(reef_grade.r, max(reef_grade.g, reef_grade.b)), 1e-3) * outline_bright * outline,
-		vec3(1.0, 0.12, 0.16) * 1.3, red);
+	vec3 rest = mix(reef_grade / max(max(reef_grade.r, max(reef_grade.g, reef_grade.b)), 1e-3) * outline_bright * outline,
+		rating.rgb * 0.85, rating.a);
+	vec3 hue = mix(rest, mix(vec3(1.0, 0.12, 0.16), rating.rgb, rating.a) * 1.3, red);
 	vec3 line_hue = mix(hue, murkling_wake_gold, wake * (1.0 - red));
 	float bevel_rim = COLOR.r * (1.0 - smoothstep(0.0, 0.14, facing));
 #ifdef RIPPLE

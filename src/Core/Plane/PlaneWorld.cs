@@ -167,6 +167,8 @@ public enum PlaneEventType { JetStarted, DashStarted, HitWall, Shot, MobHit, Mob
     LightTierReached,
     /// <summary>Her light bombs (PlaneLightBombs.cs): bought at a shop (at the stand; Size: how many), they fly to her counter.</summary>
     LightBombsTaken,
+    /// <summary>A dormant light bomb touched by light: its fuse starts (PlaneLightBombs.cs, 0.265.0).</summary>
+    LightBombWoke,
     /// <summary>A crystal shatters (PlaneChargeStones.cs, 0.255.0; Direction: the way its shards fly; Size: its colour).</summary>
     ChargeStoneShattered, LumensBanked }
 
@@ -180,7 +182,8 @@ public enum DamageSource { None, PufferNeedle, PufferSpines, BossPearl, RoyalPea
 /// hurt her (PlayerHit, PlayerDefeated).
 /// </summary>
 /// <param name="Health">A creature defeated (MobDefeated): its full health (its corruption meter's Max); 0 otherwise.</param>
-public readonly record struct PlaneEvent(PlaneEventType Type, Vector2 Position, Vector2 Direction, float Size = 0f, DamageSource Source = DamageSource.None, float Health = 0f, bool Visible = true);
+/// <summary>(Worth: a freed creature's specks × this, its threat band's reward, PlaneMurkThreat.cs.)</summary>
+public readonly record struct PlaneEvent(PlaneEventType Type, Vector2 Position, Vector2 Direction, float Size = 0f, DamageSource Source = DamageSource.None, float Health = 0f, bool Visible = true, float Worth = 1f);
 
 /// <summary>
 /// The plane-locked simulation (DESIGN-TOPDOWN §0, §11): fixed 60 Hz, deterministic, engine-free. Positions are 2D map
@@ -237,6 +240,8 @@ public sealed partial class PlaneWorld
                 PlanLevelLumens();
                 SpawnPlannedLumens();
             }
+            // Its dormant bombs, waiting for light (PlaneLightBombs.cs).
+            PlaceDormantBombs();
             return;
         }
         if (Options.Pufferlings) PlaceMobs();

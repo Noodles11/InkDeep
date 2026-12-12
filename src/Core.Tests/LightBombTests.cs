@@ -183,4 +183,45 @@ public class LightBombTests
         Assert.Equal(LightBombTuning.Start + LightBombTuning.Pack, w.Run.LightBombs);
         Assert.Contains(w.Events, e => e.Type == PlaneEventType.LightBombsTaken && (int)e.Size == LightBombTuning.Pack);
     }
+
+    [Fact]
+    public void A_dormant_bomb_waits_unlit_then_light_sets_its_fuse_going_as_if_just_dropped()
+    {
+        var w = World();
+        var bomb = new LightBomb { Position = w.Player.Position + new Vector2(12f, 0f), Dormant = true, Armed = true };
+        w.LightBombs.Add(bomb);
+        for (int i = 0; i < 2 * LightBombTuning.Fuse * PlaneWorld.TickRate; i++) w.Step(default);
+        Assert.True(bomb.Dormant);
+        Assert.Equal(0f, bomb.Age);
+        Assert.Contains(bomb, w.LightBombs);
+        // Her shots pass over it unlit without setting it off; a light on it wakes it.
+        var lamp = w.Lights.Add(new LightEmitter { Owner = new LightPool(1f), Position = bomb.Position + new Vector2(0f, 1f), Range = 4f, Intensity = 1f });
+        w.Step(default);
+        Assert.False(bomb.Dormant);
+        w.Lights.Remove(lamp);
+        int ticks = 0;
+        while (w.LightBombs.Contains(bomb) && ticks < 10 * PlaneWorld.TickRate) { w.Step(default); ticks++; }
+        Assert.InRange(ticks / (float)PlaneWorld.TickRate, LightBombTuning.Fuse - 0.1f, LightBombTuning.Fuse + 0.1f);
+    }
+
+    [Fact]
+    public void A_blast_sets_off_a_dormant_bomb_at_once()
+    {
+        var w = World();
+        var bomb = new LightBomb { Position = w.Player.Position + new Vector2(12f, 0f), Dormant = true, Armed = true };
+        w.LightBombs.Add(bomb);
+        w.LightBombs.Add(new LightBomb { Position = bomb.Position + new Vector2(2f, 0f), Armed = true, Age = LightBombTuning.Fuse });
+        w.Step(default);
+        w.Step(default);
+        Assert.DoesNotContain(bomb, w.LightBombs);
+    }
+
+    [Theory]
+    [InlineData(0f, 2)]
+    [InlineData(0.5f, 4)]
+    [InlineData(1f, 7)]
+    public void More_dormant_bombs_lie_on_a_level_the_higher_its_menace(float menace, int count)
+    {
+        Assert.Equal(count, LightBombTuning.DormantCount(menace));
+    }
 }

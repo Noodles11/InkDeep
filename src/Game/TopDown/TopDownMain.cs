@@ -26,7 +26,7 @@ namespace OctoShoots.Game.TopDown;
 /// level, any pearls), F3 toggles the debug map, R regenerates from the seed field.
 /// Verification flags: --seed=, --cycle=, --depth=, --level=, --at=start|brood|arch|arch-near|cave|exit|hole|kelp|shop|shop-out|cache|cache-near|secret|secret-in|clam|clam-pearl|mob|boss|spring|spring-in,
 /// --autopilot, --dive (dives whenever it can), --dbg-pad (on the controller from the start), --calm (no creatures), --fire, --pearls=, --light-tier=N, --hp=, --luck=, --boss-hp=, --paused, --map, --f3, --no-focus, --dbg-nofog (no floor fog),
-/// --at=optic (facing the first mirror plate or lightglass pane), --at=room (beside the first light room), --dbg-f1 (the F1 menu open), --dbg-light=r,g,b,power,coherence,width,pulse (her light set by hand), --capture=dir --frames=a,b, --dbg-say=text (a message banner, a second in), --dbg-loose=id (that pearl loose near her), --dbg-clam=id (a shut clam keeping that pearl 8 m off her), --at=trio|charge (a charge stones' trio's
+/// --at=optic (facing the first mirror plate or lightglass pane), --at=room (beside the first light room), --dbg-f1 (the F1 menu open), --dbg-light=r,g,b,power,coherence,width,pulse (her light set by hand), --capture=dir --frames=a,b, --dbg-say=text (a message banner, a second in), --dbg-loose=id (that pearl loose near her), --dbg-clam=id (a shut clam keeping that pearl 8 m off her), --at=reef-clam (6 m west of a reef level's own clam), --at=dormant-bomb (4 m south of a dormant light bomb), --at=trio|charge (a charge stones' trio's
 /// nook, before a charge stone), --dbg-shadow (her beam held
 /// along the most open way, two murklings held still in it), --dbg-sense (the same with her beam dark and the murklings
 /// held past her glow: unseen, sensed),
@@ -2222,6 +2222,7 @@ public partial class TopDownMain : Node3D
             _world.Leaks[0].Light = Mathf.Min(_dbgLeakHits, _world.Leaks[0].StapleCount - 1) * AdventureTuning.StapleSeconds + 0.01f;
             _world.Leaks[0].Since = 0f;
         }
+        _springs.Banked = (_jelly?.Lumens ?? 0f) + _run.Banked - _bankSaved;
         _springs.Sync(dt, _camera.Camera, Focus(alpha) with { Y = LevelMap.SwimBand }, _world);
         _fullMap.FillSprings(_world);
     }
@@ -2307,6 +2308,11 @@ public partial class TopDownMain : Node3D
             "geyser" => _world.Director.Geysers.Count > 0 ? _world.Director.Geysers[0] + new System.Numerics.Vector2(0f, 3f) : null,
             "secret" when _map.SecretChamber is { } chamber => chamber.Outside - chamber.Inward * 1.3f - _seaW,
             "secret-in" when _map.SecretChamber is { } chamber => chamber.Centre - _seaW,
+            // Some metres south of the level's first dormant light bomb.
+            "dormant-bomb" => _world.LightBombs.Where(b => b.Dormant).Select(b => (System.Numerics.Vector2?)(b.Position + new System.Numerics.Vector2(0f, 4f))).FirstOrDefault(),
+            // West of a streamed reef's own clam (its alcove's place), her beam on it.
+            "reef-clam" when Sea is { Finite: not null } sea => sea.Places.In(new System.Numerics.Vector2(-1e6f), new System.Numerics.Vector2(1e6f)).Where(q => q.Kind == PoiKind.TreasureCave)
+                .Select(q => (System.Numerics.Vector2?)(q.At + new System.Numerics.Vector2(-6f, 0f) - _seaW)).FirstOrDefault(),
             // Out in front of a secret room's sealed way in.
             "secret" => _map.WeakRocks.Where(r => r.Kind == SealKind.Secret).Select(r => (System.Numerics.Vector2?)(r.Center + LevelView.SealFacing(_map, r) * (r.Thick + 5f))).FirstOrDefault(q => q is { } v && _world.Clear(v, 0.6f)),
             // Outside the boss arena's first way in, that wall already down; she swims in through it (so a barred arena shuts
@@ -2394,7 +2400,7 @@ public partial class TopDownMain : Node3D
             _ => null,
         };
         if (at is not { } p) return;
-        if ((where?.StartsWith("hole") == true || where is "secret" or "secret-in")
+        if ((where?.StartsWith("hole") == true || where is "secret" or "secret-in" or "reef-clam" or "dormant-bomb")
             && Sea is { Finite: not null } && !InWindow(p, 4f))
         {
             var shift = WindowFor(p + _seaW) - _seaW;

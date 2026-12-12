@@ -151,6 +151,99 @@ public class FiniteOpenSeaTests
     }
 
     [Fact]
+    public void A_light_bomb_at_its_crack_breaks_a_secret_chambers_seal()
+    {
+        var finite = FiniteReef.For(Seed);
+        int depth = Enumerable.Range(1, Crossover.FinalDepth).First(band => finite.SecretAt(band) is not null);
+        var room = finite.SecretAt(depth)!;
+        var sea = SeaAt(finite, depth);
+        var origin = room.Outside - new Vector2(36f);
+        var outside = room.Outside - origin;
+        var map = new LevelMap(72) { Seed = Seed, Id = Crossover.AtDepth(depth), Templated = true };
+        map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = outside - 6f * room.Inward, Radius = 2f });
+        map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = sea.Start(Vector2.Zero) - origin, Radius = 2f });
+        sea.Fill(map, origin);
+        var world = new PlaneWorld(map, new Tuning(), options: new PlaneOptions { OpenSea = true, Adventure = true, InkMurklings = false, BeamOnly = true, Glow = false });
+        world.Player.Hp = 10_000f;
+        world.LightBombs.Add(new LightBomb { Position = outside - 0.5f * room.Inward, Armed = true });
+        for (int i = 0; i < 4 * PlaneWorld.TickRate && !map.SecretFound; i++) world.Step(default);
+        Assert.True(map.SecretFound);
+        Assert.True(map.IsOpen(outside + 1.6f * room.Inward));
+        Assert.All(world.ChargeStones.Where(c => c.Vault), c => Assert.Equal(1f, c.Glow));
+    }
+
+    [Fact]
+    public void A_reef_level_lays_dormant_bombs_through_its_water_away_from_her_landing()
+    {
+        var finite = FiniteReef.For(Seed);
+        var sea = SeaAt(finite, 6);
+        var start = sea.Start(Vector2.Zero);
+        var origin = start - new Vector2(36f);
+        var map = new LevelMap(72) { Seed = Seed, Id = Crossover.AtDepth(6), Templated = true, Menace = 0.5f };
+        map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = new Vector2(36f), Radius = 2f });
+        map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = new Vector2(4f), Radius = 2f });
+        sea.Fill(map, origin);
+        var world = new PlaneWorld(map, new Tuning(), options: new PlaneOptions { OpenSea = true, Specks = true });
+        var dormant = world.LightBombs.Where(b => b.Dormant).ToList();
+        Assert.Equal(LightBombTuning.DormantCount(0.5f), dormant.Count);
+        Assert.All(dormant, b =>
+        {
+            var at = b.Position + map.SeaOrigin;
+            Assert.True(Vector2.Distance(at, start) >= LightBombTuning.DormantFromStart);
+            Assert.True(finite.Sample((int)MathF.Floor(at.X / ReefField.Cell), (int)MathF.Floor(at.Y / ReefField.Cell), 6 * ReefField.Steps) < 0f);
+        });
+    }
+
+    [Fact]
+    public void The_reefs_clam_holds_a_pearl_and_luck_makes_a_second_likelier()
+    {
+        var catalog = OctoShoots.Core.Items.ItemCatalog.FromJson(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "data", "items.json")));
+        var finite = FiniteReef.For(Seed);
+        var sea = SeaAt(finite, 2);
+        var place = finite.Places(2).First(p => p.Kind == PoiKind.TreasureCave);
+        var origin = place.At - new Vector2(36f);
+        var map = new LevelMap(72) { Seed = Seed, Id = Crossover.AtDepth(2), Templated = true };
+        map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = new Vector2(36f), Radius = 2f });
+        // (The way down far off: its current would carry her.)
+        map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = new Vector2(4f), Radius = 2f });
+        sea.Fill(map, origin);
+        var world = new PlaneWorld(map, new Tuning(), new PlaneRun(catalog, new Tuning()), new PlaneOptions { OpenSea = true, Adventure = true });
+        world.AddSeaPlace(place.Kind, place.At - origin, place.At, facing: place.Facing);
+        var clam = Assert.Single(world.Clams);
+        Assert.False(clam.Murk);
+        Assert.NotNull(clam.Pearl);
+        // She can swim to it, light it open and take its pearl (no Murkling drawing her off).
+        world.Player.Position = world.Player.PrevPosition = clam.Position + new Vector2(0f, 6f);
+        for (int i = 0; i < 4 * PlaneWorld.TickRate && !clam.Pearl!.Taken; i++, world.Murklings.Clear())
+            world.Step(new PlaneInput { Move = Vector2.Normalize(clam.Position - world.Player.Position), Aim = -Vector2.UnitY, Beam = true });
+        Assert.True(clam.Open, $"shut; her light on it {world.LightAt(clam.Position):0.000}");
+        Assert.True(clam.Pearl!.Taken, $"she is at {Vector2.Distance(world.Player.Position, clam.Position):0.0} m");
+
+        // A second (by luck) is a plain pearl clam too, with no guard to free first: it opens in her light.
+        var second = new Vector2(place.At.X - origin.X, place.At.Y - origin.Y + PlaceRules.SameKindApart + 2f);
+        world.AddSeaRoute(new SeaRoute(SeaRouteKind.GuardedPearl, second + origin, -1f), origin);
+        var other = Assert.Single(world.Clams, c => c != clam);
+        Assert.False(other.Guarded);
+        Assert.False(other.Murk);
+        Assert.NotNull(other.Pearl);
+
+        static float Share(float luck) => Enumerable.Range(0, 2000).Count(i => OctoShoots.Core.Items.LuckTuning.SecondClam((ulong)i, 3, luck)) / 2000f;
+        Assert.InRange(Share(0f), 0.04f, 0.12f);
+        Assert.True(Share(5f) > Share(0f) + 0.15f);
+        Assert.InRange(Share(50f), 0f, OctoShoots.Core.Items.LuckTuning.SecondClamMax + 0.04f);
+    }
+
+    [Fact]
+    public void Every_level_of_the_reef_has_a_secret_chamber()
+    {
+        foreach (ulong seed in new[] { Seed, 7919UL * 33, 7919UL * 39, 7919UL * 12 })
+        {
+            var finite = FiniteReef.For(seed);
+            Assert.All(Enumerable.Range(1, Crossover.FinalDepth), band => Assert.NotNull(finite.SecretAt(band)));
+        }
+    }
+
+    [Fact]
     public void A_secret_chamber_reveals_its_chart_and_shells_only_on_entry_and_can_be_left_by_dashing()
     {
         var finite = FiniteReef.For(Seed);
@@ -176,9 +269,19 @@ public class FiniteOpenSeaTests
         var world = World();
         var anchors = world.SaveAnchors();
         int poi = world.Map.Pois.FindIndex(p => p.Kind == PoiKind.Secret);
+        // A school points at its crack until she is inside (0.262.0).
+        Assert.Equal(poi, world.GuideTarget(world.Map.Start.Position));
+        Assert.Equal(outside, world.GuideAt(poi));
         Assert.True(world.Map.IsOpen(centre));
         Assert.True(world.Map.ChartHeightAt(centre) > LevelMap.BlockHeight);
         Assert.Equal(0f, world.SecretCrackLight());
+        // (0.263.0) Its walls hold five or more crystals, dark till it opens; its seal is shut.
+        var vault = world.ChargeStones.Where(c => c.Vault).ToList();
+        Assert.True(vault.Count >= 5, $"{vault.Count} crystals");
+        Assert.All(vault, c => Assert.True(room.Contains(c.Position + origin) && world.Map.IsOpen(c.Position)));
+        Assert.All(vault, c => Assert.Equal(0f, c.Glow));
+        var seal = outside + 1.6f * inward;
+        Assert.False(world.Map.IsOpen(seal));
 
         var lamp = world.Lights.Add(new LightEmitter { Owner = new LightPool(1f), Position = outside - inward, Range = 4f, Intensity = 1f });
         Assert.True(world.SecretCrackLight() > 0f);
@@ -196,18 +299,25 @@ public class FiniteOpenSeaTests
         Assert.True(world.Map.SecretFound);
         Assert.True(world.Visited[poi]);
         Assert.True(world.Revealed[poi]);
+        Assert.Equal(-1, world.GuideTarget(world.Map.Start.Position));
         Assert.True(world.Map.ChartHeightAt(centre) < LevelMap.BlockHeight);
+        // Through it, the seal is broken open for good and the crystals shine.
+        Assert.All(vault, c => Assert.Equal(1f, c.Glow));
+        for (float a = 0f; a <= ReefSecret.InnerLanding; a += 0.25f) Assert.True(world.Map.IsOpen(outside + a * inward), $"shut {a:0.00} m in");
         lamp.Position = centre - 1.5f * inward;
         Assert.True(world.SecretCrackLight() > 0f);
         world.Lights.Remove(lamp);
-        Assert.Equal(0f, world.SecretCrackLight());
-        Assert.InRange(world.Shells.Count, PlaneWorld.SecretShellMin, PlaneWorld.SecretShellMax);
+        // (Its crystals, lit now, light it from inside: 0.263.0.)
+        Assert.True(world.SecretCrackLight() > 0f);
+        Assert.True(world.Shells.Count >= PlaneWorld.SecretShellMin && world.Shells.Count <= PlaneWorld.SecretShellMax, $"{world.Shells.Count} shells: {string.Join(",", world.Shells.Select(s => s.Kind))}");
+        Assert.True(PlaneWorld.SecretShellMax <= 8);
         Assert.All(world.Shells, s => Assert.True(room.Contains(s.Position + origin)));
         Assert.Empty(world.Pearls);
 
         var resumed = World();
         resumed.LoadState(resumed.SaveAnchors(), world.SaveState(anchors));
         Assert.True(resumed.Map.SecretFound);
+        Assert.All(resumed.ChargeStones.Where(c => c.Vault), c => Assert.Equal(1f, c.Glow));
         Assert.True(resumed.Visited[poi]);
         Assert.Equal(world.Shells.Select(s => (s.Position, s.Kind)), resumed.Shells.Select(s => (s.Position, s.Kind)));
         for (int i = 0; i < 2 * PlaneWorld.TickRate; i++)

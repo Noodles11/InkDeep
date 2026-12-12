@@ -29,6 +29,8 @@ public enum Stat
     Fireflies,
     /// <summary>How long a firefly a murkling drank takes to come back (a factor on FireflyTuning.Return).</summary>
     FireflyReturn,
+    /// <summary>The lumens she can carry (PlaneRun.Carry, 0.263.0): she gathers no more once she holds this many.</summary>
+    LumenCarry,
 }
 
 public enum StatOp { Add, Mult }

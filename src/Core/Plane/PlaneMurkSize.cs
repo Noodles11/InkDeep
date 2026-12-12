@@ -69,8 +69,15 @@ public sealed partial class PlaneWorld
 
     static float LegacyMurklingDamageScale(Murkling m) => m.Sized ? 0.45f + 0.6f * m.GrownRadius : 1f;
 
+    /// <summary>(0.259.0) Its hit and meter against a plain one's: its own size (its native one, the Menace's growth taken
+    /// out) × the Menace's golden-ratio factor, over her body.</summary>
     public float MurklingDamageScale(Murkling m) => Options.LumenGrowth
-        ? MurklingSizeFactor(m) / BodyScale : LegacyMurklingDamageScale(m);
+        ? Threat(m, BodyScale) : LegacyMurklingDamageScale(m);
+
+    float Threat(Murkling m, float body) => MurklingSizeFactor(m) / SizeGrowth(m) * MenaceScale / body;
+
+    /// <summary>How much the Menace grew it (its size is drawn so; its hit and meter take MenaceScale instead).</summary>
+    float SizeGrowth(Murkling m) => m.Sized ? MurkGrowth : MathF.Max(1f, m.FixedGrowth);
 
     public float MurklingDrainRate(Murkling m) => m.ClingDrain * MurklingDamageScale(m);
 
@@ -82,9 +89,9 @@ public sealed partial class PlaneWorld
             if (m.Alive) ApplyMurklingThreat(m, body);
     }
 
-    static void ApplyMurklingThreat(Murkling m, float body)
+    void ApplyMurklingThreat(Murkling m, float body)
     {
-        float threat = MurklingSizeFactor(m) / body;
+        float threat = Threat(m, body);
         if (m.AppliedThreat == threat) return;
         float change = threat / m.AppliedThreat;
         m.Corruption.Max *= change;

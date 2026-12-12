@@ -24,6 +24,32 @@ sealed class ReefDarkness
         LightName = "reef_reveal_mask", LightRectName = "reef_reveal_rect", OutlineScaleName = "reef_outline_scale";
 
     readonly record struct PointRay(float Stop, float Feather);
+
+    /// <summary>
+    /// One crystal's light, kept and added back each time (0.266.0: stamping every crystal afresh cost ~12 ms a frame on
+    /// a deep reef). Its rays over the rock and each lit cell's place among them are worked out once, when the crystal
+    /// comes or moves, the secret chamber opens, or its turn comes round (one crystal every 16th time, so a change
+    /// nothing here watches heals within a few seconds). A creature's body near it only shortens some rays: those cells
+    /// alone are lit again.
+    /// </summary>
+    sealed class CrystalPatch
+    {
+        public SVec At, Centre;
+        public Color Colour;
+        public bool Shadowed, Found, Built;
+        public Func<SVec, bool>? Terrain;
+        public int Left, Top, Width, Height, TexelCount;
+        public float[] Light = Array.Empty<float>();
+        public readonly PointRay[] Rock = new PointRay[CrystalRays], Rays = new PointRay[CrystalRays + 1];
+        public Texel[] Texels = Array.Empty<Texel>();
+    }
+
+    readonly record struct Texel(int Index, int Sector, float Blend, float Distance, float Fade);
+
+    readonly Dictionary<ChargeStone, CrystalPatch> _crystals = new();
+    int _crystalTurn;
+    const int CrystalTurns = 16;
+    readonly bool[] _changed = new bool[CrystalRays], _dirty = new bool[CrystalRays];
     readonly PointRay[] _rays = new PointRay[CrystalRays + 1];
     readonly ReefBeamField _beams = new();
     ReefLightContour? _contour;
@@ -100,6 +126,7 @@ sealed class ReefDarkness
         _irradiance = Array.Empty<float>();
         _contour = null;
         _terrain = null;
+        _crystals.Clear();
     }
 
     public void HideBeams() => _beams.Hide();
@@ -158,8 +185,21 @@ sealed class ReefDarkness
         }
         // A crystal shines at full whatever its charge, as its shards and lamp do (ChargeStoneView), in its own colour
         // (or the hue her light lent it).
-        foreach (var stone in world.ChargeStones)
-            StampCrystal(world, stone);
+        _crystalTurn = world.ChargeStones.Count == 0 ? 0 : (_crystalTurn + 1) % (world.ChargeStones.Count * CrystalTurns);
+        for (int s = 0; s < world.ChargeStones.Count; s++)
+        {
+            var stone = world.ChargeStones[s];
+            if (!_crystals.TryGetValue(stone, out var patch)) _crystals[stone] = patch = new CrystalPatch();
+            var colour = ChargeStoneView.GlowColour(stone);
+            if (stone.Lent != LightHue.None) colour = colour.SrgbToLinear();
+            bool shadowed = BodyNear(world, stone.Position, ChargeStoneTuning.Reach + 1f);
+            bool rebuilt = !patch.Built || s * CrystalTurns == _crystalTurn || patch.At != stone.Position || patch.Found != world.Map.SecretFound;
+            if (rebuilt) BuildCrystal(world, stone, patch);
+            if (rebuilt || shadowed || patch.Shadowed || patch.Colour != colour)
+                ShadeCrystal(world, patch, colour, all: rebuilt || patch.Colour != colour, shadowed);
+            (patch.Colour, patch.Shadowed) = (colour, shadowed);
+            AddPatch(patch);
+        }
         foreach (var murk in world.Murklings)
             if (murk.Present && !murk.Budding)
                 Stamp(world, murk.Position, MoteReach, MoteStrength * murk.TeleportAppearance(world.Tick), murk.Activated ? CoreRed : LumenTint);
@@ -222,8 +262,34 @@ sealed class ReefDarkness
         return result;
     }
 
-    void StampCrystal(PlaneWorld world, ChargeStone stone)
+    static bool BodyNear(PlaneWorld world, SVec at, float reach)
     {
+        // (Index loops: a foreach over the read-only list would make garbage each time.)
+        var bodies = world.LightBodies;
+        for (int i = 0; i < bodies.Count; i++)
+            if (SVec.DistanceSquared(bodies[i].At, at) < (reach + bodies[i].R) * (reach + bodies[i].R)) return true;
+        foreach (var wall in world.OpticWalls)
+            if (SVec.DistanceSquared(wall.Centre, at) < (reach + 2f) * (reach + 2f)) return true;
+        return false;
+    }
+
+    void AddPatch(CrystalPatch patch)
+    {
+        for (int dz = 0; dz < patch.Height; dz++)
+        {
+            int z = patch.Top + dz;
+            _litFirst[z] = Math.Min(_litFirst[z], patch.Left);
+            _litLast[z] = Math.Max(_litLast[z], patch.Left + patch.Width - 1);
+            var from = patch.Light.AsSpan(dz * patch.Width * 4, patch.Width * 4);
+            var to = _irradiance.AsSpan((z * _size + patch.Left) * 4, patch.Width * 4);
+            for (int i = 0; i < from.Length; i++) to[i] += from[i];
+        }
+    }
+
+    void BuildCrystal(PlaneWorld world, ChargeStone stone, CrystalPatch patch)
+    {
+        (patch.At, patch.Found, patch.Built) = (stone.Position, world.Map.SecretFound, true);
+        patch.Width = patch.Height = patch.TexelCount = 0;
         var at = stone.Position;
         var terrain = _terrain;
         // The rounded contour can sit slightly farther out than the collision face that placed the stone.
@@ -238,27 +304,117 @@ sealed class ReefDarkness
             }
             if (at == stone.Position) terrain = null;
         }
-        var colour = ChargeStoneView.GlowColour(stone);
-        if (stone.Lent != LightHue.None) colour = colour.SrgbToLinear();
-        Stamp(world, at, ChargeStoneTuning.Reach, CrystalLight, colour, crystal: true, terrain: terrain);
+        (patch.Centre, patch.Terrain) = (at, terrain);
+        const float Radius = ChargeStoneTuning.Reach;
+        if (at.X < -Radius || at.Y < -Radius || at.X > world.Map.Size + Radius || at.Y > world.Map.Size + Radius) return;
+
+        var lo = at;
+        var hi = at;
+        for (int i = 0; i < CrystalRays; i++)
+        {
+            var direction = RayDirection(i);
+            float stop = world.LineReach(at, direction, Radius, out bool hit, terrain, bodies: false);
+            patch.Rock[i] = new PointRay(stop, Feather(world, patch, hit, at + direction * (stop + 0.08f)));
+            var edge = at + direction * MathF.Min(Radius, stop + patch.Rock[i].Feather + Cell * 0.25f);
+            lo = SVec.Min(lo, edge);
+            hi = SVec.Max(hi, edge);
+        }
+        int left = Math.Clamp((int)MathF.Floor(lo.X / Cell), 0, _size - 1);
+        int right = Math.Clamp((int)MathF.Ceiling(hi.X / Cell), 0, _size - 1);
+        int top = Math.Clamp((int)MathF.Floor(lo.Y / Cell), 0, _size - 1);
+        int bottom = Math.Clamp((int)MathF.Ceiling(hi.Y / Cell), 0, _size - 1);
+        (patch.Left, patch.Top, patch.Width, patch.Height) = (left, top, right - left + 1, bottom - top + 1);
+        int cells = patch.Width * patch.Height;
+        if (patch.Light.Length < cells * 4) patch.Light = new float[cells * 4];
+        else Array.Clear(patch.Light, 0, cells * 4);
+        if (patch.Texels.Length < cells) patch.Texels = new Texel[cells];
+        for (int z = top; z <= bottom; z++)
+        for (int x = left; x <= right; x++)
+        {
+            var delta = new SVec(x * Cell, z * Cell) - at;
+            float d2 = delta.LengthSquared();
+            if (d2 >= Radius * Radius) continue;
+            float distance = MathF.Sqrt(d2);
+            float ray = (MathF.Atan2(delta.Y, delta.X) + MathF.PI) * CrystalRays / MathF.Tau;
+            int sector = Math.Clamp((int)ray, 0, CrystalRays - 1);
+            patch.Texels[patch.TexelCount++] = new Texel(((z - top) * patch.Width + x - left) * 4, sector, ray - sector, distance,
+                1f - Smooth(Radius * 0.22f, Radius, distance));
+        }
     }
 
-    void Stamp(PlaneWorld world, SVec at, float radius, float intensity, Color colour, bool crystal = false, Func<SVec, bool>? terrain = null)
+    /// <summary>The crystal's rays as the creatures' bodies cut them now (as <see cref="PlaneWorld.LineReach"/> does), and
+    /// its cells lit again where they changed (or all of them).</summary>
+    void ShadeCrystal(PlaneWorld world, CrystalPatch patch, Color colour, bool all, bool shadowed)
+    {
+        if (patch.TexelCount == 0) return;
+        for (int i = 0; i < CrystalRays; i++)
+        {
+            var rock = patch.Rock[i];
+            if (shadowed)
+            {
+                var direction = RayDirection(i);
+                float len = rock.Stop;
+                bool body = false;
+                var bodies = world.LightBodies;
+                for (int b = 0; b < bodies.Count; b++)
+                {
+                    float rr = bodies[b].R * 0.85f;
+                    var to = bodies[b].At - patch.Centre;
+                    float along = SVec.Dot(to, direction);
+                    if (along <= 0f) continue;
+                    float across2 = to.LengthSquared() - along * along;
+                    if (across2 >= rr * rr) continue;
+                    float meet = along - MathF.Sqrt(rr * rr - across2);
+                    if (meet > 0.3f && meet < len) (len, body) = (meet, true);
+                }
+                if (body) rock = new PointRay(len, Feather(world, patch, true, patch.Centre + direction * (len + 0.08f)));
+            }
+            _rays[i] = rock;
+            _changed[i] = all || rock != patch.Rays[i];
+        }
+        _rays[CrystalRays] = _rays[0];
+        // A cell between rays s and s + 1 is shaded by rays s − 1 to s + 2 (CrystalVisibility).
+        for (int s = 0; s < CrystalRays; s++)
+            _dirty[s] = _changed[(s + CrystalRays - 1) % CrystalRays] || _changed[s] || _changed[(s + 1) % CrystalRays]
+                || _changed[(s + 2) % CrystalRays];
+        var light = patch.Light;
+        for (int t = 0; t < patch.TexelCount; t++)
+        {
+            var texel = patch.Texels[t];
+            if (!_dirty[texel.Sector]) continue;
+            float strength = texel.Fade * CrystalVisibility(texel.Sector, texel.Blend, texel.Distance) * CrystalLight;
+            light[texel.Index] = colour.R * strength;
+            light[texel.Index + 1] = colour.G * strength;
+            light[texel.Index + 2] = colour.B * strength;
+            light[texel.Index + 3] = strength;
+        }
+        Array.Copy(_rays, patch.Rays, CrystalRays + 1);
+    }
+
+    static SVec RayDirection(int i)
+    {
+        float angle = -MathF.PI + (MathF.Tau / CrystalRays) * i;
+        return new SVec(MathF.Cos(angle), MathF.Sin(angle));
+    }
+
+    // Light stopped by the reef's rock spills a little onto its face; stopped by a body, it does not.
+    static float Feather(PlaneWorld world, CrystalPatch patch, bool hit, SVec ahead) =>
+        hit && (patch.Terrain?.Invoke(ahead) ?? !world.Map.IsOpen(ahead)) ? CrystalRockSpill : Cell;
+
+    void Stamp(PlaneWorld world, SVec at, float radius, float intensity, Color colour)
     {
         if (radius <= 0f || intensity < 0.01f || at.X < -radius || at.Y < -radius
             || at.X > world.Map.Size + radius || at.Y > world.Map.Size + radius) return;
 
-        int rays = crystal ? CrystalRays : radius <= 2f ? 12 : PointRays;
+        int rays = radius <= 2f ? 12 : PointRays;
         var lo = at;
         var hi = at;
         for (int i = 0; i < rays; i++)
         {
             float angle = -MathF.PI + (MathF.Tau / rays) * i;
             var direction = new SVec(MathF.Cos(angle), MathF.Sin(angle));
-            float stop = world.LineReach(at, direction, radius, out bool hit, terrain);
-            var ahead = at + direction * (stop + 0.08f);
-            bool reefHit = crystal && hit && (terrain?.Invoke(ahead) ?? !world.Map.IsOpen(ahead));
-            float feather = reefHit ? CrystalRockSpill : Cell;
+            float stop = world.LineReach(at, direction, radius, out _);
+            const float feather = Cell;
             _rays[i] = new PointRay(stop, feather);
             var edge = at + direction * MathF.Min(radius, stop + feather + Cell * 0.25f);
             lo = SVec.Min(lo, edge);
@@ -285,14 +441,8 @@ sealed class ReefDarkness
             float ray = (angle + MathF.PI) * rays / MathF.Tau;
             int sector = Math.Clamp((int)ray, 0, rays - 1);
             float blend = ray - sector;
-            float edge;
-            if (crystal)
-                edge = CrystalVisibility(sector, blend, distance);
-            else
-            {
-                float stop = MathUtil.Lerp(_rays[sector].Stop, _rays[sector + 1].Stop, blend);
-                edge = 1f - Smooth(stop - 0.17f, stop + Cell, distance);
-            }
+            float stop = MathUtil.Lerp(_rays[sector].Stop, _rays[sector + 1].Stop, blend);
+            float edge = 1f - Smooth(stop - 0.17f, stop + Cell, distance);
             float fade = 1f - Smooth(radius * 0.22f, radius, distance);
             float strength = fade * edge * intensity;
             int i = (z * _size + x) * 4;

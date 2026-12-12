@@ -565,7 +565,12 @@ public partial class TitleMain : Node3D
             // Review: a jelly of the sample save (never written) dives.
             if (GameSave.Current.Jellies.Count == 0)
                 GameSave.Current.Jellies.Add(new Jelly { Name = "Mira", Seed = SeedCode.NewRandom().ToString(), Look = new JellyLook { Glow = "#7FE7FF" } });
-            GetTree().CreateTimer(1.2).Timeout += () => PlayJelly(0);
+            // (Past the well, if her bank opens it.)
+            GetTree().CreateTimer(1.2).Timeout += () =>
+            {
+                PlayJelly(0);
+                if (_card is WellCard) LaunchChosen();
+            };
         }
         if (_autoPick is { } pick && _items.Any(it => it.Id == pick))
         {
@@ -725,8 +730,9 @@ public partial class TitleMain : Node3D
             _world.Player.Position = _world.Player.PrevPosition = at;
         }
         OctoShoots.Game.Fx.HerColor.SetLook(save.Jellies[index].Look);
-        // A new dive first passes the well (WellCard, 0.256.0): her banked lumens buy a starter pearl or stat levels.
-        if (save.Jellies[index].Dive is null && _card is not WellCard)
+        // A new dive first passes the well (WellCard, 0.256.0): her banked lumens buy a starter pearl or stat levels; it
+        // stays hidden while her bank buys nothing (0.260.0).
+        if (save.Jellies[index].Dive is null && _card is not WellCard && WellCard.CanBuy(save.Jellies[index]))
         {
             OpenCard("well");
             return;
@@ -943,6 +949,8 @@ public partial class TitleMain : Node3D
     void FocusCard()
     {
         if (_card is null) return;
+        // (The well focuses its own Dive button.)
+        if (_card is WellCard) return;
         if (_card is JellyCard jellies)
         {
             jellies.FocusFirst();
@@ -1011,6 +1019,18 @@ public partial class TitleMain : Node3D
     {
         // (Skipping straight to a run, the title's bindings were never set up.)
         if (!InputMap.HasAction(InputSetup.MenuBack)) return;
+        // X on a controller dives from any menu (0.260.0): from the well straight away, elsewhere as Dive on her card
+        // does (by the well, if her bank buys anything there).
+        if (e is InputEventJoypadButton { ButtonIndex: JoyButton.X, Pressed: true } && !_launching)
+        {
+            var save = GameSave.Current;
+            if (_card is WellCard) LaunchChosen();
+            else if (save.Current is not null) PlayJelly(save.Chosen);
+            else if (save.Jellies.Count > 0) PlayJelly(0);
+            else OpenCard("jellies");
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         // B on a controller goes back like Esc: closes a card or the seed box.
         bool padBack = e is (InputEventJoypadButton or InputEventJoypadMotion) && e.IsActionPressed(InputSetup.MenuBack);
         if (e is not InputEventKey { Pressed: true, Echo: false } key)

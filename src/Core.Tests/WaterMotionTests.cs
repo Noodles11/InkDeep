@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Numerics;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Plane;
@@ -90,6 +91,25 @@ public class WaterMotionTests
         Assert.True(water.Y > 0.015f);
         var others = w.LocalWater.FlowAt(probe, w.Player);
         Assert.True(water.Y - others.Y > 0.015f);
+    }
+
+    [Fact]
+    public void A_wake_cut_off_from_a_point_gives_way_to_the_strongest_that_reaches_it()
+    {
+        var w = OpenWater();
+        for (int i = 0; i < 30; i++) w.Step(new PlaneInput { Move = Vector2.UnitX });
+        var probe = w.Player.Position - Vector2.UnitX * 0.6f + Vector2.UnitY * (w.Radius * 0.65f + 0.22f);
+        var strokes = w.LocalWater.Strokes;
+        var strongest = strokes.MaxBy(s => s.FlowAt(probe).LengthSquared());
+        Assert.True(strongest.FlowAt(probe).LengthSquared() > 0f);
+        // Rock between the strongest stroke and the point: the next strongest that reaches it carries it.
+        bool Reaches(Vector2 from, Vector2 to) => from != strongest.Head;
+        var ripples = Vector2.Zero;
+        foreach (var r in w.LocalWater.Ripples) ripples += r.FlowAt(probe);
+        var next = strokes.Where(s => s.Head != strongest.Head).Select(s => s.FlowAt(probe)).MaxBy(f => f.LengthSquared());
+        var cut = w.LocalWater.FlowAt(probe, connected: Reaches);
+        Assert.True(Vector2.Distance(ripples + next * 0.82f, cut) < 1e-5f);
+        Assert.True(Vector2.Distance(w.LocalWater.FlowAt(probe), cut) > 1e-4f);
     }
 
     [Fact]

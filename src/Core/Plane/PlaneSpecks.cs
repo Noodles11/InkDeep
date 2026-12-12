@@ -226,7 +226,7 @@ public sealed partial class PlaneWorld
         foreach (var e in Events)
         {
             if (e.Type == PlaneEventType.MobDefeated && SpeckRng.NextFloat() < SpeckTuning.DropChance)
-                (drops ??= new()).Add((e.Position, SpeckRng.Range(SpeckTuning.Least, SpeckTuning.Most) * SpeckTuning.DropWorth));
+                (drops ??= new()).Add((e.Position, SpeckRng.Range(SpeckTuning.Least, SpeckTuning.Most) * SpeckTuning.DropWorth * MathF.Max(e.Worth, 1f)));
             else if (e.Type == PlaneEventType.BossFreed) (drops ??= new()).Add((e.Position, SpeckTuning.BossSpecks));
         }
         if (drops is not null)
@@ -238,15 +238,19 @@ public sealed partial class PlaneWorld
             if (!s.Gone && !Defeated)
             {
                 float d = Vector2.Distance(s.Position, her);
-                if (d <= Radius + SpeckTuning.Gather)
+                // (0.263.0) Up to her carry: she takes what fits and leaves the rest; full, it is not drawn to her.
+                float room = Run.Carry - Lumens;
+                if (room > 1e-4f && d <= Radius + SpeckTuning.Gather)
                 {
-                    // (Her lumens, past her max with no limit; Energy keeps what she has gathered this dive: her beam's look.)
-                    Gain(s.Value, pastMax: true);
-                    GatherLight(s.Value, s.Position);
-                    s.Gone = true;
-                    Events.Add(new PlaneEvent(PlaneEventType.SpeckGathered, s.Position, Vector2.Zero, s.Value));
+                    // (Her lumens, past her max; Energy keeps what she has gathered this dive: her beam's look.)
+                    float took = MathF.Min(s.Value, room);
+                    Gain(took, pastMax: true);
+                    GatherLight(took, s.Position);
+                    s.Value -= took;
+                    s.Gone = s.Value <= 1e-4f;
+                    Events.Add(new PlaneEvent(PlaneEventType.SpeckGathered, s.Position, Vector2.Zero, took));
                 }
-                else if (d <= SpeckTuning.Draw) s.Velocity = Vector2.Normalize(her - s.Position) * SpeckTuning.DrawSpeed;
+                else if (room > 1e-4f && d <= SpeckTuning.Draw) s.Velocity = Vector2.Normalize(her - s.Position) * SpeckTuning.DrawSpeed;
                 // (A dropped one's fling slows into its wander.)
                 else s.Velocity += (Wander(s.Position, s.Home, s.Seed, s.Turn) - s.Velocity) * MathF.Min(1f, SpeckTuning.Drag * Dt);
                 if (!s.Gone && s.Velocity.LengthSquared() > 1e-6f)

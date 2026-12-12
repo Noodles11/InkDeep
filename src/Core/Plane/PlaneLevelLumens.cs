@@ -48,7 +48,27 @@ public sealed partial class PlaneWorld
     /// <summary>Lays out the level's loose lumens through the reef water reachable from her landing (only on the reef's levels).</summary>
     void PlanLevelLumens()
     {
-        if (Map.Reef is not { } reef || Map.FinalArena) return;
+        if (Map.FinalArena) return;
+        var spots = ReachableReefSpots(LevelLumenTuning.FromStart);
+        if (spots.Count == 0) return;
+        var rng = SpeckRng.Stream("level lumens");
+        int want = LevelLumenTuning.Count(Map.Depth);
+        // Lone ones, kept apart where the water allows (the spacing gives way after many tries, so the count always holds).
+        for (int tries = 0; _plannedLumens.Count < want; tries++)
+        {
+            var at = spots[rng.Int(spots.Count)];
+            if (tries < 400 && _plannedLumens.Exists(p => Vector2.Distance(p.At, at) < LevelLumenTuning.Apart)) continue;
+            _plannedLumens.Add(new PlannedLumen { At = at, Worth = LevelLumenTuning.Each });
+        }
+    }
+
+    /// <summary>
+    /// The middles of the reef's open water cells on her band she can reach from her landing (a flood from it), at least
+    /// <paramref name="fromStart"/> from it and outside a secret chamber, in the sea's metres (none off the reef).
+    /// </summary>
+    List<Vector2> ReachableReefSpots(float fromStart)
+    {
+        if (Map.Reef is not { } reef) return new();
         long y = (long)Map.ReefBand * OctoShoots.Core.Gen.TopDown.ReefField.Steps;
         const float Cell = OctoShoots.Core.Gen.TopDown.ReefField.Cell;
         bool Water(int x, int z) => reef.Sample(x, z, y) < 0f;
@@ -66,18 +86,8 @@ public sealed partial class PlaneWorld
                 if (nx >= FiniteReef.MinCellX && nx <= FiniteReef.MaxCellX && nz >= FiniteReef.MinCellZ && nz <= FiniteReef.MaxCellZ
                     && Water(nx, nz) && reached.Add((nx, nz))) open.Enqueue((nx, nz));
         }
-        var spots = reached.Where(c => Clear(c.Item1, c.Item2)).Select(c => new Vector2(c.Item1 + 0.5f, c.Item2 + 0.5f) * Cell)
-            .Where(at => Vector2.Distance(at, start) >= LevelLumenTuning.FromStart).OrderBy(at => at.X).ThenBy(at => at.Y).ToList();
-        if (spots.Count == 0) return;
-        var rng = SpeckRng.Stream("level lumens");
-        int want = LevelLumenTuning.Count(Map.Depth);
-        // Lone ones, kept apart where the water allows (the spacing gives way after many tries, so the count always holds).
-        for (int tries = 0; _plannedLumens.Count < want; tries++)
-        {
-            var at = spots[rng.Int(spots.Count)];
-            if (tries < 400 && _plannedLumens.Exists(p => Vector2.Distance(p.At, at) < LevelLumenTuning.Apart)) continue;
-            _plannedLumens.Add(new PlannedLumen { At = at, Worth = LevelLumenTuning.Each });
-        }
+        return reached.Where(c => Clear(c.Item1, c.Item2)).Select(c => new Vector2(c.Item1 + 0.5f, c.Item2 + 0.5f) * Cell)
+            .Where(at => Vector2.Distance(at, start) >= fromStart && Map.SecretChamber?.Reserves(at) != true).OrderBy(at => at.X).ThenBy(at => at.Y).ToList();
     }
 
     /// <summary>Brings into the window each of the level's loose lumens it now covers (one stuck in rock here is let go: it could never be gathered).</summary>

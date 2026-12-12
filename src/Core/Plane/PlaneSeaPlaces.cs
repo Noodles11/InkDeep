@@ -46,7 +46,8 @@ public sealed partial class PlaneWorld
         switch (kind)
         {
             case PoiKind.TreasureCave:
-                PlaceClam(pi, rng, trap: !guarded, guarded: guarded);
+                // (0.263.0: a reef level's own clam always holds a pearl; on the open sea the guarded one alone does.)
+                PlaceClam(pi, rng, trap: !guarded && !Map.FiniteReef, guarded: guarded);
                 break;
             case PoiKind.ShellCache:
                 PlaceCache(poi);
@@ -68,8 +69,9 @@ public sealed partial class PlaneWorld
     public void AddSeaRoute(SeaRoute route, Vector2 origin)
     {
         var at = route.At - origin;
+        // (A reef level's second pearl clam, by luck, has no guard: it opens in her light like its first, 0.264.0.)
         if (route.Kind == SeaRouteKind.GuardedPearl)
-            AddSeaPlace(PoiKind.TreasureCave, at, route.At, guarded: true);
+            AddSeaPlace(PoiKind.TreasureCave, at, route.At, guarded: !Map.FiniteReef);
         else if (route.Kind == SeaRouteKind.CrabDeal)
             AddSeaPlace(PoiKind.CrabDeal, at, route.At);
         else if (route.Kind == SeaRouteKind.Spring && SpringSiteApart(at))
@@ -226,6 +228,7 @@ public sealed partial class PlaneWorld
         }
         foreach (var s in Springs) if (s.RouteLandmark) s.Position -= by;
         foreach (var t in DartTraps) t.Position -= by;
+        foreach (var b in LightBombs) b.Position -= by;
         foreach (var c in Curtains) c.Rock = c.Rock with { Center = c.Rock.Center - by };
         Darts.Clear();
         Debris.Clear();

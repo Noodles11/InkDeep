@@ -55,7 +55,8 @@ is its **tick rate** (it burns, seals and charges faster), her shot speed its **
 her knockback its **light pressure** (what is in it is pushed away from her). Stat pearls are never unique, so each copy stacks
 (including the drawbacks of Glass Squid, Sea Cucumber, Pufferfish Pout and Heavy Rounds).
 
-**Luck**, per point (each capped; `LuckTuning`): (no longer a shell more from each freed foe: since 0.167.0 foes leave only lumens); a level without a clam room gets
+**Luck**, per point (each capped; `LuckTuning`): (no longer a shell more from each freed foe: since 0.167.0 foes leave only lumens); each whole point shifts the
+shells a shattered crystal leaves up one (0.262.0: 0–5, 1–6, 2–7…, `ChargeStoneTuning.ShellRange`); a level without a clam room gets
 one with a 10% chance (at most 60%); each shell she picks
 up counts twice with an 8% chance (at most 60%; a second shell flies to her counter); a light spring is 10% likelier (at
 most +60%) — on an adventure level, a second one — and holds 15% more healing (at most
@@ -105,7 +106,8 @@ with a dotted trail. Every surface draws the same mark. Older items use the symb
 ## Finding a pearl
 
 The nearest uncollected pearl calls to Clementine once every 2 s, including the pearl inside a clam or one on a
-stand. Each inhabited reef depth has one pearl clam. Clams holding Murklings send no call, and bubble vaults
+stand. Each reef depth but the boss's has one pearl clam, and now and then (8% plus 6% a point of luck, at most 45%)
+a second (0.263.0; with no guard since 0.264.0). Clams holding Murklings send no call, and bubble vaults
 contain shells or lumens when stocked.
 The call (since 0.194.0) is a warm, bright light that swells and fades at the screen's edge where the pearl's bearing
 from her meets it (`PearlCallGlow`, the hit flash's shape in her light), brighter and wider the nearer the pearl: full

@@ -670,7 +670,7 @@ public sealed partial class PlaneWorld
     /// pierces). Her beam is drawn as a fan of such lines, so its end follows the edge of whatever it falls on, and what
     /// is not in the way of a line lets it on past (BeamView). The renderer can trace its own smooth terrain contour.
     /// </summary>
-    public float LineReach(Vector2 from, Vector2 dir, float range, out bool hit, Func<Vector2, bool>? terrainBlocks = null)
+    public float LineReach(Vector2 from, Vector2 dir, float range, out bool hit, Func<Vector2, bool>? terrainBlocks = null, bool bodies = true)
     {
         hit = false;
         float len = range;
@@ -694,7 +694,8 @@ public sealed partial class PlaneWorld
             }
             open = t;
         }
-        // The nearest body across it, where the line meets its rim.
+        // The nearest body across it, where the line meets its rim (unless only the rock is asked: ReefDarkness's crystals).
+        if (!bodies) return len;
         foreach (var (_, p, r) in _bodies)
         {
             float rr = r * 0.85f;

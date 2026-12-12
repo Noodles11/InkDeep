@@ -134,7 +134,8 @@ public class LumenTests
         float native = MurkSizeTuning.FullOf(m.Seed);
         Assert.Equal(native * (1f + MurkRosterTuning.SizePerMenace), m.Full, 4);
         Assert.Equal(MurkSizeTuning.GradeOf(native), m.Grade);
-        Assert.Equal(BlightTuning.MurkCorruption * m.Full / MurkSizeTuning.StandardShell, m.Corruption.Max, 4);
+        // (0.259.0) Its meter takes its native size and the Menace's golden-ratio factor, not the drawn growth.
+        Assert.Equal(BlightTuning.MurkCorruption * native / MurkSizeTuning.StandardShell * PlaneWorld.MenaceScaleOf(1f), m.Corruption.Max, 3);
     }
 
     [Fact]
@@ -151,7 +152,7 @@ public class LumenTests
     }
 
     [Fact]
-    public void A_light_source_charges_her_up_to_her_max_and_no_further()
+    public void A_light_source_no_longer_charges_her()
     {
         var w = World();
         Quiet(w);
@@ -166,11 +167,35 @@ public class LumenTests
             w.Player.Position = w.Player.PrevPosition = at;
             w.Step(default);
         }
-        Assert.Equal(60f + (LumenTuning.Source - LumenTuning.Glow) * LumenTuning.Hp, w.Player.Hp, 0.01f);
-        w.Player.Hp = w.Run.MaxHp;
-        for (int i = 0; i < PlaneWorld.TickRate; i++) w.Step(default);
-        Assert.True(w.Player.Hp <= w.Run.MaxHp);
-        Assert.True(w.Player.Hp > w.Run.MaxHp - 0.01f);
+        // (0.263.0: only loose lumens and the creatures' drops give her light.)
+        Assert.Equal(60f - LumenTuning.Glow * LumenTuning.Hp, w.Player.Hp, 0.01f);
+    }
+
+    [Fact]
+    public void Her_lumen_carry_is_two_and_half_a_lumen_more_a_level()
+    {
+        var run = new PlaneRun(null, new Tuning());
+        Assert.Equal(2f, run.Carry);
+        run.Levels["carry"] = 2;
+        run.Refresh();
+        Assert.Equal(3f, run.Carry);
+    }
+
+    [Fact]
+    public void At_her_carry_she_takes_only_what_fits_and_leaves_the_rest()
+    {
+        var w = World();
+        Quiet(w);
+        w.Player.Hp = (w.Run.Carry - 0.02f) * LumenTuning.Hp;
+        var s = new LightSpeck { Position = w.Player.Position, Home = w.Player.Position, Value = 0.05f };
+        s.Light = w.Lights.Add(new LightEmitter { Owner = s, Position = s.Position, Range = 1f });
+        w.Specks.Add(s);
+        w.Step(default);
+        Assert.Equal(w.Run.Carry, w.Lumens, 0.002f);
+        Assert.False(s.Gone);
+        Assert.Equal(0.03f, s.Value, 0.002f);
+        w.Step(default);
+        Assert.Equal(0.03f, s.Value, 0.002f);
     }
 
     [Fact]

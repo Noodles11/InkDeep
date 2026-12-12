@@ -103,6 +103,9 @@ public sealed class PlaneRun
 
     public float MaxHp => (Loadout.Stats.MaxHp + ExtraHp) * System.MathF.Pow(1f - CrabTuning.Cut, ArmCuts);
 
+    /// <summary>The lumens she can carry (Stat.LumenCarry: 2, and half a lumen more a level at the well).</summary>
+    public float Carry => Loadout.Stats[Stat.LumenCarry];
+
     /// <summary>
     /// Her light's energy (PlaneSpecks.cs): the light specks she has gathered and not yet spent, a float (a speck may be
     /// worth more or less than one).

@@ -85,6 +85,7 @@ public sealed class WaterMotion
     readonly List<WakeStroke> _strokes = new();
     readonly List<int>?[] _cells = new List<int>[GridSize * GridSize];
     readonly List<int> _usedCells = new();
+    readonly List<int> _cutOff = new();
     Vector2 _origin, _centre;
     float _time, _swimSpeed, _cooldown;
     int _nextRipple;
@@ -232,13 +233,35 @@ public sealed class WaterMotion
         }
         var grid = (point - _origin) / Cell;
         if (grid.X is >= 0 and < GridSize && grid.Y is >= 0 and < GridSize && _cells[(int)grid.Y * GridSize + (int)grid.X] is { } entries)
-            foreach (int i in entries)
+        {
+            // The strongest stroke that reaches the point. The line test (rock, kelp, pools: costly) is asked of the
+            // strongest left, and of the next only if that one is cut off (0.266.0: asked of every stronger stroke met
+            // in turn, it cost several milliseconds a frame among many swimmers).
+            _cutOff.Clear();
+            while (true)
             {
-                var s = _strokes[i];
-                if (ReferenceEquals(s.Body, body)) continue;
-                var local = s.FlowAt(point);
-                if (local.LengthSquared() > wake.LengthSquared() && (connected?.Invoke(s.Head, point) ?? true)) wake = local;
+                int best = -1;
+                Vector2 strongest = default;
+                var strokes = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_strokes);
+                foreach (int i in entries)
+                {
+                    ref readonly var s = ref strokes[i];
+                    // (Most strokes in a cell pass well clear of the point: their box, widened by their width, tells.)
+                    if (point.X < MathF.Min(s.Head.X, s.Tail.X) - s.Width || point.X > MathF.Max(s.Head.X, s.Tail.X) + s.Width
+                        || point.Y < MathF.Min(s.Head.Y, s.Tail.Y) - s.Width || point.Y > MathF.Max(s.Head.Y, s.Tail.Y) + s.Width
+                        || ReferenceEquals(s.Body, body) || _cutOff.Contains(i)) continue;
+                    var local = s.FlowAt(point);
+                    if (local.LengthSquared() > strongest.LengthSquared()) (best, strongest) = (i, local);
+                }
+                if (best < 0) break;
+                if (connected?.Invoke(_strokes[best].Head, point) ?? true)
+                {
+                    wake = strongest;
+                    break;
+                }
+                _cutOff.Add(best);
             }
+        }
         return flow + wake * 0.82f;
     }
 

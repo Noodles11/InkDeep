@@ -153,7 +153,8 @@ public class DrippusTests
         w.Player.DashCooldownTimer = 0f;
         w.Step(new PlaneInput { Move = Vector2.UnitY, Dash = true });
         for (int i = 0; i < 30; i++) w.Step(new PlaneInput { Move = Vector2.UnitY });
-        Assert.Equal(hp, w.Player.Hp);
+        // (No hit: only her glow's sip, no light source charging it back since 0.263.0.)
+        Assert.Equal(hp, w.Player.Hp, 1);
     }
 
     [Fact]

@@ -33,7 +33,8 @@ public sealed partial class PlaneWorld
             {
                 float a = k * MathF.Tau / Ways;
                 var way = new Vector2(MathF.Cos(a), MathF.Sin(a));
-                if (Clear(p + way * r, Radius)) return (r, way);
+                // (Never out into a chamber she has not found: only a dash through its crack takes her in, 0.262.0.)
+                if (Clear(p + way * r, Radius) && !Map.HidesSecret(p + way * r)) return (r, way);
             }
         return (GooTuning.Most + 0.5f, -WallNormal(p, Radius));
     }

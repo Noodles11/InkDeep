@@ -529,7 +529,10 @@ public sealed class LevelMap
     }
 
     /// <summary>True when the swim band is open at p (terrain low enough; weak rock not counted).</summary>
-    public bool IsOpen(Vector2 p) => p.X >= 0f && p.Y >= 0f && p.X <= Size && p.Y <= Size && HeightAt(p) <= BlockHeight;
+    public bool IsOpen(Vector2 p) => p.X >= 0f && p.Y >= 0f && p.X <= Size && p.Y <= Size && HeightAt(p) <= BlockHeight && !InChamberSeal(p);
+
+    /// <summary>In a hidden chamber's seal (its carved entry lip, 0.263.0): rock to her till the chamber is opened.</summary>
+    public bool InChamberSeal(Vector2 p) => !SecretFound && SecretChamber is { } room && room.InSeal(p + SeaOrigin);
 
     /// <summary>Index of the canopy overhead at p, or −1.</summary>
     public int CanopyAt(Vector2 p)

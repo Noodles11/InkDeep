@@ -20,6 +20,8 @@ public sealed class LightMemory
 
     int _n;
     float[] _peak = Array.Empty<float>(), _age = Array.Empty<float>();
+    // What the charge stones lit for good keep shown, set once (0.266.0: kept afresh every frame, their cells cost ~2 ms).
+    float[] _floor = Array.Empty<float>();
     byte[] _bytes = Array.Empty<byte>();
     // The cells still showing some light (lit, not yet faded out): only these age and are written each frame; every other
     // cell shows nothing and its byte is already 0 (0.235.0: the whole grid every frame cost ~15 ms).
@@ -30,6 +32,7 @@ public sealed class LightMemory
     ImageTexture? _texture;
     LevelMap? _map;
     ulong _lastUsec;
+    readonly float[] _sight = new float[512];
 
     /// <summary>How much of her light a point still shows (0..1), now or from a moment ago.</summary>
     public float At(System.Numerics.Vector2 p)
@@ -40,13 +43,14 @@ public sealed class LightMemory
         return Shown(x + y * _n);
     }
 
-    float Shown(int i) => _peak[i] * (1f - Mathf.SmoothStep(Hold, Hold + Fade, _age[i]));
+    float Shown(int i) => MathF.Max(_peak[i] * (1f - Mathf.SmoothStep(Hold, Hold + Fade, _age[i])), _floor[i]);
 
     void Reset(LevelMap map)
     {
         _map = map;
         _n = (int)MathF.Ceiling(map.Size / Cell) + 1;
         _peak = new float[_n * _n];
+        _floor = new float[_n * _n];
         _age = new float[_n * _n];
         Array.Fill(_age, Hold + Fade);
         _kept.Clear();
@@ -66,6 +70,7 @@ public sealed class LightMemory
         if (_n == 0) return;
         int dx = (int)MathF.Round(by.X / Cell), dy = (int)MathF.Round(by.Y / Cell);
         var peak = new float[_peak.Length];
+        var floor = new float[_floor.Length];
         var age = new float[_age.Length];
         Array.Fill(age, Hold + Fade);
         for (int y = 0; y < _n; y++)
@@ -74,9 +79,11 @@ public sealed class LightMemory
             int sx = x + dx, sy = y + dy;
             if (sx < 0 || sy < 0 || sx >= _n || sy >= _n) continue;
             peak[y * _n + x] = _peak[sy * _n + sx];
+            floor[y * _n + x] = _floor[sy * _n + sx];
             age[y * _n + x] = _age[sy * _n + sx];
         }
         _peak = peak;
+        _floor = floor;
         _age = age;
         _kept.Clear();
         // (Rare: the live cells and every byte worked out afresh.)
@@ -117,7 +124,22 @@ public sealed class LightMemory
             var aim = world.BeamAim;
             float reach = System.Numerics.Vector2.Distance(from, world.BeamEnd) + 1.5f;
             float half = MathF.Max(world.BeamSpread, world.Beam.HalfAngle);
-            Visit(from, reach, (p, i) =>
+            // How far sight reaches across the cone, a ray to each cell's width at its far edge (0.266.0: a line of sight
+            // to every cell it lit cost ~3 ms a frame).
+            float aimAngle = MathF.Atan2(aim.Y, aim.X), span = MathF.Min(half * 1.1f, MathF.PI);
+            int rays = Math.Clamp((int)MathF.Ceiling(2f * span * reach / Cell) + 1, 2, _sight.Length);
+            float step = 2f * span / (rays - 1);
+            // (Only the cone's box is visited, not the whole circle round her.)
+            System.Numerics.Vector2 lo = from, hi = from;
+            for (int r = 0; r < rays; r++)
+            {
+                float a = aimAngle - span + step * r;
+                var dir = new System.Numerics.Vector2(MathF.Cos(a), MathF.Sin(a));
+                _sight[r] = world.SightReach(from, dir, reach);
+                lo = System.Numerics.Vector2.Min(lo, from + dir * reach);
+                hi = System.Numerics.Vector2.Max(hi, from + dir * reach);
+            }
+            Visit(from, reach, lo - new System.Numerics.Vector2(Cell), hi + new System.Numerics.Vector2(Cell), (p, i) =>
             {
                 var to = p - from;
                 float d = to.Length();
@@ -129,7 +151,10 @@ public sealed class LightMemory
                 // (Line of sight last, and only where the light would change the cell: it is the dear part.)
                 float v = cone * fall;
                 if (fall <= 0.02f || v <= 0.02f || v < Shown(i)) return 0f;
-                return world.LineOfSight(from, p) ? v : 0f;
+                float off = MathF.Atan2(to.Y, to.X) - aimAngle;
+                off -= MathF.Tau * MathF.Round(off / MathF.Tau);
+                int r = Math.Clamp((int)MathF.Round((off + span) / step), 0, rays - 1);
+                return d <= _sight[r] ? v : 0f;
             });
         }
         for (int s = 0; s < shotCount; s++)
@@ -174,36 +199,32 @@ public sealed class LightMemory
     /// <summary>How far round a charge stone lit for good the reef stays shown (metres).</summary>
     public const float KeptReach = ChargeStoneTuning.ShownReach + 1.5f;
 
-    /// <summary>The cells each kept charge stone shows and how much (worked out once: line of sight is dear).</summary>
-    readonly System.Collections.Generic.Dictionary<ChargeStone, (int I, float V)[]> _kept = new();
+    /// <summary>The kept charge stones whose cells are in the floor (worked out once: line of sight is dear).</summary>
+    readonly System.Collections.Generic.HashSet<ChargeStone> _kept = new();
 
     void Keep(PlaneWorld world, ChargeStone c)
     {
-        if (!_kept.TryGetValue(c, out var cells))
+        if (!_kept.Add(c)) return;
+        Visit(c.Position, KeptReach, (p, i) =>
         {
-            var list = new System.Collections.Generic.List<(int, float)>();
-            Visit(c.Position, KeptReach, (p, i) =>
+            float v = 1f - Mathf.SmoothStep(KeptReach * 0.45f, KeptReach, System.Numerics.Vector2.Distance(p, c.Position));
+            if (v > 0.02f && v > _floor[i] && world.LineOfSight(c.Position, p))
             {
-                float v = 1f - Mathf.SmoothStep(KeptReach * 0.45f, KeptReach, System.Numerics.Vector2.Distance(p, c.Position));
-                if (v > 0.02f && world.LineOfSight(c.Position, p)) list.Add((i, v));
-                return 0f;
-            });
-            _kept[c] = cells = list.ToArray();
-        }
-        foreach (var (i, v) in cells)
-            if (v >= Shown(i))
-            {
-                _peak[i] = v;
-                _age[i] = 0f;
-                Live(i);
+                _floor[i] = v;
+                _bytes[i] = Byte(i);
             }
+            return 0f;
+        });
     }
 
     /// <summary>Each cell within reach of a point gives its light; a cell lit more than it still shows takes it afresh.</summary>
-    void Visit(System.Numerics.Vector2 c, float reach, Func<System.Numerics.Vector2, int, float> light)
+    void Visit(System.Numerics.Vector2 c, float reach, Func<System.Numerics.Vector2, int, float> light) =>
+        Visit(c, reach, c - new System.Numerics.Vector2(reach), c + new System.Numerics.Vector2(reach), light);
+
+    void Visit(System.Numerics.Vector2 c, float reach, System.Numerics.Vector2 lo, System.Numerics.Vector2 hi, Func<System.Numerics.Vector2, int, float> light)
     {
-        int x0 = Math.Max(0, (int)((c.X - reach) / Cell)), x1 = Math.Min(_n - 1, (int)((c.X + reach) / Cell));
-        int y0 = Math.Max(0, (int)((c.Y - reach) / Cell)), y1 = Math.Min(_n - 1, (int)((c.Y + reach) / Cell));
+        int x0 = Math.Max(0, (int)(lo.X / Cell)), x1 = Math.Min(_n - 1, (int)(hi.X / Cell));
+        int y0 = Math.Max(0, (int)(lo.Y / Cell)), y1 = Math.Min(_n - 1, (int)(hi.Y / Cell));
         for (int y = y0; y <= y1; y++)
         for (int x = x0; x <= x1; x++)
         {

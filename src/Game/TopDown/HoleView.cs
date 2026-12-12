@@ -186,18 +186,21 @@ public partial class HoleView : Node3D
 
     int _shownTrapped;
 
+    /// <summary>A line of text over a place in the reef (the funnel's trapped count, the well's bank): screen-sized, outlined.</summary>
+    public static Label3D WorldTag() => new()
+    {
+        Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = 0.0016f, FontSize = 32,
+        OutlineSize = 12, OutlineModulate = new Color(0.02f, 0.02f, 0.03f, 0.9f), NoDepthTest = true, Shaded = false,
+        RenderPriority = 4, OutlineRenderPriority = 3, Font = OctoShoots.Game.Title.TitleStyle.Slim,
+    };
+
     /// <summary>"12 lumens still trapped" just above the funnel's far lip (the top of the screen), or "All lumens freed".</summary>
     void Trapped(int slot, System.Numerics.Vector2 at, PlaneWorld world)
     {
         if (slot < 0 || world.PlannedLumens == 0) return;
         while (_trapped.Count <= _shownTrapped)
         {
-            var label = new Label3D
-            {
-                Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = 0.0016f, FontSize = 32,
-                OutlineSize = 12, OutlineModulate = new Color(0.02f, 0.02f, 0.03f, 0.9f), NoDepthTest = true, Shaded = false,
-                RenderPriority = 4, OutlineRenderPriority = 3, Font = OctoShoots.Game.Title.TitleStyle.Slim,
-            };
+            var label = WorldTag();
             AddChild(label);
             _trapped.Add(label);
         }

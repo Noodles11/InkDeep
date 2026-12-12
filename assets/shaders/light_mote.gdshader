@@ -12,8 +12,12 @@ instance uniform float indigo = 0.0;
 // A light bomb (0.247.0): violet, a small X on its heart. Flash is its pulse: at 1 it is a lumen's gold-white, its X black (0.248.0).
 instance uniform float bomb = 0.0;
 instance uniform float flash = 0.0;
+// A dormant light bomb (0.265.0): unlit, only a purple X until light touches it.
+instance uniform float dormant = 0.0;
 // A corrupted lumen (a creature's throw, 0.254.0): where it lies in her beam, its heart shows the beam's colour negated.
 instance uniform float cut = 0.0;
+// (0.259.0) A Murkling's threat band's colour (green, red, burgundy-purple), a its strength: its core's heart and spill.
+instance uniform vec4 rating = vec4(0.0);
 // Her main beam as BeamView sets it: origin and reach, its way (xz), the shadow grid's half-width (BeamShadow.Margin ×
 // its half-angle) and whether it is on; each ray's reach past the creatures; her light's colour.
 global uniform vec4 her_beam_frame;
@@ -75,6 +79,8 @@ void fragment() {
 	}
 	vec3 heart_col = mix(vec3(1.0, 0.97, 0.88), vec3(1.0, 0.29, 0.31), red);
 	vec3 spill_col = mix(vec3(1.0, 0.82, 0.5), vec3(0.91, 0.017, 0.104), red);
+	heart_col = mix(heart_col, mix(rating.rgb, vec3(1.0), 0.45), rating.a);
+	spill_col = mix(spill_col, rating.rgb, rating.a);
 	heart_col = mix(heart_col, vec3(0.41, 0.32, 1.0), indigo);
 	spill_col = mix(spill_col, vec3(0.18, 0.07, 0.82), indigo);
 	heart_col = mix(heart_col, mix(vec3(0.42, 0.15, 0.85), heart_col, flash), bomb);
@@ -87,6 +93,14 @@ void fragment() {
 		float x = (1.0 - smoothstep(0.12, 0.2, arm)) * (1.0 - smoothstep(0.62, 0.72, max(abs(v.x), abs(v.y))));
 		c = mix(c, vec3(1.0, 0.8, 0.38) * 1.3 * (1.0 - flash), x * bomb);
 	}
+	float sleeping_x = 0.0;
+	if (dormant > 0.0) {
+		// Just the X, a little bigger than a lit one's, purple, with no heart or glow.
+		vec2 v = (UV - 0.5) * 2.0 * draw_half / draw_radius;
+		float arm = abs(abs(v.x) - abs(v.y)) * 0.7071;
+		sleeping_x = (1.0 - smoothstep(0.1, 0.17, arm)) * (1.0 - smoothstep(0.85, 0.95, max(abs(v.x), abs(v.y)))) * dormant;
+		c = vec3(0.5, 0.18, 0.86);
+	}
 	if (clip > 0.0) c *= step(off, clip);
 	// In her beam its heart covers the beam's light with that light negated, so it reads through the beam.
 	float negate = cut > 0.0 ? in_beam(mote_at) * (1.0 - smoothstep(0.75, 1.0, d)) : 0.0;
@@ -95,4 +109,8 @@ void fragment() {
 	// Draw the motes as transparent light after the darkness pass: added (alpha 0, premultiplied), except a light bomb's
 	// heart, which covers what lies behind it so its violet and its X read even in her beam (0.249.0).
 	ALPHA = max(bomb * clamp(heart, 0.0, 1.0) * (clip > 0.0 ? step(off, clip) : 1.0), negate);
+	if (dormant > 0.0) {
+		ALBEDO = c * sleeping_x;
+		ALPHA = sleeping_x;
+	}
 }

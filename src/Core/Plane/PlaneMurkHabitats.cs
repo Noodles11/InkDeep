@@ -15,9 +15,9 @@ public enum MurkHabitat { None, Brood, Bed, Chamber, Channel, Dark }
 /// </summary>
 public static class MurkHabitatTuning
 {
-    /// <summary>The brood: BroodLeast + BroodPerMenace × Menace regular ones within BroodRadius of its heart, BroodSpacing apart.</summary>
+    /// <summary>The brood: BroodLeast × √MenaceScale (0.259.0) regular ones within BroodRadius of its heart, BroodSpacing apart.</summary>
     public const int BroodLeast = 12;
-    public const float BroodPerMenace = 6f, BroodRadius = 7f, BroodSpacing = 1.8f;
+    public const float BroodRadius = 7f, BroodSpacing = 1.8f;
     /// <summary>A brood one that wakes wakes every dormant brood one within this reach (and so on through the brood).</summary>
     public const float WakeReach = 6f;
     /// <summary>The clear water round a light spring (or where she comes in): no murkling is placed, buds or swims in it.</summary>
@@ -63,7 +63,7 @@ public sealed partial class PlaneWorld
         var brood = spots.Where(s => Clear(s, 3f) && !Stands.Any(t => Vector2.Distance(t.Position, s) < MurkHabitatTuning.BroodRadius + 6f)).DefaultIfEmpty(spots[0])
             .MaxBy(s => MathF.Min(Vector2.Distance(s, ClearAt.Value), Vector2.Distance(s, Map.Start.Position)));
         BroodAt = brood;
-        int want = MurkHabitatTuning.BroodLeast + (int)MathF.Round(MurkHabitatTuning.BroodPerMenace * Menace);
+        int want = (int)MathF.Round(MurkHabitatTuning.BroodLeast * CountScale);
         for (int tries = 0, placed = 0; tries < want * 20 && placed < want; tries++)
         {
             float a = _blightRng.Range(0f, MathF.Tau), r = MurkHabitatTuning.BroodRadius * MathF.Sqrt(_blightRng.NextFloat());

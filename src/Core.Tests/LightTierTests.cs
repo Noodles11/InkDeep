@@ -79,6 +79,8 @@ public class LightTierTests
     {
         var w = World();
         w.Run.Gathered = 0.9f;
+        // (Room under her carry for all of it: 0.263.0.)
+        w.Player.Hp = 0.2f * LumenTuning.Hp;
         w.AddSpeck(w.Player.Position, 1.7f, Vector2.Zero);
         w.Step(default);
         Assert.Equal(new[] { 1, 2 }, TiersReached(w));

@@ -7,8 +7,8 @@ namespace OctoShoots.Core.Plane;
 /// Lumens, her one resource (0.159.0): she is made of light, so everything she does is paid from one pool, her health,
 /// counted in lumens on the HUD (a lumen is <see cref="Hp"/> of health). She starts a dive with half a lumen.
 /// Her beam draws from it above its protected reserve while it lights a corrupted creature (0.204.0), each shot costs it, and an active pearl costs a good part of it;
-/// swimming and dashing are free. Specks add to it past her max with no limit; standing in any light source's light
-/// (a crystal, a glowing plant or fish) charges it back up to her max, a fountain far faster till it runs dry. (tune)
+/// swimming and dashing are free. Specks add to it past her max up to her carry (<see cref="LumenCarryTuning"/>); since
+/// 0.263.0 nothing else gives her light (a light source no longer charges her). (tune)
 /// </summary>
 public static class LumenTuning
 {
@@ -49,9 +49,15 @@ public static class LumenTuning
     public static float CameraScale(float hp) => BodyScale(MathF.Floor(MathF.Max(hp, 0f) / (CameraStep * Hp)) * CameraStep * Hp);
 }
 
+/// <summary>How many lumens she can carry (0.263.0): Base, and Per more for each level bought at the well.</summary>
+public static class LumenCarryTuning
+{
+    public const float Base = 2f, Per = 0.5f;
+}
+
 public sealed partial class PlaneWorld
 {
-    /// <summary>Her lumens now, and her max (a light source charges her up to it).</summary>
+    /// <summary>Her lumens now, and her max (her health's, for regrowth and mending).</summary>
     public float Lumens => LumenTuning.Of(Player.Hp);
     public float MaxLumens => LumenTuning.Of(Run.MaxHp);
     public float IncorporatedLumens => LumenTuning.Incorporated(Player.Hp);
@@ -106,7 +112,7 @@ public sealed partial class PlaneWorld
         // Her beam drinks only while it lights a creature of the ink (0.204.0); lighting rock or water is free.
         if (BeamOn) { if (BeamOnMob) Spend(LumenTuning.Beam * Dt, Options.BeamOnly ? LumenTuning.BeamReserve * LumenTuning.Hp : 0f); }
         else if (Aura.Shining) Spend(LumenTuning.Glow * Dt);
-        if (InLightSource()) Gain(LumenTuning.Source * Dt, pastMax: false);
+        // (0.263.0: a light source no longer charges her; only loose lumens and the creatures' drops give her light.)
     }
 
     /// <summary>She is in a light source's light: a crystal's, or a glowing plant's or animal's (in its reach, in sight).</summary>

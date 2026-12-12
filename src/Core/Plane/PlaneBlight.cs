@@ -201,6 +201,10 @@ public sealed class Blightroot
 /// <summary>A murkling: a wobbling orb of darkness with a dim stolen ember inside.</summary>
 public sealed class Murkling
 {
+    /// <summary>Its threat rating, set once as it buds (PlaneMurkThreat.cs): rated yet, the share of her light, the band.</summary>
+    public bool Rated;
+    public float ThreatValue;
+    public MurkThreat Threat;
     /// <summary>Shoved by her hits (PlaneKnock): this velocity, easing off.</summary>
     public Vector2 Knock;
     public Vector2 Position, Velocity;
@@ -977,6 +981,7 @@ public sealed partial class PlaneWorld
         foreach (var m in Murklings)
         {
             if (!m.Alive) continue;
+            if (!m.Rated) RateMurkling(m);
             m.Sucking = false;
             if (m.Phasing)
             {
@@ -1281,7 +1286,7 @@ public sealed partial class PlaneWorld
         var shot = new MurkShot
         {
             Position = at, From = at, Velocity = m.Aim * speed, FromMurkling = true,
-            Damage = BlightTuning.ThrowDamage * MurklingSizeFactor(m),
+            Damage = BlightTuning.ThrowDamage * MurklingSizeFactor(m) / SizeGrowth(m) * MenaceScale,
         };
         if (m.Prime)
         {
