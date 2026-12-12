@@ -108,14 +108,15 @@ public class PlaneEconomyTests
         .First(w => w.Stands.Any(s => s.Kind == StandKind.Pearl));
 
     [Fact]
-    public void EveryShopHasOneHeartAndAtMostOnePearlAtItsPrice()
+    public void EveryShopSellsNoHealingAndAtMostOnePearlAtItsPrice()
     {
         int shops = 0;
         for (int k = 0; k < 6; k++)
         {
             var w = new PlaneWorld(TestLevels.Shop(k), new Tuning(), new PlaneRun(Catalog.Value, new Tuning()));
             shops++;
-            Assert.Single(w.Stands, s => s.Kind == StandKind.Health);
+            // (Her light bombs and perhaps a pearl: no healing, 0.256.0.)
+            Assert.Single(w.Stands, s => s.Kind == StandKind.LightBombs);
             var pearls = w.Stands.Where(s => s.Kind == StandKind.Pearl).ToList();
             Assert.InRange(pearls.Count, 0, 1);
             Assert.All(pearls, s => Assert.Equal(PlaneEconomyTuning.PriceOf(w.Run.QualityOf(s.ItemId)), s.Price));
@@ -124,10 +125,9 @@ public class PlaneEconomyTests
     }
 
     [Fact]
-    public void TheShopSellsPearlsAndATopUpForShells()
+    public void TheShopSellsPearlsForShells()
     {
         var w = WorldWithShopPearl();
-        Assert.Contains(w.Stands, s => s.Kind == StandKind.Health);
         var pearl = w.Stands.First(s => s.Kind == StandKind.Pearl);
         Assert.DoesNotContain(w.Pearls, p => p.ItemId == pearl.ItemId);
 
@@ -145,22 +145,6 @@ public class PlaneEconomyTests
         Assert.DoesNotContain(pearl.ItemId, w.Run.Items);
         w.StepRitual();
         Assert.Contains(pearl.ItemId, w.Run.Items);
-    }
-
-    [Fact]
-    public void TheTopUpIsOnlySoldToSomeoneHurt()
-    {
-        var w = World();
-        var health = w.Stands.Single(s => s.Kind == StandKind.Health);
-        w.Run.Shells = 50;
-        w.Player.Position = w.Player.PrevPosition = health.Position;
-        w.Step(default);
-        Assert.False(health.Sold);
-        w.Player.Hp = 40f;
-        w.Step(default);
-        Assert.True(health.Sold);
-        Assert.Equal(40f + PlaneEconomyTuning.HealthAmount, w.Player.Hp, 0.05f);
-        Assert.Equal(50 - PlaneEconomyTuning.HealthPrice, w.Run.Shells);
     }
 
     [Fact]

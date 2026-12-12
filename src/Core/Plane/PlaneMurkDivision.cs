@@ -59,6 +59,8 @@ public sealed partial class PlaneWorld
 
         // Share the remaining shell and what it holds between the two cores.
         var meter = parent.Corruption;
+        // (A grazing one splits in its sleep: both stay dormant.)
+        bool awake = parent.Activated;
         meter.Max *= 0.5f;
         meter.Value *= 0.5f;
         meter.LastHit *= 0.5f;
@@ -74,7 +76,7 @@ public sealed partial class PlaneWorld
             Seed = _blightRng.Range(0f, 100f), ClingDrain = parent.ClingDrain,
             ArmCooldown = parent.ArmCooldown, Provoked = parent.Provoked,
             Area = parent.Area, Guarding = parent.Guarding, Home = parent.Home, HomeRadius = parent.HomeRadius,
-            Brood = parent.Brood, SummonedByHollowMoon = parent.SummonedByHollowMoon,
+            Brood = parent.Brood, Habitat = parent.Habitat, SummonedByHollowMoon = parent.SummonedByHollowMoon,
             Trait = parent.Trait, Ward = parent.Ward, Shell = parent.Shell,
             Corruption = new CorruptionMeter(meter.Max) { Value = meter.Value, Since = meter.Since, LastHit = meter.LastHit },
             AppliedThreat = parent.AppliedThreat, Specks = parent.Specks, Matter = parent.Matter,
@@ -84,8 +86,11 @@ public sealed partial class PlaneWorld
         parent.DrainedForDivision = 0f;
         parent.Radius = parent.Body = parent.Full;
         parent.Knock = parent.Velocity = Vector2.Zero;
-        WakeOnPlayer(parent);
-        WakeOnPlayer(daughter);
+        if (awake)
+        {
+            WakeOnPlayer(parent);
+            WakeOnPlayer(daughter);
+        }
         parent.Illuminated = IlluminatingMurkling(parent) is not null;
         daughter.Illuminated = IlluminatingMurkling(daughter) is not null;
         _madeLater.Add(daughter);

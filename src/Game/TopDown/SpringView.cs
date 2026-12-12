@@ -177,7 +177,7 @@ public partial class SpringView : Node3D
             // Fading (spent), it eases out (slow at first, then gone); found, it eases in from its faint emblem.
             float k = v.Fade * v.Fade * Mathf.Max(v.Wake * v.Wake, Faint * v.Seen);
             float store = v.Spring.PoolMax > 0f ? v.Spring.Pool / v.Spring.PoolMax : 0f;
-            v.Glow = Mathf.MoveToward(v.Glow, v.Spring.Healing ? 1f : 0f, dt * 2.5f);
+            v.Glow = Mathf.MoveToward(v.Glow, v.Spring.Banking ? 1f : 0f, dt * 2.5f);
             v.Pool.SetInstanceShaderParameter(SN.Of("glow"), v.Glow);
             v.Pool.SetInstanceShaderParameter(SN.Of("fade"), k);
             v.Ray.SetInstanceShaderParameter(SN.Of("glow"), v.Glow);
@@ -186,18 +186,22 @@ public partial class SpringView : Node3D
             v.Light.LightEnergy = (3f + 3.5f * v.Glow) * (0.6f + 0.4f * store) * k;
             v.Light.LightColor = new Color(0.8f, 0.94f, 1f).Lerp(new Color(1f, 0.86f, 0.6f), 0.45f * v.Glow);
             var at = new Vector3(v.Spring.Position.X, v.Floor, v.Spring.Position.Y);
-            // While it heals her, gold sparkles twirl up round her bell.
-            v.Halo += dt * 40f * v.Glow * k;
+            // While she banks (0.256.0), her light leaves her bell as a swarm of moths: motes flitting up and away, fading
+            // as they go (only while lumens actually pour out, not as the glow eases off).
+            v.Halo += dt * 70f * (v.Spring.Banking ? 1f : 0f) * k;
             while (v.Halo >= 1f)
             {
                 v.Halo -= 1f;
-                float a = _sparkles.RandRange(0f, Mathf.Tau), d = _sparkles.RandRange(0.45f, 0.8f);
+                float a = _sparkles.RandRange(0f, Mathf.Tau);
                 var round = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
-                var c0 = _sparkles.RandRange(0f, 1f) < 0.6f ? new Color(1f, 0.88f, 0.55f) : new Color(0.85f, 1f, 1f);
-                _sparkles.Emit(her + round * d + Vector3.Up * _sparkles.RandRange(-0.2f, 0.3f), new Vector3(-round.Z, 0.9f, round.X) * _sparkles.RandRange(0.5f, 1f),
-                    _sparkles.RandRange(0.7f, 1.2f), _sparkles.RandRange(0.09f, 0.17f), 0.01f, c0, c0 with { A = 0f }, drag: 1f, buoyancy: 0.3f);
+                var c0 = _sparkles.RandRange(0f, 1f) < 0.65f ? new Color(1f, 0.86f, 0.5f) : new Color(1f, 0.97f, 0.85f);
+                // Each moth its own way: a slant off her bell, up, with a sideways flit; some spin as they go.
+                var flit = round * _sparkles.RandRange(0.6f, 1.6f) + _sparkles.RandDir() * 0.6f;
+                _sparkles.Emit(her + round * _sparkles.RandRange(0.1f, 0.4f) + Vector3.Up * 0.2f, flit + Vector3.Up * _sparkles.RandRange(1.8f, 3.2f),
+                    _sparkles.RandRange(0.9f, 1.6f), _sparkles.RandRange(0.13f, 0.21f), 0.03f, c0, c0 with { A = 0f }, drag: 0.9f, buoyancy: 0.9f,
+                    spin: _sparkles.RandRange(-9f, 9f));
             }
-            // Sparkles rise from the floor while it heals her.
+            // Sparkles rise from the floor while she banks.
             v.Spark += dt * 34f * v.Glow * k;
             while (v.Spark >= 1f)
             {

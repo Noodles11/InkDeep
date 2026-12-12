@@ -27,6 +27,8 @@ public struct PlaneInput
     public bool Lance;
     /// <summary>Pressed: use the active pearl (F; on the open reef, the first slot's).</summary>
     public bool UseActive;
+    /// <summary>Held in a light spring: her lumens pour into the bank (PlaneLumenBank.cs).</summary>
+    public bool Bank;
     /// <summary>Pressed: use the open reef's second and third slots' pearls (Q, E).</summary>
     /// <summary>Pressed: dive down the shaft (when she is over it and the way is open).</summary>
     public bool Dive;
@@ -164,7 +166,9 @@ public enum PlaneEventType { JetStarted, DashStarted, HitWall, Shot, MobHit, Mob
     /// <summary>Her light reached a new tier this dive (PlaneLightTiers.cs; Size: the tier, at where she gathered it).</summary>
     LightTierReached,
     /// <summary>Her light bombs (PlaneLightBombs.cs): bought at a shop (at the stand; Size: how many), they fly to her counter.</summary>
-    LightBombsTaken }
+    LightBombsTaken,
+    /// <summary>A crystal shatters (PlaneChargeStones.cs, 0.255.0; Direction: the way its shards fly; Size: its colour).</summary>
+    ChargeStoneShattered, LumensBanked }
 
 /// <summary>What hurt Clementine (the killing blow names what ended a run; saved by number, so Gloomvine stays though nothing deals it now).</summary>
 public enum DamageSource { None, PufferNeedle, PufferSpines, BossPearl, RoyalPearl, BossSnap, BossContact, Murkling, MurkShot, Gloomvine, Blightroot, Blotter, Thumpsquirt, Lashjaw, Curse, Hearthguard, Leak, LeakWater, Debris, Dart, Mantis, BossTentacle, HollowMoon, LightBomb }
@@ -227,6 +231,12 @@ public sealed partial class PlaneWorld
             // Its corruption: murklings out of the dark round her, as on any crossover level (no leaks, no ink).
             PlaceCorruption();
             PlaceAdventure();
+            // Its loose lumens: a fixed set, planned once as she lands, coming in with the window (PlaneLevelLumens.cs).
+            if (Options.Specks)
+            {
+                PlanLevelLumens();
+                SpawnPlannedLumens();
+            }
             return;
         }
         if (Options.Pufferlings) PlaceMobs();
@@ -463,6 +473,7 @@ public sealed partial class PlaneWorld
         if (Options.Adventure && !Map.Barren) StepAdventure();
         StepKnocks();
         StepSprings();
+        StepBank(input);
         StepFish();
         StepReefFish();
         StepVisits();

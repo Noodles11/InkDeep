@@ -99,7 +99,8 @@ public partial class ChargeStoneView : Node3D
 
     public void Sync(PlaneWorld world)
     {
-        if (!ReferenceEquals(world.ChargeStones, _for)) Build(world);
+        // (Rebuilt when one is gone too: a shattered crystal, 0.255.0.)
+        if (!ReferenceEquals(world.ChargeStones, _for) || _shown.Count != world.ChargeStones.Count) Build(world);
         for (int i = 0; i < _shown.Count && i < world.ChargeStones.Count; i++)
         {
             var c = world.ChargeStones[i];

@@ -99,6 +99,8 @@ public class NoGlowTests
 
         var pool = w.Pools[^1];
         Assert.Equal(LightHue.Red, pool.Hue);
+        // (Moved onto her, her trailing arm would strike it: this is about light only.)
+        m.ArmCooldown = float.MaxValue;
         for (int i = 0; i < 20; i++)
         {
             m.Position = pool.At;

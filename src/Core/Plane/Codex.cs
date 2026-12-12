@@ -240,15 +240,6 @@ public static class Codex
             _ => "murk:basic",
         };
 
-    /// <summary>The Sea-pedia's old records (before the codex): what they unlock now.</summary>
-    public static string? Legacy(string seen) => seen switch
-    {
-        PlaneProfileRecorder.MobId => "mob:pufferling",
-        PlaneProfileRecorder.QueenClamId => "boss:TheLid",
-        OctoShoots.Core.Bosses.HollowMoonBoss.Id => "boss:HollowMoon",
-        _ => null,
-    };
-
     /// <summary>An entry's record in the profile's creature records, where it has one.</summary>
     public static string? RecordOf(string id) => id switch
     {

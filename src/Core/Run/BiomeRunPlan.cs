@@ -11,7 +11,6 @@ namespace OctoShoots.Core.Run;
 public sealed class BiomeRunPlan
 {
     public const int CurrentVersion = BiomeLayout.Version;
-    public static BiomeRunPlan Legacy { get; } = new() { LayoutVersion = 0 };
 
     public int LayoutVersion { get; init; }
     public string CatalogRevision { get; init; } = "";
@@ -40,7 +39,6 @@ public sealed class BiomeRunPlan
     /// <summary>Rebuild from the saved definitions, independent of the installed catalog.</summary>
     public FiniteReef Rebuild(ulong seed)
     {
-        if (LayoutVersion == 0) return FiniteReef.For(seed, skyOpenings: SkyOpenings, secretChambers: SecretChambers);
         if (LayoutVersion != CurrentVersion) throw new SaveException($"Unsupported biome layout version {LayoutVersion}.");
         var catalog = LazyInitializer.EnsureInitialized(ref _catalog, () => BiomeCatalog.FromJson(CatalogSnapshot));
         if (SelectedIds is null || SelectedIds.Length != BiomeLayout.BiomesPerRun

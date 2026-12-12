@@ -24,6 +24,23 @@ public class WaterMotionTests
         });
     }
 
+    [Fact]
+    public void A_blast_ring_loses_its_push_as_it_runs_out()
+    {
+        // (A blast's ring: 18 m, quick off the mark. Its strongest push near the start of its run, and near its end.)
+        var ring = new WaterRipple(Vector2.Zero, Vector2.Zero, 1.6f, 18f, 0.8f, 5f, 0.25f, null, 1);
+        static float Strongest(WaterRipple r)
+        {
+            float most = 0f;
+            for (float x = 0.3f; x < 21f; x += 0.05f) most = MathF.Max(most, r.FlowAt(new Vector2(x, 0f)).Length());
+            return most;
+        }
+        // Its front at a quarter of its reach, then at nine tenths (1 − (1 − t)^5).
+        float early = Strongest(ring with { Age = 0.8f * (1f - MathF.Pow(0.75f, 0.2f)) });
+        float late = Strongest(ring with { Age = 0.8f * (1f - MathF.Pow(0.1f, 0.2f)) });
+        Assert.True(late < early * 0.15f, $"early {early} late {late}");
+    }
+
     [Theory]
     [InlineData(2f)]
     [InlineData(-2f)]

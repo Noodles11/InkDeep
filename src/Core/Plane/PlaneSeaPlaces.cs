@@ -129,6 +129,12 @@ public sealed partial class PlaneWorld
             for (int i = Rolled((ruins ? HazardTuning.DartTraps : HazardTuning.Cannons) / SeaTiles, rng); i > 0; i--)
                 for (int k = 0; k < 40 && !TryTrap(new Vector2(rng.Range(min.X, max.X), rng.Range(min.Y, max.Y)), Player.Position, rng, wreck); k++) { }
         // The reef noise sets this tile's share of the lumens. The patch layout uses absolute sea coordinates.
+        // (A reef level's loose lumens are planned once as she lands: those this tile covers come in, PlaneLevelLumens.cs.)
+        if (Options.Specks && PlannedLumens > 0)
+        {
+            SpawnPlannedLumens();
+            return;
+        }
         if (!Options.Specks || !_specked.Add(inSea)) return;
         var (want, worth) = SpeckCount();
         var lumens = rng.Stream("lumen patches");
@@ -257,6 +263,7 @@ public sealed partial class PlaneWorld
         DartTraps.RemoveAll(t => gone(t.Position));
         foreach (var s in Specks.Where(s => gone(s.Position)).ToList())
         {
+            SpeckLeft(s, gone: false);
             Lights.Remove(s.Light);
             Specks.Remove(s);
         }

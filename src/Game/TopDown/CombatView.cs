@@ -416,9 +416,9 @@ public partial class CombatView : Node3D
 
     /// <summary>
     /// The ritual's end: the pale, emptied pearl shatters into pieces that tumble outward and dissolve, with a few
-    /// glints of what light was left in it.
+    /// glints of what light was left in it. Tinted (0.255.0): a crystal shattering, its shards and glints its colour.
     /// </summary>
-    public void ShatterPearl(Vector3 at)
+    public void ShatterPearl(Vector3 at, Color? tint = null)
     {
         var prism = new PrismMesh { Size = new Vector3(0.16f, 0.2f, 0.1f) };
         for (int i = 0; i < 11; i++)
@@ -426,11 +426,11 @@ public partial class CombatView : Node3D
             var dir = _fireworks.RandDir();
             var material = new StandardMaterial3D
             {
-                AlbedoColor = new Color(0.9f, 0.9f, 0.92f, 0.95f),
+                AlbedoColor = tint is { } t ? t.Darkened(0.4f) with { A = 0.95f } : new Color(0.9f, 0.9f, 0.92f, 0.95f),
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                 EmissionEnabled = true,
-                Emission = new Color(1f, 0.95f, 0.88f),
-                EmissionEnergyMultiplier = 0.5f,
+                Emission = tint ?? new Color(1f, 0.95f, 0.88f),
+                EmissionEnergyMultiplier = tint is null ? 0.5f : 2f,
                 Roughness = 0.15f,
                 Metallic = 0.3f,
                 RimEnabled = true,
@@ -440,7 +440,7 @@ public partial class CombatView : Node3D
             AddChild(mesh);
             _shards.Add(new Shard { Mesh = mesh, Material = material, Velocity = dir * _fireworks.RandRange(1.8f, 3.6f), Spin = _fireworks.RandDir() * 12f });
         }
-        var glint = new Color(1.3f, 1.25f, 1.15f);
+        var glint = tint is { } c ? c.Lerp(Colors.White, 0.3f) * 1.3f : new Color(1.3f, 1.25f, 1.15f);
         for (int i = 0; i < 18; i++)
             _fireworks.Emit(at, _fireworks.RandDir() * _fireworks.RandRange(1f, 3f), _fireworks.RandRange(0.25f, 0.5f), 0.06f, 0.01f, glint, glint with { A = 0f }, drag: 3f);
     }
@@ -663,6 +663,11 @@ void fragment() {
     }
 
     readonly Dictionary<PlaneShot, float> _merges = new();
+    // The creatures' throws as corrupted lumens (0.254.0), and where each was last seen (for its impact when it goes).
+    readonly List<MeshInstance3D> _corrupt = new();
+    Dictionary<MurkShot, (System.Numerics.Vector2 At, System.Numerics.Vector2 Velocity, float Radius, bool Airborne)> _thrown = new(), _thrownNext = new();
+    PlaneWorld? _thrownIn;
+    static readonly Color CorruptRed = new(1f, 0.19f, 0.27f);
 
     /// <summary>
     /// The swim-layer lights for the post pass: every bubble of hers and every bloom still glowing, within reach of her,
@@ -754,6 +759,64 @@ void fragment() {
     /// A fast shot goes out: where it struck something (hit: rock, a creature, a pot) it bursts in a spray of sparks of
     /// its light thrown back off what it struck (0.149.0); where it only ran out, two motes of dust.
     /// </summary>
+    /// <summary>
+    /// The creatures' throws (MurkShots; the Hollow Moon's stay BlightView's ink) as corrupted lumens (0.254.0): a red
+    /// lumen as big as the throw, drawn over her beam (light_mote's cut); one that drops at the end of its range dims as it
+    /// falls. When one goes, its impact: her shot's, red and sized to it.
+    /// </summary>
+    void DrawThrows(PlaneWorld world)
+    {
+        if (_thrownIn != world) _thrown.Clear();
+        _thrownIn = world;
+        _thrownNext.Clear();
+        int n = 0;
+        foreach (var s in world.MurkShots)
+        {
+            if (s.Life <= 0f || s.HollowMoon is not null) continue;
+            if (n == _corrupt.Count)
+            {
+                var made = LightMote.Make();
+                AddChild(made);
+                _corrupt.Add(made);
+            }
+            var view = _corrupt[n++];
+            view.Visible = true;
+            float drop = s.Airborne ? 0f : Mathf.Clamp(s.Fall / BlightTuning.ThrowFallSeconds, 0f, 1f);
+            LightMote.SetCorrupt(view, new Vector3(s.Position.X, LevelMap.SwimBand + LightMote.Lift - drop * 0.6f, s.Position.Y),
+                Mathf.Max(LightMote.LumenHeart, s.Radius), LightMote.Steady * (1f - 0.6f * drop));
+            _thrownNext[s] = (s.Position, s.Velocity, s.Radius, s.Airborne);
+        }
+        for (int i = n; i < _corrupt.Count; i++) _corrupt[i].Visible = false;
+        foreach (var (s, last) in _thrown)
+            if (!_thrownNext.ContainsKey(s)) CorruptImpact(last.At, last.Velocity, last.Radius, hit: last.Airborne);
+        (_thrown, _thrownNext) = (_thrownNext, _thrown);
+    }
+
+    /// <summary>
+    /// A corrupted lumen goes out (0.254.0): her shot's impact (TracerImpact) in its red, sized to it. Where it struck
+    /// (rock, her, a fish) a flash, a spray thrown back and sparks; where it only dropped to the sand, a few sparks.
+    /// </summary>
+    void CorruptImpact(System.Numerics.Vector2 at, System.Numerics.Vector2 velocity, float radius, bool hit)
+    {
+        float k = Mathf.Clamp(radius / PlaneCombatTuning.ShotRadius, 0.4f, 2.5f);
+        var toward = velocity.LengthSquared() > 1e-6f ? System.Numerics.Vector2.Normalize(velocity) : System.Numerics.Vector2.UnitX;
+        var point = new Vector3(at.X, LevelMap.SwimBand + 0.035f, at.Y);
+        var back = new Vector3(-toward.X, 0.2f, -toward.Y);
+        int sparks = hit ? 6 : 3;
+        if (hit)
+        {
+            _afterimages.Emit(point + Vector3.Up * 0.05f, Vector3.Zero, 0.07f, 0.5f * k, 0.15f * k, new Color(1.5f, 0.45f, 0.5f), CorruptRed with { A = 0f }, drag: 0f);
+            Spray(at, -toward, 12, k, CorruptRed);
+        }
+        for (int i = 0; i < sparks; i++)
+        {
+            float a = _fireworks.RandRange(0f, Mathf.Tau);
+            var dir = (back * 0.9f + new Vector3(Mathf.Cos(a), _fireworks.RandRange(0.1f, 0.6f), Mathf.Sin(a))).Normalized();
+            _fireworks.Emit(point, dir * _fireworks.RandRange(2f, 5f) * Mathf.Sqrt(k), _fireworks.RandRange(0.12f, 0.25f), _fireworks.RandRange(0.05f, 0.09f) * k, 0.01f,
+                CorruptRed.Lerp(Colors.White, 0.3f), CorruptRed.Darkened(0.4f) with { A = 0f }, drag: 6f);
+        }
+    }
+
     public void TracerImpact(System.Numerics.Vector2 at, System.Numerics.Vector2 toward, bool hit = false, System.Numerics.Vector2? from = null)
     {
         var point = new Vector3(at.X, LevelMap.SwimBand + 0.035f, at.Y);
@@ -1318,6 +1381,7 @@ void fragment() {
                 _shots[i].MaterialOverride = _theirShot;
             }
         }
+        DrawThrows(world);
         (_seen, _seenNext) = (_seenNext, _seen);
         foreach (var gone in _merges.Keys.Where(key => !_seen.ContainsKey(key)).ToList()) _merges.Remove(gone);
         // Firefly Squid's surge lights the swim layer along its way and brightest at its tip.

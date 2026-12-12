@@ -24,9 +24,8 @@ public sealed class PlaneProfileRecorder
     readonly List<string> _newEntries = new();
     readonly List<string> _newSurveys = new();
 
-    /// <summary>Whether a codex entry is found (or was, in the Sea-pedia's old records).</summary>
-    public static bool Knows(Profile p, string id) =>
-        p.Discovered.Contains(id) || p.SeenCreatures.Concat(p.SeenBosses).Any(s => Codex.Legacy(s) == id);
+    /// <summary>Whether a codex entry is found.</summary>
+    public static bool Knows(Profile p, string id) => p.Discovered.Contains(id);
 
     /// <summary>The codex entries found for the first time since this was last asked (for the "new in the Sea-pedia" line).</summary>
     public List<string> TakeNewEntries()

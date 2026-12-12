@@ -136,7 +136,7 @@ public class OpenSeaTests
         Assert.Equal(7, w.Visited.Length);
         Assert.Single(w.Clams);
         Assert.NotEmpty(w.Shells);
-        Assert.Contains(w.Stands, s => s.Kind == StandKind.Health);
+        Assert.Contains(w.Stands, s => s.Kind == StandKind.LightBombs);
         Assert.Contains(w.Stands, s => s.Kind == StandKind.Deal);
         Assert.NotNull(w.CrabAt);
         Assert.True(w.Relics.Count + w.Pearls.Count >= 1);

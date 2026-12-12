@@ -79,8 +79,8 @@ public sealed class LightSpring
 {
     public bool RouteLandmark;
     public Vector2 Position;
-    /// <summary>She is in it, and whether it is healing her this moment (she is not yet whole).</summary>
-    public bool Bathing, Healing;
+    /// <summary>She is in it, and whether she is pouring lumens into the bank there this moment (0.256.0; it heals no more).</summary>
+    public bool Bathing, Banking;
     /// <summary>The healing it still holds, and all it held (health points).</summary>
     public float Pool, PoolMax;
     /// <summary>Its healing is all given: it heals no more, and fades away; the creatures of ink may cross it again.</summary>
@@ -104,9 +104,8 @@ public sealed partial class PlaneWorld
     }
 
     /// <summary>
-    /// A light spring heals her: inside it, while she is hurt, it gives her a share of her whole health each second out
-    /// of its store. She may leave and come back; when the store runs dry it is spent and fades away. While it shines,
-    /// it is too bright for the creatures of ink: none may enter it (WardSprings).
+    /// A light spring: found when she first swims over it. It heals no more (0.256.0): it is where she banks her lumens
+    /// (StepBank). While it shines, it is too bright for the creatures of ink: none may enter it (WardSprings).
     /// </summary>
     void StepSprings()
     {
@@ -114,30 +113,11 @@ public sealed partial class PlaneWorld
         foreach (var spring in Springs)
         {
             bool inside = !spring.Spent && Vector2.Distance(p.Position, spring.Position) <= SpringTuning.Radius;
-            bool was = spring.Bathing;
             spring.Bathing = inside;
-            spring.Healing = false;
             if (inside && !spring.Found)
             {
                 spring.Found = true;
                 Events.Add(new PlaneEvent(PlaneEventType.SpringFound, spring.Position, Vector2.Zero));
-            }
-            if (!inside || Defeated) continue;
-            float max = Run.MaxHp;
-            if (p.Hp >= max) continue;
-            spring.Healing = true;
-            if (!was) Events.Add(new PlaneEvent(PlaneEventType.SpringEntered, spring.Position, Vector2.Zero));
-            float heal = MathF.Min(MathF.Min(LumenTuning.Fountain * LumenTuning.Hp * Dt, max - p.Hp), spring.Pool);
-            p.Hp += heal;
-            Run.Hp = p.Hp;
-            spring.Pool -= heal;
-            if (p.Hp >= max) Events.Add(new PlaneEvent(PlaneEventType.SpringCleansed, spring.Position, Vector2.Zero));
-            if (spring.Pool <= 1e-3f)
-            {
-                spring.Pool = 0f;
-                spring.Spent = true;
-                spring.Bathing = spring.Healing = false;
-                Events.Add(new PlaneEvent(PlaneEventType.SpringSpent, spring.Position, Vector2.Zero));
             }
         }
         WardSprings();

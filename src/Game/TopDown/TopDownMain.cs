@@ -24,7 +24,7 @@ namespace OctoShoots.Game.TopDown;
 /// screen (RunLaunch); run directly with verification flags, it starts a run on its own and saves nothing.
 /// WASD swims (north is up), Space dashes, Shift dives (InputSetup), the mouse aims, F1 opens the debug menu (any
 /// level, any pearls), F3 toggles the debug map, R regenerates from the seed field.
-/// Verification flags: --seed=, --cycle=, --depth=, --level=, --at=start|arch|arch-near|cave|exit|hole|kelp|shop|shop-out|cache|cache-near|secret|secret-in|clam|clam-pearl|mob|boss|spring|spring-in,
+/// Verification flags: --seed=, --cycle=, --depth=, --level=, --at=start|brood|arch|arch-near|cave|exit|hole|kelp|shop|shop-out|cache|cache-near|secret|secret-in|clam|clam-pearl|mob|boss|spring|spring-in,
 /// --autopilot, --dive (dives whenever it can), --dbg-pad (on the controller from the start), --calm (no creatures), --fire, --pearls=, --light-tier=N, --hp=, --luck=, --boss-hp=, --paused, --map, --f3, --no-focus, --dbg-nofog (no floor fog),
 /// --at=optic (facing the first mirror plate or lightglass pane), --at=room (beside the first light room), --dbg-f1 (the F1 menu open), --dbg-light=r,g,b,power,coherence,width,pulse (her light set by hand), --capture=dir --frames=a,b, --dbg-say=text (a message banner, a second in), --dbg-loose=id (that pearl loose near her), --dbg-clam=id (a shut clam keeping that pearl 8 m off her), --at=trio|charge (a charge stones' trio's
 /// nook, before a charge stone), --dbg-shadow (her beam held
@@ -147,7 +147,10 @@ public partial class TopDownMain : Node3D
     /// <summary>Verification (the adventure): the leak nearest her seals two seconds in.</summary>
     bool _dbgSealLeak;
     /// <summary>Verification (the adventure): every Inkwarden is struck two seconds in (it rouses and fires its spikes).</summary>
-    bool _dbgRouse;
+    bool _dbgRouse, _dbgRedShot, _dbgCrystal, _dbgBank;
+    bool AtWell => _world.Springs.Exists(sp => sp.Bathing);
+    /// <summary>Of the dive's banked lumens, what is already in her jelly's bank.</summary>
+    float _bankSaved;
     /// <summary>
     /// Verification (--dbg-burn): she holds still where she starts and fires, with murklings round her — two 4 m off and a
     /// prime 7 m off — so her shots' light burning and dazzling them shows.
@@ -664,6 +667,8 @@ public partial class TopDownMain : Node3D
             else if (arg == "--dbg-numbers") _dbgNumbers = true;
             else if (arg.StartsWith("--boss-hp=") && float.TryParse(Value("--boss-hp="), NumberStyles.Float, CultureInfo.InvariantCulture, out float bhp)) _bossHp = bhp;
             else if (arg == "--fire") _autoFire = true;
+            else if (arg == "--dbg-crystal") _autoFire = _dbgCrystal = true;
+            else if (arg == "--dbg-bank") _dbgBank = true;
             // (Verification: as --fire, with her bubble shots in place of her beam.)
             else if (arg == "--shoot") _autoFire = _dbgShoot = true;
             // (Verification: as --fire, her aim turning slowly round her, so her light's afterimage shows.)
@@ -802,7 +807,7 @@ public partial class TopDownMain : Node3D
             (_seed, _id, _) = DiveStart(_jelly);
             _resume = _jelly.Dive;
             _finiteReef = _resume?.FiniteReef ?? true;
-            _requestedBiomePlan = _resume is { } saved ? saved.BiomePlan ?? BiomeRunPlan.Legacy : null;
+            _requestedBiomePlan = _resume?.BiomePlan;
             return;
         }
         _seed = RunLaunch.Seed;
@@ -892,6 +897,7 @@ public partial class TopDownMain : Node3D
             Energy = _run.Energy,
             Growth = _run.Growth.ToDictionary(k => k.Key.ToString(), k => k.Value),
             Gathered = _run.Gathered,
+            Banked = _run.Banked,
             Luck = _map.Luck,
             Elapsed = _elapsed,
             Foes = _runMobs,
@@ -944,6 +950,9 @@ public partial class TopDownMain : Node3D
         if (_run is null) return;
         // (Her growth is hers for good; her energy was this dive's only, 0.243.0.)
         jelly.Growth = _run.Growth.ToDictionary(k => k.Key.ToString(), k => k.Value);
+        // What she banked since the last save is hers for good (a level left unfinished is played again, so it banks again).
+        jelly.Lumens += _run.Banked - _bankSaved;
+        _bankSaved = _run.Banked;
         if (ended)
         {
             jelly.Dive = null;
@@ -1640,7 +1649,8 @@ public partial class TopDownMain : Node3D
         if (_dbgSeal > 0 && _world.Seals.Count > 0) _world.Seals[0].Hits = Math.Max(0, _dbgSeal - 1);
         if (_dbgThrow)
         {
-            // Verification: a murkling 5 m off her (up the screen first), its throw due at once (the slingshot telegraph from the start).
+            // Verification: a murkling 5 m off her (up the screen first), its throw due at once (the slingshot telegraph from
+            // the start); and a slow throw flying up her beam at her (a corrupted lumen over the beam, 0.254.0).
             var her = _world.Player.Position;
             for (int i = 0; i < 16; i++)
             {
@@ -1649,6 +1659,7 @@ public partial class TopDownMain : Node3D
                 _world.Murklings.Add(new Murkling { Position = at, Bud = 0f, ThrowTimer = 0f });
                 break;
             }
+            _dbgRedShot = true;
             _dbgThrow = false;
         }
         if (_dbgBackwake)
@@ -1680,6 +1691,8 @@ public partial class TopDownMain : Node3D
 
     async Task EnterLevelAsync(LevelMap map, bool keepRun, long ms, System.Numerics.Vector2? arriveAt = null)
     {
+        // Every loose lumen of the level she left gathered: shells as she lands here (0.256.0, PlaneLevelLumens.cs).
+        int lumenReward = keepRun && _world is { PlannedLumens: > 0, TrappedLumens: 0 } left ? LevelLumenTuning.Reward(left.Map.Depth) : 0;
         _map = map;
         _levelTime = 0f;
         // Continuing a run left mid-level: the moment it was left (restored once the level is made again).
@@ -1703,6 +1716,10 @@ public partial class TopDownMain : Node3D
             _reefs.Clear();
             _announced.Clear();
             _run = new PlaneRun(_catalog, _tuning) { Pips = true };
+            _bankSaved = 0f;
+            // Her stat levels bought at the well (WellCard), on every dive of hers.
+            if (_jelly is { } levelled)
+                foreach (var (id, level) in levelled.Levels) _run.Levels[id] = level;
             // Her earned achievements are the run's unlocks (the profile's own set: one earned mid-run applies at once).
             _run.Unlocked = _recorder.Profile.Achievements;
             _achievements = new PlaneAchievements(_recorder.Profile, _customSeed);
@@ -1731,6 +1748,7 @@ public partial class TopDownMain : Node3D
                 _run.ArmCuts = saved.ArmCuts;
                 LoadGrowth(saved.Energy, saved.Growth);
                 _run.Gathered = saved.Gathered;
+                _run.Banked = _bankSaved = saved.Banked;
                 _run.Refresh();
                 _run.Hp = Mathf.Max(0f, saved.Hp);
                 _run.Shells = saved.Shells;
@@ -1806,6 +1824,13 @@ public partial class TopDownMain : Node3D
         if (moment is not null && !RestoreMoment(moment)) moment = null;
         if (_persist && !_debugRun) _world.BeginHollowMoonEncounter(_recorder.Profile, hollowMoonEncounter);
         await Breathe();
+        if (lumenReward > 0)
+        {
+            _run.Shells += lumenReward;
+            _runShells += lumenReward;
+            Say($"All lumens freed: +{lumenReward} shells");
+            _sfx.PlayPitched("bell_ring", 1.2f, -6f);
+        }
         if (moment is null) SaveRun();
         await Breathe();
         if (_dbgMoment > 0f && _dbgMomentStart is null) _dbgMomentStart = RunRecord();
@@ -1942,15 +1967,13 @@ public partial class TopDownMain : Node3D
     {
         // Her look: her bell and arms, her glow (her light, her shots), her tentacle tips, her gonads' shape.
         OctoShoots.Game.Fx.HerColor.SetLook(jelly.Look);
-        // (An older save's active pearls are hers among the rest.)
-        if (jelly.Actives.Count > 0)
-        {
-            jelly.Passives.AddRange(jelly.Actives);
-            jelly.Actives.Clear();
-        }
         bool fresh = jelly.Played.Length == 0 && jelly.Passives.Count == 0;
         foreach (string id in fresh ? PlaneRun.StartingPearls : jelly.Passives.ToArray())
             if (_catalog?.Contains(id) == true) _run.Add(id);
+        // The starter pearls she bought at the well for this dive.
+        foreach (string id in jelly.Starters)
+            if (_catalog?.Contains(id) == true) _run.Add(id);
+        jelly.Starters.Clear();
         LoadGrowth(0f, jelly.Growth);
         _run.Refresh();
         _run.Hp = _run.MaxHp;
@@ -2266,6 +2289,8 @@ public partial class TopDownMain : Node3D
                 return (System.Numerics.Vector2?)(_map.Caves[x.Rock.Cave].Mouth - x.Facing * 3f);
             }).FirstOrDefault(),
             "shop-out" => _map.Caves.Where(c => _map.Pois[c.Poi].Kind == PoiKind.Shop).Select(c => (System.Numerics.Vector2?)(c.Mouth + c.Facing * 6f)).FirstOrDefault(),
+            // Just outside the murklings' brood (0.251.0).
+            "brood" => _world.BroodAt is { } brood ? brood + new System.Numerics.Vector2(0f, MurkHabitatTuning.BroodRadius + 3f) : null,
             // Beside the level's light spring, if it has one.
             "spring" => _world.Springs.Select(sp => (System.Numerics.Vector2?)(sp.Position + new System.Numerics.Vector2(0f, SpringTuning.Radius + 1.5f))).FirstOrDefault(),
             "spring-in" => _world.Springs.Select(sp => (System.Numerics.Vector2?)sp.Position).FirstOrDefault(),
@@ -3007,6 +3032,13 @@ public partial class TopDownMain : Node3D
                     if (_world.Options.Gun && !_view.ReducedMotion) _camera.Shake(Mathf.Min(0.03f + 0.012f * e.Size, 0.09f));
                 }
                 else if (e.Visible && e.Type is (PlaneEventType.MobHit or PlaneEventType.BossHit or PlaneEventType.LightBurned)) _damage.Show(e);
+                // Lumens banked at a spring: the amount over her as she lets go, and a soft chime.
+                else if (e.Type == PlaneEventType.LumensBanked)
+                {
+                    _damage.Show(e);
+                    _sfx.PlayPitched("bell_ring", 1.5f, -12f);
+                    if (_captureDir is not null) GD.Print($"Banked {e.Size:0.00} at frame {_frame}");
+                }
                 else if (e.Type is PlaneEventType.ShotPopped or PlaneEventType.FastShotImpact) _combat.EndShot(e, _world.Player.Position);
                 // Her light on rock (PlaneOptics.cs): a spark where a shot rings off a mirror wall, a flash where it leaves a crystal bent.
                 else if (e.Type == PlaneEventType.ShotBounced) _combat.LightBurst(e.Position, 0.3f);
@@ -3125,6 +3157,14 @@ public partial class TopDownMain : Node3D
                     _sfx.PlayBubble();
                     _haptics.Pulse(0.3f, 0.4f, 0.15f);
                 }
+                else if (e.Type == PlaneEventType.ChargeStoneShattered)
+                {
+                    // A crystal shattered (0.255.0): its shards tumble out in its colour.
+                    var rgb = ChargeStoneTuning.Colours[(int)e.Size];
+                    _combat.ShatterPearl(new Vector3(e.Position.X, LevelMap.SwimBand + 0.2f, e.Position.Y), new Color(rgb.X, rgb.Y, rgb.Z));
+                    _sfx.PlayPitched("merge", 1.9f, -6f);
+                    _camera.Shake(0.08f);
+                }
                 else if (e.Type == PlaneEventType.VaseBroken)
                 {
                     _vases.Break(_world, e.Position, e.Direction);
@@ -3199,7 +3239,9 @@ public partial class TopDownMain : Node3D
         // (0.149.0; no longer opened on her way in), its prompt on the HUD meanwhile.
         if (_growthAsked && _world.CanGrow && !_pause.IsOpen && !_debug.Visible) OpenGrowth();
         _growthAsked = false;
-        _hud.GrowPrompt = _world.CanGrow ? $"{InputSetup.Hint(InputSetup.Active)}  Lay your energy" : null;
+        // (At a spring with more than the bank leaves her: hold the action button to bank, 0.256.0.)
+        _hud.GrowPrompt = _world.CanGrow ? $"{InputSetup.Hint(InputSetup.Active)}  Lay your energy"
+            : AtWell && _world.Lumens > LumenBankTuning.Floor + 0.005f ? $"Hold {InputSetup.Hint(InputSetup.Active)}  Bank your light" : null;
         if (steps == 8) _accumulator = 0;
         float alpha = (float)(_accumulator / PlaneWorld.Dt);
 
@@ -3289,8 +3331,14 @@ public partial class TopDownMain : Node3D
         Guard("seals", () => _seals.Sync(_world, dt, _camera.Camera));
         // A sealed wall grinding down into the sand (or back up out of it): the ground shakes as long as it goes.
         if (_seals.Sliding) _camera.Shake(0.22f);
-        // A light spring healing her: a soft steady tremor.
-        if (_world.Springs.Exists(sp => sp.Healing)) _camera.Shake(0.1f);
+        // Her lumens pouring into the bank at a spring: a soft steady tremor.
+        if (_world.Banking) _camera.Shake(0.06f);
+        if (_dbgRedShot && _world.Time >= 1f)
+        {
+            _dbgRedShot = false;
+            var (her, aim) = (_world.Player.Position, _world.Player.Aim);
+            _world.MurkShots.Add(new MurkShot { Position = her + aim * 7f, From = her + aim * 7f, Velocity = -aim * 2.5f, FallAt = 20f });
+        }
         if (_dbgRouse && _world.Time >= 2f)
         {
             _dbgRouse = false;
@@ -3735,6 +3783,8 @@ public partial class TopDownMain : Node3D
             ("Pearls absorbed", $"{_run!.Items.Count}"),
             ("Seed", _seed.ToString()),
         };
+        // Her light gone out: all she gathered this dive less what she banked is lost with her (0.256.0).
+        if (!victory) stats.Insert(stats.FindIndex(s => s.Item1 == "Shells collected") + 1, ("Lumens lost", $"{Math.Max(0f, _run!.Gathered - _run.Banked):0.00}"));
         _runEndSplash = true;
         string finaleBoss = _world.Boss?.Spec.Name ?? HollowMoonBoss.Name;
         string? finaleTitle = victory ? "Dive complete" : _map.FinalArena ? $"{finaleBoss} ended the dive" : null;
@@ -4614,6 +4664,15 @@ public partial class TopDownMain : Node3D
             _growthAsked = true;
             input.UseActive = false;
         }
+        // At a spring the action button banks her lumens instead (held, PlaneLumenBank.cs).
+        // (--dbg-bank: she swims to the nearest spring and holds the button from 1 s to 3 s.)
+        if (_dbgBank && !AtWell && _world.Springs.MinBy(sp => (sp.Position - _world.Player.Position).LengthSquared()) is { } well)
+            input.Move = System.Numerics.Vector2.Normalize(well.Position - _world.Player.Position);
+        if (AtWell)
+        {
+            input.Bank = use || _dbgBank && _world.Time >= 1f && _world.Time < 3f;
+            input.UseActive = false;
+        }
         _activeLatched = use;
         if (AutoFire(ref input)) return input;
         bool held = Input.IsActionPressed(InputSetup.Fire);
@@ -4755,8 +4814,8 @@ public partial class TopDownMain : Node3D
             if (k > 0.05f) _haptics.Hold(0.1f + 0.12f * k, 0.18f * k);
             // Firefly Squid's surge: a faint steady hum while it pours out, firmer as it grows stronger.
             if (_world.LightSurge is { } surge) _haptics.Hold(0.05f + 0.05f * surge.Power, 0.02f * surge.Power);
-            // A light spring healing her: a warm hum, swelling and easing like a slow breath.
-            if (_world.Springs.Exists(sp => sp.Healing)) _haptics.Hold(0.16f + 0.08f * Mathf.Sin(_world.Time * 5f), 0.06f);
+            // Banking at a spring: a warm hum, swelling and easing like a slow breath.
+            if (_world.Banking) _haptics.Hold(0.16f + 0.08f * Mathf.Sin(_world.Time * 5f), 0.06f);
             // The absorbing ritual: a hum that rises as she takes the pearl's look, to a trembling peak while she holds
             // it (the shatter and the burst add their own pulses).
             foreach (var q in _world.Pearls)
@@ -4794,6 +4853,16 @@ public partial class TopDownMain : Node3D
                 input.Move = chamber.Inward;
                 input.Dash = true;
             }
+            return true;
+        }
+        // (--dbg-crystal: her gun at the nearest crystal from a second in, 0.255.0.)
+        if (_dbgCrystal)
+        {
+            if (_world.ChargeStones.Count == 0) return false;
+            var near = _world.ChargeStones.MinBy(c => (c.Position - from).LengthSquared())!;
+            if ((near.Position - from).LengthSquared() < 0.0001f) return false;
+            input.Aim = System.Numerics.Vector2.Normalize(near.Position - from);
+            input.Fire = _world.Time >= 1f;
             return true;
         }
         if (_dbgBiomeSite && _world.BiomeLandmarks.FirstOrDefault(site => (site.Position - from).LengthSquared() < 36f) is { } biomeSite)

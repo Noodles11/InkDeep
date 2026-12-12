@@ -71,6 +71,16 @@ public static class LightMote
         view.SetInstanceShaderParameter("flash", flash);
     }
 
+    /// <summary>
+    /// A corrupted lumen (0.254.0): a creature's throw drawn as a red lumen this big; over her beam its heart shows the
+    /// beam's colour negated (light_mote's cut).
+    /// </summary>
+    public static void SetCorrupt(MeshInstance3D view, Vector3 at, float heart, float bright)
+    {
+        Set(view, at, 1f, heart, bright);
+        view.SetInstanceShaderParameter("cut", 1f);
+    }
+
     public static void Set(MeshInstance3D view, Vector3 at, float red, float heart, float bright, float clip = 0f)
     {
         view.Position = at;

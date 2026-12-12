@@ -228,19 +228,4 @@ public class BeamReserveTests
         Assert.True(pursuer.Illuminated);
         Assert.Null(pursuer.LockedLight);
     }
-
-    [Theory]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    public void Old_glow_saves_resume_with_beam_and_new_dark_saves_stay_dark(bool beamOnly, bool expectedBeam)
-    {
-        var original = OpenWater(beamOnly);
-        var anchors = original.SaveAnchors();
-        original.Step(default);
-        Assert.Equal(!beamOnly, original.Aura.Shining);
-        var restored = OpenWater();
-        restored.LoadState(restored.SaveAnchors(), original.SaveState(anchors));
-        Assert.Equal(expectedBeam, restored.BeamOn);
-        Assert.False(restored.Aura.Shining);
-    }
 }

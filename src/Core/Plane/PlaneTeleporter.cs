@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Numerics;
 
 namespace OctoShoots.Core.Plane;
@@ -78,6 +79,8 @@ public sealed partial class PlaneWorld
                 float angle = start + (i + ring * 0.5f) * MathF.Tau / bearings;
                 var at = her + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
                 if (!Clear(at, murk.Body) || !LineOfSight(at, her) || OverlapsMurkling(at)) continue;
+                // (0.251.0) It comes back only in the dark: her beam and any other light (not her glow) fence it out.
+                if (InClearWater(at, murk.Body) || LightQuery.Total(Lights.All.Where(l => l != Aura), at, LineOfSight) > DangerTuning.Dark) continue;
                 return at;
             }
         }

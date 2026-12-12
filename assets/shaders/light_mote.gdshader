@@ -12,12 +12,36 @@ instance uniform float indigo = 0.0;
 // A light bomb (0.247.0): violet, a small X on its heart. Flash is its pulse: at 1 it is a lumen's gold-white, its X black (0.248.0).
 instance uniform float bomb = 0.0;
 instance uniform float flash = 0.0;
+// A corrupted lumen (a creature's throw, 0.254.0): where it lies in her beam, its heart shows the beam's colour negated.
+instance uniform float cut = 0.0;
+// Her main beam as BeamView sets it: origin and reach, its way (xz), the shadow grid's half-width (BeamShadow.Margin ×
+// its half-angle) and whether it is on; each ray's reach past the creatures; her light's colour.
+global uniform vec4 her_beam_frame;
+global uniform vec4 her_beam_axis;
+global uniform sampler2D her_beam_shadow : filter_linear, repeat_disable;
+global uniform vec3 her_light;
 uniform float half_size = 0.6;
 uniform float spill_wide = 2.4;
 uniform float dither_cell = 2.0;
 uniform float dither_levels = 4.0;
 varying float draw_half;
 varying float draw_radius;
+varying vec3 mote_at;
+
+// How far a point lies in her main beam's light (0..1): inside its cone, short of where a creature or the rock stops
+// its ray (reef_show's rs_beam_shadow).
+float in_beam(vec3 p) {
+	if (her_beam_axis.w <= 0.0) return 0.0;
+	vec2 to = p.xz - her_beam_frame.xz;
+	vec2 a = her_beam_axis.xy;
+	float x = dot(to, a), z = dot(to, vec2(-a.y, a.x)), d = length(to);
+	if (x <= 0.0 || d >= her_beam_frame.w) return 0.0;
+	float angle = atan(z, x), half_angle = her_beam_axis.z / 1.08;
+	float cone = 1.0 - smoothstep(half_angle * 0.8, half_angle * 1.02, abs(angle));
+	float u = angle / (2.0 * her_beam_axis.z) + 0.5;
+	float lit = smoothstep(-0.2, 0.2, texture(her_beam_shadow, vec2(clamp(u, 0.0, 1.0), 0.5)).g * her_beam_frame.w - d);
+	return cone * lit * smoothstep(0.15, 0.6, d) * (1.0 - smoothstep(her_beam_frame.w * 0.8, her_beam_frame.w, d));
+}
 
 float bayer4(vec2 p) {
 	ivec2 i = ivec2(mod(p, 4.0));
@@ -26,6 +50,7 @@ float bayer4(vec2 p) {
 }
 
 void vertex() {
+	mote_at = MODEL_MATRIX[3].xyz;
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 	vec4 projected = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0);
 	float per_pixel = 2.0 * max(projected.w, 0.0) / (abs(PROJECTION_MATRIX[1][1]) * max(VIEWPORT_SIZE.y, 1.0));
@@ -63,8 +88,11 @@ void fragment() {
 		c = mix(c, vec3(1.0, 0.8, 0.38) * 1.3 * (1.0 - flash), x * bomb);
 	}
 	if (clip > 0.0) c *= step(off, clip);
+	// In her beam its heart covers the beam's light with that light negated, so it reads through the beam.
+	float negate = cut > 0.0 ? in_beam(mote_at) * (1.0 - smoothstep(0.75, 1.0, d)) : 0.0;
+	c = mix(c, (vec3(1.0) - her_light) / max(bright, 0.05), negate);
 	ALBEDO = c * bright;
 	// Draw the motes as transparent light after the darkness pass: added (alpha 0, premultiplied), except a light bomb's
 	// heart, which covers what lies behind it so its violet and its X read even in her beam (0.249.0).
-	ALPHA = bomb * clamp(heart, 0.0, 1.0) * (clip > 0.0 ? step(off, clip) : 1.0);
+	ALPHA = max(bomb * clamp(heart, 0.0, 1.0) * (clip > 0.0 ? step(off, clip) : 1.0), negate);
 }

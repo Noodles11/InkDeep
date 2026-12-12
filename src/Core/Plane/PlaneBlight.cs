@@ -259,6 +259,10 @@ public sealed class Murkling
     public bool Prime;
     /// <summary>One of Drippus Prime's brood: born out of its body (it pops when Drippus is freed).</summary>
     public bool Brood;
+    /// <summary>Where it lives (PlaneMurkHabitats.cs), the lumen it grazes on, and whether it has woken its brood.</summary>
+    public MurkHabitat Habitat;
+    public LightSpeck? Grazing;
+    public bool WokeBrood;
     public float BudTotal = BlightTuning.BudSeconds;
     /// <summary>The ink it is drinking while it buds (null once drunk, or for one that drinks nothing), and the ink it is made of (field units, freed when it bursts).</summary>
     public InkDraw? Draw;
@@ -512,6 +516,7 @@ public sealed partial class PlaneWorld
         StepInkwardens();
         StepLashjaws();
         StepMurklings(field);
+        StepMurkHabitats();
         StepDens(field);
         _pops.Clear();
 
@@ -1300,7 +1305,7 @@ public sealed partial class PlaneWorld
     Murkling? Bud(Vector2 at, int area, bool prime = false, bool drink = true, bool born = false, bool fit = false) =>
         !Map.RoofLighting || DarkSpawnAt(at) ? MakeMurkling(at, area, prime, drink, born, fit) : null;
 
-    Murkling? MakeMurkling(Vector2 at, int area, bool prime, bool drink, bool born, bool fit)
+    Murkling? MakeMurkling(Vector2 at, int area, bool prime, bool drink, bool born, bool fit, MurkGrade? grade = null, MurkKind? kind = null)
     {
         InkDraw? draught = null;
         if (drink && Corruption is { } ground)
@@ -1309,7 +1314,10 @@ public sealed partial class PlaneWorld
             if (draught is null) return null;
         }
         var m = new Murkling { Position = at, Area = area, Seed = _blightRng.Range(0f, 100f), ThrowTimer = BlightTuning.ThrowEvery * _blightRng.Range(0.5f, 1f) };
-        if (!prime) m.Kind = Options.Adventure && Options.InkMurklings ? RosterKind(m.Seed, at) : KindAt(m.Seed);
+        if (!prime) m.Kind = kind ?? (Options.Adventure && Options.InkMurklings ? RosterKind(m.Seed, at) : KindAt(m.Seed));
+        // A habitat's grade: its seed rolled again till its size is of that grade.
+        if (grade is { } g)
+            for (int i = 0; i < 64 && GradeFor(m.Seed) != g; i++) m.Seed = _blightRng.Range(0f, 100f);
         if (!prime && Options.Fauna) GiveTrait(m);
         float meter = BlightTuning.MurkCorruption * (1f + BlightTuning.MeterPerMenace * Menace);
         m.Corruption.Max = m.Corruption.Value = (Options.LumenGrowth ? BlightTuning.MurkCorruption : meter) * (prime ? BlightTuning.PrimeMeter : 1f);

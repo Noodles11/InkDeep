@@ -25,57 +25,7 @@ public static class SaveCodec
 
     /// <summary>Migration from version N to N+1, keyed by N. Add one whenever the format changes.</summary>
     public static readonly IReadOnlyDictionary<int, Func<JsonObject, JsonObject>> Migrations =
-        new Dictionary<int, Func<JsonObject, JsonObject>>
-        {
-            // 1 → 2: the first-person game's suspended run (position, craters, bombs) has no meaning on the plane; the
-            // profile carries over.
-            [1] = root =>
-            {
-                root.Remove("run");
-                return root;
-            },
-            // 2 → 3: the dive is a graph of reefs (docs/LIGHT-AND-GRAPH.md §6). A run or dive saved before it
-            // takes up on lane 0 of its row (SuspendedRun.Reef), at that reef's start: the moment it kept was of a level
-            // no longer made the same, so it goes (put back on the new reef, it would put her and its creatures in the
-            // rock). All else it carried stays.
-            [2] = root =>
-            {
-                static void Forget(JsonNode? run)
-                {
-                    if (run is not JsonObject o) return;
-                    o.Remove("state");
-                    o.Remove("lane");
-                    o.Remove("reefs");
-                }
-                Forget(root["run"]);
-                if (root["jellies"] is JsonArray jellies)
-                    foreach (var jelly in jellies) Forget(jelly?["dive"]);
-                return root;
-            },
-            // 3 → 4: no tutorial and no levels (0.132.0): depths count 1 to 11 from the first dive, one dive each. A run or
-            // dive saved before takes up at the depth she was in as she saw it (the old depth counted the tutorial as 1, five
-            // a loop), at its start, its moment and reefs forgotten; the furthest depth reached loses its tutorial too.
-            [3] = root =>
-            {
-                static void Renumber(JsonNode? run)
-                {
-                    if (run is not JsonObject o) return;
-                    int cycle = o["cycle"]?.GetValue<int>() ?? 1, depth = o["depth"]?.GetValue<int>() ?? 1;
-                    o["cycle"] = 1;
-                    o["depth"] = Math.Clamp((cycle - 1) * 5 + depth - 1, 1, 11);
-                    o["level"] = 1;
-                    o.Remove("state");
-                    o.Remove("lane");
-                    o.Remove("reefs");
-                }
-                Renumber(root["run"]);
-                if (root["jellies"] is JsonArray jellies)
-                    foreach (var jelly in jellies) Renumber(jelly?["dive"]);
-                if (root["profile"]?["stats"] is JsonObject stats && stats["bestDepth"] is { } best)
-                    stats["bestDepth"] = Math.Max(0, best.GetValue<int>() - 1);
-                return root;
-            },
-        };
+        new Dictionary<int, Func<JsonObject, JsonObject>>();
 
     static readonly JsonSerializerOptions Json = new()
     {

@@ -599,6 +599,29 @@ vec2 funnel_shade(vec2 uv, mat4 ip, mat4 iv) {
 	return vec2(funnel_spiral(p + L) - funnel_spiral(p - L), depth);
 }
 
+// A blast's pressure ring as a faint blurred band (0.252.0), so it shows on open water where there is nothing for it
+// to bend: the swells with a blast's snap (5: BlastView's ring, CombatView.Shockwave), running out and fading as
+// they spend their energy (as water_bend's).
+float blast_ring(vec2 uv, mat4 ip, mat4 iv) {
+	if (swell_count == 0) return 0.0;
+	vec3 cam, ray;
+	view_ray(uv, ip, iv, cam, ray);
+	vec2 p = (cam + ray * ((swim_level + 0.4 - cam.y) / min(ray.y, -1e-3))).xz;
+	float shade = 0.0;
+	for (int i = 0; i < swell_count; i++) {
+		float snap = swell_dirs[i].w;
+		if (snap < 4.5) continue;
+		vec4 s = swells[i];
+		float reach = 2.6 * swell_dirs[i].z, start = swell_bases[i];
+		float front = mix(start, reach, 1.0 - pow(1.0 - s.z, snap));
+		float width = (0.45 + 0.9 * s.z) * sqrt(swell_dirs[i].z);
+		float ahead = length(p - s.xy) - front;
+		float fade = (1.0 - s.z) * exp(-1.6 * max(front - start, 0.0) / reach);
+		shade += exp(-pow(ahead / width, 2.0)) * fade * min(s.w, 1.6) / 1.6;
+	}
+	return min(shade, 1.0);
+}
+
 vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float swell_density, out float wake_glint, out vec2 wave_shift) {
 	vec2 shift = vec2(0.0);
 	wave_shift = vec2(0.0);
@@ -649,7 +672,9 @@ vec2 water_bend(vec2 uv, mat4 ip, mat4 iv, vec2 vp, float hot_gain, out float sw
 			float band = exp(-pow(ahead / (ahead > 0.0 ? width * 0.6 : width * 1.3), 2.0));
 			// Strongest behind her (the water she pushed), still there ahead of her; a ring with no way, even.
 			float behind = dot(swell_dirs[i].xy, swell_dirs[i].xy) > 0.25 ? 0.45 + 0.55 * max(0.0, dot(out_dir, -swell_dirs[i].xy)) : 1.0;
-			float k = s.w * band * behind * patch * (inward ? sin(3.14159 * age) : (1.0 - age) * (1.0 - age));
+			// (0.252.0) The water takes its energy as it runs: out at its reach a fifth is left (WaterRipple.Damping).
+			float spent = inward ? 1.0 : exp(-1.6 * max(front - start, 0.0) / (2.6 * reach));
+			float k = s.w * band * behind * patch * spent * (inward ? sin(3.14159 * age) : (1.0 - age) * (1.0 - age));
 			bend += ((inward ? -out_dir : out_dir) * 0.6 + eddy) * k;
 			swell_density += k;
 		}
@@ -911,9 +936,13 @@ void fragment() {
 		// the other, and the water darkens down toward the throat, so a funnel shows over the open water's dark.
 		vec2 funnel = funnel_shade(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
 		if (funnel.y > 0.0) {
-			drawn *= 1.0 - 0.45 * funnel.y * funnel.y - 0.6 * max(-funnel.x, 0.0);
+			drawn *= max(0.0, 1.0 - 0.8 * funnel.y * funnel.y - 0.6 * max(-funnel.x, 0.0));
 			drawn += mix(vec3(0.3, 0.4, 0.45), water_hue, 0.4) * 0.09 * max(funnel.x, 0.0);
 		}
+		// A blast's pressure ring (0.252.0): a faint blurred band in the funnels' tint riding it, lifting the open
+		// water's dark a little and dimming what is bright, so the wave reads anywhere.
+		float ring = blast_ring(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
+		if (ring > 0.0) drawn = drawn * (1.0 - 0.1 * ring) + mix(vec3(0.3, 0.4, 0.45), water_hue, 0.4) * 0.4 * ring;
 		// The reef drawn on fine-grained paper (0.244.0; finer in 0.245.0): its floor and walls, lit or not, under a dense
 		// even grain fixed to the world, as fine as sand, a little lighter and darker by turns: soft, never blotched.
 		// What stands clear of the terrain at her plane (a creature, a boss) stays clean, as she does.

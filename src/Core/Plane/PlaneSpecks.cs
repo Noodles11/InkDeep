@@ -20,6 +20,8 @@ public sealed class LightSpeck : ILightOwner
     public float Turn;
     public float Value, Seed;
     public bool Gone;
+    /// <summary>Its place among the level's loose lumens (PlaneLevelLumens.cs), or −1 (a drop).</summary>
+    public int Plan = -1;
     public LightEmitter Light = null!;
 
     public float Energy => Gone ? 0f : Value;
@@ -261,6 +263,7 @@ public sealed partial class PlaneWorld
                 s.Light.Intensity = SpeckTuning.Intensity * MathF.Min(1f, 0.5f + 0.5f * s.Value);
             }
             if (!s.Gone) continue;
+            SpeckLeft(s, gone: true);
             Lights.Remove(s.Light);
             Specks.RemoveAt(i);
         }

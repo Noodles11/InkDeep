@@ -322,7 +322,11 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
   snaps forward through the opposite arc, the piece swelling out of its front on a narrowing neck. The drop parts
   from it like a drop leaving a surface (its back drawn into a neck that thins and snaps, then a wobble into its
   flying drop, which keeps a slow wobble as it flies) and the murkling, its front flung out at the snap, recoils and
-  rings back to round. It flies at 10 + 1.5 × Menace m/s
+  rings back to round. (0.254.0) In flight it is drawn as a **corrupted lumen**: a red lumen as big as the throw
+  (every creature's throw; the Hollow Moon's stay ink), drawn over her beam, where its heart shows the beam's colour
+  negated so it reads through the light (`light_mote`'s cut). When it goes, it bursts as her shot does, in its red and
+  sized to it: a flash, a spray thrown back and sparks where it struck; a few sparks where it fell to the sand
+  (`CombatView.CorruptImpact`). It flies at 10 + 1.5 × Menace m/s
   and is thrown every ~2.4 s / (1 + 0.25 × Menace). A throw that flies 9 m without hitting anything falls: it sinks
   to the sand over 0.45 s (harmless now, under her plane) and lands with a small splat, staining 0.9 m of the floor
   toward 0.7 density (never in safe places). Struck in the air by her light (a shot or Firefly Squid's surge), it
@@ -418,9 +422,31 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
   dormancy after three seconds away from her light (`MurklingCalmTicks`). In the seeded reef, an attacker targets Clementine.
 - Regular enemies have twice their previous health. Murkling health still scales with size relative to Clementine.
 
+### Habitats (`PlaneMurkHabitats.cs`, 0.251.0)
+
+On a level whose murklings come out of the dark, none is placed at random: each kind lives in its own place, so where
+she is tells her what she is about to meet. First guesses (`MurkHabitatTuning`), tuned in play.
+
+- **Clear water**: 16 m round the level's light spring, or round where she comes in if it has none. No murkling is
+  placed or buds there, and a woken one chasing her turns back at its edge (one clinging to her lets go there).
+- **The brood**: 12 + 6 × Menace regular ones packed within 7 m of one roomy spot, as far as the level allows from both
+  the clear water and where she comes in (never by a shop). In the dark it reads as a field of lumens. When one wakes,
+  every dormant brood one within 6 m wakes with it, and so on through the brood: careless light sets the whole of it
+  off. New murklings bud only here, out of her sight (at least 9 m from her), at the danger clock's pace, while the
+  brood holds fewer than 12 + the clock's cap; nowhere else on the level grows them.
+- **Lumen beds**: one lesser one beside each bed of lumens (outside the clear water). Dormant, it lies against a lumen
+  and drinks it (0.004 lumens a second), so the lumen dims; once it has drunk enough it splits as a sucker does, and
+  both stay asleep, so a bed left alone breeds more of them as it empties.
+- **Chambers**: a big one in the middle of up to two wide chambers (5 m of open water round it, 25 m apart). Dormant,
+  it does not drift: it holds its place and draws the lumens within 10 m slowly to its edge, the tell before she swims in.
+- **Channels** (from Depth 2): 1 + Depth ÷ 4 Backwakes where a 14 m open run leaves their wake room.
+- **The dark**: one Teleporter in the darkest place (under a roof, else the farthest from where she comes in). It
+  comes back only in the dark: never where her beam or any other light (only her glow aside) is, nor in clear water.
+- Primes keep guarding their caves and dens. `--at=brood` starts her just outside the brood.
+
 ### Backwake (`MurkKind.Backwake`)
 
-- From Depth 2, some regular-sized murklings that come out of the dark are Backwakes. Dormant, they pass for lumens like the rest.
+- From Depth 2, Backwakes rest in long open channels (Habitats). Dormant, they pass for lumens like the rest.
 - Woken by light, a Backwake gets within 5.5 m of its source and flees along a curve. Its wake reaches four times as far as
   before, spanning 17.6 m between its ends in open water. It chooses shorter curves around rock. The ribbon draws tight
   from its far end while the Backwake holds still, then it rushes back along the curve and shoves Clementine if she is in
@@ -430,7 +456,8 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
 
 ### Teleporter (`MurkKind.Teleporter`)
 
-- Teleporters use a spherical shell at every size and can spawn on any ordinary reef from Depth 1, in every biome.
+- Teleporters use a spherical shell at every size and live in the darkest place of any ordinary reef from Depth 1, in
+  every biome (Habitats, 0.251.0), and blink back in only where it is dark.
 - When one wakes, it vanishes in an implosion with an inward distortion ripple that overshoots and settles.
   It spends 0.34 s out of reach, forms over 0.55 s near Clementine's current position, and waits 1.5 s after
   it is fully formed (0.221.0). It then winds up and blinks on the side facing its target just before the dash.
@@ -646,39 +673,36 @@ means a full meter. All damage, healing and items work unchanged.
 
 ## Light springs (`LightSpring`)
 
-A pool of light on the seabed where a god ray falls from the surface, and where she heals. Each level has a 50 % chance
+A pool of light on the seabed where a god ray falls from the surface: the gonad well, where she banks her lumens
+(0.256.0; before, she healed there). Each level has a 50 % chance
 of one (`SpringTuning.Chance`). The level seed places it on open floor in a plaza or corridor, at least 22 m from the
 start, 14 m from the exit, and clear of the shaft and other POIs (`LightSprings.Of`). Its 3 m radius is a safe place:
 the field never seeds there.
 
-- **It holds a store of lumens:** half a lumen (`LumenTuning.FountainPool`, 75 HP; more with her luck, docs/PEARLS.md
-  "Luck"). While she is inside and below her max, it gives her a quarter lumen a second out of that store
-  (`LumenTuning.Fountain`, `StepSprings`), far quicker than any other light source, never past her max (0.159.0,
-  GAME.md §8 "Lumens").
-  She may leave and come back as often as she likes; it is gone only when the store runs dry (`SpringSpent`): then
-  the ray and the emblem fade quickly away (0.8 s), from the maps too.
+- **It heals no more (0.256.0): it is where she banks her lumens** (GAME.md §8 "The lumen bank", `StepBank`). While
+  she is inside and holds the action button, 0.35 lumens a second pour out of her into her jelly's bank, down to half a
+  lumen, which she always keeps. It is never spent and never fades. (Before 0.256.0 it gave her a quarter lumen a
+  second out of a half-lumen store, and faded once the store ran dry.)
 - **Too bright for the creatures of ink:** while it shines, no murkling, Inkwarden or pufferling may enter it. One that
-  swims in is put back at its edge, and one clinging to her is thrown off as she enters (`WardSprings`). Once it is
-  spent they move through the place freely. Their throws and spikes still fly through it.
+  swims in is put back at its edge, and one clinging to her is thrown off as she enters (`WardSprings`). Their throws and spikes still fly through it.
 - **Found by swimming over it** (0.91.0, `LightSpring.Found`, `SpringFound`): until she first swims into it, it lies
   dormant: no ray, no light, no motes, only its emblem faint on the floor (9% of its strength) where her own light
   falls on it, and no arrow or map mark points to it. The first time she is inside it, it lights up over 1.4 s with a
   burst of sparkles, and from then on it shows as below.
-- When it starts healing her it raises `SpringEntered`: a chime. When she is whole it raises `SpringCleansed`: a bell
-  and "Wholly cleansed".
+- When she lets go of the button (or reaches half a lumen) it raises `LumensBanked` with the amount of that streak: a
+  soft bell, and "+0.70 banked" floats up over her.
 - Visuals (`SpringView`):
   - `god_ray.gdshader`: a single cone of sunlight falling slantwise (32° from upright, from the north-west, so it
     rises up the screen) from the surface 17 m above onto the spring, as light finds its way down through deep water.
     It is soft as a volume: it melts away at its silhouette, a few broad shafts drift round it, and a shimmer runs down
-    it. It comes faint out of the dark water at the top and is full low down. It is always there while the spring
-    holds healing, and dims a little as the store is used.
+    it. It comes faint out of the dark water at the top and is full low down. It is always there.
   - A spotlight from high up the ray lights the floor it falls on, its cone just covering the spring; it is shadowed,
     so the rocks and kelp round it cast long slanting shadows.
   - `light_spring.gdshader`: her emblem on the floor in white light, where the ray lands: the four gonad horseshoes,
     open toward the middle at the same quarters as on her bell, inside a white circle. Still: nothing moves in it.
-  - **While it heals her** (`LightSpring.Healing`), the ray, the spot and the emblem glow brighter and warmer, sparkles
-    stream up from the floor, gold sparkles twirl up round her bell, and the magic particles twinkle off her
-    (`InkVapour.FromHer`). The screen trembles softly and the controller hums, swelling and easing like a slow breath.
+  - **While she banks** (`LightSpring.Banking`), the ray, the spot and the emblem glow brighter and warmer, sparkles
+    stream up from the floor, and her light leaves her bell as a swarm of moths: gold and white motes flitting up and
+    away, fading as they go. The screen trembles softly and the controller hums, swelling and easing like a slow breath.
 - On both maps, once seen: an aqua dot with a gold heart.
 
 ## Evaporation: corruption clearing

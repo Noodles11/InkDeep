@@ -178,7 +178,8 @@ public partial class BlightView : Node3D
             view.Visible = i < world.MurkShots.Count;
             if (!view.Visible) continue;
             var s = world.MurkShots[i];
-            view.Visible = s.Life > 0f;
+            // (A creature's throw is drawn as a corrupted lumen by CombatView, 0.254.0: only the Hollow Moon's stay ink here.)
+            view.Visible = s.Life > 0f && s.HollowMoon is not null;
             if (!view.Visible) continue;
             // Flown its range, it drops to the sand, falling faster as it goes.
             float drop = s.Airborne ? 0f : Mathf.Clamp(s.Fall / BlightTuning.ThrowFallSeconds, 0f, 1f);

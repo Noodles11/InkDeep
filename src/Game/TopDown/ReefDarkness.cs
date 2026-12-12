@@ -186,11 +186,6 @@ sealed class ReefDarkness
             var glow = pearlGlows[i];
             Stamp(world, new SVec(glow.X, glow.Y), glow.Z, GlowStrength(glow.W), pearlColours[i].SrgbToLinear());
         }
-        for (int i = 0; i < holes.CurrentCount; i++)
-        {
-            var glow = holes.Currents[i];
-            Stamp(world, new SVec(glow.X, glow.Y), glow.Z * 0.55f, 0.35f * glow.W, holes.ThroatColours[i].SrgbToLinear());
-        }
         var packed = MemoryMarshal.Cast<byte, Half>(_pixels);
         // (Packed where there is light now or was last time: that last to its 0s.)
         for (int z = 0; z < _size; z++)

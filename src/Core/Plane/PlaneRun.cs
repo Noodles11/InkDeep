@@ -112,6 +112,12 @@ public sealed class PlaneRun
     /// <summary>The lumens she has gathered this dive, never spent: her light's tier (PlaneLightTiers.cs).</summary>
     public float Gathered { get; set; }
 
+    /// <summary>The lumens she has banked at the springs this dive (PlaneLumenBank.cs): saved to her jelly as she dives on or dies.</summary>
+    public float Banked { get; set; }
+
+    /// <summary>Her jelly's stat levels bought at the well (WellTuning.Stats ids): set before a dive, for good.</summary>
+    public Dictionary<string, int> Levels { get; } = new();
+
     /// <summary>What she has grown with it, by characteristic (PlaneGrowth.cs): the energy laid on each, for good.</summary>
     public Dictionary<GrowthStat, float> Growth { get; } = new();
 
@@ -248,7 +254,7 @@ public sealed class PlaneRun
 
     void Rebuild() => Loadout = Loadout.Build(Catalog, Items, Tuning,
         // (What she has grown with her light's energy: her health, her swim and her dash, PlaneGrowth.cs.)
-        GrowthTuning.Mods(this), pearlStats: true);
+        GrowthTuning.Mods(this).Concat(WellTuning.Mods(Levels)), pearlStats: true);
 
     /// <summary>
     /// The achievements earned (the profile's, shared: one earned mid-run unlocks its pearl from then on). Locked pearls

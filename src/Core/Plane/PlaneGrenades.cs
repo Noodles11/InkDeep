@@ -254,6 +254,12 @@ public sealed partial class PlaneWorld
         _grenadeBursts.Clear();
     }
 
+    /// <summary>
+    /// A blast's shove at this strength (RadialStrength: 1 at its heart, 0 at its reach), × its knock (0.252.0): the
+    /// pressure falls off steeply, so right by it the push is firm (twice the knock) and out at the edge only a nudge.
+    /// </summary>
+    static float PressureShove(float strength) => 0.12f + 1.88f * strength * strength;
+
     float RadialStrength(Vector2 at, Vector2 target, float size, float reach)
     {
         float distance = MathF.Max(0f, Vector2.Distance(at, target) - size);
@@ -277,7 +283,7 @@ public sealed partial class PlaneWorld
         {
             float strength = RadialStrength(at, center, size, radius);
             if (strength > 0f && (shoved is null || shoved.Add(target)))
-                Shove(ref velocity, center - at, size, knock * (0.25f + 0.75f * strength));
+                Shove(ref velocity, center - at, size, knock * PressureShove(strength));
         }
         foreach (var m in Mobs) if (m.Alive) Push(m, m.Position, m.Radius, ref m.Knock);
         foreach (var m in Murklings) if (m.Present && !m.Clinging) Push(m, m.Position, m.Radius, ref m.Knock);

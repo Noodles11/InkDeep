@@ -64,10 +64,9 @@ public class CodexTests
     }
 
     [Fact]
-    public void The_profile_keeps_each_find_once_and_the_old_records_count()
+    public void The_profile_keeps_each_find_once()
     {
         var profile = new Profile();
-        profile.SeenCreatures.Add(PlaneProfileRecorder.MobId);
         var rec = new PlaneProfileRecorder(profile);
         var w = World();
         w.Step(default);
@@ -75,8 +74,7 @@ public class CodexTests
         Assert.Contains("biome:SunlitReef", profile.Discovered);
         Assert.Contains("biome:SunlitReef", rec.TakeNewEntries());
         Assert.Empty(rec.TakeNewEntries());
-        Assert.True(PlaneProfileRecorder.Knows(profile, "mob:pufferling"));
-        Assert.False(PlaneProfileRecorder.Knows(profile, "boss:TheLid"));
+        Assert.True(PlaneProfileRecorder.Knows(profile, "biome:SunlitReef"));
         // (A new world of the same biome finds nothing new.)
         var again = World();
         again.Step(default);

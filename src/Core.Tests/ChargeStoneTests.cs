@@ -46,6 +46,41 @@ public class ChargeStoneTests
     }
 
     [Fact]
+    public void Her_shot_shatters_a_crystal_and_it_leaves_up_to_five_shells()
+    {
+        var counts = new System.Collections.Generic.HashSet<int>();
+        var w = new PlaneWorld(TestLevels.Get(TestLevels.Find(p => p.Id.Depth == 2 && !p.HasBoss)), new Tuning(), new PlaneRun(Catalog.Value, new Tuning()),
+            new PlaneOptions { Adventure = true, Glow = false, Gun = true, FastShots = true });
+        w.Murklings.Clear();
+        for (int round = 0; round < 6; round++)
+        {
+            var (crystal, from) = Target(w);
+            int before = w.Shells.Count, crystals = w.ChargeStones.Count;
+            for (int i = 0; i < 40 && w.ChargeStones.Contains(crystal); i++) Hold(w, from, new PlaneInput { Fire = true, Aim = Vector2.Normalize(crystal.Position - from) });
+            Assert.DoesNotContain(crystal, w.ChargeStones);
+            Assert.Equal(crystals - 1, w.ChargeStones.Count);
+            Assert.DoesNotContain(crystal.Light, w.Lights.All);
+            int shells = w.Shells.Count - before;
+            Assert.InRange(shells, 0, ChargeStoneTuning.MostShells);
+            counts.Add(shells);
+            w.Shells.Clear();
+        }
+        Assert.True(counts.Count > 1, "the shells never varied");
+    }
+
+    [Fact]
+    public void A_blast_shatters_the_crystals_it_reaches()
+    {
+        var w = World();
+        var (crystal, from) = Target(w);
+        w.Player.Position = w.Player.PrevPosition = crystal.Position + crystal.Out * 1.5f;
+        w.Step(new PlaneInput { DropBomb = true });
+        w.Player.Position = w.Player.PrevPosition = from + crystal.Out * 8f;
+        for (int i = 0; i < (int)(LightBombTuning.Fuse * PlaneWorld.TickRate) + 4; i++) w.Step(default);
+        Assert.DoesNotContain(crystal, w.ChargeStones);
+    }
+
+    [Fact]
     public void Charge_stones_are_set_in_the_walls_apart_each_its_own_colour_glowing_on_their_own()
     {
         var w = World();

@@ -725,7 +725,19 @@ public partial class TitleMain : Node3D
             _world.Player.Position = _world.Player.PrevPosition = at;
         }
         OctoShoots.Game.Fx.HerColor.SetLook(save.Jellies[index].Look);
-        SeedCode.TryParse(save.Jellies[index].Seed, out var seed);
+        // A new dive first passes the well (WellCard, 0.256.0): her banked lumens buy a starter pearl or stat levels.
+        if (save.Jellies[index].Dive is null && _card is not WellCard)
+        {
+            OpenCard("well");
+            return;
+        }
+        LaunchChosen();
+    }
+
+    void LaunchChosen()
+    {
+        if (GameSave.Current.Current is not { } jelly) return;
+        SeedCode.TryParse(jelly.Seed, out var seed);
         Launch(seed);
     }
 
@@ -743,7 +755,7 @@ public partial class TitleMain : Node3D
         var (diveSeed, id, luck) = TopDownMain.DiveStart(jelly);
         RunLaunch.Shaping = (diveSeed, id, luck, TopDownMain.Shape(diveSeed, id, luck,
             seaArrival: jelly.Dive?.SeaArrival, finiteReef: jelly.Dive?.FiniteReef ?? true,
-            biomePlan: jelly.Dive is { } saved ? saved.BiomePlan ?? BiomeRunPlan.Legacy : null));
+            biomePlan: jelly.Dive?.BiomePlan));
         TopDownMain.FillDiveCaption(_caption, jelly, id, null);
         // The game scene and its sounds made on workers meanwhile, so the hand-over is quick (TopDownMain boots a piece a frame).
         ResourceLoader.LoadThreadedRequest(RunLaunch.GameScene);
@@ -897,6 +909,7 @@ public partial class TitleMain : Node3D
             "stats" => new StatsCard(GameSave.Current.Profile, id => _catalog is not null && _catalog.TryGet(id, out var it) ? it.Name : id, close),
             "pedia" or "creatures" => new SeaPediaCard(GameSave.Current.Profile, _catalog, close),
             "jellies" => new JellyCard(PlayJelly, close),
+            "well" => new WellCard(GameSave.Current.Current!, _catalog, GameSave.Current.Profile.Achievements, LaunchChosen, () => OpenCard("jellies")),
             _ => new SettingsCard(_view, ApplyView, close),
         };
         var size = PageSize;
@@ -1098,6 +1111,7 @@ public partial class TitleMain : Node3D
                 new()
                 {
                     Name = "Mira", Seed = "KELP 7Q2Z", Level = 4, Shells = 63, Passives = new List<string> { "triple_tentacle", "mitosis" },
+                    Lumens = 4.35f, Levels = new Dictionary<string, int> { ["damage"] = 2, ["speed"] = 1, ["light"] = 3 },
                     Dives = 3, Dive = new SuspendedRun { Seed = "KELP 7Q2Z", Depth = 3, Level = 2, Hp = 80f }, Look = new JellyLook { Glow = "#7FE7FF", Arms = "#B86BFF", Tips = "#7FFFB0", Gonads = "clover" },
                     Played = DateTime.Now.AddMinutes(-42).ToString("s", CultureInfo.InvariantCulture),
                 },

@@ -60,7 +60,7 @@ then ease back after the fight (`CameraRig.Tense`). The final arena uses wider f
 (`SunLight`). The Sunlit Shallows take
 their dimmed look (`ReefLook.OpenShallows`) so the wider view never washes out.
 
-**The way down** is a funnel with a steady light in its throat, coloured by the destination. A clear spiral
+**The way down** is a funnel tinted at its rim by the destination's colour, sinking dark to a black throat (0.253.0). A clear spiral
 refracts the water and nearby lights as it travels inward (0.220.0).
 
 **The level below is whole before she sinks (0.79.1).** At the lip of a dive she holds until the level below is made,

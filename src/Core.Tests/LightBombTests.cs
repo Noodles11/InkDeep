@@ -93,6 +93,32 @@ public class LightBombTests
     }
 
     [Fact]
+    public void Its_blast_shoves_hard_close_in_and_only_nudges_at_its_edge()
+    {
+        var w = World();
+        var at = w.Player.Position;
+        w.Step(Drop);
+        w.Player.Position = w.Player.PrevPosition = at + new Vector2(0f, 12f);
+        Murkling Put(float x)
+        {
+            var m = new Murkling { Position = at + new Vector2(x, 0f), Bud = 0f, ThrowTimer = 100f };
+            w.Murklings.Add(m);
+            return m;
+        }
+        var near = Put(0.8f);
+        var far = Put(-3.8f);
+        for (int i = 0; i < (int)(LightBombTuning.Fuse * PlaneWorld.TickRate) + 4 && !w.Events.Exists(e => e.Type == PlaneEventType.GrenadeBurst); i++)
+        {
+            near.Position = at + new Vector2(0.8f, 0f);
+            far.Position = at + new Vector2(-3.8f, 0f);
+            near.Knock = far.Knock = Vector2.Zero;
+            w.Step(default);
+        }
+        Assert.True(near.Knock.Length() > far.Knock.Length() * 4f, $"near {near.Knock.Length()} far {far.Knock.Length()}");
+        Assert.True(near.Knock.X > 0f && far.Knock.X < 0f);
+    }
+
+    [Fact]
     public void A_blast_sets_off_another_bomb_at_once()
     {
         var w = World();

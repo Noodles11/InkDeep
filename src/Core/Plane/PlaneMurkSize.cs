@@ -57,6 +57,13 @@ public sealed partial class PlaneWorld
         m.Radius = m.Body = m.Full;
     }
 
+    /// <summary>The grade a murkling of this seed is sized to (as Size grades it).</summary>
+    MurkGrade GradeFor(float seed)
+    {
+        float native = MurkSizeTuning.FullOf(seed);
+        return MurkSizeTuning.GradeOf(Options.LumenGrowth ? native : native * MurkGrowth);
+    }
+
     static float MurklingSizeFactor(Murkling m) => m.Sized
         ? m.GrownRadius / MurkSizeTuning.StandardShell : MathF.Max(1f, m.FixedGrowth);
 

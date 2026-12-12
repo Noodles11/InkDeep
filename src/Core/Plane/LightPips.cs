@@ -15,8 +15,6 @@ public static class LightPips
     /// <summary>A hit's damage (after the menace) per half pip it takes, and the most halves one hit takes.</summary>
     public const float HitStep = 12f;
     public const int HitMost = 4;
-    /// <summary>The shop's top-up in half-pips.</summary>
-    public const int ShopHalves = 4;
 
     /// <summary>Her half pips now: a part-drunk half counts as whole.</summary>
     public static int Halves(float hp) => Math.Max(0, (int)MathF.Ceiling(hp / Half - 1e-3f));

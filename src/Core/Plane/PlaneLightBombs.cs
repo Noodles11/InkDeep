@@ -96,7 +96,7 @@ public sealed partial class PlaneWorld
             var away = Player.Position - at;
             away = away.LengthSquared() > 1e-6f ? Vector2.Normalize(away) : Player.Aim;
             if (HurtPlayer(LightBombTuning.SelfDamage * (LightBombTuning.EdgeDamage + (1f - LightBombTuning.EdgeDamage) * strength), away, DamageSource.LightBomb))
-                Push(away * LightBombTuning.Knock * (0.25f + 0.75f * strength));
+                Push(away * LightBombTuning.Knock * PressureShove(strength));
         }
         // (The view draws it as her other blasts: GrenadeBurst, Size its reach.)
         Events.Add(new PlaneEvent(PlaneEventType.GrenadeBurst, at, Vector2.Zero, reach));

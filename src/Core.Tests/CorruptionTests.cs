@@ -574,71 +574,44 @@ public class CorruptionTests
         // Kept clean of the field, and far from the start.
         Assert.Equal(0f, w.Corruption!.At(spring.Position));
         Assert.True(System.Numerics.Vector2.Distance(spring.Position, map.Start.Position) >= SpringTuning.FromStart);
-        // Low, she bathes: it fills her steadily until she is whole (within what it holds).
+        // (0.256.0) It heals no more: hurt, she bathes in it and gains nothing.
         w.Player.Hp = w.Run.MaxHp * 0.6f;
         w.Player.Position = w.Player.PrevPosition = spring.Position;
-        w.Step(default);
-        Assert.Contains(w.Events, e => e.Type == PlaneEventType.SpringEntered);
-        float after1 = w.Player.Hp;
-        Assert.True(after1 > w.Run.MaxHp * 0.6f && after1 < w.Run.MaxHp);
-        bool cleansed = false;
-        for (int i = 0; i < 4 * 60 && !cleansed; i++)
-        {
-            w.Step(default);
-            cleansed = w.Events.Any(e => e.Type == PlaneEventType.SpringCleansed);
-        }
-        Assert.True(cleansed);
-        Assert.Equal(w.Run.MaxHp, w.Player.Hp, 0.05f);
+        for (int i = 0; i < 60; i++) w.Step(default);
+        Assert.True(w.Player.Hp <= w.Run.MaxHp * 0.6f + 1e-3f);
     }
 
     [Fact]
-    public void ASpringHealsFromItsStoreAcrossVisits_ItIsSpentWhenTheStoreRunsDry()
+    public void Holding_the_bank_in_a_spring_pours_her_lumens_into_the_bank_down_to_half_a_lumen()
     {
         var map = TestLevels.Get(TestLevels.All(_ => true).First(id => LightSprings.Of(TestLevels.Get(id)).Count > 0));
         var w = World(map);
         Quiet(w);
         var spring = Assert.Single(w.Springs);
-        Assert.Equal(SpringTuning.Pool, spring.PoolMax);
-        var outside = spring.Position + new Vector2(SpringTuning.Radius + 2f, 0f);
-        bool spentRaised = false;
-        void Go(Vector2 at, int steps = 1)
-        {
-            w.Player.Position = w.Player.PrevPosition = at;
-            for (int i = 0; i < steps; i++)
-            {
-                w.Step(default);
-                spentRaised |= w.Events.Any(e => e.Type == PlaneEventType.SpringSpent);
-            }
-        }
-        // Whole, she swims through: it gives nothing.
-        w.Player.Hp = w.Run.MaxHp;
-        Go(spring.Position, 10);
-        Go(outside);
-        // (Only the glow's sip of her lumens.)
-        Assert.Equal(spring.PoolMax, spring.Pool, 0.01f);
-        // Hurt, she bathes a moment and leaves: what it gave her is gone from its store, and it still shines.
-        float hp = w.Player.Hp = w.Run.MaxHp * 0.3f;
-        Go(spring.Position, 20);
-        Go(outside);
-        float given = w.Player.Hp - hp;
-        Assert.True(given > 0f);
-        Assert.Equal(spring.PoolMax - given, spring.Pool, 2);
-        Assert.False(spring.Spent);
-        // She comes back as often as she likes, until the store runs dry: then it is spent.
-        for (int visit = 0; visit < 10 && !spring.Spent; visit++)
-        {
-            w.Player.Hp = w.Run.MaxHp * 0.1f;
-            Go(spring.Position, 4 * 60);
-            Go(outside);
-        }
-        Assert.True(spring.Spent);
-        Assert.Equal(0f, spring.Pool);
-        Assert.True(spentRaised);
-        // Back in it, hurt: it heals no more.
-        hp = w.Player.Hp = w.Run.MaxHp * 0.3f;
-        Go(spring.Position, 60);
-        Assert.Equal(hp, w.Player.Hp, 0.05f);
-        Assert.False(spring.Bathing);
+        var bank = new PlaneInput { Bank = true };
+        // Away from it, holding it banks nothing.
+        w.Player.Hp = 2f * LumenTuning.Hp;
+        w.Player.Position = w.Player.PrevPosition = spring.Position + new Vector2(SpringTuning.Radius + 2f, 0f);
+        for (int i = 0; i < 30; i++) w.Step(bank);
+        Assert.Equal(0f, w.Run.Banked);
+        // In it, held for a second: lumens leave her for the bank, a streak told when she lets go.
+        w.Player.Position = w.Player.PrevPosition = spring.Position;
+        float before = w.Lumens;
+        for (int i = 0; i < 60; i++) w.Step(bank);
+        Assert.True(w.Banking);
+        float banked = w.Run.Banked;
+        Assert.InRange(banked, LumenBankTuning.Rate * 0.9f, LumenBankTuning.Rate * 1.1f);
+        Assert.True(w.Lumens < before - banked * 0.9f);
+        w.Step(default);
+        var told = Assert.Single(w.Events, e => e.Type == PlaneEventType.LumensBanked);
+        Assert.Equal(banked, told.Size, 3);
+        Assert.False(w.Banking);
+        // Held on and on, it stops at half a lumen: she is never banked to death.
+        for (int i = 0; i < 60 * 20; i++) w.Step(bank);
+        // (Less only her glow's sip after.)
+        Assert.Equal(LumenBankTuning.Floor, w.Lumens, 2);
+        Assert.False(w.Defeated);
+        Assert.Equal(2f - LumenBankTuning.Floor, w.Run.Banked, 1);
     }
 
     [Fact]

@@ -59,7 +59,8 @@ public static class ReefKinds
 }
 
 /// <summary>
-/// Marks open dive shafts with a downward water funnel lit from its throat in the destination colour.
+/// Marks open dive shafts with a downward water funnel: its rim in the destination colour, sinking dark toward its
+/// throat (0.253.0: no light in the throat any more).
 /// </summary>
 public partial class HoleView : Node3D
 {
@@ -70,13 +71,14 @@ public partial class HoleView : Node3D
     const float EmblemLift = 0.05f, EmblemSize = 1.3f, EmblemLeast = 1.1f, EmblemAlpha = 0.42f;
     readonly List<(MeshInstance3D Quad, StandardMaterial3D Material)> _emblems = new();
 
-    const float FunnelRadiusScale = 3f, FunnelLipHeight = 0.18f, ThroatDepth = 0.69f;
+    const float FunnelRadiusScale = 3f, FunnelLipHeight = 0.18f;
     public Vector4[] Currents { get; } = new Vector4[4];
-    public Color[] ThroatColours { get; } = new Color[4];
     public int CurrentCount { get; private set; }
 
     readonly List<OmniLight3D> _glows = new();
-    readonly List<(MeshInstance3D Mesh, OmniLight3D Light)> _funnels = new();
+    readonly List<MeshInstance3D> _funnels = new();
+    /// <summary>Over each exit funnel of a reef level: how many of its loose lumens are still trapped (0.256.0).</summary>
+    readonly List<Label3D> _trapped = new();
     Mesh? _funnelMesh;
     ShaderMaterial? _funnelMaterial;
     LevelMap? _map;
@@ -142,8 +144,11 @@ public partial class HoleView : Node3D
         if (!world.Map.FinalArena && sea is { Finite: { } reef })
         {
             foreach (var shaft in sea.DiveSites)
+            {
                 // (The whole funnel is the way down: drawn as wide as she can dive through it, 0.246.0.)
                 AddFunnel(shaft - seaOrigin, OpenSea.ShaftUseRadius, ReefKinds.Colour(reef.BiomeAt(shaft, sea.Slice + 1)), 1f);
+                Trapped(CurrentCount - 1, shaft - seaOrigin, world);
+            }
         }
         _time += dt;
         float breathe = 0.85f + 0.15f * Mathf.Sin(_time * 2.2f);
@@ -173,7 +178,35 @@ public partial class HoleView : Node3D
             quad.Visible = _open[i] > 0.01f;
         }
         for (int i = CurrentCount; i < _funnels.Count; i++)
-            _funnels[i].Mesh.Visible = _funnels[i].Light.Visible = false;
+            _funnels[i].Visible = false;
+        for (int i = _shownTrapped; i < _trapped.Count; i++)
+            _trapped[i].Visible = false;
+        _shownTrapped = 0;
+    }
+
+    int _shownTrapped;
+
+    /// <summary>"12 lumens still trapped" just above the funnel's far lip (the top of the screen), or "All lumens freed".</summary>
+    void Trapped(int slot, System.Numerics.Vector2 at, PlaneWorld world)
+    {
+        if (slot < 0 || world.PlannedLumens == 0) return;
+        while (_trapped.Count <= _shownTrapped)
+        {
+            var label = new Label3D
+            {
+                Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = 0.0016f, FontSize = 32,
+                OutlineSize = 12, OutlineModulate = new Color(0.02f, 0.02f, 0.03f, 0.9f), NoDepthTest = true, Shaded = false,
+                RenderPriority = 4, OutlineRenderPriority = 3, Font = OctoShoots.Game.Title.TitleStyle.Slim,
+            };
+            AddChild(label);
+            _trapped.Add(label);
+        }
+        int left = world.TrappedLumens;
+        var tag = _trapped[_shownTrapped++];
+        tag.Text = left == 0 ? "All lumens freed" : $"{left} {(left == 1 ? "lumen" : "lumens")} still trapped";
+        tag.Modulate = left == 0 ? new Color(1f, 0.88f, 0.55f) : Colors.White;
+        tag.Position = new Vector3(at.X, FunnelLipHeight + 0.6f, at.Y - OpenSea.ShaftUseRadius * 0.85f);
+        tag.Visible = true;
     }
 
     void AddFunnel(System.Numerics.Vector2 at, float radius, Color colour, float strength)
@@ -181,22 +214,16 @@ public partial class HoleView : Node3D
         if (CurrentCount >= Currents.Length) return;
         int slot = CurrentCount++;
         Currents[slot] = new Vector4(at.X, at.Y, radius, strength);
-        ThroatColours[slot] = colour;
         if (slot == _funnels.Count) _funnels.Add(MakeFunnel());
 
-        var (mesh, light) = _funnels[slot];
-        var lip = new Vector3(at.X, FunnelLipHeight, at.Y);
-        mesh.Position = lip;
+        var mesh = _funnels[slot];
+        mesh.Position = new Vector3(at.X, FunnelLipHeight, at.Y);
         mesh.Scale = Vector3.One * radius;
         mesh.SetInstanceShaderParameter(SN.Of("tint"), new Color(colour, strength));
-        light.Position = lip - Vector3.Up * (radius * ThroatDepth);
-        light.OmniRange = radius * 0.78f;
-        light.LightColor = colour;
-        light.LightEnergy = 1.55f * strength;
-        mesh.Visible = light.Visible = true;
+        mesh.Visible = true;
     }
 
-    (MeshInstance3D Mesh, OmniLight3D Light) MakeFunnel()
+    MeshInstance3D MakeFunnel()
     {
         _funnelMesh ??= BossMeshes.Lathe(t =>
         {
@@ -211,9 +238,7 @@ public partial class HoleView : Node3D
             Mesh = _funnelMesh, MaterialOverride = _funnelMaterial,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
-        var light = new OmniLight3D { OmniAttenuation = 1.5f, ShadowEnabled = false, LightSpecular = 0.15f };
         AddChild(mesh);
-        AddChild(light);
-        return (mesh, light);
+        return mesh;
     }
 }

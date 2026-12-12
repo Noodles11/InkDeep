@@ -34,10 +34,14 @@ public sealed class Jelly
     /// <summary>Silver shells on her, and those she has left with Fennel in the bay (BroodBed: never lost).</summary>
     public int Shells { get; set; }
     public int Banked { get; set; }
+    /// <summary>Her lumen bank (0.256.0, PlaneLumenBank.cs): lumens banked at the springs, spent at the well before a dive.</summary>
+    public float Lumens { get; set; }
+    /// <summary>Her stat levels bought at the well, by WellTuning.Stats id: hers for good.</summary>
+    public Dictionary<string, int> Levels { get; set; } = new();
+    /// <summary>Starter pearls bought at the well for her next dive (taken as it begins).</summary>
+    public List<string> Starters { get; set; } = new();
     /// <summary>Her banked pearls (docs/DIVE.md §2): every pearl she keeps between dives, her active one among them.</summary>
     public List<string> Passives { get; set; } = new();
-    /// <summary>An older save's active pearls: merged into her pearls as she next dives.</summary>
-    public List<string> Actives { get; set; } = new();
     public HashSet<string> Freed { get; set; } = new();
     /// <summary>The treasures she has found (docs/proposals/CROSSOVER.md §5.2): kept for good, waiting at the start of every run.</summary>
     public HashSet<string> Treasures { get; set; } = new();
@@ -221,6 +225,8 @@ public sealed class SuspendedRun
     public Dictionary<string, float> Growth { get; set; } = new();
     /// <summary>The lumens she has gathered this dive: her light's tier (PlaneLightTiers.cs). Not kept on the jelly.</summary>
     public float Gathered { get; set; }
+    /// <summary>Lumens banked this dive so far (already in her jelly's bank).</summary>
+    public float Banked { get; set; }
     /// <summary>Her luck as the level was made: it is made again with it (her luck can bring a light spring).</summary>
     public float Luck { get; set; }
     /// <summary>Play time of the run so far (the HUD clock).</summary>

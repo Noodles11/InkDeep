@@ -115,6 +115,7 @@ public sealed partial class PlaneWorld
     {
         murk.Target = murk.Position;
         murk.Haunt ??= murk.Position;
+        if (StepDormantHabitat(murk)) return;
         var wish = Wander(murk.Position, murk.Haunt.Value, murk.Seed, murk.Turn);
         var was = murk.Position;
         float meant;

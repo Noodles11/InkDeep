@@ -73,13 +73,15 @@ the reef was never being called home. It was being kept.
     Another press during recoil flicks the arm forward until it can snap again.
 - **Her life is her light: her lumens** (0.159.0, §8 "Lumens"). One pool pays for everything she does: hits take from
   it, her beam draws from it above reserve, and every shot and use of her active pearl costs it. Murklings drink it. It comes
-  back from specks, cores, any light source she stands in, light springs and healing pearls. Spent out,
+  back from specks, cores, any light source she stands in and healing pearls (springs heal no more: she banks there,
+  0.256.0). Spent out,
   she dims and the dive ends (DIVE §2).
 - **Her active pearl** is used with its own button and costs 0.15 lumens a use (no recharge); she carries one at a time.
 - **Light bombs** (0.247.0, `PlaneLightBombs.cs`): she starts every dive with 3 and drops one where she is (G / LB). It
   bursts 3 s later, or at once if a shot (hers or a creature's) or any blast reaches it (0.250.0: her own shots
   pass it until she has left it, so it can chain), as her other blasts do (the same flash and rings): 8 shots' damage at its middle, 35% at its 4.5 m
-  edge, shoving what it reaches, walls sheltering. It hurts her too (0.248.0): 20 HP at its middle, 35% at its edge
+  edge, shoving what it reaches (0.252.0: twice the knock right by it, falling off steeply to a nudge at its edge; her
+  grenades' blasts alike), walls sheltering. It hurts her too (0.248.0): 20 HP at its middle, 35% at its edge
   (more with the level's menace), and throws her out of it; dying to it reads "Her own light bomb". It looks like a
   lumen twice the size, violet, a small gold-white X on its heart; as its fuse runs it pulses faster and faster (once
   a second to eight), each pulse turning it a lumen's gold-white and its X black for a moment. A shop's third stand sells 2 for 12 shells (one bomb
@@ -101,7 +103,8 @@ the reef was never being called home. It was being kept.
 a connected network of chambers and passages behind a solid outer wall. From Depth 1 to 10, several marked
 shafts let Clementine choose where to descend. Water spirals inward over each shaft's downward funnel. The whole
 funnel is the way down (0.246.0: she may dive anywhere within its 6 m mouth; the use radius had been 2 m, a third of
-it), and light in the destination's colour rises from its throat (0.197.0). Since 0.246.0 the funnel is shaded too, so
+it). Its rim is tinted the destination's colour and it sinks dark toward its centre, black at the throat (0.253.0;
+from 0.197.0 to 0.252.0 a light in that colour rose from the throat). Since 0.246.0 the funnel is shaded too, so
 it shows over the open water's dark: the spiral's crests catch a faint cool light from the north-west and shade the
 other side, and the water darkens toward the throat (`topdown_post`'s `funnel_shade`). The HUD shows the
 bound dive control while she's over a shaft.
@@ -174,7 +177,8 @@ The seeded openings form patches. The generator preserves existing dive shafts a
   A depth can hold one wherever solid rock backs onto a swimmable wall. Light reaching the wall shows a faint slit.
   Dash into it to get inside. Entering cuts away the roof, charts the chamber and reveals a cache of 14–20 shells.
   Dash back through the same slit to leave. Existing suspended runs keep the reef geometry they started with.
-- **Its light** comes from springs where she heals and charge stones in the reef walls. The stones shine at full
+- **Its light** comes from springs where she banks her lumens and charge stones in the reef walls (any harm shatters a stone for
+  0 to 5 shells, 0.255.0: LIGHT-AND-GRAPH §2.5). The stones shine at full
   strength from the first frame and keep the reef around them lit (0.167.0, `ChargeStoneView`, `LightMemory.Keep`).
   Their hue can still come from her light. Under a roof the reef they light takes their colour (0.215.0), at a third
   of their former brightness (0.218.0).
@@ -263,7 +267,7 @@ The seeded openings form patches. The generator preserves existing dive shafts a
     off by it.
   - **Arrival routes** (0.141.0, `SeaRoutes`): the start of each inhabited reef opens with two marked leads, a light
     spring and a pearl clam. Placement searches swimmable routes from her actual
-    landing and favors separate bearings. The spring heals and repels murklings. The clam waits for its guard to be
+    landing and favors separate bearings. The spring is where she banks lumens, and repels murklings. The clam waits for its guard to be
     freed, then opens in her light. It is the only clam with a pearl on that depth. From depth 4 an eligible reef
     has a 50% chance of one Crab Deal, with at least one depth between deals. New points of interest of the same kind
     are placed at least 24 m apart (0.198.0). Streamed light springs respect the spacing of the planned arrival spring.
@@ -354,8 +358,11 @@ The seeded openings form patches. The generator preserves existing dive shafts a
 The Leak's creatures give off no light: they are seen only where light falls on them. Each carries a corruption meter;
 emptied, it is freed, leaving a core of light.
 
-- **Murklings** (ADVENTURE §4) come out of the dark on every reef (§14). The ordinary roster is half basic murklings
-  and half throwers. Primes are placed as cave or template guards and are the only ones that throw ink.
+- **Murklings** (ADVENTURE §4) come out of the dark on every reef (§14), each kind in its own habitat (0.251.0,
+  CORRUPTION Habitats): a brood of regular ones packed round one spot that wakes together and is the only place new
+  ones bud, a lesser one grazing in each lumen bed, a big one holding each wide chamber, Backwakes in long channels, a
+  Teleporter in the darkest place, and clear water (round a light spring, or where she comes in) with none. The
+  ordinary roster is half basic murklings and half throwers. Primes are placed as cave or template guards and are the only ones that throw ink.
   The deeper (the Menace), the bigger and the more of them. Their size is their corruption (0.5–1.5 m) and their size
   is how they go for her (0.151.0, CORRUPTION, Murklings): none throws; within 6 m a small one winds up and flings
   itself at her, stretched along its dash, and sticks to her and drinks her light; a middling one strikes her and
@@ -431,9 +438,31 @@ emptied, it is freed, leaving a core of light.
     Spent to nothing, she is out (`PlayerDefeated`).
   - **What gives:** specks and freed Murkling cores add their worth past her refill limit, with no upper limit. Standing in any light source's light (a
     charge stone, which now always glows; a glowing plant or creature: `InLightSource`, in its reach and in sight)
-    charges her four plain shots' worth a second (0.002) up to her max, never past it. A light spring gives a quarter
-    lumen a second, from a store of half a lumen, up to her max (CORRUPTION.md, "Light springs"). A heart or a top-up
-    is only taken once she has lost a quarter pip (`Hurt`).
+    charges her four plain shots' worth a second (0.002) up to her max, never past it. A light spring heals no more, and
+    the shop sells no healing (0.256.0). A heart is only taken once she has lost a quarter pip (`Hurt`).
+  - **The lumen bank** (0.256.0, `PlaneLumenBank.cs`, CORRUPTION.md "Light springs"): in a light spring (the gonad well)
+    she holds the action button (F / Y; "Hold F  Bank your light" on the HUD) and 0.35 lumens a second pour out of her
+    into her jelly's bank, as a swarm of moths flying up off her bell. It stops at half a lumen, so banking never kills
+    her. Each time she lets go, the amount just banked floats up over her ("+0.70 banked"). What she banks on a level is
+    saved to her jelly as she reaches the next one, or as the dive ends; a level left unfinished is played again, so
+    its banking is too. Her death screen shows **Lumens lost**: all she gathered that dive less what she banked.
+  - **A level's loose lumens** (0.256.0, `PlaneLevelLumens.cs`): the reef is made whole as the dive starts, so as she
+    lands each level lays out a fixed set of lone loose lumens, at least 16 m apart, through the water she can reach from
+    her landing: 3 + depth of them (4 on Depth 1, 13 on Depth 10), all of a run's (85) worth 1.5 lumens together, so
+    each is worth ≈0.018 (0.257.0). A whole dive thus holds her own 0.5, these 1.5 and what creatures drop. They are kept for the whole
+    level: the view brings in those it covers and lets go of those it leaves, which wait where they were (the sea's
+    tiles stream no other lumens). Over each exit funnel, "12 lumens still trapped" counts those not yet gathered
+    (creatures' drops never count; one a creature drinks is gone from the count); at none, "All lumens freed". Gathering
+    every one pays 10 + 5 × depth shells as she lands on the next level ("All lumens freed: +15 shells").
+  - **The well** (`WellCard`, `WellTuning`): before every new dive (Dive on her card, when no dive is under way), her
+    banked lumens buy, saved at once:
+    - **A starter pearl** (2 lumens): a random unlocked pearl from the treasure pool, named on the card, that she begins
+      this dive with. She may buy more than one.
+    - **A stat level, for good** (the next level costs 3 + 2 × its level lumens: 3, 5, 7, 9, 11; five levels at most;
+      dear on purpose, 0.257.0, so an upgrade is a few runs' banking, not the first run's): each stat
+      shows its level as pips, the real change beside them and the next level's. Shot damage +10%, fire rate +8%, shot
+      range +10%, swim speed +5%, dash cooldown −8%, max light +0.1 lumens (she starts each dive full), luck +1, each
+      per level. Her levels apply on every dive of hers (`PlaneRun.Levels`).
   - **Size (dormant since 0.225.0:** `PlaneOptions.LumenSize` is off, so `PlaneWorld.BodyScale` and `CameraScale` stay
     1: she keeps one size and the camera one distance, and everything sized to her body is sized as at 1; the code and
     its tests remain, the tests turning it on**)** (0.178.0): each whole 0.2-lumen increment in the current pool changes her bell scale and collision radius.
@@ -558,8 +587,8 @@ emptied, it is freed, leaving a core of light.
   dash's afterimages move with the window (BellView.Shift: they were strewn across the jump, even ahead of her). The
   cap's hatching is a lighter shade of the reef top's own paint, not lines of its own.
 - **Refraction waves** (0.220.0) bend the scene and its lighting. Pull waves curl inward in front of a Magnet
-  Murkling, and an inward spiral flows into a dive funnel from its mouth. The funnel holds a steady light at its
-  throat in the destination colour.
+  Murkling, and an inward spiral flows into a dive funnel from its mouth. The funnel's rim is tinted the
+  destination colour and it darkens to black at its throat (0.253.0).
 - **Only rock takes the reef's paint** (0.120.0, the Lantern look): the rock and floor shaders mark their pixels
   (roughness 0 in the normal buffer) and the post repaints only those; a crab, a clam's ribbed shell, a vase or any
   other object keeps the look its own shader gives it.
@@ -642,6 +671,36 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.257.0, a scarcer, dearer well.** A whole run's loose lumens are now worth 1.5 lumens together: 3 + depth lone
+  lumens a level (4 on Depth 1, 13 on Depth 10), each ≈0.018 and at least 16 m from the next, instead of 50 and more in
+  clusters. The well's prices rise: a starter pearl 2 lumens, a stat level 3, 5, 7, 9, 11, so upgrades come every few
+  runs.
+- **0.256.0, the lumen bank.** Light springs (the gonad well) heal no more: there she holds F / Y and her lumens pour
+  into her jelly's bank as a swarm of moths off her bell, down to half a lumen, the amount floating up as she lets go.
+  Before each new dive the well (a card after Dive) spends the bank on a random starter pearl or on stat levels for
+  good, shown as pips with their real numbers. Shops sell no healing. The death screen shows the lumens lost.
+  Each level lays out a fixed set of loose lumens as she lands, kept for the whole level; the
+  exit funnel shows how many are still trapped, and gathering all of them pays shells on the next level.
+  `--dbg-bank` steers her into the nearest spring and banks from 1 s to 3 s.
+- **0.255.0, crystals shatter.** Any harm shatters a glowing crystal (a charge stone): a shot, hers or a creature's,
+  within 0.7 m of it, or a blast reaching it. Its light goes out, its shards tumble out in its colour, and it leaves 0
+  to 5 shells, each count as likely. `--dbg-crystal` fires her gun at the nearest one.
+- **0.254.0, corrupted lumens.** The creatures' throws (every `MurkShot` but the Hollow Moon's) are drawn as red
+  lumens as big as the throw, over her beam; inside her main beam a throw's heart shows the beam's colour negated
+  (blue in her gold), so it reads through the light. When one goes it bursts like her shot, in its red and sized to
+  it (CORRUPTION: A prime's attack). `--dbg-throw` also sends a slow throw up her beam at her.
+- **0.253.0, the funnel sinks into the dark.** An exit funnel now darkens toward its centre, black at its throat, with
+  the destination's colour on its rim (`dive_funnel.gdshader`); the light in its throat is gone (`HoleView`'s throat
+  `OmniLight3D` and `ReefDarkness`'s glow stamp), and the open water's shading over it darkens deeper (to 80%).
+- **0.252.0, blast pressure falls off.** A blast shoves twice its knock right by it, falling off steeply to a nudge at
+  its edge (`PressureShove`, light bombs and grenades). Ripples in the water lose their push as they spread (a fifth
+  left at their reach), drawn the same, and a blast's ring now shows on open water as a faint blurred band in the exit
+  funnels' tint (topdown_post's `blast_ring`).
+- **0.251.0, Murkling habitats.** Murklings no longer appear at random. Each kind has a home: a brood of regular ones
+  that wakes together (and is the only place new ones bud), a lesser one grazing on each lumen bed and splitting as it
+  drinks, a big one holding each wide chamber and drawing the lumens to it, Backwakes in long channels, a Teleporter in
+  the darkest place that only comes back in the dark, and clear water round a light spring (or her start) with none.
+
 - **0.250.0, bombs go off when hit.** A light bomb bursts at once when a shot meets it (hers, once she has moved off it,
   or a creature's) or any blast reaches it, so one bomb sets off the others near it.
 
@@ -681,7 +740,9 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
   LIGHT-AND-GRAPH §1: it reveals creatures, at most 4 at once), a bubble of hot air that swells in 0.09 s, holds
   trembling and is crushed by the water at 0.2 to 0.26 s (topdown_post's blasts: a lens over it and a shimmering film),
   the light cut with it, then a rebound ring and a fizz of bubbles; a pressure ring runs 4.5 × its radius (at most
-  18 m). The Starburst's burst and a small creature's get the bubble alone; the corruption's bigger blasts the bubble,
+  18 m). (0.252.0) Every outward ripple loses its energy as it runs, a fifth of its push left at its reach
+  (`WaterRipple.Damping`), and a blast's ring carries a faint blurred band in the funnels' tint so it shows on open
+  water. The Starburst's burst and a small creature's get the bubble alone; the corruption's bigger blasts the bubble,
   the pop and the ring, no light. At most 8 bubbles at once (`BlastView`). Reduced motion keeps the old plain ring.
   (Since 0.245.0 no bubble is drawn, neither the lens nor the fizz: a blast is its flash and its rings.)
   `--dbg-blast`: her beam off and a blast every two seconds beside the nearest murkling or rock.
@@ -944,8 +1005,8 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
   - **Light pips** (`LightPips`, `PlaneRun.Pips`, on for the crossover's runs): her health counts in half pips of
     100/12, so 6 pips at the start (more as pearls raise her most). A hit takes whole half pips, one to four by how
     hard it was after the menace (`HitHalves`: one per 12), so hits read and count; a drain (a murkling clinging, the
-    curse's dark) still drinks steadily, and her pips show it rounded up. (Healing orbs gave back a whole pip until 0.167.0;) the
-    shop's top-up gives two. On the HUD the pips are beads of her warm light strung down her first arm, a half pip a lit
+    curse's dark) still drinks steadily, and her pips show it rounded up. (Healing orbs gave back a whole pip until 0.167.0;
+    the shop's top-up gave two until 0.256.0.) On the HUD the pips are beads of her warm light strung down her first arm, a half pip a lit
     half bead, the empty ones dark; the last pip breathes, and the arm flashes as one is lost.
   - **Pools by place** (`PlaneRun.Offer`): on a template level a clam offers from the treasure pool, a shop from
     the shop pool (its pearl priced by quality, 50 + 25 a quality step: 50 to 150 shells). A pool with nothing
@@ -1157,8 +1218,9 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
   a wider, stronger area than before (`CombatView.GroundRadius` 2.1 m, `GroundStrength` 0.45; shown about √3 × as wide).
 - **The danger clock and murklings out of the dark (0.67.0)** (`PlaneDanger.cs`, from the cube reef's danger clock):
   a crossover level has no leaks for the corruption to bud from, so its **murklings come out of the dark** instead.
-  A level starts with as many as an inked reef would (4 + 8 × Menace, in its dark, at least 18 m from where she comes
-  in); more come out of any dark spot 9–20 m from her, one every 9 s ÷ (1 + Menace), while fewer than 4 + 5 × Menace
+  (0.251.0: they are placed in their habitats and new ones bud only at the brood, CORRUPTION Habitats; what follows
+  is the fallback for a level with no room for a brood.) A level starts with as many as an inked reef would (4 + 8 ×
+  Menace, in its dark, at least 18 m from where she comes in); more come out of any dark spot 9–20 m from her, one every 9 s ÷ (1 + Menace), while fewer than 4 + 5 × Menace
   are within 26 m of her: **more the deeper**. The **danger clock** climbs in five steps over 30 minutes of the run's
   play (0.123.0: the run's clock, `PlaneWorld.RunBefore` + the level's time, no longer each level's own 2.5 minutes)
   (`DangerTuning`): each step after the first, they come 35% more often and 30% more may stay round her: **more the

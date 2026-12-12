@@ -161,6 +161,10 @@ trio is placed; standing in one's light charges her lumens back up to her max, G
 still lends a stone its hue. What follows of charging, fading and murklings drinking one is history. Since 0.113.0: any
 light of hers lit one, and once lit it stayed lit; 40 to a level.)*
 
+*(Since 0.255.0: any harm shatters one: a shot (hers or a creature's) within 0.7 m of it, or any blast reaching it (a
+light bomb's, a grenade's; walls shelter). Its light goes out, its shards tumble out in its colour, and it leaves 0 to
+5 shells, each count as likely (`ShatterChargeStone`, `ChargeStoneTuning.MostShells`).)*
+
 Small clusters of coloured crystal shards are set in the reef's walls at her plane (`PlaneChargeStones.cs`,
 `ChargeStoneTuning`; drawn by `ChargeStoneView`): about sixteen a reef, 9 m apart at least, each in its own colour (cyan,
 magenta, amber, lime, violet, ice blue). Dark, a faint glint shows where one is.
@@ -336,7 +340,7 @@ inside a reef (a secret, a shop, a shell cache, a Crab Deal on one reef of a dep
 - **Which leads where**: left to right across the map as the reefs they lead to lie left to right across the rows below.
 - **Showing where each leads**: water spirals down through a funnel whose mouth is the shaft's use radius (6 m since
   0.246.0: the whole funnel is the way down; three times a 2 m use radius before), shaded so it shows over dark water.
-  Refraction fades out toward the mouth, and a light inside the throat uses the destination colour (`HoleView`,
+  Refraction fades out toward the mouth; its rim takes the destination colour and it darkens to a black throat (`HoleView`,
   `ReefKinds`). The finite reef uses biome colours, and the older marked holes use reef-kind colours.
   The HUD shows the bound dive control over an open exit.
 - **Its emblem** (`HoleEmblems`): in each older marked hole, lying flat in the middle, a faint see-through line

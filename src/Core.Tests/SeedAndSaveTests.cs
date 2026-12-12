@@ -132,17 +132,6 @@ public class SaveTests
     }
 
     [Fact]
-    public void AFirstPersonSaveKeepsItsProfileAndDropsItsRun()
-    {
-        string v1 = """{ "version": 1, "profile": { "achievements": ["untouchable"], "stats": { "runs": 4, "itemPickups": { "x": 1 } } }, "run": { "seed": "AAAA AAAA", "coins": 7, "position": [1, 2, 3] } }""";
-        var save = SaveCodec.Deserialize(v1);
-        Assert.Equal(SaveCodec.CurrentVersion, save.Version);
-        Assert.Contains("untouchable", save.Profile.Achievements);
-        Assert.Equal(4, save.Profile.Stats.Runs);
-        Assert.Null(save.Run);
-    }
-
-    [Fact]
     public void OldSavesMigrateStepByStep()
     {
         // Pretend the format is at version 3: v1 kept shells as "coins", v2 had no elapsed time.
@@ -165,41 +154,6 @@ public class SaveTests
         var save = SaveCodec.Deserialize(v1, migrations, currentVersion: 3);
         Assert.Equal(7, save.Run!.Shells);
         Assert.Equal(5.0, save.Run.Elapsed);
-    }
-
-    [Fact]
-    public void ASaveFromBeforeTheGraphTakesUpAtItsReefsStart_OnLaneZero_KeepingAllElse()
-    {
-        // A dive in a haven before Depth 1 · Level 3, with the moment it was left and what it carried; and a run.
-        string v2 = """
-            { "version": 2, "profile": { "achievements": ["untouchable"] },
-              "run": { "seed": "KELP7Q2Z", "cycle": 1, "depth": 2, "level": 4, "items": ["sea_chart_nautilus"], "hp": 40,
-                       "state": { "world": "AAAA", "fog": "", "visited": [1, 2] } },
-              "jellies": [ { "name": "Clementine", "level": 3, "shells": 12, "freed": ["tull"],
-                             "dive": { "seed": "KELP7Q2Z", "cycle": 1, "depth": 2, "level": 3, "haven": true, "shells": 30, "hp": 55,
-                                       "state": { "world": "AAAA" } } } ] }
-            """;
-        var save = SaveCodec.Deserialize(v2);
-        Assert.Equal(SaveCodec.CurrentVersion, save.Version);
-        Assert.Contains("untouchable", save.Profile.Achievements);
-        var run = save.Run!;
-        Assert.Null(run.State);
-        Assert.Equal(0, run.Lane);
-        Assert.Empty(run.Reefs);
-        Assert.Equal(40f, run.Hp);
-        Assert.Equal(new[] { "sea_chart_nautilus" }, run.Items);
-        var jelly = Assert.Single(save.Jellies);
-        Assert.Equal(3, jelly.Level);
-        Assert.Contains("tull", jelly.Freed);
-        var dive = jelly.Dive!;
-        Assert.Null(dive.State);
-        Assert.Equal(30, dive.Shells);
-        // It takes up at the depth she saw (Depth 1: the old depth 2 counted the tutorial), at its start (lane 0).
-        Assert.Equal((1, 1, 1), (save.Run!.Depth, dive.Depth, dive.Level));
-        var reef = dive.Reef();
-        var graph = DiveGraph.Of(SeedCode.Parse("KELP7Q2Z"));
-        Assert.Equal(graph.Row(1, 1, 1)[0].Id, reef);
-        Assert.Equal(graph.KindOf(reef) == ReefKind.Haven, reef.Haven);
     }
 
     [Fact]

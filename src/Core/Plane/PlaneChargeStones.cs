@@ -26,6 +26,12 @@ public static class ChargeStoneTuning
     public const float StudyApart = 9f;
     /// <summary>The reach of her beam's light that charges it (round the point in the water before its face).</summary>
     public const float Radius = 0.6f;
+    /// <summary>
+    /// Any harm shatters it (0.255.0): a shot (hers or a creature's) within HitRadius of it, or any blast
+    /// reaching it. It leaves 0 to MostShells shells, each as likely.
+    /// </summary>
+    public const float HitRadius = 0.7f;
+    public const int MostShells = 5;
 
     /// <summary>The charge stones' colours (linear RGB): cyan, magenta, amber, lime, violet, ice blue.</summary>
     public static readonly Vector3[] Colours =
@@ -149,6 +155,42 @@ public sealed partial class PlaneWorld
         foreach (var (beam, _) in HerLights)
             if (BeamLight(beam, at, 0f, 0.2f, kin) > 0f) return true;
         return ChargeStoneSees(at, 0f) > 0.5f;
+    }
+
+    Rng? _shatterRng;
+
+    /// <summary>A crystal shatters (ChargeStoneTuning.HitRadius): its light goes out, its shards fly along dir, 0–5 shells.</summary>
+    void ShatterChargeStone(ChargeStone c, Vector2 dir)
+    {
+        if (!ChargeStones.Remove(c)) return;
+        Lights.Remove(c.Light);
+        Events.Add(new PlaneEvent(PlaneEventType.ChargeStoneShattered, c.Position, SafeNormalize(dir), c.Colour));
+        _shatterRng ??= new Rng(Map.Seed ^ 0x5A77E2UL ^ ((ulong)Map.Level << 20) ^ ((ulong)Map.Depth << 30) ^ ((ulong)Map.Attempt << 46));
+        int count = _shatterRng.Int(ChargeStoneTuning.MostShells + 1);
+        for (int i = 0; i < count; i++) Shells.Add(FoundShell(c.Position, ShellWorth.Pot, Fling(2f, 4f)));
+    }
+
+    /// <summary>A shot that reaches a crystal shatters it, and stops there.</summary>
+    bool ShatterChargeStoneHitBy(PlaneShot shot)
+    {
+        foreach (var c in ChargeStones)
+            if (Reaches(shot, c.Position, ChargeStoneTuning.HitRadius))
+            {
+                ShatterChargeStone(c, shot.Velocity);
+                return true;
+            }
+        return false;
+    }
+
+    /// <summary>A blast shatters every crystal it reaches (blocked: walls shelter).</summary>
+    void ShatterChargeStones(Vector2 at, float reach, bool blocked)
+    {
+        for (int i = ChargeStones.Count - 1; i >= 0; i--)
+        {
+            var c = ChargeStones[i];
+            if (Vector2.Distance(c.Position, at) < reach + ChargeStoneTuning.HitRadius && (!blocked || BlastPathOpen(at, c.Position)))
+                ShatterChargeStone(c, c.Position - at);
+        }
     }
 
     /// <summary>The charge stones glow on their own (0.159.0); one her beam falls on glows in the colour of her light.</summary>

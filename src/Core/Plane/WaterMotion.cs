@@ -9,6 +9,8 @@ public readonly record struct WaterRipple(Vector2 Position, Vector2 Heading, flo
     float Snap, float StartRadius, float[]? Outline, int Id, float Age = 0f)
 {
     public const int OutlineSamples = 16;
+    /// <summary>How much an outward ripple's push has lost by its reach: e^−Damping of it (topdown_post's swells alike).</summary>
+    public const float Damping = 1.6f;
     public bool Inward => Snap < 0f;
     public float Progress => Math.Clamp(Age / Life, 0f, 1f);
 
@@ -41,9 +43,11 @@ public readonly record struct WaterRipple(Vector2 Position, Vector2 Heading, flo
         if (MathF.Abs(across) > 2.7f) return Vector2.Zero;
         float directional = Heading == Vector2.Zero ? 1f : 0.45f + 0.55f * MathF.Max(0f, -Vector2.Dot(radial, Heading));
         float decay = Inward ? MathF.Sin(MathF.PI * t) : left * left;
-        // Pressure weakens as the front spreads. Avoid a point impulse at its centre.
+        // Pressure weakens as the front spreads, and the water takes its energy as it runs (0.252.0): out at its reach it
+        // carries a fifth of what it set off with. Avoid a point impulse at its centre.
         float spread = MathF.Sqrt(MathF.Max(0.35f, start) / MathF.Max(front, MathF.Max(0.35f, start)));
-        float flow = Strength * 1.35f * MathF.Exp(-across * across) * directional * decay * spread * MathUtil.Smoothstep(distance / 0.22f);
+        float spent = Inward ? 1f : MathF.Exp(-Damping * MathF.Max(front - start, 0f) / Reach);
+        float flow = Strength * 1.35f * MathF.Exp(-across * across) * directional * decay * spread * spent * MathUtil.Smoothstep(distance / 0.22f);
         return radial * (Inward ? -flow : flow);
     }
 }
