@@ -70,7 +70,7 @@ void vertex() {
 
 // An art direction under study (reef_art.gdshaderinc): the reef painted another way.
 void art(inout ReefSkin s, vec3 local, float hw, float px) {
-	if (reef_art <= 0) return;
+	if (reef_art <= 0 || reef_art == 8) return;
 	vec3 w = lf_pattern(local);
 	s.albedo = art_paint(s.albedo, w, local, s.normal, reef_water_deep, reef_rock, reef_sand);
 	s.albedo = mix(s.albedo, s.albedo * 0.4 + vec3(0.85, 0.82, 0.74) * 0.6, art_rim(local, s.normal, hw));
@@ -202,6 +202,10 @@ void fragment() {
 	ReefSkin s = reef_surface(local, normalize(world_normal), TIME, px);
 	ReefSkin nat = s;
 	if (reef_art == 7) s.normal = normalize(world_normal);
+	if (reef_art == 8) {
+		art_minimal(s, local, normalize(world_normal));
+		nat = s;
+	}
 	art(s, local, fwidth(local.y), px);
 	// Watercolour (look 7): the simple wash is the reef as her light shows it (nat): no fine relief, no glow of its
 	// own. All that lies under the walls' line is the water's dark wash. Out of her light the reef is held near the
@@ -234,8 +238,9 @@ void fragment() {
 	if (reef_volume > 0.5 && !IN_SHADOW_PASS) {
 		// Her layer's line, over the murk: the rock a little brighter there, no hue of its own.
 		float line = 0.6 * lf_reef_line(world);
-		s.albedo = mix(s.albedo, reef_rock * 1.6, line);
-		s.emission = mix(s.emission, reef_rock * 1.6, line);
+		vec3 line_rock = (reef_art == 8 ? art_minimal_rock() : reef_rock) * 1.6;
+		s.albedo = mix(s.albedo, line_rock, line);
+		s.emission = mix(s.emission, line_rock, line);
 	}
 	BACKLIGHT = vec3(s.caustic * 1.5, reef_art == 7 ? 0.0 : show, see_floor);
 	ALBEDO = s.albedo;

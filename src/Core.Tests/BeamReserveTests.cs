@@ -135,6 +135,26 @@ public class BeamReserveTests
     }
 
     [Fact]
+    public void A_mob_waking_under_her_beam_says_so_once()
+    {
+        var world = OpenWater();
+        var at = world.Player.Position + Vector2.UnitX * 8f;
+        var murk = new Murkling { Position = at, Bud = 0f };
+        world.Murklings.Add(murk);
+        var beam = new PlaneInput { Beam = true, Aim = Vector2.UnitX };
+        int woke = 0, wokeAt = -1;
+        for (int i = 0; i < 4 * PlaneWorld.TickRate; i++)
+        {
+            world.Step(beam);
+            foreach (var e in world.Events)
+                if (e.Type == PlaneEventType.MurklingWoke) { woke++; if (wokeAt < 0 && murk.Activated) wokeAt = i; Assert.True(Vector2.Distance(murk.Position, e.Position) < 0.5f); }
+        }
+        Assert.True(murk.Activated);
+        Assert.Equal(1, woke);
+        Assert.True(wokeAt >= 0);
+    }
+
+    [Fact]
     public void Ambient_light_reveals_a_dormant_mob_and_only_Clementines_beam_starts_the_wake_timer()
     {
         var world = OpenWater();

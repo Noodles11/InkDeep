@@ -41,6 +41,8 @@ public partial class TopDownMain : Node3D
     /// <summary>The reef she is on: its holes lead down to the reefs below it (Run.DiveGraph).</summary>
     LevelId _id = LevelId.FirstRun;
     CombatView _combat = null!;
+    /// <summary>Defeated creatures' shells breaking apart (0.269.0).</summary>
+    ShatterView _shatter = null!;
     BeamView _beam = null!;
     CoreView _cores = null!;
     LampView _lamps = null!;
@@ -101,6 +103,8 @@ public partial class TopDownMain : Node3D
     /// <summary>Verification (`--dbg-steer=x,y`): she swims that way (map axes) the whole time (with `--dbg-steer-fight`, once the boss fights).</summary>
     Vector2? _dbgSteer;
     bool _dbgSteerFight;
+    /// <summary>Verification (--dbg-shatter): a creature's shell breaks 3 m along her aim (in her beam) every 90 frames of a capture.</summary>
+    bool _dbgShatter;
     bool _dbgGate;
     /// <summary>How far behind her the cutout's line lies (metres): in a sub-level, on an open level.</summary>
     const float SeeThroughRadius = 1.5f;
@@ -525,6 +529,8 @@ public partial class TopDownMain : Node3D
         await Breathe();
         _combat = new CombatView { Swells = _swells };
         AddChild(_combat);
+        _shatter = new ShatterView();
+        AddChild(_shatter);
         await Breathe();
         AddChild(_pearlCalls);
         await Breathe();
@@ -721,6 +727,7 @@ public partial class TopDownMain : Node3D
                 && float.TryParse(steer[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float sx) && float.TryParse(steer[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float sy))
                 _dbgSteer = new Vector2(sx, sy).Normalized();
             else if (arg == "--dbg-steer-fight") _dbgSteerFight = true;
+            else if (arg == "--dbg-shatter") _dbgShatter = true;
             // Verification: another art direction (docs/ART-LOOKS.md: 0 the game's own; 7 the watercolour study, over it; 6 and 1–5 the older ones, with --showcase=0).
             else if (arg.StartsWith("--look=") && int.TryParse(Value("--look="), out int look))
             {
@@ -1161,7 +1168,8 @@ public partial class TopDownMain : Node3D
     {
         // The game is painted (look 0, docs/VISUAL-SHOWCASE.md); `--showcase=0` draws it in the look it had (or --look=N's).
         // (The watercolour study, --look=7, is the painted game drawn another way: it stays on over it.)
-        OctoShoots.Game.Fx.ArtLook.Set(_artLook == OctoShoots.Game.Fx.ArtLook.Watercolour ? _artLook : ReefLook.Painted ? OctoShoots.Game.Fx.ArtLook.Painted : _artLook);
+        // (So is the minimal reef, --look=8.)
+        OctoShoots.Game.Fx.ArtLook.Set(_artLook is OctoShoots.Game.Fx.ArtLook.Watercolour or OctoShoots.Game.Fx.ArtLook.Minimal ? _artLook : ReefLook.Painted ? OctoShoots.Game.Fx.ArtLook.Painted : _artLook);
         look.Apply();
         look.ApplyTo(_environment.Environment);
         ApplyPassageEnvironment(_environment.Environment);
@@ -2310,9 +2318,9 @@ public partial class TopDownMain : Node3D
             "secret-in" when _map.SecretChamber is { } chamber => chamber.Centre - _seaW,
             // Some metres south of the level's first dormant light bomb.
             "dormant-bomb" => _world.LightBombs.Where(b => b.Dormant).Select(b => (System.Numerics.Vector2?)(b.Position + new System.Numerics.Vector2(0f, 4f))).FirstOrDefault(),
-            // West of a streamed reef's own clam (its alcove's place), her beam on it.
+            // Out in front of a streamed reef's own clam, eight metres off the rock it stands against.
             "reef-clam" when Sea is { Finite: not null } sea => sea.Places.In(new System.Numerics.Vector2(-1e6f), new System.Numerics.Vector2(1e6f)).Where(q => q.Kind == PoiKind.TreasureCave)
-                .Select(q => (System.Numerics.Vector2?)(q.At + new System.Numerics.Vector2(-6f, 0f) - _seaW)).FirstOrDefault(),
+                .Select(q => (System.Numerics.Vector2?)(q.At + (q.Facing ?? -System.Numerics.Vector2.UnitX) * 8f - _seaW)).FirstOrDefault(),
             // Out in front of a secret room's sealed way in.
             "secret" => _map.WeakRocks.Where(r => r.Kind == SealKind.Secret).Select(r => (System.Numerics.Vector2?)(r.Center + LevelView.SealFacing(_map, r) * (r.Thick + 5f))).FirstOrDefault(q => q is { } v && _world.Clear(v, 0.6f)),
             // Outside the boss arena's first way in, that wall already down; she swims in through it (so a barred arena shuts
@@ -2810,6 +2818,8 @@ public partial class TopDownMain : Node3D
                 if (Blast(e) is float power)
                 {
                     Explode(e.Position, power);
+                    // Its boom, louder the bigger and nearer (not the Starburst Gland's tremor, which comes with nearly every shot).
+                    if (e.Type != PlaneEventType.LightBurst && Heard(e.Position) is float boomDb) _sfx.PlayRocket(-8f + 8f * power + boomDb);
                     // The corruption's blasts: the bubble and its pop, no light (ink never lights); a small one the bubble alone.
                     if (e.Type is not (PlaneEventType.LightBurst or PlaneEventType.Cavitation or PlaneEventType.GeyserSpray) && !_view.ReducedMotion)
                         _blasts.Add(e.Position, 1f + 2.5f * power, power >= 0.5f ? BlastView.Kind.Ink : BlastView.Kind.Tiny, _combat.Swells);
@@ -2883,7 +2893,6 @@ public partial class TopDownMain : Node3D
                     float big = Mathf.Clamp((e.Size - 2.4f) / 2.6f, 0f, 1f);
                     if (_view.ReducedMotion) _combat.Shockwave(e.Position, e.Size, 0.38f + 0.2f * big);
                     else _blasts.Add(e.Position, e.Size, BlastView.Kind.Light, _combat.Swells);
-                    _sfx.PlayAt("snap", new Vector3(e.Position.X, LevelMap.SwimBand, e.Position.Y), -4f + 5f * big);
                     _camera.Shake(0.04f + 0.2f * big);
                     _haptics.Pulse(0.05f + 0.6f * big, 0.5f * big, 0.04f + 0.12f * big);
                 }
@@ -2895,7 +2904,7 @@ public partial class TopDownMain : Node3D
                     // An underwater blast (BlastView; its light the sim's flash); reduced motion keeps the plain ring.
                     if (reduced) _combat.Shockwave(e.Position, e.Size, 0.46f, visibleRing: true);
                     else _blasts.Add(e.Position, e.Size, BlastView.Kind.Light, _combat.Swells);
-                    _sfx.PlayAt("snap", new Vector3(e.Position.X, LevelMap.SwimBand, e.Position.Y), -5f);
+                    if (Heard(e.Position) is float boomDb) _sfx.PlayRocket(-2f + boomDb);
                     if (_view.CameraShake && !reduced) _camera.Shake(0.11f * force);
                     _haptics.Pulse(0.28f * force, 0.2f * force, 0.09f);
                 }
@@ -2995,6 +3004,10 @@ public partial class TopDownMain : Node3D
                     _haptics.Pulse(0.35f, 0.3f, 0.14f);
                     _sfx.PlayDash();
                 }
+                // A mob waking (a murkling lit long enough or struck, another mob noticing her): its muffled cry, fainter the
+                // farther off it is.
+                else if (e.Type is PlaneEventType.MurklingWoke or PlaneEventType.MobNoticed && Heard(e.Position) is float wakeDb)
+                    _sfx.PlayWake(-4f + wakeDb);
                 // A murkling emerging: a bloop (once a step), fainter the farther off it is.
                 else if (e.Type == PlaneEventType.MurklingEmerged && !emerged && Heard(e.Position) is float emergeDb)
                 {
@@ -3019,6 +3032,8 @@ public partial class TopDownMain : Node3D
                         _sfx.PlayMobDown(Sfx.DownPitch(downHealth / BlightTuning.MurkCorruption));
                     }
                     if (e.Visible) _damage.Show(e);
+                    // Its ink shell breaks into shards that fly apart and dither away (ShatterView).
+                    if (e.Visible) _shatter.Break(e.Position, Outline(e), Through(e) ?? default);
                     // Freed by light: the flash grows with the bubble that did it; a big one rings her bell and lifts
                     // the screen's edges (not with reduced motion).
                     if (e.Visible && _combat.Kill(e.Position) >= CombatView.BigKill)
@@ -3072,11 +3087,11 @@ public partial class TopDownMain : Node3D
                     _sfx.PlayPitched("bell_ring", 1.1f + 0.08f * e.Size, -8f);
                     _haptics.Pulse(0.25f, 0.15f, 0.12f);
                 }
-                // A light speck gathered: a small flash, a soft chime (PlaneSpecks.cs).
+                // A light speck gathered: a small flash, a shine (PlaneSpecks.cs).
                 else if (e.Type == PlaneEventType.SpeckGathered)
                 {
                     _combat.LightBurst(e.Position, 0.25f);
-                    _sfx.PlayPitched("bell_ring", 1.9f + 0.1f * e.Size, -16f);
+                    _sfx.PlayShine();
                 }
                 // A lightglass pane shattered by its own colour.
                 else if (e.Type == PlaneEventType.GlassShattered)
@@ -3168,7 +3183,7 @@ public partial class TopDownMain : Node3D
                     // A crystal shattered (0.255.0): its shards tumble out in its colour.
                     var rgb = ChargeStoneTuning.Colours[(int)e.Size];
                     _combat.ShatterPearl(new Vector3(e.Position.X, LevelMap.SwimBand + 0.2f, e.Position.Y), new Color(rgb.X, rgb.Y, rgb.Z));
-                    _sfx.PlayPitched("merge", 1.9f, -6f);
+                    _sfx.PlayShatter();
                     _camera.Shake(0.08f);
                 }
                 else if (e.Type == PlaneEventType.VaseBroken)
@@ -4127,8 +4142,7 @@ public partial class TopDownMain : Node3D
                 _camera.Shake(0.3f);
                 break;
             case PlaneEventType.BombSplash:
-                // A wet splat, fainter the farther off it is.
-                if (Heard(e.Position) is float splatDb) _sfx.PlaySplat(-2f + splatDb);
+                // (Its boom is every explosion's: Blast.)
                 if (System.Numerics.Vector2.Distance(e.Position, _world.Player.Position) < 8f) _camera.Shake(0.15f);
                 break;
             case PlaneEventType.GeyserSpray:
@@ -5037,6 +5051,8 @@ public partial class TopDownMain : Node3D
     void Capture()
     {
         _frame++;
+        if (_dbgShatter && _frame % 90 == 30 && _world is not null)
+            _shatter.Break(_world.Player.Position + _world.Player.Aim * 3f, 0.7f, _world.Player.Aim);
         if (_dbgF1 && _frame == 20 && _world is not null && _run is not null) _debug.Open(_run, _catalog, _seed, _id, _floorFog, _world);
         if (_dbgGrow > 0f && _frame == 20 && _run is not null)
         {

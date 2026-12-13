@@ -49,7 +49,11 @@ public sealed partial class PlaneWorld
 
         if (!ReadyToTrigger(murk, murk.Illuminated) || source is null) return;
 
-        if (!murk.Activated) murk.ThrowTimer = 0f;
+        if (!murk.Activated)
+        {
+            murk.ThrowTimer = 0f;
+            Events.Add(new PlaneEvent(PlaneEventType.MurklingWoke, murk.Position, Vector2.Zero));
+        }
         murk.Activated = true;
         // The light has already been on it through the wake-up. A fresh dazzle needs a later break in illumination.
         if (!_glare.TryGetValue(murk, out var glare)) _glare[murk] = glare = new Glare();
@@ -97,6 +101,7 @@ public sealed partial class PlaneWorld
 
     void WakeOnPlayer(Murkling murk)
     {
+        if (!murk.Activated) Events.Add(new PlaneEvent(PlaneEventType.MurklingWoke, murk.Position, Vector2.Zero));
         murk.Activated = true;
         murk.IlluminationTicks = WakeTicksFor(murk);
         murk.UnlitTicks = 0;

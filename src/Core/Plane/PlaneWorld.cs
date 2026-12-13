@@ -170,7 +170,9 @@ public enum PlaneEventType { JetStarted, DashStarted, HitWall, Shot, MobHit, Mob
     /// <summary>A dormant light bomb touched by light: its fuse starts (PlaneLightBombs.cs, 0.265.0).</summary>
     LightBombWoke,
     /// <summary>A crystal shatters (PlaneChargeStones.cs, 0.255.0; Direction: the way its shards fly; Size: its colour).</summary>
-    ChargeStoneShattered, LumensBanked }
+    ChargeStoneShattered, LumensBanked,
+    /// <summary>A dormant Murkling wakes (lit long enough, or struck): it hunts her from now on (0.267.0).</summary>
+    MurklingWoke }
 
 /// <summary>What hurt Clementine (the killing blow names what ended a run; saved by number, so Gloomvine stays though nothing deals it now).</summary>
 public enum DamageSource { None, PufferNeedle, PufferSpines, BossPearl, RoyalPearl, BossSnap, BossContact, Murkling, MurkShot, Gloomvine, Blightroot, Blotter, Thumpsquirt, Lashjaw, Curse, Hearthguard, Leak, LeakWater, Debris, Dart, Mantis, BossTentacle, HollowMoon, LightBomb }

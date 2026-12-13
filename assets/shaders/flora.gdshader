@@ -77,7 +77,7 @@ void vertex() {
 
 void fragment() {
 	// (Cut away with the rock it grows on, where it stands between the camera and her.)
-	if (reef_art == 7) discard;
+	if (reef_art == 7 || reef_art == 8) discard;
 	if (lf_portal_cut(world_pos, FRAGCOORD.xy) || !IN_SHADOW_PASS && lf_see_cut(world_pos, CAMERA_POSITION_WORLD, FRAGCOORD.xy)) discard;
 	vec3 col = COLOR.rgb;
 	if (recolor > 0.0) {

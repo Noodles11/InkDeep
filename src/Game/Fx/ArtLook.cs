@@ -4,7 +4,7 @@ namespace OctoShoots.Game.Fx;
 
 /// <summary>
 /// The game's art direction (docs/ART-LOOKS.md): the `reef_art` shader global. Look 6, felt tip and highlighter, is the
-/// game's look; 0 is the painted one, 1–5 the older studies and 7 the watercolour study (`--look=N` picks one, for verification).
+/// game's look; 0 is the painted one, 1–5 the older studies, 7 the watercolour study and 8 the minimal reef (`--look=N` picks one, for verification).
 /// </summary>
 public static class ArtLook
 {
@@ -19,6 +19,14 @@ public static class ArtLook
     public const int Watercolour = 7;
 
     public static bool IsWatercolour => Current == Watercolour;
+
+    /// <summary>
+    /// The minimal reef (`--look=8`, 0.268.0): the painted game with its rock one flat colour (ashen as the depth's menace
+    /// rises) told apart only by height, no decoration, the cut at her plane hatched, all on the ink look's paper.
+    /// </summary>
+    public const int Minimal = 8;
+
+    public static bool IsMinimal => Current == Minimal;
 
     /// <summary>The look in use.</summary>
     public static int Current { get; private set; } = Drawn;

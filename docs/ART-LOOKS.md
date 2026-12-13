@@ -59,6 +59,30 @@ her light and the HUD are as they are.
 - **The paper** (`art_paper`): a cold-pressed sheet's tooth and mottling with the pigment settled darker in its hollows,
   laid on the world (so it lies flat on the screen and moves with the reef), on the reef's washes and on the water.
 
+## Look 8: the minimal reef (an alternative)
+
+`--look=8` (`ArtLook.Minimal`, 0.268.0). The painted game with its reef drawn as plainly as it can be; the reef's
+generation, its boundaries, the crystals, the places (clams, shops, wells, ways down), the creatures, Clementine, her
+light and the darkness all work and look as in the painted game.
+
+- **One colour for all the rock** (`visual_study.gdshaderinc`'s `minimal_stone` and `paint_minimal`, which
+  `topdown_post.gdshader` paints the reef volume with in place of `paint_reef`): a cool slate that drains to ash as
+  the depth's menace rises (`reef_menace`). No wash, streaks, grit, fans or textures of the stone.
+- **Depth by a gradient only:** the deeper the rock under her plane, the nearer the open deep's own colour, smoothly,
+  reached a band (7 m) down: no stepped layers. Her light lifts it as it lifts the painted reef.
+- **Hatched edges:** the cut through the rock at her plane (the volume's cap, `reef_view.y` over her plane, and
+  `reef_plane_cap`) drawn as the old cutout's cap was (0.115.0-0.133.0): the rock's colour dark, with a fine-liner along
+  its edge and bundles of hatching strokes in a band inside it, both in the rock's colour lit. Rock over the cut
+  near-black.
+- **No decoration:** no habitat things, coral, plants or kelp (`LevelView.GrowSeaDecor`, `flora.gdshader`,
+  `kelp.gdshaderinc`). The biome landmarks stay.
+- **The paper:** the ink look's grain over the whole picture (`fisheye.gdshader`'s `grain`, `Fisheye.InkGrain`: a
+  fine tooth, fibres and a sheet's unevenness).
+- **Dark as the painted game,** a little less so where nothing lights it (`reveal_paint` keeps 8% of the unlit reef
+  instead of 3.5%), so the rock's contours are almost seen in the darkest depths.
+- The reef's own surface shaders (`topdown_ground`, `reef_rock`: `art_minimal`) draw it the same way where the post does
+  not repaint it.
+
 ## The studies
 
 Choose one with `--look=N` (the `reef_art` shader global).

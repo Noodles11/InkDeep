@@ -35,7 +35,8 @@ public partial class LevelView
     {
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         var flora = new List<FloraItem>();
-        if (OS.GetCmdlineUserArgs().Contains("--dbg-nodecor")) return new SeaDecor(flora, new List<BiomePropView.Part>());
+        // (None in the minimal reef, --look=8.)
+        if (ArtLook.IsMinimal || OS.GetCmdlineUserArgs().Contains("--dbg-nodecor")) return new SeaDecor(flora, new List<BiomePropView.Part>());
         // (No coral, sponge or grass on the rock under her plane since 0.233.0, for the frame rate: only the habitats' things.)
         var above = sea.BuildTile(t.X, t.Z, t.Band - 1, below: t.Density).Density;
         var surface = DecorGround.Of(sea, t, above, ReefStreamer.ViewAbove);

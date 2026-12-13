@@ -48,8 +48,8 @@ public static class SpeckTuning
     public const float FromStart = 6f, Clearance = 0.5f;
     public const float PatchNoiseScale = 34f, PatchRadius = 4.2f, PatchSpacing = 10f, SpeckSpacing = 1.15f;
     public const int MaxBatchSpecks = 6;
-    /// <summary>A freed creature's chance of a speck, and what it is worth (Least to Most × DropWorth); a freed boss's specks.</summary>
-    public const float DropChance = 0.9f, DropWorth = 0.8f, BossSpecks = 1f;
+    /// <summary>What a freed creature's lumen is worth (Least to Most × DropWorth; always one, 0.269.0); a freed boss's specks.</summary>
+    public const float DropWorth = 0.8f, BossSpecks = 1f;
     /// <summary>(0.167.0) What stood for a healing orb (a den's, a prime's, a vase's, a vault's): specks worth about the orb's heal.</summary>
     public const float OrbWorth = 0.12f;
     /// <summary>Its light: faint, a small reach (it shows only the murklings near it), and how bright to the eye far off (the view).</summary>
@@ -222,15 +222,25 @@ public sealed partial class PlaneWorld
     {
         if (!Options.Specks) return;
         // (Gathered first, dropped after: dropping tells of it among the very events walked.)
-        List<(Vector2 At, float Worth)>? drops = null;
+        List<(Vector2 At, float Worth, bool Lumen)>? drops = null;
         foreach (var e in Events)
         {
-            if (e.Type == PlaneEventType.MobDefeated && SpeckRng.NextFloat() < SpeckTuning.DropChance)
-                (drops ??= new()).Add((e.Position, SpeckRng.Range(SpeckTuning.Least, SpeckTuning.Most) * SpeckTuning.DropWorth * MathF.Max(e.Worth, 1f)));
-            else if (e.Type == PlaneEventType.BossFreed) (drops ??= new()).Add((e.Position, SpeckTuning.BossSpecks));
+            if (e.Type == PlaneEventType.MobDefeated)
+                (drops ??= new()).Add((e.Position, SpeckRng.Range(SpeckTuning.Least, SpeckTuning.Most) * SpeckTuning.DropWorth * MathF.Max(e.Worth, 1f), true));
+            else if (e.Type == PlaneEventType.BossFreed) (drops ??= new()).Add((e.Position, SpeckTuning.BossSpecks, false));
         }
         if (drops is not null)
-            foreach (var (at, worth) in drops) DropSpecks(at, worth);
+            foreach (var (at, worth, lumen) in drops)
+            {
+                if (!lumen)
+                {
+                    DropSpecks(at, worth);
+                    continue;
+                }
+                // A freed creature's lumen (0.269.0): always one, still, at its middle, where its shell shatters around it.
+                AddSpeck(at, worth, Vector2.Zero);
+                Events.Add(new PlaneEvent(PlaneEventType.SpecksDropped, at, Vector2.Zero, worth));
+            }
         var her = Player.Position;
         for (int i = Specks.Count - 1; i >= 0; i--)
         {

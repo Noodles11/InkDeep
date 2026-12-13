@@ -9,6 +9,8 @@ public sealed partial class FiniteReef
     static readonly float[] SkyTargets = [0f, 0.70f, 0.62f, 0.54f, 0.47f, 0.39f, 0.31f, 0.23f, 0.16f, 0.08f, 0f, 0f];
     readonly byte[][] _sky = new byte[Bands + 1][];
     readonly float[] _skyShares = new float[Bands + 1];
+    /// <summary>Columns the sky is not cut through: the rock a clam stands against (0.267.0, SetPlaces).</summary>
+    readonly bool[] _skyKeep = new bool[Plane];
 
     public const int SkyWidth = Width, SkyHeight = Height;
     public static Vector2 SkyOrigin => new Vector2(MinCellX - 0.5f, MinCellZ - 0.5f) * ReefField.Cell;
@@ -67,7 +69,7 @@ public sealed partial class FiniteReef
             foreach (var (cell, _) in rank)
             {
                 if (left <= 0) break;
-                if (_density[offset + cell] >= 0f || openToSky[cell] || fixedRoof[cell] < y) continue;
+                if (_density[offset + cell] >= 0f || openToSky[cell] || fixedRoof[cell] < y || _skyKeep[cell]) continue;
                 bool fits = true;
                 for (int upper = MinSampleDepth; upper < y && fits; upper++)
                     fits = CanCarve(Layer(upper) + cell);
@@ -133,7 +135,7 @@ public sealed partial class FiniteReef
                 int next = cell + dx + dz * Width;
                 // Keep a full layer of roof here so carving the next shallower depth cannot open this column.
                 if (offered[next] || _density[offset + next] < 0f || _density[offset - Plane + next] < 0f
-                    || !CanCarve(offset + next)) continue;
+                    || !CanCarve(offset + next) || _skyKeep[next]) continue;
                 offered[next] = true;
                 waiting.Enqueue(next, priority[next]);
             }
@@ -166,7 +168,7 @@ public sealed partial class FiniteReef
             foreach (var (dx, dz) in Cardinal)
             {
                 int next = cell + dx + dz * Width;
-                if (!CanCarve(offset + next) || route[next] >= 0) continue;
+                if (!CanCarve(offset + next) || _skyKeep[next] || route[next] >= 0) continue;
                 route[next] = cell;
                 search.Enqueue(next);
             }

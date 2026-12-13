@@ -50,8 +50,8 @@ public partial class TopDownMain
         // (Its biome's ink: the muted reef's colour and pattern.)
         _camera.SetInkBiome(_map.Templated ? _map.Biome : OctoShoots.Core.Run.Biome.SunlitReef);
         _camera.SetShotLight(LightMemory.ShotSpread, LightMemory.ShotShown);
-        // (No paper grain over the picture, so the water reads clear: --grain lays it again.)
-        _fisheye.SetGrain(InkLook && args.Contains("--grain"));
+        // (No paper grain over the picture, so the water reads clear: --grain lays it again, and the minimal reef has it.)
+        _fisheye.SetGrain(InkLook && args.Contains("--grain") || ArtLook.IsMinimal);
         ShowcaseOn = _showcase;
         _wake = _showcase ? LeaksSealedShare : 0f;
         _waveRadius = 0f;

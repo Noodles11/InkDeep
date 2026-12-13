@@ -34,6 +34,29 @@ public class PlaneCombatTests
     }
 
     [Fact]
+    public void A_defeated_mob_always_leaves_its_lumen_at_its_middle()
+    {
+        var w = new PlaneWorld(Shared.Value, new Tuning(), options: new PlaneOptions { Corruption = false, Pufferlings = true, Specks = true });
+        var mob = w.Mobs[0];
+        w.Player.Position = w.Player.PrevPosition = mob.Position + Vector2.Normalize(new Vector2(1f, 0.3f)) * 3f;
+        if (!w.Clear(w.Player.Position, w.Radius)) w.Player.Position = w.Player.PrevPosition = mob.Position;
+        var before = w.Specks.ToHashSet();
+        PlaneEvent? defeat = null;
+        for (int i = 0; i < 600 && defeat is null; i++)
+        {
+            Vector2 aim = mob.Position - w.Player.Position;
+            w.Step(new PlaneInput { Aim = aim.LengthSquared() > 1e-4f ? Vector2.Normalize(aim) : Vector2.UnitX, Fire = true });
+            foreach (var e in w.Events) if (e.Type == PlaneEventType.MobDefeated) defeat = e;
+        }
+        Assert.NotNull(defeat);
+        // One lumen, freed where the creature was, not flung (the shell's shatter shows it there: ShatterView; her pull
+        // may already draw it a hair).
+        var lumen = Assert.Single(w.Specks, s => !before.Contains(s));
+        Assert.True(Vector2.Distance(defeat.Value.Position, lumen.Position) < 0.05f);
+        Assert.True(lumen.Velocity.Length() < 0.25f * SpeckTuning.Fling, $"flung at {lumen.Velocity.Length()}");
+    }
+
+    [Fact]
     public void HerShotsDefeatAMobAndItNeverComesBack()
     {
         var w = World();

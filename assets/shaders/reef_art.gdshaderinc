@@ -381,7 +381,7 @@ float art_rim(vec3 local, vec3 n, float hw) {
 
 // Light in bands (looks 1–3): soft-edged steps, as a painter states light and shade, not a smooth photographic ramp.
 float art_light(float ndl) {
-	if (reef_art <= 0) return ndl;
+	if (reef_art <= 0 || reef_art == 8) return ndl;
 	// Watercolour: next to flat, a wash has no modelling.
 	if (reef_art == 7) return mix(0.82, 1.0, smoothstep(0.05, 0.6, ndl));
 	// Two tones, the step between them soft.

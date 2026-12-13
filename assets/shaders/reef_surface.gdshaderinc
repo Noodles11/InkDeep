@@ -218,3 +218,19 @@ float reef_show_skin(inout ReefSkin s, ReefSkin nat, vec3 world, vec3 cam) {
 	if (passage_clear_water) s.emission = min(s.emission, vec3(0.38));
 	return show;
 }
+
+// The minimal reef (`--look=8`, ArtLook.Minimal): all the rock one flat colour, a cool slate drained to ash as the
+// depth's menace rises (corruption greys the world), told apart only by its height: the deeper under her plane, the
+// darker and nearer the deep water. No relief, texture, glow of its own or caustics; her light shows it as it shows
+// the painted reef. (In the reef volume topdown_post repaints it: visual_study's paint_minimal.)
+vec3 art_minimal_rock() {
+	return mix(vec3(0.16, 0.2, 0.26), vec3(0.15, 0.15, 0.15), clamp(reef_menace, 0.0, 1.0));
+}
+
+void art_minimal(inout ReefSkin s, vec3 local, vec3 n) {
+	s.albedo = mix(art_minimal_rock(), reef_water_deep * 0.35, 0.9 * smoothstep(0.0, 16.0, -local.y));
+	s.emission = vec3(0.0);
+	s.normal = n;
+	s.rough = 1.0;
+	s.caustic = 0.0;
+}

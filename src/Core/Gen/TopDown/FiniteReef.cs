@@ -483,9 +483,41 @@ public sealed partial class FiniteReef
             return false;
         }
 
+        // (0.267.0) The clam stands in her water against the rock, on a shelf of it: carved into a pocket it lay under the
+        // pocket's roof and her plane's rock cap, out of sight. A pocket only where no wall fits.
+        bool AddShelf()
+        {
+            foreach (var (at, _) in water)
+            {
+                if (reserved.Any(other => Vector2.DistanceSquared(at, other) < 8.4f * 8.4f)) continue;
+                foreach (var (x, z) in Directions)
+                {
+                    // Toward the wall: water a cell in, rock two cells in (the clam's 2.5 m half nearly touches it); open
+                    // before it, and along the wall to one side (not a pocket).
+                    var wall = Vector2.Normalize(new Vector2(x, z));
+                    var side = new Vector2(-wall.Y, wall.X);
+                    bool Open(Vector2 p) => Water(Snap(p), y);
+                    if (!Open(at + wall) || Open(at + wall * 2f) || !Open(at - wall * 2f) || !Open(at - wall * 3f)
+                        || !Open(at + side) || !Open(at - side) || !Open(at + side * 2f) && !Open(at - side * 2f)) continue;
+                    // Its shelf and the wall it stands against stay rock (the sky, cut later through every shallower depth, keeps
+                    // off them).
+                    for (int k = -1; k <= 3; k++)
+                    for (int s = -1; s <= 1; s++)
+                        if (InLattice((long)MathF.Round(at.X + wall.X * k + side.X * s), (long)MathF.Round(at.Y + wall.Y * k + side.Y * s), y))
+                            _skyKeep[At(Snap(at + wall * k + side * s), y) - offset] = true;
+                    // Its shelf: the rock at the step under her plane, under the clam and into the wall it stands against.
+                    relief.Add(new Relief(at + wall * 0.6f, new Vector2(2.4f, 2f), MathF.Atan2(wall.Y, wall.X), 1));
+                    places.Add(new ReefPlace(PoiKind.TreasureCave, Meters(at), 1.6f * ReefField.Cell) { Facing = -wall });
+                    reserved.Add(at);
+                    return true;
+                }
+            }
+            return false;
+        }
+
         if (!AddAlcove(PoiKind.Shop, 5.2f, 3.6f, 8.4f))
             AddAlcove(PoiKind.Shop, 3.8f, 2.85f, 6f, compact: true);
-        if (!AddAlcove(PoiKind.TreasureCave, 2.8f, 2.2f, 8.4f))
+        if (!AddShelf() && !AddAlcove(PoiKind.TreasureCave, 2.8f, 2.2f, 8.4f))
             AddAlcove(PoiKind.TreasureCave, 2.4f, 2f, 6f, compact: true);
 
         foreach (var kind in new[] { PoiKind.ShellCache, PoiKind.Relic })

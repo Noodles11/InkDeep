@@ -112,6 +112,34 @@ public sealed class FiniteReefTests
     }
 
     [Theory]
+    [InlineData(0L)]
+    [InlineData(4321L)]
+    [InlineData(59862L)]
+    [InlineData(1L << 30)]
+    // (0.267.0) A clam carved into a pocket of the rock lay under its roof and her plane's rock cap: out of sight.
+    public void TheClamStandsInOpenWaterAgainstTheRockOnAShelf(long seed)
+    {
+        var reef = FiniteReef.For((ulong)seed);
+        for (int band = 1; band < Crossover.FinalDepth; band++)
+        {
+            int y = band * Steps;
+            var place = Assert.Single(reef.Places(band), p => p.Kind == PoiKind.TreasureCave);
+            var facing = Assert.NotNull(place.Facing);
+            var at = place.At / ReefField.Cell;
+            var side = new Vector2(-facing.Y, facing.X);
+            bool Water(Vector2 c) => reef.Sample((long)MathF.Round(c.X), (long)MathF.Round(c.Y), y) < 0f;
+            string where = $"depth {band} at {place.At}";
+            // Its own place and the water before it and to both sides are open: not a pocket.
+            Assert.True(Water(at) && Water(at + facing * 2f) && Water(at + facing * 3f), $"{where}: open before it");
+            Assert.True(Water(at + side * 2f) || Water(at - side * 2f), $"{where}: open along the wall");
+            // Rock behind it within two cells (4 m): it stands against the wall, half a clam off it.
+            Assert.False(Water(at - facing * 2f), $"{where}: against the rock");
+            // And a shelf of rock right under it, at the step below her plane.
+            Assert.True(reef.Sample((long)MathF.Round(at.X), (long)MathF.Round(at.Y), y + 1) > 0f, $"{where}: on a shelf");
+        }
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void RockReservesTheOuterShellAcrossAllSlices(bool crossoverRock)

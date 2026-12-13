@@ -32,7 +32,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (reef_art == 7 || lf_portal_cut(world_pos, FRAGCOORD.xy)) discard;
+	if (reef_art == 7 || reef_art == 8 || lf_portal_cut(world_pos, FRAGCOORD.xy)) discard;
 	float u = COLOR.a;
 	float across = UV.x * 2.0 - 1.0;
 	// Ruffled margins: the blade's edge waves in and out along it.

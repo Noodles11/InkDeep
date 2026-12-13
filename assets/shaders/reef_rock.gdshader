@@ -28,7 +28,7 @@ void vertex() {
 
 // An art direction under study (reef_art.gdshaderinc): the reef painted another way.
 void art(inout ReefSkin s, vec3 local, float hw, float px) {
-	if (reef_art <= 0) return;
+	if (reef_art <= 0 || reef_art == 8) return;
 	vec3 w = lf_pattern(local);
 	s.albedo = art_paint(s.albedo, w, local, s.normal, reef_water_deep, reef_rock, reef_sand);
 	s.albedo = mix(s.albedo, s.albedo * 0.4 + vec3(0.85, 0.82, 0.74) * 0.6, art_rim(local, s.normal, hw));
@@ -46,6 +46,10 @@ void fragment() {
 	ReefSkin s = reef_surface(local, normalize(world_normal), TIME, px);
 	ReefSkin nat = s;
 	if (reef_art == 7) s.normal = normalize(world_normal);
+	if (reef_art == 8) {
+		art_minimal(s, local, normalize(world_normal));
+		nat = s;
+	}
 	art(s, local, fwidth(local.y), px);
 	// Watercolour (look 7): the simple wash is the reef as her light shows it (nat): no fine relief, no glow of its
 	// own. All that lies under the walls' line is the water's dark wash. Out of her light the reef is held near the

@@ -130,3 +130,22 @@ vec3 paint_reef(vec3 world, float height, vec3 normal, float raw_value, float ho
 	ink += ash * max(reef_awake(world) * 0.12, reef_wave_front(world) * 0.25) * broken;
 	return min(ink * (1.0 - reef_dark * 0.23), vec3(0.43));
 }
+
+// The minimal reef (`--look=8`, ArtLook.Minimal): paint_reef without its stone's wash, streaks, grit or fans. All the
+// rock one flat colour, a cool slate drained to ash as the menace grows, told apart only by its height: the deeper under
+// her plane, the nearer the open deep's colour (deep), reached a band down (7 m), smoothly (no layers); her light on it
+// as on the painted reef.
+vec3 minimal_stone() {
+	return mix(vec3(0.07, 0.085, 0.11), vec3(0.07, 0.068, 0.066), clamp(reef_menace * 1.2, 0.0, 1.0));
+}
+
+vec3 paint_minimal(vec3 world, float height, vec3 normal, float light, vec3 direction, vec3 deep) {
+	float threat = clamp(reef_menace * 1.2, 0.0, 1.0);
+	vec3 stone = minimal_stone();
+	vec3 ink = mix(stone, deep, smoothstep(0.3, 7.0, -height));
+	float incident = max(dot(normal, direction), 0.0);
+	float reach = 1.0 - exp(-max(light, 0.0) * mix(1.75, 2.35, threat));
+	ink += (stone * 2.0 + 0.06) * her_show_light * reach * (0.3 + 1.14 * incident);
+	ink += stone * max(reef_awake(world) * 0.12, reef_wave_front(world) * 0.25);
+	return min(ink * (1.0 - reef_dark * 0.23), vec3(0.43));
+}

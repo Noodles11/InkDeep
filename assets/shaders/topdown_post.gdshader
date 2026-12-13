@@ -74,6 +74,8 @@ uniform float aberration = 0.0;
 // An art direction under study (reef_art.gdshaderinc, docs/ART-LOOKS.md): painted, depth is told by flat layers of
 // water, not by a lens's blur (look 4: by felt-tip stippling, the water a light veil; 0 and 5: the game's own water).
 global uniform int reef_art;
+// (The minimal reef, look 8, is the painted reef to the post: only its surfaces differ.)
+#define post_art (reef_art == 8 ? 0 : reef_art)
 // The showcase reef (reef_show.gdshaderinc, docs/VISUAL-SHOWCASE.md): its colours kept through the water, her light
 // whiter (its reef_showcase global comes with the include).
 // The game's look (CameraRig.SetShowcase): a thick fog under her plane (below_fog: how much of it, thickening over
@@ -525,7 +527,9 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 	float value = dot(raw, vec3(0.26, 0.56, 0.18));
 	float light = reef_darkness_on ? beam_coverage * rs_height(world, swim_level + RS_PLANE) : reef_lit(world, eye);
 	float hollow = hole_at(world);
-	vec3 reef = paint_reef(world, h, normal, value, hollow, light, to_light / max(length(to_light), 0.01), rock_hue, water_hue);
+	bool minimal = reef_art == 8 && reef_volume > 0.5;
+	vec3 reef = minimal ? paint_minimal(world, h, normal, light, to_light / max(length(to_light), 0.01), layer_sea(water_hue) * layer_water * layer_sink)
+		: paint_reef(world, h, normal, value, hollow, light, to_light / max(length(to_light), 0.01), rock_hue, water_hue);
 	vec3 paint = reef;
 	bool object = packed_normal.a > 0.5 / 255.0 && packed_normal.a < 254.5 / 255.0;
 	// Only rock takes the reef's paint: the rock shaders mark it with roughness 0 (stored as 0, or 1 once flagged
@@ -541,7 +545,19 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 		float ink = clamp((value - 0.03) / 0.24, 0.0, 1.0);
 		paint = mix(reef * 0.85, reef * 1.8 + vec3(0.035, 0.04, 0.045), ink);
 	}
-	if (reef_volume > 0.5) {
+	// The minimal reef: what lies under her plane as paint_minimal has it (no layers); the cut at her plane, either the
+	// volume's (reef_view.y over it) or her plane's own (reef_plane_cap), its rock's colour dark, its fine-liner and
+	// hatching (read back from how light the cut is drawn, as above) the rock's colour lit; rock over it near-black. Her
+	// light lifts both.
+	if (minimal && !object) {
+		float under = reef_plane_y - swim_level - h;
+		bool cut = normal.y > 0.97 && (abs(under + reef_view.y) < 0.06 || abs(under) < 0.05);
+		if (cut) {
+			float ink = clamp((value - 0.03) / 0.24, 0.0, 1.0);
+			paint = minimal_stone() * mix(0.45, 3.2, ink) * (1.0 + 1.5 * clamp(light, 0.0, 1.0));
+		} else if (under <= 0.0)
+			paint = mix(reef, minimal_stone() * 0.3, 1.0 - clamp(light, 0.0, 1.0));
+	} else if (reef_volume > 0.5) {
 		// (0.144.0) The reef in flat layers of brightness (the deeper, the darker): a step every study_layer_step metres
 		// under her plane, each darker and hazier, flattened toward the deep water's colour; the last ones sink into the
 		// void. Over her plane the rock is a near-black silhouette (still seen through its grain), her light still on it.
@@ -827,7 +843,8 @@ vec3 reveal_paint(vec3 col, vec2 at, vec4 beam, vec3 beam_hue) {
 	float direct = reef_light_coverage(strength);
 	float reveal = mix(sky, 1.0, direct);
 	vec3 tint = mix(vec3(1.0), hue, 0.64 * direct * (1.0 - 0.65 * sky));
-	vec3 lit = col * mix(dark_arena ? 0.0 : 0.035, 1.0, reveal) * tint;
+	// (The minimal reef keeps a little more of its unlit rock, so its contours are almost seen in the darkest depths.)
+	vec3 lit = col * mix(dark_arena ? 0.0 : reef_art == 8 ? 0.08 : 0.035, 1.0, reveal) * tint;
 	return lit + beam.rgb + point_light.rgb * (0.16 / (1.0 + 0.20 * point_light.a));
 }
 
@@ -993,22 +1010,22 @@ void fragment() {
 	// Painted, the depths below her are stated as flat layers of water (each a step deeper, hazier), barely blurred.
 	float layered = below;
 	// (Watercolour, look 7: its own water, below.)
-	bool paper = reef_art == 7;
+	bool paper = post_art == 7;
 	// (Water: all that lies under the walls' line, as the reef's surface paints it, reef_art.gdshaderinc's art_water.)
 	float paper_deep = !paper ? 0.0 : open_deep ? 1.0 : 1.0 - smoothstep(0.06, 0.14, h);
-	if (reef_art > 0 && reef_art != 4 && reef_art != 5 && !paper && !open_deep) {
+	if (post_art > 0 && post_art != 4 && post_art != 5 && !paper && !open_deep) {
 		float x = below / 2.2;
 		layered = (floor(x) + smoothstep(0.8, 1.0, fract(x))) * 2.2;
 	}
 	// The deeper, the softer: a few metres down (a shallow seabed's dunes) only a little, its full blur by about 14 m.
 	// Drawn in felt tip (look 4), the deep is not blurred at all: the stippling states it.
-	float lod = below_blur * (reef_art == 4 ? 0.0 : reef_art > 0 && reef_art != 5 ? 0.12 : 1.0) * (below > 0.0 ? 0.2 + 0.8 * smoothstep(0.0, 14.0, below) : 0.0) * smoothstep(0.0, 0.8, below)
+	float lod = below_blur * (post_art == 4 ? 0.0 : post_art > 0 && post_art != 5 ? 0.12 : 1.0) * (below > 0.0 ? 0.2 + 0.8 * smoothstep(0.0, 14.0, below) : 0.0) * smoothstep(0.0, 0.8, below)
 		+ above_blur * smoothstep(0.0, 9.0, above);
 	float peak = open_deep ? 0.0 : smoothstep(peak_from, peak_from + peak_span, h);
 	lod += peak_blur * peak;
 	// Watercolour: the walls stay crisp at every height; all that lies under her plane runs soft, wet into wet.
 	if (paper) lod = paper_blur * smoothstep(0.5, 4.0, below);
-	if (reef_water_fx && !open_deep && (reef_art == 0 || reef_art == 5)) lod += 0.65 * smoothstep(0.9, 10.0, reef_gap);
+	if (reef_water_fx && !open_deep && (post_art == 0 || post_art == 5)) lod += 0.65 * smoothstep(0.9, 10.0, reef_gap);
 	vec3 col = blurred(suv, lod);
 	// Blasts' marks: inside each, the picture smeared in toward its middle (a zoom blur), strongest at its heart,
 	// softening out to its rim and fading as it ages â€” painterly, never a bright disc.
@@ -1031,7 +1048,7 @@ void fragment() {
 
 	// Felt tip and highlighter (look 6): the marker's flat tones, and the felt tip's line round every silhouette. Laid on
 	// before the water, so what lies deep has its line softened by the water over it, as all else there.
-	if (reef_art == 6 && !open_deep) {
+	if (post_art == 6 && !open_deep) {
 		float reef = max(smoothstep(0.9, 2.2, below), smoothstep(0.6, 2.0, above));
 		col = art_marker_fill(col, mix(1.25, 0.85, reef), 1.0 - reef);
 		// The boldest line on what is at her plane (the creatures, the bosses); the floor's own things under it lightly,
@@ -1042,7 +1059,7 @@ void fragment() {
 	}
 
 	// How much water this pixel is seen through (the painted looks: as deep as it lies).
-	bool one_reef = (reef_art == 0 || reef_art == 5 || paper) && !open_deep;
+	bool one_reef = (post_art == 0 || post_art == 5 || paper) && !open_deep;
 	float seen = !floor_fog ? 0.0 : one_reef ? mix(reef_water, below, smoothstep(far_water, far_water + 6.0, below)) : layered;
 	// Everything is seen through water: reds fade and a turquoise in-scatter rises with the water between the sea
 	// surface and what this pixel shows.
@@ -1060,10 +1077,10 @@ void fragment() {
 	vec3 water = mix(reef_water_deep, reef_murk, smoothstep(2.0, 16.0, seen));
 	if (reef_biome_on > 0.5 && reef_volume > 0.5)
 		water = study_grade(water, 0.85, water_hue);
-	float veil = mix(0.18, 0.5, reef_fog) * (reef_art > 0 && reef_art != 5 && !paper ? 0.7 : 1.0);
+	float veil = mix(0.18, 0.5, reef_fog) * (post_art > 0 && post_art != 5 && !paper ? 0.7 : 1.0);
 	float fog = smoothstep(0.0, 1.8, seen) * (veil + (0.85 - veil) * (1.0 - exp(-seen * deep_fog * (0.6 + reef_fog))));
 	// Drawn in felt tip (look 4), the water a lighter veil, so the stippling under it still reads.
-	if (reef_art == 4) fog *= 0.55;
+	if (post_art == 4) fog *= 0.55;
 	// The water she lights is a thinner veil over what she shows, never none: what lies deeper still sinks into the water
 	// in her light, so the reef keeps its depth round her.
 	col = mix(col, water, min(fog * biome_haze, 0.96) * (1.0 - 0.45 * lit));
@@ -1110,7 +1127,7 @@ void fragment() {
 		// Only where her light reaches: the reef's walls and rises keep it from what lies behind them.
 		float pool = exp(-pow(d / (her_glow.w * 0.55), 2.0)) * k * her_sight(world);
 		vec3 warm = her_warm;
-		if (reef_art == 6) {
+		if (post_art == 6) {
 			// A highlighter's wash: flat to its edge, the edge a little ragged, the colour vivid.
 			float r = d / (her_glow.w * 0.45) + (value_noise(world.xz * 1.3) - 0.5) * 0.12;
 			pool = (1.0 - smoothstep(0.78, 0.9, r)) * k * her_sight(world);
@@ -1151,9 +1168,9 @@ void fragment() {
 	float ign = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	// (The drawn look's bubbles' halos are stronger, for their fluorescence; her own glow in the water fainter and
 	// nearer white, so the floor round her is not washed orange.)
-	float glow_boost = reef_art == 6 ? 1.35 : 1.0;
-	vec3 her_tint = reef_art == 6 ? mix(her_warm, vec3(1.0), 0.4) : mix(her_warm, vec3(0.95, 0.97, 1.0), 0.55 * reef_showcase);
-	float her_k = reef_art == 6 ? 0.55 : 1.0;
+	float glow_boost = post_art == 6 ? 1.35 : 1.0;
+	vec3 her_tint = post_art == 6 ? mix(her_warm, vec3(1.0), 0.4) : mix(her_warm, vec3(0.95, 0.97, 1.0), 0.55 * reef_showcase);
+	float her_k = post_art == 6 ? 0.55 : 1.0;
 	// (The ink look: her light a sunset, by how far from her each point of her plane lies.)
 	if (ink_look > 0.0 && her_light_at.w > 0.0)
 		her_tint = mix(her_tint, ink_sunset(distance(on_layer.xz, her_light_at.xz) / her_light_at.w), ink_look);
@@ -1247,7 +1264,7 @@ void fragment() {
 	}
 
 	// The sheet's paper (look 6): a fine tooth, and the faint unevenness of a wash dried on it.
-	if (reef_art == 6) {
+	if (post_art == 6) {
 		float tooth = hash12(floor(FRAGCOORD.xy * 0.5));
 		float wash = value_noise(FRAGCOORD.xy * 0.006) * 0.6 + value_noise(FRAGCOORD.xy * 0.02 + 9.0) * 0.4;
 		col *= 0.955 + 0.05 * tooth + 0.06 * (wash - 0.5);
@@ -1332,7 +1349,7 @@ void fragment() {
 	// contrast).
 	vec2 d = (uv - 0.5) * vec2(VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, 1.0);
 	float v = smoothstep(0.32, 1.05, length(d) * 1.3);
-	col = mix(col, reef_murk * 0.25, v * reef_vignette * (reef_art == 6 ? 1.3 : 1.0));
+	col = mix(col, reef_murk * 0.25, v * reef_vignette * (post_art == 6 ? 1.3 : 1.0));
 	// A big-merge kill lifts the screen's edges toward white for an instant (never its middle).
 	col = mix(col, vec3(1.0, 0.97, 0.9), edge_flash * 0.55 * smoothstep(0.45, 1.15, length(d) * 1.3));
 
@@ -1348,7 +1365,7 @@ void fragment() {
 		float g = dot(textureLod(screen_tex, uv, 0.0).rgb, vec3(0.3, 0.6, 0.1));
 		col = vec3(g * 0.35) + vec3(0.9, 0.8, 0.1) * sun_lit(world) * 0.35 + vec3(1.0, 0.35, 0.0) * her_vis(world) * smoothstep(her_light_at.w, her_light_at.w * 0.8, distance(world, her_light_at.xyz)) * 0.6;
 	}
-	if (debug_view == 7) col = vec3(art_outline(uv, FRAGCOORD.xy, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE)) * (reef_art == 6 ? vec3(1.0, 0.2, 0.2) : vec3(0.2, 1.0, 0.2));
+	if (debug_view == 7) col = vec3(art_outline(uv, FRAGCOORD.xy, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, VIEWPORT_SIZE)) * (post_art == 6 ? vec3(1.0, 0.2, 0.2) : vec3(0.2, 1.0, 0.2));
 	ALBEDO = max(col, vec3(0.0));
 	}
 }

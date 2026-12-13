@@ -211,7 +211,10 @@ The seeded openings form patches. The generator preserves existing dive shafts a
 - **Plankton blooms** glow in response to light. Each bloom drifts as one cyan cloud with a fine grain and wisps
   that feather out into the surrounding water (0.213.0).
 - **Clams** (`PlaneClams.cs`, `ClamRoomView`): (0.263.0) every reef depth but the boss's holds one clam with a pearl,
-  the one in its carved clam alcove; now and then (8%, 6% more a point of luck, at most 45%:
+  the one standing against its rock (0.267.0, `FiniteReef.SetPlaces`: in her plane's open water, the wall two cells
+  (4 m) behind it, so the clam nearly touches the rock, water before it and along the wall, on a shelf of rock at the
+  step under her plane, and no sky cut through its wall or shelf; before, it lay in an alcove carved into the rock,
+  under its roof and her plane's rock cap, out of sight: an alcove still where no wall fits); now and then (8%, 6% more a point of luck, at most 45%:
   `LuckTuning.SecondClam`) a second (unguarded since 0.264.0: it opens in her light like the first). Further clams
   (the open sea's) hold murklings. Light opens a clam once and for good. Its upper valve swings back and the pearl spills its light,
   or a murkling comes out at her. A loose pearl casts its colours and pattern on the floor.
@@ -521,7 +524,8 @@ emptied, it is freed, leaving a core of light.
     - On a finite level, thirty lie in open water, six more per depth. Seeded noise groups them into schools of up to
       six with open water between. In the open sea, the same density field sets each tile's share. They start at least
       6 m away. Their hearts keep a minimum screen size as the camera moves away.
-    - A freed creature drops some 90% of the time (worth 0.016–0.048). A freed boss drops a whole lumen.
+    - A freed creature always leaves one, still, at its middle (worth 0.016–0.048; 0.269.0). A freed boss drops a whole
+      lumen.
       Drops fill up to six nearby specks and keep their full lumen value (0.219.0).
     - Each is a steady, round gold-white dot (`SpeckView`, `light_mote.gdshader`). It lights roughly 1.5 m of the reef
       around it, even in open water. The light falls off toward the edge and stops at obstacles. A dormant Murkling's
@@ -709,6 +713,26 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.269.0, defeated creatures shatter.** A creature freed by her light now breaks into Voronoi shards of glossy ink,
+  hairlines of light along their cracks, lit by the lumen freed at its middle, that fly apart, tumble, cool to ash and
+  dither away within 1.2 s (`ShatterView`). That lumen is the one to gather: every freed creature now leaves exactly
+  one, still, at its middle (no more chance of none, no fling).
+- **0.268.0, a minimal reef to compare.** `--look=8` draws the reef as plainly as it can be, the game otherwise
+  unchanged (its generation, boundaries, crystals, places and light as they are): all the rock one colour, a cool slate
+  draining to ash with the depth's menace, its depth told only by a smooth gradient into the deep; the cut through the
+  rock at her plane hatched along its edge with a fine-liner, as the old cutout's cap was; no decoration (habitat
+  things, coral, plants, kelp); the ink look's paper grain over the picture; the darkest depths a little less dark
+  where unlit, so the rock's contours are almost seen (docs/ART-LOOKS.md, look 8).
+- **0.267.0, the reef's clam stands in sight, and explosions boom and hits splat.** A reef depth's pearl clam no
+  longer lies in an alcove carved into the rock, under its roof and her plane's rock cap where it could not be seen or
+  found: it stands in her water against a wall, nearly touching the rock, on a shelf of rock beneath it
+  (`FiniteReef.SetPlaces`; the sky openings cut later keep off its wall and shelf). `--at=reef-clam` now starts her
+  in front of it instead of six metres west (often inside the rock behind the old alcove). Every explosion (ink
+  bombs, creatures of ink bursting, Blightroots, Thumpsquirts, a boss's ink sac, geysers, the Pistol Shrimp's bang and
+  light bombs) plays one new sound, `rocket.wav`, louder the bigger and nearer, in place of the ink bomb's splat and
+  the light bomb's snap. A creature struck by her light plays `wet_splat.wav` in place of the kick, a crystal
+  shattering `glass_shatter.mp3`, a lumen gathered `lumen_shine.mp3`, and a mob waking an underwater cry
+  (`mob_wake.ogg`, on the new `MurklingWoke` event and on `MobNoticed`).
 - **0.266.0, a deep reef runs about four times faster.** Measured on a Depth 10 reef with `--dbg-perf` (no vsync):
   13 to ~51 frames a second in the editor's Debug build, ~55-60 built for release, with nothing in the picture
   changed. Her beam set its shadow as a global shader texture
@@ -1371,6 +1395,16 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
   and drawn on to where it struck. A hit sprays neon streaks back toward her in a narrow fan (`CombatView.Spray`),
   and a creature struck shows a small white-hot spark where the shot went in, gone in a few frames (`CombatView.Spark`,
   0.242.0; it replaced the line left in its jelly and the neon spray of 0.219.0). The welding sparks of 0.217.0 are gone.
+  A creature defeated (0.269.0, `ShatterView`, `shatter.gdshader`) breaks apart: its outline (its `Outline` radius, a
+  ragged 14-gon) cut into 6-12 Voronoi shards (`VoronoiCells`), each a thin slab domed like its shell, glossy ink with a
+  hairline of light along its cracks. The lumen it held is freed at its middle that same step and stays there to be
+  gathered: every creature freed leaves exactly one, still, where it was (`StepSpecks`; before, a 90% chance of specks
+  flung out of it). It flares as the shell breaks (a `LightMote` over it) and is what lights the shards: the faces
+  turned to it, by their distance from it. They fly out from where it was and on
+  along the blow, slowed by the water within the second, tumbling and sinking a little; the cracks cool, the ink drains
+  to ash, and each shard is dithered away (a 4x4 ordered dither) at its own moment, all gone in 1.2 s. One mesh and one
+  draw a burst (at most 16 at once), drawn after the water's post so her beam does not wash the ink; each frame only
+  its age is set. `--dbg-shatter` breaks one in her beam every 90 frames of a capture.
 - **Her light as physics (0.72.0, phase 1 of proposals/LIGHT-WORLD.md):** her light has a spectrum (red 640, green
   530, blue 465 nm), so a wavelength, a frequency and a photon energy; a coherence; and each biome's water and rock are
   matter (`PlaneOptics.cs`, `BiomeOptics`; `PlaneOptions.Optics`, on in the crossover). The full rules are in
@@ -1466,11 +1500,21 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
     onto the place once that is on the screen, fading as she arrives. Signs: "$" a shop, "*" a treasure cave, "o" a
     shell cache, "%" a crab's deal, "^" a shrine, "+" a light spring, "X" the boss's arena while its boss waits.
   - **Its sounds** (`Sfx`, `audio/sfx/CREDITS.md`): a squish as her light strikes, a bloop as a murkling emerges
-    (fainter the farther off), a swish as she dashes, a big bubble as a vault pops, a wet splat as an ink bomb lands.
+    (fainter the farther off), a swish as she dashes, a big bubble as a vault pops, and a boom for every explosion (0.267.0: `rocket.wav`, `Sfx.PlayRocket`):
+    each event `Blast` counts as one (an ink bomb, a creature of ink bursting, a Blightroot, a Thumpsquirt, a boss's
+    ink sac, a geyser, the Pistol Shrimp's bang) at −8 dB + 8 dB × its size, and a light bomb at −2 dB, fainter the
+    farther off (`Heard`), at most one every 80 ms. The Starburst Gland's burst, which comes with nearly every shot,
+    stays silent. A crystal (a charge stone) shattering breaks like glass (0.267.0: `glass_shatter.mp3`,
+    `Sfx.PlayShatter`, −4 dB, in place of a high synth "merge"). A lumen gathered shines (0.267.0: `lumen_shine.mp3`,
+    `Sfx.PlayShine`, −8 dB, at most one every 120 ms, in place of a soft synth chime). A mob waking cries out, muffled
+    by the water (0.267.0: `mob_wake.ogg`, an elephant's scream pitched down, low-passed, warbled and echoed;
+    `Sfx.PlayWake`, −4 dB, fainter the farther off, at most one every 400 ms): a murkling as it wakes
+    (`MurklingWoke`, raised when its light lock or a hit first activates it) and any other mob noticing her
+    (`MobNoticed`).
     Since 0.86.0 her shots are heard one by one (`Sfx.PlayShots`): for each projectile of a volley a 0.32 s slice of
     `audio/sfx/shots.mp3` from a random place in it, faded in and out, 25 ms apart, a touch apart in pitch, at −8 dB (−15 before 0.135.0)
-    (−3 dB more each time the count doubles); it replaces the recorded pops. A creature her light hits kicks
-    (`kick-hit.mp3`, `Sfx.PlayKick`, −8 dB, in place of the squish, which bosses and vases keep), and one she defeats
+    (−3 dB more each time the count doubles); it replaces the recorded pops. A creature her light hits splats
+    (`wet_splat.wav` since 0.267.0, `kick-hit.mp3` before; `Sfx.PlayKick`, −4 dB, in place of the squish, which bosses and vases keep), and one she defeats
     goes down (`mob-down.mp3`, `Sfx.PlayMobDown`, −6 dB); each at most once a step (0.87.0). The going-down is pitched
     by the creature's full health (0.88.0, `Sfx.DownPitch`, from the defeat event's `Health`): a basic murkling's at its
     own pitch, three semitones lower each time the health doubles and higher for smaller ones (×0.5 to ×1.6); the
