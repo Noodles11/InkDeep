@@ -38,7 +38,7 @@ public partial class FloraView : Node3D
     readonly List<(LightRoom Room, MeshInstance3D Orb, StandardMaterial3D Glow)> _hearts = new();
     float _time;
 
-    static StandardMaterial3D Body(Color c, float rough = 0.85f) => new() { AlbedoColor = c, Roughness = rough };
+    static StandardMaterial3D Body(Color c, float rough = 0.85f) => new() { AlbedoColor = c, Roughness = OctoShoots.Game.Fx.ArtLook.Rough(rough) };
 
     /// <summary>One halo material a colour, shared (its gradient texture was made afresh for every plant).</summary>
     static readonly Dictionary<Color, StandardMaterial3D> Halos = new();

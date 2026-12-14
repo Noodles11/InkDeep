@@ -274,6 +274,42 @@ float value_noise(vec2 p) {
 	return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 
+// The minimal reef's paper (look 8, 0.270.0): the scene drawn on watercolour paper. The sheet a blue-green drained to grey
+// as the menace grows; the rock on it in one pigment, granulated: dots set closer where it is denser, settling in the
+// paper's hollows, so a shape reads as a smooth gradient of dots inside its outline. All fixed to the world.
+vec3 paper_tint() {
+	// (Linear: a soft sea-green sheet, sRGB about 0.51 0.65 0.63, down to a grey of about 0.3.)
+	return mix(vec3(0.22, 0.38, 0.36), vec3(0.07, 0.072, 0.075), smoothstep(0.0, 1.0, clamp(reef_menace * 1.2, 0.0, 1.0)));
+}
+
+vec3 paper_pigment() {
+	return mix(vec3(0.004, 0.045, 0.075), vec3(0.008, 0.008, 0.009), smoothstep(0.0, 1.0, clamp(reef_menace * 1.2, 0.0, 1.0)));
+}
+
+// Cold-pressed paper's tooth (0 a hollow, 1 a crest): rounded bumps a few pixels across, finer ones on them.
+float paper_tooth(vec2 wp) {
+	return value_noise(wp * 6.0) * 0.45 + value_noise(wp * 14.0 + 3.1) * 0.35 + value_noise(wp * 29.0 + 7.7) * 0.2;
+}
+
+// Whether passage_normals' alpha holds this roughness: a stamp's (a plant, a fish: ArtLook.Stamp) or a crystal's
+// (ChargeStoneView). (Godot 4.7 keeps it as the roughness itself, flipped to 1 minus it for what moves: read back so for
+// the tags, both under a half.)
+bool paper_tagged(float stored, float tag) {
+	return abs((stored > 0.5 ? 1.0 - stored : stored) - tag) < 1.5 / 255.0;
+}
+
+// Pigment at this density (0 bare paper, 1 full) laid on the sheet as granulated dots, in that pigment.
+vec3 paper_paint_in(float density, vec2 wp, vec3 pigment) {
+	float grain = value_noise(wp * 24.0 + 11.0) * 0.6 + value_noise(wp * 47.0 + 23.0) * 0.4;
+	// (The noise spread out to the whole range, so the dots thin over the whole of a gradient; and a thin wash paler too.)
+	float n = clamp((mix(grain, 1.0 - paper_tooth(wp), 0.35) - 0.5) * 2.0 + 0.5, 0.0, 1.0);
+	density = clamp(density, 0.0, 1.0);
+	float dots = smoothstep(n - 0.15, n + 0.15, mix(-0.1, 1.1, density));
+	return mix(paper_tint(), pigment, dots * mix(0.25, 1.0, density));
+}
+
+vec3 paper_paint(float density, vec2 wp) { return paper_paint_in(density, wp, paper_pigment()); }
+
 // How far into the view this pixel's surface lies (metres).
 float view_depth(vec2 at, mat4 inv_projection) {
 	vec4 v = inv_projection * vec4(at * 2.0 - 1.0, texture(depth_tex, at).r, 1.0);
@@ -505,6 +541,23 @@ float study_layer(float under) {
 	return floor(x) + smoothstep(0.9, 1.0, fract(x));
 }
 
+// The minimal reef's pigment density at a point of the screen (0.270.0): rock over her plane full (its flat tops a little
+// thinner, so a mass darkens toward its rims), rock under it thinning out with its depth (gone 8 m down, its walls a shade
+// denser than its tops), the open deep none. False where an object (a creature, a pearl, her) covers it. Per pixel, so
+// the rock at her plane ends crisp: thinning pigment is kept to say what lies under the plane of motion.
+bool paper_density(vec2 uv, mat4 inv_proj, mat4 inv_view, out float density) {
+	density = 0.0;
+	float depth = texture(depth_tex, uv).r;
+	if (depth <= 1e-6) return true;
+	vec4 packed_normal = texture(passage_normals, uv);
+	if (packed_normal.a > 0.5 / 255.0 && packed_normal.a < 254.5 / 255.0) return false;
+	vec4 view = inv_proj * vec4(uv * 2.0 - 1.0, depth, 1.0);
+	float under = reef_plane_y - (inv_view * vec4(view.xyz / view.w, 1.0)).y;
+	float up = clamp((mat3(inv_view) * (packed_normal.xyz * 2.0 - 1.0)).y, 0.0, 1.0);
+	density = under > 0.0 ? (1.0 - smoothstep(0.0, 8.0, under)) * mix(1.0, 0.72, up) : mix(1.0, 0.78, smoothstep(0.6, 1.0, up));
+	return true;
+}
+
 // The Lantern look's paint at a point of the screen (h: its height over the swim level; the open deep's -40).
 vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec3 void_color,
 	vec3 rock_hue, vec3 water_hue, float haze, float beam_coverage, out float h) {
@@ -512,6 +565,11 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 	if (depth <= 1e-6) {
 		h = -40.0;
 		// (0.201.0) In the reef volume the open deep is water too: the water's band, a layer down.
+		if (reef_art == 8 && reef_volume > 0.5) {
+			vec4 far = inv_proj * vec4(uv * 2.0 - 1.0, 1e-6, 1.0);
+			vec3 at = (inv_view * vec4(far.xyz / far.w, 1.0)).xyz;
+			return paper_paint(0.0, at.xz + world_origin);
+		}
 		return reef_volume > 0.5 ? layer_sea(water_hue) * layer_water * layer_sink : void_color;
 	}
 	vec4 view = inv_proj * vec4(uv * 2.0 - 1.0, depth, 1.0);
@@ -545,19 +603,19 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 		float ink = clamp((value - 0.03) / 0.24, 0.0, 1.0);
 		paint = mix(reef * 0.85, reef * 1.8 + vec3(0.035, 0.04, 0.045), ink);
 	}
-	// The minimal reef: what lies under her plane as paint_minimal has it (no layers); the cut at her plane, either the
-	// volume's (reef_view.y over it) or her plane's own (reef_plane_cap), its rock's colour dark, its fine-liner and
-	// hatching (read back from how light the cut is drawn, as above) the rock's colour lit; rock over it near-black. Her
-	// light lifts both.
-	if (minimal && !object) {
-		float under = reef_plane_y - swim_level - h;
-		bool cut = normal.y > 0.97 && (abs(under + reef_view.y) < 0.06 || abs(under) < 0.05);
-		if (cut) {
-			float ink = clamp((value - 0.03) / 0.24, 0.0, 1.0);
-			paint = minimal_stone() * mix(0.45, 3.2, ink) * (1.0 + 1.5 * clamp(light, 0.0, 1.0));
-		} else if (under <= 0.0)
-			paint = mix(reef, minimal_stone() * 0.3, 1.0 - clamp(light, 0.0, 1.0));
-	} else if (reef_volume > 0.5) {
+	// The minimal reef (0.270.0): all of it pigment on the paper (paper_paint), as dense as paper_density has it.
+	float density;
+	if (minimal && paper_density(uv, inv_proj, inv_view, density))
+		paint = paper_paint(density, world.xz + world_origin);
+	// A plant or a fish a stamp: its own outline crisp, inside it its own hue (deepened to a pigment) in dots, densest
+	// at its rims where it turns away, thinnest where it faces up.
+	else if (minimal && paper_tagged(packed_normal.a, 0.42)) {
+		float facing = clamp(packed_normal.z * 2.0 - 1.0, 0.0, 1.0);
+		float most = max(raw.r, max(raw.g, raw.b));
+		vec3 pigment = most > 0.01 ? mix(paper_pigment(), raw / most * 0.09, 0.75) : paper_pigment();
+		paint = paper_paint_in(mix(1.0, 0.4, facing * facing), world.xz + world_origin, pigment);
+	}
+	else if (reef_volume > 0.5) {
 		// (0.144.0) The reef in flat layers of brightness (the deeper, the darker): a step every study_layer_step metres
 		// under her plane, each darker and hazier, flattened toward the deep water's colour; the last ones sink into the
 		// void. Over her plane the rock is a near-black silhouette (still seen through its grain), her light still on it.
@@ -845,7 +903,10 @@ vec3 reveal_paint(vec3 col, vec2 at, vec4 beam, vec3 beam_hue) {
 	vec3 tint = mix(vec3(1.0), hue, 0.64 * direct * (1.0 - 0.65 * sky));
 	// (The minimal reef keeps a little more of its unlit rock, so its contours are almost seen in the darkest depths.)
 	vec3 lit = col * mix(dark_arena ? 0.0 : reef_art == 8 ? 0.08 : 0.035, 1.0, reveal) * tint;
-	return lit + beam.rgb + point_light.rgb * (0.16 / (1.0 + 0.20 * point_light.a));
+	// (Look 8, 0.270.0: the lights mostly cut the dark away, the sheet seen as it is; a breath of their glow, half of
+	// her beam's, so her light stays the warm one on the sea-green paper.)
+	bool sheet = reef_art == 8 && reef_volume > 0.5;
+	return lit + beam.rgb * (sheet ? 0.5 : 1.0) + point_light.rgb * (0.16 / (1.0 + 0.20 * point_light.a)) * (sheet ? 0.2 : 1.0);
 }
 
 void fragment() {
@@ -899,6 +960,8 @@ void fragment() {
 		float plane = reef_plane_y - swim_level;
 		float lower_focus = reef_water_fx && !open_deep ? smoothstep(0.9, 10.0, plane - h0) : 0.0;
 		radius += 2.0 * lower_focus;
+		// (The minimal reef keeps its depth in its pigment's thinning, never blurred: the dots stay crisp.)
+		if (reef_art == 8) radius = -1.0;
 		if (reef_volume > 0.5 && !open_deep && plane - h0 > 0.0) radius += study_layer_blur * study_layer(plane - h0);
 		if (radius > 0.75) {
 			const int TAPS = 8;
@@ -918,7 +981,7 @@ void fragment() {
 			}
 			paint = sum / total;
 		}
-		if (reef_water_fx && reef_gap > 0.9) {
+		if (reef_water_fx && reef_gap > 0.9 && reef_art != 8) {
 			vec3 cam, ray;
 			view_ray(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, cam, ray);
 			// (0.144.0) A sheet of haze at each layer's step, drifting, between her plane and what the ray meets: the
@@ -948,6 +1011,15 @@ void fragment() {
 		// The frame's dark corners (no film grain since 0.194.0: it speckled the water).
 		vec2 corner = (uv - 0.5) * vec2(VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, 1.0);
 		paint *= 1.0 - corner_dark * smoothstep(0.4, 1.0, length(corner));
+		// (Look 8: the whole sheet's tooth, paper and pigment alike, read where the pixel's ray meets her plane.)
+		if (reef_art == 8 && reef_volume > 0.5) paint *= 0.9 + 0.2 * paper_tooth(lit_at + world_origin);
+		// (Look 8: any light, hers or another's, washes the sheet's pigment pale toward the bare paper, rock and open deep
+		// alike; what stands on the sheet (a stamp, a creature's ink) keeps its own colour.)
+		if (reef_art == 8 && reef_volume > 0.5 && reef_darkness_on) {
+			float stored = texture(passage_normals, uv).a;
+			bool on_sheet = open_deep || stored <= 0.5 / 255.0 || stored >= 254.5 / 255.0 || paper_tagged(stored, 0.12);
+			if (on_sheet) paint = mix(paint, max(paint, paper_tint()), 0.6 * reef_light_coverage(beam.a + reef_point_light(lit_at).a));
+		}
 		vec3 drawn = mix(reveal_paint(paint, lit_at, beam, beam_hue), vec3(0.84, 0.76, 0.63), edge_flash * 0.30);
 		// The exit funnels shaded (0.246.0): the spiral's crests catch a cool glint on their lit side and throw a shadow on
 		// the other, and the water darkens down toward the throat, so a funnel shows over the open water's dark.
@@ -963,7 +1035,7 @@ void fragment() {
 		// The reef drawn on fine-grained paper (0.244.0; finer in 0.245.0): its floor and walls, lit or not, under a dense
 		// even grain fixed to the world, as fine as sand, a little lighter and darker by turns: soft, never blotched.
 		// What stands clear of the terrain at her plane (a creature, a boss) stays clean, as she does.
-		if (reef_grain > 0.0 && !open_deep) {
+		if (reef_grain > 0.0 && !open_deep && reef_art != 8) {
 			float thing = sun_has_shadow > 0.5 ? smoothstep(0.45, 0.8, world.y - ink_relief(world).z) * smoothstep(-1.0, -0.3, h) : 0.0;
 			vec2 wp = world.xz + world_origin;
 			float sand = value_noise(wp * 52.0) * 0.65 + value_noise(wp * 23.0 + 5.0) * 0.35;

@@ -713,6 +713,12 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.270.0, the minimal reef on paper.** `--look=8` now draws the scene on watercolour paper: the sheet sea-green
+  drained to grey with the menace, a cold-pressed tooth over everything, the rock one pigment laid on as granulated dots
+  that end crisp at her plane and thin out only with depth below it (no hatching or shoreline, only the smooth contour
+  and her beam's wavy glow on it), plants and fish stamped in
+  their own hues, a dark mask over it all with the lights as smooth cutouts, and every light washing the pigment
+  paler (docs/ART-LOOKS.md).
 - **0.269.0, defeated creatures shatter.** A creature freed by her light now breaks into Voronoi shards of glossy ink,
   hairlines of light along their cracks, lit by the lumen freed at its middle, that fly apart, tumble, cool to ash and
   dither away within 1.2 s (`ShatterView`). That lumen is the one to gather: every freed creature now leaves exactly

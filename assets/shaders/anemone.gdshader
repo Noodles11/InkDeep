@@ -2,6 +2,8 @@
 // Per instance (MultiMesh custom data): rgb = body colour, a = 1 for a nest anemone.
 shader_type spatial;
 render_mode cull_disabled;
+// (The minimal reef, look 8: marked a stamp by its roughness, 0.42, ArtLook.Stamp; topdown_post paints it so.)
+global uniform int reef_art;
 
 uniform float sway = 0.16;
 uniform vec3 tip_color : source_color = vec3(1.0, 0.85, 0.95);
@@ -32,7 +34,7 @@ void fragment() {
 		col = body_color * 0.45;
 	}
 	ALBEDO = col;
-	ROUGHNESS = 0.55;
+	ROUGHNESS = reef_art == 8 ? 0.42 : 0.55;
 	SPECULAR = 0.3;
 	EMISSION = col * (0.12 + (0.9 + 0.6 * is_nest) * glow * glow) * (part > 0.4 ? 0.0 : 1.0);
 }

@@ -10,6 +10,8 @@ shader_type spatial;
 render_mode cull_disabled;
 
 #include "res://assets/shaders/sunlight.gdshaderinc"
+// (The minimal reef, look 8: marked a stamp by its roughness, 0.42, ArtLook.Stamp; topdown_post paints it so.)
+global uniform int reef_art;
 
 uniform int kind = 0;
 uniform float body_length = 0.45;
@@ -207,7 +209,7 @@ void fragment() {
 		col = mix(col, vec3(0.95, 0.97, 1.0), 0.5 * shine);
 	}
 	ALBEDO = col;
-	ROUGHNESS = rough;
+	ROUGHNESS = reef_art == 8 ? 0.42 : rough;
 	SPECULAR = spec;
 	RIM = 0.3;
 	RIM_TINT = 0.5;

@@ -65,21 +65,39 @@ her light and the HUD are as they are.
 generation, its boundaries, the crystals, the places (clams, shops, wells, ways down), the creatures, Clementine, her
 light and the darkness all work and look as in the painted game.
 
-- **One colour for all the rock** (`visual_study.gdshaderinc`'s `minimal_stone` and `paint_minimal`, which
-  `topdown_post.gdshader` paints the reef volume with in place of `paint_reef`): a cool slate that drains to ash as
-  the depth's menace rises (`reef_menace`). No wash, streaks, grit, fans or textures of the stone.
-- **Depth by a gradient only:** the deeper the rock under her plane, the nearer the open deep's own colour, smoothly,
-  reached a band (7 m) down: no stepped layers. Her light lifts it as it lifts the painted reef.
-- **Hatched edges:** the cut through the rock at her plane (the volume's cap, `reef_view.y` over her plane, and
-  `reef_plane_cap`) drawn as the old cutout's cap was (0.115.0-0.133.0): the rock's colour dark, with a fine-liner along
-  its edge and bundles of hatching strokes in a band inside it, both in the rock's colour lit. Rock over the cut
-  near-black.
+- **Drawn on watercolour paper (0.270.0, `topdown_post.gdshader`'s `paper_tint`, `paper_tooth`, `paper_paint`):** the
+  open water is the bare sheet, a soft sea-green in the shallows drained to grey as the menace rises (`reef_menace`),
+  with a cold-pressed tooth (rounded bumps, finer ones on them) over everything, all fixed to the world.
+- **The rock one pigment on it,** a deep blue-green drained to near-black with the menace, laid on as granulated dots:
+  set closer where it is denser and settling in the paper's hollows, so a shape reads as a smooth gradient of dots inside
+  its outline (as a stamp's ink does). How dense: full over her plane (its flat tops a little thinner, so a mass is
+  darker toward its rims); thinning with its depth under her plane, gone 8 m down, its walls a shade denser than its
+  tops. No blur and no haze sheets: the depth is in the dots. No wash, streaks, grit, fans or textures of the stone.
+- **Crisp at her plane, thinning below it:** the density is read per pixel (`paper_density`), so the rock at her plane
+  of motion ends on a sharp outline against the bare sheet. Thinning pigment (sparser and paler dots) is kept as the
+  graphic device for what lies under that plane, fading out with its depth, never to blur an outline.
+- **Plants and fish as stamps** (`ArtLook.Stamp`: in look 8 `reef_fish`, `anemone`, `FloraView` and `FaunaView`
+  write roughness 0.42, which the post reads back): each its own crisp outline, inside it its own hue deepened to a
+  pigment in granulated dots, densest at its rims where it turns away, thinnest where it faces up. Creatures of the
+  corruption keep their ink. (Godot 4.7 keeps a material's roughness in the normal buffer's alpha as is, 1 minus it for
+  what moves: `paper_tagged` reads it back so.)
+- **One line only, the contour:** the reef's smooth outline at her plane (`reef_plane_line`) stays, with the wavy glow
+  her beam throws where it meets the wall. No hatching on the cut through the rock, and no shoreline
+  (`passage_shoreline` discards for look 8: cut from the voxel mesh, its flat faces drew straight, right-angled
+  strokes in her light that read as construction lines).
+- **Light pales the pigment:** wherever any light falls (her beam, a lumen, a lamp), the sheet's pigment, rock and open
+  deep alike, washes up to 60% toward the bare paper (never darker), so a lit wall reads paler as well as uncovered.
+  Stamps and creatures' ink keep their own colour.
+- (0.268.0's flat slate with a depth gradient, `visual_study.gdshaderinc`'s `minimal_stone` and `paint_minimal`, is what
+  the reef's own surface shaders still draw where the post does not repaint it.)
 - **No decoration:** no habitat things, coral, plants or kelp (`LevelView.GrowSeaDecor`, `flora.gdshader`,
   `kelp.gdshaderinc`). The biome landmarks stay.
 - **The paper:** the ink look's grain over the whole picture (`fisheye.gdshader`'s `grain`, `Fisheye.InkGrain`: a
   fine tooth, fibres and a sheet's unevenness).
-- **Dark as the painted game,** a little less so where nothing lights it (`reveal_paint` keeps 8% of the unlit reef
-  instead of 3.5%), so the rock's contours are almost seen in the darkest depths.
+- **A dark mask over it all, the lights smooth cutouts in it:** dark as the painted game, a little less so where nothing
+  lights it (`reveal_paint` keeps 8% of the unlit reef instead of 3.5%), so the rock's contours are almost seen in the
+  darkest depths. Where a light reaches, the sheet shows as it is, tinted by it, with only a breath of the light's own
+  glow (half of her beam's, a fifth of the others'), so her light stays the warm one.
 - The reef's own surface shaders (`topdown_ground`, `reef_rock`: `art_minimal`) draw it the same way where the post does
   not repaint it.
 

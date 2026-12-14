@@ -28,6 +28,15 @@ public static class ArtLook
 
     public static bool IsMinimal => Current == Minimal;
 
+    /// <summary>
+    /// The minimal reef's stamps (0.270.0): a plant's or a fish's roughness there, which topdown_post reads back to paint
+    /// it as a stamp on the paper (reef_fish, anemone, FloraView, FaunaView).
+    /// </summary>
+    public const float Stamp = 0.42f;
+
+    /// <summary>A material's roughness, or the stamp's in the minimal reef.</summary>
+    public static float Rough(float rough) => IsMinimal ? Stamp : rough;
+
     /// <summary>The look in use.</summary>
     public static int Current { get; private set; } = Drawn;
 

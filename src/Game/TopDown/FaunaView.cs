@@ -39,7 +39,7 @@ public partial class FaunaView : Node3D
 
     const float Swim = LevelMap.SwimBand - 0.25f;
 
-    static StandardMaterial3D Body(Color c, float rough = 0.7f) => new() { AlbedoColor = c, Roughness = rough };
+    static StandardMaterial3D Body(Color c, float rough = 0.7f) => new() { AlbedoColor = c, Roughness = ArtLook.Rough(rough) };
 
     static StandardMaterial3D Clear(Color c) => new()
     {

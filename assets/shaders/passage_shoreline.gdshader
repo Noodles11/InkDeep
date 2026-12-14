@@ -18,7 +18,11 @@ void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
+// (The minimal reef, look 8, shows its rock's edges only as the paper's soft bleed: no lines.)
+global uniform int reef_art;
+
 void fragment() {
+	if (reef_art == 8) discard;
 	float height = lf_local(world).y - boundary_height;
 	float metres_per_pixel = length(vec2(dFdx(height), dFdy(height)));
 	float distance_from_her = distance(world.xz, her_light_at.xz);
