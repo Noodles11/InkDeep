@@ -648,6 +648,7 @@ public partial class TopDownMain : Node3D
 
     void ParseArgs()
     {
+        int? requestedLook = null;
         foreach (string arg in OS.GetCmdlineUserArgs())
         {
             string Value(string prefix) => arg[prefix.Length..];
@@ -729,12 +730,9 @@ public partial class TopDownMain : Node3D
                 _dbgSteer = new Vector2(sx, sy).Normalized();
             else if (arg == "--dbg-steer-fight") _dbgSteerFight = true;
             else if (arg == "--dbg-shatter") _dbgShatter = true;
-            // Verification: another art direction (docs/ART-LOOKS.md: 0 the game's own; 7 the watercolour study, over it; 6 and 1–5 the older ones, with --showcase=0).
+            // Verification: select an art direction explicitly (docs/ART-LOOKS.md).
             else if (arg.StartsWith("--look=") && int.TryParse(Value("--look="), out int look))
-            {
-                OctoShoots.Game.Fx.ArtLook.Set(look);
-                _artLook = look;
-            }
+                requestedLook = look;
             else if (arg == "--reset-profile")
             {
                 // Verification: the saved profile's achievements (and so its unlocked pearls) are cleared.
@@ -786,6 +784,7 @@ public partial class TopDownMain : Node3D
                 foreach (string f in Value("--frames=").Split(','))
                     if (int.TryParse(f, out int n)) _captureFrames.Enqueue(n);
         }
+        OctoShoots.Game.Fx.ArtLook.Set(requestedLook ?? (ReefLook.Painted ? OctoShoots.Game.Fx.ArtLook.Minimal : OctoShoots.Game.Fx.ArtLook.Drawn));
         // (The crossover has no levels: its depth's start.)
         _id = Crossover.Normalize(_id);
     }
@@ -1167,10 +1166,6 @@ public partial class TopDownMain : Node3D
 
     void ApplyLook(ReefLook look)
     {
-        // The game is painted (look 0, docs/VISUAL-SHOWCASE.md); `--showcase=0` draws it in the look it had (or --look=N's).
-        // (The watercolour study, --look=7, is the painted game drawn another way: it stays on over it.)
-        // (So is the minimal reef, --look=8.)
-        OctoShoots.Game.Fx.ArtLook.Set(_artLook is OctoShoots.Game.Fx.ArtLook.Watercolour or OctoShoots.Game.Fx.ArtLook.Minimal ? _artLook : ReefLook.Painted ? OctoShoots.Game.Fx.ArtLook.Painted : _artLook);
         look.Apply();
         look.ApplyTo(_environment.Environment);
         ApplyPassageEnvironment(_environment.Environment);

@@ -37,7 +37,7 @@ public partial class ReefStreamer : Node3D
     float _lastDepth;
 
     sealed record Built(ReefTile Tile, Vector3[] Vertices, Vector3[] Normals, Color[] Colors, int[] Indices,
-        byte[] Density, Image.Format DensityFormat, bool Paper, double Ms);
+        byte[] Density, Image.Format DensityFormat, bool Paper, bool FullSheets, double Ms);
     sealed record Job((int X, int Z, int Band) Key, int Version, Task<Built> Work);
 
     readonly Dictionary<(int X, int Z, int Band), (ReefTile Tile, MeshInstance3D Node, ShaderMaterial Material)> _tiles = new();
@@ -381,8 +381,12 @@ public partial class ReefStreamer : Node3D
         var field = cover ?? tile.Density;
         var density = new byte[field.Length * sizeof(float)];
         Buffer.BlockCopy(field, 0, density, 0, density.Length);
+        var paperMask = paper && cover is null ? PaperReefMask.Bake(tile.Density) : null;
+        int[] indices = tile.Indices;
+        if (paperMask is not null)
+            (vertices, normals, colors, indices) = PaperGeometry(PaperReefMask.Patches(paperMask));
         double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-        return new Built(tile, vertices, normals, colors, tile.Indices, density, cover is null ? Image.Format.Rf : Image.Format.Rgf, paper, ms);
+        return new Built(tile, vertices, normals, colors, indices, density, cover is null ? Image.Format.Rf : Image.Format.Rgf, paper, paper && paperMask is null, ms);
     }
 
     void Accept()
@@ -428,32 +432,45 @@ public partial class ReefStreamer : Node3D
         }
     }
 
-    // Each tile uses the same horizontal sheets. The density atlas cuts the silhouette of
-    // each sheet, including secret covers. The separate moving cut retains the exact swim boundary.
+    // Secret covers can change while a tile is on screen, so those tiles keep full sheets.
     static ArrayMesh? _paperSheets;
     static ArrayMesh PaperSheets()
     {
         if (_paperSheets is not null) return _paperSheets;
-        const int sheets = ReefField.Steps * 4;
-        var vertices = new List<Vector3>();
-        var indices = new List<int>();
-        var colors = new List<Color>();
-        var normals = new List<Vector3>();
-        for (int i = 0; i <= sheets; i++)
+        var patches = Enumerable.Range(0, PaperReefMask.Sheets)
+            .Select(i => new PaperReefMask.Patch(0, 0, ReefField.TileCells, ReefField.TileCells, i, false)).ToList();
+        var (vertices, normals, colors, indices) = PaperGeometry(patches);
+        return _paperSheets = MakeMesh(vertices, normals, colors, indices);
+    }
+
+    static (Vector3[], Vector3[], Color[], int[]) PaperGeometry(List<PaperReefMask.Patch> patches)
+    {
+        // The last quad is the cap, positioned continuously by the shader during a dive.
+        int count = patches.Count + 1;
+        var vertices = new Vector3[count * 4];
+        var normals = new Vector3[count * 4];
+        var colors = new Color[count * 4];
+        var indices = new int[count * 6];
+        for (int i = 0; i < count; i++)
         {
-            bool cap = i == sheets;
-            float y = cap ? 0f : -i * (ReefField.Band / (float)sheets);
-            int start = vertices.Count;
-            vertices.AddRange(new[] { new Vector3(0, y, 0), new Vector3(ReefField.Tile, y, 0),
-                new Vector3(ReefField.Tile, y, ReefField.Tile), new Vector3(0, y, ReefField.Tile) });
-            for (int j = 0; j < 4; j++)
-            {
-                colors.Add(cap ? new Color(0, 0, 1, 0.5f) : new Color(0, 0, 0, 1));
-                normals.Add(Vector3.Up);
-            }
-            indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
+            bool cap = i == patches.Count;
+            var p = cap ? new PaperReefMask.Patch(0, 0, ReefField.TileCells, ReefField.TileCells, 0, false) : patches[i];
+            float x = p.X * ReefField.Cell, z = p.Z * ReefField.Cell;
+            float right = x + p.Width * ReefField.Cell, bottom = z + p.Height * ReefField.Cell;
+            float y = -p.Sheet * (ReefField.Band / (float)PaperReefMask.Sheets);
+            int v = i * 4, k = i * 6;
+            vertices[v] = new Vector3(x, y, z);
+            vertices[v + 1] = new Vector3(right, y, z);
+            vertices[v + 2] = new Vector3(right, y, bottom);
+            vertices[v + 3] = new Vector3(x, y, bottom);
+            Array.Fill(normals, Vector3.Up, v, 4);
+            Array.Fill(colors, cap ? new Color(0, 0, 1, 0.5f) : new Color(p.Solid ? 1f : 0f, 0, 0, 1), v, 4);
+            indices[k] = indices[k + 3] = v;
+            indices[k + 1] = v + 1;
+            indices[k + 2] = indices[k + 4] = v + 2;
+            indices[k + 5] = v + 3;
         }
-        return _paperSheets = MakeMesh(vertices.ToArray(), normals.ToArray(), colors.ToArray(), indices.ToArray());
+        return (vertices, normals, colors, indices);
     }
 
     static ArrayMesh MakeMesh(Vector3[] vertices, Vector3[] normals, Color[] colors, int[] indices)
@@ -473,7 +490,7 @@ public partial class ReefStreamer : Node3D
     {
         if (Perf) GD.Print($"SPAN tile build {built.Ms:0.0} ms");
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
-        var mesh = built.Paper ? PaperSheets() : MakeMesh(built.Vertices, built.Normals, built.Colors, built.Indices);
+        var mesh = built.FullSheets ? PaperSheets() : MakeMesh(built.Vertices, built.Normals, built.Colors, built.Indices);
         using var image = Image.CreateFromData(ReefMesher.Row, ReefMesher.Row * (ReefField.Steps + 3), false, built.DensityFormat, built.Density);
         var material = (ShaderMaterial)_material!.Duplicate();
         material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("paper_sheets"), built.Paper);

@@ -156,7 +156,8 @@ void fragment() {
 	if (lf_portal_cut(world, FRAGCOORD.xy)) discard;
     if (paper_sheets && is_cap < 0.5) {
         if (world.y < reef_plane_y - reef_view.x || world.y > reef_plane_y + reef_view.y) discard;
-        if (reef_section_density_smooth(density_field, grid_position, MODEL_MATRIX[3].y) < 0.0) discard;
+        // A red patch was proven solid on the worker. Mixed patches and secret covers sample the live contour.
+        if (COLOR.r < 0.5 && reef_section_density_smooth(density_field, grid_position, MODEL_MATRIX[3].y) < 0.0) discard;
     }
 	// Keep the low lip of the enclosed reef solid while overhead rock can still reveal the swimmer.
 	if (!IN_SHADOW_PASS) {

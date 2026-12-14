@@ -33,6 +33,41 @@ public class ReefMesherTests
         }
     }
 
+    [Fact]
+    public void PaperMaskKeepsOvershootingCurvesAndBlendsBetweenLevels()
+    {
+        const int cells = ReefField.TileCells;
+        var field = new float[ReefMesher.Points];
+        for (int level = -1; level <= ReefField.Steps + 1; level++)
+        for (int z = -1; z <= cells + 1; z++)
+        for (int x = -1; x <= cells + 1; x++)
+            field[ReefMesher.Index(x, z, level)] = level == 0 ? 1f : -1f;
+        // The middle two columns are positive. Negative cubic weights on their
+        // much taller neighbours still pull the curve below zero between them.
+        for (int z = -1; z <= cells + 1; z++)
+            foreach (int x in new[] { 4, 7 }) field[ReefMesher.Index(x, z, 0)] = 32f;
+
+        var mask = PaperReefMask.Bake(field);
+        var coverage = new byte[mask.Length];
+        foreach (var patch in PaperReefMask.Patches(mask))
+            for (int z = patch.Z; z < patch.Z + patch.Height; z++)
+                for (int x = patch.X; x < patch.X + patch.Width; x++)
+                {
+                    int index = (patch.Sheet * cells + z) * cells + x;
+                    Assert.Equal(mask[index] == PaperReefMask.Rock, patch.Solid);
+                    coverage[index]++;
+                }
+        for (int i = 0; i < mask.Length; i++)
+            Assert.Equal(mask[i] == PaperReefMask.Water ? 0 : 1, coverage[i]);
+        byte At(int x, int sheet) => mask[(sheet * cells + 2) * cells + x];
+        Assert.Equal(PaperReefMask.Boundary, At(5, 0));
+        Assert.Equal(PaperReefMask.Rock, At(12, 0));
+        Assert.Equal(PaperReefMask.Rock, At(12, 1));
+        Assert.Equal(PaperReefMask.Boundary, At(12, 2));
+        Assert.Equal(PaperReefMask.Water, At(12, 3));
+        Assert.Equal(PaperReefMask.Water, At(5, PaperReefMask.Sheets - 1));
+    }
+
     static ReefTile Make(int x, int z, int band, float[]? above = null, float[]? below = null) => ReefMesher.Build(x, z, band, Seed, Cutoff, None, above, below);
 
     /// <summary>The edges of the mesh lying on a face plane (axis 0 x, 1 y, 2 z), cap vertices left out, as the prototype's face_edges.</summary>

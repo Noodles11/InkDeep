@@ -33,7 +33,7 @@ drawn out into a dash or a line; where its stretch on screen passes 1.25 it fade
 - **The paper:** a fine tooth and the faint unevenness of a dried wash over the whole sheet.
 - **Kept as they are**, drawn after the water pass over the drawing: Clementine, her light's shots, the magic and
   corruption particles, and the shimmer of hot water over a leak.
-- **Code:** `ArtLook` (src/Game/Fx) holds the look in use (project.godot's `reef_art` global, 6); `--look=N` picks
+- **Code:** `ArtLook` (src/Game/Fx) holds the look in use (project.godot's `reef_art` global, 8 on the paper branch); `--look=N` picks
   another for verification, and `--dbg-inkview` shows the felt tip's lines alone (tinted red in look 6).
 
 ## Look 7: watercolour paper, from overhead (a study)
@@ -61,7 +61,7 @@ her light and the HUD are as they are.
 
 ## Look 8: the minimal reef (paper branch default)
 
-The paper branch renders streamed reef tiles from horizontal sections of the same volume used for the chart and swimming. Each tile shares the sheet geometry. The cap and contour follow the swimming plane continuously during a dive. Since 0.276.0 the sections are cut by the field read smooth across (Catmull-Rom through the lattice, `reef_section_density_smooth`), as the shoreline her beam stops at (`ReefLightContour`), so the rock's edge lies on that rounded line, not on the lattice's straight facets. Actors and light effects retain their existing render paths. Use `--paper-mesh` to compare original meshes under the same paper treatment, or `--look=0` for painted meshes.
+The paper branch renders streamed reef tiles from horizontal sections of the same volume used for the chart and swimming. Each sheet draws rectangular patches covering rock and its margins. Open water submits no terrain geometry. Cached 2D masks classify the interior and exterior of each sheet conservatively. Edge cells use the rounded field directly, and tiles covering secrets always use the live field. The cap and contour follow the swimming plane continuously during a dive. Since 0.276.0 the sections are cut by the field read smooth across (Catmull-Rom through the lattice, `reef_section_density_smooth`), as the shoreline her beam stops at (`ReefLightContour`), so the rock's edge lies on that rounded line, not on the lattice's straight facets. Actors and light effects retain their existing render paths. Use `--paper-mesh` to compare original meshes under the same paper treatment, or `--look=0` for painted meshes.
 
 `--look=8` (`ArtLook.Minimal`, 0.268.0). The painted game with its reef drawn as plainly as it can be; the reef's
 generation, its boundaries, the crystals, the places (clams, shops, wells, ways down), the creatures, Clementine, her

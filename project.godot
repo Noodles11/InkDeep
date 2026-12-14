@@ -46,7 +46,7 @@ passage_ink={
 }
 reef_art={
 "type": "int",
-"value": 6
+"value": 8
 }
 her_body={
 "type": "vec3",

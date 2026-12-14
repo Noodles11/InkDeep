@@ -714,6 +714,7 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.279.0, cached paper layers.** Each streamed sheet records its solid pigment and open water in a 2D mask. The rounded edges and secret chamber covers still sample the live reef field.
 - **0.278.0, a shell lit only where her beam lands.** A ruby murkling's rim line brightens only where one of her
   traced rays lands at it and is a faint trace elsewhere: a prime's top and bottom, past where her beam stopped at its
   near side, no longer glow.

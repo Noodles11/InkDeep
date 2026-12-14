@@ -3,14 +3,13 @@ using Godot;
 namespace OctoShoots.Game.Fx;
 
 /// <summary>
-/// The game's art direction (docs/ART-LOOKS.md): the `reef_art` shader global. Look 6, felt tip and highlighter, is the
-/// game's look; 0 is the painted one, 1–5 the older studies, 7 the watercolour study and 8 the minimal reef (`--look=N` picks one, for verification).
+/// The active art direction and its reef_art shader global. The paper branch defaults to look 8.
 /// </summary>
 public static class ArtLook
 {
     /// <summary>The drawn look: felt tip and highlighter (the game's until the Blue Hollow, `--showcase=0`).</summary>
     public const int Drawn = 6;
-    /// <summary>The game's look: painted (docs/VISUAL-SHOWCASE.md), set at start by the reef and the title.</summary>
+    /// <summary>The painted look (docs/VISUAL-SHOWCASE.md).</summary>
     public const int Painted = 0;
     /// <summary>
     /// The watercolour study (`--look=7`): the painted game seen from straight overhead, the reef a few simple washes on
