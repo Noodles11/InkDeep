@@ -69,7 +69,6 @@ public partial class BlightView
     public void Shift(Vector3 by)
     {
         foreach (var implosion in _implosions) implosion.Node.Position += by;
-        foreach (var burst in _murklingBursts) burst.Shell.Position += by;
         foreach (var shell in _murks) shell.Position += by;
         foreach (var core in _rubyCores) core.Position += by;
         foreach (var pole in _indigoCores)
@@ -190,6 +189,8 @@ public partial class BlightView
         public float Glimpse, Squash;
         public Vector3 SquashDir = Vector3.Forward;
         public bool WasTriggered;
+        /// <summary>A prime's piece still waiting to surface (Murkling.Surfacing): its ripple goes out as it starts to.</summary>
+        public bool Waiting;
         public int LastRipple;
         public float? Heading;
         public Vector3 Swim = Vector3.Back;
@@ -320,7 +321,12 @@ public partial class BlightView
         var motion = magnet ? m.Magnet : null;
         float curl = motion?.Curl ?? 0f;
         look.Suck = m.Sucking ? Mathf.Clamp(curl, 0f, 1f) : Mathf.MoveToward(look.Suck, 0f, dt * 4f);
-        core.Visible = m.Present;
+        // A prime's piece waits unseen, then surfaces out of a ripple in the water, growing to its size (eased out).
+        bool waiting = m.Surfacing && m.Bud > m.BudTotal;
+        if (look.Waiting && !waiting && m.Budding)
+            Swells?.AddRing(new Vector2(m.Position.X, m.Position.Y), 0.9f, Mathf.Max(0.8f, 2.2f * m.ShellRadius), 0.5f, snap: 2.5f);
+        look.Waiting = waiting;
+        core.Visible = m.Present && !waiting;
         // (0.259.0) Its threat band, rated as it budded: its core and outline in green, red or burgundy-purple.
         var rating = m.Rated ? ThreatColour(m.Threat) : new Color(0f, 0f, 0f, 0f);
         view.SetInstanceShaderParameter("rating", rating);
@@ -331,7 +337,7 @@ public partial class BlightView
         var coreAt = new Vector3(m.Position.X, LevelMap.SwimBand + LightMote.Lift, m.Position.Y);
         look.Glimpse = Mathf.Max(0f, look.Glimpse - dt);
         look.Squash = Mathf.Max(0f, look.Squash - dt / SquashTime);
-        view.Visible = RubyVisible(m) || m.Present && look.Glimpse > 0f;
+        view.Visible = !waiting && (RubyVisible(m) || m.Present && look.Glimpse > 0f);
         var ripples = slot < _rubyRipples.Count ? _rubyRipples[slot] : null;
         var indigo = slot < _indigoCores.Count ? _indigoCores[slot] : null;
         if (indigo is not null) indigo.Visible = false;
@@ -367,7 +373,8 @@ public partial class BlightView
         var mesh = MeshFor(shell);
         if (view.Mesh != mesh) view.Mesh = mesh;
         view.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        float scale = m.Budding ? m.ShellRadius * Mathf.Max(0.05f, BlobGrowth(1f - m.Bud / m.BudTotal)) : m.ShellRadius;
+        float grown = Mathf.Clamp(1f - m.Bud / m.BudTotal, 0f, 1f);
+        float scale = m.Budding ? m.ShellRadius * Mathf.Max(0.05f, m.Surfacing ? 1f - (1f - grown) * (1f - grown) * (1f - grown) : BlobGrowth(grown)) : m.ShellRadius;
         var at = new Vector3(m.Position.X, LevelMap.SwimBand, m.Position.Y);
         // The wind-up compresses the contoured shells and drives the slingshot bend of the liquid shell.
         var axis = new Vector3(m.Aim.X, 0f, m.Aim.Y);

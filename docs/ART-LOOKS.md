@@ -59,7 +59,9 @@ her light and the HUD are as they are.
 - **The paper** (`art_paper`): a cold-pressed sheet's tooth and mottling with the pigment settled darker in its hollows,
   laid on the world (so it lies flat on the screen and moves with the reef), on the reef's washes and on the water.
 
-## Look 8: the minimal reef (an alternative)
+## Look 8: the minimal reef (paper branch default)
+
+The paper branch renders streamed reef tiles from horizontal sections of the same volume used for the chart and swimming. Each tile shares the sheet geometry. The cap and contour follow the swimming plane continuously during a dive. Since 0.276.0 the sections are cut by the field read smooth across (Catmull-Rom through the lattice, `reef_section_density_smooth`), as the shoreline her beam stops at (`ReefLightContour`), so the rock's edge lies on that rounded line, not on the lattice's straight facets. Actors and light effects retain their existing render paths. Use `--paper-mesh` to compare original meshes under the same paper treatment, or `--look=0` for painted meshes.
 
 `--look=8` (`ArtLook.Minimal`, 0.268.0). The painted game with its reef drawn as plainly as it can be; the reef's
 generation, its boundaries, the crystals, the places (clams, shops, wells, ways down), the creatures, Clementine, her

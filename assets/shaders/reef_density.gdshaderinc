@@ -30,4 +30,31 @@ float reef_section_density(sampler2D field, vec3 point, float tile_y) {
 		+ reef_density_sample(field, cell + ivec3(1), row, tile_y) * lo;
 }
 
+// (0.276.0) The same field, smooth across: Catmull-Rom through the 4x4 lattice points round it on each of the two levels
+// about it (as ReefLightContour draws her plane's shoreline and stops her beam), linear between the levels. The paper
+// reef's sheets are cut by it, so the rock's edge lies on that rounded shoreline rather than on the lattice's facets.
+float reef_cubic(float a, float b, float c, float d, float t) {
+	return b + 0.5 * t * (c - a + t * (2.0 * a - 5.0 * b + 4.0 * c - d + t * (3.0 * (b - c) + d - a)));
+}
+
+float reef_level_smooth(sampler2D field, ivec3 cell, vec2 f, int row, float tile_y) {
+	float rows[4];
+	for (int j = 0; j < 4; j++) {
+		ivec3 at = cell + ivec3(-1, 0, j - 1);
+		rows[j] = reef_cubic(reef_density_sample(field, at, row, tile_y), reef_density_sample(field, at + ivec3(1, 0, 0), row, tile_y),
+			reef_density_sample(field, at + ivec3(2, 0, 0), row, tile_y), reef_density_sample(field, at + ivec3(3, 0, 0), row, tile_y), f.x);
+	}
+	return reef_cubic(rows[0], rows[1], rows[2], rows[3], f.y);
+}
+
+float reef_section_density_smooth(sampler2D field, vec3 point, float tile_y) {
+	int row = textureSize(field, 0).x;
+	ivec3 cell = ivec3(floor(point));
+	vec3 f = fract(point);
+	float here = reef_level_smooth(field, cell, f.xz, row, tile_y);
+	// (On a level itself, as her plane is: that level alone.)
+	if (f.y < 1e-4) return here;
+	return mix(here, reef_level_smooth(field, cell + ivec3(0, 1, 0), f.xz, row, tile_y), f.y);
+}
+
 #endif

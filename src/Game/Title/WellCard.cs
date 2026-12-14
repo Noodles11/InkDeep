@@ -39,7 +39,7 @@ public partial class WellCard : PanelContainer
 
     public override void _Ready()
     {
-        AddThemeStyleboxOverride("panel", DrawerStyle.Panel());
+        DrawerStyle.ApplyPanel(this);
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         AddChild(scroll);
         _box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };

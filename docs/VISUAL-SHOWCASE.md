@@ -71,11 +71,13 @@ between).
   a grid of 64 × 64 rays is cast in three dimensions from her bell over the whole of her round cone (±22°, a little
   past its rim), each going on until something stops it: the seabed under it, rock rising into it (rock across her
   plane stands at least 1.4 m above it, so it stops the light there as the sim's lines do), or a creature's body, a
-  sphere of its own size at her plane (`PlaneWorld.LightBodies`; none while her shots pierce). The rays' reach is a
+  sphere of its own size at her plane (`PlaneWorld.LightBodies`; none while her shots pierce; since 0.275.0 its body as
+  drawn, its posed triangles laid onto the grid, `BeamShadow.Lay`, the sphere only for a body not found, and the light
+  full right up to where a ray is stopped, its softness all behind it). The rays' reach is a
   texture. The water in the cone glows by as much of her light as gets to each point of it, marched along each pixel's
   line of sight (28 steps, jittered): brightest down its middle and soft to nothing at its rim, dimming with the
   distance (spreading, and taken up by the water), a little brighter seen against the way it goes (forward
-  scattering), and dark where the ray to it was stopped first. So every creature in it casts its own round shadow down
+  scattering), and dark where the ray to it was stopped first. So every creature in it casts its own shadow down
   the beam, as wide as its body, and the light flows on round it; the beam ends where it lands, softly, the march
   stopping at the reef in front of it (from the depth). Tiny motes of plankton sparkle in it only where the light
   reaches them. Lines of her light across her plane (`PlaneWorld.LineReach`, about one a degree) are cast as well,

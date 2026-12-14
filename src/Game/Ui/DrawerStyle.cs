@@ -20,7 +20,16 @@ public static class DrawerStyle
     public const float SlideSeconds = 0.35f;
 
     /// <summary>The panel: dark, its left edge ruled in gold, rounded on the left.</summary>
-    public static StyleBoxFlat Panel() => new()
+    static ShaderMaterial? _paper;
+    internal static ShaderMaterial Paper => _paper ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/paper_panel.gdshader") };
+    public static void ApplyPanel(PanelContainer panel)
+    {
+        panel.AddThemeStyleboxOverride("panel", Panel());
+        if (OctoShoots.Game.Fx.ArtLook.IsMinimal)
+            panel.Material = Paper;
+    }
+
+    static StyleBoxFlat Panel() => new()
     {
         BgColor = new Color(0.03f, 0.07f, 0.09f, 0.94f),
         BorderColor = new Color(Gold, 0.6f),

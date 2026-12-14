@@ -16,8 +16,8 @@ namespace OctoShoots.Game.TopDown;
 /// <item>a night lily: a stem and its petals, spreading open and glowing a faint violet in the dark;</item>
 /// <item>a fluorescent coral: a branching coral glowing green while it gives back the blue light it drank.</item>
 /// </list>
-/// A glow is drawn after the ink look too (its own light, never greyed), as a soft halo; a light room's ring of plants
-/// has a faint ring on the floor while it is shut.
+/// A glow is drawn after the ink look too (its own light, never greyed), as a soft halo. (A light room's faint ring on the
+/// floor between its plants is gone since 0.276.0.)
 /// </summary>
 public partial class FloraView : Node3D
 {
@@ -33,7 +33,6 @@ public partial class FloraView : Node3D
     }
 
     readonly List<Plant> _plants = new();
-    readonly List<(LightRoom Room, MeshInstance3D Ring)> _rings = new();
     /// <summary>An orrery's quartz heart and its glow.</summary>
     readonly List<(LightRoom Room, MeshInstance3D Orb, StandardMaterial3D Glow)> _hearts = new();
     float _time;
@@ -69,11 +68,9 @@ public partial class FloraView : Node3D
         // and go: building every plant afresh each time was a hitch); those gone are freed, the new made.
         var kept = new Dictionary<PlaneFlora, Plant>();
         foreach (var p in _plants) kept[p.Flora] = p;
-        foreach (var (_, ring) in _rings) ring.QueueFree();
         foreach (var (_, orb, _) in _hearts) orb.QueueFree();
         _hearts.Clear();
         _plants.Clear();
-        _rings.Clear();
         foreach (var f in world.Flora)
         {
             if (kept.Remove(f, out var p))
@@ -87,18 +84,8 @@ public partial class FloraView : Node3D
         foreach (var p in kept.Values) p.Root.QueueFree();
         foreach (var room in world.LightRooms)
         {
-            float floor = world.Map.HeightAt(room.Centre);
-            var ring = new MeshInstance3D
-            {
-                Mesh = new TorusMesh { InnerRadius = FloraTuning.Ring - 0.08f, OuterRadius = FloraTuning.Ring + 0.08f, Rings = 48, RingSegments = 6 },
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.85f, 0.95f, 1f, 0.25f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded },
-                Position = new Vector3(room.Centre.X, floor + 0.05f, room.Centre.Y),
-                Scale = new Vector3(1f, 0.2f, 1f),
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            };
-            AddChild(ring);
-            _rings.Add((room, ring));
             if (!room.Orrery) continue;
+            float floor = world.Map.HeightAt(room.Centre);
             // The orrery's heart: a clear quartz orb on a short plinth, glowing as her light is thrown into it.
             var glow = new StandardMaterial3D
             {
@@ -280,7 +267,6 @@ public partial class FloraView : Node3D
                     break;
             }
         }
-        foreach (var (room, ring) in _rings) ring.Visible = !room.Opened;
         // (Below her own light: at most a soft glow, full once the orrery opens.)
         foreach (var (room, _, glow) in _hearts) glow.EmissionEnergyMultiplier = room.Opened ? 1.2f : 0.9f * room.Heart;
     }

@@ -524,8 +524,9 @@ emptied, it is freed, leaving a core of light.
     - On a finite level, thirty lie in open water, six more per depth. Seeded noise groups them into schools of up to
       six with open water between. In the open sea, the same density field sets each tile's share. They start at least
       6 m away. Their hearts keep a minimum screen size as the camera moves away.
-    - A freed creature always leaves one, still, at its middle (worth 0.016–0.048; 0.269.0). A freed boss drops a whole
-      lumen.
+    - A freed creature leaves one light at its defeat site. Murklings normally leave their original core, whose
+      remaining light stays there if her carry fills. Other creatures leave a loose speck (base worth 0.016–0.048).
+      A freed boss drops a whole lumen.
       Drops fill up to six nearby specks and keep their full lumen value (0.219.0).
     - Each is a steady, round gold-white dot (`SpeckView`, `light_mote.gdshader`). It lights roughly 1.5 m of the reef
       around it, even in open water. The light falls off toward the edge and stops at obstacles. A dormant Murkling's
@@ -713,6 +714,36 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.278.0, a shell lit only where her beam lands.** A ruby murkling's rim line brightens only where one of her
+  traced rays lands at it and is a faint trace elsewhere: a prime's top and bottom, past where her beam stopped at its
+  near side, no longer glow.
+- **0.277.0, no stall when a creature breaks.** A body's pieces are cut on a worker thread (they took a third of a
+  second to a second in the frame it fell, a prime's most), from fewer triangles (at most about 4000, 120 pieces), the
+  shell flying apart a frame later; and only a body one of her beams can reach is laid out for the beam's light
+  (DrawnBodies), the rest cost nothing.
+- **0.276.0, the paper reef's rounded edge.** On the paper look the rock's sections are cut by the reef's field read
+  smooth across (Catmull-Rom, as the shoreline her beam stops at), so its edge lies on that rounded line instead of
+  the lattice's straight facets and corners. A light room's faint ring on the floor between its plants is gone.
+- **0.275.0, her light runs right up to a creature's shell.** Her beam's rays in the view stop on a creature's body as
+  drawn, not on the round body the sim uses (`DrawnBodies` under the reef's roof, a grid of each body's posed triangles
+  seen from above, traced through by `ReefBeamField`; `BeamShadow.Lay` in the open sea; `BlightView.BodyOf`), so the
+  light falls onto its shell and runs along its edges (a comma's hollow, a tetrahedron's corner) with no dark gap, and
+  its shadow is its own shape. The sim's light (what is lit, what stops it) is unchanged. A shatter throws grit with its
+  pieces: a couple of tiny flakes per piece off its cracks, each flying on its own.
+- **0.274.0, a prime's pieces surface.** A freed prime breaks into three murklings (was five, flung out) in a triangle
+  inside its outline, each surfacing a moment after the burst, one after another, out of a ripple in the water and
+  growing to its size (eased out). They are made whatever the light (before, on roof-lit levels a prime freed in her
+  light left none).
+- **0.273.0, creatures break as they are shaped.** A freed creature's shatter is cut from its own body as it was
+  posed when it fell (a magnet Murkling's horseshoe or straight tube, a prime's sphere, a Lashjaw's head), not from a
+  round outline: small rounded chips about 25 cm across, shaded smooth, each piece flying off as before. A Murkling's
+  shell breaks so instead of swelling; other creatures are found by the nearest body in `BlightView` (`BodyAt`), the
+  round shards left for one not found. A ruby Murkling's lit outline is drawn only on the side toward her (it glowed
+  on its far flank, as if lit from inside).
+- **0.272.0, layered paper reef.** Streamed rock is drawn in flat sections on the paper branch. Collision, chart discovery and the animated swim-plane cut use the original density field. Title cards, the chart and pause drawers carry the sheet texture.
+- **0.271.0, one Murkling defeat effect and reward.** A Murkling's shell swells and bursts around its original core.
+  Other creatures use the Voronoi shatter. Collecting a Murkling core fills up to her lumen carry and leaves any
+  remainder in place.
 - **0.270.0, the minimal reef on paper.** `--look=8` now draws the scene on watercolour paper: the sheet sea-green
   drained to grey with the menace, a cold-pressed tooth over everything, the rock one pigment laid on as granulated dots
   that end crisp at her plane and thin out only with depth below it (no hatching or shoreline, only the smooth contour
@@ -1401,9 +1432,13 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
   and drawn on to where it struck. A hit sprays neon streaks back toward her in a narrow fan (`CombatView.Spray`),
   and a creature struck shows a small white-hot spark where the shot went in, gone in a few frames (`CombatView.Spark`,
   0.242.0; it replaced the line left in its jelly and the neon spray of 0.219.0). The welding sparks of 0.217.0 are gone.
-  A creature defeated (0.269.0, `ShatterView`, `shatter.gdshader`) breaks apart: its outline (its `Outline` radius, a
-  ragged 14-gon) cut into 6-12 Voronoi shards (`VoronoiCells`), each a thin slab domed like its shell, glossy ink with a
-  hairline of light along its cracks. The lumen it held is freed at its middle that same step and stays there to be
+  A creature defeated (0.269.0, `ShatterView`, `shatter.gdshader`) breaks apart: since 0.273.0 its own body, posed as
+  it fell (a Murkling's shell with its blend shapes, `BlightView.PosedSurface`; any other creature's meshes nearest
+  the defeat, `BlightView.BodyAt`), its triangles split fine (to ~9 cm, at most 36000 a burst) and shaded smooth, cut into
+  rounded chips about 25 cm across (a seed in each 25 cm cell its surface passes through; each chip drawn to a soft
+  minimum of its Voronoi borders a little inside them, carried in COLOR and cut in the shader, so a crack shows round it; and grit, two 1-3.5 cm flakes a piece off its
+  cracks, 0.275.0); with no body found, its outline (its `Outline` radius, a ragged 14-gon) cut into 6-12 Voronoi
+  shards (`VoronoiCells`), each a thin slab domed like its shell with a hairline of light along its cracks. The lumen it held is freed at its middle that same step and stays there to be
   gathered: every creature freed leaves exactly one, still, where it was (`StepSpecks`; before, a 90% chance of specks
   flung out of it). It flares as the shell breaks (a `LightMote` over it) and is what lights the shards: the faces
   turned to it, by their distance from it. They fly out from where it was and on

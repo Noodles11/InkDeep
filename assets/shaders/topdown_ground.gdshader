@@ -8,6 +8,7 @@ render_mode cull_back;
 #include "res://assets/shaders/reef_surface.gdshaderinc"
 #include "res://assets/shaders/reef_density.gdshaderinc"
 
+uniform bool paper_sheets = false;
 uniform bool debug_normals = false;
 /// The see floor (no longer laid: the cut never takes the floor).
 instance uniform float see_floor = 0.0;
@@ -55,7 +56,7 @@ void vertex() {
 	cap_in = COLOR.r * CAP_DEPTH;
 	is_volume_cap = is_cap > 0.5 && COLOR.b > 0.75 ? 1.0 : 0.0;
 	reef_boundary = COLOR.g;
-	grid_position = vec3(0.0);
+	grid_position = vec3(VERTEX.x / 2.0, -VERTEX.y / 7.0, VERTEX.z / 2.0);
 	if (is_volume_cap > 0.5) {
 		float cut = reef_plane_y + reef_view.y - MODEL_MATRIX[3].y;
 		// Only one band owns the cut, also on a plane two bands share; the others' caps collapse to nothing.
@@ -153,6 +154,10 @@ float door_dark(vec3 p) {
 void fragment() {
 	// (Not from the sun's eye: the rock's shadows stay as they are.)
 	if (lf_portal_cut(world, FRAGCOORD.xy)) discard;
+    if (paper_sheets && is_cap < 0.5) {
+        if (world.y < reef_plane_y - reef_view.x || world.y > reef_plane_y + reef_view.y) discard;
+        if (reef_section_density_smooth(density_field, grid_position, MODEL_MATRIX[3].y) < 0.0) discard;
+    }
 	// Keep the low lip of the enclosed reef solid while overhead rock can still reveal the swimmer.
 	if (!IN_SHADOW_PASS) {
 		if (reef_volume > 0.5) {
@@ -172,7 +177,8 @@ void fragment() {
 		// derivatives hold along its edge; the branch is the whole mesh's).
 		float density = 1.0;
 		if (is_volume_cap > 0.5) {
-			density = reef_section_density(density_field, grid_position, MODEL_MATRIX[3].y);
+			density = paper_sheets ? reef_section_density_smooth(density_field, grid_position, MODEL_MATRIX[3].y)
+				: reef_section_density(density_field, grid_position, MODEL_MATRIX[3].y);
 			float slope = length(vec2(dFdx(density), dFdy(density))) * ppm;
 			if (density < 0.0) discard;
 			into = min(density / max(slope, 1e-3), CAP_DEPTH);

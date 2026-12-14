@@ -141,8 +141,36 @@ void fragment() {
 	if (fade < 1.0 && bayer4(floor(FRAGCOORD.xy / dither_cell)) > fade) discard;
 	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float lit = clamp(max(her_reveal(world), her_reach(world)), 0.0, 1.0);
+	// Its rim just outside the shell (Murkling.Hull: the unit shell's scale, a faceted one's 0.8), where her rays stop.
+	vec3 centre = MODEL_MATRIX[3].xyz;
+	float hull = length(MODEL_MATRIX[1].xyz) * (tetrahedral > 0.0 ? 0.8 : 1.0);
+	vec2 from_centre = world.xz - centre.xz;
+	float rho = length(from_centre);
+	vec2 outward = from_centre / max(rho, 1e-4);
+	vec2 edge_at = centre.xz + outward * hull;
+	vec2 contact = edge_at + outward * 0.085;
+	// (0.278.0) With her traced rays (ReefBeamField), the rim brightens only where one of them lands: the cone and aura
+	// above ignore what stops her light, so a big shell's flanks past where the beam ended glowed too.
+	float shone = 1.0;
+	if (reef_beam_count > 0) {
+		float landed = 0.0;
+		if (reef_beam_in_bounds(contact))
+			for (int row = 0; row < reef_beam_count; row++) {
+				float half_height;
+				landed = max(landed, reef_beam_sample(contact, row, true, half_height).a);
+			}
+		shone = smoothstep(0.005, 0.15, landed);
+		lit = min(lit, shone);
+	}
 	float px = lit_rim_px * lit;
 	float sil = 1.0 - smoothstep(0.8 + px, 2.0 + px, facing / max(fwidth(facing), 1e-4));
+	// (0.273.0) Its outline on the side toward her only, fading round its flanks: seen from above in perspective, a big
+	// shell's far flank turns from the eye in a wide band, which glowed as if her light shone out of it from inside.
+	vec2 rim_way = world.xz - MODEL_MATRIX[3].xz;
+	vec2 her_way = her_light_at.xz - MODEL_MATRIX[3].xz;
+	sil *= smoothstep(-0.15, 0.45, dot(rim_way, her_way) / max(length(rim_way) * length(her_way), 1e-4));
+	// (And only a faint trace of it where none of her rays lands.)
+	sil *= mix(0.2, 1.0, shone);
 	vec3 body = line_hue * sil * (1.0 + lit_rim * lit);
 	if (tetrahedral > 0.0) {
 		float reflected = pow(1.0 - facing, 2.0);
@@ -175,14 +203,6 @@ void fragment() {
 	// (0.234.0) Her beam meets the shell as it meets the reef (reef_plane_line, title_lettering): her rays stop at its rim
 	// (ReefBeamField), so the rim facing each beam takes its tapered contact, the spindle, and the side away from her none.
 	if (reef_beam_count > 0) {
-		vec3 centre = MODEL_MATRIX[3].xyz;
-		// Its body as seen (Murkling.Hull): the unit shell's scale (its height is never stretched), a faceted one's 0.8.
-		float hull = length(MODEL_MATRIX[1].xyz) * (tetrahedral > 0.0 ? 0.8 : 1.0);
-		vec2 from_centre = world.xz - centre.xz;
-		float rho = length(from_centre);
-		vec2 outward = from_centre / max(rho, 1e-4);
-		vec2 edge_at = centre.xz + outward * hull;
-		vec2 contact = edge_at + outward * 0.085;
 		float to_rim = max(hull - rho, 0.0);
 		if (reef_beam_in_bounds(contact)) {
 			vec3 tint = vec3(0.0);

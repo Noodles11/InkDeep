@@ -54,6 +54,9 @@ sealed class ReefDarkness
     readonly ReefBeamField _beams = new();
     ReefLightContour? _contour;
     Func<SVec, bool>? _terrain;
+    readonly DrawnBodies _drawnBodies = new();
+    /// <summary>A creature's body as drawn (BlightView.BodyOf), so her beam's light runs up to its shell (DrawnBodies).</summary>
+    public Func<object, SVec, float, List<MeshInstance3D>?>? Bodies { get; set; }
     Image? _lightImage;
     ImageTexture? _sky, _light;
     byte[] _pixels = Array.Empty<byte>();
@@ -153,7 +156,8 @@ sealed class ReefDarkness
         // The beam follows every simulation tick. The isolated glows change slowly enough to reuse a frame.
         if (shifted || _lastBeamTick != world.Tick)
         {
-            _beams.Sync(world, _contour, _terrain);
+            if (Bodies is { } bodyOf) _drawnBodies.Update(world, bodyOf, _terrain);
+            _beams.Sync(world, _contour, _terrain, Bodies is null ? null : _drawnBodies.Trace);
             _lastBeamTick = world.Tick;
         }
         if (!shifted && _lastTick != long.MinValue && world.Tick - _lastTick < 2) return;

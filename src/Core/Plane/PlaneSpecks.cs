@@ -225,7 +225,7 @@ public sealed partial class PlaneWorld
         List<(Vector2 At, float Worth, bool Lumen)>? drops = null;
         foreach (var e in Events)
         {
-            if (e.Type == PlaneEventType.MobDefeated)
+            if (e.Type == PlaneEventType.MobDefeated && !e.ReleasedCore)
                 (drops ??= new()).Add((e.Position, SpeckRng.Range(SpeckTuning.Least, SpeckTuning.Most) * SpeckTuning.DropWorth * MathF.Max(e.Worth, 1f), true));
             else if (e.Type == PlaneEventType.BossFreed) (drops ??= new()).Add((e.Position, SpeckTuning.BossSpecks, false));
         }

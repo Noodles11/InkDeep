@@ -27,6 +27,8 @@ public partial class BeamView : Node3D
     const float SpotEnergy = 3.2f;
     public const float OriginLift = 0.3f;
     public bool RevealOnly { get; set; }
+    /// <summary>A creature's body as drawn, for its shadow down the beam (BlightView.BodyOf; none: round bodies).</summary>
+    public System.Func<object, System.Numerics.Vector2, float, List<MeshInstance3D>?>? Bodies { get; set; }
 
     /// <summary>
     /// How bright her beam is drawn for her light's damage against a plain one's (PlaneWorld.LightPower): twice the damage
@@ -279,7 +281,7 @@ public partial class BeamView : Node3D
             // as a beam comes on.)
             bool castShadows = !RevealOnly && (born is null || VisualStudy.Active && born.Word != PathWord.Ghost);
             if (castShadows && (fan.On < 0.5f || (Engine.GetProcessFrames() + (ulong)i) % 2 == 0))
-                fan.Shadow.Cast(world, beam.Position, origin.Y, beam.Direction, widest, range);
+                fan.Shadow.Cast(world, beam.Position, origin.Y, beam.Direction, widest, range, Bodies);
             fan.VolumeMaterial.SetShaderParameter("shadow", castShadows ? fan.Shadow.Texture : _unshadowed);
             if (!Mathf.IsEqualApprox(fan.HullHalf, widest))
             {

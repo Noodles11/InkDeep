@@ -33,10 +33,11 @@ public partial class ReefStreamer : Node3D
     bool _reset;
     Func<long, long, long, IReadOnlyList<ReefField.Nudge>> _nudges = (_, _, _) => Array.Empty<ReefField.Nudge>();
     ShaderMaterial? _material;
+    readonly bool _meshComparison = OS.GetCmdlineUserArgs().Contains("--paper-mesh");
     float _lastDepth;
 
     sealed record Built(ReefTile Tile, Vector3[] Vertices, Vector3[] Normals, Color[] Colors, int[] Indices,
-        byte[] Density, Image.Format DensityFormat, double Ms);
+        byte[] Density, Image.Format DensityFormat, bool Paper, double Ms);
     sealed record Job((int X, int Z, int Band) Key, int Version, Task<Built> Work);
 
     readonly Dictionary<(int X, int Z, int Band), (ReefTile Tile, MeshInstance3D Node, ShaderMaterial Material)> _tiles = new();
@@ -164,6 +165,7 @@ public partial class ReefStreamer : Node3D
                 var (tile, node, old) = _tiles[key];
                 var m = (ShaderMaterial)value.Duplicate();
                 m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("density_field"), old.GetShaderParameter(OctoShoots.Game.Fx.SN.Of("density_field")));
+                m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("paper_sheets"), old.GetShaderParameter(OctoShoots.Game.Fx.SN.Of("paper_sheets")));
                 node.MaterialOverride = m;
                 _tiles[key] = (tile, node, m);
             }
@@ -349,19 +351,20 @@ public partial class ReefStreamer : Node3D
             double cutoff = _cutoff;
             var nudges = _nudges;
             var finite = _finite;
-            _jobs[key] = new Job(key, _version, Task.Run(() => Build(key, seed, cutoff, nudges, above, below, finite)));
+            bool paper = OctoShoots.Game.Fx.ArtLook.IsMinimal && !_meshComparison;
+            _jobs[key] = new Job(key, _version, Task.Run(() => Build(key, seed, cutoff, nudges, above, below, finite, paper)));
             _columns.Add((key.X, key.Z));
         }
     }
 
     /// <summary>A tile built and readied for upload (its mesh's arrays, its density's bytes), on a worker.</summary>
     static Built Build((int X, int Z, int Band) key, long seed, double cutoff, Func<long, long, long, IReadOnlyList<ReefField.Nudge>> nudges,
-        float[]? above, float[]? below, FiniteReef? finite)
+        float[]? above, float[]? below, FiniteReef? finite, bool paper)
     {
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         var tile = ReefMesher.Build(key.X, key.Z, key.Band, seed, cutoff,
-            nudges((long)key.X * ReefField.TileCells, (long)key.Z * ReefField.TileCells, key.Band), above, below, finite: finite);
-        int n = tile.Vertices.Length, cap = n - 4;
+            nudges((long)key.X * ReefField.TileCells, (long)key.Z * ReefField.TileCells, key.Band), above, below, finite: finite, buildWalls: !paper);
+        int n = paper ? 0 : tile.Vertices.Length, cap = n - 4;
         var vertices = new Vector3[n];
         var normals = new Vector3[n];
         var colors = new Color[n];
@@ -379,7 +382,7 @@ public partial class ReefStreamer : Node3D
         var density = new byte[field.Length * sizeof(float)];
         Buffer.BlockCopy(field, 0, density, 0, density.Length);
         double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-        return new Built(tile, vertices, normals, colors, tile.Indices, density, cover is null ? Image.Format.Rf : Image.Format.Rgf, ms);
+        return new Built(tile, vertices, normals, colors, tile.Indices, density, cover is null ? Image.Format.Rf : Image.Format.Rgf, paper, ms);
     }
 
     void Accept()
@@ -425,20 +428,55 @@ public partial class ReefStreamer : Node3D
         }
     }
 
+    // Each tile uses the same horizontal sheets. The density atlas cuts the silhouette of
+    // each sheet, including secret covers. The separate moving cut retains the exact swim boundary.
+    static ArrayMesh? _paperSheets;
+    static ArrayMesh PaperSheets()
+    {
+        if (_paperSheets is not null) return _paperSheets;
+        const int sheets = ReefField.Steps * 4;
+        var vertices = new List<Vector3>();
+        var indices = new List<int>();
+        var colors = new List<Color>();
+        var normals = new List<Vector3>();
+        for (int i = 0; i <= sheets; i++)
+        {
+            bool cap = i == sheets;
+            float y = cap ? 0f : -i * (ReefField.Band / (float)sheets);
+            int start = vertices.Count;
+            vertices.AddRange(new[] { new Vector3(0, y, 0), new Vector3(ReefField.Tile, y, 0),
+                new Vector3(ReefField.Tile, y, ReefField.Tile), new Vector3(0, y, ReefField.Tile) });
+            for (int j = 0; j < 4; j++)
+            {
+                colors.Add(cap ? new Color(0, 0, 1, 0.5f) : new Color(0, 0, 0, 1));
+                normals.Add(Vector3.Up);
+            }
+            indices.AddRange(new[] { start, start + 1, start + 2, start, start + 2, start + 3 });
+        }
+        return _paperSheets = MakeMesh(vertices.ToArray(), normals.ToArray(), colors.ToArray(), indices.ToArray());
+    }
+
+    static ArrayMesh MakeMesh(Vector3[] vertices, Vector3[] normals, Color[] colors, int[] indices)
+    {
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = vertices;
+        arrays[(int)Mesh.ArrayType.Normal] = normals;
+        arrays[(int)Mesh.ArrayType.Color] = colors;
+        arrays[(int)Mesh.ArrayType.Index] = indices;
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
+    }
+
     void Attach((int X, int Z, int Band) key, Built built)
     {
         if (Perf) GD.Print($"SPAN tile build {built.Ms:0.0} ms");
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = built.Vertices;
-        arrays[(int)Mesh.ArrayType.Normal] = built.Normals;
-        arrays[(int)Mesh.ArrayType.Color] = built.Colors;
-        arrays[(int)Mesh.ArrayType.Index] = built.Indices;
-        var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        var mesh = built.Paper ? PaperSheets() : MakeMesh(built.Vertices, built.Normals, built.Colors, built.Indices);
         using var image = Image.CreateFromData(ReefMesher.Row, ReefMesher.Row * (ReefField.Steps + 3), false, built.DensityFormat, built.Density);
         var material = (ShaderMaterial)_material!.Duplicate();
+        material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("paper_sheets"), built.Paper);
         material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("density_field"), ImageTexture.CreateFromImage(image));
         var node = new MeshInstance3D
         {

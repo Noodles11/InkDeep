@@ -47,7 +47,7 @@ public partial class StatsCard : PanelContainer
 
     public override void _Ready()
     {
-        AddThemeStyleboxOverride("panel", DrawerStyle.Panel());
+        DrawerStyle.ApplyPanel(this);
         var s = _profile.Stats;
 
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };

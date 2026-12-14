@@ -9,7 +9,7 @@ namespace OctoShoots.Core.Tests;
 
 public class WaterMotionTests
 {
-    static PlaneWorld OpenWater()
+    static PlaneWorld OpenWater(bool combat = false)
     {
         var map = new LevelMap(48) { Abyss = true, Id = new LevelId(1, 1, 1), Seed = 19 };
         Array.Fill(map.Heights, -18f);
@@ -19,10 +19,38 @@ public class WaterMotionTests
         {
             LocalWater = true,
             RubyMurklings = true,
-            Corruption = false,
+            Corruption = combat,
+            LumenGrowth = combat,
+            Specks = combat,
             Vaults = false,
             InkMurklings = false,
         });
+    }
+
+    [Fact]
+    public void A_shot_defeat_leaves_only_the_murkling_core_and_respects_carry()
+    {
+        var w = OpenWater(combat: true);
+        w.Specks.Clear();
+        var m = new Murkling { Position = w.Player.Position + Vector2.UnitX * 4f, Corruption = new CorruptionMeter(0.1f) };
+        w.Murklings.Add(m);
+        for (int i = 0; i < 30 && m.Alive; i++)
+            w.Step(new PlaneInput { Fire = i == 0, Aim = Vector2.UnitX });
+        Assert.False(m.Alive);
+        Assert.Contains(w.Events, e => e.Type == PlaneEventType.MobDefeated && e.ReleasedCore);
+        Assert.Empty(w.Specks);
+        var core = Assert.Single(w.Cores);
+
+        w.Player.Position = core.Position;
+        w.Player.Hp = w.Run.Carry * LumenTuning.Hp;
+        for (int i = 0; i < PlaneWorld.TickRate; i++) w.Step(default);
+        Assert.Same(core, Assert.Single(w.Cores));
+        float worth = LumenTuning.Of(core.Light);
+        w.Player.Hp -= worth * LumenTuning.Hp * 0.5f;
+        w.Step(default);
+        Assert.Equal(w.Run.Carry, w.Lumens, 4);
+        Assert.Equal(worth * 0.5f, LumenTuning.Of(core.Light), 4);
+        Assert.Equal(m.Position, core.Position);
     }
 
     [Fact]

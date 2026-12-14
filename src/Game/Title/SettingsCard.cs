@@ -22,7 +22,7 @@ public partial class SettingsCard : PanelContainer
 
     public override void _Ready()
     {
-        AddThemeStyleboxOverride("panel", DrawerStyle.Panel());
+        DrawerStyle.ApplyPanel(this);
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 16);
         AddChild(box);

@@ -712,7 +712,7 @@ band's share against her plain light's, `BandShare`).
 - **The view** (`FloraView`): each plant modelled on the real thing (an anemone's column and its crown of tentacles
   spreading and folding, a kelp's stipe and its stalk with blades lying out at her plane, a barrel sponge, a lily on
   its stem, a branching coral). A glow has a soft halo drawn after the ink look and lights the water round it. A
-  shut room has a faint ring on the floor and a "~" emblem.
+  shut room has a "~" emblem (its faint ring on the floor is gone since 0.276.0).
 - `--at=room` starts her beside the first light room. Tests: `FloraTests`.
 
 ## 20. Local water, sun-stone and shadow-stone (built: phase 4 of proposals/LIGHT-WORLD.md)

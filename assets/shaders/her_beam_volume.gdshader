@@ -78,7 +78,9 @@ float light_at(vec3 v, vec3 across, out float dist, out float dark) {
 	// (The grid's texels blend, so the shadow's edge is soft, the softer the farther.)
 	float soft = (0.15 + 0.05 * dist) * mix(1.0, 0.40, menace);
 	vec2 sh = texture(shadow, uv).rg;
-	float lit = smoothstep(-soft, soft, sh.r * reach - dist);
+	// (0.275.0: fully lit right up to where the ray is stopped, its softness all behind it, so the light falls onto a
+	// creature's shell and runs along its edges rather than fading out short of it.)
+	float lit = smoothstep(-soft, 0.0, sh.r * reach - dist);
 	// Light spreads out and the water takes it up; not over her own bell.
 	float fall = passage_lighting ? 1.0 / max(dist * dist, 0.36) : exp(-absorb * dist) / (1.0 + 0.012 * dist * dist);
 	float near = smoothstep(0.15, 0.9, dist);

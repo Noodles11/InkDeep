@@ -601,7 +601,8 @@ public partial class TopDownMain : Node3D
         AddChild(_geysers);
         await Breathe();
         await Breathe();
-        _blight = new BlightView { Swells = _swells };
+        _blight = new BlightView { Swells = _swells, Shatter = _shatter };
+        _beam.Bodies = _darkness.Bodies = _blight.BodyOf;
         // An unseen murkling coming near is heard from where it is (docs/CORRUPTION.md, "Sensing the unseen").
         _blight.Sensed += at => _sfx.PlayAt("gurgle", new Vector3(at.X, LevelMap.SwimBand, at.Y), -9f, 0.12f);
         AddChild(_blight);
@@ -3032,8 +3033,9 @@ public partial class TopDownMain : Node3D
                         _sfx.PlayMobDown(Sfx.DownPitch(downHealth / BlightTuning.MurkCorruption));
                     }
                     if (e.Visible) _damage.Show(e);
-                    // Its ink shell breaks into shards that fly apart and dither away (ShatterView).
-                    if (e.Visible) _shatter.Break(e.Position, Outline(e), Through(e) ?? default);
+                    // Murklings burst from their own shell pose. Other creatures use the Voronoi shatter.
+                    if (e.Visible && e.Source != DamageSource.Murkling)
+                        _shatter.Break(e.Position, Outline(e), Through(e) ?? default, _blight.BodyAt(e.Position, 1.5f * Outline(e)));
                     // Freed by light: the flash grows with the bubble that did it; a big one rings her bell and lifts
                     // the screen's edges (not with reduced motion).
                     if (e.Visible && _combat.Kill(e.Position) >= CombatView.BigKill)

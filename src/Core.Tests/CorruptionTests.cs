@@ -890,7 +890,7 @@ public class CorruptionTests
         w.Shots.Add(shot);
         w.Step(default);
         Assert.False(m.Alive);
-        Assert.Equal(BlightTuning.PrimeSplit, w.Murklings.Count(x => x.Alive && !x.Prime && !x.Budding));
+        Assert.Equal(3, w.Murklings.Count(x => x.Alive && !x.Prime));
     }
 
     [Fact]
@@ -935,9 +935,16 @@ public class CorruptionTests
         w.Step(default);
         Assert.False(m.Alive);
         Assert.Equal(shells, w.Shells.Count);
-        // And it breaks apart into five murklings, already out, each made of a murkling's ink of its own; the rest is cleansed.
-        var pieces = w.Murklings.Where(x => x.Alive && !x.Prime && !x.Budding).ToList();
-        Assert.Equal(BlightTuning.PrimeSplit, pieces.Count);
+        // (0.274.0) And it breaks apart into three murklings in a triangle inside its outline, each surfacing out of it a
+        // moment after it bursts, not all at once; each made of a murkling's ink of its own; the rest is cleansed.
+        var pieces = w.Murklings.Where(x => x.Alive && !x.Prime).ToList();
+        Assert.Equal(3, pieces.Count);
+        Assert.All(pieces, x => Assert.True(x.Budding && x.Surfacing));
+        Assert.All(pieces, x => Assert.InRange(Vector2.Distance(x.Position, m.Position), 0f, m.Radius));
+        Assert.Equal(3, pieces.Select(x => x.Bud).Distinct().Count());
+        for (int i = 0; i < (int)((BlightTuning.PieceDelay + BlightTuning.PieceSpread + BlightTuning.PieceEmerge) * 60f) + 2; i++)
+            w.Step(default);
+        Assert.All(pieces, x => Assert.False(x.Budding));
         Assert.All(pieces, x => Assert.Equal(BlightTuning.Ink / CorruptionTuning.CellArea, x.Matter, 2));
         Assert.Equal(BlightTuning.PrimeSplit * BlightTuning.Ink / CorruptionTuning.CellArea, w.Corruption!.Held, 1);
     }

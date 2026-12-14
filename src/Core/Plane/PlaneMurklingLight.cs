@@ -83,8 +83,8 @@ public sealed partial class PlaneWorld
     void ReportMurklingHit(Murkling murk, bool defeated, Vector2 direction, float damage)
     {
         Events.Add(new PlaneEvent(defeated ? PlaneEventType.MobDefeated : PlaneEventType.MobHit,
-            murk.Position, direction, damage, Health: murk.Corruption.Max, Visible: MurklingShellLit(murk),
-            Worth: MurkThreatTuning.Reward[(int)murk.Threat]));
+            murk.Position, direction, damage, Source: DamageSource.Murkling, Health: murk.Corruption.Max, Visible: MurklingShellLit(murk),
+            Worth: MurkThreatTuning.Reward[(int)murk.Threat], ReleasedCore: defeated && Options.RubyMurklings && !murk.Brood));
     }
 
     static void CalmMurkling(Murkling murk)

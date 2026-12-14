@@ -87,10 +87,18 @@ public sealed partial class PlaneWorld
                 else core.Velocity = Vector2.Zero;
             }
             if (Vector2.Distance(core.Position, p.Position) > Radius + CoreTuning.Reach) continue;
-            core.Taken = true;
+            float worth = LumenTuning.Of(core.Light);
+            if (core.Settled && Options.LumenGrowth)
+            {
+                worth = MathF.Min(worth, MathF.Max(0f, Run.Carry - Lumens));
+                if (worth <= 1e-4f) continue;
+                GatherLight(worth, core.Position);
+            }
             float before = p.Hp;
-            Gain(LumenTuning.Of(core.Light), pastMax: Options.LumenGrowth);
-            Stats.CoresTaken++;
+            Gain(worth, pastMax: Options.LumenGrowth);
+            core.Light = MathF.Max(0f, core.Light - worth * LumenTuning.Hp);
+            core.Taken = core.Light <= 0.0001f;
+            if (core.Taken) Stats.CoresTaken++;
             Events.Add(new PlaneEvent(PlaneEventType.CoreTaken, core.Position, Vector2.Zero, p.Hp - before));
         }
         Cores.RemoveAll(c => c.Taken);

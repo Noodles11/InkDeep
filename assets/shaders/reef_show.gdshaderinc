@@ -59,7 +59,8 @@ float rs_beam_shadow(vec3 p) {
 	float soft = 0.2 + 0.05 * dist;
 	if (passage_clear_water) soft *= mix(0.90, 0.38, clamp(reef_menace * 1.2, 0.0, 1.0));
 	// (The creatures' shadows only: the rock's is her_sight's.)
-	return smoothstep(-soft, soft, texture(her_beam_shadow, vec2(u, 0.5)).g * her_beam_frame.w - dist);
+	// (Lit right up to the creature, its softness behind it: 0.275.0.)
+	return smoothstep(-soft, 0.0, texture(her_beam_shadow, vec2(u, 0.5)).g * her_beam_frame.w - dist);
 }
 
 // Matches BeamView.OriginLift. The directed lamp never paints a second shape on the seabed.

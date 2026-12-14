@@ -38,7 +38,7 @@ public static class ArtLook
     public static float Rough(float rough) => IsMinimal ? Stamp : rough;
 
     /// <summary>The look in use.</summary>
-    public static int Current { get; private set; } = Drawn;
+    public static int Current { get; private set; } = Minimal;
 
     public static bool IsDrawn => Current == Drawn;
 

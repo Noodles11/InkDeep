@@ -19,6 +19,20 @@ public class ReefMesherTests
 
     public ReefMesherTests(ITestOutputHelper output) => _out = output;
 
+    [Fact]
+    public void PaperSectionsKeepTheVolumeAndChart()
+    {
+        foreach (var (x, z, band) in Spots)
+        {
+            var mesh = Make(x, z, band);
+            var paper = ReefMesher.Build(x, z, band, Seed, Cutoff, None, buildWalls: false);
+            Assert.Equal(mesh.Density, paper.Density);
+            Assert.Equal(mesh.Pixels, paper.Pixels);
+            Assert.Equal(mesh.Rock, paper.Rock);
+            Assert.Equal(ReefMesher.CapIndices, paper.Indices.Length);
+        }
+    }
+
     static ReefTile Make(int x, int z, int band, float[]? above = null, float[]? below = null) => ReefMesher.Build(x, z, band, Seed, Cutoff, None, above, below);
 
     /// <summary>The edges of the mesh lying on a face plane (axis 0 x, 1 y, 2 z), cap vertices left out, as the prototype's face_edges.</summary>

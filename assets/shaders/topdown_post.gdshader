@@ -262,17 +262,7 @@ void view_ray(vec2 uv, mat4 ip, mat4 iv, out vec3 o, out vec3 d) {
 	d = normalize(pb - pa);
 }
 
-float hash12(vec2 p) {
-	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-	p3 += dot(p3, p3.yzx + 33.33);
-	return fract((p3.x + p3.y) * p3.z);
-}
-
-float value_noise(vec2 p) {
-	vec2 i = floor(p), f = fract(p);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x), mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x), u.y);
-}
+#include "res://assets/shaders/paper_tooth.gdshaderinc"
 
 // The minimal reef's paper (look 8, 0.270.0): the scene drawn on watercolour paper. The sheet a blue-green drained to grey
 // as the menace grows; the rock on it in one pigment, granulated: dots set closer where it is denser, settling in the
@@ -287,9 +277,7 @@ vec3 paper_pigment() {
 }
 
 // Cold-pressed paper's tooth (0 a hollow, 1 a crest): rounded bumps a few pixels across, finer ones on them.
-float paper_tooth(vec2 wp) {
-	return value_noise(wp * 6.0) * 0.45 + value_noise(wp * 14.0 + 3.1) * 0.35 + value_noise(wp * 29.0 + 7.7) * 0.2;
-}
+
 
 // Whether passage_normals' alpha holds this roughness: a stamp's (a plant, a fish: ArtLook.Stamp) or a crystal's
 // (ChargeStoneView). (Godot 4.7 keeps it as the roughness itself, flipped to 1 minus it for what moves: read back so for
@@ -961,8 +949,8 @@ void fragment() {
 		float lower_focus = reef_water_fx && !open_deep ? smoothstep(0.9, 10.0, plane - h0) : 0.0;
 		radius += 2.0 * lower_focus;
 		// (The minimal reef keeps its depth in its pigment's thinning, never blurred: the dots stay crisp.)
-		if (reef_art == 8) radius = -1.0;
-		if (reef_volume > 0.5 && !open_deep && plane - h0 > 0.0) radius += study_layer_blur * study_layer(plane - h0);
+		if (reef_art == 8) radius = 0.0;
+		else if (reef_volume > 0.5 && !open_deep && plane - h0 > 0.0) radius += study_layer_blur * study_layer(plane - h0);
 		if (radius > 0.75) {
 			const int TAPS = 8;
 			float turn = 6.2831853 * fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
@@ -1012,7 +1000,12 @@ void fragment() {
 		vec2 corner = (uv - 0.5) * vec2(VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, 1.0);
 		paint *= 1.0 - corner_dark * smoothstep(0.4, 1.0, length(corner));
 		// (Look 8: the whole sheet's tooth, paper and pigment alike, read where the pixel's ray meets her plane.)
-		if (reef_art == 8 && reef_volume > 0.5) paint *= 0.9 + 0.2 * paper_tooth(lit_at + world_origin);
+		if (reef_art == 8) {
+			vec3 sheet_eye, sheet_ray;
+			view_ray(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, sheet_eye, sheet_ray);
+			vec2 sheet = sheet_eye.xz + sheet_ray.xz * (swim_level + RS_PLANE - sheet_eye.y) / min(sheet_ray.y, -0.001);
+			paint *= 0.9 + 0.2 * paper_tooth(sheet + world_origin);
+		}
 		// (Look 8: any light, hers or another's, washes the sheet's pigment pale toward the bare paper, rock and open deep
 		// alike; what stands on the sheet (a stamp, a creature's ink) keeps its own colour.)
 		if (reef_art == 8 && reef_volume > 0.5 && reef_darkness_on) {

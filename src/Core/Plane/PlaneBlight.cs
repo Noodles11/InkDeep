@@ -77,8 +77,13 @@ public static class BlightTuning
     public const float PrimeMeter = 10f, PrimeHit = 2.5f, PrimeSplash = 2f, PrimeReach = 1.5f, PrimeSpeed = 0.85f, PrimeWindup = 0.78f, PrimeShove = 9f;
     /// <summary>Freed, a prime's ember blooms PrimeBloom metres, and PrimeOrb of the time it leaves an orb's worth of specks (SpeckTuning.OrbWorth).</summary>
     public const float PrimeBloom = 6f, PrimeOrb = 0.3f;
-    /// <summary>Freed, a prime breaks apart into this many murklings, flung out round where it burst, each made of a murkling's ink of its own (the rest is cleansed).</summary>
-    public const int PrimeSplit = 5;
+    /// <summary>
+    /// Freed, a prime breaks apart into this many murklings (0.274.0: three, in a triangle inside its outline), each made of
+    /// a murkling's ink of its own (the rest is cleansed). Each surfaces out of the burst PieceDelay seconds after it, plus
+    /// up to PieceSpread more (staggered, never all at once), growing to its size over PieceEmerge seconds.
+    /// </summary>
+    public const int PrimeSplit = 3;
+    public const float PieceDelay = 0.3f, PieceSpread = 0.6f, PieceEmerge = 0.55f;
     /// <summary>An area stops budding for good once it is cleansed this far (below a fifth of its corruption left).</summary>
     public const float AreaSpent = 0.8f;
     public const int CapBase = 2;
@@ -293,6 +298,11 @@ public sealed class Murkling
     public float Turn;
     /// <summary>Budding out of the ground (counting down; above zero it is not yet out).</summary>
     public float Bud = BlightTuning.BudSeconds;
+    /// <summary>
+    /// A prime's piece surfacing out of where it burst (0.274.0): its Bud is its wait (above BudTotal, unseen) and then its
+    /// growth (BudTotal down to zero), drawn with a ripple and an eased growth rather than as a bud out of the ground.
+    /// </summary>
+    public bool Surfacing;
     public int Area = -1;
     public bool Alive = true, Clinging;
     internal bool SummonedByHollowMoon;
@@ -1412,24 +1422,27 @@ public sealed partial class PlaneWorld
             Corruption?.Cleanse(m.Position, BlightTuning.PrimeBloom, 1f);
             Events.Add(new PlaneEvent(PlaneEventType.MurklingBurst, m.Position, Vector2.UnitX, BlightTuning.PrimeBloom, Source: DamageSource.Murkling, Visible: visible));
             if (_drops.NextFloat() < BlightTuning.PrimeOrb) DropSpecks(m.Position, SpeckTuning.OrbWorth);
-            // It breaks apart: murklings flung out of it, already out of the ground, each made of a murkling's ink of its own.
+            // It breaks apart: murklings in a triangle inside its outline, each surfacing a moment later (staggered), each made
+            // of a murkling's ink of its own.
             float share = MathF.Min(BlightTuning.Ink / CorruptionTuning.CellArea, matter / BlightTuning.PrimeSplit);
+            float turn = _blightRng.Range(0f, MathF.Tau);
             for (int i = 0; i < BlightTuning.PrimeSplit; i++)
             {
-                float a = i * MathF.Tau / BlightTuning.PrimeSplit + _blightRng.Range(-0.3f, 0.3f);
+                float a = turn + i * MathF.Tau / BlightTuning.PrimeSplit + _blightRng.Range(-0.15f, 0.15f);
                 var dir = new Vector2(MathF.Cos(a), MathF.Sin(a));
-                var at = m.Position + dir * 1.2f;
+                var at = m.Position + dir * m.Radius * 0.55f;
                 for (int k = 0; k < 4 && !Clear(at, BlightTuning.MurkRadius); k++) at = Vector2.Lerp(at, m.Position, 0.35f);
                 // (Joining the others at the step's end: a prime bursts while loops walk them.)
                 _budLater = true;
-                var piece = Bud(at, m.Area, drink: false);
+                // (Always all of them: not Bud, which keeps murklings out of the light, and a prime is mostly freed in hers.)
+                var piece = MakeMurkling(at, m.Area, prime: false, drink: false, born: true, fit: false);
                 _budLater = false;
                 if (piece is null) continue;
-                piece.Bud = 0f;
+                piece.Surfacing = true;
+                piece.BudTotal = BlightTuning.PieceEmerge;
+                piece.Bud = BlightTuning.PieceEmerge + BlightTuning.PieceDelay + (i + _blightRng.Range(0.1f, 0.9f)) * BlightTuning.PieceSpread / BlightTuning.PrimeSplit;
                 piece.Matter = share;
                 matter -= share;
-                piece.Velocity = dir * 6f;
-                piece.Shaken = 0.5f;
                 piece.ThrowTimer = BlightTuning.ThrowEvery * _blightRng.Range(0.6f, 1.2f);
             }
             Corruption?.Release(matter);

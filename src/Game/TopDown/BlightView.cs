@@ -113,7 +113,6 @@ public partial class BlightView : Node3D
         StepRipples(dt);
         StepGathers(dt);
         StepImplosions(dt);
-        StepMurklingBursts(dt);
         StepFlashes(dt);
         StepChunks(dt);
         ForgetBodies();

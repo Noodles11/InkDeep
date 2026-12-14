@@ -53,7 +53,7 @@ public static class ReefMesher
     /// <summary>The tile at (x, z) in the depth band: from the field, but the planes a neighbour already holds (above is the band
     /// shallower, below the deeper) are copied from its density.</summary>
     public static ReefTile Build(int x, int z, int band, long seed, double cutoff, IReadOnlyList<ReefField.Nudge> nudges,
-        float[]? above = null, float[]? below = null, FiniteReef? finite = null)
+        float[]? above = null, float[]? below = null, FiniteReef? finite = null, bool buildWalls = true)
     {
         const int Steps = ReefField.Steps, Cells = ReefField.TileCells;
         var field = new float[Points];
@@ -143,7 +143,7 @@ public static class ReefMesher
         }
 
         var cube = new int[8];
-        for (int j = 0; j < Cells; j++)
+        for (int j = 0; buildWalls && j < Cells; j++)
             for (int i = 0; i < Cells; i++)
             {
                 int p = Index(i, j, 0);

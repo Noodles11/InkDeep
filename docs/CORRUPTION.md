@@ -309,6 +309,7 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
   - *Freed, it bursts*: an illuminated shell swells and dithers away in 0.34 s. Ruby and gold streaks radiate out of its
     core, and a clear pressure wave expands from its outline and pushes nearby swimmers and loose objects. The core
     keeps its position and shape as a lumen until Clementine collects it. A magnet's two visible poles remain in place.
+    Clementine takes only what fits in her carry, with any remaining light still in the core.
 - **Her hits dent it** (`BlightView.Struck`): the struck side dents deep (the deeper, the more of its meter the hit
   took) and rebounds past round.
 - **Budding:** each living Blightroot's area buds one from dense ground (≥ 0.6), at least 5 m from her, every
@@ -402,7 +403,11 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
   In her light (her aura, beams, or lamp's reach) the line kindles as the reef's boundary line does (0.201.0,
   `lit_rim`, `lit_rim_px`): a ruby murkling's grows 1.2 px wider and up to 2.6× brighter in its own colour (the
   reef's hue, or its red), a round murkling gains a thin line of its own rim colour (violet, or its kind's), fading in
-  over her light's edge, so its shape reads against the dark water.
+  over her light's edge, so its shape reads against the dark water. Since 0.273.0 a ruby murkling's line is drawn only
+  on the side toward her, fading round its flanks (`murkling_ruby.gdshaderinc`): seen from above in perspective a big
+  shell's far flank turns from the eye in a wide band, which glowed as if her light shone out of it from inside.
+  Since 0.278.0, under her traced rays (`ReefBeamField`), the line brightens only where one of them lands just outside
+  the shell and is a faint trace elsewhere: a big shell's flanks past where her beam stopped no longer catch it.
   Elites show their directional pull during an attack. Every shell is drawn and hittable at 1.5× its original
   radius. Attacks, health, and movement use the original size scale.
 - **Clinging, it circles her** (0.155.0, `MurkStrikeTuning.ClingGap`, `ClingSpin`): a murkling stuck to her draining
@@ -488,8 +493,10 @@ she is tells her what she is about to meet. First guesses (`MurkHabitatTuning`),
 - **Freed:** it pops in a great shower of its ink, glowing magenta, felt (a deep chime, a shake); its ember blooms a
   6 m patch of colour
   wherever it bursts, and 30% of the time leaves an orb's worth of lumens as specks (4–6 shells and a light orb
-  before 0.167.0). It breaks apart as it bursts: five murklings are flung out of it, already out of the ground, and
-  fight on. They are made of its ink, a murkling's worth each; the rest of its ink is cleansed.
+  before 0.167.0). It breaks apart as it bursts (0.274.0): three murklings in a triangle inside its outline, each
+  surfacing out of where it burst 0.3-0.9 s later (staggered, never all at once: `PieceDelay`, `PieceSpread`) out of a
+  ripple in the water, growing to its size over 0.55 s, eased out (`Murkling.Surfacing`; unseen and untouchable while
+  it waits and grows), and they fight on. They are made of its ink, a murkling's worth each; the rest of its ink is cleansed.
 
 ## Lesser murklings (`PlaneMurkFish.cs`)
 

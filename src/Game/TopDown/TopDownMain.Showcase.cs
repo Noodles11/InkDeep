@@ -20,7 +20,7 @@ public partial class TopDownMain
     bool? _dbgShowcase;
     bool _showcase;
     /// <summary>The art look off the showcase (the game's, or --look=N's).</summary>
-    int _artLook = OctoShoots.Game.Fx.ArtLook.Drawn;
+    int _artLook = OctoShoots.Game.Fx.ArtLook.Minimal;
     /// <summary>How far her beam has eased on (0..1), for the reef it shows.</summary>
     float _beamShown;
 

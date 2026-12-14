@@ -81,7 +81,7 @@ public partial class PauseMenu : Control
         Visible = false;
 
         _panel = new PanelContainer { CustomMinimumSize = new Vector2(Width, 0f) };
-        _panel.AddThemeStyleboxOverride("panel", OctoShoots.Game.Ui.DrawerStyle.Panel());
+        OctoShoots.Game.Ui.DrawerStyle.ApplyPanel(_panel);
         AddChild(_panel);
 
         var box = new VBoxContainer();

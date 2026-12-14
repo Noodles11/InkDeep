@@ -60,7 +60,7 @@ public partial class GrowthMenu : Control
         _shade = new ColorRect { Color = new Color(0.01f, 0.03f, 0.05f, 0f), MouseFilter = MouseFilterEnum.Ignore, AnchorRight = 1f, AnchorBottom = 1f };
         AddChild(_shade);
         _panel = new PanelContainer { CustomMinimumSize = new Vector2(Width, 0f) };
-        _panel.AddThemeStyleboxOverride("panel", DrawerStyle.Panel());
+        DrawerStyle.ApplyPanel(_panel);
         AddChild(_panel);
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 12);

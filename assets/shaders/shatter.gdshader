@@ -70,6 +70,9 @@ float sh_bayer(vec2 frag) {
 }
 
 void fragment() {
+	// A piece cut from a creature's own body (ShatterView.BodyShards, COLOR.a 0): only its own side of its smooth border,
+	// a little inside it (COLOR.r 0.5 the border), so it is a rounded chip with a crack round it.
+	if (COLOR.a < 0.5 && COLOR.r < 0.56) discard;
 	if (sh_bayer(FRAGCOORD.xy) >= fade) discard;
 	ALPHA = 1.0;
 	// Glossy ink, drained toward ash as it goes (the corruption's colour leaving it): a sheen of her light where the
