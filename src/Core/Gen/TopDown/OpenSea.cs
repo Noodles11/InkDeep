@@ -62,7 +62,7 @@ public sealed class OpenSea
         if (finite is not null)
         {
             if (slice is < 1 or > Crossover.FinalDepth) throw new ArgumentOutOfRangeException(nameof(slice));
-            Places = new ReefPlaces(finite.Places(slice));
+            Places = new ReefPlaces(finite.Places(slice), finite.Arena(slice));
             return;
         }
         _cutoff = ReefField.Cutoff(ReefField.Calibration((long)ReefSeed), RockFraction);

@@ -292,13 +292,13 @@ public partial class LevelView : Node3D
                 Track(face);
                 KeepWhole(rock.Cave, face);
             }
-            var wall = new MeshInstance3D { Mesh = ToMesh(surface), MaterialOverride = face };
+            var wall = MakeSealMesh(surface, face);
             AddChild(wall);
             // A long one's remains (what stands either side of its gate once it opens), hidden till then.
             MeshInstance3D? remains = null;
             if (rock.Gate < rock.Radius && RemainsSurface(map, rock) is { } rest)
             {
-                remains = new MeshInstance3D { Mesh = ToMesh(rest), MaterialOverride = _ground, Visible = false };
+                remains = MakeSealMesh(rest, _ground, visible: false);
                 AddChild(remains);
             }
             _seals.Add((rock.Center, wall, remains, SealDrop(map, rock)));
@@ -579,7 +579,9 @@ public partial class LevelView : Node3D
 
     public void SetPortal(Vector2 centre, float radius, int mode)
     {
-        foreach (var m in Materials) m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("portal"), new Vector4(centre.X, centre.Y, radius, mode));
+        var portal = new Vector4(centre.X, centre.Y, radius, mode);
+        foreach (var m in Materials) m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("portal"), portal);
+        Reef?.SetDecorPortal(portal);
     }
 
     /// <summary>The level below becomes the current one, back at the origin: its Crack, its lights.</summary>
@@ -591,14 +593,23 @@ public partial class LevelView : Node3D
         ShowCrack(_map);
     }
 
-    static ArrayMesh ToMesh(LevelShape.Surface surface)
+    static MeshInstance3D MakeSealMesh(LevelShape.Surface surface, ShaderMaterial paint, bool visible = true)
     {
-        var arrays = new Godot.Collections.Array();
+        bool paper = PaperScenery.Active;
+        var part = new MeshInstance3D { Mesh = ToMesh(surface, paper), MaterialOverride = paint, Visible = visible };
+        if (paper) part.SetInstanceShaderParameter(PaperScenery.Height, true);
+        return part;
+    }
+
+    static ArrayMesh ToMesh(LevelShape.Surface surface, bool planar = false)
+    {
+        using var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = surface.Vertices;
         arrays[(int)Mesh.ArrayType.Normal] = surface.Normals;
         arrays[(int)Mesh.ArrayType.Color] = surface.Colors;
         arrays[(int)Mesh.ArrayType.Index] = surface.Indices;
+        if (planar) return PlanarEffects.Sheet(arrays);
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;

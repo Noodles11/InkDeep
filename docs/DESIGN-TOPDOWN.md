@@ -73,15 +73,12 @@ What changes is the protagonist's skin:
   quicker and deeper with speed), a light wave running base→rim on every
   contraction. Swimming, she tips almost onto her side, apex first (about 70°
   at her cruise), on a critically damped spring.
-- **Strands**, as a moon jelly's: a fringe of about 140 fine hairs round the
-  margin, short (0.08–0.15 m) and nearly invisible; three **oral arms** from
+- **Strands**, as a moon jelly's (no fringe of fine hairs since 0.281.0: too small to see): three **oral arms** from
   round her mouth — long ribbons of thin cloth
   (their lengths about her arm's: 3.2 m, 0.2 m more for every skill point she
   spends, at most 6 m — always longer than the fibres), twisting freely, nearly see-through, their ruffled
-  margins glowing, a faint current down their middles with a brighter impulse
-  now and then; and eight long **fibre tentacles** (1.8–2.6 m) from the margin,
-  hair-thin like optical fibres, beads of light running down them to a tip
-  twinkling in random colours, as an optical fibre's. All on **verlet chains** with a fixed 120 Hz step:
+  margins glowing steadily, a faint line down their middles; and eight long **fibre tentacles** (1.8–2.6 m) from the margin,
+  hair-thin like optical fibres, each glowing steadily to a tip of its own colour, as an optical fibre's. All on **verlet chains** with a fixed 120 Hz step:
   they stream behind her in travelling S-waves while she swims, swing through
   turns, are pushed back by each stroke, and float out around her in a slow
   current when she stops. Drawn as camera-facing ribbons, always over the
@@ -716,9 +713,8 @@ levels: ~4–5 min rushed, ~25 min explored.
   rate), shown under the hole, and drawn only within a 14 m ring through
   the shaft; the level she leaves is freed when she has dived. Continue
   regenerates only the saved level and the one below.
-- **The water draws toward the nearest way down.** A faint shimmer runs into the nearest open funnel, with a tighter
-  spiral near its mouth. It carries swimmers and loose objects. Clementine feels a small draw while swimming and
-  drifts more firmly toward it once she holds still (`ExitCurrentTuning`).
+- **No draw toward the way down (0.281.0).** The water does not carry her or anything else to the nearest funnel
+  (the exit current and its shimmer are removed); the swirl over a shaft stays.
 - **Local flow (0.232.0).** Wakes spread sideways and entrain water behind swimmers, and pressure waves carry it inward
   or outward. The refraction pass reads these same disturbances from the simulation. Bodies respond with drag that
   depends on size, and reef obstacles interrupt the flow.
@@ -964,7 +960,7 @@ exactly and cheaply, and the water glows where light passes through it.
   0.3 s; the screen shakes a little with each hit (more for a harder one, never much; off with the camera-shake
   setting).
 - **A creature's hit flashes it** (0.117.0, `BlightView.Flash`, hit_flash.gdshader): a creature her light strikes is
-  filled whole, flat and matte, with her light's colour (`her_light`), fading over 0.12 s, at most once every 0.3 s (a
+  filled whole, flat and matte, with red (since 0.334.0; her light's colour before), fading over 0.2 s, at most once every 0.3 s (a
   beam held on it blinks). No magic particles and no flares come off a creature's hit (the steam stays); the hit burst
   below is the boss's alone.
 - **The hit burst** (`CombatView.HitBurst`): wherever her light strikes the boss (a creature until 0.117.0), the
@@ -1201,14 +1197,15 @@ The FP staging ("look up through the surface") is replaced:
   as she earns experience. Full (a skill point waiting), it pulses slowly and
   glows outward in soft gold rings. Her level sits on it in a small gold badge at
   about half past seven; there are no other numbers round the map.
-- **The minimap** is 220 (of 1080) across, top right. The place she enters is named on its lower rim for a moment
+- **The minimap** is 220 (of 1080) across, top right, ringed in her light's gold 2 px clear of the map (0.281.0). The place she enters is named on its lower rim for a moment
   (2.4 s, in the place's colour), then the name fades.
 - **The cleanse bar** (`CleanseMeter`, docs/CORRUPTION.md) runs under the minimap, as wide as it: slim, gold over
   ink, its tipping points notched. No caption at rest; while it moves, "Reef 34%" shows beside it and fades 1.6 s
   after it settles. Inside a boss's arena a second bar under it, the arena's, captioned the same way.
-- **Pause menu** (`PauseMenu`; Esc or Start): the sea and the clock are held, and she still moves in place. A drawer
-  slides in from the right over the reef (0.35 s) as the camera closes in on her (to a third of its distance, 0.5 s) and
-  looks past her, so she sits 30% across the screen; closing, both ease back (0.35 s) and play goes on. Its top gives
+- **Pause menu** (`PauseMenu`; Esc or Start): the sea slows to a stop under the ink overlay (GAME.md §8, 0.283.0: blur
+  and dark flood in from the edges in 0.6 s, the HUD sharp over it, the level's name shown); the menu's contents fade in
+  in the middle with no panel, on a soft radial shadow; closing, the overlay draws back (0.4 s) and play goes on (no
+  drawer or camera close-in since 0.283.0). Its top gives
   the seed, where she is, her corruption and her pearls. Four tabs, changed with LB and RB (`MenuTabLeft`, `MenuTabRight`,
   rebindable) or the mouse: **Level up** (§2.6), **Stats**, **Pearls** (those she has absorbed, in their colours and
   engravings) and **Achievements** (earned ones with their line and the pearl they unlocked; unearned ones as a dark
@@ -1218,8 +1215,9 @@ The FP staging ("look up through the surface") is replaced:
   stick scrolls the list.
 - **Minimap**: circular, top-right, rotates so forward is up (inherited); fog of
   war; landmark icons (inherited §27); the map shows your floor only.
-- **No Tab map** (0.231.0): the minimap never opens into the whole floor and carries no key hint under it. The whole
-  map is drawn only for review (`--map`).
+- **Tab map** (back in 0.322.0, after 0.231.0 had removed it): holding Tab / Select spreads the minimap's own map
+  over the whole screen (0.323.0), the unseen left clear; the minimap carries no key hint under it. Places are
+  TopoMap's badges (`PlaceEmblem`); found places out of the minimap's reach wait at its rim with an arrow their way.
 - **Item captions**: name, tagline, one line per effect with numbers (inherited
   §29). No comic onomatopoeia (retired with the comic look); neon event
   language inherited (§11.3 glow events as light, not text).
@@ -1399,7 +1397,8 @@ at mist distance (inherited fade rule).
   spots first, then canyon water she can reach (seeded order). Freed (THEME-BIBLE §6.5), a pufferling shudders as the
   tank colours wash out, bubbles burst round it, its price tag sinks, and it swims off as a healthy one, gone once it
   is out of sight; it never comes back as a mob. **8–12 healthy pufferlings** live on each level, in ones, twos and
-  threes by the plazas and dens: never targets, unbothered by her. Running out of HP ends the run (see the death
+  threes by the plazas and dens: never targets, unbothered by her (dormant since 0.287.0: placed only with
+  `PlaneOptions.DormantLife`, so none in the game, nor the adventure's pufferfish Inkwardens they would turn into). Running out of HP ends the run (see the death
   splash below).
 - **Reef fish** (`PlaneReefFish.cs`, `ReefFishView`, `reef_fish.gdshader`; docs/archive/REEF-FISH-PROPOSAL.md; the game
   places none since 0.233.0, `PlaneOptions.ReefFish` off, for the frame rate): reef life,
@@ -1508,7 +1507,8 @@ at mist distance (inherited fade rule).
     three rings of sound swelling out from her; not usable at full HP ("Already at full health"). **Tide Pulse**
     (60 s; every run starts with it): three waves of water push everything loose away from her, leaving the water
     clear 6.6 m round her bell (docs/PEARLS.md, `PlanePushWave.cs`). A new active pearl takes the old one's place.
-- **Sunken amphorae (`PlaneVases.cs`, `VaseView`):** breakable pots on the seabed. Each level has 5–7 groups of
+- **Sunken amphorae (`PlaneVases.cs`, `VaseView`):** not placed since 0.288.0 (only `PlaneOptions.Vases`, off in
+  the game, places them; the Sunken Ruins no longer have their own). Breakable pots on the seabed. Each level has 5–7 groups of
   1–3, seeded, by the walls where the seabed lies 0.3–1.6 m under her swim plane (so they stand up into it), clear of
   the start (20 m), the way down and the places: a tall two-handled amphora, a round jar or a squat pot, terracotta
   with dark glaze bands and a painted cream shoulder band, algae creeping up the foot, each leaning a little. They are

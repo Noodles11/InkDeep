@@ -151,11 +151,10 @@ public class HazardTests
     }
 
     [Fact]
-    public void The_Ruins_have_amphorae_to_break_and_a_light_locked_door()
+    public void The_Ruins_have_a_light_locked_door_and_no_amphorae()
     {
-        var w = World(5, 0);
-        Assert.NotEmpty(w.Vases);
-        Assert.Empty(World(3, 1).Vases);
+        // (No amphorae in the game since 0.288.0: only PlaneOptions.Vases places them.)
+        Assert.Empty(World(5, 0).Vases);
         bool door = false;
         // (Somewhere in the Ruins' two depths.)
         for (int depth = 5; depth <= 6 && !door; depth++)

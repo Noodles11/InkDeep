@@ -31,6 +31,7 @@ public partial class AbyssView : Node3D
     {
         Visible = map.Abyss;
         _rng.Seed = (ulong)map.Seed ^ 0xA6155EEDul ^ ((ulong)map.Id.Depth << 20) ^ ((ulong)map.Id.Level << 28);
+        _kelpMaterial.SetShaderParameter(SN.Of("paper_kelp"), PlanarEffects.ReefLifeActive);
         _kelp.Mesh = Visible ? GrowKelp(map) : null;
         _kelpMaterial.SetShaderParameter(SN.Of("base_col"), look.Grass.Darkened(0.72f).Lerp(look.Rock, 0.35f));
         _kelpMaterial.SetShaderParameter(SN.Of("tip_col"), look.Grass.Lerp(look.Butter, 0.15f).Darkened(0.42f));
@@ -125,6 +126,7 @@ public partial class AbyssView : Node3D
         arrays[(int)Mesh.ArrayType.TexUV] = uvs.ToArray();
         arrays[(int)Mesh.ArrayType.TexUV2] = uv2s.ToArray();
         arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
+        if (PlanarEffects.ReefLifeActive) return PlanarEffects.Sheet(arrays);
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;

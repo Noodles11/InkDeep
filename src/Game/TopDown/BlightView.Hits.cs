@@ -8,12 +8,12 @@ namespace OctoShoots.Game.TopDown;
 public partial class BlightView
 {
     /// <summary>How long a flash takes to fade, and the least time between two on one creature (a beam held on it blinks).</summary>
-    const float FlashTime = 0.12f, FlashEvery = 0.3f;
+    const float FlashTime = 0.2f, FlashEvery = 0.3f;
 
     readonly Dictionary<Node3D, (float Flash, float Cool)> _flashes = new();
     ShaderMaterial? _flashMat;
 
-    /// <summary>Her light struck a creature at <paramref name="at"/>: it flashes in her light's colour.</summary>
+    /// <summary>Her light struck a creature at <paramref name="at"/>: it is tinted red for a beat (0.334.0).</summary>
     public void Flash(PlaneWorld world, System.Numerics.Vector2 at)
     {
         if (MobNodeAt(world, at) is not { } node) return;
@@ -44,7 +44,15 @@ public partial class BlightView
         var look = _rubyLooks.GetOrCreateValue(world.Murklings[best]);
         look.Glimpse = FlashTime;
         look.Squash = 1f;
-        if (dir.LengthSquared() > 1e-6f) look.SquashDir = new Vector3(dir.X, 0f, dir.Y).Normalized();
+        if (dir.LengthSquared() > 1e-6f)
+        {
+            look.SquashDir = new Vector3(dir.X, 0f, dir.Y).Normalized();
+            // (0.310.0) Its core knocked on from where it is, along this shot's way (BlightView.Eye).
+            look.KickFrom = look.KickT < 0f ? look.Gaze : look.Kick;
+            look.KickDir = look.SquashDir;
+            look.KickT = 0f;
+            look.KickBack = false;
+        }
         var node = _murks[best];
         if (!_flashes.TryGetValue(node, out var was) || was.Cool <= 0f) _flashes[node] = (1f, FlashEvery);
     }
@@ -94,7 +102,8 @@ public partial class BlightView
     void LayFlash(Node node, float flash)
     {
         // The ruby shader applies the flash to the shell while preserving its animated shape.
-        if (node is GeometryInstance3D rg && _rubyMurkling is not null && rg.MaterialOverride == _rubyMurkling)
+        if (node is GeometryInstance3D { MaterialOverride: { } material } rg &&
+            (material == _rubyMurkling || material == _paperMurkling))
         {
             rg.MaterialOverlay = null;
             rg.SetInstanceShaderParameter("hit", flash);

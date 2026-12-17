@@ -19,6 +19,7 @@ uniform float waves = 0.8;      // body waves along its length
 uniform float wave_amp = 0.06;  // the wave's sideways reach at the tail, in body lengths
 uniform float tail_amp = 0.35;  // the tail's sweep (radians)
 uniform float fin_amp = 0.5;    // the pectorals' stroke (radians)
+uniform bool paper_fish = false;
 
 varying float part;
 varying float u;
@@ -56,7 +57,7 @@ void vertex() {
 	shine = COLOR.g;
 	float phase = INSTANCE_CUSTOM.x, fin_phase = INSTANCE_CUSTOM.y, swim = INSTANCE_CUSTOM.z, turn = INSTANCE_CUSTOM.w;
 	float drive = 0.3 + 0.7 * min(swim, 1.4);
-	vec3 p = VERTEX;
+	vec3 p = paper_fish ? vec3(VERTEX.x, UV2.x, VERTEX.y) : VERTEX;
 	vec3 n = NORMAL;
 	if (part > 2.5 && part < 3.5) {
 		// Pectorals: rowing about the root, fanning out and back.

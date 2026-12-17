@@ -24,6 +24,8 @@ public sealed class PlaneCore
 {
     public Vector2 Position, Velocity;
     public float Age, Light;
+    /// <summary>Its colour once it is loot (0.296.0): red, green or blue alike.</summary>
+    public LightHue Hue = LightHue.White;
     public bool Taken;
     /// <summary>A released ruby core stays at its drop point until collected.</summary>
     public bool Settled, Triggered;
@@ -49,7 +51,16 @@ public sealed partial class PlaneWorld
         if (m.Brood) return null;
         float light = m.Prime ? CoreTuning.PrimeLight : m.Lesser ? CoreTuning.LesserLight : CoreTuning.Light;
         light *= m.Sized ? m.Full / CoreTuning.StandardRadius : MathF.Max(1f, m.FixedGrowth);
-        var core = new PlaneCore { Position = m.Position, Light = light, Settled = Options.RubyMurklings, Triggered = m.Activated };
+        if (Options.RubyMurklings && Options.Specks)
+        {
+            // (0.312.0) Its loot is a lumen cloud bursting out where its shell shatters, worth what its core was: no core left.
+            var drop = AddSpeck(m.Position, LumenTuning.Of(light), Vector2.Zero);
+            drop.Hue = CreatureHue();
+            drop.Spread = SpeckTuning.DropSpread;
+            Events.Add(new PlaneEvent(PlaneEventType.SpecksDropped, m.Position, Vector2.Zero, drop.Value));
+            return null;
+        }
+        var core = new PlaneCore { Position = m.Position, Light = light, Settled = Options.RubyMurklings, Triggered = m.Activated, Hue = CreatureHue() };
         Cores.Add(core);
         return core;
     }
@@ -70,6 +81,14 @@ public sealed partial class PlaneWorld
             if (core.Settled)
             {
                 if (core.Age < CoreTuning.ShellBurstSeconds) continue;
+                // (0.291.0) A dropped lumen is gathered as a loose one is: drawn to her when she is near and has room.
+                var to = p.Position - core.Position;
+                float d = to.Length();
+                if (Options.LumenGrowth && Run.Carry - Lumens > 1e-4f && d <= SpeckTuning.Draw && d > 1e-4f)
+                {
+                    var next = core.Position + to / d * MathF.Min(SpeckTuning.DrawSpeed * Dt, d);
+                    if (Map.IsOpen(next)) core.Position = next;
+                }
             }
             else
             {
@@ -100,6 +119,8 @@ public sealed partial class PlaneWorld
             core.Taken = core.Light <= 0.0001f;
             if (core.Taken) Stats.CoresTaken++;
             Events.Add(new PlaneEvent(PlaneEventType.CoreTaken, core.Position, Vector2.Zero, p.Hp - before));
+            // (Its flash and shine, as a loose lumen's.)
+            if (core.Settled) Events.Add(new PlaneEvent(PlaneEventType.SpeckGathered, core.Position, Vector2.Zero, worth, Hue: core.Hue));
         }
         Cores.RemoveAll(c => c.Taken);
     }

@@ -1,11 +1,14 @@
 // Queen Clam's valves (docs/CORRUPTION.md, art rules in CLAUDE.md): a real giant clam's shell, no face. Heavy radial
 // ribs fanning from the hinge (local x = -1 on the unit hemisphere), fine concentric growth lines, a wavy scalloped
 // lip, calcified bone-cream between the ribs. `drained` (per instance) is the corruption in her: the colour drained to
-// ash and ink settled into every groove; freed, it washes out. `flash` whitens her on a hit.
+// ash and ink settled into every groove; freed, it washes out. `flash` tints her red on a hit.
 shader_type spatial;
 render_mode cull_disabled;
 
+#include "res://assets/shaders/boss_paper_vertex.gdshaderinc"
+
 instance uniform float drained = 1.0;
+instance uniform bool paper_scenery = false;
 instance uniform float flash = 0.0;
 // The shared boss skin's ink surge (boss_body.gdshader); a clam's shell does not show it.
 instance uniform float surge = 0.0;
@@ -17,6 +20,7 @@ uniform float ribs = 7.0;
 varying vec3 lp;
 
 void vertex() {
+	VERTEX = paper_scenery ? vec3(VERTEX.x, CUSTOM0.x, VERTEX.y) : boss_position(VERTEX, CUSTOM0.x);
 	lp = VERTEX;
 	// The ribs stand proud of the shell, and the lip waves with them.
 	vec2 h = lp.xz - vec2(-1.0, 0.0);
@@ -42,9 +46,9 @@ void fragment() {
 	c = mix(c, vec3(grey * 0.8) * vec3(1.04, 1.0, 0.95), drained * 0.85);
 	float groove = (1.0 - smoothstep(0.0, 0.35, rib)) * 0.8 + (1.0 - growth) * 0.25;
 	c = mix(c, ink, clamp(groove * drained, 0.0, 0.85));
-	c = mix(c, vec3(1.0), clamp(flash, 0.0, 1.0));
+	c = mix(c, vec3(1.0, 0.12, 0.1), 0.75 * clamp(flash, 0.0, 1.0)); // (0.334.0) a hit tints it red
 	ALBEDO = c;
 	ROUGHNESS = mix(0.55, 0.75, drained);
 	SPECULAR = 0.35;
-	EMISSION = vec3(flash * 0.6);
+	EMISSION = vec3(1.0, 0.12, 0.1) * flash * 0.6;
 }

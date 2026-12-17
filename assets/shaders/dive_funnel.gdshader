@@ -4,6 +4,11 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 
 instance uniform vec4 tint : source_color = vec4(0.45, 0.92, 0.9, 1.0);
+instance uniform bool paper_sheet = false;
+
+void vertex() {
+	if (paper_sheet) VERTEX = vec3(VERTEX.x, CUSTOM0.x, VERTEX.y);
+}
 
 void fragment() {
 	float depth = UV.y;

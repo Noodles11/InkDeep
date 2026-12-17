@@ -11,8 +11,13 @@ instance uniform float glow = 0.0;
 instance uniform float store = 1.0;
 instance uniform float fade = 1.0;
 instance uniform float seed = 0.0;
+instance uniform bool paper_sheet = false;
 uniform vec3 white : source_color = vec3(0.78, 0.93, 1.0);
 uniform vec3 warm : source_color = vec3(1.0, 0.88, 0.62);
+
+void vertex() {
+	if (paper_sheet) VERTEX = vec3(VERTEX.x, CUSTOM0.x, VERTEX.y);
+}
 
 void fragment() {
 	float t = UV.y;

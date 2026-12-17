@@ -28,6 +28,8 @@ sealed class ReefBeamField(float raySpacing = 0.17f, float contactScale = 1f)
     readonly List<(int First, int Count)> _fanOf = new();
     readonly List<(float Angle, Color Tint)> _axes = new();
     readonly List<bool> _taken = new();
+    // Per drawn row, whether it is a ray born where her light met a wall (PlanePaths: drawn fainter, under her own).
+    readonly List<bool> _bornRow = new();
     readonly SVec[] _hits = new SVec[MaxSegments + 1];
     readonly float[] _arcLength = new float[MaxSegments + 1];
     byte[] _packed = Array.Empty<byte>();
@@ -68,7 +70,7 @@ sealed class ReefBeamField(float raySpacing = 0.17f, float contactScale = 1f)
             Put(values, 0, beam.Position.X, beam.Position.Y, beam.Direction.X, beam.Direction.Y);
             Put(values, 1, beam.Range, beam.HalfAngle, beam.Flare, beam.LineRadius);
             Put(values, 2, tint.R, tint.G, tint.B, Math.Clamp(beam.Intensity / LightTuning.BeamIntensity, 0f, 1f));
-            Put(values, 3, span, segments, 0f, 0f);
+            Put(values, 3, span, segments, _bornRow[row] ? 1f : 0f, 0f);
 
             low = SVec.Min(low, beam.Position);
             high = SVec.Max(high, beam.Position);
@@ -124,6 +126,7 @@ sealed class ReefBeamField(float raySpacing = 0.17f, float contactScale = 1f)
     {
         _drawn.Clear();
         _fanOf.Clear();
+        _bornRow.Clear();
         _axes.Clear();
         _taken.Clear();
         for (int i = 0; i < _active.Count; i++) _taken.Add(false);
@@ -152,6 +155,7 @@ sealed class ReefBeamField(float raySpacing = 0.17f, float contactScale = 1f)
                     if (gap >= MathF.Min(a.HalfAngle, b.HalfAngle)) break;
                     end++;
                 }
+                _bornRow.Add(world.BornOf(_group[start]) is not null);
                 if (end == start)
                 {
                     _drawn.Add(_group[start]);

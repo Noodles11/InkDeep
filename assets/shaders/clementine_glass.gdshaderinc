@@ -1,0 +1,188 @@
+#include "res://assets/shaders/pearl_engraving.gdshaderinc"
+#include "res://assets/shaders/gonad_shape.gdshaderinc"
+
+uniform float pulse = 0.0;      // contraction, about −0.15 (flared) to 1 (fully contracted)
+uniform float wave = 1.0;       // the light wave's position along the bell, 0 apex → 1 margin
+uniform float hurt = 0.0;       // magenta flash, 1 → 0
+uniform float ink = 0.0;        // the ink dash's ghosting, 0..1
+uniform float glow = 1.0;
+global uniform bool passage_clear_water;
+uniform float breath = 1.0;     // her light reserve: 0.85 (just spent a volley of light bubbles) → 1 (rekindled)
+uniform float health = 1.0;     // her HP as a share of her max, 0..1 (eased on the CPU)
+uniform float charge = -1.0;    // the active pearl's charge 0..1 (1 ready); below 0, she holds none
+uniform float snuff = 0.0;      // just used: 1 → 0, the gold whipping off the rim counter-clockwise
+uniform float points = 0.0;     // a skill point waits (0..1, eased): her gonads pulse, swelling and flaring gold
+uniform float spin = 0.0;       // the bell's turn about its axis (she faces her aim), undone so the rim's top stays at the screen's top
+// Her colours (HerColor.cs, data/clementine_color.cfg): body is the bell and tentacles, gold her light.
+global uniform vec3 her_body;
+global uniform vec3 her_light;
+// A bell wearing a jelly's own look (BellView.Wear: the title's save slots): its colours instead of hers (a: 1 worn).
+uniform vec4 own_body = vec4(0.0);
+uniform vec4 own_light = vec4(0.0);
+#define body (own_body.a > 0.5 ? own_body.rgb : her_body)
+#define gold (own_body.a > 0.5 ? own_light.rgb : her_light)
+uniform vec3 flash : source_color = vec3(1.0, 0.239, 0.498);  // hurt magenta #FF3D7F
+// The absorbing ritual (docs/PEARLS.md): `mimic` 0..1 is how far she has taken on the pearl's look (its three colours
+// with its icon engraved, mimic_icon as PearlIcon), like a chameleon; `burst` 1 → 0 is the light pulse as she
+// returns to her own colours.
+uniform float mimic = 0.0;
+uniform vec3 mimic_c0 : source_color = vec3(1.0);
+uniform vec3 mimic_c1 : source_color = vec3(1.0);
+uniform vec3 mimic_c2 : source_color = vec3(1.0);
+uniform int mimic_icon = 0;
+uniform float burst = 0.0;
+
+vec3 mimic_ramp(float t) {
+	t = clamp(t, 0.0, 1.0);
+	return t < 0.5 ? mix(mimic_c0, mimic_c1, t * 2.0) : mix(mimic_c1, mimic_c2, t * 2.0 - 1.0);
+}
+
+// The pearl's look over the bell's plan (q, unit disk): its colours, its icon cut into them.
+float mimic_t(vec2 q) {
+	float d = pearl_engraving(q * 1.25, mimic_icon);
+	return mix(1.0, 0.2 + 0.4 * length(q), smoothstep(-0.02, 0.02, d));
+}
+
+vec3 bell_pulse(vec3 point, vec2 rings) {
+	float u = rings.x;
+	point.xz *= 1.0 - pulse * (0.07 + 0.18 * u * u);
+	point.y *= 1.0 + 0.25 * pulse;
+	point.y -= 0.04 * pulse * u * u * u;
+	point.y += 0.014 * sin(rings.y * TAU * 16.0 - TIME * 3.1) * pow(u, 5.0);
+	return point;
+}
+
+float hash(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+
+float line(float d, float w) { return 1.0 - smoothstep(w * 0.5, w, abs(d)); }
+
+vec4 bell_glass(vec2 q, float u, float facing) {
+	float r = length(q);
+	float ang = atan(q.y, q.x);
+	float fres = pow(1.0 - clamp(facing, 0.0, 1.0), 2.0);
+
+	// The four gonads round her middle (horseshoes open toward the centre, or her jelly's own shape) — her health, a quarter each. Ring k holds
+	// the quarter from k/4 up: always warm gold, breathing with her pulse, and as opaque as its quarter is full — a
+	// draining ring fades, an empty one is gone into the bell. When only the first is left its light pulses slowly in
+	// and out: a dying light at the centre of her. The first is a little larger and hotter than the rest: it leads — she
+	// turns to keep it toward her aim (BellView), so it is her pointer.
+	float gonad = 0.0, lead = 0.0, halo = 0.0;
+	float critical = 1.0 - step(0.25, health);
+	float waiting = points * (0.5 + 0.5 * sin(TIME * 4.5));
+	vec3 gonad_col = mix(gold, vec3(1.0, 0.93, 0.8), 0.2) * (0.92 + 0.1 * pulse) * (1.0 + 1.5 * waiting);
+	float dying = 0.25 + 0.75 * (0.5 + 0.5 * sin(TIME * 2.4));
+	for (int k = 0; k < 4; k++) {
+		float ka = 0.7853982 + float(k) * 1.5707963;
+		vec2 c = vec2(cos(ka), sin(ka)) * 0.43;
+		vec2 d = q - c;
+		float size = k == 0 ? 0.2 : 0.17;
+		float open;
+		float sd = gonad_sd(d, c, ka, size, open);
+		float shape = line(sd, (k == 0 ? 0.07 : 0.06) + 0.035 * waiting) * open;
+		float lit = clamp(health * 4.0 - float(k), 0.0, 1.0);
+		if (k == 0) lit *= mix(1.0, dying, critical);
+		gonad = max(gonad, shape * lit);
+		halo = max(halo, line(sd, 0.22 + 0.16 * waiting) * open * lit);
+		if (k == 0) lead = shape * lit;
+	}
+	// (No stomach drawn: her middle is clear.)
+
+
+	// The rim: her active pearl's charge. Measured clockwise from the top of the screen (the bell's turn undone), lit
+	// up to the charge with a bright head; full, it breathes gold; just used, the gold whips back counter-clockwise.
+	float band = smoothstep(0.76, 0.82, r) * (1.0 - smoothstep(0.97, 1.0, r));
+	float sweep = fract((atan(q.x, -q.y) - spin) / 6.2831853 + 1.0);
+	float rim_lit = 0.0, rim_track = 0.0;
+	vec3 rim_col = vec3(0.0);
+	if (charge >= 0.0) {
+		if (charge >= 1.0) {
+			rim_lit = 0.8 + 0.2 * sin(TIME * 1.8);
+			rim_col = gold;
+		} else {
+			// The unlit part is a dim track, so the sweep reads against it.
+			float filled = 1.0 - step(charge, sweep);
+			float head = exp(-pow((sweep - charge) * 40.0, 2.0)) * step(0.001, charge);
+			rim_lit = filled * 0.85 + head;
+			rim_track = 1.0 - filled;
+			rim_col = mix(mix(gold, vec3(1.0), 0.5), vec3(1.0, 0.98, 0.9), head);
+		}
+		if (snuff > 0.0) {
+			float tail = 1.0 - step(snuff, sweep);
+			float edge = exp(-pow((sweep - snuff) * 30.0, 2.0));
+			rim_lit = max(rim_lit, tail * 1.2 + edge * 1.5);
+			rim_col = mix(rim_col, gold * 1.6, max(tail, edge));
+		}
+		rim_lit *= band;
+		rim_track *= band;
+	}
+
+	// Bioluminescent specks scattered over the bell, each twinkling on its own beat.
+	vec2 cell = floor(q * 15.0);
+	vec2 inside = fract(q * 15.0) - 0.5;
+	vec2 jit = vec2(hash(cell), hash(cell + 17.0)) - 0.5;
+	float twinkle = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(TIME * (1.5 + 2.0 * hash(cell + 5.0)) + hash(cell + 9.0) * 40.0), 3.0);
+	float specks = step(0.8, hash(cell + 3.0)) * (1.0 - smoothstep(0.03, 0.09, length(inside - jit * 0.5))) * twinkle;
+
+	// Rim organs in eight of the margin's notches.
+	float rho = 0.0;
+	for (int k = 0; k < 8; k++) {
+		float ka = 0.1963495 + float(k) * 0.7853982;
+		rho = max(rho, 1.0 - smoothstep(0.025, 0.055, distance(q, vec2(cos(ka), sin(ka)) * 0.95)));
+	}
+	// The contraction's light wave, base → rim.
+	float swell = exp(-pow((u - wave) / 0.11, 2.0)) * (1.0 - wave * 0.6);
+
+	// The glass: nearly clear, a faint warm light at her heart, her own colour toward the rim, its edge catching the
+	// light (fresnel). Barely there: the water shows through her.
+	vec3 heart = mix(gold, vec3(1.0, 0.94, 0.88), 0.35);
+	vec3 col = mix(heart, mix(body, vec3(1.0), 0.25), smoothstep(0.0, 0.85, r));
+	float a = 0.04 + 0.16 * (1.0 - smoothstep(0.0, 0.6, r)) * (0.85 + 0.3 * pulse) + 0.3 * fres;
+	col = mix(col, mix(body, vec3(1.0, 0.95, 0.9), 0.55), smoothstep(0.2, 0.8, fres) * 0.6);
+	// The contraction's light wave, base → rim.
+	col += gold * swell * 0.35;
+	a += swell * 0.1;
+	// Specks of light.
+	col = mix(col, vec3(1.0, 0.96, 0.9), specks);
+	a = max(a, specks * 0.7);
+	// The gonads: her health, bioluminescent lines with a soft halo round each.
+	col = mix(col, gonad_col * 1.15, clamp(halo * 0.5 + gonad, 0.0, 1.0));
+	a = max(a, halo * (0.22 + 0.4 * waiting));
+	col = mix(col, mix(gonad_col, vec3(1.0, 0.98, 0.92), 0.35) * 1.25, gonad * 0.7);
+	a = max(a, gonad * 0.95);
+	col = mix(col, vec3(1.0, 0.98, 0.92), lead * 0.25);
+	// The rim: a bright line round the margin, its organs glowing in its notches.
+	float rimline = smoothstep(0.86, 0.94, u) * (1.0 - smoothstep(0.975, 1.0, u));
+	vec3 rim_glow = mix(body, vec3(1.0, 0.95, 0.88), 0.3) * 1.3;
+	col = mix(col, rim_glow, rimline * 0.85);
+	a = max(a, rimline * (0.55 + 0.1 * pulse));
+	vec3 organ = mix(gold * 1.4, flash * 1.6, hurt);
+	col = mix(col, organ, rho * (0.75 + 0.25 * glow));
+	a = max(a, rho * 0.9);
+	// The rim gauge (her active pearl's charge) over the margin, a faint track and its light.
+	col = mix(col, body * 0.5, rim_track * 0.4);
+	a = max(a, rim_track * 0.2);
+	col = mix(col, rim_col * 1.15, clamp(rim_lit, 0.0, 1.0));
+	a = max(a, clamp(rim_lit, 0.0, 1.0) * 0.95);
+	// Hurt: the whole bell flushes magenta for a beat.
+	col = mix(col, flash * 1.2, hurt * 0.6);
+	a += hurt * 0.35;
+	// The ink dash: a dark violet ghost with a bright rim.
+	col = mix(col, vec3(0.16, 0.08, 0.26) + fres * gold * 0.8, ink * 0.55);
+	// The ritual: her colours give way to the pearl's look, glowing as the pearl does (its icon fills the glass);
+	// the burst whitens her for a beat as her own colours flood back.
+	vec3 worn = mimic_ramp(mimic_t(q)) * (1.1 + 0.3 * fres);
+	col = mix(col, worn, clamp(mimic, 0.0, 1.0) * 0.88);
+	a = mix(a, max(a, 0.55), clamp(mimic, 0.0, 1.0));
+	col = mix(col, vec3(1.0, 0.95, 0.85) * 1.6, clamp(burst, 0.0, 1.0) * 0.7);
+	a += clamp(burst, 0.0, 1.0) * 0.4;
+	if (passage_clear_water) {
+		vec3 pearl = vec3(1.0, 0.943, 0.80);
+		col += pearl * (gonad * 0.74 + rho * 0.19) * (1.0 - 0.60 * max(mimic, hurt));
+		col = mix(col, vec3(0.61, 0.86, 0.94), rimline * 0.19 * (1.0 - hurt));
+	}
+	return vec4(col * glow * breath, clamp(a * (1.0 - ink * 0.3), 0.0, 0.97));
+}

@@ -8,7 +8,8 @@ namespace OctoShoots.Core.Plane;
 /// <summary>
 /// The lumen bank (0.256.0): in a light spring (the gonad well) she holds the action button and her lumens pour out of
 /// her into her jelly's bank, which outlives the dive; it stops at <see cref="Floor"/> so banking never kills her.
-/// The spring heals no more. Banked lumens buy stat levels and a starter pearl before a dive (<see cref="WellTuning"/>).
+/// The spring heals no more. Each time the banked lumens reach the next threshold she picks a stat to raise, there and
+/// then (<see cref="WellTuning"/>, 0.282.0).
 /// </summary>
 public static class LumenBankTuning
 {
@@ -16,13 +17,19 @@ public static class LumenBankTuning
     public const float Rate = 0.35f, Floor = LumenTuning.Start;
 }
 
-/// <summary>What banked lumens buy before a dive: a random starter pearl, or a level of a stat for good. (tune)</summary>
+/// <summary>
+/// Her stat levels for good (0.282.0): each time the lumens banked at the springs reach the next threshold, three stats
+/// are offered and the one she picks gains a level at once. (tune)
+/// </summary>
 public static class WellTuning
 {
     public const int MostLevel = 5;
-    /// <summary>Dear on purpose (a run holds about 1.5 loose lumens, LevelLumenTuning): a starter pearl's price; a stat's
-    /// next level costs CostBase + CostStep × its level (3, 5, 7, 9, 11), so each is a few runs' banking.</summary>
-    public const float PearlCost = 2f, CostBase = 3f, CostStep = 2f;
+    /// <summary>The next upgrade's threshold: ThresholdBase + ThresholdStep × the upgrades she has taken (4, 6, 8, …; all
+    /// 35 levels about 1330 lumens). What passes it carries on to the next.</summary>
+    public const float ThresholdBase = 4f, ThresholdStep = 2f;
+    /// <summary>Stats offered at once, and how much more likely the one she raised last is to be among them.</summary>
+    public const int OfferCount = 3;
+    public const float LastWeight = 3f;
 
     public sealed record WellStat(string Id, string Name, Stat Stat, StatOp Op, float Per);
 
@@ -38,8 +45,39 @@ public static class WellTuning
         new("luck", "Luck", Stat.Luck, StatOp.Add, 1f),
     };
 
-    public static float Cost(int level) => CostBase + CostStep * level;
-    public static float? CostOrNull(int level) => level >= MostLevel ? null : Cost(level);
+    public static float Threshold(int taken) => ThresholdBase + ThresholdStep * taken;
+
+    public static int Taken(IReadOnlyDictionary<string, int> levels)
+    {
+        int n = 0;
+        foreach (var level in levels.Values) n += level;
+        return n;
+    }
+
+    /// <summary>Up to <paramref name="count"/> different stats below the top, picked at random, the one raised last
+    /// weighing LastWeight; none once every stat is at the top.</summary>
+    public static List<string> Offer(IReadOnlyDictionary<string, int> levels, string? last, Random rng, int count = OfferCount)
+    {
+        var pool = new List<string>();
+        foreach (var s in Stats)
+            if ((levels.TryGetValue(s.Id, out int n) ? n : 0) < MostLevel) pool.Add(s.Id);
+        var offer = new List<string>();
+        while (offer.Count < count && pool.Count > 0)
+        {
+            float total = 0f;
+            foreach (var id in pool) total += id == last ? LastWeight : 1f;
+            float roll = (float)rng.NextDouble() * total;
+            int i = 0;
+            for (; i < pool.Count - 1; i++)
+            {
+                roll -= pool[i] == last ? LastWeight : 1f;
+                if (roll < 0f) break;
+            }
+            offer.Add(pool[i]);
+            pool.RemoveAt(i);
+        }
+        return offer;
+    }
 
     public static IEnumerable<StatMod> Mods(IReadOnlyDictionary<string, int> levels)
     {

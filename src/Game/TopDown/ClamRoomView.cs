@@ -25,7 +25,7 @@ public partial class ClamRoomView : Node3D
         public ShaderMaterial? Floor;
         public SpotLight3D? Inner;
         /// <summary>The pearl's light inside it, between its valves (drawn after the post pass, so it shows through the gap).</summary>
-        public StandardMaterial3D? Glow;
+        public Material? Glow;
         public float Light;
         public Color Tint = Gold;
     }
@@ -66,6 +66,7 @@ public partial class ClamRoomView : Node3D
 
     readonly List<Clam> _clams = new();
     readonly Dictionary<PlanePearl, Loose> _loose = new();
+    Mesh? _dome;
 
     /// <summary>The open clams' glows for the water pass (xz, radius, strength), and their colours.</summary>
     public List<Vector4> Glows { get; } = new();
@@ -104,7 +105,9 @@ public partial class ClamRoomView : Node3D
         light.SetShaderParameter(SN.Of("half_angle"), halfAngle);
         light.SetShaderParameter(SN.Of("reach"), reach);
         light.SetShaderParameter(SN.Of("glow_strength"), 0f);
-        root.AddChild(new MeshInstance3D { Mesh = FloorPatch(map, at, reach), MaterialOverride = light, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        var patch = new MeshInstance3D { Mesh = FloorPatch(map, at, reach), MaterialOverride = light, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        if (PaperScenery.Active) patch.SetInstanceShaderParameter(PaperScenery.Height, true);
+        root.AddChild(patch);
         return light;
     }
 
@@ -128,22 +131,27 @@ public partial class ClamRoomView : Node3D
         float lip = RestHeight - PearlRadius * 0.9f;
         float depth = Mathf.Clamp(lip - floor, 0.36f, 2.4f);
         float rz = ClamHalf * 0.88f;
-        var dome = new SphereMesh { Radius = 1f, Height = 1f, IsHemisphere = true, RadialSegments = 40, Rings = 12 };
+        var dome = _dome ??= PaperScenery.Sheet(new SphereMesh { Radius = 1f, Height = 1f, IsHemisphere = true, RadialSegments = 40, Rings = 12 });
         var lower = new MeshInstance3D { Mesh = dome, MaterialOverride = shell, Scale = new Vector3(ClamHalf, depth, rz), Position = new Vector3(0f, lip, 0f), RotationDegrees = new Vector3(180f, 0f, 0f) };
         lower.SetInstanceShaderParameter(SN.Of("drained"), 0f);
         clam.AddChild(lower);
         // Its flesh inside, soft and clean, under the pearl.
-        clam.AddChild(new MeshInstance3D
+        clam.AddChild(PaperScenery.Surface(new MeshInstance3D
         {
             Mesh = new CylinderMesh { TopRadius = 1f, BottomRadius = 1f, Height = 0.04f, RadialSegments = 40 },
             Scale = new Vector3(ClamHalf * 0.92f, 1f, rz * 0.92f),
             Position = new Vector3(0f, lip - 0.03f, 0f),
             MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.85f, 0.55f, 0.6f), Roughness = 0.35f },
-        });
+        }));
         var hinge = new Node3D { Position = new Vector3(-ClamHalf, lip, 0f) };
         clam.AddChild(hinge);
         var upper = new MeshInstance3D { Mesh = dome, MaterialOverride = shell, Scale = new Vector3(ClamHalf, 1.1f, rz), Position = new Vector3(ClamHalf, 0f, 0f) };
         upper.SetInstanceShaderParameter(SN.Of("drained"), 0f);
+        if (PaperScenery.Active)
+        {
+            lower.SetInstanceShaderParameter(PaperScenery.Height, true);
+            upper.SetInstanceShaderParameter(PaperScenery.Height, true);
+        }
         hinge.AddChild(upper);
 
         var c = new Clam { Sim = sim, Hinge = hinge, Root = root, BuiltAt = at };
@@ -160,14 +168,14 @@ public partial class ClamRoomView : Node3D
             };
             root.AddChild(c.Inner);
             c.Inner.LookAt(c.Inner.Position + facing + Vector3.Down * 0.35f, Vector3.Up);
-            c.Glow = new StandardMaterial3D
+            c.Glow = PaperScenery.Paint(new StandardMaterial3D
             {
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                 BlendMode = BaseMaterial3D.BlendModeEnum.Add, AlbedoColor = c.Tint with { A = 0f }, RenderPriority = 3,
-            };
+            });
             clam.AddChild(new MeshInstance3D
             {
-                Mesh = new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 32, Rings = 8 }, MaterialOverride = c.Glow,
+                Mesh = PaperScenery.Sheet(new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 32, Rings = 8 }), MaterialOverride = c.Glow,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 Scale = new Vector3(ClamHalf * 0.98f, 0.3f, rz * 0.98f), Position = new Vector3(0f, lip + 0.12f, 0f),
             });
@@ -202,7 +210,7 @@ public partial class ClamRoomView : Node3D
                 st.AddIndex(a); st.AddIndex(c); st.AddIndex(b);
                 st.AddIndex(b); st.AddIndex(c); st.AddIndex(d);
             }
-        return st.Commit();
+        return PaperScenery.Commit(st);
     }
 
     static bool Waiting(PlanePearl p) => !p.Taken && !p.Absorbing;
@@ -240,7 +248,7 @@ public partial class ClamRoomView : Node3D
             c.Light = Mathf.MoveToward(c.Light, want, dt / (want > 0f ? 0.3f : 1.2f));
             c.Inner.LightEnergy = InnerEnergy * bright * c.Light;
             c.Inner.Visible = c.Light > 0.001f;
-            if (c.Glow is { } glow) glow.AlbedoColor = c.Tint with { A = Mathf.Clamp(c.Light * 3f, 0f, 0.9f) };
+            if (c.Glow is { } glow) PaperScenery.Colour(glow, c.Tint with { A = Mathf.Clamp(c.Light * 3f, 0f, 0.9f) });
             c.Floor.SetShaderParameter(SN.Of("glow_strength"), 1.3f * Mathf.Min(bright, 1.2f) * c.Light);
             if (c.Light <= 0.001f) continue;
             Glows.Add(new Vector4(c.Sim.Position.X, c.Sim.Position.Y, 6f, 0.45f * bright * c.Light));

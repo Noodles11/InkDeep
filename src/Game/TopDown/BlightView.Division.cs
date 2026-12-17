@@ -16,7 +16,7 @@ public partial class BlightView
     }
 
     void DrawMurklingDivision(Murkling m, MeshInstance3D shell, MeshInstance3D core, int slot,
-        RubyLook look, Vector3 coreAt, float heart, float brightness, float dt)
+        RubyLook look, Vector3 coreAt, float heart, float brightness, float dt, bool flat)
     {
         while (_divisionViews.Count <= slot) _divisionViews.Add(null);
         if (_divisionViews[slot] is null)
@@ -24,6 +24,7 @@ public partial class BlightView
             var otherShell = new MeshInstance3D { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             var otherCore = LightMote.Make();
             AddChild(otherShell);
+            PaperActorCanvas.Track(otherShell);
             AddChild(otherCore);
             _divisionViews[slot] = (otherShell, otherCore);
         }
@@ -50,8 +51,10 @@ public partial class BlightView
             var basis = rotation.Scaled(Vector3.One * m.ShellRadius);
             if (shell.Visible)
             {
-                DrawDivisionShell(shell, MurklingShell.Division, m, look, at, basis, first, second, dividing: true);
+                var mesh = flat ? MurklingShell.PaperDivision : MurklingShell.Division;
+                DrawDivisionShell(shell, mesh, m, look, at, basis, first, second, flat, dividing: true);
                 shell.SetBlendShapeValue(0, pinch);
+                if (flat) shell.SetInstanceShaderParameter("pull", pinch);
             }
             secondShell.Visible = false;
             firstSpot = coreAt + basis * first;
@@ -68,8 +71,9 @@ public partial class BlightView
             secondShell.Visible = shell.Visible;
             if (shell.Visible)
             {
-                DrawDivisionShell(shell, MurklingShell.Comma, m, look, at - offset, firstBasis, anchor, Vector3.Zero, dividing: false);
-                DrawDivisionShell(secondShell, MurklingShell.Comma, m, look, at + offset, secondBasis, anchor, Vector3.Zero, dividing: false);
+                var mesh = flat ? MurklingShell.PaperComma : MurklingShell.Comma;
+                DrawDivisionShell(shell, mesh, m, look, at - offset, firstBasis, anchor, Vector3.Zero, flat, dividing: false);
+                DrawDivisionShell(secondShell, mesh, m, look, at + offset, secondBasis, anchor, Vector3.Zero, flat, dividing: false);
             }
             firstSpot = coreAt - offset + firstBasis * anchor;
             secondSpot = coreAt + offset + secondBasis * anchor;
@@ -81,10 +85,10 @@ public partial class BlightView
     }
 
     void DrawDivisionShell(MeshInstance3D shell, Mesh mesh, Murkling m, RubyLook look, Vector3 at, Basis basis,
-        Vector3 first, Vector3 second, bool dividing)
+        Vector3 first, Vector3 second, bool flat, bool dividing)
     {
         if (shell.Mesh != mesh) shell.Mesh = mesh;
-        shell.MaterialOverride = RubyMaterial();
+        shell.MaterialOverride = flat ? PaperMurklingMaterial() : RubyMaterial();
         shell.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         shell.Position = at;
         shell.Basis = basis;

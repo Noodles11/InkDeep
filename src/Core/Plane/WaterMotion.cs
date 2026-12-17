@@ -68,8 +68,10 @@ public readonly record struct WakeStroke(object Body, Vector2 Head, Vector2 Tail
 public sealed class WaterMotion
 {
     public const int MaxRipples = 16;
-    const int GridSize = 48;
-    const float Cell = 2f, Spread = 0.36f, SampleInterval = 1f / 32f;
+    // (0.281.0: metre cells over the same 96 m, and a path point every 1/16 s (was 1/32; still every 0.4 m when fast):
+    // a body asks a quarter as many strokes as before, the slowest part of the water.)
+    const int GridSize = 96;
+    const float Cell = 1f, Spread = 0.36f, SampleInterval = 1f / 16f;
     const float LeastSpeed = 0.12f, FullSpeed = 6f;
 
     sealed class Wake

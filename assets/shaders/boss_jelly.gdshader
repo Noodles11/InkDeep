@@ -5,6 +5,8 @@
 shader_type spatial;
 render_mode blend_mix, cull_disabled, depth_draw_always;
 
+#include "res://assets/shaders/boss_paper_vertex.gdshaderinc"
+
 instance uniform float drained = 1.0;
 instance uniform float flash = 0.0;
 instance uniform float shine = 0.8;
@@ -29,6 +31,7 @@ float noise(vec3 p) {
 }
 
 void vertex() {
+	VERTEX = boss_position(VERTEX, CUSTOM0.x);
 	baked = COLOR.rgb;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -42,11 +45,11 @@ void fragment() {
 	float n = noise(wpos * 2.0 + vec3(0.0, TIME * 0.15, 0.0));
 	float inked = smoothstep(0.3, 0.62, stain + surge * 0.25 + (n - 0.5) * 0.4) * drained;
 	c = mix(c, ink, inked);
-	c = mix(c, vec3(1.0), clamp(flash, 0.0, 1.0));
+	c = mix(c, vec3(1.0, 0.12, 0.1), 0.75 * clamp(flash, 0.0, 1.0)); // (0.334.0) a hit tints it red
 	ALBEDO = c;
 	ROUGHNESS = mix(0.25, 0.1, inked);
 	SPECULAR = 0.6;
 	// Clear in the middle of the bell, milky at the rim; the gonads and the ink are opaque.
 	ALPHA = clamp((0.34 + 0.5 * fres + 0.5 * accent + 0.8 * inked) * fade, 0.0, 0.95);
-	EMISSION = rim_color * fres * inked * 0.4 + (1.0 - drained) * body_color * fres * 0.08 + vec3(flash * 0.4);
+	EMISSION = rim_color * fres * inked * 0.4 + (1.0 - drained) * body_color * fres * 0.08 + vec3(1.0, 0.12, 0.1) * flash * 0.4;
 }

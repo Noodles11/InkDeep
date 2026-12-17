@@ -39,7 +39,9 @@ public partial class BossView
                 root.AddChild(pivot);
                 float height = rng.RandfRange(3.2f, 5f), bend = rng.RandfRange(-0.6f, 0.6f);
                 var path = BossMeshes.Path(t => new Vector3(bend * t * t, t * height, 0.3f * Mathf.Sin(t * 3f + a)), 10);
-                pivot.AddChild(new MeshInstance3D { Mesh = BossMeshes.Tube(path, t => 0.11f * (1f - 0.5f * t) + 0.02f, 5, null, _ => 0.45f), MaterialOverride = kelp });
+                var leaf = new MeshInstance3D { Mesh = BossMeshes.Tube(path, t => 0.11f * (1f - 0.5f * t) + 0.02f, 5, null, _ => 0.45f), MaterialOverride = kelp };
+                pivot.AddChild(leaf);
+                _arenaSurfaces.Add(leaf);
                 _stalks.Add((pivot, rng.RandfRange(0f, 10f)));
             }
         }

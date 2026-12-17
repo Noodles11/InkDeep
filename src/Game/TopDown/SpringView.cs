@@ -23,8 +23,13 @@ public partial class SpringView : Node3D
         public required MeshInstance3D Pool, Ray;
         public required SpotLight3D Light;
         public required Label3D Bank;
+        /// <summary>Under it, the way to her next upgrade: a purple track and its gold fill.</summary>
+        public required Sprite3D Track, Fill;
+        /// <summary>(0.319.0) Before the bar, a gold dot for every upgrade she has taken.</summary>
+        public readonly List<Sprite3D> Dots = new();
         public required float Floor;
         public float Glow, Spark, Halo, Fade = 1f, Wake, Seen;
+        public bool Planar;
     }
 
     const float SpentFade = 0.8f;
@@ -37,11 +42,24 @@ public partial class SpringView : Node3D
     const float RayTop = 0.5f, RayFoot = 1.05f;
 
     readonly List<View> _views = new();
+    readonly QuadMesh _floor = new() { Size = Vector2.One * (2f * SpringTuning.Radius), Orientation = PlaneMesh.OrientationEnum.Y };
+    ArrayMesh? _rayCone, _raySheet;
     ShaderMaterial _pool = null!, _ray = null!;
     FxParticles _sparkles = null!;
     LevelMap? _map;
     /// <summary>Her jelly's banked lumens as they stand, counting up while she banks (TopDownMain sets it): shown over each found spring.</summary>
     public float Banked;
+    /// <summary>The share of the way to her next upgrade (0..1), or below 0 when every stat is at its top: the bar hidden.</summary>
+    public float Progress = -1f;
+    /// <summary>The upgrades she has taken: a dot each before the bar, the bar shortened from its left to make room (its
+    /// right end stays; down to BarLeast wide, the dots going on further left past that).</summary>
+    public int Upgrades;
+    const int DotSize = 6, DotGap = 3, BarLeast = 48;
+    static Texture2D? _dotTexture;
+    /// <summary>The bar's size in the tag's pixels, and its colours (0.282.0).</summary>
+    const int BarWidth = 120, BarHeight = 6;
+    static readonly Color BarTrack = new(0.36f, 0.2f, 0.55f, 0.85f), BarFill = new(1f, 0.8f, 0.38f);
+    static Texture2D? _barTexture;
 
     public override void _Ready()
     {
@@ -61,6 +79,9 @@ public partial class SpringView : Node3D
             v.Ray.QueueFree();
             v.Light.QueueFree();
             v.Bank.QueueFree();
+            v.Track.QueueFree();
+            v.Fill.QueueFree();
+            foreach (var dot in v.Dots) dot.QueueFree();
         }
         _views.Clear();
         _sparkles.Clear();
@@ -74,7 +95,7 @@ public partial class SpringView : Node3D
         var at = new Vector3(spring.Position.X, floor, spring.Position.Y);
         var pool = new MeshInstance3D
         {
-            Mesh = new QuadMesh { Size = new Vector2(r * 2f, r * 2f), Orientation = PlaneMesh.OrientationEnum.Y },
+            Mesh = _floor,
             MaterialOverride = _pool,
             Position = at + Vector3.Up * 0.06f,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
@@ -84,7 +105,7 @@ public partial class SpringView : Node3D
         var top = new Vector3(RayFrom.X * reach, RayHeight, RayFrom.Y * reach);
         var ray = new MeshInstance3D
         {
-            Mesh = RayMesh(top, r * RayTop, r * RayFoot),
+            Mesh = _rayCone ??= RayMesh(top, r * RayTop, r * RayFoot, rings: 16),
             MaterialOverride = _ray,
             Position = at,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
@@ -114,17 +135,76 @@ public partial class SpringView : Node3D
         AddChild(ray);
         AddChild(light);
         AddChild(bank);
+        Sprite3D Bar(Color colour, int priority)
+        {
+            if (_barTexture is null)
+            {
+                var image = Image.CreateEmpty(BarWidth, BarHeight, false, Image.Format.Rgba8);
+                image.Fill(Colors.White);
+                _barTexture = ImageTexture.CreateFromImage(image);
+            }
+            var bar = new Sprite3D
+            {
+                Texture = _barTexture, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true,
+                PixelSize = bank.PixelSize, NoDepthTest = true, Shaded = false, RenderPriority = priority, Modulate = colour,
+                Centered = false, Offset = new Vector2(-BarWidth * 0.5f, -30f), Position = bank.Position,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            AddChild(bar);
+            return bar;
+        }
+        var track = Bar(BarTrack, 5);
+        var fill = Bar(BarFill, 6);
+        fill.RegionEnabled = track.RegionEnabled = true;
         light.LookAtFromPosition(from, at, Mathf.Abs(down.Y) > 0.99f ? Vector3.Forward : Vector3.Up);
-        return new View { Spring = spring, Pool = pool, Ray = ray, Light = light, Bank = bank, Floor = floor };
+        return new View { Spring = spring, Pool = pool, Ray = ray, Light = light, Bank = bank, Track = track, Fill = fill, Floor = floor };
+    }
+
+    /// <summary>The bar after its dots: as many dots as her upgrades, the bar from after them to its fixed right end.</summary>
+    void SyncDots(View v)
+    {
+        int step = DotSize + DotGap;
+        float width = Mathf.Max(BarLeast, BarWidth - Upgrades * step);
+        float left = BarWidth * 0.5f - width;
+        v.Track.Offset = v.Fill.Offset = new Vector2(left, v.Track.Offset.Y);
+        v.Track.RegionRect = new Rect2(0f, 0f, width, BarHeight);
+        v.Fill.RegionRect = new Rect2(0f, 0f, Mathf.Max(width * Mathf.Clamp(Progress, 0f, 1f), 0.01f), BarHeight);
+        if (_dotTexture is null)
+        {
+            var image = Image.CreateEmpty(DotSize, DotSize, false, Image.Format.Rgba8);
+            float r = DotSize * 0.5f;
+            for (int y = 0; y < DotSize; y++)
+                for (int x = 0; x < DotSize; x++)
+                {
+                    float d = new Vector2(x + 0.5f - r, y + 0.5f - r).Length();
+                    image.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp(r - d + 0.5f, 0f, 1f)));
+                }
+            _dotTexture = ImageTexture.CreateFromImage(image);
+        }
+        while (v.Dots.Count < Upgrades)
+        {
+            var dot = (Sprite3D)v.Fill.Duplicate();
+            dot.Texture = _dotTexture;
+            dot.RegionEnabled = false;
+            AddChild(dot);
+            v.Dots.Add(dot);
+        }
+        for (int i = 0; i < v.Dots.Count; i++)
+        {
+            var dot = v.Dots[i];
+            dot.Visible = i < Upgrades && v.Track.Visible;
+            // Right to left from the bar: the newest dot next to it.
+            dot.Offset = new Vector2(left - DotGap - DotSize - (Upgrades - 1 - i) * step, v.Track.Offset.Y);
+        }
     }
 
     /// <summary>
     /// The ray: an oblique cone, open at both ends — a circle of footRadius on the floor (at the origin) up to one of
     /// topRadius round top. UV x round it, y from the top (0) to the floor (1).
     /// </summary>
-    static ArrayMesh RayMesh(Vector3 top, float topRadius, float footRadius)
+    static ArrayMesh RayMesh(Vector3 top, float topRadius, float footRadius, int rings)
     {
-        const int rings = 16, segments = 48;
+        const int segments = 48;
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
         var axis = top.Normalized();
@@ -151,17 +231,39 @@ public partial class SpringView : Node3D
         return st.Commit();
     }
 
+    void SetSheet(View view, bool planar)
+    {
+        if (view.Planar == planar) return;
+        view.Planar = planar;
+        view.Pool.Mesh = planar ? PlanarEffects.Quad : _floor;
+        view.Pool.Rotation = planar ? Vector3.Left * (Mathf.Pi * 0.5f) : Vector3.Zero;
+        view.Pool.Scale = planar ? Vector3.One * (SpringTuning.Radius * 2f) : Vector3.One;
+        if (planar && _raySheet is null)
+        {
+            float reach = RayHeight * Mathf.Tan(Mathf.DegToRad(RaySlant));
+            using var cone = RayMesh(new Vector3(RayFrom.X * reach, RayHeight, RayFrom.Y * reach),
+                SpringTuning.Radius * RayTop, SpringTuning.Radius * RayFoot, rings: 8);
+            _raySheet = PlanarEffects.Sheet(cone);
+        }
+        view.Ray.Mesh = planar ? _raySheet : _rayCone;
+        view.Ray.SetInstanceShaderParameter(SN.Of("paper_sheet"), planar);
+    }
+
     /// <summary>A frame: each spring's light, and its sparkles (round her bell, at her, while it heals her).</summary>
     public void Sync(float dt, Camera3D? camera, Vector3 her, PlaneWorld world)
     {
+        bool planar = PlanarEffects.LandmarksActive(camera);
         foreach (var v in _views)
         {
             if (v.Spring.Spent) v.Fade = Mathf.MoveToward(v.Fade, 0f, dt / SpentFade);
             bool shown = v.Fade > 0f;
             v.Pool.Visible = v.Ray.Visible = v.Light.Visible = shown;
             v.Bank.Visible = shown && v.Spring.Found;
+            v.Track.Visible = v.Fill.Visible = v.Bank.Visible && Progress >= 0f;
+            SyncDots(v);
             v.Bank.Text = $"{Banked:0.00} {(Mathf.Abs(Banked - 1f) < 0.005f ? "lumen" : "lumens")} banked";
             if (!shown) continue;
+            SetSheet(v, planar);
             if (!v.Spring.Found)
             {
                 // Dormant: only the emblem, faint, where her light falls on it.

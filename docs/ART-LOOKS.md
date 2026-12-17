@@ -61,7 +61,7 @@ her light and the HUD are as they are.
 
 ## Look 8: the minimal reef (paper branch default)
 
-The paper branch renders streamed reef tiles from horizontal sections of the same volume used for the chart and swimming. Each sheet draws rectangular patches covering rock and its margins. Open water submits no terrain geometry. Cached 2D masks classify the interior and exterior of each sheet conservatively. Edge cells use the rounded field directly, and tiles covering secrets always use the live field. The cap and contour follow the swimming plane continuously during a dive. Since 0.276.0 the sections are cut by the field read smooth across (Catmull-Rom through the lattice, `reef_section_density_smooth`), as the shoreline her beam stops at (`ReefLightContour`), so the rock's edge lies on that rounded line, not on the lattice's straight facets. Actors and light effects retain their existing render paths. Use `--paper-mesh` to compare original meshes under the same paper treatment, or `--look=0` for painted meshes.
+The paper branch renders streamed reef tiles from horizontal sections of the same volume used for the chart and swimming. Each sheet draws rectangular patches covering rock and its margins. Open water submits no terrain geometry. Cached 2D masks classify the interior and exterior of each sheet conservatively. Edge cells use the rounded field directly, and tiles covering secrets always use the live field. The cap and contour follow the swimming plane continuously during a dive. Since 0.276.0 the sections are cut by the field read smooth across (Catmull-Rom through the lattice, `reef_section_density_smooth`), as the shoreline her beam stops at (`ReefLightContour`), so the rock's edge lies on that rounded line, not on the lattice's straight facets. Use `--paper-mesh` to compare original meshes under the same paper treatment, or `--look=0` for painted meshes.
 
 `--look=8` (`ArtLook.Minimal`, 0.268.0). The painted game with its reef drawn as plainly as it can be; the reef's
 generation, its boundaries, the crystals, the places (clams, shops, wells, ways down), the creatures, Clementine, her
@@ -73,7 +73,7 @@ light and the darkness all work and look as in the painted game.
 - **The rock one pigment on it,** a deep blue-green drained to near-black with the menace, laid on as granulated dots:
   set closer where it is denser and settling in the paper's hollows, so a shape reads as a smooth gradient of dots inside
   its outline (as a stamp's ink does). How dense: full over her plane (its flat tops a little thinner, so a mass is
-  darker toward its rims); thinning with its depth under her plane, gone 8 m down, its walls a shade denser than its
+  darker toward its rims); thinning with its depth under her plane, evenly to a sixth 16 m down, and every 3.5 m (two sheets) a clear step darker in five tones of even perceived steps, the deepest (14 m on) in the full pigment (0.281.0; they paled and were gone by 8 m), its walls a shade denser than its
   tops. No blur and no haze sheets: the depth is in the dots. No wash, streaks, grit, fans or textures of the stone.
 - **Crisp at her plane, thinning below it:** the density is read per pixel (`paper_density`), so the rock at her plane
   of motion ends on a sharp outline against the bare sheet. Thinning pigment (sparser and paler dots) is kept as the
@@ -92,16 +92,93 @@ light and the darkness all work and look as in the painted game.
   Stamps and creatures' ink keep their own colour.
 - (0.268.0's flat slate with a depth gradient, `visual_study.gdshaderinc`'s `minimal_stone` and `paint_minimal`, is what
   the reef's own surface shaders still draw where the post does not repaint it.)
-- **No decoration:** no habitat things, coral, plants or kelp (`LevelView.GrowSeaDecor`, `flora.gdshader`,
-  `kelp.gdshaderinc`). The biome landmarks stay.
+- **No decoration:** no habitat things, coral, kelp canopies or fans (`LevelView.GrowSeaDecor`, `BiomePropView.Show`;
+  0.321.0 took back the fronds, which read as black weed all over the reef). The biome landmarks and light-reactive
+  plants still draw.
 - **The paper:** the ink look's grain over the whole picture (`fisheye.gdshader`'s `grain`, `Fisheye.InkGrain`: a
   fine tooth, fibres and a sheet's unevenness).
-- **A dark mask over it all, the lights smooth cutouts in it:** dark as the painted game, a little less so where nothing
-  lights it (`reveal_paint` keeps 8% of the unlit reef instead of 3.5%), so the rock's contours are almost seen in the
-  darkest depths. Where a light reaches, the sheet shows as it is, tinted by it, with only a breath of the light's own
+- **A dark mask over it all, the lights smooth cutouts in it:** dark as the painted game, less so where nothing
+  lights it (`reveal_paint` keeps half of the unlit reef instead of 3.5%; 8% before 0.297.0), so the reef's contours
+  are still seen, with a little difficulty, in the darkest places.
+- **The rock a little desaturated out of her beam** (0.297.0, `reveal_paint`): only the rock (not the water, not a
+  creature), its brightness kept; her beam alone gives the rock its full colour where it falls (her glow does not). Where a light reaches, the sheet shows as it is, tinted by it, with only a breath of the light's own
   glow (half of her beam's, a fifth of the others'), so her light stays the warm one.
 - The reef's own surface shaders (`topdown_ground`, `reef_rock`: `art_minimal`) draw it the same way where the post does
   not repaint it.
+
+Since 0.281.0 the minimal reef is painted in flat colour by its depth under her plane (no flecks, no paper tooth): her plane's rock a muted green, the layers under it a sea green through teal to a deep blue at 18 m, the open deep darker still; the corruption drains it toward grey. Her beam (white by default) brightens what it lights and tints it with its colour, the layers seen through it.
+Over her plane as many sheets rise as lie under it, each only a faint dark veil (0.285.0; `paper_sea_layer_above`, laid
+in `passage_frame` over everything drawn, her too): denser deeper in the rock, its edge softer and the veil fainter the
+higher the sheet lies, so the whole stack darkens by at most about a third and only the rock overhead's soft shape
+shows. The sheets under her plane are out of focus the deeper they lie, linearly from her plane's crisp rock to the deepest
+drawn (18 m) blurred 7.5% of the screen's height wide, so it barely shows (`study_deep_blur`; 24 taps, each counted only
+as far as its own layer blurs, so every rim softens both ways by its own depth's width). Her plane's own rock is cut by the same smooth
+contour as the sheets, the shoreline and her beam (0.285.0: the lattice's tetrahedra had drawn it in straight and 45°
+edges). The overhead camera draws the exact swim-plane cut and parallax sheets on a depth-ordered 2D canvas. The cut stays registered to the beam and collision during a dive. A depth pass feeds the resulting heights into the existing water, lighting and occlusion passes. Secret-cover tiles use live volume sampling. Every patch is cut by the reef's smooth contour at its own sheet's depth (none drawn as a whole square), and the sheets lag behind her plane as the view moves (parallax as if seen from 70 m over them), so several layers read below her (0.281.0). Tilting the camera or entering a portal switches back to the spatial sheets. `--paper-spatial` selects that path for comparison.
+
+## Actor rendering
+
+The overhead paper view rasterizes Clementine's animated bell in a small HDR canvas. A sprite takes the original bell's place in the lighting and post-processing order. Her ribbons use planar vertices with a height channel. The overhead shell is a flat circle for round Murklings, a rounded triangle for rammers, a rounded bar or horseshoe for magnets, and a thick hooked strip for suckers. The strip pinches into two comma silhouettes during division. A Backwake stretches its circle into a dithered tear behind its motion, and its ink trail follows the same planar course on retreat and return. The draw, beam contact, shadows and shatter read the same posed silhouettes. Use `--spatial-shells` to compare the shell renderer or `--spatial-actors` for the whole actor path.
+Use `--dbg-sucker` or `--dbg-backwake` to spawn and illuminate that Murkling near Clementine for captures.
+
+The overhead effects use 2D mesh vertices. Projectiles and dash afterimages keep their original light
+shaders and use the world depth pass. Shatter cuts the face seen from above and carries height with each
+vertex so the tumbling fragments still shade and disappear behind reef walls. Use `--spatial-effects` for comparison.
+
+Loose and dropped lumens are clouds of steady glyphs. Murkling cores keep their own light and pulse. Vaults, their bursts, the shop's light orbs, and Bubble Shield use a planar cap with the original film shader. Use `--spatial-pickups` to compare those caps with the spherical versions.
+
+Dive funnels, light springs and crystals use planar geometry in the overhead view. Depth follows the funnel's slope,
+the spring's ray and the crystal facets so the reef still occludes them. Crystal clusters submit their facets together
+and cast the same shadows. The tilted camera uses the spatial surfaces. `--spatial-landmarks` selects those surfaces for comparison.
+
+Boss rigs and their arena effects use planar vertices in the overhead view while keeping the animated surfaces' depth.
+The Hollow Moon shares vertices between adjacent ribbon segments and batches its attack warnings. The boss materials
+still use the same poses, light and reef depth. Use `--spatial-bosses` to compare with the tilted view's surfaces.
+For a repeatable fight capture, use `--depth=11 --at=boss-near --fire --dbg-moon-phase=4`. With `--dbg-perf`,
+each timing sample reports how many of its frames were spent in active boss combat.
+
+Reef fish and pufferlings use planar vertices with a depth channel for the original fin strokes, banking and puffer
+inflation. Paper fish schools upload each group's poses together. Look 8 streams kelp canopies and coral fans as
+instanced planar ribbons. They move with the reef's parallax, including the foliage in the band below a dive.
+Giant kelp and fluorescent coral use the same planar format with depth while reacting to light. Abyss kelp keeps
+its shader-driven sway. `--spatial-reef-life` selects the spatial geometry for the same scene.
+Use `--dbg-pufferling --dbg-follow=mob` to frame a pufferling near the start.
+
+Look 8 stores interactive scenery on planar meshes with height for its existing light and depth passes. Clam valves,
+pearl outlines, crab claws, tumbling pot shards and relics use the same poses. Mirror plates and lightglass use their
+original optical rules, reflectivity and translucency. Seals keep their carvings on the moving walls.
+Use `--spatial-scenery` for a rendering comparison, `--at=mirror` or `--at=lightglass` to frame the beam
+meeting one, and `--dbg-vases --at=vase --fire --pearls=ink_sac,hammerhead` to capture a breaking pot.
+
+`--canvas-reef` enables the native 2D terrain path in the overhead paper view. The streamed reef's parallax sheets,
+swim-plane cut, shallow lip and illuminated shoreline draw as canvas items. The cut and lip write separate channels
+of the sheet texture so the world can still depth-test actors while they migrate. The shoreline shares its density,
+spindle, colour mixing and secret-crack shader with the spatial view. Turning on a perspective camera or opening a
+passage portal restores the spatial terrain for the duration of that view. Compare the same seed with the flag omitted.
+
+`--canvas-water` includes the native terrain and draws its underwater backdrop on an HDR 2D canvas. The compositor uses
+the sheet heights, the overhead world transform, and the same beam, sky, point-light, and water-motion fields as the
+spatial pass. Focus samples the sheet texture directly using a precomputed disk. The depth bridge keeps the existing
+shading for opaque models in front and the existing draw order for transparent actors and effects. Compare it with
+`--canvas-reef` to isolate the compositor. Perspective views, enclosed levels, and debug lighting views use the spatial pass.
+
+`--canvas-actors` includes the native water path. Clementine, Murkling shells and cores, their wake and feeding tube,
+shots, painted afterlight, dash and arm afterimages, combat particles and fragments draw on the world canvas.
+They read the same reef height texture as the spatial depth bridge. In an enclosed level the camera supplies its
+resolved depth, including walls, roof cuts and portals. Beam contacts, shadow masks and point lights still use the
+existing gameplay light data. The Hollow Moon uses the canvas for its animated bell, ribbons and telegraphs.
+Compare with `--canvas-water` to isolate the actor pass over the streamed reef. Tilted views and the title project
+Clementine and her light shots using the original camera. The other tilted actors still use their spatial views.
+
+Lumen clouds, magic and ink glyphs, light bombs, and bubble films also draw on the actor canvas.
+Glyph batches upload the visible instances once per frame. The film uses the existing animation and reconstructed
+heights to clip against the reef. Vaults retain their original draw order over fading roofs.
+
+Boss landing effects, pulse rings, reach warnings, ink blooms and corruption projectiles use the same canvas.
+They retain the height of each animated vertex and test it against the scene's depth so arena walls and solid
+bodies can cover them. The original shadow casters still supply the scenery's shadows. The tilted and perspective
+camera projects combat particles, lumen glyphs, light motes, shot afterlight, tumbling fragments and oral-arm
+afterimages at their own depth.
 
 ## The studies
 

@@ -10,11 +10,13 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled, 
 
 uniform float radius = 24.0;
 uniform float boundary_height = 0.0;
-instance uniform float see_floor = 0.0;
+instance uniform float see_floor : instance_index(0) = 0.0;
+instance uniform bool paper_scenery : instance_index(2) = false;
 
 varying vec3 world;
 
 void vertex() {
+	if (paper_scenery) VERTEX = vec3(VERTEX.x, CUSTOM0.x, VERTEX.y);
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 

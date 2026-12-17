@@ -154,7 +154,7 @@ public partial class TopDownMain
             System.Math.Abs(band - sea.Slice) <= 1 ? sea.Nudges(x0, z0, 1) : System.Array.Empty<ReefField.Nudge>(), sea.Slice, sea.Finite);
         _waitingForReef = !reef.HasTiles;
         if (_waitingForReef && !_splash.Visible && !_booting) _blackout.Set(1f, loading: true);
-        if (sea.Finite is not null && !shape.Map.Barren)
+        if (LevelView.DrawStreamedDecor && sea.Finite is not null && !shape.Map.Barren)
             foreach (var tile in reef.Tiles.Where(tile => tile.Band == sea.Slice && !reef.HasDecor(tile) && !_seaDecor.ContainsKey((tile.X, tile.Z))))
                 _seaDecorWaiting[(tile.X, tile.Z)] = tile;
         if (_seaHeard != reef)
@@ -175,7 +175,7 @@ public partial class TopDownMain
         {
             AddSeaPlacesIn(sea, min, max);
         });
-        if (!_map.Barren && !_seaDecor.ContainsKey((tile.X, tile.Z))) _seaDecorWaiting[(tile.X, tile.Z)] = tile;
+        if (LevelView.DrawStreamedDecor && !_map.Barren && !_seaDecor.ContainsKey((tile.X, tile.Z))) _seaDecorWaiting[(tile.X, tile.Z)] = tile;
         if (max.X - _seaW.X > 0f && max.Y - _seaW.Y > 0f && min.X - _seaW.X < LevelMap.Seeded && min.Y - _seaW.Y < LevelMap.Seeded)
         {
             Timed("tile Fill", () => sea.Fill(_map, _seaW, tile));
@@ -196,6 +196,7 @@ public partial class TopDownMain
         if (Sea is not { } sea || _level.Reef is not { } reef) return;
         var her = _world.Player.Position;
         var inSea = her + _seaW;
+        reef.ReducedParallax = _view.ReducedMotion;
         float dt = (float)GetProcessDeltaTime();
         var moved = _seaLast is { } last && dt > 0f ? (inSea - last) / dt : System.Numerics.Vector2.Zero;
         _seaLast = inSea;
@@ -276,16 +277,20 @@ public partial class TopDownMain
         RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_camera_back"), _camera.Camera.GlobalBasis.Z);
         float openedAt = _map.SecretFound ? _level.Position.Y + LevelMap.SwimBand + (_level.Reef?.Depth ?? 0f) : -1000f;
         RenderingServer.GlobalShaderParameterSet(SecretOpenY, openedAt);
+        if (_level.Reef is { } reef) reef.SecretCoverY = openedAt;
         float crackLight = 0f;
+        // (Far off, the crack lies out of all reach: its break in the rock's line is drawn wherever it points, 0.288.0.)
+        var crack = new Vector4(1e6f, 1e6f, 1f, 0f);
         if (!_diving && _map.SecretChamber is { } chamber)
         {
             var at = chamber.Outside - _seaW;
             if (InWindow(at, 0f) && SVec.DistanceSquared(at, _world.Player.Position) < 52f * 52f)
             {
                 crackLight = _world.SecretCrackLight();
-                RenderingServer.GlobalShaderParameterSet(SecretCrack, new Vector4(at.X, at.Y, chamber.Inward.X, chamber.Inward.Y));
+                crack = new Vector4(at.X, at.Y, chamber.Inward.X, chamber.Inward.Y);
             }
         }
+        RenderingServer.GlobalShaderParameterSet(SecretCrack, crack);
         RenderingServer.GlobalShaderParameterSet(SecretLight, crackLight);
     }
 
@@ -367,7 +372,6 @@ public partial class TopDownMain
         _camera.SetWorldOrigin(_origin);
         _bell.Shift(shift);
         _blight.Shift(shift);
-        _memory.Shift(by);
         Timed("shift Place", () => _level.Place(Vector3.Zero, _origin));
         _level.SetSeaOrigin(_seaW);
         Timed("shift SunMap", () => OctoShoots.Game.Fx.SunMap.Shifted(_map, OctoShoots.Game.Fx.SunLight.Direction, new Vector3(by.X, 0f, by.Y)));
@@ -474,8 +478,13 @@ public partial class TopDownMain
     {
         if (Sea?.Arena is not { } arena) return;
         var at = arena.At - _seaW;
-        var inSea = OctoShoots.Core.Gen.TopDown.ReefPlaces.SealOf(arena);
-        var seal = inSea with { Center = inSea.Center - _seaW };
+        // (A finite reef's arena has no door to break: open to her from the first, its boss coming as she enters, 0.288.0.)
+        WeakRock? seal = null;
+        if (Sea.Finite is null)
+        {
+            var inSea = OctoShoots.Core.Gen.TopDown.ReefPlaces.SealOf(arena);
+            seal = inSea with { Center = inSea.Center - _seaW };
+        }
         if (_world.HasArena)
         {
             if (!InWindow(at, 0f)) DropSeaArena();
@@ -485,15 +494,16 @@ public partial class TopDownMain
         // (Never shut on her: while she is in its door or inside its seal's line (she can swim in while it is out of the
         // sim, its seal out of the window), it waits for a later move of the window.)
         var her = _world.Player.Position;
-        bool inside = System.Numerics.Vector2.Distance(her, at) < System.Numerics.Vector2.Distance(seal.Center, at) + seal.Thick + 1.5f;
-        if (_seaBossFreed || !InWindow(at, arena.Radius) || !InWindow(seal.Center, seal.Radius + seal.Thick + 2f) || inside || seal.Contains(her, 1.5f)) return;
+        if (_seaBossFreed || !InWindow(at, arena.Radius)) return;
+        if (seal is { } wall && (!InWindow(wall.Center, wall.Radius + wall.Thick + 2f) || wall.Contains(her, 1.5f)
+            || System.Numerics.Vector2.Distance(her, at) < System.Numerics.Vector2.Distance(wall.Center, at) + wall.Thick + 1.5f)) return;
         // (Its boss the depth's, as a boss level's, but varied by the level: a depth's levels meet different ones.)
         var spec = DebugBossSpec() ?? OctoShoots.Core.Bosses.BossRoster.For(_map.Seed ^ ((ulong)_id.Level * 0x9E3779B97F4A7C15UL), _id.Cycle,
             System.Math.Max(1, _id.Depth), biome: _map.Biome);
         _world.AddSeaArena(at, arena.Radius, seal, arena.At, spec);
         if (!_world.HasArena) return;
         StampSeaSeal(seal);
-        _level.AddSeaSeal(_map, seal, _seaW);
+        if (seal is { } door) _level.AddSeaSeal(_map, door, _seaW);
         if (_bossHp is { } hp && _world.Boss is { } boss) boss.Hp = hp;
         if (entering) return;
         _boss.Show(_world);

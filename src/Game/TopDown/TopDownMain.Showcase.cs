@@ -47,7 +47,8 @@ public partial class TopDownMain
         _camera.SetDither(!args.Contains("--no-dither"), args.Contains("--dither-all") ? 2 : args.Contains("--dither-water") ? 1 : 0);
         // (Its biome's ink: the muted reef's colour and pattern.)
         _camera.SetInkBiome(_map.Templated ? _map.Biome : OctoShoots.Core.Run.Biome.SunlitReef);
-        _camera.SetShotLight(LightMemory.ShotSpread, LightMemory.ShotShown);
+        // (How wide a bubble's light shows the reef, its halo's reach squared × 3, and how much of its strength counts: × 4.)
+        _camera.SetShotLight(3f, 4f);
         // (No paper grain over the picture, so the water reads clear: --grain lays it again, and the minimal reef has it.)
         _fisheye.SetGrain(InkLook && args.Contains("--grain") || ArtLook.IsMinimal);
         ShowcaseOn = _showcase;

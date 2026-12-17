@@ -37,6 +37,19 @@ public class RubyMurklingTests
         for (int i = 0; i < ticks; i++) w.Step(input);
     }
 
+    [Fact]
+    public void A_murkling_freed_before_the_first_tick_can_be_visible_in_a_point_light()
+    {
+        var (w, m, aim) = Scenario();
+        w.Options.SwitchableLight = true;
+        w.Lights.Add(new LightEmitter { Owner = new LightPool(40f), Position = m.Position - aim, Range = 3f });
+
+        w.DebugFreeMurkling(m);
+
+        Assert.False(m.Alive);
+        Assert.True(Assert.Single(w.MurklingDefeats).Visible);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -151,22 +164,23 @@ public class RubyMurklingTests
     }
 
     [Fact]
-    public void Swum_into_blind_a_dormant_one_stays_passive()
+    // (0.289.0; before, it stayed passive) In the dark it sleeps on till she touches it: then it wakes at once.
+    public void Swum_into_blind_a_dormant_one_wakes()
     {
         var (w, m, aim) = Scenario();
         Step(w, 30);
         Assert.False(m.Activated);
         float hp = w.Player.Hp;
-        w.Player.Position = w.Player.PrevPosition = m.Position - aim * (m.Radius + 0.2f);
+        w.Player.Position = w.Player.PrevPosition = m.Position - aim * (w.Radius + w.HullOf(m));
         w.Player.Velocity = Vector2.Zero;
         w.Step(default);
-        Assert.Equal(MurklingAwareness.Dormant, m.Awareness);
-        Assert.Null(m.LockedLight);
+        Assert.True(m.Activated);
+        Assert.Contains(w.Events, e => e.Type == PlaneEventType.MurklingWoke);
         Assert.Equal(hp, w.Player.Hp);
     }
 
     [Fact]
-    public void A_lumen_wanders_round_where_it_lay()
+    public void A_lumen_cloud_lies_still_till_she_touches_it()
     {
         var plan = TestLevels.Find(p => p.Id.Depth == 2 && !p.HasBoss);
         var tuning = new Tuning();
@@ -189,8 +203,16 @@ public class RubyMurklingTests
             w.Step(default);
             most = MathF.Max(most, Vector2.Distance(s.Position, at));
         }
+        // (0.311.0) It does not wander, and is not drawn to her from afar.
         Assert.False(s.Gone);
-        Assert.True(most > 0.5f, $"it wandered {most} m");
-        Assert.True(most < SpeckTuning.Leash + 1f, $"it wandered {most} m");
+        Assert.True(most < 0.05f, $"it moved {most} m");
+        // She takes it all as her body reaches the cloud's edge, not its middle.
+        var to = Vector2.Normalize(her - at);
+        w.Player.Position = w.Player.PrevPosition = at + to * (w.Radius + s.Spread + SpeckTuning.Gather + 0.1f);
+        w.Step(default);
+        Assert.False(s.Gone);
+        w.Player.Position = w.Player.PrevPosition = at + to * (w.Radius + s.Spread);
+        w.Step(default);
+        Assert.True(s.Gone);
     }
 }

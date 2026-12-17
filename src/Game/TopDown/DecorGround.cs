@@ -126,7 +126,7 @@ internal sealed class DecorGround
         return Row(j) * (1f - fy) + Row(j + 1) * fy;
     }
 
-    static DecorGround Tile(OpenSea sea, ReefTile t, Func<Vector2, float> height)
+    internal static DecorGround Tile(OpenSea sea, ReefTile t, Func<Vector2, float> height)
     {
         var min = new Vector2(t.X, t.Z) * ReefField.Tile;
         var max = min + new Vector2(ReefField.Tile);

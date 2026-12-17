@@ -73,15 +73,30 @@ vec4 reef_beam_sample(vec2 at, int row, bool wall_contact, out float half_height
 // Her beam split into rays (her pearls' multishot) is lit as one fan: the shoulder band and the soft edge are the
 // union's (the side nearest any ray's axis), the rays' cores add up to one even middle, and their colours blend by how
 // much each covers. Taking the brightest ray instead drew each ray's shoulder inside the next as a seam.
+// (0.300.0) The rays born where her light meets a wall (column 3's z, ReefBeamField) are lit apart: fainter (BORN_GLOW),
+// their edges crisp as hers (0.301.0: only the last fifth fades), where they cross a soft sum that only glows a little
+// brighter (no hard step), and under her own
+// beam: where hers lights the water they do not show.
+const float BORN_GLOW = 1.0, BORN_SUM = 0.3;
 vec4 reef_beam_light(vec2 at, out vec3 hue) {
 	hue = vec3(0.0);
 	if (!reef_beam_in_bounds(at)) return vec4(0.0);
 	float visible = 0.0, side = 2.0, core = 0.0, weight = 0.0;
 	vec3 rgb = vec3(0.0);
+	float born_glow = 0.0, born_cover = 0.0;
+	vec3 born_rgb = vec3(0.0);
 	for (int row = 0; row < reef_beam_count; row++) {
 		float ray_side;
 		vec4 ray = reef_beam_sample(at, row, false, ray_side);
 		if (ray.a <= 0.0) continue;
+		if (texelFetch(reef_beam_field, ivec2(3, row), 0).b > 0.5) {
+			float soft = 1.0 - smoothstep(0.78, 1.08, ray_side);
+			float g = ray.a * soft * (0.105 + 0.06 * (1.0 - smoothstep(0.07, 0.83, ray_side)));
+			born_glow += g;
+			born_cover = max(born_cover, ray.a * soft);
+			born_rgb += ray.rgb * g;
+			continue;
+		}
 		float cover = ray.a * (1.0 - smoothstep(0.82, 1.08, ray_side));
 		visible = max(visible, ray.a);
 		side = min(side, ray_side);
@@ -89,13 +104,21 @@ vec4 reef_beam_light(vec2 at, out vec3 hue) {
 		rgb += ray.rgb * cover;
 		weight += cover;
 	}
-	if (visible <= 0.0) return vec4(0.0);
-	// The whole cone catches light in the water. A narrow, soft band reads along either shoulder of the cone.
-	float cone = 1.0 - smoothstep(0.82, 1.08, side);
-	float rim = smoothstep(0.77, 0.93, side) * (1.0 - smoothstep(0.93, 1.08, side));
-	float glow = visible * ((0.105 + 0.06 * min(core, 1.0)) * cone + 0.064 * rim);
-	hue = rgb / max(weight, 1e-4);
-	return vec4(hue * glow, visible * cone);
+	float glow = 0.0, own = 0.0;
+	if (visible > 0.0) {
+		// The whole cone catches light in the water. A narrow, soft band reads along either shoulder of the cone.
+		float cone = 1.0 - smoothstep(0.82, 1.08, side);
+		float rim = smoothstep(0.77, 0.93, side) * (1.0 - smoothstep(0.93, 1.08, side));
+		glow = visible * ((0.105 + 0.06 * min(core, 1.0)) * cone + 0.064 * rim);
+		own = visible * cone;
+		hue = rgb / max(weight, 1e-4);
+	}
+	if (born_glow <= 0.0) return visible > 0.0 ? vec4(hue * glow, own) : vec4(0.0);
+	float under = BORN_GLOW * (1.0 - clamp(own, 0.0, 1.0));
+	float born = under * BORN_SUM * (1.0 - exp(-born_glow / BORN_SUM));
+	vec3 born_hue = born_rgb / born_glow;
+	hue = (hue * glow + born_hue * born) / max(glow + born, 1e-4);
+	return vec4(hue * glow + born_hue * born, max(own, under * born_cover));
 }
 
 vec4 reef_beam_light(vec2 at) {

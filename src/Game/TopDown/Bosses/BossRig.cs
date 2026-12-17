@@ -39,6 +39,7 @@ public abstract partial class BossRig : Node3D
     protected BossSpec Spec = null!;
     public BossSpec SpecOf => Spec;
     protected ShaderMaterial Skin = null!;
+    internal readonly BossSurfaces Surfaces = new();
     /// <summary>Everything drawn with the boss's skin (its instance parameters are set together).</summary>
     protected readonly List<GeometryInstance3D> Skinned = new();
     /// <summary>The mutation parts at their sites (Grown: shown only once the mutation has advanced that far).</summary>
@@ -66,6 +67,7 @@ public abstract partial class BossRig : Node3D
         Skin = MakeSkin();
         BuildBody();
         BuildMutations();
+        Surfaces.AddTree(this);
     }
 
     /// <summary>The boss's skin: boss_body (shell, skin) or boss_jelly (a bell), in its true colours.</summary>

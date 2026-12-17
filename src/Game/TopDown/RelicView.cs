@@ -110,6 +110,9 @@ public partial class RelicView : Node3D
                 break;
             }
         }
+        if (PaperScenery.Active)
+            foreach (MeshInstance3D part in node.FindChildren("*", "MeshInstance3D", recursive: true, owned: false))
+                PaperScenery.Surface(part);
         return node;
     }
 

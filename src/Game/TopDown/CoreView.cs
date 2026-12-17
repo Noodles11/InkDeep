@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Godot;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Plane;
+using OctoShoots.Game.Fx;
 using SVec = System.Numerics.Vector2;
 
 namespace OctoShoots.Game.TopDown;
@@ -18,6 +19,7 @@ public partial class CoreView : Node3D
     readonly Dictionary<PlaneCore, MeshInstance3D> _settled = new();
     readonly HashSet<PlaneCore> _seen = new();
     readonly List<PlaneCore> _gone = new();
+    LumenSprites? _paper;
     SphereMesh _mesh = null!;
     ShaderMaterial _material = null!;
 
@@ -34,6 +36,13 @@ public partial class CoreView : Node3D
         int i = 0;
         var viewport = GetViewport();
         var camera = viewport.GetCamera3D();
+        bool planar = PlanarEffects.PickupsActive(camera);
+        if (planar)
+        {
+            _paper ??= new LumenSprites(this);
+            _paper.Begin(camera!);
+        }
+        else _paper?.Clear();
         _material.SetShaderParameter("tint", OctoShoots.Game.Fx.HerColor.Light);
         foreach (var core in cores)
         {
@@ -41,11 +50,21 @@ public partial class CoreView : Node3D
             {
                 var pose = core.MainPose ?? new CoreMotePose(SVec.Zero, LevelMap.SwimBand + LightMote.Lift,
                     core.Triggered ? 1f : 0f, core.Triggered ? LightMote.HeartWoken : LightMote.Heart, LightMote.Steady, 0f, 0f);
+                var at = core.Position + pose.Offset;
+                float seed = core.GetHashCode() * 0.001f;
+                if (planar)
+                {
+                    _paper!.Add(world, at, seed, pose.Y, core.Hue);
+                    continue;
+                }
                 if (!_settled.TryGetValue(core, out var mote))
                 {
                     mote = MakeMote();
                     _settled.Add(core, mote);
                 }
+                // (Every dropped lumen is one look with a loose one, its beat in her beam too.)
+                // (0.296.0) Loot now: its own colour shows.
+                LightMote.SetLumen(mote, world, at, seed, core.Hue);
                 mote.Position = At(core, pose);
                 _seen.Add(core);
                 continue;
@@ -54,6 +73,7 @@ public partial class CoreView : Node3D
             {
                 var node = new MeshInstance3D { Mesh = _mesh, MaterialOverride = _material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
                 AddChild(node);
+                PaperActorCanvas.Track(node);
                 _pool.Add(node);
             }
             var view = _pool[i++];
@@ -70,6 +90,7 @@ public partial class CoreView : Node3D
             view.Scale = Vector3.One * size;
             view.SetInstanceShaderParameter("fade", k);
         }
+        if (planar) _paper!.Draw();
         for (; i < _pool.Count; i++) _pool[i].Visible = false;
         foreach (var core in _settled.Keys)
             if (!_seen.Contains(core)) _gone.Add(core);

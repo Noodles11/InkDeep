@@ -15,6 +15,8 @@ public static class KnockTuning
 {
     public const float Speed = 4f, Reference = 0.5f, Least = 0.25f, Most = 1.4f, Decay = 9f, Stack = 1.5f;
     public const float Weakest = 0.6f, Hardest = 2.2f;
+    /// <summary>(0.321.0) No shot or run of shots (blasts aside) shoves a creature faster than this (m/s): about Fastest/Decay metres.</summary>
+    public const float Fastest = 16f;
 
     /// <summary>A shot's shove for the light it struck with (a plain shot's 1).</summary>
     public static float ForHit(float light) =>
@@ -28,13 +30,13 @@ public sealed partial class PlaneWorld
         KnockTuning.Speed * Math.Clamp(KnockTuning.Reference / MathF.Max(radius, 0.05f), KnockTuning.Least, KnockTuning.Most) * Run.Loadout.Stats[Stat.Knockback];
 
     /// <summary>A shot along <paramref name="dir"/> shoves a creature of this radius (its knock velocity, capped).</summary>
-    void Shove(ref Vector2 knock, Vector2 dir, float radius, float scale = 1f)
+    void Shove(ref Vector2 knock, Vector2 dir, float radius, float scale = 1f, bool blast = false)
     {
         if (dir.LengthSquared() < 1e-8f) return;
         // (scale: a gun's shot shoves harder, PlaneShot.Knock.)
         float speed = KnockFor(radius) * scale;
         knock += Vector2.Normalize(dir) * speed;
-        float most = speed * KnockTuning.Stack;
+        float most = blast ? speed * KnockTuning.Stack : MathF.Min(speed * KnockTuning.Stack, KnockTuning.Fastest);
         if (knock.LengthSquared() > most * most) knock = Vector2.Normalize(knock) * most;
     }
 

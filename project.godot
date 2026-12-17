@@ -40,6 +40,34 @@ anti_aliasing/quality/screen_space_aa=1
 
 [shader_globals]
 
+water_pull_0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+water_pull_1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+water_pull_2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+water_pull_3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+water_pull_dirs_a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+water_pull_dirs_b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+water_pull_gain={
+"type": "float",
+"value": 1.6
+}
 passage_ink={
 "type": "bool",
 "value": false
@@ -240,14 +268,6 @@ her_glow_on={
 "type": "float",
 "value": 1.0
 }
-her_after={
-"type": "sampler2D",
-"value": ""
-}
-her_after_rect={
-"type": "vec4",
-"value": Vector4(0, 0, 0, 0)
-}
 her_burn0={
 "type": "vec4",
 "value": Vector4(0, -1000, 0, 0)
@@ -427,6 +447,34 @@ reef_camera_back={
 reef_view={
 "type": "vec2",
 "value": Vector2(18, 16)
+}
+paper_sheet_canvas={
+"type": "sampler2D",
+"value": ""
+}
+paper_actor_scene_depth={
+"type": "sampler2D",
+"value": ""
+}
+paper_actor_scene_range={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+paper_actor_use_scene_depth={
+"type": "bool",
+"value": false
+}
+paper_sheets_above={
+"type": "bool",
+"value": false
+}
+paper_view_eye={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+paper_sheet_parallax={
+"type": "float",
+"value": 0.0
 }
 reef_dissolve_noise={
 "type": "sampler2D",

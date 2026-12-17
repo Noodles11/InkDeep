@@ -97,6 +97,12 @@ public sealed class PlaneOptions
     /// (PlaneInkTraits.cs, with Optics). On in the crossover.
     /// </summary>
     public bool Fauna;
+    /// <summary>
+    /// Place the dormant life too (0.287.0): glass and mantis shrimp, firefly squid, shy anemone, giant kelp, sunflower
+    /// sponge, night lily, fluorescent coral and healthy pufferlings stay in the code but the game never places them
+    /// (FaunaTuning.Dormant, FloraTuning.Dormant). Off in the game; tests turn it on.
+    /// </summary>
+    public bool DormantLife;
     /// <summary>The reef's background life: reef fish, anemones with their clownfish, flounders. Off in the game since 0.233.0 (for the frame rate).</summary>
     public bool ReefFish = true;
     /// <summary>A tidy level (PlaneTidy.cs): a few of its biome's light features, quiet water, fewer and softer small lights. On in the crossover.</summary>

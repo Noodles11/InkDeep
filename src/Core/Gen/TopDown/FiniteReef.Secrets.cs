@@ -202,6 +202,7 @@ public sealed partial class FiniteReef
         float start = relaxed ? 10f : 14f, shaftGap = relaxed ? 9f : 13f, placeGap = relaxed ? 6f : 9f, siteGap = relaxed ? 9f : 15f;
         if (Vector2.DistanceSquared(secret.Outside, Start(band)) < start * start) return false;
         if (band == Bands && Vector2.DistanceSquared(secret.Centre, Boss) < (RunFinale.Radius + 7f) * (RunFinale.Radius + 7f)) return false;
+        if (Arena(band) is { } arena && Vector2.DistanceSquared(secret.Centre, arena.At) < (arena.Radius + 7f) * (arena.Radius + 7f)) return false;
         bool NearShaft(Vector2 shaft) => Vector2.DistanceSquared(secret.Centre, shaft) < shaftGap * shaftGap;
         if (_dives[band].Any(NearShaft) || band > 1 && _dives[band - 1].Any(NearShaft)) return false;
         foreach (var place in _places[band])

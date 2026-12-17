@@ -86,11 +86,27 @@ public partial class HudView : Control
     // ───────────────────────── the adventure's gonad gauge ─────────────────────────
 
     bool _adventure;
-    /// <summary>Her light's tier this dive and the way to the next (0..1): the thin gold line under the lumen bar.</summary>
-    int _tier;
-    float _tierProgress;
     /// <summary>Her lumens (PlaneLumens.cs), her max, and the flash when she gains light.</summary>
     float _lumens = LumenTuning.Start, _lumenPulse;
+    /// <summary>(0.315.0) What she had before she was hurt, shown red past her lumens till LossHold has gone by since
+    /// her last hit, then drained away (LossDrain, per s); hits close together add to one red part. (0.318.0) What she
+    /// banks shows the same way in gold, held the whole time she banks.</summary>
+    float _lossFrom, _lossHold;
+    bool _lossGold;
+    const float LossHold = 0.8f, LossDrain = 9f;
+
+    /// <summary>She was hurt: what she loses shows red on the lumens bar a moment (called before this frame's Track).</summary>
+    /// <summary>(0.317.0) She tried to bank no more than her own half lumen: the bar swells a little and eases back.</summary>
+    public void Refuse() => _refuse = 0f;
+    float _refuse = 1f;
+    const float RefuseTime = 0.35f, RefuseSwell = 0.06f;
+
+    public void Hurt()
+    {
+        _lossFrom = Mathf.Max(_lossFrom, _lumens);
+        _lossHold = LossHold;
+        _lossGold = false;
+    }
     bool _shellsSeen;
     /// <summary>The level's leaks: sealed or not, in order.</summary>
     float _time;
@@ -229,6 +245,8 @@ public partial class HudView : Control
     const float TitleIn = 0.4f, TitleStay = 2.6f, TitleOut = 0.7f;
     string _title = "", _subtitle = "";
     float _titleAge = 99f, _titleShown;
+    /// <summary>The ink overlay's flood (0..1, TopDownMain.StepMenu): the level's name fades in with it (0.282.0).</summary>
+    public float Overlay { get; set; }
 
     /// <summary>She has arrived on a level: its name (the big line) and where it is (the small one) show for a moment
     /// (in the Lantern look, bottom left, they stay: KeepTitle).</summary>
@@ -250,8 +268,8 @@ public partial class HudView : Control
     /// <summary>The title card, top centre: the name large, where it is small above it, both outlined; no box.</summary>
     void DrawTitle(Font font)
     {
-        if (_titleShown <= 0.01f) return;
-        float a = _titleShown;
+        float a = Mathf.Max(_titleShown, Overlay * Overlay * (3f - 2f * Overlay));
+        if (a <= 0.01f) return;
         if (VisualStudy.Active)
         {
             DrawPassageTitle(font, a);
@@ -336,8 +354,6 @@ public partial class HudView : Control
         }
         _time += dt;
         _adventure = world.Options.Adventure;
-        _tier = world.LightTier;
-        _tierProgress = LightTierTuning.Progress(world.Run.Gathered);
         _lumenGauge.Visible = _adventure;
         Danger = world.Danger;
         if (_adventure)
@@ -345,14 +361,29 @@ public partial class HudView : Control
             // A gain in lumens pulses the bar.
             float lumens = world.Lumens;
             if (lumens > _lumens + 0.004f) _lumenPulse = 1f;
+            if (world.Banking)
+            {
+                if (_lossFrom <= _lumens) _lossGold = true;
+                _lossFrom = Mathf.Max(_lossFrom, _lumens);
+                _lossHold = LossHold;
+            }
             _lumens = lumens;
             _lumenPulse = Mathf.MoveToward(_lumenPulse, 0f, dt * 2.5f);
+            _lossHold -= dt;
+            if (_lossHold <= 0f) _lossFrom = Mathf.Lerp(_lossFrom, _lumens, 1f - Mathf.Exp(-LossDrain * dt));
+            if (_lossFrom - _lumens < 0.002f) _lossFrom = _lumens;
+            _refuse = Mathf.Min(1f, _refuse + dt / RefuseTime);
+            // Up quickly, back easing out: a sine over an eased-out time.
+            float e = 1f - (1f - _refuse) * (1f - _refuse);
+            _lumenGauge.PivotOffset = _lumenGauge.Size * 0.5f;
+            _lumenGauge.Scale = Vector2.One * (1f + RefuseSwell * Mathf.Sin(Mathf.Pi * e));
             SyncLumenGauge(world.ActiveCost, world.Run.Carry);
             if (_shells > 0) _shellsSeen = true;
         }
         _titleAge += dt;
-        // (In the Lantern look the level's title stays bottom left once in, 0.195.0.)
-        _titleShown = _titleAge < TitleIn ? _titleAge / TitleIn : _titleAge < TitleIn + TitleStay || VisualStudy.Active ? 1f : Mathf.Max(0f, 1f - (_titleAge - TitleIn - TitleStay) / TitleOut);
+        // (In the Lantern look the level's title shows bottom left for a while after she arrives, then fades, 0.282.0; it
+        // comes back under the ink overlay, DrawTitle.)
+        _titleShown = _titleAge < TitleIn ? _titleAge / TitleIn : _titleAge < TitleIn + TitleStay ? 1f : Mathf.Max(0f, 1f - (_titleAge - TitleIn - TitleStay) / TitleOut);
         _pulse = Mathf.MoveToward(_pulse, 0f, dt * 2.5f);
         _ring = Mathf.MoveToward(_ring, 0f, dt * 3f);
         for (int i = _flights.Count - 1; i >= 0; i--)
@@ -433,14 +464,16 @@ public partial class HudView : Control
     {
         if (Danger <= 0) return;
         const int fs = 26;
-        var start = BombIcon + new Vector2(58f, 9f);  // (right of her shells and bombs)
+        // (Right of her shells and bombs; stacked, a row under them, the last mark ending at the minimap's right edge.)
+        var start = Stacked ? new Vector2(ShellsUnder!.Value.End.X - (Danger - 1) * 13f - 8f, BombIcon.Y + RowStep + 9f)
+            : BombIcon + new Vector2(58f, 9f);
         float shake = 0.7f + 0.9f * Danger;
         var col = new Color(1f, 0.38f, 0.26f);
         for (int i = 0; i < Danger; i++)
         {
             var jitter = new Vector2(Mathf.Sin(_time * 53f + i * 2.1f) + 0.5f * Mathf.Sin(_time * 87f + i * 5.3f),
                 Mathf.Sin(_time * 61f + i * 3.7f) + 0.5f * Mathf.Sin(_time * 79f + i * 1.3f)) * shake * 0.67f;
-            Outlined(font, start + new Vector2(i * 13f, 0f) + jitter, "!", fs, col);
+            PixelHud.Text(this, start + new Vector2(i * 13f, -fs * 0.7f) + jitter, "!", col, 3f);
         }
     }
 
@@ -473,7 +506,8 @@ public partial class HudView : Control
         float k2 = _pulse * _pulse;
         float counter = _adventure ? GaugeShell : CounterSize;
         // The adventure's counter shows only once she has a shell (or one is on its way).
-        _counterShell.Visible = !_adventure || _shellsSeen || _flights.Count > 0;
+        // (0.336.0) The counter's own shell is the pixel sprite (DrawLumens); only those flying in are 3D.
+        _counterShell.Visible = false;
         PlaceShell(_counterShell, ShellIcon, counter * (1f + 0.3f * k2), CounterLie);
         foreach (var f in _flights)
         {
@@ -492,7 +526,14 @@ public partial class HudView : Control
     }
 
     /// <summary>Her light bombs' counter: right of her shells'.</summary>
-    Vector2 BombIcon => ShellIcon + new Vector2(_adventure ? 58f : 76f, 0f);
+    Vector2 BombIcon => Stacked ? ShellIcon + new Vector2(0f, RowStep) : ShellIcon + new Vector2(_adventure ? 58f : 76f, 0f);
+
+    /// <summary>
+    /// (0.301.0) Under the minimap the counters stand one under another, flush with its right edge: each row's icon at
+    /// the edge, its number right-aligned before it, the danger's marks a row under them, ending at the edge too.
+    /// </summary>
+    bool Stacked => _adventure && ShellsUnder is not null;
+    const float RowStep = 28f;
 
     /// <summary>Light bombs bought at that point of the screen (HUD units): each flies to the counter as a shell does, one after another.</summary>
     public void CollectBombs(Vector2 from, int count)
@@ -504,18 +545,8 @@ public partial class HudView : Control
         }
     }
 
-    /// <summary>A light bomb as the HUD draws it: a violet glow round a pale violet heart, a small gold-white X on it.</summary>
-    void DrawBombIcon(Vector2 c, float r, float alpha = 1f)
-    {
-        var violet = new Color(0.66f, 0.36f, 1f);
-        DrawCircle(c, r * 1.7f, violet with { A = 0.22f * alpha });
-        DrawCircle(c, r, violet with { A = alpha });
-        DrawCircle(c, r * 0.62f, new Color(0.86f, 0.72f, 1f, alpha));
-        float s = r * 0.42f;
-        var x = new Color(1f, 0.94f, 0.72f, alpha);
-        DrawLine(c + new Vector2(-s, -s), c + new Vector2(s, s), x, Mathf.Max(1.5f, r * 0.2f), true);
-        DrawLine(c + new Vector2(-s, s), c + new Vector2(s, -s), x, Mathf.Max(1.5f, r * 0.2f), true);
-    }
+    /// <summary>A light bomb as the HUD draws it (0.336.0): the pixel sprite, a violet orb with a gold-white X.</summary>
+    void DrawBombIcon(Vector2 c, float r, float alpha = 1f) => PixelHud.Sprite(this, c, PixelHud.Bomb, r * 0.25f, alpha);
 
     /// <summary>Her light bombs: the counter (swelling as one lands; those in flight not counted yet), and those flying to it.</summary>
     void DrawBombs(Font font, float iconRadius, int fontSize)
@@ -525,7 +556,10 @@ public partial class HudView : Control
         if (k2 > 0.01f) DrawCircle(at, iconRadius * 1.6f * (1f + 0.35f * k2), new Color(0.8f, 0.6f, 1f, 0.35f * k2));
         DrawBombIcon(at, iconRadius * (1f + 0.3f * k2));
         int shown = Mathf.Max(_bombs - _bombFlights.Count, 0);
-        Outlined(font, at + new Vector2(iconRadius + 6f, fontSize * 0.36f + 2f * k2), shown.ToString(), (int)(fontSize * (1f + 0.3f * k2)), new Color(1f, 0.9f, 0.8f).Lerp(new Color(1f, 1f, 0.75f), k2));
+        var bombColour = new Color(1f, 0.9f, 0.8f).Lerp(new Color(1f, 1f, 0.75f), k2);
+        float px = PixelHud.Px * fontSize / 19f * (1f + 0.3f * k2);
+        if (Stacked) PixelHud.TextEndingAt(this, at.X - iconRadius * 1.6f - 6f, at.Y, shown.ToString("00"), bombColour, px);
+        else PixelHud.TextFrom(this, at.X + iconRadius * 1.6f + 6f, at.Y, shown.ToString("00"), bombColour, px);
         foreach (var f in _bombFlights)
         {
             if (f.Age < 0f) continue;
@@ -542,7 +576,7 @@ public partial class HudView : Control
 
     /// <summary>The middle of the counter's shell icon (in the adventure, under the minimap, else under the lumens bar's left end).</summary>
     Vector2 ShellIcon => _adventure
-        ? ShellsUnder is { } map ? new Vector2(map.GetCenter().X - 14f, map.End.Y + 10f) : new Vector2(LumenBar.Position.X + GaugeShell * 0.5f, LumenBar.End.Y + 40f)
+        ? ShellsUnder is { } map ? new Vector2(map.End.X - 12f, map.End.Y + 14f) : new Vector2(LumenBar.Position.X + GaugeShell * 0.5f, LumenBar.End.Y + 40f)
         : new(Margin + 12f, Size.Y - Margin - 22f);
 
     // ───────────────────────── her lumens (the crossover) ─────────────────────────
@@ -571,8 +605,7 @@ public partial class HudView : Control
 
     void SyncLumenGauge(float activeCost, float carry)
     {
-        // (0.263.0) The bar is full at her lumen carry (she gathers no more past it), its fill her lumens. (0.258.0) White,
-        // but her own half lumen gold in the middle; red below it.
+        // (0.263.0) The bar is full at her lumen carry (she gathers no more past it), its fill her lumens: white (0.317.0).
         float range = Mathf.Max(carry, 0.01f);
         float fill = Mathf.Clamp(_lumens / range, 0f, 1f);
         float cost = Mathf.Clamp(activeCost / range, 0f, 1f);
@@ -580,12 +613,11 @@ public partial class HudView : Control
         // The active pearl's cost hatched in the middle, where the centred fill is (0.193.0).
         var span = new Vector2(0.5f - cost * 0.5f, 0.5f + cost * 0.5f);
         _lumenMaterial.SetShaderParameter(SN.Of("fill"), fill);
+        _lumenMaterial.SetShaderParameter(SN.Of("loss_fill"), Mathf.Clamp(_lossFrom / range, fill, 1f));
+        _lumenMaterial.SetShaderParameter(SN.Of("loss_gold"), _lossGold);
         _lumenMaterial.SetShaderParameter(SN.Of("gain_pulse"), 0.45f * _lumenPulse * _lumenPulse);
         _lumenMaterial.SetShaderParameter(SN.Of("cost_span"), span);
         _lumenMaterial.SetShaderParameter(SN.Of("cost_on_fill"), affordable);
-        _lumenMaterial.SetShaderParameter(SN.Of("floor_share"), LumenBankTuning.Floor / range);
-        _lumenMaterial.SetShaderParameter(SN.Of("gold"), OctoShoots.Game.Fx.HerColor.Light);
-        _lumenMaterial.SetShaderParameter(SN.Of("low"), _lumens < LumenBankTuning.Floor - 0.001f);
     }
 
     /// <summary>The shell counter (no lumen count under the gauge since 0.204.0: the bar alone shows her lumens).</summary>
@@ -598,9 +630,12 @@ public partial class HudView : Control
             var at = ShellIcon;
             if (k2 > 0.01f) DrawCircle(at, 14f * (1f + 0.35f * k2), new Color(1f, 0.8f, 0.55f, 0.4f * k2));
             if (_ring > 0.01f) DrawArc(at, 12f * (1.3f + 2.2f * (1f - _ring)), 0f, Mathf.Tau, 40, new Color(1f, 0.92f, 0.7f, 0.8f * _ring * _ring), 2.5f * _ring + 0.5f, true);
-            string shells = Mathf.Max(_shells - InFlight, 0).ToString();
-            int sfs = (int)(19f * (1f + 0.3f * k2));
-            Outlined(font, at + new Vector2(16f, 7f + 2f * k2), shells, sfs, new Color(1f, 0.9f, 0.8f).Lerp(new Color(1f, 1f, 0.75f), k2));
+            string shells = Mathf.Max(_shells - InFlight, 0).ToString("00");
+            var shellColour = new Color(1f, 0.9f, 0.8f).Lerp(new Color(1f, 1f, 0.75f), k2);
+            PixelHud.Sprite(this, at, PixelHud.Shell, 2f * (1f + 0.3f * k2));
+            float px = PixelHud.Px * (1f + 0.3f * k2);
+            if (Stacked) PixelHud.TextEndingAt(this, at.X - 19f, at.Y, shells, shellColour, px);
+            else PixelHud.TextFrom(this, at.X + 19f, at.Y, shells, shellColour, px);
         }
     }
 
@@ -649,30 +684,6 @@ public partial class HudView : Control
         return way * left * left * left * size.Length() * 0.6f;
     }
 
-    const float TierLine = 3f, TierGap = 5f, TierPip = 2.6f, TierPipSpacing = 9f;
-
-    /// <summary>
-    /// Her light's tier (0.226.0): a thin gold line under the lumen bar filling toward the next tier, and a pip at its
-    /// right end for each tier, lit as she reaches it. No words.
-    /// </summary>
-    void DrawLightTier()
-    {
-        var bar = LumenBar;
-        int top = LightTierTuning.Top;
-        float pips = top * TierPipSpacing + 4f;
-        var at = new Vector2(bar.Position.X, bar.End.Y + LumenBarRim + TierGap);
-        float width = bar.Size.X - pips;
-        var gold = HerColor.Light;
-        DrawRect(new Rect2(at, new Vector2(width, TierLine)), new Color(1f, 1f, 1f, 0.12f));
-        DrawRect(new Rect2(at, new Vector2(width * Mathf.Clamp(_tierProgress, 0f, 1f), TierLine)), gold with { A = 0.9f });
-        for (int i = 0; i < top; i++)
-        {
-            var c = new Vector2(at.X + width + 4f + TierPipSpacing * (i + 0.5f), at.Y + TierLine * 0.5f);
-            if (i < _tier) DrawCircle(c, TierPip, gold);
-            else DrawArc(c, TierPip, 0f, Mathf.Tau, 12, new Color(1f, 1f, 1f, 0.35f), 1f, true);
-        }
-    }
-
     public override void _Draw()
     {
         var font = ThemeDB.FallbackFont;
@@ -686,7 +697,7 @@ public partial class HudView : Control
         DrawSetTransform(Arriving(LumenBar.GetCenter(), Size, _arrive));
         // The run's clock, with its setting on: small and faint, top left.
         if (ShowClock) Outlined(font, _adventure ? new Vector2(Size.X - Margin - 48f, LumenBar.End.Y + 20f) : new Vector2(Margin, Margin + 16f), Clock(Elapsed), 16, new Color(1f, 1f, 1f, 0.7f));
-        if (_adventure) DrawLightTier();
+        // (No line under the lumen bar for her light's tier since 0.281.0: the bar stands alone.)
 
         // The boss's health, top centre.
         if (_bossShown > 0.01f)
@@ -745,7 +756,8 @@ public partial class HudView : Control
             if (_ring > 0.01f) DrawArc(c, size * (1.3f + 2.2f * (1f - _ring)), 0f, Mathf.Tau, 40, new Color(1f, 0.92f, 0.7f, 0.8f * _ring * _ring), 2.5f * _ring + 0.5f, true);
             // Shells still in flight are not counted yet.
             int shown = Mathf.Max(_shells - InFlight, 0);
-            Outlined(font, c + new Vector2(26f, 8f + 3f * k2), shown.ToString(), fontSize, col);
+            PixelHud.Sprite(this, c, PixelHud.Shell, 3f * (1f + 0.3f * k2));
+            PixelHud.TextFrom(this, c.X + 26f, c.Y, shown.ToString("00"), col, PixelHud.Px * fontSize / 19f);
             DrawBombs(font, 11f, 26);
         }
 

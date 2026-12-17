@@ -16,6 +16,8 @@ public partial class BossView
     readonly List<MeshInstance3D> _blooms = new();
     StandardMaterial3D? _reachMat;
     ShaderMaterial? _bloomMat;
+    readonly PlaneMesh _reachMesh = new() { Size = Vector2.One };
+    readonly SphereMesh _bloomMesh = new() { Radius = 1f, Height = 2f, RadialSegments = 24, Rings = 12 };
 
     void SyncReach(PlaneBoss boss)
     {
@@ -26,8 +28,9 @@ public partial class BossView
         };
         while (_reachLines.Count < boss.ReachDirs.Count)
         {
-            var line = new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(1f, 1f) }, MaterialOverride = _reachMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            var line = new MeshInstance3D { Mesh = _reachMesh, MaterialOverride = _reachMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             AddChild(line);
+            _effects.Add(line);
             _reachLines.Add(line);
         }
         float pulse = 0.16f + 0.12f * Mathf.Sin(_time * 14f);
@@ -43,15 +46,16 @@ public partial class BossView
             line.Rotation = new Vector3(0f, -Mathf.Atan2(dir.Y, dir.X), 0f);
             line.Scale = new Vector3(PlaneBossTuning.ReachLength, 1f, PlaneBossTuning.ReachWidth * 1.2f);
         }
-        _reachMat.AlbedoColor = new Color(1f, 0.72f, 0.55f, pulse);
+        _effects.Colour(_reachMat, new Color(1f, 0.72f, 0.55f, pulse));
 
         _bloomMat ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/corruption_orb.gdshader") };
         while (_blooms.Count < boss.Blooms.Count)
         {
-            var cloud = new MeshInstance3D { Mesh = new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 24, Rings = 12 }, MaterialOverride = _bloomMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            var cloud = new MeshInstance3D { Mesh = _bloomMesh, MaterialOverride = _bloomMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             cloud.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("ember"), 0.02f);
             cloud.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("wobble"), 0.4f);
             AddChild(cloud);
+            _effects.Add(cloud);
             _blooms.Add(cloud);
         }
         for (int i = 0; i < _blooms.Count; i++)

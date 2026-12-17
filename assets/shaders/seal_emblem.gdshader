@@ -13,6 +13,11 @@ uniform float fade = 1.0;
 uniform vec3 light_color : source_color = vec3(1.0, 0.72, 0.38);
 uniform int shape = 0;
 uniform float ember = 0.0;
+instance uniform bool paper_scenery = false;
+
+void vertex() {
+	if (paper_scenery) VERTEX = vec3(VERTEX.x, CUSTOM0.x, VERTEX.y);
+}
 
 /// Distance to a segment from a to b.
 float seg(vec2 p, vec2 a, vec2 b) {

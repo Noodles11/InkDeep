@@ -16,7 +16,10 @@ uniform float pale = 0.0;
 
 varying vec3 local_n;
 
+instance uniform bool paper_scenery : instance_index(2) = false;
+
 void vertex() {
+	if (paper_scenery) VERTEX = vec3(VERTEX.x, CUSTOM0.x, VERTEX.y);
 	local_n = normalize(VERTEX);
 }
 

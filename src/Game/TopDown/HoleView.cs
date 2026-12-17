@@ -79,7 +79,7 @@ public partial class HoleView : Node3D
     readonly List<MeshInstance3D> _funnels = new();
     /// <summary>Over each exit funnel of a reef level: how many of its loose lumens are still trapped (0.256.0).</summary>
     readonly List<Label3D> _trapped = new();
-    Mesh? _funnelMesh;
+    ArrayMesh? _funnelMesh, _funnelSheet;
     ShaderMaterial? _funnelMaterial;
     LevelMap? _map;
     float _time;
@@ -140,13 +140,14 @@ public partial class HoleView : Node3D
     public void Sync(PlaneWorld world, float dt, OpenSea? sea, System.Numerics.Vector2 seaOrigin)
     {
         if (!ReferenceEquals(world.Map, _map)) Build(world.Map);
+        bool planar = PlanarEffects.LandmarksActive(GetViewport().GetCamera3D());
         CurrentCount = 0;
         if (!world.Map.FinalArena && sea is { Finite: { } reef })
         {
             foreach (var shaft in sea.DiveSites)
             {
                 // (The whole funnel is the way down: drawn as wide as she can dive through it, 0.246.0.)
-                AddFunnel(shaft - seaOrigin, OpenSea.ShaftUseRadius, ReefKinds.Colour(reef.BiomeAt(shaft, sea.Slice + 1)), 1f);
+                AddFunnel(shaft - seaOrigin, OpenSea.ShaftUseRadius, ReefKinds.Colour(reef.BiomeAt(shaft, sea.Slice + 1)), 1f, planar);
                 Trapped(CurrentCount - 1, shaft - seaOrigin, world);
             }
         }
@@ -167,7 +168,7 @@ public partial class HoleView : Node3D
             if (!crack && _open[i] > 0.01f)
             {
                 var shaft = world.Map.Holes[i].Shaft;
-                AddFunnel(shaft.Center, shaft.HalfWidth * FunnelRadiusScale, colour, _open[i]);
+                AddFunnel(shaft.Center, shaft.HalfWidth * FunnelRadiusScale, colour, _open[i], planar);
             }
             // (A branch's two vortices each glow in the colour of the biome below; the Crack's own light is the rest.)
             glow.Visible = (!crack || branch) && _open[i] > 0.01f;
@@ -194,10 +195,14 @@ public partial class HoleView : Node3D
         RenderPriority = 4, OutlineRenderPriority = 3, Font = OctoShoots.Game.Title.TitleStyle.Slim,
     };
 
-    /// <summary>"12 lumens still trapped" just above the funnel's far lip (the top of the screen), or "All lumens freed".</summary>
+    /// <summary>
+    /// "12 lumens still trapped" just above the funnel's far lip (the top of the screen), or "All lumens freed": only while
+    /// she is on the funnel (within its mouth, where she may dive; 0.289.0).
+    /// </summary>
     void Trapped(int slot, System.Numerics.Vector2 at, PlaneWorld world)
     {
-        if (slot < 0 || world.PlannedLumens == 0) return;
+        if (slot < 0 || world.PlannedLumens == 0
+            || System.Numerics.Vector2.Distance(world.Player.Position, at) > OpenSea.ShaftUseRadius) return;
         while (_trapped.Count <= _shownTrapped)
         {
             var label = WorldTag();
@@ -212,7 +217,7 @@ public partial class HoleView : Node3D
         tag.Visible = true;
     }
 
-    void AddFunnel(System.Numerics.Vector2 at, float radius, Color colour, float strength)
+    void AddFunnel(System.Numerics.Vector2 at, float radius, Color colour, float strength, bool planar)
     {
         if (CurrentCount >= Currents.Length) return;
         int slot = CurrentCount++;
@@ -220,25 +225,39 @@ public partial class HoleView : Node3D
         if (slot == _funnels.Count) _funnels.Add(MakeFunnel());
 
         var mesh = _funnels[slot];
+        var surface = planar ? _funnelSheet ??= FunnelSheet() : _funnelMesh ??= FunnelMesh(24);
+        if (mesh.Mesh != surface)
+        {
+            mesh.Mesh = surface;
+            mesh.SetInstanceShaderParameter(SN.Of("paper_sheet"), planar);
+        }
         mesh.Position = new Vector3(at.X, FunnelLipHeight, at.Y);
         mesh.Scale = Vector3.One * radius;
         mesh.SetInstanceShaderParameter(SN.Of("tint"), new Color(colour, strength));
         mesh.Visible = true;
     }
 
-    MeshInstance3D MakeFunnel()
+    static ArrayMesh FunnelSheet()
     {
-        _funnelMesh ??= BossMeshes.Lathe(t =>
+        // Keep the profile's transition into the throat at the same sample as the spatial mesh.
+        using var source = FunnelMesh(16);
+        return PlanarEffects.Sheet(source);
+    }
+
+    static ArrayMesh FunnelMesh(int rings) => BossMeshes.Lathe(t =>
         {
             float wall = Mathf.Min(t / 0.875f, 1f);
             float throat = Mathf.SmoothStep(0.875f, 1f, t);
             float radius = Mathf.Lerp(1f, 0.14f, wall) * (1f - throat);
             return new Vector2(radius, -0.07f * wall - 0.70f * wall * wall - 0.12f * throat);
-        }, rings: 24, segments: 64, wobble: (t, angle) => (1f - t) * 0.035f * Mathf.Cos(5f * angle + 4f * t));
+        }, rings, segments: 64, wobble: (t, angle) => (1f - t) * 0.035f * Mathf.Cos(5f * angle + 4f * t));
+
+    MeshInstance3D MakeFunnel()
+    {
         _funnelMaterial ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/dive_funnel.gdshader") };
         var mesh = new MeshInstance3D
         {
-            Mesh = _funnelMesh, MaterialOverride = _funnelMaterial,
+            MaterialOverride = _funnelMaterial,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
         AddChild(mesh);

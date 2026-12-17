@@ -635,6 +635,7 @@ public sealed partial class PlaneWorld
         if (!mob.Aggro) Notice(mob);
         mob.HitFlash = PlaneCombatTuning.HitFlash;
         mob.Knock += SafeNormalize(dir) * (Tuning.ShotKnockback * knockScale) * Run.Loadout.Stats[Stat.Knockback];
+        if (mob.Knock.LengthSquared() > KnockTuning.Fastest * KnockTuning.Fastest) mob.Knock = Vector2.Normalize(mob.Knock) * KnockTuning.Fastest;
         if (!quiet || !mob.Alive)
             Events.Add(new PlaneEvent(mob.Alive ? PlaneEventType.MobHit : PlaneEventType.MobDefeated, mob.Position, dir, damage, Health: PlaneCombatTuning.MobHp));
         if (mob.Alive) return;

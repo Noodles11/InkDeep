@@ -87,6 +87,35 @@ public class LumenTests
     }
 
     [Fact]
+    // (0.291.0) A freed murkling's lumen, lying 2 m off, is drawn in and gathered as a loose lumen is, with its shine.
+    public void A_freed_murklings_lumen_is_drawn_to_her_and_gathered_like_a_loose_one()
+    {
+        var map = new LevelMap(60);
+        Array.Fill(map.Heights, -1f);
+        map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = new Vector2(30f, 30f), Radius = 4f });
+        map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = new Vector2(50f, 30f), Radius = 4f });
+        var tuning = new Tuning();
+        var run = new PlaneRun(Catalog.Value, tuning);
+        run.BeginWithTreasures(Array.Empty<string>());
+        var w = new PlaneWorld(map, tuning, run, new PlaneOptions { Adventure = true, LumenGrowth = true, RubyMurklings = true, Glow = false });
+        var m = new Murkling { Position = w.Player.Position + Vector2.UnitX * 2f, Radius = 0.7f };
+        w.Murklings.Add(m);
+        w.DebugFreeMurkling(m);
+        var core = Assert.Single(w.Cores);
+        Assert.True(core.Settled);
+        float before = w.Lumens;
+        bool shone = false;
+        for (int i = 0; i < PlaneWorld.TickRate && w.Cores.Count > 0; i++)
+        {
+            w.Step(default);
+            shone |= w.Events.Any(e => e.Type == PlaneEventType.SpeckGathered);
+        }
+        Assert.Empty(w.Cores);
+        Assert.True(shone);
+        Assert.True(w.Lumens > before);
+    }
+
+    [Fact]
     public void A_live_murkling_rescales_its_meter_without_undoing_its_existing_core_growth()
     {
         var w = OpenWater();

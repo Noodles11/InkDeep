@@ -283,7 +283,7 @@ public sealed partial class PlaneWorld
         {
             float strength = RadialStrength(at, center, size, radius);
             if (strength > 0f && (shoved is null || shoved.Add(target)))
-                Shove(ref velocity, center - at, size, knock * PressureShove(strength));
+                Shove(ref velocity, center - at, size, knock * PressureShove(strength), blast: true);
         }
         foreach (var m in Mobs) if (m.Alive) Push(m, m.Position, m.Radius, ref m.Knock);
         foreach (var m in Murklings) if (m.Present && !m.Clinging) Push(m, m.Position, m.Radius, ref m.Knock);

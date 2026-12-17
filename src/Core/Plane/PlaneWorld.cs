@@ -185,7 +185,7 @@ public enum DamageSource { None, PufferNeedle, PufferSpines, BossPearl, RoyalPea
 /// </summary>
 /// <param name="Health">A creature defeated (MobDefeated): its full health (its corruption meter's Max); 0 otherwise.</param>
 /// <summary>(Worth: a freed creature's specks × this, its threat band's reward, PlaneMurkThreat.cs.)</summary>
-public readonly record struct PlaneEvent(PlaneEventType Type, Vector2 Position, Vector2 Direction, float Size = 0f, DamageSource Source = DamageSource.None, float Health = 0f, bool Visible = true, float Worth = 1f, bool ReleasedCore = false);
+public readonly record struct PlaneEvent(PlaneEventType Type, Vector2 Position, Vector2 Direction, float Size = 0f, DamageSource Source = DamageSource.None, float Health = 0f, bool Visible = true, float Worth = 1f, bool ReleasedCore = false, LightHue Hue = LightHue.None);
 
 /// <summary>
 /// The plane-locked simulation (DESIGN-TOPDOWN §0, §11): fixed 60 Hz, deterministic, engine-free. Positions are 2D map
@@ -259,8 +259,8 @@ public sealed partial class PlaneWorld
         PlaceCrab();
         PlaceShells();
         PlaceBoss();
-        // (The Sunken Ruins' amphorae: its own pots, CROSSOVER.md §8.)
-        if (Options.Vases || Map.Templated && Map.Biome == OctoShoots.Core.Run.Biome.SunkenRuins) PlaceVases();
+        // (No amphorae in the game since 0.288.0, the Sunken Ruins' own pots too: only Options.Vases places them.)
+        if (Options.Vases) PlaceVases();
         // A tidy level's few light features and its quiet water (PlaneTidy.cs).
         ChooseFeatures();
         // Mirror plates and lightglass (PlaneOpticWalls.cs).
@@ -437,8 +437,6 @@ public sealed partial class PlaneWorld
                 (p.Goo, p.GooOut) = GooAt(p.Position);
             }
         }
-        // The water's draw toward the nearest funnel, only while she holds still (PlaneExitCurrent.cs).
-        StepExitCurrent(!hasInput && !dashing && !tumbling);
         // The boss level's rising current (PlaneTide.cs).
         StepTide();
 

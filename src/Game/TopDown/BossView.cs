@@ -4,6 +4,7 @@ using Godot;
 using OctoShoots.Core.Bosses;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Plane;
+using OctoShoots.Game.TopDown.Bosses;
 
 namespace OctoShoots.Game.TopDown;
 
@@ -30,6 +31,9 @@ public partial class BossView : Node3D
     OmniLight3D _burstLight = null!;
     OctoShoots.Game.Fx.FxParticles _motes = null!, _drips = null!;
     readonly List<MeshInstance3D> _rings = new();
+    readonly BossSurfaces _effects = new();
+    BossSurfaces _arenaSurfaces = new();
+    TorusMesh? _pulseMesh;
     bool _burst;
     float _time, _drained = 1f, _snapSlam = 1f, _landedAt = -10f, _freedAt = -10f, _drip, _surge, _scale = 1f;
     BossStage _lastStage;
@@ -59,9 +63,9 @@ public partial class BossView : Node3D
         AddChild(_pearl);
         _burstLight = new OmniLight3D { LightColor = new Color(1f, 0.93f, 0.78f), LightEnergy = 0f, OmniRange = 30f, ShadowEnabled = false };
         AddChild(_burstLight);
-        _motes = new OctoShoots.Game.Fx.FxParticles(600, additive: true);
+        _motes = new OctoShoots.Game.Fx.FxParticles(600, additive: true) { CanvasCombat = true };
         AddChild(_motes);
-        _drips = new OctoShoots.Game.Fx.FxParticles(400, additive: false);
+        _drips = new OctoShoots.Game.Fx.FxParticles(400, additive: false) { CanvasCombat = true };
         AddChild(_drips);
         // The pulse rings: dark ink rings running out over the floor.
         _ringMat = new StandardMaterial3D
@@ -94,6 +98,12 @@ public partial class BossView : Node3D
         _snapRim = new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.96f, OuterRadius = 1f, Rings = 64, RingSegments = 4 }, MaterialOverride = _snapMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(_snapRim);
 
+        _effects.Add(_pearl);
+        _effects.Add(_shadow);
+        _effects.Add(_wave);
+        _effects.Add(_snapRim);
+        foreach (var puff in _puffs) _effects.Add(puff);
+
         Visible = false;
     }
 
@@ -105,12 +115,6 @@ public partial class BossView : Node3D
 
     void BuildCrust(OctoShoots.Game.TopDown.Bosses.BossRig rig, float radius)
     {
-        foreach (var (mesh, _) in _crust)
-            if (IsInstanceValid(mesh)) mesh.QueueFree();
-        foreach (var (mesh, _, _) in _falling)
-            if (IsInstanceValid(mesh)) mesh.QueueFree();
-        _crust.Clear();
-        _falling.Clear();
         _crustMat ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/corruption_orb.gdshader") };
         var lump = new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 14, Rings = 7 };
         var rng = new RandomNumberGenerator { Seed = 7 };
@@ -140,6 +144,7 @@ public partial class BossView : Node3D
             mesh.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("wobble"), 0.15f);
             mesh.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("seed"), i * 1.3f);
             parent.AddChild(mesh);
+            _arenaSurfaces.Add(mesh);
             _crust.Add((mesh, i % 5));
         }
     }
@@ -152,6 +157,7 @@ public partial class BossView : Node3D
             var (mesh, layer) = _crust[i];
             if (!IsInstanceValid(mesh))
             {
+                _arenaSurfaces.Remove(mesh);
                 _crust.RemoveAt(i);
                 continue;
             }
@@ -175,6 +181,7 @@ public partial class BossView : Node3D
             mesh.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("fade"), 1f - age / 0.9f);
             if (age >= 0.9f)
             {
+                _arenaSurfaces.Remove(mesh);
                 mesh.QueueFree();
                 _falling.RemoveAt(i);
                 continue;
@@ -194,8 +201,19 @@ public partial class BossView : Node3D
             _rig = null;
         }
         _crust.Clear();
-        foreach (var r in _rings) r.QueueFree();
-        _rings.Clear();
+        foreach (var (mesh, _, _) in _falling)
+            if (IsInstanceValid(mesh)) mesh.QueueFree();
+        _falling.Clear();
+        _arenaSurfaces = new BossSurfaces();
+        bool planar = BossSurfaces.Active(GetViewport().GetCamera3D());
+        _arenaSurfaces.SetPlanar(planar);
+        _effects.SetPlanar(planar);
+        foreach (var ring in _rings) ring.Hide();
+        foreach (var puff in _puffs) puff.Hide();
+        foreach (var line in _reachLines) line.Hide();
+        foreach (var bloom in _blooms) bloom.Hide();
+        _wave.Hide();
+        _snapRim.Hide();
         if (world.Boss?.HollowMoon is { } moon)
         {
             _hollowMoon = new HollowMoonView { ScaleOfBell = HollowMoonBoss.Scale * moon.BodyScale };
@@ -206,6 +224,7 @@ public partial class BossView : Node3D
             _rig = OctoShoots.Game.TopDown.Bosses.Rigs.For(boss.Spec);
             _root.AddChild(_rig);
             _rig.Build(boss.Spec);
+            _rig.Surfaces.SetPlanar(planar);
             BuildCrust(_rig, boss.Radius);
             _snapRim.Scale = new Vector3(boss.Radius + PlaneBossTuning.SnapReach, 0.05f, boss.Radius + PlaneBossTuning.SnapReach);
             _pearl.Scale = Vector3.One * boss.Spec.PearlRadius * 0.55f;
@@ -215,7 +234,7 @@ public partial class BossView : Node3D
         _scale = 1f;
         _landedAt = _freedAt = -10f;
         _burst = false;
-        _pearl.MaterialOverride = _blackPearl;
+        _effects.SetMaterial(_pearl, _blackPearl);
         _pearl.Visible = _hollowMoon is null;
         _burstLight.LightEnergy = 0f;
         _motes.Clear();
@@ -228,11 +247,13 @@ public partial class BossView : Node3D
     {
         var boss = world.Boss;
         if (boss is null) return;
+        var camera = GetViewport().GetCamera3D();
+        bool planar = BossSurfaces.Active(camera);
         _time += dt;
         if (boss.HollowMoon is { } moon && _hollowMoon is { } view)
         {
             _root.Visible = _shadow.Visible = false;
-            view.Sync(boss, moon, dt);
+            view.Sync(boss, moon, dt, camera, planar);
             return;
         }
         if (boss.Stage != _lastStage)
@@ -245,6 +266,9 @@ public partial class BossView : Node3D
         var c = world.ArenaCenter;
         var rig = _rig;
         if (rig is null) return;
+        rig.Surfaces.SetPlanar(planar);
+        _effects.SetPlanar(planar);
+        _arenaSurfaces.SetPlanar(planar);
         float seat = LevelMap.SwimBand - 0.55f;
         float R = boss.Radius;
         _root.Visible = boss.Landed || boss.Stage == BossStage.Drop;
@@ -259,7 +283,7 @@ public partial class BossView : Node3D
             y = seat + DropHeight * (1f - k * k);
             _shadow.Position = new Vector3(boss.Position.X, LevelMap.SwimBand - 0.6f, boss.Position.Y);
             _shadow.Scale = new Vector3(R * (0.3f + 0.7f * k), 1f, R * 0.88f * (0.3f + 0.7f * k));
-            _shadowMat.AlbedoColor = new Color(0f, 0f, 0f, 0.15f + 0.4f * k);
+            _effects.Colour(_shadowMat, new Color(0f, 0f, 0f, 0.15f + 0.4f * k));
         }
         if (bedrock && boss.Stage == BossStage.Drop)
             y -= (seat - RunFinale.Floor + 1.5f) * (1f - Mathf.SmoothStep(0f, 1f, boss.StageTime / BedrockBoss.RiseSeconds));
@@ -324,7 +348,7 @@ public partial class BossView : Node3D
         if (boss.Stage == BossStage.Freed && !_burst)
         {
             _burst = true;
-            _pearl.MaterialOverride = _whitePearl;
+            _effects.SetMaterial(_pearl, _whitePearl);
             _burstLight.Position = _pearl.Position + Vector3.Up * 1.5f;
             _burstLight.LightEnergy = 16f;
             var at = _pearl.GlobalPosition;
@@ -338,7 +362,7 @@ public partial class BossView : Node3D
         if (_burst)
         {
             _burstLight.LightEnergy = Mathf.MoveToward(_burstLight.LightEnergy, 1.2f, dt * 10f);
-            _whitePearl.EmissionEnergyMultiplier = 0.6f + 0.15f * Mathf.Sin(_time * 1.6f);
+            _effects.Emission(_whitePearl, 0.6f + 0.15f * Mathf.Sin(_time * 1.6f));
         }
 
         // The drip: ink welling up off the mutation sites and lifting away; in the freeing, drop by drop, gold.
@@ -363,17 +387,19 @@ public partial class BossView : Node3D
             if (e.Type == PlaneEventType.BossSacBurst)
                 _drips.Burst(new Vector3(e.Position.X, y + 0.6f, e.Position.Y), Vector3.Up, 24, 4f, 1f, 0.6f, 0.14f, 0.03f,
                     new Color(0.04f, 0.01f, 0.07f, 0.95f), new Color(0.3f, 0.1f, 0.5f, 0f), drag: 3f);
-        if (GetViewport()?.GetCamera3D() is { } cam)
+        if (camera is not null)
         {
-            _motes.Tick(dt, cam.GlobalBasis);
-            _drips.Tick(dt, cam.GlobalBasis);
+            _motes.Tick(dt, camera.GlobalBasis, planar);
+            _drips.Tick(dt, camera.GlobalBasis, planar);
         }
 
         // Its pulse rings, running out over the floor.
         while (_rings.Count < boss.Rings.Count)
         {
-            var ring = new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.94f, OuterRadius = 1f, Rings = 72, RingSegments = 4 }, MaterialOverride = _ringMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            _pulseMesh ??= new TorusMesh { InnerRadius = 0.94f, OuterRadius = 1f, Rings = 72, RingSegments = 4 };
+            var ring = new MeshInstance3D { Mesh = _pulseMesh, MaterialOverride = _ringMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             AddChild(ring);
+            _effects.Add(ring);
             _rings.Add(ring);
         }
         for (int i = 0; i < _rings.Count; i++)
@@ -393,7 +419,7 @@ public partial class BossView : Node3D
             float w = Mathf.Max(boss.Wave, 0.5f);
             _wave.Position = new Vector3(c.X, LevelMap.SwimBand - 0.3f, c.Y);
             _wave.Scale = new Vector3(w, 0.6f, w);
-            _waveMat.AlbedoColor = new Color(0.95f, 0.88f, 0.7f, 0.85f * (1f - boss.Wave / world.ArenaRadius));
+            _effects.Colour(_waveMat, new Color(0.95f, 0.88f, 0.7f, 0.85f * (1f - boss.Wave / world.ArenaRadius)));
         }
         float puff = sinceLand / 0.9f;
         for (int i = 0; i < _puffs.Length; i++)
@@ -405,14 +431,14 @@ public partial class BossView : Node3D
             _puffs[i].Position = new Vector3(boss.Position.X, LevelMap.SwimBand - 0.4f, boss.Position.Y) + dir * (R + 3.5f * Mathf.Sqrt(puff));
             _puffs[i].Scale = Vector3.One * (0.8f + 1.4f * puff);
         }
-        _puffMat.AlbedoColor = new Color(0.62f, 0.54f, 0.4f, 0.5f * (1f - Mathf.Clamp(puff, 0f, 1f)));
+        _effects.Colour(_puffMat, new Color(0.62f, 0.54f, 0.4f, 0.5f * (1f - Mathf.Clamp(puff, 0f, 1f))));
 
         // The snap's warning rim.
         _snapRim.Visible = boss.SnapTimer >= 0f;
         if (_snapRim.Visible)
         {
             _snapRim.Position = new Vector3(boss.Position.X, LevelMap.SwimBand - 0.5f, boss.Position.Y);
-            _snapMat.AlbedoColor = new Color(1f, 0.2f, 0.2f, 0.35f + 0.35f * Mathf.Sin(_time * 30f));
+            _effects.Colour(_snapMat, new Color(1f, 0.2f, 0.2f, 0.35f + 0.35f * Mathf.Sin(_time * 30f)));
         }
     }
 }

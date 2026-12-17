@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using Godot;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Plane;
+using OctoShoots.Game.Fx;
+using FloraKind = OctoShoots.Core.Plane.FloraKind;
 
 namespace OctoShoots.Game.TopDown;
 
@@ -29,6 +31,7 @@ public partial class FloraView : Node3D
         public readonly List<MeshInstance3D> Blades = new();
         public MeshInstance3D? Stalk, Halo;
         public StandardMaterial3D? Glowing;
+        public ShaderMaterial? PaperGlow;
         public float Floor;
     }
 
@@ -128,16 +131,19 @@ public partial class FloraView : Node3D
             }
             case FloraKind.GiantKelp:
             {
-                var kelp = Body(new Color(0.42f, 0.36f, 0.12f), 0.7f);
+                var kelp = ReefPlantPaint(Body(new Color(0.42f, 0.36f, 0.12f), 0.7f));
+                var bladePaint = ReefPlantPaint(Body(new Color(0.5f, 0.45f, 0.15f), 0.6f));
+                var blade = ReefPlantMesh(new BoxMesh { Size = new Vector3(0.55f, 0.02f, 0.22f) });
                 float up = LevelMap.SwimBand - floor;
-                root.AddChild(Mesh(new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.1f, Height = up, RadialSegments = 6 }, kelp, new Vector3(0f, up * 0.5f, 0f)));
-                root.AddChild(Mesh(new SphereMesh { Radius = 0.3f, Height = 0.3f }, kelp, new Vector3(0f, 0.08f, 0f)));
+                root.AddChild(Mesh(ReefPlantMesh(new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.1f, Height = up, RadialSegments = 6 }),
+                    kelp, new Vector3(0f, up * 0.5f, 0f)));
+                root.AddChild(Mesh(ReefPlantMesh(new SphereMesh { Radius = 0.3f, Height = 0.3f }), kelp, new Vector3(0f, 0.08f, 0f)));
                 root.Rotation = Vector3.Zero;
-                p.Stalk = Mesh(new BoxMesh { Size = new Vector3(1f, 0.06f, 0.08f) }, kelp, new Vector3(0f, up, 0f));
+                p.Stalk = Mesh(ReefPlantMesh(new BoxMesh { Size = new Vector3(1f, 0.06f, 0.08f) }), kelp, new Vector3(0f, up, 0f));
                 root.AddChild(p.Stalk);
                 for (int k = 0; k < 10; k++)
                 {
-                    var b = Mesh(new BoxMesh { Size = new Vector3(0.55f, 0.02f, 0.22f) }, Body(new Color(0.5f, 0.45f, 0.15f), 0.6f), new Vector3(0f, up, 0f));
+                    var b = Mesh(blade, bladePaint, new Vector3(0f, up, 0f));
                     root.AddChild(b);
                     p.Blades.Add(b);
                 }
@@ -179,11 +185,13 @@ public partial class FloraView : Node3D
                 p.Glowing.EmissionEnabled = true;
                 p.Glowing.Emission = new Color(0.35f, 1f, 0.45f);
                 p.Glowing.EmissionEnergyMultiplier = 0f;
+                var coral = ReefPlantPaint(p.Glowing);
+                p.PaperGlow = coral as ShaderMaterial;
                 var rng = new RandomNumberGenerator { Seed = (ulong)(f.Seed * 1000f) };
                 for (int k = 0; k < 6; k++)
                 {
                     float h = rng.RandfRange(0.6f, 1.1f);
-                    var branch = Mesh(new CylinderMesh { TopRadius = 0.03f, BottomRadius = 0.07f, Height = h, RadialSegments = 6 }, p.Glowing, Vector3.Zero);
+                    var branch = Mesh(ReefPlantMesh(new CylinderMesh { TopRadius = 0.03f, BottomRadius = 0.07f, Height = h, RadialSegments = 6 }), coral, Vector3.Zero);
                     var arm = new Node3D { Rotation = new Vector3(rng.RandfRange(-0.6f, 0.6f), k * Mathf.Tau / 6f, rng.RandfRange(-0.6f, 0.6f)) };
                     branch.Position = new Vector3(0f, h * 0.5f, 0f);
                     arm.AddChild(branch);
@@ -203,6 +211,11 @@ public partial class FloraView : Node3D
             return h;
         }
     }
+
+    static Mesh ReefPlantMesh(Mesh source) => PlanarEffects.ReefLifeActive ? PlanarEffects.Sheet(source) : source;
+
+    static Material ReefPlantPaint(StandardMaterial3D source) =>
+        PlanarEffects.ReefLifeActive ? PlanarEffects.ReefSurfaceMaterial(source) : source;
 
     public void Sync(PlaneWorld world, float dt)
     {
@@ -261,7 +274,8 @@ public partial class FloraView : Node3D
                     p.Halo.Scale = Vector3.One * (0.5f + 0.5f * f.Open) * (0.9f + 0.1f * Mathf.Sin(_time * 2f + f.Seed));
                     break;
                 default:
-                    p.Glowing!.EmissionEnergyMultiplier = 2f * f.Glow;
+                    if (p.PaperGlow is { } paper) paper.SetShaderParameter(SN.Of("glow_energy"), 2f * f.Glow);
+                    else p.Glowing!.EmissionEnergyMultiplier = 2f * f.Glow;
                     p.Halo!.Visible = f.Glow > 0.03f;
                     p.Halo.Scale = Vector3.One * (0.5f + 0.5f * f.Glow);
                     break;

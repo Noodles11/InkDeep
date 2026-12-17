@@ -53,7 +53,10 @@ public partial class SeaChartView : Control
     }
 
     public float MiniRange { get; set; } = 64f;
-    SVec Centre => Player + (Expanded ? _pan : SVec.Zero);
+    const float MiniTrail = 24f;
+    /// <summary>Where the minimap's view is centred if not on her (MinimapView.Full: all she has charted).</summary>
+    public SVec? Focus { get; set; }
+    SVec Centre => Expanded ? Player + _pan : Focus ?? Player;
     Rect2 Panel => new(24, 16, Math.Max(1f, Size.X - 48), Math.Max(1f, Size.Y - 32));
     Rect2 Field => Expanded ? new Rect2(Panel.Position + new Vector2(16, 106), new Vector2(Math.Max(1f, Panel.Size.X - 32), Math.Max(1f, Panel.Size.Y - 174)))
         : new Rect2(Vector2.Zero, Size);
@@ -154,12 +157,6 @@ public partial class SeaChartView : Control
 
     static string PlaceName(ChartMark mark) => mark.Name ?? PlaceName(mark.Place);
 
-    static string Sign(ChartPlace kind) => kind switch
-    {
-        ChartPlace.Arrival => "·", ChartPlace.Spring => "+", ChartPlace.GuardedPearl => "!", ChartPlace.Treasure => "*", ChartPlace.Cache => "o",
-        ChartPlace.Shop => "$", ChartPlace.Shrine => "^", ChartPlace.Crab => "%", ChartPlace.Arena => "X",
-        ChartPlace.Dive => "↓", ChartPlace.HabitatSite => "◇", ChartPlace.SecretChamber => "✧", _ => "~",
-    };
 
     static Color Tint(ChartPlace kind) => kind is ChartPlace.GuardedPearl or ChartPlace.Arena ? new Color("f6aa9c")
         : kind is ChartPlace.Spring or ChartPlace.LightRoom or ChartPlace.Dive ? Cyan : Gold;
@@ -288,10 +285,23 @@ public partial class SeaChartView : Control
             }
         var trail = Chart!.Trail;
         var inset = field.Grow(-2f);
-        for (int i = Math.Max(0, trail.Count - 2048); i < trail.Count; i++)
+        int first = Math.Max(0, trail.Count - 2048);
+        // (0.302.0) On the minimap only her last MiniTrail metres of trail, in dots half the size (the chart keeps it all).
+        if (!Expanded && Focus is null)
+        {
+            float run = 0f;
+            int i = trail.Count - 1;
+            while (i > first && run < MiniTrail)
+            {
+                run += SVec.Distance(trail[i].Position, trail[i - 1].Position);
+                i--;
+            }
+            first = Math.Max(first, i);
+        }
+        for (int i = first; i < trail.Count; i++)
         {
             var p = Screen(trail[i].Position);
-            if (inset.HasPoint(p)) DrawCircle(p, Expanded ? 2f : 1.7f, Trail, true, -1f, true);
+            if (inset.HasPoint(p)) DrawCircle(p, Expanded ? 2f : 0.85f, Trail, true, -1f, true);
         }
     }
 
@@ -303,10 +313,22 @@ public partial class SeaChartView : Control
             bool pinned = IsPinned(mark);
             var colour = mark.Complete ? Line : Tint(mark.Place);
             bool selected = Expanded && _selected is { } picked && picked.Point == mark.Point && picked.Place == mark.Place;
+            // (0.323.0) Its badge as TopoMap draws a place (PlaceEmblem), smaller on the minimap.
+            float k = Expanded ? 0.8f : Focus is null ? 0.68f : 1.3f;
+            var outward = p - field.GetCenter();
+            if (!Expanded && Focus is null && outward.Length() >= field.Size.X * 0.5f - 12.5f)
+            {
+                // At the minimap's rim: a small arrow on its badge's outer side, pointing the place's way.
+                var way = outward.Normalized();
+                var tip = p + way * (9.5f * k + 5f);
+                var foot = p + way * (9.5f * k - 1.5f);
+                var arrow = new[] { tip, foot + way.Orthogonal() * 4f, foot - way.Orthogonal() * 4f };
+                DrawPolyline(new[] { arrow[0], arrow[1], arrow[2], arrow[0] }, Ink, 2f, true);
+                DrawColoredPolygon(arrow, colour);
+            }
             if (pinned) Diamond(p, Expanded ? 11f : 9f, Cyan);
             else if (mark.Lead || selected) DrawArc(p, 9f, 0f, Mathf.Tau, 18, colour, 1.2f, true);
-            DrawCircle(p, Expanded ? 7f : 6f, Ink, true, -1f, true);
-            Write(p + new Vector2(-4, 4), Sign(mark.Place), 12, colour);
+            PlaceEmblem.Chart(this, mark.Place, p, colour, TitleStyle.Mono, k);
             if (Expanded && !mark.Complete && (mark.Lead || selected || pinned))
             {
                 string text = PlaceName(mark);
@@ -325,9 +347,13 @@ public partial class SeaChartView : Control
         var p = Screen(mark.Point.Position);
         var inset = field.Grow(-12f);
         var direction = p - field.GetCenter();
-        if (Expanded ? inset.HasPoint(p) : direction.LengthSquared() <= inset.Size.X * inset.Size.X * 0.25f) return p;
+        if (Expanded || Focus is not null ? inset.HasPoint(p) : direction.LengthSquared() <= inset.Size.X * inset.Size.X * 0.25f) return p;
+        // (0.322.0) Out of the minimap's reach every place she has found and not finished waits at its rim, pointing
+        // its way (DrawMarks); not the dives, found all over the reef.
+        if (!Expanded)
+            return (mark.Complete || mark.Place is ChartPlace.Dive or ChartPlace.Arrival) && !IsPinned(mark) ? null
+                : field.GetCenter() + direction.Normalized() * (inset.Size.X * 0.5f);
         if ((!mark.Lead || mark.Complete) && !IsPinned(mark)) return null;
-        if (!Expanded) return field.GetCenter() + direction.Normalized() * (inset.Size.X * 0.5f);
         float fraction = Math.Min((inset.Size.X * 0.5f) / Math.Max(Math.Abs(direction.X), 0.001f), (inset.Size.Y * 0.5f) / Math.Max(Math.Abs(direction.Y), 0.001f));
         return field.GetCenter() + direction * fraction;
     }

@@ -67,11 +67,17 @@ public sealed class ReefPlaces
         _arena = arena;
     }
 
-    /// <summary>The sites already carved into a finite reef's shared density field.</summary>
-    public ReefPlaces(IReadOnlyList<ReefPlace> planned) => _planned = planned;
+    /// <summary>The sites already carved into a finite reef's shared density field, and its depth's arena (0.288.0).</summary>
+    public ReefPlaces(IReadOnlyList<ReefPlace> planned, ReefArena? arena = null)
+    {
+        _planned = planned;
+        _plannedArena = arena;
+    }
 
-    /// <summary>This slice's boss arena (ArenaOf), or null when the places were made without one.</summary>
-    public ReefArena? Arena => _arena ? ArenaOf(_reef, _slice, _cutoff) : null;
+    readonly ReefArena? _plannedArena;
+
+    /// <summary>This slice's boss arena (ArenaOf, or a finite reef's own), or null when the places were made without one.</summary>
+    public ReefArena? Arena => _planned is not null ? _plannedArena : _arena ? ArenaOf(_reef, _slice, _cutoff) : null;
 
     static readonly ConcurrentDictionary<(long, int, double), Lazy<ReefArena>> Arenas = new();
     static readonly ConcurrentDictionary<(ReefArena, int), ReefField.Nudge[]> ArenaNudges = new();

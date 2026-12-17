@@ -28,7 +28,7 @@ public class WaterMotionTests
     }
 
     [Fact]
-    public void A_shot_defeat_leaves_only_the_murkling_core_and_respects_carry()
+    public void A_shot_defeat_leaves_only_a_lumen_cloud_and_respects_carry()
     {
         var w = OpenWater(combat: true);
         w.Specks.Clear();
@@ -38,19 +38,21 @@ public class WaterMotionTests
             w.Step(new PlaneInput { Fire = i == 0, Aim = Vector2.UnitX });
         Assert.False(m.Alive);
         Assert.Contains(w.Events, e => e.Type == PlaneEventType.MobDefeated && e.ReleasedCore);
-        Assert.Empty(w.Specks);
-        var core = Assert.Single(w.Cores);
+        // (0.312.0) Its loot is one lumen cloud, bursting wide; no core is left.
+        Assert.Empty(w.Cores);
+        var cloud = Assert.Single(w.Specks);
+        Assert.Equal(SpeckTuning.DropSpread, cloud.Spread);
 
-        w.Player.Position = core.Position;
+        w.Player.Position = cloud.Position;
         w.Player.Hp = w.Run.Carry * LumenTuning.Hp;
         for (int i = 0; i < PlaneWorld.TickRate; i++) w.Step(default);
-        Assert.Same(core, Assert.Single(w.Cores));
-        float worth = LumenTuning.Of(core.Light);
+        Assert.Same(cloud, Assert.Single(w.Specks));
+        float worth = cloud.Value;
+        w.Player.Position = cloud.Position;
         w.Player.Hp -= worth * LumenTuning.Hp * 0.5f;
         w.Step(default);
         Assert.Equal(w.Run.Carry, w.Lumens, 4);
-        Assert.Equal(worth * 0.5f, LumenTuning.Of(core.Light), 4);
-        Assert.Equal(m.Position, core.Position);
+        Assert.Equal(worth * 0.5f, cloud.Value, 4);
     }
 
     [Fact]

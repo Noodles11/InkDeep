@@ -70,9 +70,9 @@ public sealed partial class FiniteReef
             {
                 if (left <= 0) break;
                 if (_density[offset + cell] >= 0f || openToSky[cell] || fixedRoof[cell] < y || _skyKeep[cell]) continue;
-                bool fits = true;
+                bool fits = !_shopKeep.Contains(offset + cell);
                 for (int upper = MinSampleDepth; upper < y && fits; upper++)
-                    fits = CanCarve(Layer(upper) + cell);
+                    fits = CanCarve(Layer(upper) + cell) && !_shopKeep.Contains(Layer(upper) + cell);
                 if (!fits) continue;
                 for (int upper = MinSampleDepth; upper < y; upper++)
                 {
@@ -135,7 +135,7 @@ public sealed partial class FiniteReef
                 int next = cell + dx + dz * Width;
                 // Keep a full layer of roof here so carving the next shallower depth cannot open this column.
                 if (offered[next] || _density[offset + next] < 0f || _density[offset - Plane + next] < 0f
-                    || !CanCarve(offset + next) || _skyKeep[next]) continue;
+                    || !CanCarve(offset + next) || _skyKeep[next] || _shopKeep.Contains(offset + next)) continue;
                 offered[next] = true;
                 waiting.Enqueue(next, priority[next]);
             }
@@ -168,7 +168,7 @@ public sealed partial class FiniteReef
             foreach (var (dx, dz) in Cardinal)
             {
                 int next = cell + dx + dz * Width;
-                if (!CanCarve(offset + next) || _skyKeep[next] || route[next] >= 0) continue;
+                if (!CanCarve(offset + next) || _skyKeep[next] || _shopKeep.Contains(offset + next) || route[next] >= 0) continue;
                 route[next] = cell;
                 search.Enqueue(next);
             }

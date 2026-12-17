@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using OctoShoots.Core;
 using OctoShoots.Core.Items;
@@ -10,13 +11,52 @@ namespace OctoShoots.Core.Tests;
 public class WellTests
 {
     [Fact]
-    public void Each_level_costs_more_and_none_is_sold_past_the_top()
+    public void Thresholds_rise_by_two_from_four()
     {
-        // Dear: the first level is two runs' loose lumens, and each next one dearer.
-        Assert.Equal(3f, WellTuning.Cost(0), 3);
-        Assert.True(WellTuning.Cost(0) >= 2f * LevelLumenTuning.RunWorth);
-        Assert.True(WellTuning.Cost(1) > WellTuning.Cost(0));
-        Assert.Null(WellTuning.CostOrNull(WellTuning.MostLevel));
+        Assert.Equal(4f, WellTuning.Threshold(0), 3);
+        Assert.Equal(6f, WellTuning.Threshold(1), 3);
+        Assert.Equal(14f, WellTuning.Threshold(5), 3);
+        Assert.Equal(5, WellTuning.Taken(new Dictionary<string, int> { ["damage"] = 2, ["luck"] = 3 }));
+    }
+
+    [Fact]
+    public void Offer_gives_three_distinct_stats_below_the_top()
+    {
+        var levels = new Dictionary<string, int> { ["damage"] = WellTuning.MostLevel };
+        for (int seed = 0; seed < 50; seed++)
+        {
+            var offer = WellTuning.Offer(levels, null, new System.Random(seed));
+            Assert.Equal(3, offer.Count);
+            Assert.Equal(3, offer.Distinct().Count());
+            Assert.DoesNotContain("damage", offer);
+        }
+    }
+
+    [Fact]
+    public void Offer_skips_stats_at_the_top_and_gives_fewer_when_few_remain()
+    {
+        var levels = WellTuning.Stats.ToDictionary(s => s.Id, _ => WellTuning.MostLevel);
+        levels["rate"] = 4;
+        levels["luck"] = 0;
+        Assert.Equal(new[] { "luck", "rate" }, WellTuning.Offer(levels, null, new System.Random(1)).OrderBy(x => x));
+        levels["rate"] = levels["luck"] = WellTuning.MostLevel;
+        Assert.Empty(WellTuning.Offer(levels, null, new System.Random(1)));
+    }
+
+    [Fact]
+    public void The_last_upgrade_is_offered_more_often()
+    {
+        var levels = new Dictionary<string, int>();
+        var rng = new System.Random(7);
+        int last = 0, plain = 0;
+        for (int i = 0; i < 2000; i++)
+        {
+            var offer = WellTuning.Offer(levels, "range", rng);
+            if (offer.Contains("range")) last++;
+            if (offer.Contains("speed")) plain++;
+        }
+        Assert.True(last > 1100, $"last {last}");
+        Assert.True(plain < 1000, $"plain {plain}");
     }
 
     [Fact]

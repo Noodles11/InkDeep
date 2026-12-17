@@ -227,6 +227,29 @@ public class SeaArenaTests
     }
 
     [Fact]
+    // (0.288.0) A finite reef's arena has no seal: its boss waits for her to come in, and she may swim out again.
+    public void SeaArena_WithoutASealOpensAsSheComesIn()
+    {
+        var (w, origin, a) = World();
+        w.AddSeaArena(a.At - origin, a.Radius, null, a.At, Clam);
+        Assert.Empty(w.Seals);
+        Assert.Equal(BossStage.Waiting, w.Boss!.Stage);
+        var her = w.ArenaCenter + new Vector2(0f, 7f);
+        for (int i = 0; i < PlaneWorld.TickRate && !w.BossBattle; i++)
+        {
+            w.Player.Position = w.Player.PrevPosition = her;
+            w.Step(default);
+        }
+        Assert.True(w.BossBattle);
+        Assert.True(w.ExitOpen);
+        w.ShiftWindow(Vector2.UnitX * 4f);
+        Assert.Equal(her - Vector2.UnitX * 4f, w.Player.Position);
+        w.RemoveSeaArena();
+        Assert.False(w.HasArena);
+        Assert.Empty(w.Seals);
+    }
+
+    [Fact]
     public void SeaArena_UnfreedIsForgotten()
     {
         var (w, origin, a) = World();

@@ -9,10 +9,12 @@ render_mode cull_disabled;
 
 uniform vec3 base_col : source_color = vec3(0.12, 0.14, 0.08);
 uniform vec3 tip_col : source_color = vec3(0.3, 0.36, 0.16);
+uniform bool paper_kelp = false;
 
 varying float along;
 
 void vertex() {
+	if (paper_kelp) VERTEX = vec3(VERTEX.x, CUSTOM0.x, VERTEX.y);
 	along = COLOR.a;
 	float seed = COLOR.r;
 	float bend = along * along * UV2.x;

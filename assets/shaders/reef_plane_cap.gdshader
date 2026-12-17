@@ -10,6 +10,8 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 #include "res://assets/shaders/level_frame.gdshaderinc"
 #include "res://assets/shaders/reef_density.gdshaderinc"
 
+instance uniform bool paper_canvas : instance_index(1) = false;
+
 uniform sampler2D density_field : filter_nearest, repeat_disable;
 // As topdown_ground's cap (its see_* uniforms).
 uniform vec3 see_cap = vec3(0.025, 0.028, 0.035);
@@ -28,7 +30,7 @@ varying vec3 world;
 void vertex() {
 	float cut = reef_plane_y - MODEL_MATRIX[3].y;
 	// (Only the band holding her plane draws it.)
-	if (reef_volume < 0.5 || cut > 0.0 || cut <= -REEF_BAND) VERTEX.xz = vec2(0.0);
+	if (paper_canvas || reef_volume < 0.5 || cut > 0.0 || cut <= -REEF_BAND) VERTEX.xz = vec2(0.0);
 	VERTEX.y = cut;
 	grid_position = vec3(VERTEX.x / 2.0, -cut / 7.0, VERTEX.z / 2.0);
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;

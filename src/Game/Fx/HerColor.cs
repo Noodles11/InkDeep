@@ -24,6 +24,9 @@ public static class HerColor
 
     /// <summary>Her light: bubbles, shots, halos, trails.</summary>
     public static Color Light => LightOverride ?? Shift(Body, hue: 0.041f, sat: 0.78f);
+    /// <summary>Her beam and shots' colour in play (0.281.0): plain white light, over the spectrum's (the F1 menu's picker
+    /// sets another, its Automatic shows the spectrum's again).</summary>
+    public static readonly Color DefaultWeaponTint = Colors.White;
     /// <summary>A presentation tint for her beam and shots, independent of the simulated spectrum.</summary>
     public static Color? WeaponTint { get; private set; }
     static readonly StringName WeaponTintParameter = "her_weapon_tint";

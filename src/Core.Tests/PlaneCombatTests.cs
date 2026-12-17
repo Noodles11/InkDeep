@@ -239,7 +239,9 @@ public class PlaneCombatTests
     [Fact]
     public void HealthyPufferlingsSwimAboutAndAreNeverTargets()
     {
-        var w = World();
+        // (Healthy pufferlings are dormant life since 0.287.0: placed only with DormantLife.)
+        Assert.Empty(World().Fish);
+        var w = new PlaneWorld(Shared.Value, new Tuning(), options: new PlaneOptions { DormantLife = true });
         Assert.InRange(w.Fish.Count, PufferlingTuning.HealthyMin, PufferlingTuning.HealthyMax);
         Assert.All(w.Fish, f => Assert.False(f.Freed));
         var fish = w.Fish[0];

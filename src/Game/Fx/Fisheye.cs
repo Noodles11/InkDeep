@@ -40,6 +40,12 @@ public partial class Fisheye : CanvasLayer
         if (!VisualStudy.Active && System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--dbg-nofisheye") >= 0) Visible = false;
     }
 
+    /// <summary>The ink overlay's flood under a menu (0 none → 1 the whole picture blurred and darkened; passage_frame).</summary>
+    public void SetOverlay(float amount)
+    {
+        if (VisualStudy.Active) _material?.SetShaderParameter(SN.Of("overlay"), amount);
+    }
+
     public void TrackFocus(Camera3D camera, Vector3 point)
     {
         if (!VisualStudy.Active || _material is null) return;

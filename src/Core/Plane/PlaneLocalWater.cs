@@ -7,7 +7,6 @@ namespace OctoShoots.Core.Plane;
 public sealed partial class PlaneWorld
 {
     [field: NonSerialized] public WaterMotion LocalWater { get; } = new();
-    [NonSerialized] readonly List<Vector2> _waterExits = new();
     [NonSerialized] readonly List<Murkling> _waterMagnets = new();
     [NonSerialized] readonly List<PlaneVault> _waterVaults = new();
     [NonSerialized] readonly List<WaterPocket> _waterVents = new();
@@ -19,7 +18,6 @@ public sealed partial class PlaneWorld
     void ClearLocalWater()
     {
         LocalWater.Clear();
-        _waterExits.Clear();
         _waterMagnets.Clear();
         _waterVaults.Clear();
         _waterVents.Clear();
@@ -135,12 +133,6 @@ public sealed partial class PlaneWorld
 
     void TrackCurrentSources()
     {
-        _waterExits.Clear();
-        if (Options.Adventure && !Map.FinalArena && Map.Reef is { } reef)
-            foreach (var shaft in reef.DiveSites(Map.ReefBand)) _waterExits.Add(shaft - Map.SeaOrigin);
-        for (int i = 0; i < Map.Holes.Count; i++)
-            if (!IsCrack(i) && HoleOpen(i)) _waterExits.Add(Map.Holes[i].Shaft.Center);
-
         _waterMagnets.Clear();
         foreach (var m in Murklings)
             if (m.Present && m.IsMagnet && m.Sucking && m.Magnet is not null) _waterMagnets.Add(m);
@@ -181,12 +173,11 @@ public sealed partial class PlaneWorld
         if (!ReferenceEquals(body, Player))
         {
             if (body is not (PlaneShot or PlaneInk)) flow += CurrentAt(at);
-            flow += FunnelFlow(at);
             foreach (var m in _waterMagnets)
                 if (!ReferenceEquals(body, m)) flow += MagnetFlow(m, at);
         }
-        // The player already receives the magnet's pull, guide currents and idle funnel drift in her movement rules.
-        else flow += FunnelFlow(at) * 0.18f;
+        // (The player already receives the magnet's pull and guide currents in her movement rules. The water's draw
+        // toward the exits, carrying bodies and her into the funnels, is gone since 0.281.0.)
         foreach (var leak in Leaks)
             if (!leak.Hidden && !leak.Sealed) flow += RisingFlow(leak.Position, at, 1.45f, 0.32f);
         foreach (var vault in _waterVaults)
@@ -220,27 +211,6 @@ public sealed partial class PlaneWorld
         if (distance <= 0.02f || distance >= reach || strength <= 0f || !LineOfSight(source, at)) return Vector2.Zero;
         float pressure = MathUtil.Smoothstep(distance / 0.18f) * MathUtil.Smoothstep(1f - distance / reach);
         return off / distance * (strength * pressure);
-    }
-
-    Vector2 FunnelFlow(Vector2 at)
-    {
-        var to = Vector2.Zero;
-        float best = float.PositiveInfinity, second = float.PositiveInfinity;
-        foreach (var drain in _waterExits)
-        {
-            float d = Vector2.DistanceSquared(drain, at);
-            if (d < best) { second = best; best = d; to = drain - at; }
-            else if (d < second) second = d;
-        }
-        if (best is < 1e-5f or > 1600f || !LineOfSight(at + to, at)) return Vector2.Zero;
-        float distance = MathF.Sqrt(best);
-        var inward = to / distance;
-        var tangent = new Vector2(inward.Y, -inward.X);
-        float near = MathUtil.Smoothstep(1f - distance / ExitCurrentTuning.Reach);
-        float shear = MathUtil.Smoothstep((MathF.Sqrt(second) - distance) / 4f);
-        float centre = MathUtil.Smoothstep(distance / ExitCurrentTuning.Settle);
-        float speed = MathUtil.Lerp(ExitCurrentTuning.Far * 0.3f, ExitCurrentTuning.Near, near * near) * shear * centre;
-        return (inward + tangent * (0.75f * MathUtil.Smoothstep(1f - distance / 5f))) * speed;
     }
 
     Vector2 MagnetFlow(Murkling m, Vector2 at)

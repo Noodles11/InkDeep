@@ -46,8 +46,6 @@ public partial class TitleMain
             case Phase.Revealing: StepReveal(); break;
             case Phase.Menu: StepMenu(); break;
             case Phase.Choosing: StepChoose(); break;
-            case Phase.Diving: StepDive(down: true); break;
-            case Phase.Climbing: StepDive(down: false); break;
             case Phase.Returning: StepReturn(); break;
         }
     }
@@ -151,14 +149,6 @@ public partial class TitleMain
         float q = Mathf.Clamp(t / PushSeconds, 0f, 1f);
         _push = q * q;
         if (t < Mathf.Max(DissolveSeconds, PushSeconds) + 0.05f) return;
-        if (item.Id == "reef")
-        {
-            // Play: she dives to the water below, where her jellies float.
-            _fish.Visible = false;
-            _lookFrom = _look;
-            SetPhase(Phase.Diving);
-            return;
-        }
         SetPhase(Phase.Below);
         _chosenAction?.Invoke();
     }
@@ -217,62 +207,5 @@ public partial class TitleMain
         _fish.Visible = true;
         SetPhase(Phase.Menu);
         _items.FirstOrDefault(it => it.Button.GetParent<Control>().Visible).Button?.GrabFocus();
-    }
-
-    // ───────────────────────── the dive ─────────────────────────
-
-    ReefLook? _lookFrom;
-
-    /// <summary>The camera drawing in through the dive (as the game's between layers), and back out.</summary>
-    float DiveZoom()
-    {
-        if (_phase is not (Phase.Diving or Phase.Climbing)) return 1f;
-        float pull = Mathf.Sin(Mathf.Pi * Mathf.Clamp(_phaseTime / DiveSeconds, 0f, 1f));
-        return 1f - DiveCloser * pull * pull;
-    }
-
-    /// <summary>
-    /// The game's dive between layers (TopDownMain.StepLayerMove): she gathers, turns head-down and sinks a layer's drop,
-    /// the camera after her drawing in and back out, the water darkening a little to the layer below's. Arrived, she is
-    /// set back on her plane with the water moved up with her (no change to see), and her jellies' slots open. Climbing
-    /// back is the same run the other way.
-    /// </summary>
-    void StepDive(bool down)
-    {
-        float t = Reduced ? DiveSeconds : _phaseTime;
-        if (!down && _phaseTime == 0f) { }
-        float sink = Ease((t - 0.25f) / 0.95f);
-        sink = Mathf.Clamp(sink + 0.04f * Mathf.Sin(Mathf.Clamp((t - 0.25f) / 0.95f, 0f, 1f) * Mathf.Pi * 3f), 0f, 1f);
-        float gather = Mathf.Sin(Mathf.Clamp(t / 0.25f, 0f, 1f) * Mathf.Pi) * 0.35f;
-        _drop = (down ? sink : 1f - sink) * LevelMap.LevelDrop;
-        _bell.DiveDepth = _drop - (down ? 1f : -1f) * gather;
-        _bell.DiveTurn = down ? Ease((t - 0.2f) / 0.3f) * (1f - Ease((t - 1.1f) / 0.4f)) : 0f;
-        _camera.SetSwimLevel(-_drop);
-        var look = down ? ReefLook.Blend(_look, _lookBelow, sink) : ReefLook.Blend(_lookBelow, _look, sink);
-        ApplyLook(look);
-        look.SetDrop(_drop);
-        if (t < DiveSeconds) return;
-        // Arrived: back on her plane, the water (its floor) moved up with her.
-        _bell.DiveDepth = 0f;
-        _bell.DiveTurn = 0f;
-        _camera.SetSwimLevel(0f);
-        _level.Position = new Vector3(0f, down ? LevelMap.LevelDrop : 0f, 0f);
-        _drop = 0f;
-        var arrived = down ? _lookBelow : _look;
-        ApplyLook(arrived);
-        arrived.SetDrop(0f);
-        if (down)
-        {
-            SetPhase(Phase.Below);
-            _chosenAction?.Invoke();
-        }
-        else SetPhase(Phase.Returning);
-    }
-
-    void ApplyLook(ReefLook look)
-    {
-        look.ApplyTo(_env.Environment);
-        look.Apply();
-        _sun.Configure(look.Sun, look.SunEnergy);
     }
 }

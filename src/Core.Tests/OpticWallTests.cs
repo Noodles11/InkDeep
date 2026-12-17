@@ -174,4 +174,25 @@ public class OpticWallTests
         }
         Assert.True(any, "her beam never sprang off the iron");
     }
+
+    [Fact]
+    public void Against_the_wall_her_beam_into_it_springs_off_nothing()
+    {
+        var w = World(Biome.Shipwreck);
+        var start = w.Map.Start.Position;
+        int tried = 0;
+        for (int k = 0; k < 32; k++)
+        {
+            var aim = new Vector2(MathF.Cos(k * MathF.Tau / 32f), MathF.Sin(k * MathF.Tau / 32f));
+            float reach = w.LineReach(start, aim, 40f, out bool hit);
+            if (!hit || reach < 5f) continue;
+            // (Up against the wall that way, her beam straight into it.)
+            var at = start + aim * (reach - 0.3f);
+            Hold(w, at, new PlaneInput { Beam = true, Aim = aim });
+            Hold(w, at, new PlaneInput { Beam = true, Aim = aim });
+            Assert.DoesNotContain(w.Born, b => b.Word == PathWord.Mirror);
+            tried++;
+        }
+        Assert.True(tried > 0, "no wall to stand against");
+    }
 }

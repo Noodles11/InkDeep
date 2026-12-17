@@ -213,6 +213,11 @@ sealed class ReefDarkness
                 if (core.Settled) Stamp(world, core.Position, MoteReach, MoteStrength, LumenTint);
                 else Stamp(world, core.Position, 2.4f, 0.7f * (1f - core.Fade), LumenTint);
             }
+        // (0.292.0) A reef shop's crystals light its chamber, each its own colour (ShopCrystalView).
+        foreach (var poi in world.Map.Pois)
+            if (poi.Crystals is { } crystals)
+                foreach (var (offset, rgb) in crystals)
+                    Stamp(world, poi.Position + offset, 4.8f, 0.55f, new Color(rgb.X, rgb.Y, rgb.Z));
         foreach (var spring in world.Springs)
             if (spring.Pool > 0f) Stamp(world, spring.Position, 4.5f,
                 0.8f * MathF.Sqrt(spring.Pool / MathF.Max(1f, spring.PoolMax)), new Color(0.68f, 0.89f, 1f));

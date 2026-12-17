@@ -2,6 +2,7 @@ using Godot;
 using OctoShoots.Core.Bosses;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Plane;
+using OctoShoots.Game.TopDown.Bosses;
 
 namespace OctoShoots.Game.TopDown;
 
@@ -10,9 +11,18 @@ public partial class BellView
     public bool HollowMoon { get; init; }
     public float HollowMoonScale { get; init; } = 1f;
     Vector4 _moonGonads = Vector4.One;
+    readonly BossSurfaces _moonSurface = new();
+    int[] _moonRibbonIndices = System.Array.Empty<int>();
 
-    public void SyncHollowMoon(PlaneBoss boss, HollowMoonState moon, float dt)
+    public void SyncHollowMoon(PlaneBoss boss, HollowMoonState moon, float dt, Camera3D? camera, bool planar)
     {
+        _moonSurface.SetPlanar(planar);
+        if (_paperRibbons != planar)
+        {
+            _paperRibbons = planar;
+            _strandMaterial.SetShaderParameter("paper_ribbon", planar);
+            if (!planar) _strandMesh.CustomAabb = new Aabb();
+        }
         _time += dt;
         bool summoning = boss.Act == BossAct.Telegraph && moon.Attack == HollowMoonAttack.Summon && !boss.Freed;
         float awake = boss.Stage == BossStage.Waiting ? 0f : boss.Stage == BossStage.Drop
@@ -35,7 +45,6 @@ public partial class BellView
         _bellMaterial.SetShaderParameter("pulse", _pulse);
         _bellMaterial.SetShaderParameter("waking", awake);
         _bellMaterial.SetShaderParameter("gonads", _moonGonads);
-        _bellMaterial.SetShaderParameter("own_gonads", 0);
         _bellMaterial.SetShaderParameter("illuminated", moon.Illuminated);
         float warning = boss.Act == BossAct.Telegraph && !summoning ? Mathf.SmoothStep(0f, boss.TelegraphLength, boss.ActTime) : 0f;
         _bellMaterial.SetShaderParameter("warning", warning);
@@ -45,7 +54,7 @@ public partial class BellView
         _calm = 0.72f;
         StepStrands(dt, dt > 0f ? (_pulse - before) / dt : 0f, false);
         PoseHollowMoonSnap(moon);
-        if (GetViewport().GetCamera3D() is { } camera) DrawStrands(camera.GlobalPosition);
+        if (camera is not null) DrawStrands(camera.GlobalPosition);
     }
 
     void PoseHollowMoonSnap(HollowMoonState moon)

@@ -26,8 +26,8 @@ namespace OctoShoots.Game.Title;
 /// murkling's colour. The item under the pointer (or in focus, with the controller) she lights with her beam: it
 /// outlines bright and sprays sparks of her light and the corruption's brackets, as a mob in her beam. Chosen, its text
 /// dissolves outward along her beam in a spray, and her push wave throws the other items (and the logo) off the screen;
-/// then Play dives (the game's dive between layers) and her jellies' slots show in the water below; the others open
-/// their cards, the menu coming back when they close; Quit quits. She turns to face the pointer (her crosshair,
+/// then Play floods the sea with the ink overlay (the game's pause blur and dark) and her jellies' slots stand over it as
+/// cards (0.297.0); the others open their cards, the menu coming back when they close; Quit quits. She turns to face the pointer (her crosshair,
 /// GonadCursor), or with the controller the item in focus, as in the game. With the controller the left stick points
 /// from her: her crosshair stands round her the way it is pushed and the item that way takes the focus.
 /// Starting a run (a jelly chosen), she comes to the middle of the screen as the camera settles into the game's own view
@@ -67,7 +67,7 @@ public partial class TitleMain : Node3D
     BeamView _beam = null!;
     ReefFishView _fish = null!;
     WorldEnvironment _env = null!;
-    ReefLook _look = null!, _lookBelow = null!;
+    ReefLook _look = null!;
     CameraRig _camera = null!;
     SunLight _sun = null!;
     Task<LevelShape>? _backdrop;
@@ -98,9 +98,9 @@ public partial class TitleMain : Node3D
 
     /// <summary>
     /// Where the title stands: the sea being made (the loader), opening onto the menu, the menu, an item chosen (its text
-    /// dissolving, the rest pushed away), diving (Play), below (her jellies' slots), or climbing back up to the menu.
+    /// dissolving, the rest pushed away), below (a card open: her jellies' slots, the Sea-pedia…), or back to the menu.
     /// </summary>
-    enum Phase { Loading, Revealing, Menu, Choosing, Diving, Below, Climbing, Returning }
+    enum Phase { Loading, Revealing, Menu, Choosing, Below, Returning }
     Phase _phase = Phase.Loading;
     float _phaseTime;
     /// <summary>The opening's length, and its first part (the loader whitening, its glow starting).</summary>
@@ -114,29 +114,17 @@ public partial class TitleMain : Node3D
     /// <summary>Each item, the logo and the footer pushed off by her wave: how far (page units) and how faded (0–1).</summary>
     readonly Dictionary<Control, float> _pushed = new();
     float _push;
-    /// <summary>The game's dive between layers (TopDownMain.StepLayerMove): its length, how far down, how close the camera draws.</summary>
-    const float DiveSeconds = 1.6f, DiveCloser = 0.4f;
-    float _drop;
     ColorRect _reveal = null!;
     ShaderMaterial _loaderLook = null!;
     Control? _inline;
     Control? _card;
     /// <summary>
-    /// The jellies' slots open (Play): the camera draws in close, Clementine holds still, and the save's jellies float
-    /// side by side in her place, each as herself (SyncSlots). 0 the ring's view → 1 drawn in.
+    /// The ink overlay under her save slots (0.297.0, ink_overlay.gdshader): Play floods the sea with the game's pause
+    /// blur and dark, the slots' cards over it; chosen (or closed), it draws back and the sea is sharp again.
     /// </summary>
-    float _dress;
-    bool Dressing => _card is JellyCard;
-    const float DressZoom = 0.34f, DressIn = 0.5f, DressOut = 0.35f;
-    /// <summary>
-    /// The slots' jellies: each a BellView of her own (wearing her look, Puppet) with a little world of her own to be
-    /// drawn from; how far apart they float (metres), how far up the screen from Clementine's place (so the cards fit
-    /// under them), how far they drift, and how fast one lights up or goes out.
-    /// </summary>
-    readonly BellView[] _slotBells = new BellView[JellyNames.MaxJellies];
-    readonly PlaneWorld?[] _slotWorlds = new PlaneWorld?[JellyNames.MaxJellies];
-    readonly string?[] _slotWorn = new string?[JellyNames.MaxJellies];
-    const float SlotGap = 4.3f, SlotUp = 1.5f, SlotDrift = 0.35f, SlotLight = 3f;
+    ShaderMaterial _overlay = null!;
+    ColorRect _overlayRect = null!;
+    float _overlayBlend;
     /// <summary>Where cards are put (under the opening's cover).</summary>
     ColorRect _fade = null!;
     Control _footer = null!;
@@ -168,7 +156,8 @@ public partial class TitleMain : Node3D
     /// <summary>Review: --title-pick=id focuses that item and chooses it a moment in (her shot at it).</summary>
     string? _autoPick;
 
-    static readonly string[] TitleOnlyFlags = { "--capture=", "--frames=", "--title", "--no-focus", "--dbg-", VisualStudy.LaunchFlag };
+    static readonly string[] TitleOnlyFlags = { "--capture=", "--frames=", "--title", "--no-focus", "--dbg-",
+        "--canvas-actors", "--spatial-actors", VisualStudy.LaunchFlag };
 
     public override void _Ready()
     {
@@ -227,9 +216,8 @@ public partial class TitleMain : Node3D
         _catalog = LoadCatalog();
         Engine.MaxFps = _captureDir is null ? _view.MaxFps : 0;
 
-        // The first depth's water, and the one under it for the dive.
+        // The first depth's water.
         _look = ReefLook.Of(new LevelId(1, 1, 1));
-        _lookBelow = ReefLook.Of(new LevelId(1, 3, 1));
         _env = TopDownMain.MakeEnvironment(_look);
         AddChild(_env);
         ReefLook.SetExtent(WaterSize);
@@ -249,11 +237,6 @@ public partial class TitleMain : Node3D
         AddChild(_beam);
         _combat = new CombatView();
         AddChild(_combat);
-        for (int i = 0; i < _slotBells.Length; i++)
-        {
-            _slotBells[i] = new BellView { Puppet = true, Visible = false, Lit = 0f };
-            AddChild(_slotBells[i]);
-        }
         _camera = new CameraRig();
         AddChild(_camera);
         _camera.SetBeamInOpenWater(true);
@@ -338,8 +321,6 @@ public partial class TitleMain : Node3D
         _world = new PlaneWorld(map, _tuning, new PlaneRun(_catalog, _tuning), options) { ShotSceneContact = MenuShotContact };
         _world.Mobs.Clear();
         _world.AddWanderers(Middle, Fish, FishNear, FishFar, 0x7171UL);
-        // The slots' jellies are drawn from worlds of their own (never stepped: only where each floats is set).
-        for (int i = 0; i < _slotWorlds.Length; i++) _slotWorlds[i] = new PlaneWorld(map, _tuning, new PlaneRun(_catalog, _tuning), new PlaneOptions { Corruption = false, Vaults = false });
         _puffers.Show(_world);
         _fish.Show(_world);
         _world.Player.Position = _world.Player.PrevPosition = Middle;
@@ -353,7 +334,7 @@ public partial class TitleMain : Node3D
     Vector3 Focus(float alpha)
     {
         var p = System.Numerics.Vector2.Lerp(_world!.Player.PrevPosition, _world.Player.Position, alpha);
-        return new Vector3(p.X, LevelMap.SwimBand - _drop, p.Y);
+        return new Vector3(p.X, LevelMap.SwimBand, p.Y);
     }
 
     /// <summary>
@@ -394,6 +375,10 @@ public partial class TitleMain : Node3D
     {
         float dt = (float)delta;
         FitUi();
+        // Her slots open, the ink floods in as under the game's pause menu; chosen or closed, it draws back.
+        _overlayBlend = _card is JellyCard ? Mathf.Min(1f, _overlayBlend + dt / TopDownMain.MenuIn) : Mathf.Max(0f, _overlayBlend - dt / TopDownMain.MenuOut);
+        _overlay.SetShaderParameter("overlay", _overlayBlend);
+        _overlayRect.Visible = _overlayBlend > 0f;
         if (_world is null && _backdrop is { IsCompleted: true } task)
         {
             _backdrop = null;
@@ -421,20 +406,12 @@ public partial class TitleMain : Node3D
             }
             if (steps == 4) _accumulator = 0;
             float alpha = (float)(_accumulator / PlaneWorld.Dt);
-            // Her slots open, the jellies of the save float in her place instead.
-            _bell.Visible = !Dressing;
-            if (_bell.Visible) _bell.Sync(_world, alpha, dt);
-            else RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_glow_strength"), 0f);
-            _beam.Visible = _bell.Visible;
+            _bell.Sync(_world, alpha, dt);
             _beam.Sync(_world, _bell.LightPosition, dt);
-            SyncSlots(dt);
             _puffers.Sync(_world, dt);
             _fish.Sync(_world, dt);
             // Diving in, the camera comes back onto her.
             if (_launching) _lead = Mathf.Lerp(_lead, 0f, 1f - Mathf.Exp(-4f * dt));
-            _dress = Dressing ? Mathf.Min(1f, _dress + dt / DressIn) : Mathf.Max(0f, _dress - dt / DressOut);
-            float framing = Reduced ? (Dressing ? 1f : 0f) : _dress * _dress * (3f - 2f * _dress);
-            _camera.Zoom = Mathf.Lerp(1f, DressZoom, framing) * DiveZoom();
             _camera.Track(Focus(alpha), dt, look: new Vector3(_lead, 0f, 0f));
             _level.UpdateCanopy(_world.Player.Position, dt, _camera.Camera.GlobalPosition);
         }
@@ -455,6 +432,14 @@ public partial class TitleMain : Node3D
 
     void BuildUi()
     {
+        // The ink overlay: over the sea, under the page.
+        var under = new CanvasLayer { Layer = 2 };
+        AddChild(under);
+        _overlay = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/ink_overlay.gdshader") };
+        _overlayRect = new ColorRect { Material = _overlay, MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        _overlayRect.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        under.AddChild(_overlayRect);
+
         var layer = new CanvasLayer { Layer = 3 };
         AddChild(layer);
         _ui = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -723,15 +708,9 @@ public partial class TitleMain : Node3D
         save.Chosen = index;
         GameSave.Write();
         RunLaunch.Jelly = index;
-        // She is the jelly in that slot: from her place there she swims off, in her own look.
-        if (_card is JellyCard && _world is not null)
-        {
-            var at = SlotAnchor(index);
-            _world.Player.Position = _world.Player.PrevPosition = at;
-        }
         OctoShoots.Game.Fx.HerColor.SetLook(save.Jellies[index].Look);
-        // A new dive first passes the well (WellCard, 0.256.0): her banked lumens buy a starter pearl or stat levels; it
-        // stays hidden while her bank buys nothing (0.260.0).
+        // A new dive first passes the well (WellCard, 0.256.0): her stat levels for good (0.282.0: shown, no longer sold);
+        // skipped while she has none.
         if (save.Jellies[index].Dive is null && _card is not WellCard && WellCard.CanBuy(save.Jellies[index]))
         {
             OpenCard("well");
@@ -768,7 +747,7 @@ public partial class TitleMain : Node3D
         TopDownMain.Warm();
         _launchFrame = _frame;
         _fromTilt = CameraRig.Tilt;
-        _launchFrom = _phase == Phase.Below ? _lookBelow : _look;
+        _launchFrom = _look;
         _launchLook = ReefLook.Of(id);
 
         Input.MouseMode = Input.MouseModeEnum.Hidden;
@@ -781,49 +760,6 @@ public partial class TitleMain : Node3D
             menu.TweenProperty(part, "modulate:a", 0f, fade).SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Sine);
         menu.Chain().TweenCallback(Callable.From(() => _ring.Visible = false));
         _caption.Shown = 0f;
-    }
-
-    /// <summary>Where a slot's jelly floats (on her plane): side by side across Clementine's place, a little up the screen.</summary>
-    System.Numerics.Vector2 SlotAnchor(int slot) =>
-        _world!.Player.Position + new System.Numerics.Vector2((slot - (_slotBells.Length - 1) * 0.5f) * SlotGap, -SlotUp);
-
-    /// <summary>
-    /// Her slots open: each jelly of the save floats in her slot as herself — her look on her own bell, drifting slowly
-    /// about her place — the chosen one shining and the others switched off; a new jelly being made wears the form as it
-    /// is set. Each slot's card is laid out under her on the page. Closed, they go out and are gone.
-    /// </summary>
-    void SyncSlots(float dt)
-    {
-        var slots = _card as JellyCard;
-        var save = GameSave.Current;
-        float time = Time.GetTicksMsec() / 1000f;
-        for (int i = 0; i < _slotBells.Length; i++)
-        {
-            var bell = _slotBells[i];
-            if (_slotWorlds[i] is not { } w) continue;
-            JellyLook? look = slots is null ? null : slots.Making == i ? slots.MakingLook : i < save.Jellies.Count ? save.Jellies[i].Look : null;
-            var anchor = SlotAnchor(i);
-            if (slots is not null) slots.Place(i, _camera.Camera.UnprojectPosition(new Vector3(anchor.X, LevelMap.SwimBand, anchor.Y)) / UiScale);
-            bell.Visible = look is not null;
-            if (look is null) continue;
-            string worn = $"{look.Glow}{look.Arms}{look.Tips}{look.Gonads}";
-            if (worn != _slotWorn[i])
-            {
-                bell.Wear(look);
-                _slotWorn[i] = worn;
-            }
-            // Floating freely: a slow wander about her place, each her own.
-            var drift = new System.Numerics.Vector2(Mathf.Sin(time * 0.37f + i * 2.1f), Mathf.Cos(time * 0.29f + i * 1.3f) * 0.7f) * SlotDrift;
-            var p = w.Player;
-            p.PrevPosition = p.Position;
-            p.Position = anchor + drift;
-            p.Velocity = dt > 0f ? (p.Position - p.PrevPosition) / dt : System.Numerics.Vector2.Zero;
-            p.Aim = new System.Numerics.Vector2(Mathf.Sin(time * 0.21f + i) * 0.4f, 1f);
-            bell.Lit = Mathf.MoveToward(bell.Lit, slots is not null && i == slots.Selected ? 1f : 0f, dt * SlotLight);
-            bell.Sync(w, 1f, dt);
-        }
-        if (slots is null)
-            foreach (var bell in _slotBells) bell.Visible = false;
     }
 
     /// <summary>
@@ -924,8 +860,8 @@ public partial class TitleMain : Node3D
         _card = card;
         if (card is JellyCard)
         {
-            // Her slots are no drawer: the jellies float in the sea, their cards under them, all over the page
-            // (its own full-rect anchors fill the page; a size set here would only be overridden).
+            // Her slots are no drawer: their cards stand over the ink overlay in the middle of the page, as the game's
+            // upgrade cards do (its own full-rect anchors fill the page; a size set here would only be overridden).
             card.Modulate = new Color(1f, 1f, 1f, 0f);
             card.CreateTween().TweenProperty(card, "modulate:a", 1f, Reduced ? 0.01f : 0.35f).SetDelay(Reduced ? 0f : 0.15f);
             // (The menu's words go while they are open: the slots and their cards stand where the words were.)
@@ -994,7 +930,7 @@ public partial class TitleMain : Node3D
         Refresh();
         // The menu comes back: from below, she climbs first.
         if (_launching) return;
-        SetPhase(_drop > 0f || _phase == Phase.Below && _chosen?.Id == "reef" ? Phase.Climbing : Phase.Returning);
+        SetPhase(Phase.Returning);
     }
 
     void ApplyView(ViewOptions view)

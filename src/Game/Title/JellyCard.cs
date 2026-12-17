@@ -11,9 +11,9 @@ namespace OctoShoots.Game.Title;
 
 /// <summary>
 /// The jellies of this machine (docs/GAME.md §9), each a save slot, at most JellyNames.MaxJellies, side by
-/// side in the title's sea: the title draws each jelly as herself, floating where her slot is (TitleMain.SyncSlots,
-/// a BellView wearing her look), and this lays out what goes with them — a card under each with her details, and over an
-/// empty slot a round, see-through (+) button. The slot chosen lights up (its jelly shines; the others are switched off
+/// side as cards over the title's ink overlay (0.297.0), as the game's upgrade cards stand over its own: a row in the
+/// middle of the page on a soft radial shadow, each card with her details, and over an empty slot a round, see-through
+/// (+) button. The slot chosen lights up (its jelly shines; the others are switched off
 /// like lamps) and its card holds Dive (her dive, continued or begun, docs/DIVE.md) and Delete (asked twice). Each card
 /// names its save by its place (no name of her own to give) and shows where her dive stands: its depth and its time.
 /// The (+) makes a new save: Clementine swims into that slot in the default look (no shape or colour to choose; her
@@ -24,7 +24,8 @@ public partial class JellyCard : Control
 {
     readonly Action<int> _play;
     readonly Action _close;
-    const float CardWidth = 300f, JellyBox = 210f;
+    const float CardWidth = 300f, JellyBox = 210f, Gap = 44f;
+    TextureRect _shade = null!;
 
     sealed class Column
     {
@@ -62,6 +63,10 @@ public partial class JellyCard : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
+        // What the cards stand on: the upgrade popup's radial shadow (no panel).
+        _shade = new TextureRect { Texture = OctoShoots.Game.TopDown.UpgradePopup.Shade, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore };
+        AddChild(_shade);
         var head = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
         head.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterTop);
         head.Position = new Vector2(-400f, 34f);
@@ -137,7 +142,20 @@ public partial class JellyCard : Control
         return c;
     }
 
-    /// <summary>Where a slot's jelly is on the page: her box over her, her card under her.</summary>
+    /// <summary>
+    /// The slots in a row across the middle of the page (0.297.0), as the upgrade cards are: each slot's box (the (+) of
+    /// an empty one) over its card, the shadow under them all.
+    /// </summary>
+    public override void _Process(double delta)
+    {
+        float total = _columns.Length * CardWidth + (_columns.Length - 1) * Gap;
+        float left = (Size.X - total) * 0.5f + CardWidth * 0.5f, y = Size.Y * 0.4f;
+        for (int i = 0; i < _columns.Length; i++) Place(i, new Vector2(left + i * (CardWidth + Gap), y));
+        var shade = new Vector2(total * 1.5f, total * 1.1f);
+        _shade.Position = new Vector2(Size.X * 0.5f, y + JellyBox * 0.4f) - shade * 0.5f;
+        _shade.Size = shade;
+    }
+
     /// <summary>
     /// The form is out of the tree whenever no jelly is being made (Rebuild takes it out of its slot's card): freed with
     /// the card, or it and all it holds (its pickers' popups are windows of their own) would be left behind.
@@ -147,7 +165,8 @@ public partial class JellyCard : Control
         if (what == NotificationPredelete && IsInstanceValid(_form) && _form.GetParent() is null) _form.Free();
     }
 
-    public void Place(int slot, Vector2 at)
+    /// <summary>Where a slot stands on the page: its box over <paramref name="at"/>, its card under it.</summary>
+    void Place(int slot, Vector2 at)
     {
         var c = _columns[slot];
         c.At = at;

@@ -61,6 +61,9 @@ public static class FaunaTuning
     /// <summary>How far from her start they live, and from each other.</summary>
     public const float FromStart = 10f, Apart = 8f;
 
+    /// <summary>Kept in the code but never placed unless PlaneOptions.DormantLife (0.287.0).</summary>
+    public static bool Dormant(FaunaKind kind) => kind is FaunaKind.GlassShrimp or FaunaKind.MantisShrimp or FaunaKind.FireflySquid;
+
     /// <summary>A biome's animals: (kind, how many).</summary>
     public static (FaunaKind Kind, int Count)[] For(Biome biome) => biome switch
     {
@@ -108,13 +111,15 @@ public sealed partial class PlaneWorld
                 if (limit == 0) break;
                 if (!TidySpot(p) || Fauna.Exists(o => Vector2.DistanceSquared(o.Home, p) < FaunaTuning.Apart * FaunaTuning.Apart)
                     || HabitatForSpawn(p, rng.NextFloat()) is not { Fauna.Count: > 0 } habitat) continue;
-                AddFauna(BiomeCatalog.Pick(habitat.Fauna, rng.NextFloat()), p, rng.Range(0f, 100f));
+                var picked = BiomeCatalog.Pick(habitat.Fauna, rng.NextFloat());
+                if (!Options.DormantLife && FaunaTuning.Dormant(picked)) continue;
+                AddFauna(picked, p, rng.Range(0f, 100f));
                 limit--;
             }
             return;
         }
         foreach (var (kind, count) in FaunaTuning.For(FeatureBiome))
-            for (int k = 0; k < AreaCount(count) && next < spots.Count; next++)
+            for (int k = 0; k < AreaCount(count) && next < spots.Count && (Options.DormantLife || !FaunaTuning.Dormant(kind)); next++)
             {
                 var p = spots[next];
                 if (Fauna.Exists(o => Vector2.Distance(o.Home, p) < FaunaTuning.Apart) || !TidySpot(p)) continue;

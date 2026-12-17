@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using OctoShoots.Core.Gen.TopDown;
+using OctoShoots.Game.Fx;
 
 namespace OctoShoots.Game.TopDown;
 
@@ -34,7 +35,35 @@ public partial class ReefStreamer : Node3D
     Func<long, long, long, IReadOnlyList<ReefField.Nudge>> _nudges = (_, _, _) => Array.Empty<ReefField.Nudge>();
     ShaderMaterial? _material;
     readonly bool _meshComparison = OS.GetCmdlineUserArgs().Contains("--paper-mesh");
+    readonly bool _spatialPaper = OS.GetCmdlineUserArgs().Contains("--paper-spatial");
+    PaperSeaCanvas? _canvas;
+    bool _canvasActive, _nativeTerrain;
+    public bool ReducedParallax { get; set; }
+    public float SecretCoverY { get; set; } = -1000f;
+    readonly Dictionary<MeshInstance3D, Mesh> _canvasTiles = new();
     float _lastDepth;
+
+    public override void _Process(double delta)
+    {
+        if (_canvas is null || GetViewport().GetCamera3D() is not { } camera) return;
+        bool active = IsVisibleInTree() && PaperCameraFrame.Supports(camera)
+            && _material!.GetShaderParameter("portal").AsVector4().W < 0.5f;
+        _canvas.SecretY = SecretCoverY;
+        _canvas.Frame(camera, active, _slice, Depth, !ReducedParallax);
+        bool native = _canvas.NativeTerrainActive;
+        if (active == _canvasActive && native == _nativeTerrain) return;
+        (_canvasActive, _nativeTerrain) = (active, native);
+        foreach (var (tile, mesh) in _canvasTiles) SetPaperPasses(tile, mesh);
+    }
+
+    void SetPaperPasses(MeshInstance3D tile, Mesh mesh)
+    {
+        var cut = tile.GetChild<MeshInstance3D>(0);
+        tile.Mesh = _nativeTerrain ? null : mesh;
+        cut.Visible = !_nativeTerrain;
+        tile.SetInstanceShaderParameter("paper_canvas", _canvasActive);
+        cut.SetInstanceShaderParameter("paper_canvas", _canvasActive);
+    }
 
     sealed record Built(ReefTile Tile, Vector3[] Vertices, Vector3[] Normals, Color[] Colors, int[] Indices,
         byte[] Density, Image.Format DensityFormat, bool Paper, bool FullSheets, double Ms);
@@ -51,6 +80,8 @@ public partial class ReefStreamer : Node3D
     readonly HashSet<(int X, int Z, int Band)> _stale = new();
     /// <summary>Each tile's decoration (her band's, and during a dive the band below's: ShowDecor), freed with its tile.</summary>
     readonly Dictionary<(int X, int Z, int Band), Node3D> _decor = new();
+    Vector4 _decorPortal;
+    static readonly StringName FoliagePortal = "foliage_portal";
     readonly List<(int X, int Z, int Band)> _drop = new();
     int _version;
     /// <summary>What the last plan was made for (the prototype's: replanned only when it changes, or after a rebase).</summary>
@@ -122,7 +153,23 @@ public partial class ReefStreamer : Node3D
         }
         PlaceDecor(key, decor);
         AddChild(decor);
+        if (_decorPortal.W > 0.5f) SetDecorPortal(decor);
         _decor[key] = decor;
+    }
+
+    public void SetDecorPortal(Vector4 portal)
+    {
+        if (!ArtLook.IsMinimal || _decorPortal == portal) return;
+        _decorPortal = portal;
+        foreach (var decor in _decor.Values) SetDecorPortal(decor);
+    }
+
+    void SetDecorPortal(Node3D decor)
+    {
+        // The foliage's material is shared, so the active cut belongs to the tile's instances.
+        foreach (Node child in decor.GetChildren())
+            if (child is MultiMeshInstance3D { MaterialOverride: ShaderMaterial { Shader.ResourcePath: "res://assets/shaders/reef_life_paper.gdshader" } } part)
+                part.SetInstanceShaderParameter(FoliagePortal, _decorPortal);
     }
 
     void PlaceDecor((int X, int Z, int Band) key, Node3D decor)
@@ -134,6 +181,7 @@ public partial class ReefStreamer : Node3D
     /// <summary>Whether every tile of this band in view has its decoration shown (none yet in view: false).</summary>
     public bool DecorReady(int band)
     {
+        if (!LevelView.DrawStreamedDecor) return true;
         bool any = false;
         foreach (var key in _inView)
         {
@@ -149,7 +197,12 @@ public partial class ReefStreamer : Node3D
 
     void Drop((int X, int Z, int Band) key)
     {
-        if (_tiles.Remove(key, out var t)) t.Node.QueueFree();
+        if (_tiles.Remove(key, out var t))
+        {
+            _canvasTiles.Remove(t.Node);
+            _canvas?.RemoveTile(key);
+            t.Node.QueueFree();
+        }
         if (_decor.Remove(key, out var d)) d.QueueFree();
         _stale.Remove(key);
     }
@@ -434,12 +487,16 @@ public partial class ReefStreamer : Node3D
 
     // Secret covers can change while a tile is on screen, so those tiles keep full sheets.
     static ArrayMesh? _paperSheets;
+    static Vector3[] _fullVertices = Array.Empty<Vector3>();
+    static Color[] _fullColors = Array.Empty<Color>();
     static ArrayMesh PaperSheets()
     {
         if (_paperSheets is not null) return _paperSheets;
         var patches = Enumerable.Range(0, PaperReefMask.Sheets)
             .Select(i => new PaperReefMask.Patch(0, 0, ReefField.TileCells, ReefField.TileCells, i, false)).ToList();
         var (vertices, normals, colors, indices) = PaperGeometry(patches);
+        _fullVertices = vertices;
+        _fullColors = colors;
         return _paperSheets = MakeMesh(vertices, normals, colors, indices);
     }
 
@@ -494,7 +551,8 @@ public partial class ReefStreamer : Node3D
         using var image = Image.CreateFromData(ReefMesher.Row, ReefMesher.Row * (ReefField.Steps + 3), false, built.DensityFormat, built.Density);
         var material = (ShaderMaterial)_material!.Duplicate();
         material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("paper_sheets"), built.Paper);
-        material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("density_field"), ImageTexture.CreateFromImage(image));
+        var density = ImageTexture.CreateFromImage(image);
+        material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("density_field"), density);
         var node = new MeshInstance3D
         {
             Mesh = mesh, MaterialOverride = material, Position = PositionOf(key),
@@ -514,7 +572,24 @@ public partial class ReefStreamer : Node3D
         var (highest, lowest) = Visible();
         node.Visible = key.Band - _slice >= highest && key.Band - _slice <= lowest;
         AddChild(node);
-        if (_tiles.Remove(key, out var old)) old.Node.QueueFree();
+        if (_tiles.Remove(key, out var old))
+        {
+            _canvasTiles.Remove(old.Node);
+            _canvas?.RemoveTile(key);
+            old.Node.QueueFree();
+        }
+        if (built.Paper && !_spatialPaper && OctoShoots.Game.Fx.VisualStudy.Active)
+        {
+            if (_canvas is null)
+            {
+                _canvas = new PaperSeaCanvas();
+                AddChild(_canvas);
+                ProcessPriority = 50;
+            }
+            _canvas.AddTile(key, built.FullSheets ? _fullVertices : built.Vertices, built.FullSheets ? _fullColors : built.Colors, density);
+            _canvasTiles.Add(node, mesh);
+            SetPaperPasses(node, mesh);
+        }
         _stale.Remove(key);
         _tiles[key] = (built.Tile, node, material);
         if (Perf) GD.Print($"SPAN tile upload {(System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency:0.0} ms");

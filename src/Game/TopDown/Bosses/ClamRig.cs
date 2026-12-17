@@ -111,6 +111,6 @@ public partial class ClamRig : BossRig
         if (pose.Stage == BossStage.Freed) open = pose.Melt >= 1f ? Mathf.MoveToward(_open, 1f, pose.Dt * 1.5f) : 0.2f;
         _open = open;
         _hinge.Rotation = new Vector3(0f, 0f, Mathf.DegToRad(OpenDeg) * open);
-        _mantle.AlbedoColor = new Color(0.1f, 0.07f, 0.09f).Lerp(ToColor(Spec.Accent), pose.Melt);
+        Surfaces.Colour(_mantle, new Color(0.1f, 0.07f, 0.09f).Lerp(ToColor(Spec.Accent), pose.Melt));
     }
 }

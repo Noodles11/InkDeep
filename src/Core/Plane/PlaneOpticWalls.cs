@@ -71,6 +71,11 @@ public static class OpticWallTuning
     public const float Push = 1.1f, TurnDrag = 3f;
     /// <summary>The least share of her light a wall's meeting must give a born ray (the biome's own rock).</summary>
     public const float LeastShare = 0.12f;
+    /// <summary>
+    /// (0.299.0) How far off a wall (rock or a mirror plate) must be for it to throw her light back: nearer, the thrown
+    /// cone would spring from under her bell, shining out of her the other way, its rays broken in the rock's soft edge.
+    /// </summary>
+    public const float LeastMirrorReach = 1.5f;
     /// <summary>Most wall glows her beam keeps at once.</summary>
     public const int MostGlows = 16;
     /// <summary>The shells a shattered pane leaves.</summary>
@@ -414,6 +419,7 @@ public sealed partial class PlaneWorld
             }
             if (w.Kind == OpticKind.Mirror)
             {
+                if (len < OpticWallTuning.LeastMirrorReach) return true;
                 var r = Bear(PathWord.Mirror, at, back, Optics.Reflect(beam.Direction, w.Normal), rest, beam.HalfAngle,
                     left * OpticWallTuning.MirrorKeep, hue, taken, bounced);
                 parents.Add((r.Emitter, r.Worth, r.Hue, r.Taken, r.Bounces));
@@ -440,7 +446,8 @@ public sealed partial class PlaneWorld
         float share = left / MathF.Max(HerLightTuning.BeamShots, 1e-3f);
         if (rock.Stores > 0f) StoreBeamLight(at - beam.Direction * 0.3f, rock.Stores * Math.Clamp(share, 0f, 1f) * (meet.Drunk + meet.Scattered));
         if (rest < PathTuning.Shortest) return false;
-        if ((taken & PathWord.Mirror) == 0 && meet.Mirrored >= OpticWallTuning.LeastShare && _bornCount < PathTuning.MostBorn)
+        if ((taken & PathWord.Mirror) == 0 && meet.Mirrored >= OpticWallTuning.LeastShare && _bornCount < PathTuning.MostBorn
+            && len >= OpticWallTuning.LeastMirrorReach)
         {
             var off = Optics.Reflect(beam.Direction, face);
             if (Vector2.Dot(off, face) > 0f)

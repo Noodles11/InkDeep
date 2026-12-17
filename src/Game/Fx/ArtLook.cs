@@ -21,7 +21,7 @@ public static class ArtLook
 
     /// <summary>
     /// The minimal reef (`--look=8`, 0.268.0): the painted game with its rock one flat colour (ashen as the depth's menace
-    /// rises) told apart only by height, no decoration, the cut at her plane hatched, all on the ink look's paper.
+    /// rises) told apart by height, with kelp and coral on the reef's paper layers.
     /// </summary>
     public const int Minimal = 8;
 

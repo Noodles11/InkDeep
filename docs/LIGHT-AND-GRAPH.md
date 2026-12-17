@@ -90,6 +90,9 @@ In F1, **Beam and shot colour** sets their visual tint independently of the wave
 The play session keeps the selected tint across depths. **Automatic** restores the spectrum and pearl colours.
 A hidden chamber's slit takes a small fraction of the light that reaches the water side of its wall (0.211.0).
 The glow traces the slit, while the rest of the roof stays solid until Clementine crosses it with a dash.
+(0.288.0) The slit is a fracture (`reef_plane_line`'s `crack_light`, `crack_gap`): 0.18 m wide where it meets the rock's
+edge, thinning to a hair 3 m into the rock; at the edge the rock's line has a small break as wide (seen with or without
+light).
 
 ### 2.1 Light is her HP
 
@@ -239,6 +242,9 @@ it was:
 - Touching it gives her `CoreLight` HP *(tune: 4 for a murkling, 20 for a prime)*, never past her max.
 - The Remora Sucker (magnet) widens how far she gathers cores from, and shells too.
 - It looks like every other lumen (0.237.0): one dormant murkling's gold core, never red, whatever the murkling was.
+- A ruby murkling's core settles and stays till taken, and is gathered as a loose lumen is (0.291.0): within 2.6 m it
+  drifts to her while she has room to carry it, and taking it flashes and shines as a lumen does. In her beam it beats
+  with the rest.
 
 This is freeing, not killing: the light was hers or the reef's, and it comes back.
 
@@ -461,14 +467,9 @@ The first words of the light grammar (docs/proposals/LIGHT-GRAMMAR.md §5). Thre
   shows); what it burns lit on its side facing the light in the ray's colours (docs/ADVENTURE.md §8), a murkling
   faintly kindled at its rim in the colour on it, frosted and glinting as frost stills it; shatter a burst of steam
   and a snap, sunfire a ring of light and a chime; a charge stone lit in colour glows in it.
-- **Its motes** (`BeamView.Motes.cs`): each coloured ray carries its colour's motes in the water it lights, born at
-  random points of its cone short of the rock and borne out along it by its current. A mix carries every colour's.
-
-  | Colour | Motes |
-  |---|---|
-  | ember | sparks sprayed off her like a hot hearth's, fast out along the beam, rising and cooling from gold to red |
-  | frost | tiny tumbling snowflakes in a pale breath of cold mist welling out from her, sinking a little |
-  | bloom | many drifting moss spores, wandering and rising a little, and now and then a little tumbling leaf |
+- **No motes** (since 0.286.0): a coloured ray no longer carries its colour's motes (ember sparks, frost snowflakes and
+  mist, bloom spores and leaves). They drifted on in the water for 1-2 s after the beam had swept on, an afterimage of
+  it, and cost particles every frame; the ray's colour shows in its haze and on what it lights.
 - Tests: `ColourTests`.
 
 ## 11. Her light's paths on rock (built)
@@ -494,6 +495,9 @@ her bell's), so a lattice is wider and cleverer, never simply more.
 - **Drawn** (`BeamView`): each born ray a soft cone of her light's haze in its colour, without the shadow grid her own
   beams cast, ending at the rock its axis meets, drawn by the square root of its worth so even a faint one shows; a
   glint of light where it was born (a ghost's where it went into the rock). `--dbg-paths` aims her at a wall to see it.
+  In the water (`reef_beam_light`, 0.300.0) born rays are lit apart from hers: fainter (a soft-summed glow, about half
+  of her beam's), their edges crisp as hers (0.301.0: only the last fifth of their width fades), crossing rays summed
+  softly (a little brighter, no hard step), and none shows where her own beam lights the water: hers covers them.
   In the Lantern Passage look it is shaded as her own beam is (its colour, falloff and fade from where it starts), never
   with the passage lighting her other rays use (0.228.0).
 - Her shots (a charged pearl, the surge) keep their own older paths (bounces, splits, the boomerang loop).
@@ -667,6 +671,8 @@ pearls or none. Where it lands, `OpticLanding` (`PlaneOpticWalls.cs`) divides it
     comes out of a wall no thicker than the rock's Through depth as a ray bent back, losing 15% a metre inside
     (`Refract`);
   - the share it stores keeps a wall glow full there (`StoreBeamLight`, at most 16 glows).
+- **Nothing is thrown back from a wall nearer than 1.5 m** (0.299.0, `OpticWallTuning.LeastMirrorReach`), rock or mirror
+  plate: up against it, the thrown cone sprang from under her bell and shone out of her the other way, broken.
   - Her own path words still apply.
 - **Mirror plates and lightglass** (`OpticWall`, `OpticWallTuning`; placed by `PlaceOpticWalls` from the level's seed,
   9 m from her start, 11 m apart, clear of the level's places):
@@ -686,7 +692,10 @@ pearls or none. Where it lands, `OpticLanding` (`PlaneOpticWalls.cs`) divides it
 
 ## 19. Plants that answer light, fluorescence, light rooms (built: phase 3 of proposals/LIGHT-WORLD.md)
 
-`PlaneFlora.cs` (`PlaneOptions.Flora`, on in the crossover). Every plant reads the light falling on it: every light in
+`PlaneFlora.cs` (`PlaneOptions.Flora`, on in the crossover). **Dormant since 0.287.0:** only the sun anemone is
+placed. The shy anemone, giant kelp, sunflower sponge, night lily and fluorescent coral stay in the code but are placed
+only with `PlaneOptions.DormantLife` (off in the game, `FloraTuning.Dormant`), and so are the light rooms of a biome
+whose room plant is one of them (every biome's but the Sunlit Reef's and the default). Every plant reads the light falling on it: every light in
 the registry but the plants' own, in sight (`LightOnPlant`). Her colours are read through her light's spectrum (a
 band's share against her plain light's, `BandShare`).
 
@@ -745,7 +754,8 @@ water (`PocketTuning.For`):
 ## 21. Animals that answer light, corrupted traits, the light pearls (built: phase 5 of proposals/LIGHT-WORLD.md)
 
 **The reef's animals** (`PlaneFauna.cs`, `PlaneOptions.Fauna`, on in the crossover; `FaunaTuning.For`): never her
-target. Each reads the light on it (every light but the animals' own; her share apart) and answers:
+target. **Dormant since 0.287.0:** only the cuttlefish is placed; glass shrimp, mantis shrimp and firefly squid stay in
+the code but are placed only with `PlaneOptions.DormantLife` (off in the game, `FaunaTuning.Dormant`). Each reads the light on it (every light but the animals' own; her share apart) and answers:
 
 | Animal | Biome | Rule |
 |---|---|---|

@@ -9,9 +9,9 @@ namespace OctoShoots.Game.TopDown;
 
 /// <summary>
 /// Clementine (THEME-BIBLE §5.1, DESIGN-TOPDOWN §2.1), presentation only: the sim's position, nothing more.
-/// A bell of living glass (clementine_bell.gdshader), nearly clear, only her gonads and her rim bioluminescent, with a
-/// short, nearly invisible fringe of fine hairs round its margin, eight long hair-thin fibre tentacles with light
-/// running down them, and three oral arms — long ribbons of thin cloth twisting freely, their ruffled margins glowing,
+/// A bell of living glass (clementine_bell.gdshader), nearly clear, only her gonads and her rim bioluminescent, with
+/// eight long hair-thin fibre tentacles (since 0.279.0 no fringe of fine hairs: too small to be seen), and three oral
+/// arms — long ribbons of thin cloth twisting freely, their ruffled margins glowing steadily,
 /// growing with her skills (PlaneWorld.ArmLength) — on verlet chains (clementine_trail.gdshader). Swimming, she tips
 /// almost onto her side, apex first; her bell always beats a little. Every stroke is a contraction beat — quick squeeze, slow relax,
 /// a little recoil — paced by her speed; a jet or dash starts one at once. The bell leans into the swim on a soft
@@ -22,8 +22,8 @@ namespace OctoShoots.Game.TopDown;
 public partial class BellView : Node3D
 {
     const float BellRadius = 0.546f, BellHeight = 0.39f;
-    /// <summary>Her fringe: this many fine hairs round the bell's margin; her long fibre tentacles; her oral arms.</summary>
-    const int Hairs = 140, Fibers = 8;
+    /// <summary>Her long fibre tentacles (her oral arms: SetArm).</summary>
+    const int Fibers = 8;
     /// <summary>The strands' fixed step: steady motion at any frame rate.</summary>
     const float Step = 1f / 120f;
     const int MostStrandSteps = 2;
@@ -54,6 +54,9 @@ public partial class BellView : Node3D
     Color[] _strandColour = System.Array.Empty<Color>();
     Vector2[] _strandUv = System.Array.Empty<Vector2>(), _strandUv2 = System.Array.Empty<Vector2>();
     readonly Godot.Collections.Array _strandArrays = new();
+    Vector2[] _ribbonPlane = System.Array.Empty<Vector2>();
+    float[] _ribbonDepth = System.Array.Empty<float>();
+    bool _paperRibbons;
     /// <summary>
     /// Her light is a lamp in her bell (_light): one sphere of it all round her, smooth as a bulb's, from her bell's heart.
     /// It burns nothing (her shots' light does: PlaneHerLight.cs). A faint glow round the bell itself.
@@ -103,10 +106,13 @@ public partial class BellView : Node3D
     /// <summary>How fast she turns to face her aim (an easing rate, per second).</summary>
     const float AimTurn = 14f;
     float _lastJet, _lastDash, _lastHurt;
+    /// <summary>How far her bell draws in when she is hurt (a share of its size).</summary>
+    const float HurtShrink = 0.2f;
     Vector2 _lean, _leanVel;
 
     /// <summary>Bubble Shield: a big iridescent bubble round her (how far it has grown in, and a ripple when it turns a hit).</summary>
     MeshInstance3D _shield = null!;
+    BubbleFilm _shieldFilm = null!;
     float _shieldShown, _ripple;
 
     /// <summary>
@@ -150,11 +156,30 @@ public partial class BellView : Node3D
     const float GhostSpacing = 0.55f, GhostSeconds = 0.32f;
     Transform3D? _lastGhost;
     ArrayMesh _bellMesh = null!;
+    PaperBellView? _paperBell;
+
+    public void UsePaperBell(bool enabled)
+    {
+        if (_paperBell is null) return;
+        if (enabled) _paperBell.Enabled = true;
+        else _paperBell.RestoreSource();
+    }
+
+    void PaintBell(StringName name, Variant value)
+    {
+        _bellMaterial.SetShaderParameter(name, value);
+        _paperBell?.Ink.SetShaderParameter(name, value);
+    }
     ShaderMaterial _ghostMaterial = null!;
     readonly List<(MeshInstance3D Node, float Life)> _ghosts = new();
+    readonly List<(Transform3D Pose, float Life)> _paperGhosts = new();
+    readonly List<PlanarEffectBatch.Mark> _ghostMarks = new();
+    static ArrayMesh? _paperGhostMesh;
+    PlanarEffectBatch? _ghostBatch;
 
     void SyncGhosts(bool dashing, float dt)
     {
+        StepPaperGhosts(dt);
         for (int i = _ghosts.Count - 1; i >= 0; i--)
         {
             var (node, life) = _ghosts[i];
@@ -172,6 +197,7 @@ public partial class BellView : Node3D
         if (!dashing || !Visible)
         {
             _lastGhost = null;
+            DrawPaperGhosts();
             return;
         }
         var now = _body.GlobalTransform;
@@ -179,6 +205,7 @@ public partial class BellView : Node3D
         {
             Ghost(now);
             _lastGhost = now;
+            DrawPaperGhosts();
             return;
         }
         // Copies along her way since the last, GhostSpacing apart.
@@ -190,10 +217,53 @@ public partial class BellView : Node3D
             Ghost(last.InterpolateWith(now, t));
         }
         if (n > 0) _lastGhost = last.InterpolateWith(now, n * GhostSpacing / gap);
+        DrawPaperGhosts();
+    }
+
+    void StepPaperGhosts(float dt)
+    {
+        for (int i = _paperGhosts.Count - 1; i >= 0; i--)
+        {
+            var (pose, life) = _paperGhosts[i];
+            life -= dt;
+            if (life <= 0f) _paperGhosts.RemoveAt(i);
+            else _paperGhosts[i] = (pose, life);
+        }
+    }
+
+    void DrawPaperGhosts()
+    {
+        if (_ghostBatch is null) return;
+        _ghostMarks.Clear();
+        foreach (var (pose, life) in _paperGhosts)
+        {
+            float fade = life / GhostSeconds;
+            _ghostMarks.Add(new PlanarEffectBatch.Mark(pose, new Vector4(fade * fade, 0f, 0f, 0f), Colors.White));
+        }
+        if (PaperActorCanvas.DrawBatch(this, PaperActorCanvas.BatchKind.Dash, _ghostMarks))
+            _ghostBatch.Hide();
+        else _ghostBatch.Draw(_ghostMarks);
     }
 
     void Ghost(Transform3D at)
     {
+        if (PlanarEffects.Active(GetViewport().GetCamera3D()))
+        {
+            if (_ghostBatch is null)
+            {
+                if (_paperGhostMesh is null)
+                {
+                    using var guide = BakeBell(10, 48);
+                    using var arrays = guide.SurfaceGetArrays(0);
+                    _paperGhostMesh = PlanarEffects.Sheet(arrays);
+                }
+                var material = (ShaderMaterial)_ghostMaterial.Duplicate();
+                material.SetShaderParameter("paper_ghost", true);
+                _ghostBatch = new PlanarEffectBatch(this, _paperGhostMesh, material, worldSpace: true);
+            }
+            _paperGhosts.Add((at, GhostSeconds));
+            return;
+        }
         var ghost = new MeshInstance3D { Mesh = _bellMesh, MaterialOverride = _ghostMaterial, TopLevel = true, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(ghost);
         ghost.GlobalTransform = at;
@@ -209,7 +279,18 @@ public partial class BellView : Node3D
         _bellMaterial = new ShaderMaterial { Shader = GD.Load<Shader>($"res://assets/shaders/{bellShader}.gdshader"), RenderPriority = 2 };
         var bell = _bellMesh = BakeBell();
         _ghostMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/bell_ghost.gdshader") };
-        _body.AddChild(new MeshInstance3D { Mesh = bell, MaterialOverride = _bellMaterial, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        var dome = new MeshInstance3D { Mesh = bell, MaterialOverride = _bellMaterial, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        _body.AddChild(dome);
+        if (HollowMoon)
+        {
+            _moonSurface.Add(dome);
+            PaperActorCanvas.Track(dome);
+        }
+        if (!HollowMoon && !Puppet && VisualStudy.Active && ArtLook.IsMinimal && !OS.GetCmdlineUserArgs().Contains("--spatial-actors"))
+        {
+            _paperBell = new PaperBellView { Source = dome, AllowProjectedView = PaperActorCanvas.Requested };
+            AddChild(_paperBell);
+        }
         // Her outline when something covers her: over everything, the kelp over her included (it draws at 3).
         _outlineMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/clementine_outline.gdshader"), RenderPriority = 5 };
         if (!HollowMoon)
@@ -217,27 +298,16 @@ public partial class BellView : Node3D
 
         string strandShader = HollowMoon ? "hollow_moon_strands" : "clementine_trail";
         _strandMaterial = new ShaderMaterial { Shader = GD.Load<Shader>($"res://assets/shaders/{strandShader}.gdshader"), RenderPriority = 1 };
+        _paperRibbons = _paperBell is not null;
+        if (_paperRibbons) _strandMaterial.SetShaderParameter("paper_ribbon", true);
         _strandMesh = new ArrayMesh();
         _strandArrays.Resize((int)Mesh.ArrayType.Max);
         // The strands live in world space: they trail where she has been, not where she is.
-        AddChild(new MeshInstance3D { Mesh = _strandMesh, MaterialOverride = _strandMaterial, TopLevel = true, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = 8f });
+        var ribbons = new MeshInstance3D { Mesh = _strandMesh, MaterialOverride = _strandMaterial, TopLevel = true,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = 8f };
+        AddChild(ribbons);
+        PaperActorCanvas.Track(ribbons);
         SetArm(AdventureTuning.ArmBase);
-        for (int k = 0; k < Hairs; k++)
-        {
-            // All round the margin, a little uneven, as a real fringe is.
-            float a = (k + 0.6f * Hash(k + 300)) * Mathf.Tau / Hairs;
-            _strands.Add(new Strand
-            {
-                Angle = a,
-                Length = 0.08f + 0.065f * Hash(k),
-                RootWidth = 0.02f,
-                TipWidth = 0.007f,
-                Stiffness = 2.4f,
-                Rest = new Vector3(Mathf.Cos(a), -0.3f, Mathf.Sin(a)).Normalized(),
-                Pos = new Vector3[4],
-                Prev = new Vector3[4],
-            });
-        }
         for (int k = 0; k < Fibers; k++)
         {
             // Long hair-thin tentacles from the margin, between the arms: optical fibres trailing far behind her.
@@ -294,15 +364,17 @@ public partial class BellView : Node3D
         var sphere = new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 32, Rings = 16 };
         var shieldMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/plane_bubble.gdshader"), RenderPriority = 3 };
         shieldMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("tint"), new Color(0.75f, 0.92f, 1f));
-        _shield = new MeshInstance3D { Mesh = sphere, MaterialOverride = shieldMaterial, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        _shieldFilm = new BubbleFilm(sphere, shieldMaterial);
+        _shield = new MeshInstance3D { Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(_shield);
         // Pearl Diver's charge: the light she gathers to throw, the same lantern as her bubbles (one substance).
         _chargeMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/light_shot.gdshader"), RenderPriority = 3 };
         _chargeOrb = new MeshInstance3D { Mesh = new QuadMesh { Size = Vector2.One }, MaterialOverride = _chargeMaterial, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(_chargeOrb);
-        _splatter = new OctoShoots.Game.Fx.FxParticles(640, additive: false) { TopLevel = true };
+        PaperActorCanvas.Track(_chargeOrb);
+        _splatter = new OctoShoots.Game.Fx.FxParticles(640, additive: false) { TopLevel = true, CanvasCombat = true };
         AddChild(_splatter);
-        _splatterGlow = new OctoShoots.Game.Fx.FxParticles(256, additive: true) { TopLevel = true };
+        _splatterGlow = new OctoShoots.Game.Fx.FxParticles(256, additive: true) { TopLevel = true, CanvasCombat = true };
         AddChild(_splatterGlow);
         _inkMaterial = new StandardMaterial3D
         {
@@ -411,6 +483,13 @@ public partial class BellView : Node3D
         // Her dash's afterimages (top level: the world's own place) move with it, and the next is laid on from where the
         // last now lies, not strewn back across the jump.
         foreach (var (ghost, _) in _ghosts) ghost.GlobalPosition += by;
+        for (int i = 0; i < _paperGhosts.Count; i++)
+        {
+            var (pose, life) = _paperGhosts[i];
+            pose.Origin += by;
+            _paperGhosts[i] = (pose, life);
+        }
+        DrawPaperGhosts();
         if (_lastGhost is { } last) _lastGhost = last with { Origin = last.Origin + by };
         var camera = GetViewport().GetCamera3D();
         if (camera != null) DrawStrands(camera.GlobalPosition);
@@ -454,13 +533,12 @@ public partial class BellView : Node3D
         var l = new Vector4(light.R, light.G, light.B, 1f);
         bool tipsSet = true;
         int gonads = Mathf.Max(0, System.Array.IndexOf(OctoShoots.Core.Saves.JellyNames.Symbols, look.Gonads));
-        foreach (var m in new[] { _bellMaterial, _strandMaterial })
-        {
-            m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("own_body"), b);
-            m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("own_light"), l);
-        }
+        PaintBell("own_body", b);
+        PaintBell("own_light", l);
+        _strandMaterial.SetShaderParameter("own_body", b);
+        _strandMaterial.SetShaderParameter("own_light", l);
         _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("own_tips"), new Vector4(tips.R, tips.G, tips.B, tipsSet ? 1f : 0f));
-        _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("own_gonads"), gonads);
+        PaintBell(OctoShoots.Game.Fx.SN.Of("own_gonads"), gonads);
     }
 
     Color GlowNow => _ownGlow ?? Glow;
@@ -573,20 +651,23 @@ public partial class BellView : Node3D
         }
         // Diving, she turns head-first (apex down), leaning south so the camera sees her turn.
         if (DiveTurn > 0f) _body.Basis = new Basis(Vector3.Right, -DiveTurn * Mathf.Pi * 0.85f) * _body.Basis;
+        // (0.334.0) Hurt, her bell flinches: it draws in at once (most at about a tenth of a second) and opens again
+        // as the hurt fades (_hurt 1 → 0 over ~0.45 s).
+        if (_hurt > 0f) _body.Basis = _body.Basis.Scaled(Vector3.One * (1f - HurtShrink * Mathf.Sin(Mathf.Pi * Mathf.Sqrt(1f - _hurt))));
 
-        _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("pulse"), _pulse);
+        PaintBell(OctoShoots.Game.Fx.SN.Of("pulse"), _pulse);
         // Covered, the outline comes quickly; uncovered, it lingers a moment.
         _outline = Mathf.MoveToward(_outline, Covered ? 1f : 0f, h * (Covered ? 8f : 3f));
         _outlineMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("pulse"), _pulse);
         _outlineMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("shown"), _outline * _outline * (3f - 2f * _outline));
-        _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("wave"), _phase < 0.55f ? _phase / 0.55f : 1.3f);
-        _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("hurt"), _hurt);
-        _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("ink"), _inkGhost);
+        PaintBell(OctoShoots.Game.Fx.SN.Of("wave"), _phase < 0.55f ? _phase / 0.55f : 1.3f);
+        PaintBell(OctoShoots.Game.Fx.SN.Of("hurt"), _hurt);
+        PaintBell(OctoShoots.Game.Fx.SN.Of("ink"), _inkGhost);
         _reserve = Mathf.Min(1f, _reserve + Rekindle * h);
         // Clinging murklings drink her glow (each a little); never dark.
         float drunk = 1f - 0.1f * world.Clingers - 0.03f * world.LesserClingers;
         _breath = Mathf.Lerp(_breath, (0.85f + 0.15f * _reserve) * Mathf.Max(drunk, 0.65f), 1f - Mathf.Exp(-8f * h));
-        _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("breath"), _breath * (0.35f + 0.65f * _life));
+        PaintBell(OctoShoots.Game.Fx.SN.Of("breath"), _breath * (0.35f + 0.65f * _life));
         SyncVitals(world, h);
         _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("hurt"), _hurt);
         _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("ink"), _inkGhost);
@@ -624,13 +705,12 @@ public partial class BellView : Node3D
         if (camera != null) DrawStrands(camera.GlobalPosition);
         SyncInk(world);
         if (Part < 0) SyncDrains(world, h);
-        var cam = GetViewport().GetCamera3D();
-        if (cam != null)
+        if (camera != null)
         {
-            _splatter.Tick(dt, cam.GlobalBasis);
-            _splatterGlow.Tick(dt, cam.GlobalBasis);
+            _splatter.Tick(dt, camera.GlobalBasis);
+            _splatterGlow.Tick(dt, camera.GlobalBasis);
         }
-        SyncShield(p, h);
+        SyncShield(p, h, camera);
         SyncCharge(p);
         if (Part < 0 && !Puppet) SyncGlowPool(world);
     }
@@ -684,10 +764,10 @@ public partial class BellView : Node3D
                 foreach (var (name, i) in new[] { ("mimic_c0", 0), ("mimic_c1", 1), ("mimic_c2", 2) })
                 {
                     var c = Color.FromHtml(look.Colors[Mathf.Min(i, look.Colors.Count - 1)]);
-                    _bellMaterial.SetShaderParameter(name, c);
+                    PaintBell(name, c);
                     if (i < 2) _strandMaterial.SetShaderParameter(name, c);
                 }
-                _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("mimic_icon"), (int)look.Icon);
+                PaintBell(OctoShoots.Game.Fx.SN.Of("mimic_icon"), (int)look.Icon);
             }
             float k = Mathf.Clamp(ritual.Ritual / PearlRitual.Mimic, 0f, 1f);
             _mimic = k * k * (3f - 2f * k);
@@ -714,18 +794,18 @@ public partial class BellView : Node3D
         if (_prism > 0f)
         {
             var c = PrismColour;
-            _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("mimic_c0"), c.Darkened(0.35f));
-            _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("mimic_c1"), c);
-            _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("mimic_c2"), c.Lightened(0.45f));
-            _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("mimic_pattern"), 7);
+            PaintBell(OctoShoots.Game.Fx.SN.Of("mimic_c0"), c.Darkened(0.35f));
+            PaintBell(OctoShoots.Game.Fx.SN.Of("mimic_c1"), c);
+            PaintBell(OctoShoots.Game.Fx.SN.Of("mimic_c2"), c.Lightened(0.45f));
+            PaintBell(OctoShoots.Game.Fx.SN.Of("mimic_pattern"), 7);
             _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("mimic_c0"), c.Darkened(0.2f));
             _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("mimic_c1"), c.Lightened(0.3f));
             mimic = Mathf.Max(mimic, _prism);
             // The ritual's colours are put back when it next wears a pearl.
             _wearing = null;
         }
-        _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("mimic"), mimic);
-        _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("burst"), _burst);
+        PaintBell(OctoShoots.Game.Fx.SN.Of("mimic"), mimic);
+        PaintBell(OctoShoots.Game.Fx.SN.Of("burst"), _burst);
         _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("mimic"), mimic);
         _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("burst"), _burst);
         // The pulse of light: her glow flares far out and falls back.
@@ -741,7 +821,7 @@ public partial class BellView : Node3D
         _light.OmniRange *= 0.55f + 0.45f * Aura;
         _halo.LightEnergy *= Mathf.Min(Aura, 1f);
         _light.Visible = _halo.Visible = CastsLight || Puppet;
-        _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("glow"), Mathf.Lerp(0.28f, on, lit));
+        PaintBell(OctoShoots.Game.Fx.SN.Of("glow"), Mathf.Lerp(0.28f, on, lit));
         _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("glow"), Mathf.Lerp(0.2f, on, lit));
     }
 
@@ -757,19 +837,20 @@ public partial class BellView : Node3D
     void SyncVitals(PlaneWorld world, float h)
     {
         _points = Mathf.MoveToward(_points, 0f, h * 3f);
-        _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("points"), _points);
-        _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("health"), 1f);
-        _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("charge"), -1f);
-        _bellMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("snuff"), 0f);
+        PaintBell(OctoShoots.Game.Fx.SN.Of("points"), _points);
+        PaintBell(OctoShoots.Game.Fx.SN.Of("health"), 1f);
+        PaintBell(OctoShoots.Game.Fx.SN.Of("charge"), -1f);
+        PaintBell(OctoShoots.Game.Fx.SN.Of("snuff"), 0f);
     }
 
     /// <summary>Bubble Shield: it swells round her, shimmers, wobbles when it turns a hit, and flickers before it goes.</summary>
-    void SyncShield(PlaneBody p, float h)
+    void SyncShield(PlaneBody p, float h, Camera3D? camera)
     {
         _shieldShown = Mathf.MoveToward(_shieldShown, p.ShieldTimer > 0f ? 1f : 0f, h * 7f);
         _ripple = Mathf.MoveToward(_ripple, 0f, h * 4f);
         _shield.Visible = _shieldShown > 0.01f;
         if (!_shield.Visible) return;
+        _shieldFilm.Show(_shield, PlanarEffects.PickupsActive(camera));
         float flicker = p.ShieldTimer is > 0f and < 0.7f ? 0.55f + 0.45f * Mathf.Sin(_time * 38f) : 1f;
         float wobble = 0.1f * _ripple * Mathf.Sin(_time * 30f);
         float r = 1.05f * (0.55f + 0.45f * _shieldShown);
@@ -829,9 +910,8 @@ public partial class BellView : Node3D
         return new Vector3(rho * Mathf.Cos(a), -0.04f * pulse, rho * Mathf.Sin(a));
     }
 
-    static ArrayMesh BakeBell()
+    internal static ArrayMesh BakeBell(int rings = 26, int segments = 112)
     {
-        const int rings = 26, segments = 112;
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
         for (int i = 0; i <= rings; i++)
@@ -1000,14 +1080,45 @@ public partial class BellView : Node3D
             _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("bell_centre"), bell.Origin);
             _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("bell_radius"), BellRadius * bell.Basis.Scale.X);
         }
-        int need = 0;
-        foreach (var st in _strands) need += (st.Pos.Length - 1) * 6;
+        // The Moon reads one colour per ribbon. Share each pair of vertices across its neighbouring segments.
+        bool indexed = HollowMoon && _paperRibbons;
+        int need = 0, indexCount = 0;
+        foreach (var st in _strands)
+        {
+            int faces = (st.Pos.Length - 1) * 6;
+            need += indexed ? st.Pos.Length * 2 : faces;
+            if (indexed) indexCount += faces;
+        }
         if (_strandAt.Length != need)
         {
             _strandAt = new Vector3[need];
             _strandColour = new Color[need];
             _strandUv = new Vector2[need];
             _strandUv2 = new Vector2[need];
+        }
+        if (_paperRibbons && _ribbonPlane.Length != need)
+        {
+            _ribbonPlane = new Vector2[need];
+            _ribbonDepth = new float[need * (PaperActorCanvas.Requested ? 3 : 1)];
+        }
+        if (indexed && _moonRibbonIndices.Length != indexCount)
+        {
+            _moonRibbonIndices = new int[indexCount];
+            int first = 0, index = 0;
+            foreach (var strand in _strands)
+            {
+                for (int i = 0; i + 1 < strand.Pos.Length; i++)
+                {
+                    int left = first + i * 2;
+                    _moonRibbonIndices[index++] = left;
+                    _moonRibbonIndices[index++] = left + 1;
+                    _moonRibbonIndices[index++] = left + 3;
+                    _moonRibbonIndices[index++] = left;
+                    _moonRibbonIndices[index++] = left + 3;
+                    _moonRibbonIndices[index++] = left + 2;
+                }
+                first += strand.Pos.Length * 2;
+            }
         }
         int v = 0;
         for (int strand = 0; strand < _strands.Count; strand++)
@@ -1028,7 +1139,12 @@ public partial class BellView : Node3D
                 Vector3 side = tangent.Cross(eye - points[i]);
                 side = side.LengthSquared() > 1e-10f ? side.Normalized() : Vector3.Right;
                 Vector3 l = points[i] - side * width * 0.5f, r = points[i] + side * width * 0.5f;
-                if (i > 0)
+                if (indexed)
+                {
+                    Vertex(l, f, 0f);
+                    Vertex(r, f, 1f);
+                }
+                else if (i > 0)
                 {
                     float f0 = (float)(i - 1) / (count - 1);
                     Vertex(lastL, f0, 0f);
@@ -1048,16 +1164,51 @@ public partial class BellView : Node3D
                 _strandColour[v] = new Color(turn, color.G, color.B, color.A);
                 _strandUv[v] = new Vector2(along, across);
                 _strandUv2[v] = kind;
+                if (_paperRibbons)
+                {
+                    _ribbonPlane[v] = new Vector2(at.X, at.Z);
+                    if (PaperActorCanvas.Requested)
+                    {
+                        _ribbonDepth[v * 3] = at.Y;
+                        _ribbonDepth[v * 3 + 1] = kind.X;
+                        _ribbonDepth[v * 3 + 2] = kind.Y;
+                    }
+                    else _ribbonDepth[v] = at.Y;
+                }
                 _strandAt[v++] = at;
             }
         }
         _strandMesh.ClearSurfaces();
         if (need == 0) return;
-        _strandArrays[(int)Mesh.ArrayType.Vertex] = _strandAt;
+        Mesh.ArrayFormat ribbonFormat = 0;
+        if (_paperRibbons)
+        {
+            _strandArrays[(int)Mesh.ArrayType.Vertex] = _ribbonPlane;
+            _strandArrays[(int)Mesh.ArrayType.Custom0] = _ribbonDepth;
+            ribbonFormat = PaperActorCanvas.Requested
+                ? PaperActorCanvas.HeightAndStyle
+                : PlanarEffects.HeightChannelFormat;
+            Vector3 low = _strandAt[0], high = low;
+            foreach (var point in _strandAt)
+            {
+                low = low.Min(point);
+                high = high.Max(point);
+            }
+            var bounds = new Aabb(low, high - low).Grow(0.01f);
+            if (PaperActorCanvas.Requested)
+                bounds = bounds.Expand(new Vector3(low.X, low.Z, 0f)).Expand(new Vector3(high.X, high.Z, 0f));
+            _strandMesh.CustomAabb = bounds;
+        }
+        else
+        {
+            _strandArrays[(int)Mesh.ArrayType.Vertex] = _strandAt;
+            _strandArrays[(int)Mesh.ArrayType.Custom0] = default(Variant);
+        }
+        _strandArrays[(int)Mesh.ArrayType.Index] = indexed ? Variant.From(_moonRibbonIndices) : default;
         _strandArrays[(int)Mesh.ArrayType.Color] = _strandColour;
         _strandArrays[(int)Mesh.ArrayType.TexUV] = _strandUv;
         _strandArrays[(int)Mesh.ArrayType.TexUV2] = _strandUv2;
-        _strandMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, _strandArrays);
+        _strandMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, _strandArrays, flags: ribbonFormat);
     }
 
     float RibbonWidth(Strand strand, float along, out float twist)

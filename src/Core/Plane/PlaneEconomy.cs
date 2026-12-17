@@ -26,6 +26,14 @@ public static class PlaneEconomyTuning
     public static int PriceOf(int quality) => 50 + 25 * Math.Clamp(quality, 0, 4);
     /// <summary>The shop's stand slots, left to right: the pearl and her light bombs (0.247.0; the heart gone, 0.256.0).</summary>
     public const int PearlSlot = 0, BombSlot = 1, Slots = 2;
+    /// <summary>How far a reef shop's crystals stand from its middle (m), by the wall of its chamber (5–6 m round).</summary>
+    public const float ShopCrystalOut = 4.2f;
+    /// <summary>A reef shop's crystals' colours (linear RGB): four of these, never twice.</summary>
+    public static readonly Vector3[] ShopCrystalColours =
+    [
+        new(1f, 0.18f, 0.32f), new(1f, 0.55f, 0.08f), new(0.2f, 1f, 0.35f), new(0.1f, 0.85f, 1f),
+        new(0.25f, 0.4f, 1f), new(0.62f, 0.25f, 1f), new(1f, 0.25f, 0.85f), new(0.75f, 1f, 0.15f),
+    ];
     /// <summary>A stand sells when she touches it.</summary>
     public const float StandReach = 0.7f;
 }
@@ -159,6 +167,26 @@ public sealed partial class PlaneWorld
             Stands.Add(new ShopStand { Kind = StandKind.Pearl, ItemId = id, Price = price, Position = Slot(PlaneEconomyTuning.PearlSlot) });
         }
         Stands.Add(new ShopStand { Kind = StandKind.LightBombs, Price = LightBombTuning.Price, Position = Slot(PlaneEconomyTuning.BombSlot) });
+        if (Map.FiniteReef) shop.Crystals = ShopCrystals(facing, rng);
+    }
+
+    /// <summary>
+    /// (0.292.0) A reef shop's four crystals, lighting its round chamber: by its wall a quarter round apart, each off
+    /// the tunnel's mouth (at its diagonals, give or take 15°), each a different colour of ShopCrystalColours.
+    /// </summary>
+    static (Vector2 Offset, Vector3 Colour)[] ShopCrystals(Vector2 facing, Rng rng)
+    {
+        var colours = PlaneEconomyTuning.ShopCrystalColours.ToList();
+        float toward = MathF.Atan2(facing.Y, facing.X);
+        var crystals = new (Vector2, Vector3)[4];
+        for (int i = 0; i < 4; i++)
+        {
+            float a = toward + MathF.PI * (0.25f + 0.5f * i) + rng.Range(-0.26f, 0.26f);
+            int pick = rng.Int(colours.Count);
+            crystals[i] = (new Vector2(MathF.Cos(a), MathF.Sin(a)) * PlaneEconomyTuning.ShopCrystalOut, colours[pick]);
+            colours.RemoveAt(pick);
+        }
+        return crystals;
     }
 
     /// <summary>

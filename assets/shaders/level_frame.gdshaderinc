@@ -143,9 +143,13 @@ float lf_see_rim(vec3 world, vec3 cam) {
 const vec3 LF_SEE_RIM = vec3(0.26, 0.27, 0.3);
 
 // True where the portal hides this pixel; its edge dissolves over a few metres.
-bool lf_portal_cut(vec3 world, vec2 frag) {
-	if (portal.w < 0.5) return false;
-	float inside = 1.0 - smoothstep(-3.0, 3.0, distance(world.xz, portal.xy) - portal.z);
+bool lf_portal_cut(vec3 world, vec2 frag, vec4 cut) {
+	if (cut.w < 0.5) return false;
+	float inside = 1.0 - smoothstep(-3.0, 3.0, distance(world.xz, cut.xy) - cut.z);
 	float t = lf_dither(frag);
-	return portal.w < 1.5 ? inside > t : 1.0 - inside > t;
+	return cut.w < 1.5 ? inside > t : 1.0 - inside > t;
+}
+
+bool lf_portal_cut(vec3 world, vec2 frag) {
+	return lf_portal_cut(world, frag, portal);
 }

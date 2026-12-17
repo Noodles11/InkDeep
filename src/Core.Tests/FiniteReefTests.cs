@@ -85,6 +85,7 @@ public sealed class FiniteReefTests
                 Assert.Empty(dives);
                 Assert.All(places, p => Assert.Equal(PoiKind.Secret, p.Kind));
                 Assert.Contains(Cells(reef.Boss), wet);
+                Assert.Null(reef.Arena(band));
                 float screens = wet.Count * ReefField.Cell * ReefField.Cell / (48f * 32f);
                 Assert.InRange(screens, 2.4f, 3.7f);
                 continue;
@@ -95,6 +96,19 @@ public sealed class FiniteReefTests
             for (int j = i + 1; j < dives.Count; j++)
                 Assert.True(Vector2.Distance(dives[i], dives[j]) >= PlaceRules.SameKindApart);
             Assert.True(places.Any(p => p.Kind == PoiKind.Shop && p.Facing is not null), $"Depth {band} has a carved shop.");
+            Assert.Single(places, p => p.Kind == PoiKind.Shop);
+            // (0.288.0) Its boss arena: a round clearing she can swim into, apart from her landings, the shafts and the places.
+            var arena = Assert.IsType<ReefArena>(reef.Arena(band));
+            for (int i = 0; i < 16; i++)
+            {
+                float a = i * MathF.Tau / 16f;
+                var rim = (arena.At + new Vector2(MathF.Cos(a), MathF.Sin(a)) * (arena.Radius - 2f)) / ReefField.Cell;
+                Assert.True(reef.Sample((long)MathF.Round(rim.X), (long)MathF.Round(rim.Y), height) < 0f, $"Depth {band}: the arena is open water");
+            }
+            Assert.Contains(Cells(arena.At), wet);
+            var landings = band == 1 ? new[] { reef.Start(1) } : reef.DiveSites(band - 1).ToArray();
+            Assert.All(landings.Concat(dives), at => Assert.True(Vector2.Distance(at, arena.At) >= arena.Radius + 6f, $"Depth {band}: {at} by the arena"));
+            Assert.All(places, p => Assert.True(Vector2.Distance(p.At, arena.At) >= arena.Radius + p.Radius + 2f, $"Depth {band}: {p.Kind} in the arena"));
             Assert.True(places.Any(p => p.Kind == PoiKind.TreasureCave && p.Facing is not null), $"Depth {band} has a carved clam shelf.");
             foreach (var site in dives)
             {
@@ -137,6 +151,48 @@ public sealed class FiniteReefTests
             // And a shelf of rock right under it, at the step below her plane.
             Assert.True(reef.Sample((long)MathF.Round(at.X), (long)MathF.Round(at.Y), y + 1) > 0f, $"{where}: on a shelf");
         }
+    }
+
+    [Theory]
+    [InlineData(0L)]
+    [InlineData(4321L)]
+    [InlineData(59862L)]
+    [InlineData(1L << 30)]
+    // (0.292.0) The shop is a round chamber deep in the rock, reached only by a very narrow tunnel from the sea.
+    public void TheShopIsARoundChamberInTheRockAtTheEndOfANarrowTunnel(long seed)
+    {
+        var reef = FiniteReef.For((ulong)seed);
+        int chambers = 0;
+        for (int band = 1; band < Crossover.FinalDepth; band++)
+        {
+            int y = band * Steps;
+            var place = Assert.Single(reef.Places(band), p => p.Kind == PoiKind.Shop);
+            // (The rare alcove, where no tunnel fits, is 7.2 or 5.7 m.)
+            if (place.Radius > 6.01f || place.Radius < 4.99f) continue;
+            chambers++;
+            var facing = Assert.NotNull(place.Facing);
+            var at = place.At / ReefField.Cell;
+            float radius = place.Radius / ReefField.Cell;
+            var side = new Vector2(-facing.Y, facing.X);
+            float Density(Vector2 c) => reef.Sample((long)MathF.Round(c.X), (long)MathF.Round(c.Y), y);
+            string where = $"depth {band} at {place.At}";
+            // Round: open water to within a cell of its rim all round; rock a cell past it but at its tunnel.
+            for (int i = 0; i < 24; i++)
+            {
+                float a = i * MathF.Tau / 24f;
+                var way = new Vector2(MathF.Cos(a), MathF.Sin(a));
+                Assert.True(Density(at + way * (radius - 1f)) < 0f, $"{where}: open at {a:0.00}");
+                if (Vector2.Dot(way, facing) < 0.8f) Assert.True(Density(at + way * (radius + 1f)) > 0f, $"{where}: walled at {a:0.00}");
+            }
+            // Its tunnel: water out along its line, rock a cell to each side, two cells of it at least, to the sea.
+            int narrow = 0;
+            var cell = at + facing * MathF.Ceiling(radius);
+            for (; narrow < 12 && Density(cell + side) > 0f && Density(cell - side) > 0f; narrow++, cell += facing)
+                Assert.True(Density(cell) < 0f, $"{where}: the tunnel is open {narrow} cells out");
+            Assert.True(narrow >= 2, $"{where}: a tunnel {narrow} cells long");
+            Assert.True(Density(cell) < 0f, $"{where}: the tunnel opens on the sea");
+        }
+        Assert.True(chambers >= 8, $"{chambers} chambers");
     }
 
     [Theory]

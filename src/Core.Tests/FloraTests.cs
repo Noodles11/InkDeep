@@ -55,14 +55,26 @@ public class FloraTests
     [Fact]
     public void A_level_has_light_rooms_of_its_biome_s_plants_and_loose_plants()
     {
-        foreach (var biome in new[] { Biome.SunlitReef, Biome.KelpForest, Biome.AlienWreckage })
+        var w = World(Biome.SunlitReef);
+        var (kind, count, _) = FloraTuning.For(Biome.SunlitReef);
+        Assert.NotEmpty(w.LightRooms);
+        Assert.All(w.LightRooms, r => Assert.True(r.Plants.Count == count && r.Plants.All(p => p.Kind == kind)));
+        Assert.Contains(w.Flora, f => f.Room < 0);
+    }
+
+    [Fact]
+    public void The_dormant_plants_are_never_placed()
+    {
+        // (Shy anemone, giant kelp, sunflower sponge, night lily and fluorescent coral stay in the code: 0.287.0.)
+        foreach (var biome in new[] { Biome.SunlitReef, Biome.KelpForest, Biome.Shipwreck, Biome.SunkenRuins, Biome.AlienWreckage, Biome.DrownedTemple, Biome.Atlantis })
         {
             var w = World(biome);
-            var (kind, count, _) = FloraTuning.For(biome);
-            Assert.NotEmpty(w.LightRooms);
-            Assert.All(w.LightRooms, r => Assert.True(r.Plants.Count == count && r.Plants.All(p => p.Kind == kind)));
-            Assert.Contains(w.Flora, f => f.Room < 0);
+            Assert.DoesNotContain(w.Flora, f => FloraTuning.Dormant(f.Kind));
+            Assert.All(w.LightRooms, r => Assert.DoesNotContain(r.Plants, p => FloraTuning.Dormant(p.Kind)));
         }
+        Assert.False(FloraTuning.Dormant(FloraKind.SunAnemone));
+        Assert.True(new[] { FloraKind.ShyAnemone, FloraKind.GiantKelp, FloraKind.SunflowerSponge, FloraKind.NightLily, FloraKind.FluorCoral }
+            .All(FloraTuning.Dormant));
     }
 
     [Fact]

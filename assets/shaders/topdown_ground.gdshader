@@ -8,10 +8,13 @@ render_mode cull_back;
 #include "res://assets/shaders/reef_surface.gdshaderinc"
 #include "res://assets/shaders/reef_density.gdshaderinc"
 
+instance uniform bool paper_canvas : instance_index(1) = false;
+instance uniform bool paper_scenery : instance_index(2) = false;
 uniform bool paper_sheets = false;
 uniform bool debug_normals = false;
 /// The see floor (no longer laid: the cut never takes the floor).
-instance uniform float see_floor = 0.0;
+// (Index 0 as in passage_shoreline, drawn on the same tiles: else Godot warns each frame and one of them reads it wrong.)
+instance uniform float see_floor : instance_index(0) = 0.0;
 
 // The cap (the cutout's inside), as the old cave chart was inked: solid near-black (see_cap), a fine-liner along its
 // edge, and bundles of long hatching strokes in a band inside it along the edge (see_line; see_band metres deep, the
@@ -52,6 +55,7 @@ varying vec3 world;
 varying vec3 world_normal;
 
 void vertex() {
+	if (paper_scenery) VERTEX = vec3(VERTEX.x, CUSTOM0.x, VERTEX.y);
 	is_cap = abs(COLOR.a - 0.5) < 0.1 ? 1.0 : 0.0;
 	cap_in = COLOR.r * CAP_DEPTH;
 	is_volume_cap = is_cap > 0.5 && COLOR.b > 0.75 ? 1.0 : 0.0;
@@ -64,6 +68,7 @@ void vertex() {
 		VERTEX.y = cut;
 		grid_position = vec3(VERTEX.x / 2.0, -cut / 7.0, VERTEX.z / 2.0);
 	}
+	if (paper_canvas && is_cap < 0.5 && MODEL_MATRIX[3].y + VERTEX.y < reef_plane_y - 0.01) VERTEX.xz = vec2(0.0);
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
@@ -156,8 +161,9 @@ void fragment() {
 	if (lf_portal_cut(world, FRAGCOORD.xy)) discard;
     if (paper_sheets && is_cap < 0.5) {
         if (world.y < reef_plane_y - reef_view.x || world.y > reef_plane_y + reef_view.y) discard;
-        // A red patch was proven solid on the worker. Mixed patches and secret covers sample the live contour.
-        if (COLOR.r < 0.5 && reef_section_density_smooth(density_field, grid_position, MODEL_MATRIX[3].y) < 0.0) discard;
+        // Every patch samples the live contour (0.281.0: the ones proven solid on the worker were drawn whole and stood past
+        // it in sharp squares).
+        if (reef_section_density_smooth(density_field, grid_position, MODEL_MATRIX[3].y) < 0.0) discard;
     }
 	// Keep the low lip of the enclosed reef solid while overhead rock can still reveal the swimmer.
 	if (!IN_SHADOW_PASS) {

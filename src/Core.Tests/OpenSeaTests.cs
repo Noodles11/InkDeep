@@ -179,7 +179,8 @@ public class OpenSeaTests
     }
 
     [Fact]
-    public void Streamed_springs_reserve_their_spacing_when_parked()
+    // (0.288.0) A level's one spring is its arrival route's: the tiles bring none, and a second never comes near it.
+    public void A_level_has_one_spring_from_its_route_and_the_tiles_bring_none()
     {
         var map = new LevelMap { Seed = 11UL, Templated = true, Shaft = new Shaft(new Vector2(-100f), Vector2.UnitX, 1f, 1f) };
         Array.Fill(map.Heights, -2f);
@@ -188,25 +189,17 @@ public class OpenSeaTests
         var world = new PlaneWorld(map, new Tuning(), options: new PlaneOptions { OpenSea = true });
         var tile = new Vector2(ReefField.Tile);
         world.AddSeaLife(Vector2.Zero, tile, Vector2.Zero, null);
+        Assert.Empty(world.Springs);
+        var route = new SeaRoute(SeaRouteKind.Spring, new Vector2(40f), -2f);
+        world.AddSeaRoute(route, Vector2.Zero);
         var spring = Assert.Single(world.Springs);
-        var springAt = spring.Position;
-        var nearby = new SeaRoute(SeaRouteKind.Spring, springAt + Vector2.UnitX * 14f, -2f);
-        world.AddSeaRoute(nearby, Vector2.Zero);
+        world.AddSeaRoute(route with { At = route.At + Vector2.UnitX * 14f }, Vector2.Zero);
         Assert.Same(spring, Assert.Single(world.Springs));
 
         var by = Vector2.UnitX * ReefField.Tile;
         world.ShiftWindow(by);
-        Assert.Empty(world.Springs);
-        world.AddSeaRoute(nearby, by);
-        Assert.Empty(world.Springs);
-        var distant = new SeaRoute(SeaRouteKind.Spring, springAt + Vector2.UnitX * (PlaceRules.SameKindApart + 1f), -2f);
-        world.AddSeaRoute(distant, by);
-        Assert.Single(world.Springs);
-        world.ShiftWindow(-by);
-        world.AddSeaLife(Vector2.Zero, tile, Vector2.Zero, null);
-        Assert.Equal(2, world.Springs.Count);
-        Assert.Equal(springAt, spring.Position);
-        Assert.Contains(spring, world.Springs);
+        world.AddSeaLife(Vector2.Zero, tile, by, null);
+        Assert.Same(spring, Assert.Single(world.Springs));
     }
 
     [Fact]

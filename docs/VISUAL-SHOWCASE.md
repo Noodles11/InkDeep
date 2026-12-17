@@ -57,7 +57,7 @@ between).
   in drifting patches on the walls' tops and ledges, and in a band along their feet at the edge of the open floor, on
   Poisson disks (`PoissonTile`) so they never pile on one another nor fall in rows.
 
-- **Wakes** (`WakeField`, `topdown_post`'s `wake_map`, 0.184.0): swimmers, the snapping arm, projectiles, rising
+- **Wakes** (`WakeField`, `topdown_post`'s `wake_map`, 0.184.0; baked on a worker thread since 0.281.0): swimmers, the snapping arm, projectiles, rising
   bubbles and drifting pickups leave a soft V of disturbed water and a faint shimmer through its centre. Wider
   bodies disturb more water. Faster motion leaves a stronger, longer trail. Each mark fades from the point where it
   formed, so the wake trails behind a turn and settles after a stop. The map follows the camera's coverage, with

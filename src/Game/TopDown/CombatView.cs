@@ -15,6 +15,31 @@ namespace OctoShoots.Game.TopDown;
 public partial class CombatView : Node3D
 {
     readonly List<MeshInstance3D> _shots = new();
+    readonly List<PlanarEffectBatch.Mark> _paperTracers = new();
+    PlanarEffectBatch? _tracerBatch;
+    ArrayMesh? _paperNeedle, _paperOrb;
+    ShaderMaterial? _paperNeedleMaterial, _paperEnemyBolt;
+    readonly Dictionary<ShaderMaterial, ShaderMaterial> _paperOrbs = new();
+
+    ShaderMaterial PaperOrb(ShaderMaterial source)
+    {
+        if (_paperOrbs.TryGetValue(source, out var material)) return material;
+        material = (ShaderMaterial)source.Duplicate();
+        material.SetShaderParameter("paper_vertices", true);
+        _paperOrbs.Add(source, material);
+        return material;
+    }
+
+    static ArrayMesh NeedleSheet()
+    {
+        using var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = new[] { new Vector2(0f, 0.6f), new Vector2(0.15f, -0.6f), new Vector2(-0.15f, -0.6f) };
+        arrays[(int)Mesh.ArrayType.TexUV] = new[] { new Vector2(0.5f, 0f), Vector2.One, Vector2.Down };
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: Mesh.ArrayFormat.FlagUse2DVertices);
+        return mesh;
+    }
     readonly List<Node3D> _pearls = new();
     /// <summary>The shells lying in the reef: each a silver nautilus (NautilusShell), lying as it fell — turned at random
     /// in every axis — turning slowly about its own tilt, bobbing a little on the swim band.</summary>
@@ -105,25 +130,25 @@ public partial class CombatView : Node3D
         _needleMesh = PufferlingView.NeedleMesh();
         _needle = PufferlingView.NeedleMaterial();
         _herShot = Glow(new Color(1f, 0.85f, 0.65f));
-        _bubble = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/plane_bubble.gdshader") };
+        _bubble = new BubbleFilm(_unitSphere, new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/plane_bubble.gdshader") });
         _sparkMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/light_shot.gdshader"), RenderPriority = 2 };
         if (OctoShoots.Game.Fx.VisualStudy.Active)
             _tracerMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/passage_tracer.gdshader"), RenderPriority = 2 };
         _trails = new LightTrails();
         AddChild(_trails);
-        _fireworks = new FxParticles(1024, additive: true);
+        _fireworks = new FxParticles(1024, additive: true) { CanvasCombat = true };
         AddChild(_fireworks);
         _dust = new MagicParticles(1536);
         AddChild(_dust);
         _ink = new MagicParticles(1536);
         AddChild(_ink);
-        _afterimages = new FxParticles(1536, additive: true);
+        _afterimages = new FxParticles(1536, additive: true) { CanvasCombat = true };
         AddChild(_afterimages);
-        _wake = new FxParticles(400, additive: false, FxParticles.Bubble());
+        _wake = new FxParticles(400, additive: false, FxParticles.Bubble()) { CanvasCombat = true };
         AddChild(_wake);
-        _steam = new FxParticles(1536, additive: false);
+        _steam = new FxParticles(1536, additive: false) { CanvasCombat = true };
         AddChild(_steam);
-        _steamBubbles = new FxParticles(768, additive: false, FxParticles.Bubble());
+        _steamBubbles = new FxParticles(768, additive: false, FxParticles.Bubble()) { CanvasCombat = true };
         AddChild(_steamBubbles);
         _theirShot = Glow(new Color(1f, 0.25f, 0.3f));
         var orb = GD.Load<Shader>("res://assets/shaders/corruption_orb.gdshader");
@@ -154,7 +179,9 @@ public partial class CombatView : Node3D
     Node3D LightOrb(float size)
     {
         var node = new Node3D();
-        var shell = new MeshInstance3D { Mesh = _unitSphere, MaterialOverride = _bubble, Scale = Vector3.One * 0.34f * size, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        var shell = new MeshInstance3D { Scale = Vector3.One * 0.34f * size, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        _bubble.Show(shell, PlanarEffects.PickupsActive(GetViewport().GetCamera3D()));
+        _standFilms.Add(shell);
         shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("lantern"), 0.85f);
         shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("warmth"), 0.35f);
         shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("rainbow"), 0.4f);
@@ -301,11 +328,11 @@ public partial class CombatView : Node3D
                 a = new Color(look.Colors[0]);
                 b = new Color(look.Colors[^1]);
             }
-            node.AddChild(new MeshInstance3D
+            node.AddChild(PaperScenery.Surface(new MeshInstance3D
             {
                 Mesh = new SphereMesh { Radius = PearlRadius, Height = 2f * PearlRadius, RadialSegments = 24, Rings = 12 },
                 MaterialOverride = new StandardMaterial3D { AlbedoColor = a, EmissionEnabled = true, Emission = b, EmissionEnergyMultiplier = 1.4f, Roughness = 0.15f, Metallic = 0.3f, RimEnabled = true, Rim = 1f },
-            });
+            }));
             node.AddChild(new OmniLight3D { LightColor = b.Lerp(Colors.White, 0.3f), LightEnergy = WorldPearlLight, OmniRange = WorldPearlReach, ShadowEnabled = false });
         }
         else if (stand.Kind == StandKind.LightBombs)
@@ -339,6 +366,7 @@ public partial class CombatView : Node3D
         foreach (var st in _stands) st.QueueFree();
         _shells.Clear();
         _stands.Clear();
+        _standFilms.Clear();
         _prices.Clear();
         _shops.Clear();
         _shops.AddRange(world.Map.Pois.Where(p => p.Kind is PoiKind.Shop or PoiKind.CrabDeal or PoiKind.Shrine));
@@ -501,12 +529,12 @@ public partial class CombatView : Node3D
             ShaderMaterial? look_ = catalog is not null && catalog.TryGet(pearl.ItemId, out var def) ? (ShaderMaterial)OctoShoots.Game.Fx.PearlMaterials.Get(def).Duplicate() : null;
             // Glowing from within, but not so much that it burns white: its colours in their pattern must read.
             look_?.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("glow"), WorldPearlGlow);
-            node.AddChild(new MeshInstance3D
+            node.AddChild(PaperScenery.Surface(new MeshInstance3D
             {
                 Mesh = new SphereMesh { Radius = PearlRadius, Height = 2f * PearlRadius, RadialSegments = 24, Rings = 12 },
                 MaterialOverride = look_ is not null ? look_ : new StandardMaterial3D { AlbedoColor = a, EmissionEnabled = true, Emission = b, EmissionEnergyMultiplier = 1.4f, Roughness = 0.15f, Metallic = 0.3f, RimEnabled = true, Rim = 1f },
                 MaterialOverlay = LitOutline,
-            });
+            }));
             var light = new OmniLight3D { LightColor = b.Lerp(Colors.White, 0.3f), LightEnergy = WorldPearlLight, OmniRange = WorldPearlReach, ShadowEnabled = false };
             node.AddChild(light);
             AddChild(node);
@@ -557,7 +585,8 @@ void fragment() {
 
     readonly List<PopFx> _pops = new();
     readonly SphereMesh _unitSphere = new() { Radius = 1f, Height = 2f, RadialSegments = 20, Rings = 10 };
-    ShaderMaterial _bubble = null!;
+    BubbleFilm _bubble = null!;
+    readonly List<MeshInstance3D> _standFilms = new();
     /// <summary>Her shots of light: a camera-facing mote (light_shot.gdshader), their afterlight, and their fireworks.</summary>
     readonly QuadMesh _spark = new() { Size = Vector2.One };
     ShaderMaterial? _tracerMaterial;
@@ -718,7 +747,8 @@ void fragment() {
         AddChild(node);
         var impact = new Vector3(toward.X, 0.35f, toward.Y);
         impact = impact.LengthSquared() > 1e-6f ? impact.Normalized() : Vector3.Up;
-        var shell = new MeshInstance3D { Mesh = _unitSphere, MaterialOverride = _bubble, Scale = Vector3.One * radius, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        var shell = new MeshInstance3D { Scale = Vector3.One * radius, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        _bubble.Show(shell, PlanarEffects.PickupsActive(GetViewport().GetCamera3D()));
         shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("hole"), new Vector4(impact.X, impact.Y, impact.Z, 0f));
         shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("wobble"), 0.6f);
         shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("seed"), (float)GD.RandRange(0.0, 10.0));
@@ -764,7 +794,7 @@ void fragment() {
     /// lumen as big as the throw, drawn over her beam (light_mote's cut); one that drops at the end of its range dims as it
     /// falls. When one goes, its impact: her shot's, red and sized to it.
     /// </summary>
-    void DrawThrows(PlaneWorld world)
+    void DrawThrows(PlaneWorld world, bool planar)
     {
         if (_thrownIn != world) _thrown.Clear();
         _thrownIn = world;
@@ -780,6 +810,7 @@ void fragment() {
                 _corrupt.Add(made);
             }
             var view = _corrupt[n++];
+            LightMote.SelectMesh(view, planar);
             view.Visible = true;
             float drop = s.Airborne ? 0f : Mathf.Clamp(s.Fall / BlightTuning.ThrowFallSeconds, 0f, 1f);
             LightMote.SetCorrupt(view, new Vector3(s.Position.X, LevelMap.SwimBand + LightMote.Lift - drop * 0.6f, s.Position.Y),
@@ -834,23 +865,42 @@ void fragment() {
             // in a narrow spray (the harder, the more), a few sparks besides.
             var colour = HerColor.WeaponTint ?? (_world is { LightSet: true } ? BeamView.HandTint(_world) : HerColor.Light);
             _afterimages.Emit(point + Vector3.Up * 0.05f, Vector3.Zero, 0.07f, 0.5f, 0.15f, new Color(1.5f, 1.4f, 1.25f), colour with { A = 0f }, drag: 0f);
-            Spray(at, -toward, 12, 1f, colour);
-            for (int i = 0; i < 6; i++)
-            {
-                float a = _fireworks.RandRange(0f, Mathf.Tau);
-                var dir = (back * 0.9f + new Vector3(Mathf.Cos(a), _fireworks.RandRange(0.1f, 0.6f), Mathf.Sin(a))).Normalized();
-                _fireworks.Emit(point, dir * _fireworks.RandRange(2f, 5f), _fireworks.RandRange(0.12f, 0.25f), _fireworks.RandRange(0.05f, 0.09f), 0.01f,
-                    colour.Lerp(Colors.White, 0.4f), colour.Darkened(0.4f) with { A = 0f }, drag: 6f);
-            }
+            Splash(at, -toward, 1f, colour);
             AddBloom(at, 0.6f, 0.15f, 1f);
             return;
         }
-        for (int i = 0; i < 2; i++)
+        // (0.334.0) Run out: a small splash of its light, no motes of dust.
+        Splash(at, -toward, 0.35f, HerColor.WeaponTint ?? HerColor.Light);
+    }
+
+    /// <summary>
+    /// (0.334.0) Her shot splashes where it lands, like a drop striking water, in light: glowing streaks flung out in a
+    /// wide fan back off what it struck (<paramref name="back"/>, on her plane), the straightest flying furthest, and a
+    /// few short fat ones close in (k: the hit's strength, a plain hit's 1).
+    /// </summary>
+    void Splash(System.Numerics.Vector2 at, System.Numerics.Vector2 back, float k, Color colour)
+    {
+        if (back.LengthSquared() < 1e-6f) return;
+        var dir = System.Numerics.Vector2.Normalize(back);
+        var from = new Vector3(at.X, LevelMap.SwimBand + 0.25f, at.Y);
+        var hot = colour.Lerp(Colors.White, 0.45f);
+        int n = Mathf.Clamp(Mathf.RoundToInt(16f * Mathf.Sqrt(k)), 5, 28);
+        for (int i = 0; i < n; i++)
         {
-            float a = _dust.RandRange(0f, Mathf.Tau);
-            var scatter = new Vector3(Mathf.Cos(a), 0.45f, Mathf.Sin(a));
-            _dust.Emit(point, (back + 0.38f * scatter) * _dust.RandRange(0.8f, 2.3f),
-                _dust.RandRange(0.065f, 0.12f), 0.042f, drag: 7f);
+            // Across ±80°, the side ones slower: the fan of a splash, not a jet.
+            float side = _rng.RandfRange(-1f, 1f);
+            float angle = side * 1.4f;
+            var d = new Vector2(dir.X, dir.Y).Rotated(angle);
+            // (Flung 1–2.5 m: speed / drag.)
+            float speed = _rng.RandfRange(8f, 18f) * (1f - 0.45f * Mathf.Abs(side)) * (0.7f + 0.3f * Mathf.Min(k, 2f));
+            _trails.Streak(from, new Vector3(d.X, _rng.RandfRange(0.15f, 0.6f), d.Y) * speed, _rng.RandfRange(0.2f, 0.36f),
+                _rng.RandfRange(0.08f, 0.14f) * Mathf.Clamp(Mathf.Sqrt(k), 0.7f, 1.4f), i % 3 == 0 ? hot : colour, drag: _rng.RandfRange(6f, 8f));
+        }
+        for (int i = 0; i < Mathf.Max(2, Mathf.RoundToInt(4f * k)); i++)
+        {
+            var d = new Vector2(dir.X, dir.Y).Rotated(_rng.RandfRange(-1.1f, 1.1f));
+            _trails.Streak(from, new Vector3(d.X, _rng.RandfRange(0.3f, 0.8f), d.Y) * _rng.RandfRange(3f, 6f), _rng.RandfRange(0.18f, 0.28f),
+                _rng.RandfRange(0.14f, 0.2f) * Mathf.Clamp(Mathf.Sqrt(k), 0.7f, 1.4f), hot, drag: 8f);
         }
     }
 
@@ -1202,26 +1252,42 @@ void fragment() {
         LightCount = 0;
     }
 
-    void DrawTracer(int index, PlaneShot shot, ShaderMaterial material)
+    void DrawTracer(int index, PlaneShot shot, Vector3 position, ShaderMaterial material, bool planar)
     {
-        var visual = _shots[index];
         var heading = new Vector3(shot.Velocity.X, 0f, shot.Velocity.Y).Normalized();
         float length = Mathf.Clamp(shot.Traveled, 0.08f, 1.34f);
         float width = Mathf.Clamp(DrawnSize(shot) * 0.16f, 0.11f, 0.25f);
         var colour = ShotTint(shot, out bool tinted);
-        visual.Mesh = _spark;
-        visual.MaterialOverride = material;
-        visual.SetInstanceShaderParameter("tracer_axis", new Vector4(heading.X, 0f, heading.Z, length));
-        visual.SetInstanceShaderParameter("tracer_width", width);
         var tint = tinted ? colour : new Color("ffb84d");
-        visual.SetInstanceShaderParameter("tracer_tint", tint with { A = shot.Dim });
+        if (planar)
+        {
+            if (_tracerBatch is null)
+            {
+                var ink = (ShaderMaterial)material.Duplicate();
+                ink.SetShaderParameter("paper_batch", true);
+                _tracerBatch = new PlanarEffectBatch(this, PlanarEffects.Quad, ink);
+            }
+            _paperTracers.Add(new PlanarEffectBatch.Mark(new Transform3D(Basis.Identity, position),
+                new Vector4(heading.X, heading.Z, length, width), tint.SrgbToLinear() with { A = shot.Dim }));
+        }
+        else
+        {
+            var visual = _shots[index];
+            visual.Position = position;
+            visual.Basis = Basis.Identity;
+            visual.Mesh = _spark;
+            visual.MaterialOverride = material;
+            visual.SetInstanceShaderParameter("tracer_axis", new Vector4(heading.X, 0f, heading.Z, length));
+            visual.SetInstanceShaderParameter("tracer_width", width);
+            visual.SetInstanceShaderParameter("tracer_tint", tint with { A = shot.Dim });
+        }
         _seenNext[shot] = (shot.Position, shot.Bubbles);
         // (0.149.0) Its afterimage: a near-straight line of its light behind it, fading fast (the trails' afterlight).
-        _trails.Feed(shot, visual.Position, 0.4f, 1f * shot.Dim, new LightTrails.Style(jag: 0.12f, life: 2.5f, width: 0.8f), tint.Lerp(new Color(1f, 0.95f, 0.84f), 0.35f));
+        _trails.Feed(shot, position, 0.4f, 1f * shot.Dim, new LightTrails.Style(jag: 0.12f, life: 2.5f, width: 0.8f), tint.Lerp(new Color(1f, 0.95f, 0.84f), 0.35f));
 
         var lamp = _lamps[index];
         lamp.Visible = true;
-        lamp.Position = visual.Position + Vector3.Up * 0.23f;
+        lamp.Position = position + Vector3.Up * 0.23f;
         lamp.OmniRange = 2.15f;
         lamp.LightEnergy = 0.6f * shot.Dim;
         lamp.LightColor = tinted ? colour : new Color(1f, 0.29f, 0.16f);
@@ -1229,6 +1295,11 @@ void fragment() {
 
     public void Sync(PlaneWorld world, float dt)
     {
+        var camera = GetViewport().GetCamera3D();
+        bool planar = PlanarEffects.Active(camera);
+        bool batchTracers = planar && !PaperActorCanvas.ProjectsFor(this);
+        bool paperPickups = PlanarEffects.PickupsActive(camera);
+        _paperTracers.Clear();
         _trails.Tier = world.LightTier;
         _world = world;
         _time += dt;
@@ -1236,6 +1307,7 @@ void fragment() {
         {
             var s = new MeshInstance3D { Mesh = _unitSphere, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             AddChild(s);
+            PaperActorCanvas.Track(s);
             _shots.Add(s);
             var halo = new MeshInstance3D { Mesh = _haloQuad, MaterialOverride = _halo, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Scale = Vector3.One * HaloRadius, Visible = false };
             AddChild(halo);
@@ -1249,28 +1321,47 @@ void fragment() {
         for (int i = 0; i < _shots.Count; i++)
         {
             bool used = i < world.Shots.Count && world.Shots[i].Life > 0f;
-            _shots[i].Visible = used;
             _halos[i].Visible = false;
             _lamps[i].Visible = false;
-            if (!used) continue;
+            if (!used)
+            {
+                _shots[i].Visible = false;
+                continue;
+            }
             var shot = world.Shots[i];
-            _shots[i].Position = new Vector3(shot.Position.X, LevelMap.SwimBand, shot.Position.Y);
-            _shots[i].Mesh = shot.Needle ? _needleMesh : _unitSphere;
+            var position = new Vector3(shot.Position.X, LevelMap.SwimBand, shot.Position.Y);
+            bool tracer = !shot.Needle && shot.Fast && _tracerMaterial is not null;
+            _shots[i].Visible = !batchTracers || !tracer;
+            if (tracer)
+            {
+                DrawTracer(i, shot, position, _tracerMaterial!, batchTracers);
+                continue;
+            }
+            _shots[i].Position = position;
             if (shot.Needle)
             {
                 // A pufferling's needle: a spike along its flight.
                 var d = new Vector3(shot.Velocity.X, 0f, shot.Velocity.Y);
                 _shots[i].Basis = d.LengthSquared() > 1e-6f ? new Basis(new Quaternion(Vector3.Up, d.Normalized())) : Basis.Identity;
-                _shots[i].MaterialOverride = _needle;
+                if (planar && d.LengthSquared() > 1e-6f)
+                {
+                    if (_paperNeedleMaterial is null)
+                    {
+                        _paperNeedleMaterial = (ShaderMaterial)_needle.Duplicate();
+                        _paperNeedleMaterial.SetShaderParameter("paper_needle", true);
+                    }
+                    _shots[i].Mesh = _paperNeedle ??= NeedleSheet();
+                    _shots[i].MaterialOverride = _paperNeedleMaterial;
+                }
+                else
+                {
+                    _shots[i].Mesh = _needleMesh;
+                    _shots[i].MaterialOverride = _needle;
+                }
                 _shots[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("fade"), 1f);
                 continue;
             }
             _shots[i].Basis = Basis.Identity;
-            if (shot.Fast && _tracerMaterial is not null)
-            {
-                DrawTracer(i, shot, _tracerMaterial);
-                continue;
-            }
             if (shot.FromPlayer)
             {
                 // A shot of light: a small hot mote, no bubble (it hits where the sim says, with the sim's radius). It
@@ -1284,7 +1375,7 @@ void fragment() {
                     // Room for its pearls' marks: the dividing cell (Mitosis), the star (Starfish Arm).
                     * (shot.Split || shot.Grow ? 1.6f : 1f);
                 if (shot.IsGrenade) mote = 1.25f * drawn;
-                _shots[i].Mesh = _spark;
+                _shots[i].Mesh = planar ? PlanarEffects.Quad : _spark;
                 _shots[i].Scale = Vector3.One * mote;
                 // (A gun's shot is no longer stretched into a bolt, 0.217.0: its tip stays a round hot point, its
                 // thin trail behind it the length.)
@@ -1340,7 +1431,7 @@ void fragment() {
                 // halo and lamp stay a grenade's).
                 if (shot.IsGrenade)
                 {
-                    LightMote.Dress(_shots[i]);
+                    LightMote.Dress(_shots[i], planar);
                     _shots[i].Scale = Vector3.One;
                     LightMote.SetBomb(_shots[i], _shots[i].Position, 0f);
                 }
@@ -1373,15 +1464,37 @@ void fragment() {
             {
                 // Queen Clam's pearls: lustrous, the royal one big and golden. Drippus Prime's: drops of its ink.
                 _shots[i].Scale = Vector3.One * shot.Radius * (shot.Royal ? 1f + 0.08f * Mathf.Sin(_time * 9f) : 1f);
-                _shots[i].MaterialOverride = shot.Royal ? _royalPearl : world.Boss?.Spec.Form == OctoShoots.Core.Bosses.BodyForm.Murkling ? _inkDrop : _clamPearl;
+                var orb = shot.Royal ? _royalPearl : world.Boss?.Spec.Form == OctoShoots.Core.Bosses.BodyForm.Murkling ? _inkDrop : _clamPearl;
+                if (planar)
+                {
+                    if (_paperOrb is null)
+                    {
+                        using var arrays = _unitSphere.SurfaceGetArrays(0);
+                        _paperOrb = PlanarEffects.Sheet(arrays);
+                    }
+                    _shots[i].Mesh = _paperOrb;
+                    _shots[i].MaterialOverride = PaperOrb(orb);
+                }
+                else
+                {
+                    _shots[i].Mesh = _unitSphere;
+                    _shots[i].MaterialOverride = orb;
+                }
             }
             else
             {
+                _shots[i].Mesh = planar ? PlanarEffects.Disc : _unitSphere;
+                if (planar) _shots[i].Basis = camera!.GlobalBasis.Orthonormalized();
                 _shots[i].Scale = Vector3.One * PlaneCombatTuning.ShotRadius * 1.3f;
-                _shots[i].MaterialOverride = _theirShot;
+                _shots[i].MaterialOverride = planar && PaperActorCanvas.Requested
+                    ? _paperEnemyBolt ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/paper_enemy_bolt.gdshader") }
+                    : _theirShot;
             }
         }
-        DrawThrows(world);
+        if (PaperActorCanvas.DrawBatch(this, PaperActorCanvas.BatchKind.Tracer, _paperTracers))
+            _tracerBatch?.Hide();
+        else _tracerBatch?.Draw(_paperTracers);
+        DrawThrows(world, planar);
         (_seen, _seenNext) = (_seenNext, _seen);
         foreach (var gone in _merges.Keys.Where(key => !_seen.ContainsKey(key)).ToList()) _merges.Remove(gone);
         // Firefly Squid's surge lights the swim layer along its way and brightest at its tip.
@@ -1411,10 +1524,7 @@ void fragment() {
         foreach (var w in world.Pockets)
             if (w.Light is { Shining: true } bl)
                 _candidates.Add((w.Centre, GroundStrength * Mathf.Min(bl.Intensity, 1f), GroundRadius * Mathf.Clamp(w.Radius / 2f, 0.8f, 2f), null));
-        // Roof-lit levels draw every lumen's halo through ReefDarkness.
-        if (!world.Map.RoofLighting)
-            foreach (var s in world.Specks)
-                _candidates.Add((s.Position, GroundStrength * 0.35f, GroundRadius * 0.7f, null));
+        // (0.312.0) No halo on the water under a lumen: its cloud's particles glow on their own.
         // Walls glowing with the light they stored (PlaneOptics.cs): warm, fading, never brighter than her.
         foreach (var g in world.WallGlows)
             _candidates.Add((g.At, GroundStrength * 0.9f * g.Glow, GroundRadius * 1.2f, null));
@@ -1427,16 +1537,13 @@ void fragment() {
                 _candidates.Add((f.At, GroundStrength * FlashGlow * 2f, flash.Range * 0.35f, null));
             }
         SyncLights(world, dt);
-        _trails.Step(dt, _time, GetViewport().GetCamera3D());
+        _trails.Step(dt, _time, camera);
         (_shed, _shedNext) = (_shedNext, _shed);
         _shedNext.Clear();
-        if (GetViewport().GetCamera3D() is { } cam)
+        if (camera is not null)
         {
-            _afterimages.Tick(dt, cam.GlobalBasis);
-            _wake.Tick(dt, cam.GlobalBasis);
-        }
-        if (GetViewport().GetCamera3D() is { } camera)
-        {
+            _afterimages.Tick(dt, camera.GlobalBasis);
+            _wake.Tick(dt, camera.GlobalBasis);
             _fireworks.Tick(dt, camera.GlobalBasis);
             _dust.Tick(dt, camera.GlobalBasis);
             _ink.Tick(dt, camera.GlobalBasis);
@@ -1460,6 +1567,7 @@ void fragment() {
             // The rim speeds up as it goes (the film's tension pulls it).
             open = open * open * (1.6f - 0.6f * open);
             pop.Shell.Visible = open < 1f;
+            if (pop.Shell.Visible) _bubble.Show(pop.Shell, paperPickups);
             pop.Shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("hole"), new Vector4(pop.Impact.X, pop.Impact.Y, pop.Impact.Z, Mathf.Max(open, 0.001f)));
             // The lantern flares as the film gives way, then dies.
             pop.Shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("lantern"), pop.Light * FlareGain * Mathf.Max(0f, 1f - pop.Age / FlareSeconds));
@@ -1475,6 +1583,7 @@ void fragment() {
                 if (pop.Light > 0f) pop.Drops[d].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("lantern"), Mathf.Max(0f, 1f - pop.Age / (FlareSeconds * 2f)));
             }
         }
+        foreach (var shell in _standFilms) _bubble.Show(shell, paperPickups);
 
         // Shockwaves' flashes: gone in a blink.
         for (int i = _shocks.Count - 1; i >= 0; i--)

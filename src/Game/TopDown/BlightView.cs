@@ -30,6 +30,8 @@ public partial class BlightView : Node3D
 
     readonly List<Root> _roots = new();
     readonly List<MeshInstance3D> _murks = new(), _throws = new();
+    ArrayMesh? _paperThrowMesh;
+    ShaderMaterial? _paperThrowMaterial;
     /// <summary>A sealed leak's wave of her light running out (TopDownMain.Showcase): its middle and its front's radius (null: none).</summary>
     public (System.Numerics.Vector2 At, float Radius)? Wave { get; set; }
     /// <summary>How near its front a murkling is touched by it (m), and how long it shows after (s).</summary>
@@ -58,9 +60,9 @@ public partial class BlightView : Node3D
         _sacMat = new ShaderMaterial { Shader = _orb.Shader };
         _sacMat.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("ember_color"), new Color(0.9f, 0.25f, 0.55f));
         _ring = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/ink_ring.gdshader"), RenderPriority = 1 };
-        _motes = new FxParticles(768, additive: true);
+        _motes = new FxParticles(768, additive: true) { CanvasCombat = true };
         AddChild(_motes);
-        _droplets = new FxParticles(512, additive: false);
+        _droplets = new FxParticles(512, additive: false) { CanvasCombat = true };
         AddChild(_droplets);
         _peel = new MagicParticles(1536);
         AddChild(_peel);
@@ -97,7 +99,7 @@ public partial class BlightView : Node3D
         _time += dt;
         UnFlinch();
         SyncRoots(world, dt);
-        SyncMurklings(world, dt);
+        SyncMurklings(world, dt, FlatMurklingView(camera), PlanarEffects.Active(camera));
         SyncHermits(world, dt);
         SyncRunaways(world, dt, camera);
         SyncBombs(world);
@@ -125,7 +127,7 @@ public partial class BlightView : Node3D
         }
     }
 
-    void SyncMurklings(PlaneWorld world, float dt)
+    void SyncMurklings(PlaneWorld world, float dt, bool flatView, bool planarEffects)
     {
         PullCount = 0;
         var playerAt = new Vector3(world.Player.Position.X, LevelMap.SwimBand, world.Player.Position.Y);
@@ -133,6 +135,7 @@ public partial class BlightView : Node3D
         {
             var m = new MeshInstance3D { Mesh = _sphere, MaterialOverride = _orb, CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
             AddChild(m);
+            PaperActorCanvas.Track(m);
             _murks.Add(m);
             _rubyOwners.Add(null);
         }
@@ -157,29 +160,41 @@ public partial class BlightView : Node3D
             if (!view.Visible) HideMurklingDivision(i);
             if (!view.Visible) continue;
             var m = world.Murklings[i];
-            DrawRubyMurkling(m, view, _rubyCores[i], i, playerAt, world.Tick, dt);
+            DrawRubyMurkling(m, view, _rubyCores[i], i, playerAt, world.Tick, dt, flatView);
         }
         DrawWakeLines();
 
-        while (_throws.Count < world.MurkShots.Count)
+        int drawn = 0;
+        for (int i = 0; i < world.MurkShots.Count; i++)
         {
-            var t = new MeshInstance3D { Mesh = _sphere, MaterialOverride = _orb, CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
-            t.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("ember"), 0f);
-            t.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("wobble"), 0.5f);
-            // It flies along its local −Z (Basis.LookingAt): its neck trails behind.
-            t.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("aim"), new Vector3(0f, 0f, -1f));
-            AddChild(t);
-            _throws.Add(t);
-        }
-        for (int i = 0; i < _throws.Count; i++)
-        {
-            var view = _throws[i];
-            view.Visible = i < world.MurkShots.Count;
-            if (!view.Visible) continue;
             var s = world.MurkShots[i];
-            // (A creature's throw is drawn as a corrupted lumen by CombatView, 0.254.0: only the Hollow Moon's stay ink here.)
-            view.Visible = s.Life > 0f && s.HollowMoon is not null;
-            if (!view.Visible) continue;
+            // CombatView already draws the other throws as corrupted lumens.
+            if (s.Life <= 0f || s.HollowMoon is null) continue;
+            if (drawn == _throws.Count)
+            {
+                var t = new MeshInstance3D { CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
+                AddChild(t);
+                PaperActorCanvas.Track(t);
+                _throws.Add(t);
+            }
+            var view = _throws[drawn++];
+            view.Visible = true;
+            if (planarEffects && _paperThrowMesh is null)
+            {
+                using var arrays = _sphere.SurfaceGetArrays(0);
+                _paperThrowMesh = PlanarEffects.Sheet(arrays);
+                _paperThrowMaterial = (ShaderMaterial)_orb.Duplicate();
+                _paperThrowMaterial.SetShaderParameter("paper_vertices", true);
+            }
+            var mesh = planarEffects ? (Mesh)_paperThrowMesh! : _sphere;
+            if (view.Mesh != mesh)
+            {
+                view.Mesh = mesh;
+                view.MaterialOverride = planarEffects ? _paperThrowMaterial : _orb;
+                view.SetInstanceShaderParameter("ember", 0f);
+                view.SetInstanceShaderParameter("wobble", 0.5f);
+                view.SetInstanceShaderParameter("aim", Vector3.Forward);
+            }
             // Flown its range, it drops to the sand, falling faster as it goes.
             float drop = s.Airborne ? 0f : Mathf.Clamp(s.Fall / BlightTuning.ThrowFallSeconds, 0f, 1f);
             // A Hearthguard's drop leaves its flank on the shelf below and arcs up to her plane over its first metre.
@@ -209,6 +224,7 @@ public partial class BlightView : Node3D
             if (((int)(_time * 60f) + i) % 3 == 0)
                 _droplets.Emit(view.Position, Vector3.Up * 0.2f, 0.35f, 0.16f, 0.04f, new Color(0.03f, 0.01f, 0.06f, 0.7f), new Color(0.05f, 0.02f, 0.1f, 0f), drag: 1f);
         }
+        for (int i = drawn; i < _throws.Count; i++) _throws[i].Visible = false;
     }
 
     /// <summary>The vines: tubes from the floor at their root rising to her plane, tapering to the tip; a coil wraps her.</summary>

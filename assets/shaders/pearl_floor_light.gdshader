@@ -14,8 +14,10 @@ uniform float half_angle = 1.0472;
 uniform float edge = 0.2;
 // The patch's reach from the pearl (m): the light is gone by then, fading out over its outer part.
 uniform float reach = 15.0;
+instance uniform bool paper_scenery = false;
 
 void vertex() {
+	if (paper_scenery) VERTEX = vec3(VERTEX.x, CUSTOM0.x, VERTEX.y);
 	glow_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using Godot;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Plane;
+using OctoShoots.Game.Fx;
+using SVec = System.Numerics.Vector2;
 
 namespace OctoShoots.Game.TopDown;
 
@@ -23,24 +25,78 @@ public static class LightMote
     public const float Lift = 0.15f;
     public const float Steady = 0.9f;
     const float HalfSize = 0.6f;
-    static ShaderMaterial? _material;
+    static ShaderMaterial? _material, _paperLumens;
     static QuadMesh? _mesh;
 
-    public static MeshInstance3D Make()
+    public static MeshInstance3D Make(bool planar = false)
     {
         var view = new MeshInstance3D { ExtraCullMargin = 2f, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-        Dress(view);
+        Dress(view, planar);
+        PaperActorCanvas.Track(view);
         return view;
     }
 
     /// <summary>Makes a mesh instance a mote (its quad and material): a grenade's shot borrows a light bomb's look so.</summary>
-    public static void Dress(MeshInstance3D view)
+    public static void Dress(MeshInstance3D view, bool planar = false)
     {
-        _material ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/light_mote.gdshader"), RenderPriority = 3 };
-        _material.SetShaderParameter("half_size", HalfSize);
-        _mesh ??= new QuadMesh { Size = Vector2.One * HalfSize * 2f };
-        view.Mesh = _mesh;
-        view.MaterialOverride = _material;
+        SelectMesh(view, planar);
+        view.MaterialOverride = _material ??= MakeMaterial();
+    }
+
+    static ShaderMaterial MakeMaterial()
+    {
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/light_mote.gdshader"), RenderPriority = 3 };
+        material.SetShaderParameter("half_size", HalfSize);
+        return material;
+    }
+
+    internal static ShaderMaterial PaperLumens()
+    {
+        if (_paperLumens is not null) return _paperLumens;
+        _paperLumens = MakeMaterial();
+        _paperLumens.SetShaderParameter("paper_lumens", true);
+        _paperLumens.SetShaderParameter("paper_lumen_clip", LumenClip);
+        return _paperLumens;
+    }
+
+    /// <summary>
+    /// A lumen in her beam (0.291.0): its glow beats four times a second, each beat a quick swell and fall. The heart
+    /// grows a little with it.
+    /// </summary>
+    public static float BeamPulse(float time, float seed)
+    {
+        float phase = time * 4f + seed;
+        float beat = Mathf.Pow(0.5f + 0.5f * Mathf.Cos(Mathf.Tau * (phase - Mathf.Floor(phase))), 3f);
+        return 1f + 0.7f * beat;
+    }
+
+    /// <summary>A lumen at <paramref name="at"/>: its glow, beating while her beam is on it, in its colour.</summary>
+    public static void SetLumen(MeshInstance3D view, PlaneWorld world, SVec at, float seed, LightHue hue = LightHue.White)
+    {
+        var (radius, bright) = LumenLight(world, at, seed);
+        Set(view, new Vector3(at.X, LevelMap.SwimBand + Lift, at.Y), 0f, radius, bright, LumenClip);
+        view.SetInstanceShaderParameter("hue", HueTint(hue));
+    }
+
+    /// <summary>A lumen's colour as drawn (0.296.0), alpha its strength: a white one keeps the lumen's warm look.</summary>
+    public static Color HueTint(LightHue hue) => hue switch
+    {
+        LightHue.Red => new Color(1f, 0.36f, 0.3f),
+        LightHue.Green => new Color(0.36f, 1f, 0.42f),
+        LightHue.Blue => new Color(0.32f, 0.56f, 1f),
+        _ => new Color(1f, 1f, 1f, 0f),
+    };
+
+    internal static (float Radius, float Bright) LumenLight(PlaneWorld world, SVec at, float seed)
+    {
+        float pulse = world.BeamReaches(at, 0f, LumenHeart) ? BeamPulse(world.Time, seed) : 1f;
+        return (LumenHeart * (0.85f + 0.15f * pulse), Steady * pulse);
+    }
+
+    public static void SelectMesh(MeshInstance3D view, bool planar)
+    {
+        var mesh = planar ? (Mesh)PlanarEffects.Mote : _mesh ??= new QuadMesh { Size = Vector2.One * HalfSize * 2f };
+        if (view.Mesh != mesh) view.Mesh = mesh;
     }
 
     /// <summary>The pulse of a triggered core.</summary>
@@ -93,33 +149,35 @@ public static class LightMote
 }
 
 /// <summary>
-/// The loose lumens are steady warm dots that float with the simulation. A dormant murkling's core looks like one.
+/// Her light bombs, and the lumens: each a cloud of light's particles (LumenClouds, 0.311.0).
 /// </summary>
 public partial class SpeckView : Node3D
 {
-    readonly Dictionary<LightSpeck, MeshInstance3D> _shown = new();
-    readonly HashSet<LightSpeck> _seen = new();
     /// <summary>Her light bombs, ticking where she dropped them (drawn as lumens are: LightMote.SetBomb).</summary>
     readonly Dictionary<LightBomb, MeshInstance3D> _bombs = new();
+    /// <summary>(0.311.0) The loose and dropped lumens, each a cloud of light's particles.</summary>
+    LumenClouds? _clouds;
 
     public void Clear()
     {
-        foreach (var v in _shown.Values) v.QueueFree();
-        _shown.Clear();
+        _clouds?.Clear();
         foreach (var v in _bombs.Values) v.QueueFree();
         _bombs.Clear();
     }
 
     public void Sync(PlaneWorld world)
     {
+        var camera = GetViewport().GetCamera3D();
+        bool planar = PlanarEffects.PickupsActive(camera);
         foreach (var b in world.LightBombs)
         {
             if (!_bombs.TryGetValue(b, out var view))
             {
-                view = LightMote.Make();
+                view = LightMote.Make(planar);
                 AddChild(view);
                 _bombs[b] = view;
             }
+            LightMote.SelectMesh(view, planar);
             LightMote.SetBomb(view, new Vector3(b.Position.X, LevelMap.SwimBand + LightMote.Lift, b.Position.Y), b.Dormant ? 0f : LightMote.BombFlash(b.Age), b.Dormant);
         }
         foreach (var b in _bombs.Keys.Where(b => !world.LightBombs.Contains(b)).ToList())
@@ -127,27 +185,46 @@ public partial class SpeckView : Node3D
             _bombs[b].QueueFree();
             _bombs.Remove(b);
         }
-        _seen.Clear();
-        foreach (var s in world.Specks)
-        {
-            _seen.Add(s);
-            if (!_shown.TryGetValue(s, out var view))
-            {
-                view = LightMote.Make();
-                AddChild(view);
-                _shown[s] = view;
-            }
-            LightMote.Set(view, new Vector3(s.Position.X, LevelMap.SwimBand + LightMote.Lift, s.Position.Y),
-                0f, LightMote.LumenHeart, LightMote.Steady, LightMote.LumenClip);
-        }
-        List<LightSpeck>? gone = null;
-        foreach (var s in _shown.Keys)
-            if (!_seen.Contains(s)) (gone ??= new()).Add(s);
-        if (gone is null) return;
-        foreach (var s in gone)
-        {
-            _shown[s].QueueFree();
-            _shown.Remove(s);
-        }
+        // (0.311.0) Every lumen a cloud of particles, in either view.
+        if (_clouds is null) AddChild(_clouds = new LumenClouds());
+        if (camera is not null) _clouds.Sync(world, camera.GlobalBasis, (float)GetProcessDeltaTime());
+    }
+}
+
+/// <summary>Loose and freed light share the same glow shader. The batch touches presentation only.</summary>
+sealed class LumenSprites(Node3D owner)
+{
+    // Include the billboard's whole glow and leave room for camera motion between syncing and drawing.
+    const float Margin = 2f;
+    readonly PlanarEffectBatch _batch = new(owner, PlanarEffects.Mote, LightMote.PaperLumens());
+    readonly List<PlanarEffectBatch.Mark> _marks = new();
+    Transform3D _toView;
+    Vector2 _half;
+
+    public void Begin(Camera3D camera)
+    {
+        _marks.Clear();
+        var size = camera.GetViewport().GetVisibleRect().Size;
+        float aspect = Mathf.Max(size.X, 1f) / Mathf.Max(size.Y, 1f);
+        var extent = camera.KeepAspect == Camera3D.KeepAspectEnum.Width ? new Vector2(1f, 1f / aspect) : new Vector2(aspect, 1f);
+        _half = extent * (0.5f * camera.Size) + Vector2.One * Margin;
+        _toView = camera.GetCameraTransform().AffineInverse() * owner.GlobalTransform;
+    }
+
+    public void Add(PlaneWorld world, SVec at, float seed, float height, LightHue hue = LightHue.White)
+    {
+        var position = new Vector3(at.X, height, at.Y);
+        var projected = _toView * position;
+        if (Mathf.Abs(projected.X) > _half.X || Mathf.Abs(projected.Y) > _half.Y) return;
+        var (radius, bright) = LightMote.LumenLight(world, at, seed);
+        _marks.Add(new PlanarEffectBatch.Mark(new Transform3D(Basis.Identity, position), new Vector4(radius, bright, 0f, 0f), LightMote.HueTint(hue)));
+    }
+
+    public void Draw() => _batch.Draw(_marks);
+
+    public void Clear()
+    {
+        _marks.Clear();
+        Draw();
     }
 }

@@ -2,9 +2,11 @@
 // and the Leak's ink spreading from the mutation sites like a stain under the skin — glossy, light-drinking black with a
 // cold violet rim. The rig bakes per vertex: COLOR.r the stain (nearness to a mutation site or the pearl), COLOR.g the
 // accent pattern (rings, bands, gonads), COLOR.b grooves (ribs, growth lines, furrows). `drained` 1 corrupted → 0 freed;
-// `flash` whitens it on a hit; `shine` how wet its skin is (shell dry, slug wet).
+// `flash` tints it red on a hit; `shine` how wet its skin is (shell dry, slug wet).
 shader_type spatial;
 render_mode cull_disabled;
+
+#include "res://assets/shaders/boss_paper_vertex.gdshaderinc"
 
 instance uniform float drained = 1.0;
 instance uniform float flash = 0.0;
@@ -29,6 +31,7 @@ float noise(vec3 p) {
 }
 
 void vertex() {
+	VERTEX = boss_position(VERTEX, CUSTOM0.x);
 	baked = COLOR.rgb;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -46,10 +49,10 @@ void fragment() {
 	float inked = smoothstep(0.32, 0.62, reach + (n - 0.5) * 0.35) * drained;
 	c = mix(c, ink, inked);
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	c = mix(c, vec3(1.0), clamp(flash, 0.0, 1.0));
+	c = mix(c, vec3(1.0, 0.12, 0.1), 0.75 * clamp(flash, 0.0, 1.0)); // (0.334.0) a hit tints it red
 	ALBEDO = c;
 	ROUGHNESS = mix(mix(0.85, 0.35, shine), 0.12, inked);
 	SPECULAR = mix(0.3 + 0.4 * shine, 0.85, inked);
 	// The cold violet rim on the ink only: never a glow to rival her light.
-	EMISSION = rim_color * fres * inked * 0.45 + vec3(flash * 0.5);
+	EMISSION = rim_color * fres * inked * 0.45 + vec3(1.0, 0.12, 0.1) * flash * 0.5;
 }

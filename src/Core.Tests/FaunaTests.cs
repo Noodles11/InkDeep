@@ -71,14 +71,15 @@ public class FaunaTests
     }
 
     [Fact]
-    public void The_biomes_have_their_animals()
+    public void The_biomes_have_their_animals_but_the_dormant_ones()
     {
-        var reef = World(Biome.SunlitReef);
-        Assert.Contains(reef.Fauna, f => f.Kind == FaunaKind.GlassShrimp);
-        Assert.Contains(reef.Fauna, f => f.Kind == FaunaKind.MantisShrimp);
-        var kelp = World(Biome.KelpForest);
-        Assert.Contains(kelp.Fauna, f => f.Kind == FaunaKind.FireflySquid);
+        Assert.Contains(World(Biome.SunlitReef).Fauna, f => f.Kind == FaunaKind.Cuttlefish);
         Assert.Contains(World(Biome.SunkenRuins).Fauna, f => f.Kind == FaunaKind.Cuttlefish);
+        // (Glass and mantis shrimp and the firefly squid stay in the code but are never placed: 0.287.0.)
+        foreach (var biome in new[] { Biome.SunlitReef, Biome.KelpForest, Biome.DrownedTemple })
+            Assert.DoesNotContain(World(biome).Fauna, f => FaunaTuning.Dormant(f.Kind));
+        Assert.True(FaunaTuning.Dormant(FaunaKind.GlassShrimp) && FaunaTuning.Dormant(FaunaKind.MantisShrimp)
+            && FaunaTuning.Dormant(FaunaKind.FireflySquid) && !FaunaTuning.Dormant(FaunaKind.Cuttlefish));
     }
 
     [Fact]

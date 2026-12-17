@@ -8,8 +8,10 @@ stencil_mode read, compare_not_equal, 1;
 uniform vec3 outline_color : source_color = vec3(0.65, 0.32, 0.96);
 uniform float width = 0.06;
 instance uniform float lit = 0.0;
+instance uniform bool paper_scenery : instance_index(2) = false;
 
 void vertex() {
+	if (paper_scenery) VERTEX = vec3(VERTEX.x, CUSTOM0.x, VERTEX.y);
 	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	v.xyz += normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz) * width * step(0.001, lit);
 	POSITION = PROJECTION_MATRIX * v;

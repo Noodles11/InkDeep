@@ -48,7 +48,7 @@ The title renders the real game behind the menu.
   tapered highlight on each lit stretch of edge. The spaces between the letters let light through.
 - Selecting an item fires Clementine's default shot toward its letters. Gold Murkling wake rings travel around the word's
   outline after impact. The word then dissolves along the beam and the push wave clears the surrounding menu. Play
-  dives down to the jelly slots.
+  floods the sea with the ink overlay (0.297.0) and shows the jelly slots over it.
 
 **Mood**
 - It is calm, bright and underwater: teal water and warm Clementine light, with the game's own dark drawers.
@@ -117,8 +117,12 @@ In the drawers (`DrawerStyle`, shared with the game's pause menu and the bay's m
   - **Statistics:** your best room.
 - **The focused item** turns coral and moves 12 px right.
 - **Continue** goes on with the jelly played last (`SaveFile.Chosen`), where her dive stands; it shows only when there
-  is one, and is then first and focused. **Play** shows her save slots, the jellies floating side by side in the sea
-  with a card under each (no drawer: docs/DIVE.md §1, docs/GAME.md §9).
+  is one, and is then first and focused. **Play** shows her save slots (0.297.0): the sea goes under the game's ink
+  overlay (the pause menu's and the upgrade popup's blur and dark flooding in from the edges, `ink_overlay.gdshader`,
+  `ink_flood.gdshaderinc`) and the slots stand over it as cards, a row in the middle of the page on the upgrade popup's
+  radial shadow (no drawer: docs/DIVE.md §1, docs/GAME.md §9). Choosing a slot (or Back) fades the cards and the
+  overlay draws back the same way, the sea sharp again, before she dives in. (The dive to the slots and the jellies
+  floating in the sea are gone.)
 
 **Sub-screens** open as drawers, as the game's pause menu does (`DrawerStyle`):
 - the screen's height, against its right edge, sliding in from the right in 0.35 s and back out the same way;

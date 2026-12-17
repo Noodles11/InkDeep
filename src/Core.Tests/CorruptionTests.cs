@@ -113,6 +113,21 @@ public class CorruptionTests
     }
 
     [Fact]
+    public void NoShoveThrowsACreatureFasterThanTheCap()
+    {
+        var w = Level(p => TestLevels.General(p) && !p.HasBoss && p.Id.Level > 1);
+        Quiet(w);
+        w.Run.Loadout.Stats[Stat.Knockback] = 6f;
+        var m = new Murkling { Position = w.Player.Position + new Vector2(0f, -3f), Bud = 0f };
+        m.Corruption.Max = m.Corruption.Value = 1e6f;
+        w.Murklings.Add(m);
+        for (int i = 0; i < 3; i++) { var s = Light(m.Position, 400f); s.Knock = 12f; w.Shots.Add(s); }
+        w.Step(default);
+        Assert.True(m.Knock.Length() > 1f);
+        Assert.True(m.Knock.Length() <= KnockTuning.Fastest + 1e-3f, $"knock {m.Knock.Length()}");
+    }
+
+    [Fact]
     public void ABlightrootTakesAboutThirteenShotsAndNeverRecovers()
     {
         var w = Rooted();

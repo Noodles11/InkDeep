@@ -39,7 +39,7 @@ public partial class VaultView : Node3D
     readonly List<Vault> _vaults = new();
     readonly List<Pop> _pops = new();
     readonly SphereMesh _sphere = new() { Radius = 1f, Height = 2f, RadialSegments = 32, Rings = 16 };
-    ShaderMaterial _bubble = null!;
+    BubbleFilm _film = null!;
     StandardMaterial3D _orb = null!;
     float _time;
     /// <summary>A vault's faint light (pale, cold) while her light is on it (0.149.0: none in the dark).</summary>
@@ -61,7 +61,7 @@ public partial class VaultView : Node3D
 
     public override void _Ready()
     {
-        _bubble = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/vault_bubble.gdshader") };
+        _film = new BubbleFilm(_sphere, new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/vault_bubble.gdshader") });
         var her = HerColor.Light;
         _orb = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = her, EmissionEnabled = true, Emission = her, EmissionEnergyMultiplier = 2.5f };
     }
@@ -76,6 +76,7 @@ public partial class VaultView : Node3D
         foreach (var p in _pops) p.Mesh.QueueFree();
         _vaults.Clear();
         _pops.Clear();
+        bool planar = PlanarEffects.PickupsActive(GetViewport().GetCamera3D());
         foreach (var sim in world.Vaults)
         {
             if (kept.Remove(sim, out var had))
@@ -86,7 +87,8 @@ public partial class VaultView : Node3D
             }
             var root = new Node3D { Position = new Vector3(sim.Position.X, LevelMap.SwimBand + sim.Height, sim.Position.Y), Visible = !sim.Suppressed };
             float depth = DepthBelow(sim.Height);
-            var bubble = new MeshInstance3D { Mesh = _sphere, MaterialOverride = _bubble, Scale = new Vector3(1f, 0.85f, 1f) * sim.Radius * Mathf.Lerp(1f, DeepScale, depth), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            var bubble = new MeshInstance3D { Scale = new Vector3(1f, 0.85f, 1f) * sim.Radius * Mathf.Lerp(1f, DeepScale, depth), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            _film.Show(bubble, planar);
             float seed = (float)GD.RandRange(0.0, 10.0);
             bubble.SetInstanceShaderParameter(SN.Of("rainbow"), 0.55f);
             bubble.SetInstanceShaderParameter(SN.Of("wobble"), 0.5f);
@@ -132,7 +134,8 @@ public partial class VaultView : Node3D
     /// <summary>A vault bursts: it swells and flashes with her light, and is gone.</summary>
     public void Burst(Vector2 at, float radius)
     {
-        var mesh = new MeshInstance3D { Mesh = _sphere, MaterialOverride = _bubble, Position = new Vector3(at.X, LevelMap.SwimBand, at.Y), Scale = Vector3.One * radius, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        var mesh = new MeshInstance3D { Position = new Vector3(at.X, LevelMap.SwimBand, at.Y), Scale = Vector3.One * radius, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        _film.Show(mesh, PlanarEffects.PickupsActive(GetViewport().GetCamera3D()));
         mesh.SetInstanceShaderParameter(SN.Of("lantern"), 1f);
         mesh.SetInstanceShaderParameter(SN.Of("warmth"), 1f);
         mesh.SetInstanceShaderParameter(SN.Of("hole"), new Vector4(0f, 1f, 0f, 0f));
@@ -152,6 +155,7 @@ public partial class VaultView : Node3D
         _time += dt;
         HeatCount = 0;
         var camera = GetViewport().GetCamera3D();
+        bool planar = PlanarEffects.PickupsActive(camera);
         foreach (var v in _vaults)
         {
             v.Presence = Mathf.MoveToward(v.Presence, v.Sim.Suppressed ? 0f : 1f, dt * 3f);
@@ -189,6 +193,7 @@ public partial class VaultView : Node3D
                     Heats[HeatCount++] = new Vector4(on.X, on.Z, v.Sim.Radius * HeatWidth, heat);
                 }
             }
+            _film.Show(v.Bubble, planar);
             v.Bubble.SetInstanceShaderParameter(SN.Of("dissolve"), gone);
             // It rises (the camera makes it small far under her plane, big as it comes up past her toward the eye),
             // breathing and swaying a little.
@@ -229,6 +234,7 @@ public partial class VaultView : Node3D
                 _pops.RemoveAt(i);
                 continue;
             }
+            _film.Show(p.Mesh, planar);
             p.Mesh.Scale = Vector3.One * p.Radius * (1f + 0.6f * k);
             p.Mesh.SetInstanceShaderParameter(SN.Of("fade"), 1f - k);
         }

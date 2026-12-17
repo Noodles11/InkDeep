@@ -117,6 +117,7 @@ public partial class LightTrails : Node3D
     readonly List<Trail> _fading = new();
     readonly ArrayMesh _mesh = new();
     MeshInstance3D _view = null!;
+    ArrayMesh? _separateWash;
     FxParticles _sparks = null!;
     float _time;
     int _ids;
@@ -127,11 +128,23 @@ public partial class LightTrails : Node3D
     sealed class Layer
     {
         public readonly List<Vector3> Verts = new();
+        public readonly List<Vector2> Plane = new();
+        public readonly List<float> Height = new();
         public readonly List<Color> Colors = new();
         public readonly List<Vector2> Uvs = new(), Uv2s = new();
-        public void Clear() { Verts.Clear(); Colors.Clear(); Uvs.Clear(); Uv2s.Clear(); }
+        public void Clear()
+        {
+            Verts.Clear();
+            Plane.Clear();
+            Height.Clear();
+            Colors.Clear();
+            Uvs.Clear();
+            Uv2s.Clear();
+        }
     }
     readonly Layer _wash = new(), _light = new();
+    bool _planar;
+    readonly List<float> _fades = new();
     ShaderMaterial _washMat = null!, _lightMat = null!;
     readonly List<(Vector3 At, float Width)> _path = new(), _scratch = new();
 
@@ -148,7 +161,17 @@ public partial class LightTrails : Node3D
             ExtraCullMargin = 16384f,
         };
         AddChild(_view);
-        _sparks = new FxParticles(600, additive: true);
+        if (PaperActorCanvas.Requested)
+        {
+            _view.MaterialOverride = _lightMat;
+            _separateWash = new ArrayMesh();
+            var wash = new MeshInstance3D { Mesh = _separateWash, MaterialOverride = _washMat,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, ExtraCullMargin = 16384f };
+            AddChild(wash);
+            PaperActorCanvas.Track(_view);
+            PaperActorCanvas.Track(wash);
+        }
+        _sparks = new FxParticles(600, additive: true) { CanvasCombat = true };
         AddChild(_sparks);
     }
 
@@ -307,12 +330,20 @@ public partial class LightTrails : Node3D
         _live.Clear();
         _fading.Clear();
         _mesh.ClearSurfaces();
+        _separateWash?.ClearSurfaces();
     }
 
     /// <summary>Ages the afterlight (shots not fed this frame are gone: their trails fade where they ended) and rebuilds it.</summary>
     public void Step(float dt, float time, Camera3D? camera)
     {
         _time = time;
+        bool planar = PlanarEffects.Active(camera, PaperActorCanvas.ProjectsFor(this));
+        if (_planar != planar)
+        {
+            _planar = planar;
+            _washMat.SetShaderParameter("paper_sheet", planar);
+            _lightMat.SetShaderParameter("paper_sheet", planar);
+        }
         if (camera is not null)
         {
             float distance = (camera.GlobalPosition.Y - OctoShoots.Core.Gen.TopDown.LevelMap.SwimBand) / Mathf.Max(camera.GlobalBasis.Z.Y, 0.1f);
@@ -363,18 +394,39 @@ public partial class LightTrails : Node3D
         }
         if (camera is not null) _sparks.Tick(dt, camera.GlobalBasis);
         _mesh.ClearSurfaces();
-        foreach (var (layer, material) in new[] { (_wash, _washMat), (_light, _lightMat) })
+        _separateWash?.ClearSurfaces();
+        BuildSurface(_separateWash ?? _mesh, _wash, _washMat, planar);
+        BuildSurface(_mesh, _light, _lightMat, planar);
+    }
+
+    void BuildSurface(ArrayMesh mesh, Layer layer, ShaderMaterial material, bool planar)
+    {
+        if (layer.Colors.Count == 0) return;
+        using var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        if (planar)
         {
-            if (layer.Verts.Count == 0) continue;
-            var arrays = new Godot.Collections.Array();
-            arrays.Resize((int)Mesh.ArrayType.Max);
-            arrays[(int)Mesh.ArrayType.Vertex] = layer.Verts.ToArray();
-            arrays[(int)Mesh.ArrayType.Color] = layer.Colors.ToArray();
-            arrays[(int)Mesh.ArrayType.TexUV] = layer.Uvs.ToArray();
-            arrays[(int)Mesh.ArrayType.TexUV2] = layer.Uv2s.ToArray();
-            _mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            _mesh.SurfaceSetMaterial(_mesh.GetSurfaceCount() - 1, material);
+            arrays[(int)Mesh.ArrayType.Vertex] = layer.Plane.ToArray();
+            if (_separateWash is null) arrays[(int)Mesh.ArrayType.Custom0] = layer.Height.ToArray();
+            else
+            {
+                var data = new float[layer.Plane.Count * 3];
+                for (int i = 0; i < layer.Plane.Count; i++)
+                {
+                    data[i * 3] = layer.Height[i];
+                    data[i * 3 + 1] = layer.Uv2s[i].X;
+                    data[i * 3 + 2] = layer.Uv2s[i].Y;
+                }
+                arrays[(int)Mesh.ArrayType.Custom0] = data;
+            }
         }
+        else arrays[(int)Mesh.ArrayType.Vertex] = layer.Verts.ToArray();
+        arrays[(int)Mesh.ArrayType.Color] = layer.Colors.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV] = layer.Uvs.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV2] = layer.Uv2s.ToArray();
+        var layout = _separateWash is null ? PlanarEffects.HeightChannelFormat : PaperActorCanvas.HeightAndStyle;
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: planar ? layout : 0);
+        if (_separateWash is null) mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
     }
 
     // ───────────────────────── a shot's afterlight ─────────────────────────
@@ -396,7 +448,8 @@ public partial class LightTrails : Node3D
         for (int strand = 0; strand < (st.Twin ? 2 : 1); strand++)
         {
             _path.Clear();
-            var fades = new List<float>(pts.Count * 2);
+            var fades = _fades;
+            fades.Clear();
             for (int k = 0; k < pts.Count; k++)
             {
                 var (at, born, id) = pts[k];
@@ -439,7 +492,8 @@ public partial class LightTrails : Node3D
         for (int strand = 0; strand < (st.Twin ? 2 : 1); strand++)
         {
             _path.Clear();
-            var fades = new List<float>(pts.Count);
+            var fades = _fades;
+            fades.Clear();
             for (int k = 0; k < pts.Count; k++)
             {
                 var (at, born, id) = pts[k];
@@ -647,7 +701,12 @@ public partial class LightTrails : Node3D
         var layer = pass == 0 ? _wash : _light;
         void V(Vector3 v, Color c, float u, float s)
         {
-            layer.Verts.Add(v);
+            if (_planar)
+            {
+                layer.Plane.Add(new Vector2(v.X, v.Z));
+                layer.Height.Add(v.Y);
+            }
+            else layer.Verts.Add(v);
             layer.Colors.Add(c);
             layer.Uvs.Add(new Vector2(u, s));
             layer.Uv2s.Add(new Vector2(pass, seed));

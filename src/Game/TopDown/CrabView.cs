@@ -22,6 +22,9 @@ public partial class CrabView : Node3D
     MeshInstance3D _ring = null!, _nerve = null!;
     ShaderMaterial _ringMat = null!;
     FxParticles _bubbles = null!;
+    Mesh _bodyMesh = null!, _tipMesh = null!;
+    Material _tipMaterial = null!;
+    readonly Dictionary<Color, Material> _skin = new();
     float _time, _snap = 10f, _gone, _click, _bubble, _rise;
     bool _leaving;
     Vector3 _home;
@@ -40,6 +43,9 @@ public partial class CrabView : Node3D
 
     public override void _Ready()
     {
+        _bodyMesh = PaperScenery.Sheet(new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 18, Rings = 10 });
+        _tipMesh = PaperScenery.Sheet(new CapsuleMesh { Radius = 0.05f, Height = 1f });
+        _tipMaterial = PaperScenery.Paint(new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(1f, 0.86f, 0.72f) });
         _bubbles = new FxParticles(80, additive: false);
         AddChild(_bubbles);
         _ringMat = new ShaderMaterial
@@ -49,7 +55,9 @@ public partial class CrabView : Node3D
                 Code = @"shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 uniform float fill = 0.0;
+instance uniform bool paper_scenery = false;
 void vertex() {
+	if (paper_scenery) VERTEX = vec3(VERTEX.x, CUSTOM0.x, VERTEX.y);
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 }
 void fragment() {
@@ -62,28 +70,27 @@ void fragment() {
 }",
             },
         };
-        _ring = new MeshInstance3D { Mesh = new QuadMesh { Size = Vector2.One * 1.5f }, MaterialOverride = _ringMat, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        _ring = PaperScenery.Surface(new MeshInstance3D { Mesh = new QuadMesh { Size = Vector2.One * 1.5f }, MaterialOverride = _ringMat, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         AddChild(_ring);
-        _nerve = new MeshInstance3D
+        _nerve = PaperScenery.Surface(new MeshInstance3D
         {
             Mesh = new SphereMesh { Radius = 0.11f, Height = 0.22f, RadialSegments = 10, Rings = 6 },
             MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(1f, 0.82f, 0.62f) },
             Visible = false,
-        };
+        });
         AddChild(_nerve);
     }
 
-    static StandardMaterial3D Skin(Color c) => new() { AlbedoColor = c, Roughness = 0.55f };
-
-    static MeshInstance3D Lump(Node3D parent, Color c, Vector3 at, Vector3 scale, Vector3 turn = default)
+    void Lump(Node3D parent, Color c, Vector3 at, Vector3 scale, Vector3 turn = default)
     {
+        if (!_skin.TryGetValue(c, out var skin))
+            _skin[c] = skin = PaperScenery.Paint(new StandardMaterial3D { AlbedoColor = c, Roughness = 0.55f });
         var m = new MeshInstance3D
         {
-            Mesh = new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 18, Rings = 10 },
-            MaterialOverride = Skin(c), Position = at, Scale = scale, RotationDegrees = turn,
+            Mesh = _bodyMesh,
+            MaterialOverride = skin, Position = at, Scale = scale, RotationDegrees = turn,
         };
         parent.AddChild(m);
-        return m;
     }
 
     /// <summary>A new level: its crab, if it has a deal room.</summary>
@@ -197,7 +204,7 @@ void fragment() {
             _click = ClickEvery;
             Click?.Invoke();
         }
-        if (GetViewport().GetCamera3D() is { } eye) _bubbles.Tick(dt, eye.GlobalBasis);
+        if (GetViewport().GetCamera3D() is { } eye) _bubbles.Tick(dt, eye.GlobalBasis, PaperScenery.Active);
     }
 
     public void OnEvent(PlaneWorld world, in PlaneEvent e)
@@ -212,8 +219,8 @@ void fragment() {
             var off = new Vector3(rng.RandfRange(-0.8f, 0.8f), 0f, rng.RandfRange(0.6f, 1.6f));
             var tip = new MeshInstance3D
             {
-                Mesh = new CapsuleMesh { Radius = 0.05f, Height = 1f },
-                MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(1f, 0.86f, 0.72f) },
+                Mesh = _tipMesh,
+                MaterialOverride = _tipMaterial,
                 Position = new Vector3(e.Position.X, LevelMap.SwimBand, e.Position.Y) + off,
                 Rotation = new Vector3(Mathf.Pi * 0.5f, rng.RandfRange(0f, Mathf.Tau), 0f),
             };

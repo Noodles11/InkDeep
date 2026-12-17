@@ -71,7 +71,7 @@ public sealed partial class PlaneWorld
     /// time, by its chances its biome's light features, its share of the level's charge stones, and perhaps a light
     /// spring (one to a window, about).
     /// </summary>
-    void AddSeaFeatures(Vector2 min, Vector2 max, Vector2 inSea, Func<Vector2?> springSpot, Biome biome, ulong depthSalt)
+    void AddSeaFeatures(Vector2 min, Vector2 max, Vector2 inSea, Biome biome, ulong depthSalt)
     {
         if (_seaLive.ContainsKey(inSea)) return;
         if (_seaParked.Remove(inSea, out var back))
@@ -94,11 +94,7 @@ public sealed partial class PlaneWorld
         var had = (OpticWalls.Count, Flora.Count, LightRooms.Count, Pockets.Count, Fauna.Count, ChargeStones.Count, Springs.Count);
         var more = (Vases.Count, Vaults.Count, Seals.Count, BiomeLandmarks.Count);
         PlaceBiomeLandmarks(min, max);
-        if (rng.NextFloat() < 1f / SeaTiles && springSpot() is { } at)
-        {
-            float pool = SpringTuning.Pool * (1f + OctoShoots.Core.Items.LuckTuning.SpringPool(Map.Luck));
-            Springs.Add(new LightSpring { Position = at, Pool = pool, PoolMax = pool });
-        }
+        // (A level's one spring is its arrival lead's, SeaRoutes; since 0.288.0 no tile brings more.)
         var was = Features;
         _area = (min, max);
         _areaRng = rng;
@@ -124,7 +120,8 @@ public sealed partial class PlaneWorld
             }
             float n = ChargeStoneCount / SeaTiles;
             PlaceChargeStones(min + new Vector2(2f), max - new Vector2(2f), (int)n + (rng.NextFloat() < n - (int)n ? 1 : 0), 300, rng);
-            if (Options.Vases || FeatureBiome == Biome.SunkenRuins) PlaceVases();
+            // (No amphorae in the game since 0.288.0: the Ruins' own pots went with the rest.)
+            if (Options.Vases) PlaceVases();
             PlaceVaults();
         }
         finally

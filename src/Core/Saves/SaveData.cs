@@ -34,10 +34,14 @@ public sealed class Jelly
     /// <summary>Silver shells on her, and those she has left with Fennel in the bay (BroodBed: never lost).</summary>
     public int Shells { get; set; }
     public int Banked { get; set; }
-    /// <summary>Her lumen bank (0.256.0, PlaneLumenBank.cs): lumens banked at the springs, spent at the well before a dive.</summary>
+    /// <summary>Her lumen bank (0.256.0, PlaneLumenBank.cs): lumens banked at the springs toward her next upgrade (0.282.0).</summary>
     public float Lumens { get; set; }
-    /// <summary>Her stat levels bought at the well, by WellTuning.Stats id: hers for good.</summary>
+    /// <summary>Her light's colour (0.296.0): every lumen she has gathered, by colour, kept for good.</summary>
+    public LightMix Mix { get; set; } = new();
+    /// <summary>Her stat levels, by WellTuning.Stats id: hers for good (chosen at the springs since 0.282.0).</summary>
     public Dictionary<string, int> Levels { get; set; } = new();
+    /// <summary>The stat she raised last: offered more often (WellTuning.Offer).</summary>
+    public string? LastUpgrade { get; set; }
     /// <summary>Starter pearls bought at the well for her next dive (taken as it begins).</summary>
     public List<string> Starters { get; set; } = new();
     /// <summary>Her banked pearls (docs/DIVE.md §2): every pearl she keeps between dives, her active one among them.</summary>
@@ -56,6 +60,40 @@ public sealed class Jelly
     public string Played { get; set; } = "";
     /// <summary>Her time played on the open reef (seconds): the clock the shut mouths reopen by.</summary>
     public double PlaySeconds { get; set; }
+}
+
+/// <summary>
+/// The colour of her light (0.296.0): her own half lumen of white and every lumen she has ever gathered, by colour (red,
+/// green, blue, white), mixed by worth as light mixes. Lumens she loses or spends take nothing out of it.
+/// </summary>
+public sealed class LightMix
+{
+    public float White { get; set; } = OctoShoots.Core.Plane.LumenTuning.Start;
+    public float Red { get; set; }
+    public float Green { get; set; }
+    public float Blue { get; set; }
+
+    public float Total => White + Red + Green + Blue;
+
+    public void Add(OctoShoots.Core.Plane.LightHue hue, float worth)
+    {
+        if (worth <= 0f) return;
+        switch (hue)
+        {
+            case OctoShoots.Core.Plane.LightHue.Red: Red += worth; break;
+            case OctoShoots.Core.Plane.LightHue.Green: Green += worth; break;
+            case OctoShoots.Core.Plane.LightHue.Blue: Blue += worth; break;
+            default: White += worth; break;
+        }
+    }
+
+    /// <summary>Its colour, its strongest band 1: plain white mixed in as <paramref name="white"/> (white light by default).</summary>
+    public System.Numerics.Vector3 Colour(System.Numerics.Vector3? white = null)
+    {
+        var c = (white ?? System.Numerics.Vector3.One) * White + new System.Numerics.Vector3(Red, Green, Blue);
+        float most = System.MathF.Max(c.X, System.MathF.Max(c.Y, c.Z));
+        return most <= 1e-6f ? System.Numerics.Vector3.One : c / most;
+    }
 }
 
 /// <summary>How she looks (docs/GAME.md §9): every colour as #RRGGBB, any colour the player likes.</summary>

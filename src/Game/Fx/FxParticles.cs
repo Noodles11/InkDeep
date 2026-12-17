@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using Godot;
+using OctoShoots.Game.TopDown;
 
 namespace OctoShoots.Game.Fx;
 
@@ -29,8 +31,15 @@ public partial class FxParticles : Node3D
     readonly Particle[] _particles;
     int _count;
     MultiMesh _multimesh = null!;
+    QuadMesh _spatialQuad = null!;
+    bool _planar;
+    const int InstanceFloats = 16;
+    float[]? _burstBuffer;
     readonly bool _additive;
+    List<PlanarEffectBatch.Mark>? _canvasMarks;
+    Texture2D _brush = null!;
     readonly Random _random = new(1234);
+    internal bool CanvasCombat { get; set; }
 
     public FxParticles() : this(512, false) { }
 
@@ -89,26 +98,29 @@ public partial class FxParticles : Node3D
 
     public override void _Ready()
     {
+        _brush = _texture ?? SoftCircle();
         var material = new StandardMaterial3D
         {
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             BlendMode = _additive ? BaseMaterial3D.BlendModeEnum.Add : BaseMaterial3D.BlendModeEnum.Mix,
             VertexColorUseAsAlbedo = true,
-            AlbedoTexture = _texture ?? SoftCircle(),
+            AlbedoTexture = _brush,
             CullMode = BaseMaterial3D.CullModeEnum.Disabled,
         };
+        _spatialQuad = new QuadMesh { Size = Vector2.One };
         _multimesh = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
             UseColors = true,
-            Mesh = new QuadMesh { Size = Vector2.One, Material = material },
+            Mesh = _spatialQuad,
             InstanceCount = _particles.Length,
             VisibleInstanceCount = 0,
         };
         AddChild(new MultiMeshInstance3D
         {
             Multimesh = _multimesh,
+            MaterialOverride = material,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             CustomAabb = new Aabb(new Vector3(-500, -500, -500), new Vector3(1000, 1000, 1000)),
         });
@@ -158,8 +170,23 @@ public partial class FxParticles : Node3D
 
     public void Clear() => _count = 0;
 
-    public void Tick(float dt, Basis cameraBasis)
+    public void Tick(float dt, Basis cameraBasis, bool planar = false)
     {
+        bool canvas = CanvasCombat && PaperActorCanvas.ActiveFor(this);
+        var worldFromOwner = canvas ? GlobalTransform : Transform3D.Identity;
+        if (canvas)
+        {
+            _canvasMarks ??= new List<PlanarEffectBatch.Mark>(_particles.Length);
+            _canvasMarks.Clear();
+        }
+        if (_planar != planar)
+        {
+            _planar = planar;
+            _multimesh.Mesh = planar ? PlanarEffects.Quad : _spatialQuad;
+        }
+        // Sparse effects update their visible quads. Dense bursts use one render-server upload.
+        bool bulk = !canvas && _count >= Math.Max(32, _particles.Length / 5);
+        var buffer = bulk ? _burstBuffer ??= new float[_particles.Length * InstanceFloats] : null;
         int i = 0;
         while (i < _count)
         {
@@ -182,10 +209,44 @@ public partial class FxParticles : Node3D
                 p.Angle += p.Spin * dt;
                 facing = cameraBasis * new Basis(Vector3.Back, p.Angle);
             }
-            _multimesh.SetInstanceTransform(i, new Transform3D(facing.Scaled(new Vector3(size, size, size)), p.Position));
-            _multimesh.SetInstanceColor(i, p.Color0.Lerp(p.Color1, t));
+            var transform = new Transform3D(facing.Scaled(Vector3.One * size), p.Position);
+            var color = p.Color0.Lerp(p.Color1, t);
+            if (canvas) _canvasMarks!.Add(new PlanarEffectBatch.Mark(worldFromOwner * transform, Vector4.Zero, color));
+            else if (buffer is not null) WriteInstance(buffer.AsSpan(i * InstanceFloats, InstanceFloats), transform, color);
+            else
+            {
+                _multimesh.SetInstanceTransform(i, transform);
+                _multimesh.SetInstanceColor(i, color);
+            }
             i++;
         }
-        _multimesh.VisibleInstanceCount = _count;
+        if (canvas)
+            PaperActorCanvas.DrawBatch(this, _additive ? PaperActorCanvas.BatchKind.AdditiveParticle :
+                PaperActorCanvas.BatchKind.Particle, _canvasMarks!, _brush);
+        if (buffer is not null && _count > 0) _multimesh.Buffer = buffer;
+        int visible = canvas ? 0 : _count;
+        if (_multimesh.VisibleInstanceCount != visible) _multimesh.VisibleInstanceCount = visible;
+    }
+
+    internal static void WriteInstance(Span<float> slot, Transform3D transform, Color color)
+    {
+        // Godot's MultiMesh buffer stores transform rows, followed by linear RGBA.
+        var (basis, origin) = (transform.Basis, transform.Origin);
+        slot[0] = basis.X.X;
+        slot[1] = basis.Y.X;
+        slot[2] = basis.Z.X;
+        slot[3] = origin.X;
+        slot[4] = basis.X.Y;
+        slot[5] = basis.Y.Y;
+        slot[6] = basis.Z.Y;
+        slot[7] = origin.Y;
+        slot[8] = basis.X.Z;
+        slot[9] = basis.Y.Z;
+        slot[10] = basis.Z.Z;
+        slot[11] = origin.Z;
+        slot[12] = color.R;
+        slot[13] = color.G;
+        slot[14] = color.B;
+        slot[15] = color.A;
     }
 }

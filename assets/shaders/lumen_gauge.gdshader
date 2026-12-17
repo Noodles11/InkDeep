@@ -1,7 +1,6 @@
 // The lumen fill and diagonal hatching over the active pearl's cost. The fill is centred (0.193.0): it grows and shrinks
 // from the middle out, the cost hatched in the middle. (0.204.0) The whole bar is her next size step; (0.258.0) its track
-// a faint shade, her lumens white, the half lumen she cannot bank (her own) gold in the middle, and all of it red once
-// she is below that half lumen.
+// a faint shade, her lumens white (0.317.0: always, whatever her light's colour; no gold middle, never red).
 shader_type canvas_item;
 
 uniform vec2 gauge_size = vec2(100.0, 18.0);
@@ -9,10 +8,10 @@ uniform float fill = 1.0;
 uniform float gain_pulse = 0.0;
 uniform vec2 cost_span = vec2(0.0);
 uniform bool cost_on_fill = true;
-// The half lumen's share of the bar, her gold, and whether she is below it.
-uniform float floor_share = 0.5;
-uniform vec3 gold = vec3(1.0, 0.78, 0.35);
-uniform bool low = false;
+// (0.315.0) What she just lost to a hit (her lumens before it, as a share of the bar), red past the fill till it drains.
+uniform float loss_fill = 0.0;
+// (0.318.0) Gold, not red, for what she is banking.
+uniform bool loss_gold = false;
 
 float rounded_box(vec2 point, vec2 half_size, float radius) {
 	vec2 d = abs(point) - half_size + radius;
@@ -32,16 +31,19 @@ void fragment() {
 	float filled = 0.0;
 	if (width > 0.0)
 		filled = 1.0 - smoothstep(-aa, aa, rounded_box(point, vec2(width, size.y) * 0.5, min(radius, width * 0.5)));
+	float lost = 0.0;
+	float loss_width = loss_fill * size.x;
+	if (loss_width > width + 0.5)
+		lost = (1.0 - smoothstep(-aa, aa, rounded_box(point, vec2(loss_width, size.y) * 0.5, min(radius, loss_width * 0.5)))) * (1.0 - filled);
 	float bar = 1.0 - smoothstep(-aa, aa, rounded_box(point, size * 0.5, radius));
-	float core = 1.0 - smoothstep(-aa, aa, abs(point.x) - floor_share * size.x * 0.5);
-	vec3 lit = low ? vec3(1.0, 0.22, 0.18) : mix(vec3(1.0), gold, core);
+	vec3 lit = vec3(1.0);
 	lit = mix(lit, vec3(1.0), 0.4 * gain_pulse);
 	vec3 track = vec3(0.05, 0.05, 0.07);
-	vec3 light = mix(track, lit, filled);
+	vec3 light = mix(mix(track, loss_gold ? vec3(1.0, 0.78, 0.35) : vec3(0.95, 0.08, 0.1), lost), lit, filled);
 	float edge_highlight = 1.0 - smoothstep(-aa, aa, pixel.y - rim - size.y * 0.3);
 	vec3 paint = mix(light, vec3(1.0), 0.18 * edge_highlight);
 
-	float shown = bar * mix(0.45, 1.0, filled);
+	float shown = bar * mix(0.45, 1.0, max(filled, lost));
 	if (cost_span.y > cost_span.x) {
 		vec2 limits = vec2(rim) + cost_span * size.x;
 		float span = smoothstep(-aa, aa, pixel.x - limits.x) * (1.0 - smoothstep(-aa, aa, pixel.x - limits.y));

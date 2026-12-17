@@ -109,6 +109,10 @@ public static class FloraTuning
     /// <summary>A biome's light rooms are orreries (Atlantis).</summary>
     public static bool Orrery(Biome biome) => biome == Biome.Atlantis;
 
+    /// <summary>Kept in the code but never placed unless PlaneOptions.DormantLife (0.287.0): only the sun anemone is.</summary>
+    public static bool Dormant(FloraKind kind) => kind is FloraKind.ShyAnemone or FloraKind.GiantKelp or FloraKind.SunflowerSponge
+        or FloraKind.NightLily or FloraKind.FluorCoral;
+
     /// <summary>A biome's light room plant and how many ring it, and its loose plants.</summary>
     public static (FloraKind Room, int Count, FloraKind[] Loose) For(Biome biome) => biome switch
     {
@@ -156,6 +160,8 @@ public sealed partial class PlaneWorld
     {
         var rng = _areaRng ?? new Rng(Map.Seed ^ 0xF10AAUL ^ ((ulong)Map.Level << 20) ^ ((ulong)Map.Depth << 30) ^ ((ulong)Map.Attempt << 46));
         var (roomKind, ring, loose) = FloraTuning.For(FeatureBiome);
+        bool lives(FloraKind kind) => Options.DormantLife || !FloraTuning.Dormant(kind);
+        loose = Array.FindAll(loose, lives);
         bool Fits(Vector2 p, float r)
         {
             if (!Clear(p, r) || Map.InShaft(p)) return false;
@@ -170,7 +176,7 @@ public sealed partial class PlaneWorld
             int j = rng.Int(i + 1);
             (spots[i], spots[j]) = (spots[j], spots[i]);
         }
-        int rooms = HasFeature(LightFeature.Rooms) ? AreaCount(1 + rng.Int(FloraTuning.Rooms)) : 0, had = LightRooms.Count;
+        int rooms = HasFeature(LightFeature.Rooms) && lives(roomKind) ? AreaCount(1 + rng.Int(FloraTuning.Rooms)) : 0, had = LightRooms.Count;
         foreach (var p in spots)
         {
             if (LightRooms.Count - had >= rooms) break;
@@ -217,7 +223,9 @@ public sealed partial class PlaneWorld
             {
                 if (HabitatForSpawn(p, rng.NextFloat()) is not { Plants.Count: > 0 } habitat) continue;
                 kind = BiomeCatalog.Pick(habitat.Plants, rng.NextFloat());
+                if (!lives(kind)) continue;
             }
+            else if (loose.Length == 0) break;
             else kind = loose[rng.Int(loose.Length)];
             var f = AddFlora(kind, p, rng);
             float a = rng.Range(0f, MathF.Tau);

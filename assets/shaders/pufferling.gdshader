@@ -20,6 +20,7 @@ instance uniform float turn = 0.0;        // −1 hard left … +1 hard right: t
 instance uniform float corrupt = 0.0;
 instance uniform float flash = 0.0;
 instance uniform float pattern = 0.0;     // shifts the healthy spots, so no two look alike
+uniform bool paper_fish = false;
 
 varying vec3 skin;
 varying float part;
@@ -39,10 +40,10 @@ float wiggle(float x) {
 void vertex() {
 	part = CUSTOM0.w;
 	along = CUSTOM3.w;
-	skin = VERTEX;
+	skin = paper_fish ? vec3(VERTEX.x, UV2.x, VERTEX.y) : VERTEX;
 	eye_uv = CUSTOM1.xy;
 	float k = inflate;
-	vec3 p = mix(VERTEX, CUSTOM0.xyz, k);
+	vec3 p = mix(skin, CUSTOM0.xyz, k);
 	vec3 n = normalize(mix(NORMAL, CUSTOM3.xyz, k));
 	vec3 attach = mix(CUSTOM1.xyz, CUSTOM2.xyz, k);
 	float f = CUSTOM1.w;
@@ -180,7 +181,7 @@ void fragment() {
 	// The Leak's slow warm shimmer: it reads through the mist from afar.
 	glow += vec3(1.0, 0.42, 0.18) * corrupt * (0.12 + 0.1 * sin(TIME * 1.4 + pattern * 9.0));
 	glow += col * sun * 0.18;
-	glow += vec3(1.0, 0.95, 0.9) * flash;
+	glow += vec3(1.0, 0.12, 0.1) * flash; // (0.334.0) a hit tints it red
 	if (!FRONT_FACING) NORMAL = -NORMAL;
 	ALBEDO = col;
 	ROUGHNESS = rough;

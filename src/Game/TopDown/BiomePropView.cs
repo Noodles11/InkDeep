@@ -5,6 +5,7 @@ using Godot;
 using OctoShoots.Core.Gen;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Run;
+using OctoShoots.Game.Fx;
 
 namespace OctoShoots.Game.TopDown;
 
@@ -19,6 +20,7 @@ public partial class BiomePropView : Node3D
     public readonly record struct Part(BiomeDecoration Kind, Transform3D At);
 
     readonly Dictionary<BiomeDecoration, (Mesh Mesh, Material Material)> _art = new();
+    static bool IsReefFrond(BiomeDecoration kind) => kind is BiomeDecoration.KelpCanopy or BiomeDecoration.CoralFans;
 
     public void Clear()
     {
@@ -28,6 +30,8 @@ public partial class BiomePropView : Node3D
     public void Show(LevelMap map)
     {
         Clear();
+        // (0.321.0) None in the minimal reef: GrowSeaDecor.
+        if (ArtLook.IsMinimal) return;
         AddChild(Build(Scatter(DecorGround.Of(map))));
     }
 
@@ -36,11 +40,31 @@ public partial class BiomePropView : Node3D
         var node = new Node3D();
         foreach (var group in parts.GroupBy(part => part.Kind))
         {
-            if (!_art.TryGetValue(group.Key, out var art)) _art[group.Key] = art = (MeshOf(group.Key), MaterialOf(group.Key));
+            if (!_art.TryGetValue(group.Key, out var art))
+            {
+                var source = MeshOf(group.Key);
+                var paint = MaterialOf(group.Key);
+                art = (source, paint);
+                if (ArtLook.IsMinimal && IsReefFrond(group.Key) && paint is StandardMaterial3D standard)
+                {
+                    if (PlanarEffects.ReefLifeActive) source = PlanarEffects.Sheet(source);
+                    paint = PlanarEffects.ReefSurfaceMaterial(standard, planar: PlanarEffects.ReefLifeActive, foliage: true);
+                    art = (source, paint);
+                }
+                _art[group.Key] = art;
+            }
             var items = group.ToList();
             var mesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = art.Mesh, InstanceCount = items.Count };
             for (int i = 0; i < items.Count; i++) mesh.SetInstanceTransform(i, items[i].At);
-            node.AddChild(new MultiMeshInstance3D { Multimesh = mesh, MaterialOverride = art.Material });
+            if (art.Mesh is ArrayMesh sheet && sheet.SurfaceGetFormat(0).HasFlag(Mesh.ArrayFormat.FlagUse2DVertices))
+            {
+                // MultiMesh bounds use the stored planar vertices. Expand them to the drawn plant's real height.
+                var bounds = items[0].At * sheet.CustomAabb;
+                for (int i = 1; i < items.Count; i++) bounds = bounds.Merge(items[i].At * sheet.CustomAabb);
+                mesh.CustomAabb = bounds;
+            }
+            node.AddChild(new MultiMeshInstance3D { Multimesh = mesh, MaterialOverride = art.Material,
+                ExtraCullMargin = ArtLook.IsMinimal && IsReefFrond(group.Key) ? 16f : 0f });
         }
         return node;
     }
@@ -68,7 +92,7 @@ public partial class BiomePropView : Node3D
     /// floor, a band down at most; over it a wall's top). Kelp, columns and chimneys rise from any floor, however deep, up
     /// toward her plane; small things lie where the floor still shows; coins heap where a shelf or a wall's top drops away.
     /// </summary>
-    internal static List<Part> Scatter(DecorGround ground)
+    internal static List<Part> Scatter(DecorGround ground, bool frondsOnly = false)
     {
         const float spacing = 2f, cap = 7.5f;
         var parts = new List<Part>();
@@ -77,14 +101,14 @@ public partial class BiomePropView : Node3D
         float density = 1f / (2.3f * 2.3f) / PoissonTile.Density(spacing);
         foreach (var p in PoissonTile.In(spacing, ground.Lo, ground.Hi))
         {
-            if (ground.Blocked(p, 3f) || ground.NearPlace(p, 2.5f)) continue;
             float x = p.X, z = p.Y;
             if (ground.DecorationAt(p, Hash(x, z, 44), Hash(x, z, 45)) is not { } kind) continue;
+            if ((frondsOnly && !IsReefFrond(kind)) || ground.Blocked(p, 3f) || ground.NearPlace(p, 2.5f)) continue;
             float h = ground.Height(p);
             bool wall = h > 0f && h < cap, under = h < -0.5f, shows = wall || under && h > -Seen;
             if (!wall && !under) continue;
             // (Ground that drops away or rises into a wall within a couple of metres: the reef's edge.)
-            bool edge = Enumerable.Range(0, 8).Any(i => MathF.Abs(ground.Height(p + 1.6f
+            bool edge = kind == BiomeDecoration.Coins && Enumerable.Range(0, 8).Any(i => MathF.Abs(ground.Height(p + 1.6f
                 * new System.Numerics.Vector2(MathF.Cos(i * MathF.Tau / 8f), MathF.Sin(i * MathF.Tau / 8f))) - h) > 1.5f);
             float share = kind switch
             {
@@ -292,6 +316,7 @@ public partial class BiomePropView : Node3D
             }
         }
         mesh.GenerateNormals();
+        mesh.Index();
         return mesh.Commit();
     }
 

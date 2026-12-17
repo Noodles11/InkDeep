@@ -7,9 +7,14 @@ public sealed partial class PlaneWorld
 {
     public const int MurklingWakeTicks = 2 * TickRate;
     public const int MurklingCalmTicks = 3 * TickRate;
+    /// <summary>How near (metres past her body and its shell) she counts as touching a murkling.</summary>
+    public const float MurklingTouch = 0.1f;
 
     void UpdateMurklingLight(Murkling murk)
     {
+        // (0.289.0) Touched, it wakes, lit or not: her body against its shell.
+        if (!murk.Activated && Vector2.Distance(murk.Position, Player.Position) <= Radius + HullOf(murk) + MurklingTouch)
+            WakeOnPlayer(murk);
         if (Options.BeamOnly && murk.Activated && !murk.Provoked && murk.LockedLight?.Owner != Her)
             CalmMurkling(murk);
         var source = IlluminatingMurkling(murk);
@@ -153,7 +158,8 @@ public sealed partial class PlaneWorld
             if (!source.Shining) continue;
 
             float strength;
-            if (source.Shape == LightShape.Cone || Options.SwitchableLight && source == Aura)
+            // Only a registered aura can be in this list. Accessing Aura here can add it during iteration.
+            if (source.Shape == LightShape.Cone || Options.SwitchableLight && source == _aura)
                 strength = CreatureBeamLight(source, murk.Position, 0f, shell, murk) * source.Intensity;
             else
             {

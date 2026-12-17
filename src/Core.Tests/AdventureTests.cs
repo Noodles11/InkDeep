@@ -16,7 +16,7 @@ public class AdventureTests
         ItemCatalog.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "items.json"))));
 
     /// <summary>(The fish-turning loop these tests cover is off in the game, and so the ink's own murklings here: MurkRosterTests.)</summary>
-    static readonly PlaneOptions Adventure = new() { Adventure = true, FishTurn = true, InkMurklings = false };
+    static readonly PlaneOptions Adventure = new() { Adventure = true, FishTurn = true, InkMurklings = false, DormantLife = true };
 
     static PlaneWorld World(bool boss = false)
     {

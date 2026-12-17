@@ -24,7 +24,7 @@ public class SurveyTests
         var run = new PlaneRun(Catalog.Value, new Tuning());
         foreach (var p in pearls) run.Add(p);
         var w = new PlaneWorld(map, new Tuning(), run,
-            new PlaneOptions { Adventure = true, Glow = false, Gun = true, Optics = true, Flora = true, Pockets = true, Fauna = true });
+            new PlaneOptions { Adventure = true, Glow = false, Gun = true, Optics = true, Flora = true, Pockets = true, Fauna = true, DormantLife = true });
         w.Murklings.Clear();
         return w;
     }

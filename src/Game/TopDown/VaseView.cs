@@ -36,19 +36,25 @@ public partial class VaseView : Node3D
     readonly List<Shard> _shards = new();
     readonly Dictionary<PlaneVase, Pot> _byVase = new();
     readonly RandomNumberGenerator _rng = new();
-    StandardMaterial3D _clay = null!, _shardClay = null!;
-    Mesh _shardMesh = null!;
+    Material _clay = null!, _shardClay = null!, _siltMaterial = null!;
+    Mesh _shardMesh = null!, _siltMesh = null!;
 
     public override void _Ready()
     {
-        _clay = new StandardMaterial3D
+        _clay = PaperScenery.Paint(new StandardMaterial3D
         {
             VertexColorUseAsAlbedo = true,
             Roughness = 0.72f,
             CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-        };
+        });
         _shardMesh = ShardMesh();
-        _shardClay = new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = 0.75f };
+        _shardClay = PaperScenery.Paint(new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = 0.75f });
+        _siltMesh = PaperScenery.Sheet(new SphereMesh { Radius = 0.16f, Height = 0.32f, RadialSegments = 6, Rings = 3 });
+        _siltMaterial = PaperScenery.Paint(new StandardMaterial3D
+        {
+            VertexColorUseAsAlbedo = true, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        });
     }
 
     /// <summary>A new level's pots.</summary>
@@ -128,7 +134,7 @@ public partial class VaseView : Node3D
             Explosiveness = 0.9f,
             Amount = 22,
             Lifetime = 1.8f,
-            Mesh = new SphereMesh { Radius = 0.16f, Height = 0.32f, RadialSegments = 6, Rings = 3 },
+            Mesh = _siltMesh,
             EmissionShape = CpuParticles3D.EmissionShapeEnum.Sphere,
             EmissionSphereRadius = 0.5f,
             Direction = Vector3.Up,
@@ -141,7 +147,7 @@ public partial class VaseView : Node3D
             ScaleAmountMin = 0.6f,
             ScaleAmountMax = 1.6f,
             ColorRamp = new Gradient { Colors = new[] { new Color(0.62f, 0.55f, 0.4f, 0.32f), new Color(0.62f, 0.55f, 0.4f, 0f) }, Offsets = new[] { 0f, 1f } },
-            MaterialOverride = new StandardMaterial3D { VertexColorUseAsAlbedo = true, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded },
+            MaterialOverride = _siltMaterial,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
         AddChild(silt);
@@ -299,7 +305,7 @@ public partial class VaseView : Node3D
                     st.AddVertex(a0 + across * w);
                 }
             }
-        return st.Commit();
+        return PaperScenery.Commit(st);
     }
 
     /// <summary>A smooth curve through (t, value) keys.</summary>
@@ -336,6 +342,6 @@ public partial class VaseView : Node3D
             st.AddVertex(pts[i] + Vector3.Up * 0.012f);
             st.AddVertex(pts[(i + 1) % pts.Length] + Vector3.Up * 0.012f);
         }
-        return st.Commit();
+        return PaperScenery.Commit(st);
     }
 }

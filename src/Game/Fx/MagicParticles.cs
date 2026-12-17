@@ -24,7 +24,7 @@ public partial class MagicParticles : Node3D
 
     readonly Particle[] _particles;
     int _count;
-    MultiMesh _multimesh = null!;
+    GlyphBatch _glyphs = null!;
     readonly Random _random = new(4242);
 
     /// <summary>The inks: white and a warm ecru.</summary>
@@ -34,24 +34,7 @@ public partial class MagicParticles : Node3D
 
     public float RandRange(float a, float b) => a + (b - a) * (float)_random.NextDouble();
 
-    public override void _Ready()
-    {
-        _multimesh = new MultiMesh
-        {
-            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-            UseColors = true,
-            UseCustomData = true,
-            Mesh = new QuadMesh { Size = Vector2.One, Material = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/magic_particle.gdshader") } },
-            InstanceCount = _particles.Length,
-            VisibleInstanceCount = 0,
-        };
-        AddChild(new MultiMeshInstance3D
-        {
-            Multimesh = _multimesh,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            CustomAabb = new Aabb(new Vector3(-500, -500, -500), new Vector3(1000, 1000, 1000)),
-        });
-    }
+    public override void _Ready() => _glyphs = new GlyphBatch(this, _particles.Length, lumens: false);
 
     /// <summary>
     /// A particle here, drifting so, for this long, this big (metres across); a star or a cross, white or ecru, at random.
@@ -101,7 +84,11 @@ public partial class MagicParticles : Node3D
         };
     }
 
-    public void Clear() => _count = 0;
+    public void Clear()
+    {
+        _count = 0;
+        _glyphs?.Clear();
+    }
 
     public void Shift(Vector3 by)
     {
@@ -110,6 +97,8 @@ public partial class MagicParticles : Node3D
 
     public void Tick(float dt, Basis cameraBasis)
     {
+        if (_count == 0) return;
+        _glyphs.Begin();
         int i = 0;
         while (i < _count)
         {
@@ -143,11 +132,9 @@ public partial class MagicParticles : Node3D
             }
             float size = s.Size * Mathf.Max(scale, 0.01f);
             var basis = cameraBasis * new Basis(Vector3.Back, s.Angle);
-            _multimesh.SetInstanceTransform(i, new Transform3D(basis.Scaled(new Vector3(size, size, size)), s.Position));
-            _multimesh.SetInstanceColor(i, s.Color with { A = alpha });
-            _multimesh.SetInstanceCustomData(i, new Color(s.Shape, 0f, 0f, 0f));
+            _glyphs.Add(s.Position, basis, size, s.Shape, s.Color with { A = alpha });
             i++;
         }
-        _multimesh.VisibleInstanceCount = _count;
+        _glyphs.Draw();
     }
 }

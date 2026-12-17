@@ -30,6 +30,7 @@ public partial class TopDownMain
         // Her beams fold away (the sim holds still from here).
         foreach (var (beam, _) in _world.HerBeams) beam.Active = false;
         _darkness.HideBeams();
+        _bell.UsePaperBell(false);
         _veil.Begin(_bell);
         if (_captureDir is not null) GD.Print($"Her light goes out at frame {_frame}");
     }
@@ -60,6 +61,7 @@ public partial class TopDownMain
         _auraShown = 1f;
         _camera.Zoom = 1f;
         _veil.Gone();
+        _bell.UsePaperBell(true);
         // (Dying hid the HUD's dive prompt and the minimap with it; a new run shows them again: bug before 0.204.0.)
         _hud.Diving = false;
     }

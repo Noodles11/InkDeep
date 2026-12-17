@@ -39,13 +39,11 @@ public static class SeaRoutes
             options.Add((at, distance, space));
         }
         var routes = new List<SeaRoute>();
-        var opposite = -firstBearing;
-        if (options.Count > 0)
-        {
-            var spring = options.MinBy(p => Score(p, firstBearing, 39f));
-            Add(SeaRouteKind.Spring, spring.At);
-            opposite = -Vector2.Normalize(spring.At - start);
-        }
+        // Every level's one spring (0.288.0): a tight arrival still has it, in the reachable water nearest a 39 m swim.
+        var springAt = options.Count > 0 ? options.MinBy(p => Score(p, firstBearing, 39f)).At
+            : Reachable().Where(p => p.Distance > 0f).OrderBy(p => MathF.Abs(p.Distance - 39f)).Select(p => (Vector2?)p.At).FirstOrDefault() ?? start;
+        Add(SeaRouteKind.Spring, springAt);
+        var opposite = springAt == start ? -firstBearing : -Vector2.Normalize(springAt - start);
         // (A seeded reef keeps its own guarded pearl: then none is laid here.)
         if (guardedPearl)
         {

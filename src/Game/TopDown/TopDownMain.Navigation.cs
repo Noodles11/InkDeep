@@ -13,7 +13,7 @@ namespace OctoShoots.Game.TopDown;
 
 public partial class TopDownMain
 {
-    MinimapView _seaMini = null!;
+    MinimapView _seaMini = null!, _seaFull = null!;
     SeaChartView _seaReview = null!;
     readonly List<SVec> _minimapHostiles = new();
     SeaChart _chart = new();
@@ -34,6 +34,10 @@ public partial class TopDownMain
         _seaMini = new MinimapView { Visible = false };
         _seaMini.ChartView.Hostiles = _minimapHostiles;
         _hudRoot.AddChild(_seaMini);
+        // (0.323.0) Held Tab / Select: the minimap's own map over the whole screen (the dive chart is --map's alone).
+        _seaFull = new MinimapView { Full = true, Visible = false };
+        _seaFull.ChartView.Hostiles = _minimapHostiles;
+        layer.AddChild(_seaFull);
         _seaReview = new SeaChartView { Expanded = true, Visible = false };
         layer.AddChild(_seaReview);
         _seaReview.Changed += () => _chartRefresh = 0f;
@@ -48,8 +52,10 @@ public partial class TopDownMain
         _chartRefresh = 0f;
         _chartPreviewKey = null;
         _chartPreview = null;
-        _seaMini.ChartView.Chart = _seaReview.Chart = _chart;
+        _seaMini.ChartView.Chart = _seaFull.ChartView.Chart = _seaReview.Chart = _chart;
         _seaMini.SetLook(ReefLook.Of(_map.Id));
+        _seaFull.SetLook(ReefLook.Of(_map.Id));
+        _seaFull.Level = Sea is { Finite: { } reef } sea ? MinimapView.Reach(reef, sea.Slice) : null;
         _seaReview.BelowTerrain = null;
         _seaReview.Open(_world.Player.Position + ChartOrigin);
         SetSeaReview(false);
@@ -57,7 +63,7 @@ public partial class TopDownMain
         _chart.Mark(_map.Start.Position + ChartOrigin, ChartPlace.Arrival);
     }
 
-    void SetSeaReview(bool open)
+    void SetSeaReview(bool open, bool chart = true)
     {
         if (open && !_seaReview.Visible) _seaReview.Open(_world.Player.Position + ChartOrigin);
         if (_readingChart && !open)
@@ -68,7 +74,8 @@ public partial class TopDownMain
             _beamLatched = Input.IsActionPressed(InputSetup.Beam);
         }
         _readingChart = open;
-        _seaReview.Visible = open;
+        _seaReview.Visible = open && chart;
+        _seaFull.Visible = open && !chart;
     }
 
     void RestoreSeaChart(SeaChartState chart)
@@ -123,6 +130,7 @@ public partial class TopDownMain
         if (region.Length != 0) _hud.KeepTitle(region, here);
         _seaReview.HereTitle = $"{here} · {region}";
         Track(mini);
+        Track(_seaFull.ChartView);
         Track(_seaReview);
 
         void Track(SeaChartView view)
@@ -162,7 +170,7 @@ public partial class TopDownMain
             _seaReview.ForkBearing = null;
             _seaReview.Alternate = "";
         }
-        if (_seaMini.Visible)
+        if (_seaMini.Visible || _seaFull.Visible)
         {
             _minimapHostiles.Clear();
             foreach (var murkling in _world.Murklings)
@@ -170,7 +178,8 @@ public partial class TopDownMain
                     _minimapHostiles.Add(murkling.Position + origin);
             if (_world.BossBattle && _world.Boss is { Stage: BossStage.Drop or BossStage.Fight } boss)
                 _minimapHostiles.Add(boss.Position + origin);
-            _seaMini.Refresh(_map, origin, observed);
+            if (_seaMini.Visible) _seaMini.Refresh(_map, origin, observed);
+            if (_seaFull.Visible) _seaFull.Refresh(_map, origin, observed);
         }
         if (_seaReview.Visible) _seaReview.QueueRedraw();
     }

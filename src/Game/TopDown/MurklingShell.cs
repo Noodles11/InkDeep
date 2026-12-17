@@ -6,7 +6,7 @@ using OctoShoots.Core.Plane;
 namespace OctoShoots.Game.TopDown;
 
 /// <summary>Unit-sized ruby shells. The open end of a horseshoe points along local +Z.</summary>
-static class MurklingShell
+static partial class MurklingShell
 {
     const int Along = 40, Round = 60;
     const float Pole = 0.79f, HalfLength = 1.21f;

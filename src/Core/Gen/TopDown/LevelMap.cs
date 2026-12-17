@@ -28,6 +28,8 @@ public sealed class Poi
     public bool Early;
     /// <summary>Index into <see cref="LevelMap.Caves"/> for cave-hosted places, else −1.</summary>
     public int Cave = -1;
+    /// <summary>(0.292.0) A reef shop's crystals round its chamber: each off its middle, and its colour (linear RGB).</summary>
+    public (Vector2 Offset, Vector3 Colour)[]? Crystals;
 
     /// <summary>Special rooms live in caves (DESIGN-TOPDOWN §4.2).</summary>
     public static bool IsCaveHosted(PoiKind kind) => kind is PoiKind.Shop or PoiKind.Secret or PoiKind.CurseDen or PoiKind.CrabDeal or PoiKind.LeakCave or PoiKind.Haven;

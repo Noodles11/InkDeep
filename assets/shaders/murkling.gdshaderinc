@@ -66,6 +66,9 @@ uniform float lit_rim = 0.9;
 uniform float lit_rim_px = 2.2;
 global uniform vec3 reef_grade;
 #include "res://assets/shaders/her_burn.gdshaderinc"
+#define BOSS_PAPER_MATERIAL
+#include "res://assets/shaders/boss_paper_vertex.gdshaderinc"
+#undef BOSS_PAPER_MATERIAL
 #ifdef OVER
 #include "res://assets/shaders/over_her.gdshaderinc"
 varying vec3 v_world;
@@ -113,6 +116,7 @@ float hole_at(vec3 p, out float rim) {
 }
 
 void vertex() {
+	VERTEX = boss_position(VERTEX, CUSTOM0.x);
 	vec3 p = normalize(VERTEX);
 	v_dir = p;
 	// The soft body: each lobe's standing out (or in), blended smoothly round it.

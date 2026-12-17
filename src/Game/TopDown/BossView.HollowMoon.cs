@@ -1,7 +1,9 @@
+using System.Collections.Generic;
 using Godot;
 using OctoShoots.Core.Bosses;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Plane;
+using OctoShoots.Game.Fx;
 using SVec = System.Numerics.Vector2;
 
 namespace OctoShoots.Game.TopDown;
@@ -16,6 +18,8 @@ public partial class HollowMoonView : Node3D
     public float ScaleOfBell { get; init; }
     BellView _bell = null!;
     ImmediateMesh _warning = null!;
+    PlanarEffectBatch? _paperWarning;
+    readonly List<PlanarEffectBatch.Mark> _marks = new();
 
     public override void _Ready()
     {
@@ -36,20 +40,24 @@ public partial class HollowMoonView : Node3D
         });
     }
 
-    public void Sync(PlaneBoss boss, HollowMoonState moon, float dt)
+    public void Sync(PlaneBoss boss, HollowMoonState moon, float dt, Camera3D? camera, bool planar)
     {
-        _bell.SyncHollowMoon(boss, moon, dt);
+        _bell.SyncHollowMoon(boss, moon, dt, camera, planar);
         _warning.ClearSurfaces();
-        if (boss.Freed) return;
-        bool warning = boss.Act == BossAct.Telegraph;
+        _marks.Clear();
+        bool warning = !boss.Freed && boss.Act == BossAct.Telegraph;
         bool recall = warning && moon.Attack == HollowMoonAttack.Recall && moon.Paths.Exists(p => p.Count > 1);
         bool mirror = warning && moon.Attack is (HollowMoonAttack.MirrorSnap or HollowMoonAttack.MirrorVolley);
-        bool wave = moon.WaveRadius > 0.01f;
-        if (!recall && !mirror && !wave) return;
+        bool wave = !boss.Freed && moon.WaveRadius > 0.01f;
+        if (!recall && !mirror && !wave)
+        {
+            DrawWarnings(planar);
+            return;
+        }
 
         float amount = Mathf.SmoothStep(0f, boss.TelegraphLength, boss.ActTime);
         var tint = new Color(0.82f, 0.15f, 0.20f, 0.095f + 0.48f * amount);
-        _warning.SurfaceBegin(Mesh.PrimitiveType.Triangles);
+        if (!planar) _warning.SurfaceBegin(Mesh.PrimitiveType.Triangles);
         if (recall)
         {
             foreach (var path in moon.Paths)
@@ -77,13 +85,22 @@ public partial class HollowMoonView : Node3D
                 return moon.WaveOrigin + new SVec(Mathf.Cos(a), Mathf.Sin(a)) * moon.WaveRadius;
             }
         }
-        _warning.SurfaceEnd();
+        if (!planar) _warning.SurfaceEnd();
+        DrawWarnings(planar);
 
         void Mark(SVec from, SVec to, float width)
         {
             var delta = to - from;
             if (delta.LengthSquared() < 1e-6f) return;
             var side = SVec.Normalize(new SVec(-delta.Y, delta.X)) * width;
+            if (planar)
+            {
+                var middle = (from + to) * 0.5f;
+                var basis = new Basis(new Vector3(delta.X, 0f, delta.Y), new Vector3(2f * side.X, 0f, 2f * side.Y), Vector3.Up);
+                var at = new Vector3(middle.X, LevelMap.SwimBand - 0.14f, middle.Y);
+                _marks.Add(new PlanarEffectBatch.Mark(new Transform3D(basis, at), Vector4.Zero, tint));
+                return;
+            }
             Point(from - side);
             Point(from + side);
             Point(to + side);
@@ -97,5 +114,18 @@ public partial class HollowMoonView : Node3D
             _warning.SurfaceSetColor(tint);
             _warning.SurfaceAddVertex(new Vector3(point.X, LevelMap.SwimBand - 0.14f, point.Y));
         }
+    }
+
+    void DrawWarnings(bool planar)
+    {
+        if (PaperActorCanvas.DrawBatch(this, PaperActorCanvas.BatchKind.BossWarning, _marks))
+        {
+            _paperWarning?.Hide();
+            return;
+        }
+        if (planar && _marks.Count > 0)
+            _paperWarning ??= new PlanarEffectBatch(this, PlanarEffects.Quad,
+                new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/boss_paper_warning.gdshader") });
+        _paperWarning?.Draw(_marks);
     }
 }

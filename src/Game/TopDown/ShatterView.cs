@@ -28,6 +28,7 @@ public partial class ShatterView : Node3D
         public required ShaderMaterial Material;
         public required MeshInstance3D Lumen;
         public float Age, Radius;
+        public bool Planar;
         /// <summary>Its pieces still being cut on a worker (0.277.0): it waits at age 0, its lumen flaring, till they are.</summary>
         public System.Threading.Tasks.Task<Parts>? Pending;
     }
@@ -48,13 +49,15 @@ public partial class ShatterView : Node3D
             _bursts.RemoveAt(0);
         }
         radius = Mathf.Clamp(radius, 0.3f, 2.5f);
+        bool planar = PlanarEffects.Active(GetViewport().GetCamera3D());
         var material = new ShaderMaterial { Shader = _shader ??= GD.Load<Shader>("res://assets/shaders/shatter.gdshader") };
+        material.SetShaderParameter(SN.Of("paper_sheet"), planar);
         material.SetShaderParameter(SN.Of("life"), Life);
         material.SetShaderParameter(SN.Of("size"), radius);
         if (push.LengthSquared() > 1e-6f) push = System.Numerics.Vector2.Normalize(push);
         material.SetShaderParameter(SN.Of("push"), new Vector2(push.X, push.Y));
         var origin = new Vector3(at.X, LevelMap.SwimBand + Above, at.Y);
-        var triangles = body is null ? null : Triangles(body, origin);
+        var triangles = body is null ? null : Triangles(body, origin, planar);
         // (A body's pieces cost too much for the frame it falls in, above all in a debug build: cut on a worker.)
         System.Threading.Tasks.Task<Parts>? pending = null;
         if (triangles is { Count: > 0 })
@@ -64,16 +67,17 @@ public partial class ShatterView : Node3D
         }
         var node = new MeshInstance3D
         {
-            Mesh = pending is null ? Shards(radius) : null, MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Mesh = pending is null ? Shards(radius, planar) : null, MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Position = origin,
             // (It flies past its own outline: never culled while it does.)
             ExtraCullMargin = radius * 3f,
         };
         AddChild(node);
-        var lumen = LightMote.Make();
+        PaperActorCanvas.Track(node);
+        var lumen = LightMote.Make(planar);
         node.AddChild(lumen);
         ShowLumen(lumen, 0f);
-        _bursts.Add(new Burst { Node = node, Material = material, Lumen = lumen, Radius = radius, Pending = pending });
+        _bursts.Add(new Burst { Node = node, Material = material, Lumen = lumen, Radius = radius, Planar = planar, Pending = pending });
     }
 
     public override void _Process(double delta)
@@ -85,7 +89,7 @@ public partial class ShatterView : Node3D
             {
                 if (!pending.IsCompleted) continue;
                 // (A body that could not be cut breaks as a round shell.)
-                b.Node.Mesh = pending.IsCompletedSuccessfully ? pending.Result.Mesh() : Shards(b.Radius);
+                b.Node.Mesh = pending.IsCompletedSuccessfully ? pending.Result.Mesh(b.Planar) : Shards(b.Radius, b.Planar);
                 b.Pending = null;
             }
             b.Age += (float)delta;
@@ -109,7 +113,7 @@ public partial class ShatterView : Node3D
     }
 
     /// <summary>The body's visible triangles as they are now (blend shapes and pose applied), round this origin.</summary>
-    static List<Vector3> Triangles(IReadOnlyList<MeshInstance3D> body, Vector3 origin)
+    static List<Vector3> Triangles(IReadOnlyList<MeshInstance3D> body, Vector3 origin, bool planar)
     {
         var points = new List<Vector3>();
         foreach (var part in body)
@@ -118,10 +122,18 @@ public partial class ShatterView : Node3D
             var (vertices, indices) = BlightView.PosedSurface(part);
             var to = part.GlobalTransform;
             int count = indices.Length > 0 ? indices.Length : vertices.Length;
-            // shortcut: a body is cut from at most 30000 triangles (a magnet's ~5000), raise it if one breaks with a part missing.
+            Vector3 At(int k) => to * vertices[indices.Length > 0 ? indices[k] : k] - origin;
             for (int i = 0; i + 2 < count && points.Count < 90000; i += 3)
-                for (int k = i; k < i + 3; k++)
-                    points.Add(to * vertices[indices.Length > 0 ? indices[k] : k] - origin);
+            {
+                var a = At(i);
+                var b = At(i + 1);
+                var c = At(i + 2);
+                // Only cut the faces seen from above when the shell becomes paper fragments.
+                if (planar && (c - a).Cross(b - a).Y <= 1e-7f) continue;
+                points.Add(a);
+                points.Add(b);
+                points.Add(c);
+            }
         }
         return points;
     }
@@ -310,15 +322,16 @@ public partial class ShatterView : Node3D
     /// <summary>A body's pieces, built on a worker (BodyShards), made a mesh on the main thread.</summary>
     sealed record Parts(Vector3[] Vertices, Vector3[] Normals, Vector2[] Middles, Vector2[] Cracks, Color[] Cuts)
     {
-        public ArrayMesh Mesh()
+        public ArrayMesh Mesh(bool planar)
         {
-            var arrays = new Godot.Collections.Array();
+            using var arrays = new Godot.Collections.Array();
             arrays.Resize((int)Godot.Mesh.ArrayType.Max);
             arrays[(int)Godot.Mesh.ArrayType.Vertex] = Vertices;
             arrays[(int)Godot.Mesh.ArrayType.Normal] = Normals;
             arrays[(int)Godot.Mesh.ArrayType.TexUV] = Middles;
             arrays[(int)Godot.Mesh.ArrayType.TexUV2] = Cracks;
-            arrays[(int)Godot.Mesh.ArrayType.Color] = Cuts;
+            if (Cuts.Length != 0) arrays[(int)Godot.Mesh.ArrayType.Color] = Cuts;
+            if (planar) return PlanarEffects.Sheet(arrays);
             var mesh = new ArrayMesh();
             mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
             return mesh;
@@ -326,7 +339,7 @@ public partial class ShatterView : Node3D
     }
 
     /// <summary>The shell's shards: its ragged round outline cut into 6-12 Voronoi cells, each a slab with a domed top.</summary>
-    ArrayMesh Shards(float radius)
+    ArrayMesh Shards(float radius, bool planar)
     {
         var outline = new System.Numerics.Vector2[Rim];
         for (int i = 0; i < Rim; i++)
@@ -376,6 +389,7 @@ public partial class ShatterView : Node3D
                 // Its top (the shell's face), fanned from its middle (0 there, 1 at its edge: the shader's rim), and its
                 // bottom (the shell's inside: ink, no rim).
                 Add(Top(mid), Up(mid), 0f); Add(Top(a), Up(a), 1f); Add(Top(b), Up(b), 1f);
+                if (planar) continue;
                 Add(Bottom(mid), Vector3.Down, 0f); Add(Bottom(b), Vector3.Down, 0f); Add(Bottom(a), Vector3.Down, 0f);
                 // Its side: the fracture face.
                 var side = new Vector3(b.Y - a.Y, 0f, a.X - b.X).Normalized();
@@ -383,14 +397,7 @@ public partial class ShatterView : Node3D
                 Add(Top(a), side, 2f); Add(Bottom(b), side, 2f); Add(Top(b), side, 2f);
             }
         }
-        var arrays = new Godot.Collections.Array();
-        arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
-        arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
-        arrays[(int)Mesh.ArrayType.TexUV] = middles.ToArray();
-        arrays[(int)Mesh.ArrayType.TexUV2] = marks.ToArray();
-        var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        return mesh;
+        return new Parts(vertices.ToArray(), normals.ToArray(), middles.ToArray(), marks.ToArray(),
+            System.Array.Empty<Color>()).Mesh(planar);
     }
 }

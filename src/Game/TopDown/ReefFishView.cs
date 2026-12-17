@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 using OctoShoots.Core.Gen.TopDown;
@@ -26,7 +27,10 @@ public partial class ReefFishView : Node3D
     {
         public MultiMesh Mesh = null!;
         public Vector3 Min, Max;
+        public float[]? Instances;
+        public bool Dirty;
     }
+    const int InstanceStride = 20;
 
     /// <summary>A kind's swimming: its cruising speed, its stroke and fin beats (Hz, at rest → at cruise), its shader's reach.</summary>
     sealed record Style(ReefFishMeshes.Spec Spec, float Cruise, float StrokeRest, float StrokeCruise, float FinBeat, float Waves, float WaveAmp, float TailAmp, float FinAmp);
@@ -56,11 +60,13 @@ public partial class ReefFishView : Node3D
     /// <summary>Whether each anemone is shown as turned (hidden), so it is set only when that changes.</summary>
     readonly List<bool> _hidden = new();
     LevelMap? _map;
+    bool _planar;
     /// <summary>Fish farther than this from her are off the screen: they keep their last pose (metres).</summary>
     const float Drawn = 50f;
 
     public override void _Ready()
     {
+        _planar = PlanarEffects.ReefLifeActive;
         var shader = GD.Load<Shader>("res://assets/shaders/reef_fish.gdshader");
         for (int k = 0; k < Styles.Length; k++)
         {
@@ -72,8 +78,11 @@ public partial class ReefFishView : Node3D
             material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("wave_amp"), st.WaveAmp);
             material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("tail_amp"), st.TailAmp);
             material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("fin_amp"), st.FinAmp);
+            material.SetShaderParameter(SN.Of("paper_fish"), _planar);
             _materials[k] = material;
-            _bodies[k] = ReefFishMeshes.Build(st.Spec);
+            var body = ReefFishMeshes.Build(st.Spec);
+            _bodies[k] = _planar ? PlanarEffects.FishSheet(body) : body;
+            if (_planar) body.Dispose();
         }
         _anemone = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/anemone.gdshader") };
         _anemone.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("tip_color"), new Color(0.97f, 0.9f, 0.72f));
@@ -118,7 +127,11 @@ public partial class ReefFishView : Node3D
             _poses.Add(new Pose { Group = g, Slot = counts[g]++, Time = f.Id * 0.73f });
         }
         for (int g = 0; g < counts.Count; g++)
-            _groups.Add(new Group { Mesh = Add(_bodies[(int)kinds[g]], _materials[(int)kinds[g]], counts[g], shadow: true) });
+            _groups.Add(new Group
+            {
+                Mesh = Add(_bodies[(int)kinds[g]], _materials[(int)kinds[g]], counts[g], shadow: true),
+                Instances = _planar ? new float[counts[g] * InstanceStride] : null,
+            });
 
         _hostTops.Clear();
         for (int i = 0; i < world.Anemones.Count; i++)
@@ -179,13 +192,18 @@ public partial class ReefFishView : Node3D
             var f = world.ReefFish[i];
             var p = _poses[i];
             var st = Styles[(int)f.Kind];
+            var group = _groups[p.Group];
             if (f.Corrupted || f.Gone)
             {
                 // A lesser murkling now (BlightView draws it): out of the reef until it is freed. Or swum off, gone.
-                _groups[p.Group].Mesh.SetInstanceTransform(p.Slot, new Transform3D(Basis.Identity.Scaled(Vector3.Zero), Vector3.Zero));
+                if (group.Instances is { } hidden)
+                {
+                    hidden.AsSpan(p.Slot * InstanceStride, InstanceStride).Clear();
+                    group.Dirty = true;
+                }
+                else group.Mesh.SetInstanceTransform(p.Slot, new Transform3D(Basis.Identity.Scaled(Vector3.Zero), Vector3.Zero));
                 continue;
             }
-            var group = _groups[p.Group];
             if (System.Numerics.Vector2.DistanceSquared(f.Position, world.Player.Position) > Drawn * Drawn && !float.IsNaN(p.Height))
             {
                 // Far off the screen: it keeps the pose it was last drawn in (its group's bounds still hold it).
@@ -226,15 +244,37 @@ public partial class ReefFishView : Node3D
             float scale = ReefFishMeshes.DisplayScale * speciesScale * (1f - 0.35f * ink) * (1f + 0.7f * shine);
             var basis = (new Basis(Vector3.Up, p.Yaw) * new Basis(Vector3.Right, p.Roll) * new Basis(Vector3.Back, p.Pitch)).Scaled(Vector3.One * scale);
             var at = new Vector3(f.Position.X, p.Height + bob, f.Position.Y);
-            group.Mesh.SetInstanceTransform(p.Slot, new Transform3D(basis, at));
-            group.Mesh.SetInstanceCustomData(p.Slot, new Color(p.Tail, p.Fin, p.Swim, turn));
-            group.Mesh.SetInstanceColor(p.Slot, new Color(ink, shine, 0f, 1f));
+            var transform = new Transform3D(basis, at);
+            var tint = new Color(ink, shine, 0f, 1f);
+            if (group.Instances is { } data)
+            {
+                var instance = data.AsSpan(p.Slot * InstanceStride, InstanceStride);
+                FxParticles.WriteInstance(instance, transform, tint);
+                instance[16] = p.Tail;
+                instance[17] = p.Fin;
+                instance[18] = p.Swim;
+                instance[19] = turn;
+                group.Dirty = true;
+            }
+            else
+            {
+                group.Mesh.SetInstanceTransform(p.Slot, transform);
+                group.Mesh.SetInstanceCustomData(p.Slot, new Color(p.Tail, p.Fin, p.Swim, turn));
+                group.Mesh.SetInstanceColor(p.Slot, tint);
+            }
             group.Min = group.Min.Min(at);
             group.Max = group.Max.Max(at);
         }
         // Each group's bounds round its fish (a body length and its swing spare), so the camera skips the ones out of view.
         var padding = Vector3.One * ReefFishMeshes.DisplayScale;
         foreach (var g in _groups)
+        {
+            if (g.Dirty && g.Instances is { } data)
+            {
+                g.Mesh.Buffer = data;
+                g.Dirty = false;
+            }
             if (g.Min.X <= g.Max.X) g.Mesh.CustomAabb = new Aabb(g.Min - padding, g.Max - g.Min + 2f * padding);
+        }
     }
 }

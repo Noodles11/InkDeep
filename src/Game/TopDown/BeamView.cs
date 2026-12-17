@@ -95,7 +95,6 @@ public partial class BeamView : Node3D
             ShadowEnabled = OctoShoots.Game.Settings.ViewOptions.Shadows, ShadowBias = 0.06f, ShadowNormalBias = 1.2f, Visible = false,
         };
         AddChild(_spot);
-        ReadyMotes();
         _arcMesh = new ImmediateMesh();
         _arcs = new MeshInstance3D
         {
@@ -332,8 +331,6 @@ public partial class BeamView : Node3D
             m.SetShaderParameter("flare", beam.Flare);
             m.SetShaderParameter("span", widest * BeamShadow.Margin);
             m.SetShaderParameter("reach", range);
-            // Her colours' motes in the water it lights (BeamView.Motes.cs).
-            if (on && !RevealOnly) EmitMotes(world, beam, rayHue, range, fan.On * Mathf.Min(bright, 1.2f) * (main ? 1f : 0.55f), origin.Y, dt);
             if (main)
             {
                 // The reef's own light from her beam (reef_show's rs_beam) is shadowed alike.
@@ -404,7 +401,6 @@ public partial class BeamView : Node3D
         DrawArcs(world, color);
         DrawPools(world, dim);
         DrawFireflies(world, dim);
-        TickMotes(dt);
     }
 
     float DrawLance(PlaneWorld world, LightEmitter beam, Fan fan)

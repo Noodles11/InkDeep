@@ -83,7 +83,7 @@ public partial class TopDownMain
         bool held = reef.Depth == 0f && !reef.BandReady(Sea!.Slice + 1);
         // The band below's decoration is grown now and shown on it, so it is there as the cut reaches it and when she
         // lands (not filled in after). The cut waits just before that band comes into view until it is in.
-        bool decorIn = Sea.Finite is null || _belowMap is { Barren: true } || GrowBelowDecor(reef);
+        bool decorIn = !LevelView.DrawStreamedDecor || Sea.Finite is null || _belowMap is { Barren: true } || GrowBelowDecor(reef);
         float limit = decorIn || reef.Depth > ReefField.Band - ReefStreamer.ViewBelow ? ReefField.Band : ReefField.Band - ReefStreamer.ViewBelow;
         // (reef_world.gd depth_step, a band's request: braked so it stops at the band's foot.)
         float remaining = held ? 0f : limit - reef.Depth;

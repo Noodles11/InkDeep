@@ -19,6 +19,11 @@ public sealed class LightSpeck : ILightOwner
     public Vector2 Home;
     public float Turn;
     public float Value, Seed;
+    /// <summary>(0.311.0) It is a cloud of light's particles this wide (m, its radius): she gathers it all once her body
+    /// touches the cloud. A freed creature's bursts out as wide as its shell's shards fly (DropSpread).</summary>
+    public float Spread = SpeckTuning.CloudSpread;
+    /// <summary>Its colour (0.296.0): white for a loose one, red, green or blue for a creature's.</summary>
+    public LightHue Hue = LightHue.White;
     public bool Gone;
     /// <summary>Its place among the level's loose lumens (PlaneLevelLumens.cs), or −1 (a drop).</summary>
     public int Plan = -1;
@@ -42,14 +47,17 @@ public static class SpeckTuning
 {
     /// <summary>How many lie on a level (Scatter + PerDepth a depth below the first), and what each is worth (Least to Most).</summary>
     public const int Scatter = 30, PerDepth = 6;
-    /// <summary>(0.159.0: a speck's worth in lumens, her pool's 1 at the start: small, and many more of them.)</summary>
-    public const float Least = 0.02f, Most = 0.06f, Typical = (Least + Most) * 0.5f;
+    /// <summary>(0.159.0: a speck's worth in lumens, her pool's 1 at the start: small, and many more of them; 0.311.0: each
+    /// a cloud worth three times a speck of before.)</summary>
+    public const float Least = 0.06f, Most = 0.18f, Typical = (Least + Most) * 0.5f;
+    /// <summary>(0.311.0) A loose lumen's cloud's radius (m), and a freed creature's, burst as wide as its shell's shards fly.</summary>
+    public const float CloudSpread = 0.55f, DropSpread = 1.2f;
     /// <summary>How far from her start they lie, and the open water round each.</summary>
     public const float FromStart = 6f, Clearance = 0.5f;
     public const float PatchNoiseScale = 34f, PatchRadius = 4.2f, PatchSpacing = 10f, SpeckSpacing = 1.15f;
     public const int MaxBatchSpecks = 6;
     /// <summary>What a freed creature's lumen is worth (Least to Most × DropWorth; always one, 0.269.0); a freed boss's specks.</summary>
-    public const float DropWorth = 0.8f, BossSpecks = 1f;
+    public const float DropWorth = 0.8f / 3f, BossSpecks = 1f;
     /// <summary>(0.167.0) What stood for a healing orb (a den's, a prime's, a vase's, a vault's): specks worth about the orb's heal.</summary>
     public const float OrbWorth = 0.12f;
     /// <summary>Its light: faint, a small reach (it shows only the murklings near it), and how bright to the eye far off (the view).</summary>
@@ -237,8 +245,11 @@ public sealed partial class PlaneWorld
                     DropSpecks(at, worth);
                     continue;
                 }
-                // A freed creature's lumen (0.269.0): always one, still, at its middle, where its shell shatters around it.
-                AddSpeck(at, worth, Vector2.Zero);
+                // A freed creature's lumen (0.269.0): always one, at its middle, where its shell shatters around it; a cloud
+                // bursting out as wide as the shards fly (0.311.0).
+                var drop = AddSpeck(at, worth, Vector2.Zero);
+                drop.Hue = CreatureHue();
+                drop.Spread = SpeckTuning.DropSpread;
                 Events.Add(new PlaneEvent(PlaneEventType.SpecksDropped, at, Vector2.Zero, worth));
             }
         var her = Player.Position;
@@ -250,7 +261,9 @@ public sealed partial class PlaneWorld
                 float d = Vector2.Distance(s.Position, her);
                 // (0.263.0) Up to her carry: she takes what fits and leaves the rest; full, it is not drawn to her.
                 float room = Run.Carry - Lumens;
-                if (room > 1e-4f && d <= Radius + SpeckTuning.Gather)
+                // (0.311.0) A cloud: she takes it once her body touches it. It never moves of itself (no wander, no draw to
+                // her): only a fling's last way, slowing, and the water (StepLocalWater) carry it.
+                if (room > 1e-4f && d <= Radius + s.Spread + SpeckTuning.Gather)
                 {
                     // (Her lumens, past her max; Energy keeps what she has gathered this dive: her beam's look.)
                     float took = MathF.Min(s.Value, room);
@@ -258,11 +271,9 @@ public sealed partial class PlaneWorld
                     GatherLight(took, s.Position);
                     s.Value -= took;
                     s.Gone = s.Value <= 1e-4f;
-                    Events.Add(new PlaneEvent(PlaneEventType.SpeckGathered, s.Position, Vector2.Zero, took));
+                    Events.Add(new PlaneEvent(PlaneEventType.SpeckGathered, s.Position, Vector2.Zero, took, Hue: s.Hue));
                 }
-                else if (room > 1e-4f && d <= SpeckTuning.Draw) s.Velocity = Vector2.Normalize(her - s.Position) * SpeckTuning.DrawSpeed;
-                // (A dropped one's fling slows into its wander.)
-                else s.Velocity += (Wander(s.Position, s.Home, s.Seed, s.Turn) - s.Velocity) * MathF.Min(1f, SpeckTuning.Drag * Dt);
+                else s.Velocity *= MathF.Max(0f, 1f - SpeckTuning.Drag * Dt);
                 if (!s.Gone && s.Velocity.LengthSquared() > 1e-6f)
                 {
                     var next = s.Position + s.Velocity * Dt;
@@ -282,6 +293,9 @@ public sealed partial class PlaneWorld
             Specks.RemoveAt(i);
         }
     }
+
+    /// <summary>A creature's lumen's colour (0.296.0): red, green or blue alike.</summary>
+    LightHue CreatureHue() => (LightHue)(1 << SpeckRng.Int(3));
 
     /// <summary>
     /// A lumen's wander (and a dormant murkling's, so it passes for one): WanderSpeed along a way turning slowly at

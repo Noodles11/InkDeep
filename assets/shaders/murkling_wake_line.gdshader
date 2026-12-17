@@ -5,6 +5,10 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 
 #include "res://assets/shaders/murkling_wake.gdshaderinc"
 
+void vertex() {
+	POSITION = vec4(VERTEX, 1.0);
+}
+
 void fragment() {
 	ALBEDO = mix(murkling_wake_gold, murkling_alert_red, COLOR.r);
 	ALPHA = COLOR.a;

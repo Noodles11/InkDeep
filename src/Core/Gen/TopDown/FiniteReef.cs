@@ -25,6 +25,8 @@ public sealed partial class FiniteReef
     readonly Vector2[] _starts = new Vector2[Bands + 1];
     readonly IReadOnlyList<Vector2>[] _dives = new IReadOnlyList<Vector2>[Bands + 1];
     readonly IReadOnlyList<ReefPlace>[] _places = new IReadOnlyList<ReefPlace>[Bands + 1];
+    /// <summary>Each depth's boss arena (cells), Depth 11's the finale's own (Boss).</summary>
+    readonly Vector2?[] _arenas = new Vector2?[Bands + 1];
     readonly List<Relief>[] _relief = new List<Relief>[Bands + 1];
     readonly (Biome Kind, Vector3 At)[] _biomes;
     readonly uint _noiseSeed;
@@ -72,7 +74,7 @@ public sealed partial class FiniteReef
         PlanDives(rng);
         Boss = Meters(Snap(_shapes[Bands].Center));
         for (int band = 1; band <= Bands; band++)
-            BuildPlane(band, rng.Stream($"chambers {band}"), rng.Stream($"places {band}"));
+            BuildPlane(band, rng.Stream($"chambers {band}"), rng.Stream($"places {band}"), rng.Stream($"arena {band}"));
         BlendPlanes();
         HasPlannedSky = skyOpenings;
         if (skyOpenings) CarveSkyOpenings();
@@ -93,6 +95,15 @@ public sealed partial class FiniteReef
     public Vector2 Start(int band) => _starts[band];
     public IReadOnlyList<Vector2> DiveSites(int band) => _dives[band];
     public IReadOnlyList<ReefPlace> Places(int band) => _places[band];
+    /// <summary>A boss arena's radius on Depths 1-10 (metres, a template boss arena's).</summary>
+    public const float ArenaRadius = CaveLayout.ArenaRadius;
+    const float ArenaCells = ArenaRadius / ReefField.Cell;
+    /// <summary>
+    /// Depth <paramref name="band"/>'s boss arena (0.288.0): a round clearing on Depths 1-10, joined to the reef's passages
+    /// and never sealed (she and a chasing boss may leave it); null on Depth 11 (the finale's, Boss) or where none fits.
+    /// </summary>
+    public ReefArena? Arena(int band) => band < Bands && _arenas[band] is { } at
+        ? new ReefArena(Meters(at), ArenaRadius, Vector2.UnitX, Meters(at)) : null;
     public bool Contains(long x, long z, long y) => InLattice(x, z, y) && _inside[Index((int)x, (int)z, (int)y)];
     public bool IsBoundary(long x, long z, long y) => InLattice(x, z, y) && _boundary[Index((int)x, (int)z, (int)y)];
     public float Sample(long x, long z, long y)
@@ -264,7 +275,7 @@ public sealed partial class FiniteReef
         return true;
     }
 
-    void BuildPlane(int band, Rng terrain, Rng places)
+    void BuildPlane(int band, Rng terrain, Rng places, Rng arenas)
     {
         int y = band * Steps, offset = Index(MinCellX, MinCellZ, y);
         var shape = _shapes[band];
@@ -303,7 +314,11 @@ public sealed partial class FiniteReef
         }
         else
         {
+            // Its boss arena, a node of the passages, carved round after them.
+            var arena = _arenas[band] = PlaceArena(y, shape, required, arenas);
+            if (arena is { } a) required.Add(a);
             var passages = CarveGraph(y, shape, required, erosion, terrain);
+            if (arena is { } round) StampEllipse(y, round, new Vector2(ArenaCells + 0.3f, ArenaCells), arenas.Range(0f, MathF.Tau), erosion, 0.3f);
             foreach (var site in required) StampEllipse(y, site, new Vector2(3.55f), 0f, erosion, 0.25f);
             ClosePockets(y, Cell(_starts[band]));
             _places[band] = SetPlaces(y, required, erosion, places, _relief[band]);
@@ -312,6 +327,41 @@ public sealed partial class FiniteReef
             KeepRockInView(y, protectedSites);
         }
         ClosePockets(y, Cell(_starts[band]));
+    }
+
+    /// <summary>
+    /// Where a depth's arena lies (cells): its clearing and a margin carvable rock, well away from her landings and the
+    /// shafts; of the tries, the one farthest from them. Null if none fits.
+    /// </summary>
+    Vector2? PlaceArena(int y, Shape shape, List<Vector2> required, Rng rng)
+    {
+        Vector2? best = null;
+        // (At least 9 m of rock and water between its rim and a landing or shaft, failing that 8 m, then 6 m, farther out:
+        // the deep, narrow depths need it that near.)
+        float bestGap = ArenaCells + 4.5f;
+        for (int attempt = 0; attempt < 720; attempt++)
+        {
+            if (attempt % 240 == 0 && attempt > 0 && best is null) bestGap = ArenaCells + (attempt == 240 ? 4f : 3f);
+            var at = Spot(shape, attempt < 240 ? 0.72f : 0.88f, rng);
+            float gap = required.Count == 0 ? float.PositiveInfinity : required.Min(r => Vector2.Distance(r, at));
+            if (gap <= bestGap || !ArenaFits(at, y)) continue;
+            best = at;
+            bestGap = gap;
+            if (gap >= ArenaCells + 16f) break;
+        }
+        return best;
+    }
+
+    bool ArenaFits(Vector2 at, int y)
+    {
+        if (!InLattice((long)at.X, (long)at.Y, y) || !CanCarve(At(at, y))) return false;
+        for (int i = 0; i < 24; i++)
+        {
+            float a = i * MathF.Tau / 24f;
+            var rim = Snap(at + new Vector2(MathF.Cos(a), MathF.Sin(a)) * (ArenaCells + 0.5f));
+            if (!InLattice((long)rim.X, (long)rim.Y, y) || !CanCarve(At(rim, y))) return false;
+        }
+        return true;
     }
 
     List<Passage> CarveGraph(int y, Shape shape, List<Vector2> required, float[] erosion, Rng rng)
@@ -456,8 +506,10 @@ public sealed partial class FiniteReef
     {
         int offset = Index(MinCellX, MinCellZ, y);
         var water = new List<(Vector2 At, uint Key)>();
+        var arena = _arenas[y / Steps];
         for (int cell = 0; cell < Plane; cell++)
-            if (_density[offset + cell] < 0f) water.Add((Point(cell), (uint)rng.NextU64()));
+            if (_density[offset + cell] < 0f && (arena is not { } a || Vector2.DistanceSquared(Point(cell), a) >= (ArenaCells + 6f) * (ArenaCells + 6f)))
+                water.Add((Point(cell), (uint)rng.NextU64()));
         water.Sort(static (a, b) => a.Key.CompareTo(b.Key));
         var reserved = entries.ToList();
         var places = new List<ReefPlace>();
@@ -481,6 +533,86 @@ public sealed partial class FiniteReef
                 return true;
             }
             return false;
+        }
+
+        // A tunnel along a lattice line from a water cell at the rock's edge (inward rock), `length` cells of it, then the
+        // chamber; all of it inside rock, with a full cell of rock round the tunnel and ShopWall round the chamber.
+        bool AddShopChamber(float radius, int shortest, int longest)
+        {
+            foreach (var (mouth, _) in water)
+            {
+                if (reserved.Any(other => Vector2.DistanceSquared(mouth, other) < 8.4f * 8.4f)) continue;
+                foreach (var (dx, dz) in Cardinal)
+                {
+                    var inward = new Vector2(dx, dz);
+                    if (!Water(mouth - inward, y) || !ShopRock(mouth + inward, 0.2f)) continue;
+                    for (int length = shortest; length <= longest; length++)
+                    {
+                        // (On the lattice: a half-cell radius leaves its rim half a cell past the tunnel, which is carved a cell on.)
+                        var centre = mouth + inward * (length + MathF.Ceiling(radius));
+                        if (!ShopFits(mouth, inward, length, centre, radius)) continue;
+                        CarveShop(mouth, inward, length, centre, radius);
+                        relief.Add(new Relief(centre, new Vector2(radius * 0.85f), 0f, -1));
+                        places.Add(new ReefPlace(PoiKind.Shop, Meters(centre), radius * ReefField.Cell) { Facing = -inward });
+                        reserved.Add(centre);
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        bool ShopRock(Vector2 p, float least) => InLattice((long)p.X, (long)p.Y, y) && CanCarve(At(p, y)) && _density[At(p, y)] > least;
+
+        bool ShopFits(Vector2 mouth, Vector2 inward, int length, Vector2 centre, float radius)
+        {
+            var side = new Vector2(-inward.Y, inward.X);
+            for (int k = 1; k <= length; k++)
+            {
+                var at = mouth + inward * k;
+                if (!ShopRock(at, 0.2f)) return false;
+                // (Its first cell may sit in a ragged edge; past it the tunnel is walled a cell and more each side.)
+                if (k > 1 && (!ShopRock(at + side, 0.2f) || !ShopRock(at - side, 0.2f) || !ShopRock(at + side * 2f, 0f) || !ShopRock(at - side * 2f, 0f)))
+                    return false;
+            }
+            float reach = radius + ShopWall;
+            int r = (int)MathF.Ceiling(reach);
+            for (int z = -r; z <= r; z++)
+            for (int x = -r; x <= r; x++)
+            {
+                var at = centre + new Vector2(x, z);
+                if (x * x + z * z <= reach * reach && !ShopRock(at, 0.2f)) return false;
+            }
+            return true;
+        }
+
+        void CarveShop(Vector2 mouth, Vector2 inward, int length, Vector2 centre, float radius)
+        {
+            var side = new Vector2(-inward.Y, inward.X);
+            // Round, and smooth: little of the erosion that roughs the passages.
+            StampEllipse(y, centre, new Vector2(radius), 0f, erosion, 0.12f);
+            // The tunnel a cell wide: water on its line, its sides held to thin rock, so its walls stand about a metre
+            // either side of its middle (the sea's own rock round it would close it to a slit).
+            for (int k = 0; k <= length + 1; k++)
+            {
+                var at = mouth + inward * k;
+                int i = At(at, y);
+                _density[i] = MathF.Min(_density[i], -ShopTunnel);
+                if (k == 0) continue;
+                foreach (var s in new[] { side, -side })
+                {
+                    int j = At(at + s, y);
+                    if (_density[j] > 0f) _density[j] = MathF.Min(_density[j], 1f - ShopTunnel);
+                }
+            }
+            // Roofed and walled: the sky cuts no column through it, nor carves through its walls (FiniteReef.Sky.cs).
+            float reach = radius + ShopWall;
+            int rr = (int)MathF.Ceiling(reach);
+            for (int z = -rr; z <= rr; z++)
+            for (int x = -rr; x <= rr; x++)
+                if (x * x + z * z <= reach * reach) _shopKeep.Add(At(centre + new Vector2(x, z), y));
+            for (int k = 1; k <= length; k++)
+                for (int s = -2; s <= 2; s++) _shopKeep.Add(At(mouth + inward * k + side * s, y));
         }
 
         // (0.267.0) The clam stands in her water against the rock, on a shelf of it: carved into a pocket it lay under the
@@ -515,7 +647,9 @@ public sealed partial class FiniteReef
             return false;
         }
 
-        if (!AddAlcove(PoiKind.Shop, 5.2f, 3.6f, 8.4f))
+        // (0.292.0) The shop: a round chamber deep in the rock at the dead end of a very narrow tunnel carved to it from the
+        // sea; smaller and nearer where the rock is thin, an alcove only where no tunnel fits at all.
+        if (!AddShopChamber(3f, 3, 7) && !AddShopChamber(2.5f, 2, 7) && !AddAlcove(PoiKind.Shop, 5.2f, 3.6f, 8.4f))
             AddAlcove(PoiKind.Shop, 3.8f, 2.85f, 6f, compact: true);
         if (!AddShelf() && !AddAlcove(PoiKind.TreasureCave, 2.8f, 2.2f, 8.4f))
             AddAlcove(PoiKind.TreasureCave, 2.4f, 2f, 6f, compact: true);
@@ -533,6 +667,12 @@ public sealed partial class FiniteReef
         }
         return places.AsReadOnly();
     }
+
+    /// <summary>The shop's walls (cells of rock round its chamber), and its tunnel's water on its line (its walls a
+    /// cell off at 1 − this: about a metre from its middle).</summary>
+    const float ShopWall = 1.5f, ShopTunnel = 0.55f;
+    /// <summary>The shops' chambers, tunnels and their walls, on their own planes (absolute indices): kept from the sky.</summary>
+    readonly HashSet<int> _shopKeep = new();
 
     (Vector2 At, Vector2 Inward)? FindAlcove(int y, Vector2 mouth, float depth, float radius, bool compact)
     {
@@ -589,7 +729,8 @@ public sealed partial class FiniteReef
             int at = -1, widest = DistanceLimit;
             for (int i = 0; i < Plane; i++)
             {
-                if (distances[i] <= widest || reserved.Any(p => Vector2.DistanceSquared(p, Point(i)) < 22f)) continue;
+                if (distances[i] <= widest || reserved.Any(p => Vector2.DistanceSquared(p, Point(i)) < 22f)
+                    || _arenas[y / Steps] is { } arena && Vector2.DistanceSquared(arena, Point(i)) < (ArenaCells + 2f) * (ArenaCells + 2f)) continue;
                 at = i;
                 widest = distances[i];
             }

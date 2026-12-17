@@ -110,7 +110,7 @@ public sealed partial class PlaneWorld
         var biome = Map.BiomeAt(centre);
         var habitat = Map.BiomeBlendAt(centre);
         float activity = habitat is { } blend ? BlendRules(blend, blend.First.Rules.AmbientFishScale, blend.Second.Rules.AmbientFishScale) : 1f;
-        AddSeaFeatures(min, max, inSea, () => Spot(SpringTuning.Clearance, false, SpringSiteApart), biome, depthSalt);
+        AddSeaFeatures(min, max, inSea, biome, depthSalt);
         for (int i = Rolled(SeaAnemone * PerTile * activity, rng); i > 0; i--)
             if (Spot(ReefFishTuning.ClownRange, true) is { } a) AddAnemone(a, rng);
         for (int i = Rolled(SeaTangs * PerTile * activity, rng); i > 0; i--)
@@ -119,7 +119,7 @@ public sealed partial class PlaneWorld
         for (int i = Rolled(SeaSchool * PerTile * activity, rng); i > 0; i--)
             if (Spot(2f, false) is { } s) AddSchool(s, AdventureTuning.SchoolMin + rng.Int(AdventureTuning.SchoolMax - AdventureTuning.SchoolMin + 1), rng);
         for (int i = Rolled(SeaPuffers * PerTile * activity, rng); i > 0; i--)
-            if (Spot(PufferlingTuning.CalmRadius + 0.5f, false) is { } f) AddPufferlings(f, 1 + rng.Int(3), rng);
+            if (Options.DormantLife && Spot(PufferlingTuning.CalmRadius + 0.5f, false) is { } f) AddPufferlings(f, 1 + rng.Int(3), rng);
         // Its biome's traps (the Ruins' darts, the Shipwreck's cannons), as many to the window as a level holds.
         bool ruins = Map.Templated && biome == Biome.SunkenRuins, wreck = Map.Templated && biome == Biome.Shipwreck;
         if (habitat is { } local)

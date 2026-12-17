@@ -11,7 +11,7 @@ public partial class BellView
     const float ArmGhostLife = 0.19f, ArmGhostSpacing = 0.028f;
     readonly List<(MeshInstance3D Mesh, float Life)> _armGhosts = new();
     Vector3[] _snapPoints = System.Array.Empty<Vector3>();
-    ShaderMaterial? _armGhostMaterial;
+    ShaderMaterial? _armGhostMaterial, _paperArmGhostMaterial;
     PlaneBody? _snapBody;
     int _snappingArm = -1;
     float _armGhostWait, _lastArmGhostReach;
@@ -116,23 +116,36 @@ public partial class BellView
     void LeaveArmGhost(Vector3 eye, Strand arm)
     {
         _armGhostMaterial ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/oral_arm_ghost.gdshader") };
-        var mesh = new ImmediateMesh();
+        bool planar = PaperActorCanvas.Requested && PlanarEffects.Active(GetViewport().GetCamera3D(), projected: true);
         var origin = _snapPoints[0];
-        mesh.SurfaceBegin(Mesh.PrimitiveType.TriangleStrip, _armGhostMaterial);
+        var points = new Vector3[_snapPoints.Length * 2];
+        var uvs = new Vector2[points.Length];
         for (int i = 0; i < _snapPoints.Length; i++)
         {
             float f = i / (float)(_snapPoints.Length - 1);
             var point = _snapPoints[i];
             var along = _snapPoints[Mathf.Min(i + 1, _snapPoints.Length - 1)] - _snapPoints[Mathf.Max(i - 1, 0)];
             var edge = along.Cross(eye - point).Normalized() * RibbonWidth(arm, f, out _) * 0.48f;
-            mesh.SurfaceSetUV(new Vector2(0f, f));
-            mesh.SurfaceAddVertex(point - origin - edge);
-            mesh.SurfaceSetUV(new Vector2(1f, f));
-            mesh.SurfaceAddVertex(point - origin + edge);
+            points[i * 2] = point - origin - edge;
+            points[i * 2 + 1] = point - origin + edge;
+            uvs[i * 2] = new Vector2(0f, f);
+            uvs[i * 2 + 1] = new Vector2(1f, f);
         }
-        mesh.SurfaceEnd();
-        var ghost = new MeshInstance3D { Mesh = mesh, TopLevel = true, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        if (planar && _paperArmGhostMaterial is null)
+        {
+            _paperArmGhostMaterial = (ShaderMaterial)_armGhostMaterial.Duplicate();
+            _paperArmGhostMaterial.SetShaderParameter("paper_arm_ghost", true);
+        }
+        using var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = points;
+        arrays[(int)Mesh.ArrayType.TexUV] = uvs;
+        var mesh = planar ? PlanarEffects.Sheet(arrays, Mesh.PrimitiveType.TriangleStrip) : new ArrayMesh();
+        if (!planar) mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.TriangleStrip, arrays);
+        var ghost = new MeshInstance3D { Mesh = mesh, MaterialOverride = planar ? _paperArmGhostMaterial : _armGhostMaterial,
+            TopLevel = true, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(ghost);
+        if (planar) PaperActorCanvas.Track(ghost);
         ghost.GlobalPosition = origin;
         _armGhosts.Add((ghost, ArmGhostLife));
     }

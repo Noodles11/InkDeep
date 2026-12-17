@@ -84,8 +84,9 @@ public partial class BlightView
     {
         var (vertices, indices) = PosedSurface(shell);
         var tear = shell.GetInstanceShaderParameter("tear").AsSingle();
-        if (tear > 0f && shell.GetInstanceShaderParameter("backwake").AsSingle() > 0f)
+        if (tear > 0f && !MurklingShell.IsPaperShell(shell.Mesh) && shell.GetInstanceShaderParameter("backwake").AsSingle() > 0f)
         {
+            vertices = (Vector3[])vertices.Clone();
             var axis = shell.GetInstanceShaderParameter("swim").AsVector3().Normalized();
             float blend = Mathf.SmoothStep(0f, 1f, tear);
             for (int i = 0; i < vertices.Length; i++)
@@ -138,7 +139,7 @@ public partial class BlightView
     /// </summary>
     internal static (Vector3[] Vertices, int[] Indices) PosedSurface(MeshInstance3D shell)
     {
-        if (shell.Mesh is not ArrayMesh mesh || shell.GetBlendShapeCount() == 0)
+        if (shell.Mesh is not ArrayMesh mesh || (shell.GetBlendShapeCount() == 0 && !MurklingShell.IsPaperShell(mesh)))
             return (shell.Mesh.GetFaces(), Array.Empty<int>());
         const int Position = (int)Mesh.ArrayType.Vertex;
         if (!_surfaces.TryGetValue(mesh, out var s))
@@ -167,7 +168,7 @@ public partial class BlightView
             var offset = s.Shapes[blend];
             for (int i = 0; i < pose.Length; i++) pose[i] += offset[i] * weight;
         }
-        if (shell.GetInstanceShaderParameter("core_look").AsVector3().Y == 1f && s.Uv.Length == s.Pose.Length)
+        if (s.Shapes.Length > 0 && shell.GetInstanceShaderParameter("core_look").AsVector3().Y == 1f && s.Uv.Length == s.Pose.Length)
         {
             pose ??= (Vector3[])s.Pose.Clone();
             var fins = shell.GetInstanceShaderParameter("swim").AsVector3();
@@ -184,6 +185,9 @@ public partial class BlightView
     {
         if (kin is not Murkling m) return BodyAt(at, 0.6f * r);
         int slot = _rubyOwners.IndexOf(m);
-        return slot >= 0 && slot < _murks.Count && _murks[slot] is { Visible: true } shell && IsBody(shell) ? new List<MeshInstance3D> { shell } : null;
+        if (slot < 0 || slot >= _murks.Count || _murks[slot] is not { Visible: true } shell || !IsBody(shell)) return null;
+        var parts = new List<MeshInstance3D> { shell };
+        if (slot < _divisionViews.Count && _divisionViews[slot]?.Shell is { Visible: true } daughter) parts.Add(daughter);
+        return parts;
     }
 }

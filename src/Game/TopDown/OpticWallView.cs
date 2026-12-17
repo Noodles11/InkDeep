@@ -14,14 +14,18 @@ namespace OctoShoots.Game.TopDown;
 public partial class OpticWallView : Node3D
 {
     const float Height = 2.4f;
-    readonly List<(OpticWall Wall, MeshInstance3D Mesh, StandardMaterial3D Material)> _walls = new();
+    readonly Dictionary<OpticWall, (MeshInstance3D Mesh, Color Tint)> _walls = new();
 
     public void Show(PlaneWorld world)
     {
-        foreach (var (_, mesh, _) in _walls) mesh.QueueFree();
-        _walls.Clear();
+        var removed = new HashSet<OpticWall>(_walls.Keys);
         foreach (var w in world.OpticWalls)
         {
+            if (removed.Remove(w))
+            {
+                Place(w, _walls[w].Mesh);
+                continue;
+            }
             var m = new StandardMaterial3D();
             float height = Height;
             if (w.Kind is OpticKind.SunStone or OpticKind.ShadowStone)
@@ -75,16 +79,21 @@ public partial class OpticWallView : Node3D
                 m.Emission = tint;
                 m.EmissionEnergyMultiplier = 0.35f;
             }
-            var mesh = new MeshInstance3D
+            var mesh = PaperScenery.Surface(new MeshInstance3D
             {
                 Mesh = new BoxMesh { Size = new Vector3(w.HalfLength * 2f, height, w.HalfThick * (w.Kind == OpticKind.Halocline ? 4f : 2f)) },
                 MaterialOverride = m,
                 CastShadow = VisualStudy.Active && w.Kind == OpticKind.Mirror
                     ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
-            };
+            });
             AddChild(mesh);
-            _walls.Add((w, mesh, m));
+            _walls.Add(w, (mesh, m.AlbedoColor));
             Place(w, mesh);
+        }
+        foreach (var wall in removed)
+        {
+            _walls[wall].Mesh.QueueFree();
+            _walls.Remove(wall);
         }
     }
 
@@ -105,25 +114,26 @@ public partial class OpticWallView : Node3D
 
     public void Sync()
     {
-        foreach (var (w, mesh, m) in _walls)
+        foreach (var (w, (mesh, colour)) in _walls)
         {
             mesh.Visible = !w.Shattered;
             if (w.Shattered) continue;
             Place(w, mesh);
+            var material = mesh.MaterialOverride;
             if (w.Kind == OpticKind.Lightglass)
             {
                 float rung = Mathf.Clamp(w.Charge / OpticWallTuning.Shatter, 0f, 1f);
-                m.EmissionEnergyMultiplier = 0.35f + 1.1f * rung * rung;
+                PaperScenery.Emission(material, 0.35f + 1.1f * rung * rung);
             }
             else if (w.Kind is OpticKind.SunStone or OpticKind.ShadowStone)
             {
                 // (Gone, a faint ghost of it stays, so its place still reads.)
-                m.AlbedoColor = m.AlbedoColor with { A = 0.12f + 0.88f * w.Solid };
-                if (w.Kind == OpticKind.SunStone) m.EmissionEnergyMultiplier = 0.5f * w.Solid;
+                PaperScenery.Colour(material, colour with { A = 0.12f + 0.88f * w.Solid });
+                if (w.Kind == OpticKind.SunStone) PaperScenery.Emission(material, 0.5f * w.Solid);
                 if (VisualStudy.Active) mesh.CastShadow = w.Stands ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
             }
             else if (w.Kind == OpticKind.Halocline)
-                m.AlbedoColor = m.AlbedoColor with { A = 0.16f + 0.08f * Mathf.Sin((float)Time.GetTicksMsec() * 0.0015f + w.Seed) };
+                PaperScenery.Colour(material, colour with { A = 0.16f + 0.08f * Mathf.Sin((float)Time.GetTicksMsec() * 0.0015f + w.Seed) });
         }
     }
 }

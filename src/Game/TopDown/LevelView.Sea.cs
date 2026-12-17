@@ -24,6 +24,9 @@ public partial class LevelView
     /// <summary>A tile's decoration (its flora, its biome's things), grown on a worker in <see cref="GrowMs"/>.</summary>
     public sealed record SeaDecor(List<FloraItem> Flora, List<BiomePropView.Part> Props, double GrowMs = 0);
 
+    static readonly bool SkipDecor = OS.GetCmdlineUserArgs().Contains("--dbg-nodecor");
+    internal static bool DrawStreamedDecor => !SkipDecor;
+
     /// <summary>
     /// A tile's decoration, in sea metres (the same every visit, meeting its neighbours'). Pure: any thread. The Approach's
     /// set on the reef as the camera sees it: its walls' growth where they break her plane (WallSides); its scatter,
@@ -35,17 +38,20 @@ public partial class LevelView
     {
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         var flora = new List<FloraItem>();
-        // (None in the minimal reef, --look=8.)
-        if (ArtLook.IsMinimal || OS.GetCmdlineUserArgs().Contains("--dbg-nodecor")) return new SeaDecor(flora, new List<BiomePropView.Part>());
+        // (0.321.0) None in the minimal reef again: its kelp fronds read as black weed all over the paper reef.
+        if (ArtLook.IsMinimal) return new SeaDecor(flora, new List<BiomePropView.Part>());
         // (No coral, sponge or grass on the rock under her plane since 0.233.0, for the frame rate: only the habitats' things.)
-        var above = sea.BuildTile(t.X, t.Z, t.Band - 1, below: t.Density).Density;
-        var surface = DecorGround.Of(sea, t, above, ReefStreamer.ViewAbove);
         // (The surface read exactly where a thing stands, not between the half-metre samples: at a wall's foot they
         // would put it inside the wall or beside it in the water.)
         var min = new System.Numerics.Vector2(t.X, t.Z) * ReefField.Tile;
-        float Exact(System.Numerics.Vector2 p) => ReefSurface.Seen(t.Density, above, p.X - min.X, p.Y - min.Y, ReefStreamer.ViewAbove);
-        // (The habitats' things stand on the surface as the camera sees it, read exactly, however deep: BiomePropView.Scatter.)
-        var props = BiomePropView.Scatter(surface.WithHeight(Exact));
+        float[]? above = null;
+        float Exact(System.Numerics.Vector2 p)
+        {
+            // Tiles without any eligible plants never need the layer above.
+            above ??= sea.BuildTile(t.X, t.Z, t.Band - 1, below: t.Density).Density;
+            return ReefSurface.Seen(t.Density, above, p.X - min.X, p.Y - min.Y, ReefStreamer.ViewAbove);
+        }
+        var props = BiomePropView.Scatter(DecorGround.Tile(sea, t, Exact), frondsOnly: ArtLook.IsMinimal);
         return new SeaDecor(flora, props, (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
     }
 
@@ -121,16 +127,14 @@ public partial class LevelView
     public void ShowTileDecor(ReefTile t, SeaDecor decor, Node3D props, ReefStreamer? reef = null)
     {
         reef ??= Reef;
-        var node = new Node3D();
-        node.AddChild(props);
         if (reef is null || reef.HasDecor(t))
         {
-            node.QueueFree();
+            props.QueueFree();
             return;
         }
-        _flora.AddTo(node, decor.Flora);
+        _flora.AddTo(props, decor.Flora);
         if (reef.Perf) GD.Print($"Tile decor {t.X},{t.Z}: {decor.Flora.Count} plants, {decor.Props.Count} parts, grown in {decor.GrowMs:0} ms");
-        reef.ShowDecor(t, node);
+        reef.ShowDecor(t, props);
     }
 
     void ShowSea(LevelShape shape, bool below)
@@ -170,12 +174,12 @@ public partial class LevelView
         // (The wall at its holder's origin: Slide moves the wall itself.)
         _seaSeal = new Node3D { Position = new Vector3(w.X, 0f, w.Y) };
         _seaRoot.AddChild(_seaSeal);
-        var wall = new MeshInstance3D { Mesh = ToMesh(surface), MaterialOverride = _ground };
+        var wall = MakeSealMesh(surface, _ground);
         _seaSeal.AddChild(wall);
         MeshInstance3D? remains = null;
         if (rock.Gate < rock.Radius && RemainsSurface(map, rock) is { } rest)
         {
-            remains = new MeshInstance3D { Mesh = ToMesh(rest), MaterialOverride = _ground, Visible = false };
+            remains = MakeSealMesh(rest, _ground, visible: false);
             _seaSeal.AddChild(remains);
         }
         _seaSealAt = rock.Center;

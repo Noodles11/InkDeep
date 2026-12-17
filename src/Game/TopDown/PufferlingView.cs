@@ -36,24 +36,30 @@ public partial class PufferlingView : Node3D
     /// <summary>Freed poofs whose light is still drifting home to Clementine (for HomeSeconds), and where she is.</summary>
     readonly List<(CpuParticles3D Bubbles, float Age)> _poofs = new();
     Vector3 _her;
-    ShaderMaterial? _poofMaterial;
+    Mesh? _poofMesh;
     const float HomeSeconds = 0.5f, HomePull = 7f;
     readonly List<Falling> _falling = new();
     ArrayMesh _mesh = null!;
     ShaderMaterial _material = null!;
-    Mesh _tagMesh = null!;
-    StandardMaterial3D _tagMaterial = null!, _stringMaterial = null!;
+    Mesh _tagMesh = null!, _stringMesh = null!;
+    Material _tagMaterial = null!, _stringMaterial = null!;
+    bool _planar;
     LevelMap? _map;
     float _time;
     int _ids;
 
     public override void _Ready()
     {
-        _mesh = PufferlingMesh.Build();
+        _planar = PlanarEffects.ReefLifeActive;
+        var body = PufferlingMesh.Build();
+        _mesh = _planar ? PlanarEffects.FishSheet(body) : body;
+        if (_planar) body.Dispose();
         _material = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/pufferling.gdshader") };
+        _material.SetShaderParameter(SN.Of("paper_fish"), _planar);
         // The price tag: a small cream card with a hot-pink edge, bright enough to read at a glance.
-        _tagMesh = new BoxMesh { Size = new Vector3(0.15f, 0.1f, 0.012f) };
-        _tagMaterial = new StandardMaterial3D
+        var tag = new BoxMesh { Size = new Vector3(0.15f, 0.1f, 0.012f) };
+        var cord = new CylinderMesh { TopRadius = 0.005f, BottomRadius = 0.005f, Height = 0.08f, RadialSegments = 4 };
+        var tagPaint = new StandardMaterial3D
         {
             AlbedoTexture = TagTexture(),
             EmissionEnabled = true,
@@ -61,7 +67,11 @@ public partial class PufferlingView : Node3D
             EmissionEnergyMultiplier = 0.35f,
             Roughness = 0.5f,
         };
-        _stringMaterial = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.95f, 0.92f, 0.85f) };
+        var cordPaint = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.95f, 0.92f, 0.85f) };
+        _tagMesh = _planar ? PlanarEffects.Sheet(tag) : tag;
+        _stringMesh = _planar ? PlanarEffects.Sheet(cord) : cord;
+        _tagMaterial = _planar ? PlanarEffects.ReefSurfaceMaterial(tagPaint) : tagPaint;
+        _stringMaterial = _planar ? PlanarEffects.ReefSurfaceMaterial(cordPaint) : cordPaint;
     }
 
     /// <summary>The needles' look (CombatView draws them).</summary>
@@ -107,7 +117,7 @@ public partial class PufferlingView : Node3D
         if (corrupted)
         {
             // Clipped to the tail fin by a short string; it dangles and flutters as she swims.
-            pivot.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.005f, BottomRadius = 0.005f, Height = 0.08f, RadialSegments = 4 }, MaterialOverride = _stringMaterial, Position = new Vector3(-0.06f, -0.06f, 0f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            pivot.AddChild(new MeshInstance3D { Mesh = _stringMesh, MaterialOverride = _stringMaterial, Position = new Vector3(-0.06f, -0.06f, 0f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
             pivot.AddChild(new MeshInstance3D { Mesh = _tagMesh, MaterialOverride = _tagMaterial, Position = new Vector3(-0.1f, -0.14f, 0f), Name = "Tag" });
         }
         body.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("pattern"), (fish.Id * 0.137f) % 1f);
@@ -125,8 +135,8 @@ public partial class PufferlingView : Node3D
             if (!mob.Alive) continue;
             seen.Add(mob);
             if (!_fish.TryGetValue(mob, out var f)) _fish[mob] = f = Make(corrupted: true);
-            // (No flash as her light strikes it, for now.)
-            Pose(f, mob, dt, corrupt: 1f, flash: 0f, spines: mob.Spines, shudder: 0f);
+            // (0.334.0) Struck, it is tinted red for a beat.
+            Pose(f, mob, dt, corrupt: 1f, flash: Mathf.Clamp(mob.HitFlash / PlaneCombatTuning.HitFlash, 0f, 1f), spines: mob.Spines, shudder: 0f);
         }
         foreach (var fish in world.Fish)
         {
@@ -210,7 +220,7 @@ public partial class PufferlingView : Node3D
             Amount = 28,
             Lifetime = 1.4f,
             // Light bubbles: the light that freed it, little lanterns that drift home to her before they rise away.
-            Mesh = new SphereMesh { Radius = 0.07f, Height = 0.14f, RadialSegments = 8, Rings = 4, Material = PoofMaterial() },
+            Mesh = _poofMesh ??= MakePoofMesh(),
             Direction = Vector3.Up,
             Spread = 180f,
             InitialVelocityMin = 1.2f,
@@ -238,14 +248,17 @@ public partial class PufferlingView : Node3D
         _falling.Add(new Falling { Node = falling, Floor = floor + 0.05f });
     }
 
-    ShaderMaterial PoofMaterial()
+    Mesh MakePoofMesh()
     {
-        if (_poofMaterial is null)
-        {
-            _poofMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/plane_bubble.gdshader") };
-            _poofMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("base_light"), 0.6f);
-        }
-        return _poofMaterial;
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/plane_bubble.gdshader") };
+        material.SetShaderParameter(SN.Of("base_light"), 0.6f);
+        var sphere = new SphereMesh { Radius = 0.07f, Height = 0.14f, RadialSegments = 8, Rings = 4, Material = material };
+        if (!_planar) return sphere;
+        material.SetShaderParameter(SN.Of("paper_surface"), true);
+        var sheet = PlanarEffects.Sheet(sphere);
+        sheet.SurfaceSetMaterial(0, material);
+        sphere.Dispose();
+        return sheet;
     }
 
     /// <summary>The pull home: toward her on the swim layer, with a little lift so the light still reads as bubbles.</summary>

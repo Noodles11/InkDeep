@@ -9,8 +9,9 @@ using OctoShoots.Game.Controls;
 namespace OctoShoots.Game.TopDown;
 
 /// <summary>
-/// The pause menu (Esc or Start; DESIGN-TOPDOWN §9): a drawer that slides in from the right, over the reef, while the camera
-/// closes in on Clementine at the left and the sea is held. Four tabs, changed with LB and RB or the mouse: the level-up
+/// The pause menu (Esc or Start; DESIGN-TOPDOWN §9): over the ink overlay (the sea slowing to a stop, blurred and dark,
+/// the HUD sharp over it), its contents fade in in the middle of the screen with no panel of their own, on a soft radial
+/// shadow (0.282.0; it was a drawer sliding in from the right while the camera closed in on her). Four tabs, changed with LB and RB or the mouse: the level-up
 /// (the modifiers a skill point can go to, each with her value now, what a point adds and how many it holds), her stats
 /// as they stand (PlaneStatSheet: each against her bare base, better in green, worse in red), every pearl she has absorbed
 /// with its name, tagline and exact effects (the item caption lines), and the achievements. Under them resume, restart
@@ -61,6 +62,7 @@ public partial class PauseMenu : Control
 
 
     PanelContainer _panel = null!;
+    TextureRect _shade = null!;
     ScrollContainer _scroll = null!;
     VBoxContainer _pearls = null!, _achievements = null!;
     GridContainer _stats = null!;
@@ -80,8 +82,11 @@ public partial class PauseMenu : Control
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
 
+        _shade = new TextureRect { Texture = UpgradePopup.Shade, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore };
+        AddChild(_shade);
         _panel = new PanelContainer { CustomMinimumSize = new Vector2(Width, 0f) };
-        OctoShoots.Game.Ui.DrawerStyle.ApplyPanel(_panel);
+        _panel.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
         AddChild(_panel);
 
         var box = new VBoxContainer();
@@ -413,9 +418,15 @@ public partial class PauseMenu : Control
     void Place()
     {
         var size = GetViewportRect().Size;
-        float e = 1f - Mathf.Pow(1f - _open, 3f);
-        _panel.Position = new Vector2(size.X - Width * e, 0f);
-        _panel.Size = new Vector2(Width, size.Y);
+        // (Faded in as the level's name is, in the middle, no slide.)
+        float e = _open * _open * (3f - 2f * _open);
+        _panel.Position = new Vector2((size.X - Width) * 0.5f, size.Y * 0.08f);
+        _panel.Size = new Vector2(Width, size.Y * 0.84f);
+        _panel.Modulate = new Color(1f, 1f, 1f, e);
+        var reach = new Vector2(Width * 1.5f, size.Y * 0.75f);
+        _shade.Position = size * 0.5f - reach;
+        _shade.Size = reach * 2f;
+        _shade.Modulate = new Color(1f, 1f, 1f, e);
     }
 
     /// <summary>Resume's hint in the device's own buttons: Esc on the keyboard, the pause and back buttons on a controller.</summary>
