@@ -99,9 +99,7 @@ the reef was never being called home. It was being kept.
   aim. It is off by default. Change it in Settings under Controls or from the pause menu during a dive.
 - **Clinging murklings** can be shot while they circle her (0.170.0). Aim assist can nudge a shot toward them.
 - **Controls:** move, aim, shoot (RT / LMB / arrows), snap oral arm (B / RMB), beam on/off (RB / Ctrl), dash, dive,
-  active pearl, light bomb (G / LB), review pearls, pause; **tilt the camera** (0.138.0): C held and the mouse moved up or down, or Select
-  held and the right stick (the map Select holds open stays shut while it tilts), within 32° to overhead, kept for the
-  session (`CameraRig.Nudge`, `TiltOffset`; `--dbg-tilt=` for a verification run). (0.65.0 renamed the beam's and the shot's actions, so bindings saved for the old
+  active pearl, light bomb (G / LB), review pearls, pause. (The camera's tilt by hand, 0.138.0, was removed in 0.353.0: the view is always overhead.) (0.65.0 renamed the beam's and the shot's actions, so bindings saved for the old
   ones are left behind.) Every one can be rebound, on the
   keyboard and mouse and on a controller (`InputSetup`). Twin-stick aim on a controller.
 
@@ -521,7 +519,7 @@ emptied, it is freed, leaving a core of light.
     its banking is too. Her death screen shows **Lumens lost**: all she gathered that dive less what she banked.
   - **Upgrades at the spring** (0.283.0, `WellTuning.Threshold`/`Offer`, `UpgradePopup`, `TopDownMain.Upgrades.cs`): her
     banked lumens are progress toward her next upgrade, which costs 4 + 2 × the upgrades she has taken (4, 6, 8…; all
-    35 levels ≈ 1330 lumens); what passes a threshold carries on. Under the spring's "N lumens banked" a small bar (gold
+    40 levels ≈ 1720 lumens, 0.348.0); what passes a threshold carries on. Under the spring's "N lumens banked" a small bar (gold
     on purple) shows the way to the next one; it hides once every stat is at its top. Before it, a gold dot for every upgrade
     she has taken (0.319.0, `SpringView.Upgrades`): the bar's right end stays, its left end moves over to make room
     (down to 48 of its 120 px, the dots going on further left after that). The moment her banking reaches the
@@ -553,7 +551,7 @@ emptied, it is freed, leaving a core of light.
     - **Her stat levels** (five at most): each stat shows its level as pips, the real change beside them and the next
       level's. Shot damage +10%, fire rate +8%, shot
       range +10%, swim speed +5%, dash cooldown −8%, lumen carry +0.5 lumens (0.263.0: 2, 2.5, 3… up to 4.5; it
-      replaced max light), luck +1, each per level. Her levels apply on every dive of hers (`PlaneRun.Levels`).
+      replaced max light), lumen magnet +0.5 m (0.348.0: 1.5, 2… up to 4 m past her body), luck +1, each per level. Her levels apply on every dive of hers (`PlaneRun.Levels`).
   - **Size (dormant since 0.225.0:** `PlaneOptions.LumenSize` is off, so `PlaneWorld.BodyScale` and `CameraScale` stay
     1: she keeps one size and the camera one distance, and everything sized to her body is sized as at 1; the code and
     its tests remain, the tests turning it on**)** (0.178.0): each whole 0.2-lumen increment in the current pool changes her bell scale and collision radius.
@@ -582,11 +580,14 @@ emptied, it is freed, leaving a core of light.
       A freed boss drops a whole lumen.
       Drops fill up to six nearby specks and keep their full lumen value (0.219.0).
     - Each is a cloud of light's particles (0.311.0, `LumenClouds`, `lumen_particle.gdshader`): the magic particles'
-      fine-tip "+" and "*", white and ecru (a freed creature's in its red, green or blue), each glowing steadily on its
-      own (HDR-bright, so the scene's glow blooms round it; 0.314.0 dropped its soft halo and the warm patch of light on
-      the water under it), about one particle per 0.012 lumens (4 to 40), spread through its `Spread` (0.55 m loose).
+      fine-tip "+" and "*", white and ecru (a freed creature's in its red, green or blue), each glowing on its own
+      (HDR-bright, so the scene's glow blooms round it; 0.314.0 dropped its soft halo and the warm patch of light on
+      the water under it), about one particle per 0.012 lumens (4 to 40, `SpeckTuning.MoteWorth`), spread through its
+      `Spread` (0.55 m loose). Since 0.348.0 the particles are the sim's (`LightSpeck.Motes`), and each has its own big
+      soft additive halo (ten times its drawing, faint, so a cloud's add up to a soft glow) that pulses on its own
+      phase (about 2.4 s a beat, each a little apart).
       Until 0.310.0 each was a steady gold-white dot (`light_mote.gdshader`), as a dormant murkling's core still is.
-    - It never moves of itself (0.311.0: no wander, no drift to her): only a fling's last way, slowing, and the water
+    - The cloud never moves of itself (0.311.0: no wander, no drift to her): only a fling's last way, slowing, and the water
       (the current, a blast's or her wave's push: `StepLocalWater`) carry it. A dormant murkling still wanders as the
       lumens did (0.153.0), so it no longer passes for one.
     - Each loose cloud is worth three times a speck of before (0.06–0.18 lumens, `SpeckTuning.Least`, `Most`); a freed
@@ -594,8 +595,12 @@ emptied, it is freed, leaving a core of light.
       shell's shards fly (`DropSpread` 1.2 m, slowing with their drag).
     - It is a light like any other in the registry (a 4 m reach): it shows the murklings near it (`SpeckSees`), and
       they come to drink it.
-    - She gathers one whole once her body touches its cloud (its `Spread` and 0.45 m); its particles are sucked into
-      her (0.3 s). Its worth is added to her lumens (past her max). A murkling drinking one thins it.
+    - She gathers its particles one by one (0.348.0; before, the whole cloud at a touch, its particles sucked into
+      her): each within 0.45 m of her body is hers, and blinks out on its own (it swells and flares for 0.3 s). Within
+      her **lumen magnet**'s reach (1.5 m past her body, +0.5 m a level at the well: `Stat.LumenMagnet`) a particle
+      leaves its cloud and drifts lazily to her (1.2 m/s at the reach's edge, up to 5 m/s at her, easing into its way);
+      out of reach again it slows and stays where it is. Full (her carry), none is drawn or taken. Each particle's worth
+      is added to her lumens (past her max). A murkling drinking a cloud thins it (its last particles first).
     - Lit by her, a cloud does not pulse (0.311.0; from 0.291.0 to 0.310.0 every lumen beat in her beam).
   - **Murklings and specks:** a murkling that drinks a speck keeps what it drank and grows stronger by it. Each unit
     raises its corruption by 30%, its size by 7% (to 1.6 × a murkling's) and its drain by 15%. Freed, it throws it all
@@ -720,8 +725,8 @@ The [Lantern Passage visual study](VISUAL-STUDY.md) uses procedural chalk-matte 
   bar's middle marks the amount her active pearl would spend. It turns red when she cannot pay the cost.
   No number sits under the bar (0.204.0; until then the exact count did). The optional clock under its right end and the minimap at the top right,
   the shells under it (0.195.0); since 0.301.0 the shells, the light bombs and the danger's marks stand one under
-  another there, flush with its right edge (each icon at the edge, its number right-aligned before it; pixel art since
-  0.336.0, `PixelHud`). The level's depth and habitat stay at the bottom left the whole dive (0.195.0; the
+  another there, flush with its right edge (each icon at the edge, its number right-aligned before it; pixel art in
+  0.336.0–0.339.0, the outlined font and her 3D shell again since 0.340.0). The level's depth and habitat stay at the bottom left the whole dive (0.195.0; the
   minimap keeps only its hint). The
   boss's bar and messages come in under it. Messages slide down from the top edge. Nothing else stays on
   the screen.
@@ -777,6 +782,70 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.353.0, one look on 2D canvases.** The minimal reef on paper is the game's only look: the painted look, the
+  studies, felt tip, watercolour, the "original" visual style, the `reef_art` global and all `--look=`,
+  `--spatial-*`, `--canvas-*`, `--paper-mesh`, `--paper-spatial` and `--cpu-reef-lights` comparison paths are gone, as
+  are the kelp beds, the flora and the shoreline pass that look 8 never showed, and their shaders. The camera no
+  longer tilts by hand (C / Select): the view is always overhead. ART-LOOKS.md lists what still draws through 3D.
+- **0.352.0, the paper renderer enabled by default.** Look 8 uses the canvas path on RenderingDevice builds.
+  Opaque boss skins, clam valves and solid props use a screen-space raster with a depth test between parts. They
+  retain the original reef lighting and shadow casters. Gate carvings use the canvas and test against their moving
+  walls. In open water, canvas actors can also read the opaque raster
+  alongside the reef sheets. Use `--spatial-solids` to compare opaque surfaces or `--spatial-actors` to compare
+  the original renderer.
+- **0.351.0, animated terrain on the 2D canvas.** Overhead enclosed levels draw sliding and rising sealed walls,
+  the rock beside an opened gate, cave-mouth roofs, and draining sand covers on the paper canvas. The existing
+  reef and sand materials still shade them, and their original mesh poses still cast shadows. Use
+  `--spatial-heightfield` for comparison.
+- **0.350.0, a bubble of light.** The reef's sheets under her plane and over it show only round her (whole to 2.5 m,
+  gone by 9 m, their shorelines by 12 m); her plane's rock is always drawn. Under the rock what lies over her fades to
+  15% round her; an unfaded sheet over her casts a soft 13% shadow down the screen. Shorelines over open water (cave
+  mouths) are thicker and brighter, and higher sheets have thinner shorelines than lower ones (ART-LOOKS.md).
+- **0.349.0, the reef warm in her light, cool out of it.** The minimal reef's rock (and the open deep) takes the warm
+  palette where her glow, her beam or a lumen's light falls, and the cool sea greens and blues of before everywhere
+  else (`reef_paint_lit`, `ReefWarmLights`: her glow and the lumens near her, on every level). A lumen's light also
+  gives the rock back its full colour, as her beam does. The F1 menu's reef colours can still hold either palette.
+- **0.348.0, lumens gathered particle by particle, with a magnet.** Each particle of a lumen's cloud is the sim's own
+  (`LightSpeck.Motes`), with its own big soft additive halo (ten times its drawing) pulsing on its own phase. She
+  gathers them one by one, each blinking out as she takes it; within her lumen magnet's reach (1.5 m past her body)
+  they leave the cloud and drift lazily to her. The magnet is a new stat at the springs (+0.5 m a level, up to 4 m).
+- **0.347.0, 2D terrain in enclosed levels.** The paper renderer draws the ground, hatched cut surfaces, cave lids,
+  and tunnel roofs to 2D canvases. They supply their height and normals to the existing lighting and depth pass.
+  Secret lids keep their separate sealed and open shapes, and the original meshes still cast their shadows.
+  Use `--spatial-heightfield` to compare with the original render.
+- **0.346.0, GPU light mixing and HDR water composition.** The paper renderer accumulates point lights and crystal
+  washes into a GPU light field, using the existing wall and body ray stops. The actor canvas puts the lit water
+  image into HDR before transparent effects. Depth and roughness keep opaque objects in the scene pass, and the final
+  canvas frame supplies blur, colour grade, and the menu flood. `--canvas-post` also enables the water resolve on its own.
+- **0.345.0, the deep blurred, not hidden.** The fog is back to 0.341.0's (all of it only at 18 m). Instead the
+  sheets under her plane blur along a curve, near crisp down to the fourth (7 m) and twice as wide as before at 18 m,
+  and before the blur a growing share of their rock is dithered out to the water's colour, so the deep reads as a
+  grainy haze.
+- **0.344.0, a shallower view down.** The fog under her plane closes in at 8.75 m: the fourth sheet under her
+  (7 m) is the last still seen, faint, and everything lower is the open deep's colour. The shorelines' darkening
+  follows it (a shade under the rock from 6 m). (Undone in 0.345.0.)
+- **0.343.0, paper washes in enclosed levels.** Pearl light on the floor and unlit transparent scenery draw on the
+  optional Look 8 actor canvas. The enclosed terrain carries its original height and normals on flat sheets and
+  still shades and casts shadows through the scene pass. The painted post skips the screen mip chain it does not read.
+  The Hollow Moon's bell and strands use canvas with a tilted camera. They and other camera-projected canvas
+  effects convert the camera's clip range to the scene depth range before testing occlusion.
+- **0.342.0, shorelines darker in the deep.** A shoreline under her plane is drawn darker the lower its sheet lies:
+  lighter than its rock near her plane, a shade darker than it from 10 m down, so the deep ones do not catch the eye.
+- **0.341.0, shorelines underfoot and a thicker deep.** The sheets under her plane draw the same half-seen shoreline
+  as those over it, crisp over their defocus and fading with their fog, and only on the rock (nothing swimming over it
+  is struck through). A fog thickens with the depth, so the deepest sheet is all but the open deep's colour.
+- **0.340.0, the counters as they were.** The shell and bomb counters are back to their look of before 0.336.0: her
+  shell as the small 3D shell, the light bomb as a violet orb with a gold-white X, and their numbers in the outlined
+  font (no leading zero); the danger's marks too. `PixelHud` is gone.
+- **0.339.0, a warm reef and water with depth.** The minimal reef is painted warm by default: ochre rock at her plane
+  (to sand over it), rust, rose and plum down to 18 m. The F1 menu's "Reef colours" switches back to the cool sea green
+  to deep blue (the `reef_palette` global, `paper_water_paint`). The open deep is no longer near black: it is the
+  layers' colour run carried on 5 m past the deepest drawn (23 m), plum in the warm palette and navy in the cool.
+- **0.338.0, shorelines overhead and a smooth stack.** Each reef sheet over her plane draws its shoreline again, a thin
+  half-seen line (a lighter stroke of what is under it, `paper_sea_layer_above`, read in `passage_frame`), fading out
+  toward the top of the 18 m stack. While diving, a sheet rising past her plane eases in over its first 1.75 m (veil and
+  line), and a sheet entering the view 18 m down sinks out of the open deep's colour (`reef_layer_colour`), so no layer
+  pops in or out at either end.
 - **0.337.0, the lumens bar as it was.** The lumens bar is back to its smooth look of before 0.336.0 (no pixel grid,
   outline or shadow); the counters stay pixel art.
 - **0.336.0, a pixel-art HUD.** The counters and the lumens bar are drawn as chunky pixel art, all in code

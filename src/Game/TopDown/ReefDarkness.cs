@@ -7,6 +7,7 @@ using OctoShoots.Core.Bosses;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Plane;
 using OctoShoots.Game.Fx;
+using PointRay = OctoShoots.Game.TopDown.PaperLightField.Ray;
 using SVec = System.Numerics.Vector2;
 
 namespace OctoShoots.Game.TopDown;
@@ -22,8 +23,8 @@ sealed class ReefDarkness
     static readonly Color LumenTint = new(1f, 0.74f, 0.42f), CoreRed = new(1f, 0.10f, 0.08f);
     static readonly StringName ActiveName = "reef_darkness_on", SkyName = "reef_sky_mask", SkyRectName = "reef_sky_rect",
         LightName = "reef_reveal_mask", LightRectName = "reef_reveal_rect", OutlineScaleName = "reef_outline_scale";
-
-    readonly record struct PointRay(float Stop, float Feather);
+    static readonly bool CanvasLighting = PaperWaterCanvas.Requested;
+    static readonly SVec[] ShortDirections = PointDirections(12), LongDirections = PointDirections(PointRays);
 
     /// <summary>
     /// One crystal's light, kept and added back each time (0.266.0: stamping every crystal afresh cost ~12 ms a frame on
@@ -59,6 +60,8 @@ sealed class ReefDarkness
     public Func<object, SVec, float, List<MeshInstance3D>?>? Bodies { get; set; }
     Image? _lightImage;
     ImageTexture? _sky, _light;
+    PaperLightField? _gpuLight;
+    bool _stampCpu;
     byte[] _pixels = Array.Empty<byte>();
     // RGB sums the coloured light in linear space. A carries the total intensity.
     float[] _irradiance = Array.Empty<float>();
@@ -97,6 +100,9 @@ sealed class ReefDarkness
 
         int size = (int)MathF.Ceiling(map.Size / Cell) + 1;
         _size = size;
+        if (CanvasLighting)
+            _gpuLight = new PaperLightField(size);
+        _stampCpu = true;
         _irradiance = new float[size * size * 4];
         _pixels = new byte[_irradiance.Length * sizeof(ushort)];
         _litFirst = new int[size];
@@ -119,7 +125,10 @@ sealed class ReefDarkness
         if (!Active) return;
         Active = false;
         RenderingServer.GlobalShaderParameterSet(ActiveName, false);
+        RenderingServer.GlobalShaderParameterSet(LightName, default(Variant));
         _beams.Release();
+        _gpuLight?.Release();
+        _gpuLight = null;
         _lightImage?.Dispose();
         _light?.Dispose();
         _sky?.Dispose();
@@ -162,14 +171,22 @@ sealed class ReefDarkness
         }
         if (!shifted && _lastTick != long.MinValue && world.Tick - _lastTick < 2) return;
         _lastTick = world.Tick;
-        // (Last time's light cleared; the rest is 0 already.)
-        (_wasFirst, _litFirst) = (_litFirst, _wasFirst);
-        (_wasLast, _litLast) = (_litLast, _wasLast);
-        Array.Fill(_litFirst, int.MaxValue);
-        Array.Fill(_litLast, -1);
-        for (int z = 0; z < _size; z++)
-            if (_wasFirst[z] <= _wasLast[z])
-                Array.Clear(_irradiance, (z * _size + _wasFirst[z]) * 4, (_wasLast[z] - _wasFirst[z] + 1) * 4);
+        bool cpu = _gpuLight is not { Ready: true };
+        bool returnedToCpu = cpu && !_stampCpu;
+        if (_stampCpu != cpu)
+        {
+            _stampCpu = cpu;
+            RenderingServer.GlobalShaderParameterSet(LightName, cpu ? _light : _gpuLight!.Texture);
+            if (!cpu && Array.IndexOf(OS.GetCmdlineUserArgs(), "--dbg-perf") >= 0)
+                GD.Print($"Paper light field: GPU accumulation on a {_size} × {_size} grid");
+        }
+        if (_gpuLight is { Failed: true })
+        {
+            _gpuLight.Release();
+            _gpuLight = null;
+        }
+        _gpuLight?.Begin();
+        if (cpu) ClearCpuLight();
         foreach (var light in world.Lights.All)
         {
             if (light.Shape == LightShape.Cone || !light.Shining || light.Owner is ChargeStone) continue;
@@ -197,12 +214,13 @@ sealed class ReefDarkness
             var colour = ChargeStoneView.GlowColour(stone);
             if (stone.Lent != LightHue.None) colour = colour.SrgbToLinear();
             bool shadowed = BodyNear(world, stone.Position, ChargeStoneTuning.Reach + 1f);
-            bool rebuilt = !patch.Built || s * CrystalTurns == _crystalTurn || patch.At != stone.Position || patch.Found != world.Map.SecretFound;
+            bool rebuilt = returnedToCpu || !patch.Built || s * CrystalTurns == _crystalTurn
+                || patch.At != stone.Position || patch.Found != world.Map.SecretFound;
             if (rebuilt) BuildCrystal(world, stone, patch);
             if (rebuilt || shadowed || patch.Shadowed || patch.Colour != colour)
                 ShadeCrystal(world, patch, colour, all: rebuilt || patch.Colour != colour, shadowed);
             (patch.Colour, patch.Shadowed) = (colour, shadowed);
-            AddPatch(patch);
+            if (patch.Width > 0) AddPatch(patch);
         }
         foreach (var murk in world.Murklings)
             if (murk.Present && !murk.Budding)
@@ -235,6 +253,23 @@ sealed class ReefDarkness
             var glow = pearlGlows[i];
             Stamp(world, new SVec(glow.X, glow.Y), glow.Z, GlowStrength(glow.W), pearlColours[i].SrgbToLinear());
         }
+        _gpuLight?.Submit(Cell, CrystalRays);
+        if (cpu) UploadCpuLight();
+    }
+
+    void ClearCpuLight()
+    {
+        (_wasFirst, _litFirst) = (_litFirst, _wasFirst);
+        (_wasLast, _litLast) = (_litLast, _wasLast);
+        Array.Fill(_litFirst, int.MaxValue);
+        Array.Fill(_litLast, -1);
+        for (int z = 0; z < _size; z++)
+            if (_wasFirst[z] <= _wasLast[z])
+                Array.Clear(_irradiance, (z * _size + _wasFirst[z]) * 4, (_wasLast[z] - _wasFirst[z] + 1) * 4);
+    }
+
+    void UploadCpuLight()
+    {
         var packed = MemoryMarshal.Cast<byte, Half>(_pixels);
         // (Packed where there is light now or was last time: that last to its 0s.)
         for (int z = 0; z < _size; z++)
@@ -244,8 +279,8 @@ sealed class ReefDarkness
             for (int i = (z * _size + first) * 4, end = (z * _size + last) * 4 + 4; i < end; i++)
                 packed[i] = (Half)_irradiance[i];
         }
-        _lightImage.SetData(_size, _size, false, Image.Format.Rgbah, _pixels);
-        _light.Update(_lightImage);
+        _lightImage!.SetData(_size, _size, false, Image.Format.Rgbah, _pixels);
+        _light!.Update(_lightImage);
     }
 
     static float GlowStrength(float strength) => MathF.Sqrt(MathF.Max(0f, strength * 2f));
@@ -284,6 +319,9 @@ sealed class ReefDarkness
 
     void AddPatch(CrystalPatch patch)
     {
+        _gpuLight?.Add(patch.Centre, ChargeStoneTuning.Reach, CrystalLight, patch.Colour,
+            new PaperLightField.Bounds(patch.Left, patch.Top, patch.Left + patch.Width - 1, patch.Top + patch.Height - 1), patch.Rays);
+        if (!_stampCpu) return;
         for (int dz = 0; dz < patch.Height; dz++)
         {
             int z = patch.Top + dz;
@@ -333,6 +371,7 @@ sealed class ReefDarkness
         int top = Math.Clamp((int)MathF.Floor(lo.Y / Cell), 0, _size - 1);
         int bottom = Math.Clamp((int)MathF.Ceiling(hi.Y / Cell), 0, _size - 1);
         (patch.Left, patch.Top, patch.Width, patch.Height) = (left, top, right - left + 1, bottom - top + 1);
+        if (!_stampCpu) return;
         int cells = patch.Width * patch.Height;
         if (patch.Light.Length < cells * 4) patch.Light = new float[cells * 4];
         else Array.Clear(patch.Light, 0, cells * 4);
@@ -355,7 +394,7 @@ sealed class ReefDarkness
     /// its cells lit again where they changed (or all of them).</summary>
     void ShadeCrystal(PlaneWorld world, CrystalPatch patch, Color colour, bool all, bool shadowed)
     {
-        if (patch.TexelCount == 0) return;
+        if (patch.Width == 0) return;
         for (int i = 0; i < CrystalRays; i++)
         {
             var rock = patch.Rock[i];
@@ -382,6 +421,11 @@ sealed class ReefDarkness
             _changed[i] = all || rock != patch.Rays[i];
         }
         _rays[CrystalRays] = _rays[0];
+        if (!_stampCpu)
+        {
+            Array.Copy(_rays, patch.Rays, CrystalRays + 1);
+            return;
+        }
         // A cell between rays s and s + 1 is shaded by rays s − 1 to s + 2 (CrystalVisibility).
         for (int s = 0; s < CrystalRays; s++)
             _dirty[s] = _changed[(s + CrystalRays - 1) % CrystalRays] || _changed[s] || _changed[(s + 1) % CrystalRays]
@@ -406,6 +450,17 @@ sealed class ReefDarkness
         return new SVec(MathF.Cos(angle), MathF.Sin(angle));
     }
 
+    static SVec[] PointDirections(int count)
+    {
+        var result = new SVec[count];
+        for (int i = 0; i < count; i++)
+        {
+            float angle = -MathF.PI + MathF.Tau / count * i;
+            result[i] = new SVec(MathF.Cos(angle), MathF.Sin(angle));
+        }
+        return result;
+    }
+
     // Light stopped by the reef's rock spills a little onto its face; stopped by a body, it does not.
     static float Feather(PlaneWorld world, CrystalPatch patch, bool hit, SVec ahead) =>
         hit && (patch.Terrain?.Invoke(ahead) ?? !world.Map.IsOpen(ahead)) ? CrystalRockSpill : Cell;
@@ -415,13 +470,13 @@ sealed class ReefDarkness
         if (radius <= 0f || intensity < 0.01f || at.X < -radius || at.Y < -radius
             || at.X > world.Map.Size + radius || at.Y > world.Map.Size + radius) return;
 
-        int rays = radius <= 2f ? 12 : PointRays;
+        var directions = radius <= 2f ? ShortDirections : LongDirections;
+        int rays = directions.Length;
         var lo = at;
         var hi = at;
         for (int i = 0; i < rays; i++)
         {
-            float angle = -MathF.PI + (MathF.Tau / rays) * i;
-            var direction = new SVec(MathF.Cos(angle), MathF.Sin(angle));
+            var direction = directions[i];
             float stop = world.LineReach(at, direction, radius, out _);
             const float feather = Cell;
             _rays[i] = new PointRay(stop, feather);
@@ -434,6 +489,8 @@ sealed class ReefDarkness
         int right = Math.Clamp((int)MathF.Ceiling(hi.X / Cell), 0, _size - 1);
         int top = Math.Clamp((int)MathF.Floor(lo.Y / Cell), 0, _size - 1);
         int bottom = Math.Clamp((int)MathF.Ceiling(hi.Y / Cell), 0, _size - 1);
+        _gpuLight?.Add(at, radius, intensity, colour, new PaperLightField.Bounds(left, top, right, bottom), _rays.AsSpan(0, rays + 1));
+        if (!_stampCpu) return;
         for (int z = top; z <= bottom; z++)
         {
             _litFirst[z] = Math.Min(_litFirst[z], left);

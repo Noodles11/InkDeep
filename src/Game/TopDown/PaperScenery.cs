@@ -8,13 +8,12 @@ namespace OctoShoots.Game.TopDown;
 /// <summary>Planar reef props retain their posed height in the existing lighting and depth passes.</summary>
 static class PaperScenery
 {
-    static readonly bool Spatial = Array.Exists(OS.GetCmdlineUserArgs(), arg => arg is "--spatial-effects" or "--spatial-scenery");
     static readonly Dictionary<string, Shader> Shaders = new();
     public static readonly StringName Height = "paper_scenery";
     static readonly StringName Tint = "paint";
     static readonly StringName Energy = "glow_energy";
 
-    public static bool Active => !Spatial && ArtLook.IsMinimal;
+    public const bool Active = true;
 
     public static Mesh Sheet(Mesh source) => Active ? PlanarEffects.Sheet(source) : source;
 
@@ -30,8 +29,15 @@ static class PaperScenery
         if (!Active) return part;
         part.Mesh = PlanarEffects.Sheet(part.Mesh);
         bool projectedShader = part.MaterialOverride is ShaderMaterial || part.MaterialOverlay is ShaderMaterial;
-        if (part.MaterialOverride is StandardMaterial3D standard) part.MaterialOverride = Paint(standard);
+        if (part.MaterialOverride is StandardMaterial3D standard)
+        {
+            part.MaterialOverride = Paint(standard);
+            if (standard.ShadingMode == BaseMaterial3D.ShadingModeEnum.Unshaded &&
+                standard.Transparency == BaseMaterial3D.TransparencyEnum.Alpha)
+                PaperActorCanvas.Track(part);
+        }
         if (projectedShader) part.SetInstanceShaderParameter(Height, true);
+        PaperOpaqueCanvas.Track(part);
         return part;
     }
 

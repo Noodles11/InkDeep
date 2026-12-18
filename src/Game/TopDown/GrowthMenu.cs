@@ -66,9 +66,7 @@ public partial class GrowthMenu : Control
         box.AddThemeConstantOverride("separation", 12);
         _panel.AddChild(box);
         box.AddChild(DrawerStyle.Title("Grow"));
-        string help = OctoShoots.Game.Fx.VisualStudy.Active
-            ? "Unspent lumens brighten your lamp, 1% each. Mutate spends them on growth. Power raises the lamp’s permanent minimum."
-            : "The spring takes the light you have gathered. Lay it on what you would grow: Mutate keeps it for good, Reset gives it back.";
+        const string help = "Unspent lumens brighten your lamp, 1% each. Mutate spends them on growth. Power raises the lamp’s permanent minimum.";
         box.AddChild(DrawerStyle.Line(help, DrawerStyle.Soft, 15, wrap: true));
 
         // The vial of her light's lumens, and under it how many are left to lay (a lumen counts 0.00001 there).

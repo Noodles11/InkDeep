@@ -41,11 +41,15 @@ EffectProjection effect_project(vec3 p, vec3 normal, vec2 origin) {
 	return result;
 }
 
-bool effect_hidden(vec2 uv) {
+bool effect_hidden(vec2 uv, float margin) {
 	if (projected_view) return effect_depth < 0.0 || effect_depth > 1.0 ||
 		texture(paper_actor_scene_depth, uv).r > effect_depth + 0.00001;
 	return (!paper_actor_use_scene_depth && paper_actor_hidden(uv, effect_position.y)) ||
-		paper_actor_behind_scene(uv, effect_position.y);
+		paper_actor_behind_scene(uv, effect_position.y, margin);
+}
+
+bool effect_hidden(vec2 uv) {
+	return effect_hidden(uv, 0.035);
 }
 
 vec3 effect_eye_direction() {

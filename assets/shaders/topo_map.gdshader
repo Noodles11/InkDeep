@@ -9,7 +9,6 @@
 // (r), the distance into the rock from the water (g) and into the water from the rock (b), in metres.
 shader_type canvas_item;
 #include "res://assets/shaders/paper_tooth.gdshaderinc"
-global uniform int reef_art;
 varying vec2 chart_position;
 void vertex() {
 	chart_position = VERTEX;
@@ -245,5 +244,5 @@ void fragment() {
 			COLOR = mix(vec4(0.0, 0.0, 0.0, backdrop), vec4(col, 1.0), near);
 		} else COLOR = vec4(col, fog_clear ? seen : 1.0);
 	}
-	if (reef_art == 8) COLOR.rgb *= 0.94 + 0.12 * paper_tooth(chart_position * 0.055);
+	COLOR.rgb *= 0.94 + 0.12 * paper_tooth(chart_position * 0.055);
 }

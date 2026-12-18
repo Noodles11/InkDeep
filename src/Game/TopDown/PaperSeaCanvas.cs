@@ -18,7 +18,7 @@ public partial class PaperSeaCanvas : Node3D
     SubViewport _canvas = null!;
     PaperWaterCanvas? _water;
     PaperShoreline? _shoreline;
-    static readonly bool CanvasTerrain = PaperWaterCanvas.Requested || System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--canvas-reef") >= 0;
+    static readonly bool CanvasTerrain = PaperWaterCanvas.Requested;
     public bool NativeTerrainActive => _shoreline is { Visible: true };
     bool _above;
     float _parallax;

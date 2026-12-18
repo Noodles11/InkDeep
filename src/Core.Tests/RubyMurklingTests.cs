@@ -206,13 +206,47 @@ public class RubyMurklingTests
         // (0.311.0) It does not wander, and is not drawn to her from afar.
         Assert.False(s.Gone);
         Assert.True(most < 0.05f, $"it moved {most} m");
-        // She takes it all as her body reaches the cloud's edge, not its middle.
+        // (0.348.0) Beyond her magnet's reach of every particle nothing is drawn; at the cloud's edge she gathers them one
+        // by one, the far ones drifting lazily to her.
         var to = Vector2.Normalize(her - at);
-        w.Player.Position = w.Player.PrevPosition = at + to * (w.Radius + s.Spread + SpeckTuning.Gather + 0.1f);
-        w.Step(default);
+        void Hold(float from) { w.Player.Position = w.Player.PrevPosition = at + to * from; w.Step(default); }
+        Hold(w.Radius + s.Spread + w.Run.Magnet + 0.1f);
+        Assert.Equal(1f, s.Value, 4);
+        Hold(w.Radius + s.Spread);
         Assert.False(s.Gone);
-        w.Player.Position = w.Player.PrevPosition = at + to * (w.Radius + s.Spread);
-        w.Step(default);
+        Assert.True(s.Value < 1f, $"none gathered: {s.Value}");
+        for (int i = 0; i < 3 * PlaneWorld.TickRate && !s.Gone; i++) Hold(w.Radius + s.Spread);
         Assert.True(s.Gone);
+    }
+
+    [Fact]
+    public void Her_magnet_reach_grows_with_its_level_at_the_well()
+    {
+        var plan = TestLevels.Find(p => p.Id.Depth == 2 && !p.HasBoss);
+        var tuning = new Tuning();
+        float Drift(int level)
+        {
+            var run = new PlaneRun(Catalog.Value, tuning);
+            run.Levels["magnet"] = level;
+            run.Refresh();
+            var w = new PlaneWorld(TestLevels.Get(plan), tuning, run,
+                new PlaneOptions { Adventure = true, InkMurklings = false, Glow = false, Shots = false, Specks = true });
+            w.Specks.Clear();
+            var her = w.Player.Position;
+            Vector2? open = null;
+            for (int i = 0; i < 96 && open is null; i++)
+            {
+                var q = her + new Vector2(MathF.Cos(i * 0.13f), MathF.Sin(i * 0.13f)) * 4f;
+                if (w.Clear(q, 1.5f) && w.Clear(her + (q - her) * 0.5f, 1.5f)) open = q;
+            }
+            var at = Assert.NotNull(open);
+            var s = w.AddSpeck(at, 0.05f, Vector2.Zero);
+            s.Spread = 0f;
+            w.Player.Position = w.Player.PrevPosition = at + Vector2.Normalize(her - at) * (w.Radius + SpeckTuning.Magnet + 0.5f * SpeckTuning.MagnetPer + 0.5f);
+            for (int i = 0; i < PlaneWorld.TickRate / 2; i++) w.Step(default);
+            return Vector2.Distance(s.Motes![0].Position, at);
+        }
+        Assert.True(Drift(0) < 1e-4f, "drawn from beyond her reach");
+        Assert.True(Drift(2) > 0.2f, "not drawn within her reach");
     }
 }

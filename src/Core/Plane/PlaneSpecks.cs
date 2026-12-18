@@ -19,8 +19,8 @@ public sealed class LightSpeck : ILightOwner
     public Vector2 Home;
     public float Turn;
     public float Value, Seed;
-    /// <summary>(0.311.0) It is a cloud of light's particles this wide (m, its radius): she gathers it all once her body
-    /// touches the cloud. A freed creature's bursts out as wide as its shell's shards fly (DropSpread).</summary>
+    /// <summary>(0.311.0) It is a cloud of light's particles this wide (m, its radius); since 0.348.0 she gathers them one
+    /// by one (Motes). A freed creature's bursts out as wide as its shell's shards fly (DropSpread).</summary>
     public float Spread = SpeckTuning.CloudSpread;
     /// <summary>Its colour (0.296.0): white for a loose one, red, green or blue for a creature's.</summary>
     public LightHue Hue = LightHue.White;
@@ -28,18 +28,48 @@ public sealed class LightSpeck : ILightOwner
     /// <summary>Its place among the level's loose lumens (PlaneLevelLumens.cs), or −1 (a drop).</summary>
     public int Plan = -1;
     public LightEmitter Light = null!;
+    /// <summary>(0.348.0) Its particles, made at its first step (PlaneWorld.StepSpecks): each gathered on its own, and
+    /// within her magnet's reach (Stat.LumenMagnet) it leaves the cloud and drifts lazily to her. Their worth adds up to Value.</summary>
+    public LumenMote[]? Motes;
+    /// <summary>How long it has been out (a freed creature's cloud bursts open over it).</summary>
+    public float Age;
 
     public float Energy => Gone ? 0f : Value;
 
-    /// <summary>Drunk (by a murkling feeding on it): it loses what is drunk, and is gone when none is left.</summary>
+    /// <summary>Drunk (by a murkling feeding on it): it loses what is drunk (its last particles first), and is gone when none is left.</summary>
     public float Absorb(float amount)
     {
         if (Gone) return 0f;
         float taken = MathF.Min(MathF.Max(amount, 0f), Value);
         Value -= taken;
+        // Its last particles are drunk first.
+        float left = taken;
+        for (int i = (Motes?.Length ?? 0) - 1; i >= 0 && left > 0f; i--)
+        {
+            float drink = MathF.Min(Motes![i].Worth, left);
+            Motes[i].Worth -= drink;
+            left -= drink;
+        }
         if (Value <= 1e-4f) Gone = true;
         return taken;
     }
+
+    /// <summary>More worth poured into it (a drop with no room for a cloud of its own): its particles each gain their share.</summary>
+    public void AddWorth(float worth)
+    {
+        if (Motes is not null && Value > 1e-6f)
+            for (int i = 0; i < Motes.Length; i++) Motes[i].Worth *= (Value + worth) / Value;
+        Value += worth;
+    }
+}
+
+/// <summary>(0.348.0) One particle of a lumen's cloud: where it sits in the cloud (Offset), where it is, and its worth (0: gone).</summary>
+public struct LumenMote
+{
+    public Vector2 Offset, Position, Velocity;
+    public float Worth;
+    /// <summary>It has left the cloud for her (her magnet took it): it no longer follows the cloud.</summary>
+    public bool Free;
 }
 
 /// <summary>Light specks (docs/GAME.md). (tune)</summary>
@@ -64,6 +94,12 @@ public static class SpeckTuning
     public const float Intensity = 0.55f, Reach = 4f;
     /// <summary>She gathers it within Gather m of her body; within Draw m it drifts to her at DrawSpeed m/s.</summary>
     public const float Gather = 0.45f, Draw = 2.6f, DrawSpeed = 7f;
+    /// <summary>(0.348.0) A cloud's particles: one for each MoteWorth lumens (MinMotes to MaxMotes), a freed creature's
+    /// cloud opening at Burst /s. She gathers each within Gather m of her body; within her magnet's reach (Magnet m past
+    /// her body, Stat.LumenMagnet: MagnetPer more a level at the well) one leaves its cloud and drifts lazily to her, from
+    /// MagnetSlow m/s at the reach's edge to MagnetFast at her, easing into its way at MagnetEase /s.</summary>
+    public const float MoteWorth = 0.012f, Burst = 3.4f, Magnet = 1.5f, MagnetPer = 0.5f, MagnetSlow = 1.2f, MagnetFast = 5f, MagnetEase = 3f;
+    public const int MinMotes = 4, MaxMotes = 40;
     /// <summary>A dropped speck's fling (m/s) and the water's drag on it (/s).</summary>
     public const float Fling = 3.5f, Drag = 3f;
     /// <summary>A murkling for each unit of energy it drinks: its corruption (× 1 + Hardier), its size (× 1 + Bigger, to MostBigger) and its drain (× 1 + Hungrier).</summary>
@@ -217,7 +253,7 @@ public sealed partial class PlaneWorld
                 AddSpeck(clear ? at : at + way * 0.5f, total / n, way * SpeckTuning.Fling * rng.Range(0.5f, 1f));
             }
         }
-        else if (nearest is not null) nearest.Value += total;
+        else nearest?.AddWorth(total);
         Events.Add(new PlaneEvent(PlaneEventType.SpecksDropped, at, Vector2.Zero, total));
     }
 
@@ -258,22 +294,10 @@ public sealed partial class PlaneWorld
             var s = Specks[i];
             if (!s.Gone && !Defeated)
             {
-                float d = Vector2.Distance(s.Position, her);
-                // (0.263.0) Up to her carry: she takes what fits and leaves the rest; full, it is not drawn to her.
-                float room = Run.Carry - Lumens;
-                // (0.311.0) A cloud: she takes it once her body touches it. It never moves of itself (no wander, no draw to
-                // her): only a fling's last way, slowing, and the water (StepLocalWater) carry it.
-                if (room > 1e-4f && d <= Radius + s.Spread + SpeckTuning.Gather)
-                {
-                    // (Her lumens, past her max; Energy keeps what she has gathered this dive: her beam's look.)
-                    float took = MathF.Min(s.Value, room);
-                    Gain(took, pastMax: true);
-                    GatherLight(took, s.Position);
-                    s.Value -= took;
-                    s.Gone = s.Value <= 1e-4f;
-                    Events.Add(new PlaneEvent(PlaneEventType.SpeckGathered, s.Position, Vector2.Zero, took, Hue: s.Hue));
-                }
-                else s.Velocity *= MathF.Max(0f, 1f - SpeckTuning.Drag * Dt);
+                // (0.311.0) The cloud never moves of itself (no wander, no draw to her): only a fling's last way, slowing,
+                // and the water (StepLocalWater) carry it. (0.348.0) Its particles are gathered one by one (StepMotes).
+                s.Velocity *= MathF.Max(0f, 1f - SpeckTuning.Drag * Dt);
+                StepMotes(s, her);
                 if (!s.Gone && s.Velocity.LengthSquared() > 1e-6f)
                 {
                     var next = s.Position + s.Velocity * Dt;
@@ -292,6 +316,67 @@ public sealed partial class PlaneWorld
             Lights.Remove(s.Light);
             Specks.RemoveAt(i);
         }
+    }
+
+    /// <summary>
+    /// (0.348.0) A cloud's particles: each follows its place in the cloud until her magnet takes it, then drifts lazily to
+    /// her; she gathers each that her body touches, up to her carry (0.263.0: full, none is drawn or taken).
+    /// </summary>
+    void StepMotes(LightSpeck s, Vector2 her)
+    {
+        s.Motes ??= MakeMotes(s);
+        s.Age += Dt;
+        float open = s.Spread >= SpeckTuning.DropSpread ? 1f - MathF.Exp(-SpeckTuning.Burst * s.Age) : 1f;
+        float reach = Radius + Run.Magnet, gather = Radius + SpeckTuning.Gather;
+        for (int k = 0; k < s.Motes.Length && !s.Gone; k++)
+        {
+            ref var m = ref s.Motes[k];
+            if (m.Worth <= 0f) continue;
+            if (!m.Free) m.Position = s.Position + m.Offset * open;
+            var to = her - m.Position;
+            float d = to.Length(), room = Run.Carry - Lumens;
+            if (room > 1e-4f && d <= gather)
+            {
+                // (Her lumens, past her max; Energy keeps what she has gathered this dive: her beam's look.)
+                float took = MathF.Min(m.Worth, room);
+                Gain(took, pastMax: true);
+                GatherLight(took, m.Position);
+                m.Worth -= took;
+                s.Value -= took;
+                s.Gone = s.Value <= 1e-4f;
+                Events.Add(new PlaneEvent(PlaneEventType.SpeckGathered, m.Position, Vector2.Zero, took, Hue: s.Hue));
+                continue;
+            }
+            Vector2 want = Vector2.Zero;
+            if (room > 1e-4f && d <= reach && d > 1e-4f)
+            {
+                m.Free = true;
+                float near = 1f - Math.Clamp((d - gather) / MathF.Max(reach - gather, 1e-3f), 0f, 1f);
+                want = to / d * (SpeckTuning.MagnetSlow + (SpeckTuning.MagnetFast - SpeckTuning.MagnetSlow) * near * near);
+            }
+            if (!m.Free) continue;
+            // Out of her reach (or she is full) a loose one slows and stays where it is.
+            m.Velocity += (want - m.Velocity) * MathF.Min(1f, SpeckTuning.MagnetEase * Dt);
+            var next = m.Position + m.Velocity * Dt;
+            if (Map.IsOpen(next)) m.Position = next;
+            else m.Velocity = Vector2.Zero;
+        }
+    }
+
+    /// <summary>A cloud's particles, spread through it (from its seed), sharing its worth.</summary>
+    static LumenMote[] MakeMotes(LightSpeck s)
+    {
+        var rng = new Rng((ulong)BitConverter.SingleToInt32Bits(s.Seed) * 0x9E3779B97F4A7C15UL ^ 0x10E7UL);
+        int n = Math.Clamp((int)MathF.Round(s.Value / SpeckTuning.MoteWorth), SpeckTuning.MinMotes, SpeckTuning.MaxMotes);
+        var motes = new LumenMote[n];
+        for (int k = 0; k < n; k++)
+        {
+            float a = rng.Range(0f, MathF.Tau), r = s.Spread * MathF.Pow(rng.NextFloat(), 0.65f);
+            motes[k].Offset = new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
+            motes[k].Position = s.Position;
+            motes[k].Worth = s.Value / n;
+        }
+        return motes;
     }
 
     /// <summary>A creature's lumen's colour (0.296.0): red, green or blue alike.</summary>

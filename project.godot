@@ -72,9 +72,17 @@ passage_ink={
 "type": "bool",
 "value": false
 }
-reef_art={
+reef_palette={
 "type": "int",
-"value": 8
+"value": 0
+}
+reef_warm_lights={
+"type": "sampler2D",
+"value": ""
+}
+reef_warm_count={
+"type": "int",
+"value": 0
 }
 her_body={
 "type": "vec3",
@@ -463,6 +471,22 @@ paper_actor_scene_range={
 paper_actor_use_scene_depth={
 "type": "bool",
 "value": false
+}
+paper_actor_opaque_depth={
+"type": "sampler2D",
+"value": ""
+}
+paper_actor_use_opaque_depth={
+"type": "bool",
+"value": false
+}
+paper_actor_opaque_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+paper_actor_opaque_sample={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
 }
 paper_sheets_above={
 "type": "bool",

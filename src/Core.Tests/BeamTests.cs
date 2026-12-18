@@ -192,18 +192,18 @@ public class BeamTests
         float floor = w.LampPower;
         w.AddSpeck(w.Player.Position, 3f, Vector2.Zero);
         w.Step(default);
-        Assert.Equal(3f, w.Run.Energy);
+        Assert.Equal(3f, w.Run.Energy, 4);
         Assert.True(w.LampPower > floor);
 
         for (int i = 0; i < 120; i++)
             w.Step(new PlaneInput { Aim = Vector2.UnitX, Lance = true });
-        Assert.Equal(3f, w.Run.Energy);
+        Assert.Equal(3f, w.Run.Energy, 4);
         w.Her.Absorb(1f);
-        Assert.Equal(3f, w.Run.Energy);
+        Assert.Equal(3f, w.Run.Energy, 4);
 
         Assert.True(w.Run.Grow(new System.Collections.Generic.Dictionary<GrowthStat, float> { [GrowthStat.Power] = 3f }));
         w.Step(default);
-        Assert.Equal(0f, w.Run.Energy);
+        Assert.Equal(0f, w.Run.Energy, 4);
         Assert.True(w.LampPower > floor);
         Assert.True(w.Aura.Shining);
     }

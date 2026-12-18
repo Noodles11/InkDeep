@@ -33,7 +33,6 @@ public static class InputSetup
 	public const string Dive = "dive";
 	public const string Active = "use_active";
 	public const string Bomb = "drop_bomb";
-	public const string TiltCamera = "tilt_camera";
 	public const string Review = "review_pearls";
 	public const string Pause = "pause";
 	public const string Restart = "restart";
@@ -76,7 +75,6 @@ public static class InputSetup
 		// (0.322.0) The level map, held (back again: 0.230.0 had taken it away). Select shares the camera's tilt with it.
 		new(Review, "Level map (hold)", "key:Tab", "button:Back"),
 		// Held with the mouse moved (up: nearer overhead) or the right stick: the camera's tilt (CameraRig.Nudge).
-		new(TiltCamera, "Tilt the camera (hold, with the mouse / right stick)", "key:C", "button:Back"),
 		// Esc always pauses (and cancels a rebind), so its key stays.
 		new(Pause, "Pause", "key:Escape", "button:Start", KeyLocked: true),
 		// The menus on a controller (the keyboard's are fixed: arrows, Enter, Esc). Rebindable for a pad Godot does not

@@ -35,7 +35,13 @@ vec3 pearl_glow(vec3 at) {
 	// Its colours mottled over the sphere of directions round it (wide patches on a wall).
 	float t = glow_noise(n * 3.0 + glow_seed);
 	t = clamp(t, 0.0, 1.0);
-	vec3 col = t < 0.5 ? mix(glow_c0, glow_c1, t * 2.0) : mix(glow_c1, glow_c2, t * 2.0 - 1.0);
+	vec3 c0 = glow_c0, c1 = glow_c1, c2 = glow_c2;
+#ifdef PAPER_PEARL_FLOOR
+	c0 = paper_actor_linear(c0);
+	c1 = paper_actor_linear(c1);
+	c2 = paper_actor_linear(c2);
+#endif
+	vec3 col = t < 0.5 ? mix(c0, c1, t * 2.0) : mix(c1, c2, t * 2.0 - 1.0);
 	// Strong contrast between the patches, the dark ones near dark, so it reads; falling off gently with the distance from the pearl, so
 	// it reaches across the whole chamber (6.5 m) to the wall.
 	// (Held flat over the first 2 m, so the clam right round the pearl doesn't burn white.) Its own fade has no end:

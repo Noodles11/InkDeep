@@ -16,8 +16,8 @@ namespace OctoShoots.Game.Title;
 public partial class TitleMain
 {
     /// <summary>The unlit menu lettering and its shadow.</summary>
-    static readonly Color Murk = VisualStudy.Active ? VisualStudy.Paper : new Color(0.36f, 0.16f, 0.56f);
-    static readonly Color MurkEdge = VisualStudy.Active ? VisualStudy.Panel with { A = 0.95f } : new Color(0.05f, 0.02f, 0.09f, 0.55f);
+    static readonly Color Murk = VisualStudy.Paper;
+    static readonly Color MurkEdge = VisualStudy.Panel with { A = 0.95f };
 
     static Shader? _dissolve;
     static Shader DissolveShader => _dissolve ??= GD.Load<Shader>("res://assets/shaders/menu_dissolve.gdshader");

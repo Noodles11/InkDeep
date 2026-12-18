@@ -25,8 +25,7 @@ public static class DrawerStyle
     public static void ApplyPanel(PanelContainer panel)
     {
         panel.AddThemeStyleboxOverride("panel", Panel());
-        if (OctoShoots.Game.Fx.ArtLook.IsMinimal)
-            panel.Material = Paper;
+        panel.Material = Paper;
     }
 
     static StyleBoxFlat Panel() => new()

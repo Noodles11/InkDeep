@@ -8,25 +8,21 @@ namespace OctoShoots.Game.Fx;
 /// <summary>Planar effect geometry with height available to the world depth pass.</summary>
 static class PlanarEffects
 {
-    static readonly bool Spatial = Array.IndexOf(OS.GetCmdlineUserArgs(), "--spatial-effects") >= 0;
-    static readonly bool SpatialPickups = Array.IndexOf(OS.GetCmdlineUserArgs(), "--spatial-pickups") >= 0;
-    static readonly bool SpatialLandmarks = Array.IndexOf(OS.GetCmdlineUserArgs(), "--spatial-landmarks") >= 0;
-    static readonly bool SpatialReefLife = Array.IndexOf(OS.GetCmdlineUserArgs(), "--spatial-reef-life") >= 0;
     static ArrayMesh? _quad, _mote, _disc, _bubbleCap;
     public const Mesh.ArrayFormat HeightChannelFormat = Mesh.ArrayFormat.FlagUse2DVertices |
         (Mesh.ArrayFormat)((ulong)Mesh.ArrayCustomFormat.RFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
     const Mesh.ArrayFormat FilmNormalsFormat = Mesh.ArrayFormat.FlagUse2DVertices |
         (Mesh.ArrayFormat)((ulong)Mesh.ArrayCustomFormat.RgbFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
 
-    public static bool Active(Camera3D? camera, bool projected = false) => !Spatial && ArtLook.IsMinimal &&
+    public static bool Active(Camera3D? camera, bool projected = false) =>
         camera is not null && (projected || PaperCameraFrame.Supports(camera));
 
-    public static bool PickupsActive(Camera3D? camera) => !SpatialPickups && Active(camera);
+    public static bool PickupsActive(Camera3D? camera) => Active(camera);
 
-    public static bool LandmarksActive(Camera3D? camera) => !SpatialLandmarks && Active(camera);
+    public static bool LandmarksActive(Camera3D? camera) => Active(camera);
 
     // Reef life recovers the full animated pose, including when the camera tilts during a dive.
-    public static bool ReefLifeActive => !Spatial && !SpatialReefLife && ArtLook.IsMinimal;
+    public const bool ReefLifeActive = true;
 
     public static ArrayMesh Quad => _quad ??= MakeQuad(1f);
     public static ArrayMesh Mote => _mote ??= MakeQuad(1.2f);

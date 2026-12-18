@@ -71,7 +71,6 @@ public partial class TopDownMain : Node3D
     const float HoleDark = 5.5f;
     /// <summary>How dark the deep down a template level's hole is, against the water's own colour.</summary>
     const float HoleShade = 0.2f;
-    KelpView _kelp = null!;
     /// <summary>How far each of the reef's holes has opened (0 under sand → 1 open): its sand drains as its leak is sealed.</summary>
     readonly List<float> _holeOpen = new();
     AbyssView _abyss = null!;
@@ -500,8 +499,7 @@ public partial class TopDownMain : Node3D
         _bell = new BellView();
         AddChild(_bell);
         // The crossover's view: straight down, orthographic (docs/proposals/CROSSOVER.md §13).
-        // (Verification: `--dbg-tilted` keeps the dive's tilted perspective, to compare the two.)
-        CameraRig.Flat = !OS.GetCmdlineUserArgs().Contains("--dbg-tilted");
+        CameraRig.Flat = true;
         _camera = new CameraRig();
         AddChild(_camera);
         var sun = _sunLight = new SunLight();
@@ -515,7 +513,7 @@ public partial class TopDownMain : Node3D
             await Warm();
             await CompileShaders();
         }
-        _level = new LevelView { ShowShoreline = VisualStudy.Active };
+        _level = new LevelView();
         AddChild(_level);
         await Breathe();
         // Prism Pearl: the red and the blue beside her while her light is split.
@@ -551,9 +549,6 @@ public partial class TopDownMain : Node3D
         await Breathe();
         _currents = new CurrentView();
         AddChild(_currents);
-        await Breathe();
-        _kelp = new KelpView();
-        AddChild(_kelp);
         await Breathe();
         _abyss = new AbyssView { Visible = false };
         AddChild(_abyss);
@@ -660,7 +655,6 @@ public partial class TopDownMain : Node3D
 
     void ParseArgs()
     {
-        int? requestedLook = null;
         foreach (string arg in OS.GetCmdlineUserArgs())
         {
             string Value(string prefix) => arg[prefix.Length..];
@@ -680,7 +674,6 @@ public partial class TopDownMain : Node3D
             else if (arg == "--dbg-bomb") _dbgBomb = true;
             else if (arg.StartsWith("--at=")) _startAt = Value("--at=");
             // Verification: the camera tilted by hand this many degrees (CameraRig.Nudge).
-            else if (arg.StartsWith("--dbg-tilt=") && float.TryParse(Value("--dbg-tilt="), NumberStyles.Float, CultureInfo.InvariantCulture, out float tiltBy)) CameraRig.Nudge(tiltBy);
             else if (arg == "--autopilot") _autopilot = true;
             else if (arg == "--dbg-explore") _autopilot = _dbgExplore = true;
             else if (arg == "--dbg-closed") _dbgClosed = true;
@@ -744,9 +737,6 @@ public partial class TopDownMain : Node3D
                 _dbgSteer = new Vector2(sx, sy).Normalized();
             else if (arg == "--dbg-steer-fight") _dbgSteerFight = true;
             else if (arg == "--dbg-shatter") _dbgShatter = true;
-            // Verification: select an art direction explicitly (docs/ART-LOOKS.md).
-            else if (arg.StartsWith("--look=") && int.TryParse(Value("--look="), out int look))
-                requestedLook = look;
             else if (arg == "--reset-profile")
             {
                 // Verification: the saved profile's achievements (and so its unlocked pearls) are cleared.
@@ -785,11 +775,7 @@ public partial class TopDownMain : Node3D
             else if (arg == "--dbg-blast") _dbgMurks = _dbgBlast = true;
             else if (arg == "--dbg-charge") _dbgChargeStones = true;
             else if (arg.StartsWith("--dbg-sealat=") && float.TryParse(Value("--dbg-sealat="), NumberStyles.Float, CultureInfo.InvariantCulture, out float sealAt)) _dbgSealAt = sealAt;
-            else if (arg == "--showcase=0")
-            {
-                _dbgShowcase = false;
-                ReefLook.Painted = false;
-            }
+            else if (arg == "--showcase=0") _dbgShowcase = false;
             else if (arg.StartsWith("--dbg-die=") && float.TryParse(Value("--dbg-die="), NumberStyles.Float, CultureInfo.InvariantCulture, out float die)) _dbgDie = die;
             else if (arg.StartsWith("--hp=") && float.TryParse(Value("--hp="), NumberStyles.Float, CultureInfo.InvariantCulture, out float hp)) _startHp = hp;
             else if (arg.StartsWith("--luck=") && float.TryParse(Value("--luck="), NumberStyles.Float, CultureInfo.InvariantCulture, out float luck)) _dbgLuck = luck;
@@ -800,7 +786,7 @@ public partial class TopDownMain : Node3D
                 foreach (string f in Value("--frames=").Split(','))
                     if (int.TryParse(f, out int n)) _captureFrames.Enqueue(n);
         }
-        OctoShoots.Game.Fx.ArtLook.Set(requestedLook ?? (ReefLook.Painted ? OctoShoots.Game.Fx.ArtLook.Minimal : OctoShoots.Game.Fx.ArtLook.Drawn));
+        OctoShoots.Game.Fx.ArtLook.Set();
         // (The crossover has no levels: its depth's start.)
         _id = Crossover.Normalize(_id);
     }
@@ -1155,7 +1141,7 @@ public partial class TopDownMain : Node3D
     {
         _floorFog = on;
         _camera.SetFloorFog(on);
-        _environment.Environment.FogEnabled = on && !VisualStudy.Active;
+        _environment.Environment.FogEnabled = false;
     }
 
     void BuildEnvironment()
@@ -1186,7 +1172,7 @@ public partial class TopDownMain : Node3D
         look.ApplyTo(_environment.Environment);
         ApplyPassageEnvironment(_environment.Environment);
         SetFloorFog(_floorFog);
-        _sunLight.Configure(look.Sun, VisualStudy.Active ? look.SunEnergy * 0.24f : look.SunEnergy);
+        _sunLight.Configure(look.Sun, look.SunEnergy * 0.24f);
         _bell.Lantern = look.Lantern;
         BlightView.Lantern = look.Lantern;
     }
@@ -1206,9 +1192,9 @@ public partial class TopDownMain : Node3D
             TonemapExposure = 0.84f,
             FogEnabled = true,
             GlowEnabled = true,
-            GlowIntensity = VisualStudy.Active ? 0.46f : 0.6f,
-            GlowBloom = VisualStudy.Active ? 0f : 0.05f,
-            GlowHdrThreshold = VisualStudy.Active ? 1.08f : 1.0f,
+            GlowIntensity = 0.46f,
+            GlowBloom = 0f,
+            GlowHdrThreshold = 1.08f,
             SsaoEnabled = true,
             SsaoRadius = 2.5f,
             SsaoIntensity = 2.2f,
@@ -1223,7 +1209,6 @@ public partial class TopDownMain : Node3D
 
     public static void ApplyPassageEnvironment(Godot.Environment environment)
     {
-        if (!VisualStudy.Active) return;
         environment.AmbientLightEnergy *= 0.46f;
         environment.FogEnabled = false;
     }
@@ -1863,7 +1848,6 @@ public partial class TopDownMain : Node3D
         if (_captureDir is not null)
             foreach (var door in map.Way is { } way ? map.Mouths.Append(way) : map.Mouths) GD.Print($"Ride door at {door.At} into {door.Into}");
         // A flounder's patch is open sand: no coral head of the view's scatter on it.
-        _level.KeepClear(_world.Flounders.Select(f => f.Home), 2.2f);
         _anchors = _world.SaveAnchors(_recorder.Profile, _achievements, _recorder);
         await Breathe();
         // Synergies she came in with (a resumed run, debug pearls) are not news.
@@ -2226,7 +2210,7 @@ public partial class TopDownMain : Node3D
         _belowHole = at;
         _belowShape = shape;
         _belowMap = shape.Map;
-        _below = new LevelView { ShowShoreline = VisualStudy.Active };
+        _below = new LevelView();
         AddChild(_below);
         Timed("below.Show", () => _below.Show(shape, below: true));
         if (slide)
@@ -3187,10 +3171,9 @@ public partial class TopDownMain : Node3D
                     _sfx.PlayPitched("bell_ring", 1.1f + 0.08f * e.Size, -8f);
                     _haptics.Pulse(0.25f, 0.15f, 0.12f);
                 }
-                // A light speck gathered: a small flash, a shine (PlaneSpecks.cs).
+                // A lumen's particle gathered: a shine (PlaneSpecks.cs; its blink is LumenClouds', 0.348.0).
                 else if (e.Type == PlaneEventType.SpeckGathered)
                 {
-                    _combat.LightBurst(e.Position, 0.25f);
                     _sfx.PlayShine();
                     // Its colour joins her light's for good (0.296.0).
                     Mix.Add(e.Hue, e.Size);
@@ -3414,9 +3397,8 @@ public partial class TopDownMain : Node3D
             _swells.Sync();
             _camera.SetSwells(_swells);
         }
-        Guard("kelp", () => _kelp.Sync(_world, dt, _bell.GlobalPosition, _swells, _camera.Camera));
         // Behind a blade, she wears a thin outline.
-        _bell.Covered = _kelp.Covers(_bell.GlobalPosition, _camera.Camera) || _blight.Covers(_bell.GlobalPosition, _camera.Camera);
+        _bell.Covered = _blight.Covers(_bell.GlobalPosition, _camera.Camera);
         Guard("currents", () => _currents.Sync(_world, dt, _camera));
         Guard("vases", () => _vases.Sync(dt));
         Guard("optic walls", () => _opticWalls.Sync());
@@ -3500,6 +3482,7 @@ public partial class TopDownMain : Node3D
         }
         SyncPearlGlows();
         Guard("reef darkness", () => _darkness.Sync(_world, _combat, _pearlGlows, _pearlGlowColors, _holes));
+        ReefWarmLights.Sync(_world);
         // (No close framing under the menus since 0.282.0: the ink overlay covers the sea instead.)
         const float arenaZoom = 1.7f;
         _camera.Zoom = _map.FinalArena ? arenaZoom : 1f;
@@ -3591,7 +3574,7 @@ public partial class TopDownMain : Node3D
         int left = _world.Mobs.Count(m => m.Alive);
         _info.Text = $"{_id} · mobs {left}/{_world.Mobs.Count} · pearls {_run!.Items.Count}   attempt {_map.Attempt + 1}   pos {p.Position.X:0.0}, {p.Position.Y:0.0}   " +
                      $"{Engine.GetFramesPerSecond():0} FPS" +
-                     "\nWASD swim · Space dash · click or arrows to shoot · " + (VisualStudy.Active ? "Ctrl switches glow / beam" : "Ctrl beam on/off") + " · Shift over a hole dives · Tab map · Esc pause · F1 debug menu · F3 debug map · R regenerate";
+                     "\nWASD swim · Space dash · click or arrows to shoot · " + "Ctrl switches glow / beam" + " · Shift over a hole dives · Tab map · Esc pause · F1 debug menu · F3 debug map · R regenerate";
         Capture();
     }
 
@@ -3765,7 +3748,7 @@ public partial class TopDownMain : Node3D
     IEnumerable<Node> LevelLife => new Node[]
     {
         _crab, _combat, _puffers, _reefFish, _clamRooms, _geysers, _boss, _damage, _currents, _vases, _vaults, _relics, _abyss,
-        _kelp, _chargeStones, _shopCrystals, _cores, _lamps, _seals, _surgeView, _blight, _adventure, _springs, _portals,
+        _chargeStones, _shopCrystals, _cores, _lamps, _seals, _surgeView, _blight, _adventure, _springs, _portals,
         _vapour,
     };
 
@@ -4580,19 +4563,8 @@ public partial class TopDownMain : Node3D
             _debugPanel.Visible = _debugMap.Visible;
         }
         _f3Latched = f3;
-        // Select held, the right stick up or down: the camera tilts (and the map Select also holds open stays shut).
-        if (Input.IsActionPressed(InputSetup.TiltCamera))
-        {
-            float stick = Input.GetJoyAxis(_haptics.Device, JoyAxis.RightY);
-            if (_pad && !Paused && Mathf.Abs(stick) > 0.2f)
-            {
-                CameraRig.Nudge(-stick * TiltPerSecond * (float)GetProcessDeltaTime());
-                _tilting = true;
-            }
-        }
-        else _tilting = false;
         // The whole level's map, held on Tab / Select (back in 0.322.0; 0.230.0 had kept it for review, --map, alone).
-        bool reviewing = Input.IsActionPressed(InputSetup.Review) && !_tilting && !typing;
+        bool reviewing = Input.IsActionPressed(InputSetup.Review) && !typing;
         bool debugMap = OS.GetCmdlineUserArgs().Any(arg => arg is "--map" or "--map-below");
         SetSeaReview(UsesSeaChart && (reviewing || debugMap), chart: debugMap);
         _fullMap.Visible = !UsesSeaChart && (reviewing || debugMap);
@@ -4881,9 +4853,6 @@ public partial class TopDownMain : Node3D
     {
         if (_booting) return;
         if (e is InputEventJoypadButton or InputEventJoypadMotion) _haptics.Device = e.Device;
-        // C held, the mouse moved: the camera tilts (up: nearer overhead).
-        if (e is InputEventMouseMotion tiltMove && !_pad && !Paused && _world is not null && Input.IsActionPressed(InputSetup.TiltCamera))
-            CameraRig.Nudge(-tiltMove.Relative.Y * TiltPerPixel);
         bool pad = e switch
         {
             InputEventJoypadButton => true,
@@ -4904,10 +4873,6 @@ public partial class TopDownMain : Node3D
         if (_readingChart && _seaReview.Handle(e)) GetViewport().SetInputAsHandled();
     }
 
-    /// <summary>The camera's tilt by hand: degrees a pixel of the mouse, a second of the right stick held fully.</summary>
-    const float TiltPerPixel = 0.20f, TiltPerSecond = 65f;
-    /// <summary>Select is tilting the camera (the right stick moved while it is held): the map stays shut till it is let go.</summary>
-    bool _tilting;
 
     /// <summary>On the controller (from the last input; carried over from the title).</summary>
     bool _pad = InputSetup.UsingPad;

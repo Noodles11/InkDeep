@@ -7,7 +7,7 @@ namespace OctoShoots.Game.TopDown;
 /// <summary>Composes the paper sheets and their light on a GPU-only 2D target, before legacy actors are composited.</summary>
 public partial class PaperWaterCanvas : SubViewport
 {
-    public static bool Requested { get; } = PaperActorCanvas.Requested || Array.IndexOf(OS.GetCmdlineUserArgs(), "--canvas-water") >= 0;
+    public static bool Requested { get; } = PaperActorCanvas.Requested;
     ColorRect _pass = null!;
     CameraRig? _owner;
     Transform2D? _worldFromScreen;
@@ -35,7 +35,6 @@ public partial class PaperWaterCanvas : SubViewport
             _worldFromScreen = null;
             _eyeHeight = float.NaN;
             RenderTargetUpdateMode = UpdateMode.Always;
-            camera.PresentPaperWater(this);
         }
         if (_worldFromScreen != projected)
         {
@@ -46,6 +45,7 @@ public partial class PaperWaterCanvas : SubViewport
         }
         if (_eyeHeight != frame.Eye.Y)
             ink.SetShaderParameter(SN.Of("eye_height"), _eyeHeight = frame.Eye.Y);
+        camera.PresentPaperWater(this);
     }
 
     internal void Stop()

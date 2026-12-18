@@ -33,22 +33,12 @@ public partial class OpticWallView : Node3D
                 // Sun-stone: warm sandstone that hardens in light (a faint warmth while it stands); shadow-stone: dark slate.
                 bool sun = w.Kind == OpticKind.SunStone;
                 m.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
-                m.AlbedoColor = sun ? new Color(0.86f, 0.7f, 0.42f) : new Color(0.16f, 0.15f, 0.2f);
-                m.Roughness = 0.9f;
-                if (sun)
-                {
-                    m.EmissionEnabled = true;
-                    m.Emission = new Color(1f, 0.78f, 0.4f);
-                }
-                if (VisualStudy.Active)
-                {
-                    m.AlbedoColor = sun ? new Color("77746c") : new Color("383d50");
-                    m.Roughness = 1f;
-                    m.MetallicSpecular = 0f;
-                    m.EmissionEnabled = true;
-                    m.Emission = sun ? new Color("a5937b") : new Color("46506a");
-                    m.EmissionEnergyMultiplier = sun ? 0.35f : 0.28f;
-                }
+                m.AlbedoColor = sun ? new Color("77746c") : new Color("383d50");
+                m.Roughness = 1f;
+                m.MetallicSpecular = 0f;
+                m.EmissionEnabled = true;
+                m.Emission = sun ? new Color("a5937b") : new Color("46506a");
+                m.EmissionEnergyMultiplier = sun ? 0.35f : 0.28f;
             }
             else if (w.Kind == OpticKind.Halocline)
             {
@@ -83,7 +73,7 @@ public partial class OpticWallView : Node3D
             {
                 Mesh = new BoxMesh { Size = new Vector3(w.HalfLength * 2f, height, w.HalfThick * (w.Kind == OpticKind.Halocline ? 4f : 2f)) },
                 MaterialOverride = m,
-                CastShadow = VisualStudy.Active && w.Kind == OpticKind.Mirror
+                CastShadow = w.Kind == OpticKind.Mirror
                     ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
             });
             AddChild(mesh);
@@ -130,7 +120,7 @@ public partial class OpticWallView : Node3D
                 // (Gone, a faint ghost of it stays, so its place still reads.)
                 PaperScenery.Colour(material, colour with { A = 0.12f + 0.88f * w.Solid });
                 if (w.Kind == OpticKind.SunStone) PaperScenery.Emission(material, 0.5f * w.Solid);
-                if (VisualStudy.Active) mesh.CastShadow = w.Stands ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
+                mesh.CastShadow = w.Stands ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
             }
             else if (w.Kind == OpticKind.Halocline)
                 PaperScenery.Colour(material, colour with { A = 0.16f + 0.08f * Mathf.Sin((float)Time.GetTicksMsec() * 0.0015f + w.Seed) });

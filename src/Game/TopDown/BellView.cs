@@ -286,7 +286,7 @@ public partial class BellView : Node3D
             _moonSurface.Add(dome);
             PaperActorCanvas.Track(dome);
         }
-        if (!HollowMoon && !Puppet && VisualStudy.Active && ArtLook.IsMinimal && !OS.GetCmdlineUserArgs().Contains("--spatial-actors"))
+        if (!HollowMoon && !Puppet)
         {
             _paperBell = new PaperBellView { Source = dome, AllowProjectedView = PaperActorCanvas.Requested };
             AddChild(_paperBell);
@@ -344,7 +344,7 @@ public partial class BellView : Node3D
         {
             LightColor = Glow, LightEnergy = BulbEnergy, OmniRange = BulbRange, OmniAttenuation = Falloff, OmniShadowMode = OmniLight3D.ShadowMode.DualParaboloid,
             ShadowEnabled = OctoShoots.Game.Settings.ViewOptions.Shadows, ShadowBias = 0.06f, ShadowNormalBias = 1.2f,
-            LightSize = 0.3f, ShadowBlur = 1f, LightSpecular = VisualStudy.Active ? 0.1f : 0.8f, Position = new Vector3(0f, LightHeight, 0f),
+            LightSize = 0.3f, ShadowBlur = 1f, LightSpecular = 0.1f, Position = new Vector3(0f, LightHeight, 0f),
         };
         _halo = new OmniLight3D { LightColor = Glow, LightEnergy = 0.5f, OmniRange = 3f, OmniAttenuation = 1.6f, ShadowEnabled = false, Position = new Vector3(0f, LightHeight, 0f) };
         AddChild(_halo);

@@ -7,10 +7,9 @@ namespace OctoShoots.Game.TopDown;
 
 public partial class BlightView
 {
-    static readonly bool SpatialShells = Array.Exists(OS.GetCmdlineUserArgs(), arg => arg is "--spatial-actors" or "--spatial-shells");
     ShaderMaterial? _paperMurkling, _paperRipple;
 
-    bool FlatMurklingView(Camera3D? camera) => !SpatialShells && ArtLook.IsMinimal &&
+    bool FlatMurklingView(Camera3D? camera) =>
         camera is { Projection: Camera3D.ProjectionType.Orthogonal } && camera.GlobalBasis.Z.Y > 0.99999f;
 
     ShaderMaterial PaperMurklingMaterial() => _paperMurkling ??= new ShaderMaterial

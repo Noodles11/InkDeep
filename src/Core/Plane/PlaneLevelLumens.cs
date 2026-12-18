@@ -122,6 +122,8 @@ public sealed partial class PlaneWorld
     {
         if (s.Plan < 0 || s.Plan >= _plannedLumens.Count) return;
         _plannedLumens[s.Plan].Live = false;
+        // Out of the window with some of its particles gathered: it comes back with what is left.
+        _plannedLumens[s.Plan].Worth = s.Value;
         if (gone) _plannedLumens[s.Plan].Done = true;
     }
 }

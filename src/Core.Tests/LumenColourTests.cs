@@ -44,7 +44,7 @@ public class LumenColourTests
     public void A_freed_murklings_lumen_is_red_green_or_blue_and_gathering_it_tells_its_colour()
     {
         var w = OpenWater();
-        var m = new Murkling { Position = w.Player.Position + Vector2.UnitX * 2f, Radius = 0.7f };
+        var m = new Murkling { Position = w.Player.Position + Vector2.UnitX * 1f, Radius = 0.7f };
         w.Murklings.Add(m);
         w.Specks.Clear();
         w.DebugFreeMurkling(m);
@@ -82,8 +82,10 @@ public class LumenColourTests
         w.Specks.Clear();
         w.AddSpeck(w.Player.Position + Vector2.UnitX * 0.3f, 0.05f, Vector2.Zero);
         w.Step(default);
-        var e = Assert.Single(w.Events, e => e.Type == PlaneEventType.SpeckGathered);
-        Assert.Equal(LightHue.White, e.Hue);
+        // (0.348.0) Each of its particles tells it as she gathers it.
+        var told = w.Events.Where(e => e.Type == PlaneEventType.SpeckGathered).ToList();
+        Assert.NotEmpty(told);
+        Assert.All(told, e => Assert.Equal(LightHue.White, e.Hue));
     }
 
     [Fact]

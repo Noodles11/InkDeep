@@ -6,6 +6,7 @@ shader_type spatial;
 render_mode cull_disabled;
 
 #include "res://assets/shaders/boss_paper_vertex.gdshaderinc"
+#include "res://assets/shaders/clam_shell_paint.gdshaderinc"
 
 instance uniform float drained = 1.0;
 instance uniform bool paper_scenery = false;
@@ -31,23 +32,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 h = lp.xz - vec2(-1.0, 0.0);
-	float ang = atan(h.y, h.x);
-	float reach = length(h) * 0.5;
-	float rib = 0.5 + 0.5 * cos(ang * ribs * 2.0);
-	// Fine growth lines, wavering a little round the shell.
-	float growth = 0.5 + 0.5 * sin(reach * 70.0 + sin(ang * 9.0) * 0.6);
-	vec3 c = mix(color_b, color_a, smoothstep(0.15, 0.85, rib));
-	c *= 0.86 + 0.14 * growth;
-	// The lip: thicker, paler calcite.
-	c = mix(c, color_a * 1.08, smoothstep(0.84, 0.98, reach) * 0.6);
-	// Corrupted: the colour drained to ash, and ink settled into the grooves and growth lines.
-	float grey = dot(c, vec3(0.3, 0.59, 0.11));
-	c = mix(c, vec3(grey * 0.8) * vec3(1.04, 1.0, 0.95), drained * 0.85);
-	float groove = (1.0 - smoothstep(0.0, 0.35, rib)) * 0.8 + (1.0 - growth) * 0.25;
-	c = mix(c, ink, clamp(groove * drained, 0.0, 0.85));
-	c = mix(c, vec3(1.0, 0.12, 0.1), 0.75 * clamp(flash, 0.0, 1.0)); // (0.334.0) a hit tints it red
-	ALBEDO = c;
+	ALBEDO = clam_shell_paint(lp, color_a, color_b, ink, ribs, drained, flash);
 	ROUGHNESS = mix(0.55, 0.75, drained);
 	SPECULAR = 0.35;
 	EMISSION = vec3(1.0, 0.12, 0.1) * flash * 0.6;

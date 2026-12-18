@@ -38,7 +38,7 @@ public partial class TopDownMain
     void EnterShowcase()
     {
         _showcase = IsShowcase;
-        RenderingServer.GlobalShaderParameterSet(SN.Of("passage_clear_water"), VisualStudy.Active);
+        RenderingServer.GlobalShaderParameterSet(SN.Of("passage_clear_water"), true);
         _camera.SetShowcase(_showcase);
         _camera.SetInk(InkLook);
         // (The world dithered, topdown_post's dither: --no-dither leaves it as the washes and halftone alone.)
@@ -49,8 +49,6 @@ public partial class TopDownMain
         _camera.SetInkBiome(_map.Templated ? _map.Biome : OctoShoots.Core.Run.Biome.SunlitReef);
         // (How wide a bubble's light shows the reef, its halo's reach squared × 3, and how much of its strength counts: × 4.)
         _camera.SetShotLight(3f, 4f);
-        // (No paper grain over the picture, so the water reads clear: --grain lays it again, and the minimal reef has it.)
-        _fisheye.SetGrain(InkLook && args.Contains("--grain") || ArtLook.IsMinimal);
         ShowcaseOn = _showcase;
         _wake = _showcase ? LeaksSealedShare : 0f;
         _waveRadius = 0f;
@@ -74,14 +72,14 @@ public partial class TopDownMain
         // Her aura and her beam, for the reef they show (reef_show.gdshaderinc).
         var aura = _world.Aura;
         RenderingServer.GlobalShaderParameterSet(SN.Of("her_show_aura"), aura.Shining && !_dying
-            ? new Vector4(aura.Position.X, LevelMap.SwimBand, aura.Position.Y, aura.Range * (VisualStudy.Active ? 1f : 1.6f)) : new Vector4(0f, -1000f, 0f, 0f));
+            ? new Vector4(aura.Position.X, LevelMap.SwimBand, aura.Position.Y, aura.Range) : new Vector4(0f, -1000f, 0f, 0f));
         var beam = _world.Beam;
         _beamShown = Mathf.MoveToward(_beamShown, beam.Shining ? 1f : 0f, dt * (beam.Shining ? 8f : 4f));
         bool lance = beam.LineRadius > 0f;
-        if (VisualStudy.Active && !beam.Shining) _beamShown = 0f;
+        if (!beam.Shining) _beamShown = 0f;
         float beamReach = lance ? System.Numerics.Vector2.Distance(beam.Position, _world.BeamStop(beam))
             : System.Numerics.Vector2.Distance(beam.Position, _world.BeamEnd) + 1.5f;
-        float originY = LevelMap.SwimBand + (VisualStudy.Active ? BeamView.OriginLift : 0f);
+        float originY = LevelMap.SwimBand + BeamView.OriginLift;
         RenderingServer.GlobalShaderParameterSet(SN.Of("her_lance_radius"), lance && beam.Shining ? beam.LineRadius : 0f);
         RenderingServer.GlobalShaderParameterSet(SN.Of("passage_lamp_power"), _world.Options.SwitchableLight ? _world.LampPower : 1f);
         RenderingServer.GlobalShaderParameterSet(SN.Of("her_beam_show"), _beamShown > 0f

@@ -25,7 +25,7 @@ public static class WellTuning
 {
     public const int MostLevel = 5;
     /// <summary>The next upgrade's threshold: ThresholdBase + ThresholdStep × the upgrades she has taken (4, 6, 8, …; all
-    /// 35 levels about 1330 lumens). What passes it carries on to the next.</summary>
+    /// 40 levels about 1720 lumens). What passes it carries on to the next.</summary>
     public const float ThresholdBase = 4f, ThresholdStep = 2f;
     /// <summary>Stats offered at once, and how much more likely the one she raised last is to be among them.</summary>
     public const int OfferCount = 3;
@@ -42,6 +42,7 @@ public static class WellTuning
         new("speed", "Swim speed", Stat.Speed, StatOp.Mult, 0.05f),
         new("dash", "Dash cooldown", Stat.DashCooldown, StatOp.Mult, -0.08f),
         new("carry", "Lumen carry", Stat.LumenCarry, StatOp.Add, LumenCarryTuning.Per),
+        new("magnet", "Lumen magnet", Stat.LumenMagnet, StatOp.Add, SpeckTuning.MagnetPer),
         new("luck", "Luck", Stat.Luck, StatOp.Add, 1f),
     };
 
@@ -94,6 +95,7 @@ public static class WellTuning
         return s.Stat switch
         {
             Stat.LumenCarry => $"{LumenCarryTuning.Base + v:0.0} lumens",
+            Stat.LumenMagnet => $"{SpeckTuning.Magnet + v:0.0} m",
             Stat.Luck => $"+{v:0}",
             _ => $"{(v < 0f ? "−" : "+")}{MathF.Abs(v) * 100f:0}%",
         };

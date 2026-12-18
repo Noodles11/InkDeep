@@ -34,6 +34,7 @@ public partial class UpgradePopup : Control
         ["speed"] = "She swims faster.",
         ["dash"] = "Her dash comes back sooner.",
         ["carry"] = "She carries more lumens.",
+        ["magnet"] = "Lumens drift to her from farther.",
         ["luck"] = "Finer pearls and finds.",
     };
 
@@ -252,7 +253,7 @@ public partial class UpgradePopup : Control
     }
 
     /// <summary>Each stat's emblem, drawn in her light: a burst (damage), chevrons (rate), a long arrow (range), a body
-    /// with its wake (speed), a bolt (dash), an orb in its ring (carry), a four-point star (luck).</summary>
+    /// with its wake (speed), a bolt (dash), an orb in its ring (carry), motes drawn into an orb (magnet), a four-point star (luck).</summary>
     void DrawEmblem(string id, Vector2 c, float r, float alpha)
     {
         float s = Scale, width = 3.5f * s;
@@ -292,6 +293,15 @@ public partial class UpgradePopup : Control
             case "carry":
                 DrawArc(c, r * 0.8f, 0f, Mathf.Tau, 48, col, width, true);
                 DrawCircle(c, r * 0.38f, col);
+                break;
+            case "magnet":
+                DrawCircle(c, r * 0.25f, col);
+                for (int k = 0; k < 6; k++)
+                {
+                    var d = Vector2.Right.Rotated(k * Mathf.Tau / 6f + 0.3f);
+                    DrawCircle(c + d * r * 0.9f, r * 0.1f, col);
+                    DrawLine(c + d * r * 0.72f, c + d * r * 0.42f, col with { A = alpha * 0.6f }, width * 0.7f, true);
+                }
                 break;
             default:
                 var star = new Vector2[9];

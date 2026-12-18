@@ -22,7 +22,7 @@ public partial class LevelView
     IEnumerable<ShaderMaterial> Materials => Reef is null ? _materials : _materials.Concat(Reef.Materials);
 
     /// <summary>A tile's decoration (its flora, its biome's things), grown on a worker in <see cref="GrowMs"/>.</summary>
-    public sealed record SeaDecor(List<FloraItem> Flora, List<BiomePropView.Part> Props, double GrowMs = 0);
+    public sealed record SeaDecor(List<BiomePropView.Part> Props, double GrowMs = 0);
 
     static readonly bool SkipDecor = OS.GetCmdlineUserArgs().Contains("--dbg-nodecor");
     internal static bool DrawStreamedDecor => !SkipDecor;
@@ -34,83 +34,8 @@ public partial class LevelView
     /// cap (the band above's rock, built here as the streamer builds it, places' nudges in), read against the floor nearby
     /// so the rock tops, the walls' tops and their feet grow at any height; none where the cap cuts the rock.
     /// </summary>
-    internal static SeaDecor GrowSeaDecor(OpenSea sea, ReefTile t)
-    {
-        long start = System.Diagnostics.Stopwatch.GetTimestamp();
-        var flora = new List<FloraItem>();
-        // (0.321.0) None in the minimal reef again: its kelp fronds read as black weed all over the paper reef.
-        if (ArtLook.IsMinimal) return new SeaDecor(flora, new List<BiomePropView.Part>());
-        // (No coral, sponge or grass on the rock under her plane since 0.233.0, for the frame rate: only the habitats' things.)
-        // (The surface read exactly where a thing stands, not between the half-metre samples: at a wall's foot they
-        // would put it inside the wall or beside it in the water.)
-        var min = new System.Numerics.Vector2(t.X, t.Z) * ReefField.Tile;
-        float[]? above = null;
-        float Exact(System.Numerics.Vector2 p)
-        {
-            // Tiles without any eligible plants never need the layer above.
-            above ??= sea.BuildTile(t.X, t.Z, t.Band - 1, below: t.Density).Density;
-            return ReefSurface.Seen(t.Density, above, p.X - min.X, p.Y - min.Y, ReefStreamer.ViewAbove);
-        }
-        var props = BiomePropView.Scatter(DecorGround.Tile(sea, t, Exact), frondsOnly: ArtLook.IsMinimal);
-        return new SeaDecor(flora, props, (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
-    }
-
-    /// <summary>How deep under her plane the walls' growth is rooted on their face (metres).</summary>
-    const float SideDepth = 0.8f;
-
-    /// <summary>
-    /// The walls' growth where they break her plane (TopDownGenerator.Decorate's "reef wall where it breaks the swim
-    /// level": sea fans and sea rods by its zone noise), a modest share of points 2 m apart along the walls,
-    /// each moved on to the rock's face <see cref="SideDepth"/> under her plane and rooted a little into it.
-    /// </summary>
-    static void WallSides(DecorGround plane, ReefTile t, List<FloraItem> items)
-    {
-        uint seed = plane.Salt ^ 0x51DE5u;
-        float Hash(float x, float y, int k) => DecorHash(seed, x, y, k);
-        var min = new System.Numerics.Vector2(t.X, t.Z) * ReefField.Tile;
-        float At(System.Numerics.Vector2 p, float depth)
-        {
-            var g = (p - min) / ReefField.Cell;
-            return ReefMesher.Interpolate(t.Density, new System.Numerics.Vector3(System.Math.Clamp(g.X, -1f, ReefField.TileCells + 0.999f),
-                depth / ReefField.VerticalCell, System.Math.Clamp(g.Y, -1f, ReefField.TileCells + 0.999f)));
-        }
-        float D(System.Numerics.Vector2 p) => At(p, SideDepth);
-        System.Numerics.Vector2 Slope(System.Numerics.Vector2 p)
-        {
-            const float e = 0.25f;
-            return new System.Numerics.Vector2(D(p + new System.Numerics.Vector2(e, 0f)) - D(p - new System.Numerics.Vector2(e, 0f)),
-                D(p + new System.Numerics.Vector2(0f, e)) - D(p - new System.Numerics.Vector2(0f, e))) / (2f * e);
-        }
-        foreach (var from in OctoShoots.Core.Gen.PoissonTile.In(2f, plane.Lo, plane.Hi))
-        {
-            if (Hash(from.X, from.Y, 3) > 0.35f || plane.Blocked(from, 1.5f) || plane.NearPlace(from, 1f)) continue;
-            // (Near a wall's edge at her plane: its ramp, OpenSea's density there risen, part way up.)
-            if (Mathf.Abs(plane.Height(from)) > 1.5f) continue;
-            // (On to the face: Newton's steps along the field's slope.)
-            var p = from;
-            for (int k = 0; k < 5; k++)
-            {
-                var g = Slope(p);
-                if (g.LengthSquared() < 1e-8f) break;
-                p -= g * D(p) / g.LengthSquared();
-            }
-            var slope = Slope(p);
-            if (Mathf.Abs(D(p)) > 0.005f || System.Numerics.Vector2.Distance(p, from) > 2f || slope.LengthSquared() < 1e-8f) continue;
-            // (Rooted: a hand into the rock, which lies up the field's slope; not under an overhang, where the rock just
-            // under her plane reaches out over the water side; still off the places once moved.)
-            var into = System.Numerics.Vector2.Normalize(slope);
-            if (At(p - into * 0.3f, 0.2f) >= 0f) continue;
-            p += into * 0.15f;
-            if (plane.Blocked(p, 1.5f) || plane.NearPlace(p, 1f)) continue;
-            float zone = 0.5f + 0.5f * TerrainNoise.Fbm(p.X * 0.08f, p.Y * 0.08f, seed, 2);
-            if (zone <= 0.38f) continue;
-            var kind = zone > 0.62f ? FloraKind.SeaFan : FloraKind.SeaRod;
-            float scale = (0.7f + 0.7f * Hash(from.X, from.Y, 4)) * (kind == FloraKind.SeaFan ? 1.45f : 1.3f);
-            var basis = new Basis(Vector3.Up, Hash(from.X, from.Y, 5) * Mathf.Tau).Scaled(Vector3.One * scale);
-            var tint = new Color(Hash(from.X, from.Y, 6) < 0.42f ? 1f : 0f, 0.86f + 0.26f * Hash(from.X, from.Y, 7), 1f, Hash(from.X, from.Y, 8));
-            items.Add(new FloraItem(kind, new Transform3D(basis, new Vector3(p.X, -SideDepth, p.Y)), tint));
-        }
-    }
+    // (0.321.0) None in the minimal reef: its kelp fronds read as black weed all over the paper reef.
+    internal static SeaDecor GrowSeaDecor(OpenSea sea, ReefTile t) => new(new List<BiomePropView.Part>());
 
     /// <summary>
     /// How wide the reef's floor nearby is taken (metres), how much of a rise over it is read (gentler, as a template
@@ -132,8 +57,7 @@ public partial class LevelView
             props.QueueFree();
             return;
         }
-        _flora.AddTo(props, decor.Flora);
-        if (reef.Perf) GD.Print($"Tile decor {t.X},{t.Z}: {decor.Flora.Count} plants, {decor.Props.Count} parts, grown in {decor.GrowMs:0} ms");
+        if (reef.Perf) GD.Print($"Tile decor {t.X},{t.Z}: {decor.Props.Count} parts, grown in {decor.GrowMs:0} ms");
         reef.ShowDecor(t, props);
     }
 
@@ -174,12 +98,12 @@ public partial class LevelView
         // (The wall at its holder's origin: Slide moves the wall itself.)
         _seaSeal = new Node3D { Position = new Vector3(w.X, 0f, w.Y) };
         _seaRoot.AddChild(_seaSeal);
-        var wall = MakeSealMesh(surface, _ground);
+        var wall = MakeSurface(surface, _ground);
         _seaSeal.AddChild(wall);
         MeshInstance3D? remains = null;
         if (rock.Gate < rock.Radius && RemainsSurface(map, rock) is { } rest)
         {
-            remains = MakeSealMesh(rest, _ground, visible: false);
+            remains = MakeSurface(rest, _ground, visible: false);
             _seaSeal.AddChild(remains);
         }
         _seaSealAt = rock.Center;

@@ -22,13 +22,27 @@ readonly record struct PaperCameraFrame(Transform2D ScreenFromWorld, Vector2 Vie
         var scale = pixels / ViewSize.Max(Vector2.One);
         return new Transform2D(ScreenFromWorld.X * scale, ScreenFromWorld.Y * scale, (ScreenFromWorld * worldOrigin) * scale);
     }
+
+    // The camera API supplies a projection for projecting points. The sampled GPU depth uses reverse Z,
+    // with near = 1 and far = 0. Keep X and Y as the camera supplied them.
+    public static Projection WithSceneDepth(Camera3D camera)
+    {
+        var projection = camera.GetCameraProjection();
+        var near = projection * new Vector4(0f, 0f, -camera.Near, 1f);
+        var far = projection * new Vector4(0f, 0f, -camera.Far, 1f);
+        float farDepth = far.Z / far.W;
+        float scale = 1f / (near.Z / near.W - farDepth);
+        float offset = -farDepth * scale;
+        Vector4 Adjust(Vector4 v) => new(v.X, v.Y, v.Z * scale + v.W * offset, v.W);
+        return new Projection(Adjust(projection.X), Adjust(projection.Y), Adjust(projection.Z), Adjust(projection.W));
+    }
 }
 
 /// <summary>Projection of a camera-facing quad. All four corners have the same camera depth.</summary>
 readonly record struct PaperBillboardProjection(Transform3D CameraFromWorld, Projection ClipFromCamera, Vector2 HalfView, float Near)
 {
     public static PaperBillboardProjection From(Camera3D camera) => new(camera.GetCameraTransform().AffineInverse(),
-        camera.GetCameraProjection(), camera.GetViewport().GetVisibleRect().Size * 0.5f, camera.Near);
+        PaperCameraFrame.WithSceneDepth(camera), camera.GetViewport().GetVisibleRect().Size * 0.5f, camera.Near);
 
     public bool TryProject(Vector3 origin, Vector3 x, Vector3 y, out Transform2D screen, out float depth)
     {

@@ -1,6 +1,7 @@
 #ifdef PAPER_CANVAS
 #include "res://assets/shaders/paper_actor_occlusion.gdshaderinc"
 varying vec2 paper_strand;
+varying float ribbon_depth;
 uniform bool projected_view = false;
 uniform mat4 actor_view_projection;
 uniform vec2 actor_view_pixels;
@@ -40,7 +41,9 @@ void vertex() {
 	paper_strand = CUSTOM0.yz;
 	if (projected_view) {
 		vec4 clip = actor_view_projection * vec4(v_world, 1.0);
-		VERTEX = (clip.xy / max(clip.w, 0.001) * vec2(0.5, -0.5) + 0.5) * actor_view_pixels;
+		float reciprocal = 1.0 / max(clip.w, 0.001);
+		VERTEX = (clip.xy * reciprocal * vec2(0.5, -0.5) + 0.5) * actor_view_pixels;
+		ribbon_depth = clip.z * reciprocal;
 	}
 #else
 	if (paper_ribbon) VERTEX = vec3(VERTEX.x, CUSTOM0.x, VERTEX.y);
@@ -57,8 +60,8 @@ float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 void fragment() {
 	float t = UV.x;
 	float s = abs(UV.y * 2.0 - 1.0);
-	#ifdef PAPER_CANVAS
-	if (!projected_view && paper_actor_hidden(SCREEN_UV, v_world.y)) discard;
+#ifdef PAPER_CANVAS
+	if (paper_actor_billboard_hidden(SCREEN_UV, projected_view ? ribbon_depth : v_world.y, projected_view)) discard;
 	float kind = paper_strand.x;
 	float seed = paper_strand.y;
 #else

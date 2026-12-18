@@ -26,7 +26,6 @@ public sealed class LevelShape
     public Dictionary<int, Surface> TunnelRoofs { get; } = new();
     /// <summary>Per cave opening (a region's mouths in order, then a leak cave's way out), its rock: roof, face and plug.</summary>
     public List<LevelView.DoorRock> Doors { get; } = new();
-    public List<FloraItem> Flora { get; } = new();
     public List<Transform3D> Rocks { get; } = new();
     public List<Transform3D> Glows { get; } = new();
     /// <summary>
@@ -106,6 +105,8 @@ public partial class LevelView : Node3D
 
     LevelMap _map = null!;
     ShaderMaterial _ground = null!;
+    PaperLevelSheet? _paperGround;
+    readonly List<PaperLevelSheet> _paperSheets = new();
     /// <summary>Every material of the level's ground, rock and flora: they all take its frame and the dive's portal.</summary>
     readonly List<ShaderMaterial> _materials = new();
     /// <summary>Drawn below the current level: no Crack of its own yet.</summary>
@@ -134,7 +135,6 @@ public partial class LevelView : Node3D
         m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("tint"), tint ?? Colors.White);
         return m;
     }
-    FloraViews _flora = null!;
 
     readonly List<(System.Numerics.Vector2 At, MeshInstance3D Wall, MeshInstance3D? Remains, float Height)> _seals = new();
 
@@ -204,19 +204,9 @@ public partial class LevelView : Node3D
         }));
     }
 
-    public bool ShowShoreline { get; init; }
-
     public override void _Ready()
     {
-        _flora = new FloraViews { Unlimited = true };
-        AddChild(_flora);
         _ground = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/topdown_ground.gdshader") };
-        if (ShowShoreline)
-        {
-            var shoreline = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/passage_shoreline.gdshader"), RenderPriority = 1 };
-            shoreline.SetShaderParameter("boundary_height", LevelMap.BlockHeight);
-            _ground.NextPass = shoreline;
-        }
         _rock = GD.Load<Shader>("res://assets/shaders/reef_rock.gdshader");
         if (OS.GetCmdlineUserArgs().Contains("--dbg-normals")) _ground.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("debug_normals"), true);
     }
@@ -224,29 +214,55 @@ public partial class LevelView : Node3D
     /// <summary>Shows a level: the current one, or (<paramref name="below"/>) the one under the hole, without its Crack.</summary>
     public void Show(LevelShape shape, bool below = false)
     {
+        foreach (var sheet in _paperSheets) sheet.Hide();
+        _paperSheets.Clear();
+        _paperGround = null;
         foreach (var child in GetChildren())
-            if (child != _flora) child.QueueFree();
+            child.QueueFree();
         _canopies.Clear();
         _spans.Clear();
         _materials.Clear();
         _seeThrough = default;
         Track(_ground);
         if (_ground.NextPass is ShaderMaterial shoreline) Track(shoreline);
-        foreach (var m in _flora.Materials) Track(m);
         var map = _map = shape.Map;
         _rockCeiling = null;
         _below = below;
 
-        foreach (var surface in shape.Ground) AddChild(new MeshInstance3D { Mesh = ToMesh(surface), MaterialOverride = _ground });
+        var ground = new List<MeshInstance3D>(shape.Ground.Count);
+        foreach (var surface in shape.Ground)
+        {
+            var chunk = MakeSurface(surface, _ground);
+            ground.Add(chunk);
+            AddChild(chunk);
+        }
+        if (PaperLevelSheet.Requested && shape.Sea is null && ground.Count > 0)
+        {
+            _paperGround = new PaperLevelSheet(shape.Ground, ground, PaperLevelSheet.SurfaceKind.Floor);
+            _paperGround.Material.SetShaderParameter("debug_normals", _ground.GetShaderParameter("debug_normals"));
+            AddSheet(_paperGround);
+        }
         // The caps: the cutout's hatched fill inside all the rock at the cut's height, there all the time (seen where the
         // rock over it is cut away).
         _seeCut = null;
         SeeCutStale();
+        var caps = new List<LevelShape.Surface>();
+        var capMeshes = new List<MeshInstance3D>();
         if (shape.Ground.Count > 0)
             for (int cy = 0; cy < map.Size; cy += CapChunk)
             for (int cx = 0; cx < map.Size; cx += CapChunk)
                 if (Cap(map.Size, (x, y) => SmoothHeight(map, x, y), cx, cy, Math.Min(cx + CapChunk, map.Size), Math.Min(cy + CapChunk, map.Size)) is { } cap)
-                    AddChild(new MeshInstance3D { Mesh = ToMesh(cap), MaterialOverride = _ground, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+                {
+                    var surface = MakeSurface(cap, _ground);
+                    surface.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                    AddChild(surface);
+                    if (_paperGround is not null)
+                    {
+                        caps.Add(cap);
+                        capMeshes.Add(surface);
+                    }
+                }
+        if (caps.Count > 0) AddSheet(new PaperLevelSheet(caps, capMeshes, PaperLevelSheet.SurfaceKind.Cap));
 
         _lids.Clear();
         _sealedCaves.Clear();
@@ -264,8 +280,8 @@ public partial class LevelView : Node3D
                 // The roof casts no sunlight shadow of its own (a single sheet over the hollow, it shaded itself: a dark
                 // pit over every cave, giving the chamber away); a copy a little under it, seen only by the sun, keeps
                 // the chamber in shade.
-                var sealedLid = AddLid(ToMesh(surface), lid, true);
-                if (shape.OpenLids.TryGetValue(i, out var opened)) _lidSwaps[i] = (sealedLid, AddLid(ToMesh(opened), lid, false));
+                var sealedLid = AddLid(surface, lid, true, i);
+                if (shape.OpenLids.TryGetValue(i, out var opened)) _lidSwaps[i] = (sealedLid, AddLid(opened, lid, false, i));
             }
         }
         _tunnelRoofs.Clear();
@@ -273,7 +289,9 @@ public partial class LevelView : Node3D
         {
             var roof = Rock(0f);
             _tunnelRoofs[corridor] = roof;
-            AddChild(new MeshInstance3D { Mesh = ToMesh(surface), MaterialOverride = roof });
+            var top = MakeSurface(surface, roof);
+            AddChild(top);
+            AddRoofSheet(surface, top, roof);
         }
         foreach (var canopy in map.Canopies) AddCanopy(canopy);
         AddShopGates(map);
@@ -292,14 +310,12 @@ public partial class LevelView : Node3D
                 Track(face);
                 KeepWhole(rock.Cave, face);
             }
-            var wall = MakeSealMesh(surface, face);
-            AddChild(wall);
+            var wall = AddGroundPatch(surface, face, sealedCave: rock.Kind == SealKind.Secret ? rock.Cave : -1);
             // A long one's remains (what stands either side of its gate once it opens), hidden till then.
             MeshInstance3D? remains = null;
             if (rock.Gate < rock.Radius && RemainsSurface(map, rock) is { } rest)
             {
-                remains = MakeSealMesh(rest, _ground, visible: false);
-                AddChild(remains);
+                remains = AddGroundPatch(rest, _ground, visible: false);
             }
             _seals.Add((rock.Center, wall, remains, SealDrop(map, rock)));
         }
@@ -319,13 +335,48 @@ public partial class LevelView : Node3D
     }
 
     /// <summary>A cave's roof, and its copy under it that only the sun sees.</summary>
-    List<MeshInstance3D> AddLid(ArrayMesh mesh, ShaderMaterial lid, bool visible, Node3D? parent = null, Vector3 at = default)
+    List<MeshInstance3D> AddLid(LevelShape.Surface surface, ShaderMaterial lid, bool visible, int cave)
     {
-        var top = new MeshInstance3D { Mesh = mesh, MaterialOverride = lid, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = visible, Position = at };
-        var shade = new MeshInstance3D { Mesh = mesh, MaterialOverride = lid, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly, Position = at + new Vector3(0f, -LidShadowDrop, 0f), Visible = visible };
-        (parent ?? this).AddChild(top);
-        (parent ?? this).AddChild(shade);
+        var top = MakeSurface(surface, lid, visible);
+        top.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        var shade = new MeshInstance3D { Mesh = top.Mesh, MaterialOverride = lid,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly, Position = Vector3.Down * LidShadowDrop, Visible = visible };
+        if (PaperScenery.Active) shade.SetInstanceShaderParameter(PaperScenery.Height, true);
+        AddChild(top);
+        AddChild(shade);
+        AddRoofSheet(surface, top, lid, cave);
         return new List<MeshInstance3D> { top, shade };
+    }
+
+    void AddRoofSheet(LevelShape.Surface surface, MeshInstance3D top, ShaderMaterial roof, int cave = -1)
+    {
+        if (_paperGround is null) return;
+        var sheet = new PaperLevelSheet(new[] { surface }, new[] { top }, PaperLevelSheet.SurfaceKind.Roof, roof);
+        if (_sealedCaves.Contains(cave)) KeepWhole(cave, sheet.Material);
+        AddSheet(sheet);
+    }
+
+    MeshInstance3D AddGroundPatch(LevelShape.Surface surface, ShaderMaterial paint, bool visible = true, int sealedCave = -1)
+    {
+        var source = MakeSurface(surface, paint, visible);
+        AddChild(source);
+        if (_paperGround is null) return source;
+
+        var sheet = new PaperLevelSheet(new[] { surface }, new[] { source }, PaperLevelSheet.SurfaceKind.Wall);
+        foreach (var parameter in GroundPatchParameters)
+            sheet.Material.SetShaderParameter(parameter, paint.GetShaderParameter(parameter));
+        if (_sealedCaves.Contains(sealedCave)) KeepWhole(sealedCave, sheet.Material);
+        AddSheet(sheet, source);
+        return source;
+    }
+
+    static readonly StringName[] GroundPatchParameters = { "doors", "door_count", "door_size", "debug_normals" };
+
+    void AddSheet(PaperLevelSheet sheet, Node3D? holder = null)
+    {
+        _paperSheets.Add(sheet);
+        Track(sheet.Material);
+        (holder ?? this).AddChild(sheet);
     }
 
     void Track(ShaderMaterial m)
@@ -580,6 +631,7 @@ public partial class LevelView : Node3D
     public void SetPortal(Vector2 centre, float radius, int mode)
     {
         var portal = new Vector4(centre.X, centre.Y, radius, mode);
+        foreach (var sheet in _paperSheets) sheet.Portal = portal;
         foreach (var m in Materials) m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("portal"), portal);
         Reef?.SetDecorPortal(portal);
     }
@@ -593,7 +645,7 @@ public partial class LevelView : Node3D
         ShowCrack(_map);
     }
 
-    static MeshInstance3D MakeSealMesh(LevelShape.Surface surface, ShaderMaterial paint, bool visible = true)
+    static MeshInstance3D MakeSurface(LevelShape.Surface surface, ShaderMaterial paint, bool visible = true)
     {
         bool paper = PaperScenery.Active;
         var part = new MeshInstance3D { Mesh = ToMesh(surface, paper), MaterialOverride = paint, Visible = visible };
@@ -1231,24 +1283,29 @@ public partial class LevelView : Node3D
         // The ground darkens into each passage (topdown_ground's door_dark).
         var dark = new Vector4[8];
         for (int k = 0; k < doors.Count && k < dark.Length; k++) dark[k] = new Vector4(doors[k].At.X, doors[k].At.Y, doors[k].Into.X, doors[k].Into.Y);
-        _ground.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("doors"), dark);
-        _ground.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("door_count"), Math.Min(doors.Count, dark.Length));
-        _ground.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("door_size"), new Vector3(Doorway.Depth, Doorway.HalfWidth, Doorway.ArchTop));
+        void SetDarkness(ShaderMaterial material)
+        {
+            material.SetShaderParameter("doors", dark);
+            material.SetShaderParameter("door_count", Math.Min(doors.Count, dark.Length));
+            material.SetShaderParameter("door_size", new Vector3(Doorway.Depth, Doorway.HalfWidth, Doorway.ArchTop));
+        }
+        SetDarkness(_ground);
+        if (_paperGround is not null) SetDarkness(_paperGround.Material);
         for (int k = 0; k < doors.Count && k < shape.Doors.Count; k++)
         {
             var door = doors[k];
             var rock = shape.Doors[k];
             // In the reef's own ground, so the rock over it is one with the wall it is cut in.
             var skin = _ground;
-            if (rock.Roof is { } roof) AddChild(new MeshInstance3D { Mesh = ToMesh(roof), MaterialOverride = skin });
-            if (rock.Face is { } face) AddChild(new MeshInstance3D { Mesh = ToMesh(face), MaterialOverride = skin });
+            if (rock.Roof is { } roof) AddGroundPatch(roof, skin);
+            if (rock.Face is { } face) AddChild(MakeSurface(face, skin));
             var at = door.At + door.Into * 0.1f;
             var side = new Vector3(door.Across.X, 0f, door.Across.Y);
             var fwd = new Vector3(door.Into.X, 0f, door.Into.Y);
             float floor = SmoothHeight(map, at.X, at.Y) - 0.4f;
             AddChild(new MeshInstance3D { Mesh = GateMesh(new Vector3(at.X, 0f, at.Y), side, fwd, DoorArchHalf + 0.1f, floor, DoorSpring), MaterialOverride = Rock(0.25f) });
             if (k >= map.Mouths.Count || rock.Plug is not { } plug) continue;
-            var shut = new MeshInstance3D { Mesh = ToMesh(plug), MaterialOverride = skin, Visible = false };
+            var shut = MakeSurface(plug, skin, visible: false);
             AddChild(shut);
             while (_doorPlugs.Count < k) _doorPlugs.Add(null!);
             _doorPlugs.Add(shut);
@@ -1585,6 +1642,7 @@ public partial class LevelView : Node3D
             Track(material);
             var cover = new MeshInstance3D { Mesh = sheet, MaterialOverride = material };
             AddChild(cover);
+            AddCoverCanvas(cover, sheet, material);
             _holeCovers.Add((cover, material));
         }
     }
@@ -1712,6 +1770,7 @@ public partial class LevelView : Node3D
         _coverMat.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("drop"), mean - LevelMap.ShaftBottom + 1f);
         Track(_coverMat);
         AddChild(_cover = new MeshInstance3D { Mesh = sheet, MaterialOverride = _coverMat });
+        AddCoverCanvas(_cover, sheet, _coverMat);
         _riftMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/crack_rift.gdshader") };
         _riftMat.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("water"), ReefLook.For(map.Depth + 1).WaterDeep);
         Track(_riftMat);
@@ -1745,6 +1804,16 @@ public partial class LevelView : Node3D
         });
     }
 
+    void AddCoverCanvas(MeshInstance3D cover, ArrayMesh mesh, ShaderMaterial material)
+    {
+        if (_paperGround is null) return;
+        using var arrays = mesh.SurfaceGetArrays(0);
+        var surface = new LevelShape.Surface(arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(),
+            arrays[(int)Mesh.ArrayType.Normal].AsVector3Array(), Array.Empty<Color>(), arrays[(int)Mesh.ArrayType.Index].AsInt32Array());
+        var uv = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
+        AddSheet(new PaperLevelSheet(new[] { surface }, new[] { cover }, PaperLevelSheet.SurfaceKind.Cover, material, uv), cover);
+    }
+
     // ───────────────────────── places ─────────────────────────
 
     /// <summary>The place's name, as the HUD shows it when Clementine enters.</summary>
@@ -1769,57 +1838,18 @@ public partial class LevelView : Node3D
 
     // ───────────────────────── decoration ─────────────────────────
 
-    IReadOnlyList<FloraItem> _floraItems = Array.Empty<FloraItem>();
-
-    static bool ScenicCoral(FloraKind kind) =>
-        kind is FloraKind.BrainCoral or FloraKind.Elkhorn or FloraKind.Staghorn or FloraKind.SeaFan or FloraKind.SeaRod;
-
-    /// <summary>
-    /// No corals or grass within this far of these spots (map coordinates): a flounder's patch is open sand, and the
-    /// scatter (drawn here, unseen by the sim) may have put a coral head on it.
-    /// </summary>
-    public void KeepClear(IEnumerable<System.Numerics.Vector2> spots, float radius)
-    {
-        var clear = spots.ToList();
-        bool Near(FloraItem f) => clear.Any(c => new Vector2(f.Transform.Origin.X - c.X, f.Transform.Origin.Z - c.Y).LengthSquared() < radius * radius);
-        if (clear.Count == 0 || !_floraItems.Any(Near)) return;
-        _floraItems = _floraItems.Where(f => !Near(f)).ToList();
-        _flora.Show(_floraItems);
-    }
-
     void ShowDecor(LevelShape shape)
     {
-        PaintFlora(ReefLook.Of(shape.Map.Id));
-        _floraItems = shape.Flora;
-        _flora.Show(_floraItems);
         AddChild(Instances(new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 18, Rings = 9 }, Rock(0.22f), shape.Rocks));
         if (shape.Glows.Count > 0)
             AddChild(Instances(new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 8, Rings = 4 },
                 new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.4f, 1f, 0.9f), EmissionEnabled = true, Emission = new Color(0.4f, 1f, 0.9f), EmissionEnergyMultiplier = 2f }, shape.Glows, shadow: false));
     }
 
-    /// <summary>Maps the generator's decoration onto the existing flora art. Positions, yaw and scale all come from the map.</summary>
-    internal static void DecorItems(LevelMap map, List<FloraItem> items, List<Transform3D> rocks, List<Transform3D> glows)
-    {
-        foreach (var d in map.Decor)
-        {
-            if (d.Kind != DecorKind.Bommie) continue;
-            var pos = new Vector3(d.Position.X, d.Height, d.Position.Y);
-            var basis = new Basis(Vector3.Up, d.Yaw).Scaled(Vector3.One * (d.Scale * 2.2f));
-            float variant = Mathf.PosMod(d.Yaw * 3.7f, 1f) < 0.42f ? 1f : 0f;
-            float bright = 0.88f + 0.24f * Mathf.PosMod(d.Scale * 13.1f, 1f);
-            items.Add(new FloraItem(FloraKind.BrainCoral, new Transform3D(basis, pos), new Color(variant, bright, 1f, d.Yaw / Mathf.Tau)));
-        }
-        var ground = DecorGround.Of(map);
-        Scatter(ground, items);
-        if (ReefLook.Painted) Gardens(ground, items);
-    }
-
     /// <summary>The decoration's Poisson spacings for coral heads and the smaller growth.</summary>
     internal const float BigSpacing = 3.5f, MidSpacing = 1.6f;
     /// <summary>The coral gardens' small growth's spacing (packed close, as a garden is; their big heads MidSpacing apart).</summary>
     internal const float GardenSpacing = 1f;
-    static readonly HashSet<FloraKind> BigKinds = new() { FloraKind.BrainCoral, FloraKind.Elkhorn, FloraKind.BarrelSponge };
 
     /// <summary>A point's own random numbers (k: which), from where it is and its ground's seed.</summary>
     internal static float DecorHash(uint seed, float x, float y, int k)
@@ -1829,175 +1859,6 @@ public partial class LevelView : Node3D
         h = unchecked(h * 0x5bd1e995u);
         h ^= h >> 15;
         return (h & 0xFFFFFF) / 16777216f;
-    }
-
-    /// <summary>Whether ground higher than the floor stands within <paramref name="reach"/> of here (six ways round).</summary>
-    static bool NearWall(DecorGround g, System.Numerics.Vector2 p, float reach)
-    {
-        for (int i = 0; i < 6; i++)
-        {
-            float a = i * Mathf.Tau / 6f;
-            if (g.Height(p + new System.Numerics.Vector2(Mathf.Cos(a), Mathf.Sin(a)) * reach) > 0.2f) return true;
-        }
-        return false;
-    }
-
-    /// <summary>
-    /// The game's look (docs/VISUAL-SHOWCASE.md): coral gardens, as in a reef seen from above — clusters of sea rods, tube
-    /// sponges, staghorn, sea fans and brain corals packed in patches on the walls' tops and ledges, and in a band along
-    /// their feet at the edge of the open floor; the open sand and her plane's way left clear. For the look only. On
-    /// Poisson disks (PoissonTile): the big heads and sponges kept MidSpacing apart, the rest GardenSpacing, each as many
-    /// to the square metre as the old metre grid gave.
-    /// </summary>
-    internal static void Gardens(DecorGround g, List<FloraItem> items)
-    {
-        uint seed = g.Salt ^ 0x6A4D3Bu;
-        float Hash(float x, float y, int k) => DecorHash(seed, x, y, k);
-        FloraKind[] top = { FloraKind.SeaRod, FloraKind.TubeSponge, FloraKind.Staghorn, FloraKind.SeaFan, FloraKind.BrainCoral, FloraKind.SeaRod, FloraKind.Elkhorn };
-        FloraKind[] foot = { FloraKind.TubeSponge, FloraKind.BrainCoral, FloraKind.SeaRod, FloraKind.Staghorn, FloraKind.BarrelSponge };
-        // The crossover's biomes (CROSSOVER.md §8) grow their own: the Kelp Forest sea grass and a few sponges under its
-        // kelp, no reef corals; the Shipwreck's timbers and the Ruins' stone only a thin growth of sponges and fans and
-        // sea grass (their own things are BiomePropView's).
-        float grow = 1f;
-        switch (g.Biome)
-        {
-            case OctoShoots.Core.Run.Biome.KelpForest:
-                top = new[] { FloraKind.TurtleGrass, FloraKind.TurtleGrass, FloraKind.TubeSponge, FloraKind.SeaRod };
-                foot = new[] { FloraKind.TurtleGrass, FloraKind.TubeSponge };
-                grow = 0.8f;
-                break;
-            case OctoShoots.Core.Run.Biome.Shipwreck:
-                top = new[] { FloraKind.TubeSponge, FloraKind.SeaFan, FloraKind.BarrelSponge };
-                foot = new[] { FloraKind.TubeSponge, FloraKind.BarrelSponge };
-                grow = 0.3f;
-                break;
-            case OctoShoots.Core.Run.Biome.AlienWreckage:
-                // (The wreck's dark glass grows little: a few sponges, a fan.)
-                top = new[] { FloraKind.TubeSponge, FloraKind.SeaFan };
-                foot = new[] { FloraKind.TubeSponge };
-                grow = 0.25f;
-                break;
-            case OctoShoots.Core.Run.Biome.DrownedTemple:
-            case OctoShoots.Core.Run.Biome.Atlantis:
-            case OctoShoots.Core.Run.Biome.SunkenRuins:
-                top = new[] { FloraKind.TurtleGrass, FloraKind.SeaFan, FloraKind.TubeSponge };
-                foot = new[] { FloraKind.TurtleGrass, FloraKind.BrainCoral };
-                grow = 0.4f;
-                break;
-        }
-        // (The old grid's points to the square metre, a step of 1.05 m.)
-        const float grid = 1f / (1.05f * 1.05f);
-        foreach (bool big in new[] { false, true })
-        {
-            float spacing = big ? MidSpacing : GardenSpacing, more = grid / Core.Gen.PoissonTile.Density(spacing);
-            var tops = top.Where(k => BigKinds.Contains(k) == big).ToArray();
-            var foots = foot.Where(k => BigKinds.Contains(k) == big).ToArray();
-            float topShare = tops.Length / (float)top.Length * more, footShare = foots.Length / (float)foot.Length * more;
-            foreach (var p in Core.Gen.PoissonTile.In(spacing, g.Lo, g.Hi))
-            {
-                if (g.Blocked(p, 3f)) continue;
-                float h = g.Height(p);
-                float slope = g.Gradient(p).Length();
-                // Patches: the gardens grow in drifts, thick in their middles, none between.
-                float patch = TerrainNoise.Fbm(p.X * 0.06f, p.Y * 0.06f, seed, 3);
-                float r = Hash(p.X, p.Y, 3);
-                FloraKind kind;
-                float scale;
-                if (h > 0.6f && slope < 1.3f)
-                {
-                    // A wall's top or a ledge.
-                    if (tops.Length == 0 || r > 0.8f * grow * topShare * Mathf.SmoothStep(-0.3f, 0.15f, patch)) continue;
-                    kind = tops[(int)(Hash(p.X, p.Y, 4) * tops.Length) % tops.Length];
-                    scale = 1.8f + 1.6f * Hash(p.X, p.Y, 5);
-                }
-                else if (h < -0.4f && h > -6f && slope < 0.9f)
-                {
-                    // The open floor: only a band along the walls' feet.
-                    if (foots.Length == 0 || r > 0.55f * grow * footShare * Mathf.SmoothStep(-0.2f, 0.25f, patch) || !NearWall(g, p, 1.8f)) continue;
-                    kind = foots[(int)(Hash(p.X, p.Y, 4) * foots.Length) % foots.Length];
-                    scale = 1.1f + 1.1f * Hash(p.X, p.Y, 5);
-                }
-                else continue;
-                if (!ScenicCoral(kind)) continue;
-                var at = new Vector3(p.X, h - 0.08f, p.Y);
-                var basis = new Basis(Vector3.Up, Hash(p.X, p.Y, 6) * Mathf.Tau).Scaled(Vector3.One * scale);
-                var tint = new Color(Hash(p.X, p.Y, 7) < 0.5f ? 1f : 0f, 0.9f + 0.25f * Hash(p.X, p.Y, 8), 1f, Hash(p.X, p.Y, 9));
-                items.Add(new FloraItem(kind, new Transform3D(basis, at), tint));
-            }
-        }
-    }
-
-    /// <summary>
-    /// Small brain corals at the feet of walls and occasional coral heads on open sand.
-    /// </summary>
-    internal static void Scatter(DecorGround g, List<FloraItem> items)
-    {
-        uint seed = g.Salt;
-        float Hash(float x, float y, int k) => DecorHash(seed, x, y, k);
-        // (The old grid's points to the square metre, a step of 1.1 m.)
-        const float grid = 1f / (1.1f * 1.1f);
-        foreach (var spacing in new[] { MidSpacing, BigSpacing })
-        {
-            float more = grid / Core.Gen.PoissonTile.Density(spacing);
-            foreach (var p in Core.Gen.PoissonTile.In(spacing, g.Lo, g.Hi))
-            {
-                float h = g.Height(p);
-                // The seabed of the shallows only: not the walls, not the deeps.
-                if (h > -0.6f || h < -6f) continue;
-                float slope = g.Gradient(p).Length();
-                if (slope > 0.9f || g.Blocked(p, 1.5f)) continue;
-                float r = Hash(p.X, p.Y, 3), yaw = Hash(p.X, p.Y, 4) * Mathf.Tau, size = Hash(p.X, p.Y, 5);
-                var at = new Vector3(p.X, h - 0.05f, p.Y);
-                var tint = new Color(Hash(p.X, p.Y, 6) < 0.42f ? 1f : 0f, 0.86f + 0.26f * Hash(p.X, p.Y, 7), 1f, Hash(p.X, p.Y, 8));
-                FloraItem Item(FloraKind kind, float scale) => new(kind, new Transform3D(new Basis(Vector3.Up, yaw).Scaled(Vector3.One * scale), at), tint);
-                if (spacing == MidSpacing)
-                {
-                    // The reef's foot: a few small brain corals.
-                    if (r < 0.06f * more && NearWall(g, p, 2.6f)) items.Add(Item(FloraKind.BrainCoral, 0.55f + 0.4f * size));
-                }
-                else
-                {
-                    // A lone coral head out on the sand (the open sand: not a wall's foot, not a meadow).
-                    if (slope < 0.3f && r < 0.012f * more && TerrainNoise.Fbm(p.X * 0.045f, p.Y * 0.045f, seed, 3) <= 0.1f && !NearWall(g, p, 2.6f))
-                        items.Add(Item(FloraKind.BrainCoral, 1.1f + 0.9f * size));
-                }
-            }
-        }
-    }
-
-    /// <summary>
-    /// Lone brain-coral heads in the deeper reaches of the streamed reef.
-    /// </summary>
-    internal static void DeepCorals(DecorGround g, List<FloraItem> items)
-    {
-        uint seed = g.Salt ^ 0x3E5A71u;
-        float Hash(float x, float y, int k) => DecorHash(seed, x, y, k);
-        for (float cy = MathF.Floor(g.Lo.Y / 2f) * 2f; cy < g.Hi.Y; cy += 2f)
-            for (float cx = MathF.Floor(g.Lo.X / 2f) * 2f; cx < g.Hi.X; cx += 2f)
-            {
-                var p = new System.Numerics.Vector2(cx + 2f * Hash(cx, cy, 1), cy + 2f * Hash(cx, cy, 2));
-                if (p.X < g.Lo.X || p.Y < g.Lo.Y || p.X >= g.Hi.X || p.Y >= g.Hi.Y || g.Blocked(p, 1.5f)) continue;
-                float h = g.Height(p);
-                if (h >= -4f || Hash(cx, cy, 3) >= 0.01f) continue;
-                float scale = 0.7f + 0.7f * Hash(cx, cy, 4), yaw = Hash(cx, cy, 5) * Mathf.Tau;
-                float variant = Mathf.PosMod(yaw * 3.7f, 1f) < 0.42f ? 1f : 0f, bright = 0.88f + 0.24f * Mathf.PosMod(scale * 13.1f, 1f);
-                var basis = new Basis(Vector3.Up, yaw).Scaled(Vector3.One * scale * 2.2f);
-                items.Add(new FloraItem(FloraKind.BrainCoral, new Transform3D(basis, new Vector3(p.X, h, p.Y)), new Color(variant, bright, 1f, yaw / Mathf.Tau)));
-            }
-    }
-
-    /// <summary>The depth's healthy reef palette on the flora (THEME-BIBLE §6.3); soft things sway like water.</summary>
-    void PaintFlora(ReefLook look)
-    {
-        static Color Dark(Color c, float k = 0.42f) => new(c.R * k, c.G * k, c.B * k);
-        _flora.SetPalette(FloraKind.TurtleGrass, Dark(look.Grass, 0.4f), look.Grass, Dark(look.Grass, 0.45f), look.Grass.Lerp(look.Butter, 0.35f), sway: 0.16f);
-        _flora.SetPalette(FloraKind.SeaFan, Dark(look.FanA), look.FanA, Dark(look.FanB), look.FanB, sway: 0.09f);
-        _flora.SetPalette(FloraKind.SeaRod, Dark(look.Coral2), look.Coral2.Lerp(look.FanB, 0.3f), Dark(look.SoftCoral), look.SoftCoral, sway: 0.1f);
-        _flora.SetPalette(FloraKind.TubeSponge, Dark(look.Sponge, 0.35f), look.Sponge, Dark(look.Coral2, 0.35f), look.Coral2);
-        _flora.SetPalette(FloraKind.Staghorn, Dark(look.SoftCoral, 0.5f), look.SoftCoral, Dark(look.HardCoral, 0.5f), look.HardCoral);
-        _flora.SetPalette(FloraKind.Elkhorn, Dark(look.HardCoral, 0.5f), look.HardCoral, Dark(look.SoftCoral, 0.5f), look.SoftCoral);
-        _flora.SetPalette(FloraKind.BrainCoral, Dark(look.HardCoral, 0.5f), look.HardCoral, Dark(look.SoftCoral, 0.5f), look.SoftCoral.Lerp(look.HardCoral, 0.45f));
-        _flora.SetPalette(FloraKind.BarrelSponge, Dark(look.Coral, 0.35f), look.Coral.Lerp(look.Rock, 0.4f), Dark(look.Coral2, 0.35f), look.Coral2.Lerp(look.Rock, 0.4f));
     }
 
     /// <summary>One mesh many times; it casts shadows (the boulders) unless it is light itself (the glows).</summary>

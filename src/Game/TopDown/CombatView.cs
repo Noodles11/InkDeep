@@ -132,8 +132,7 @@ public partial class CombatView : Node3D
         _herShot = Glow(new Color(1f, 0.85f, 0.65f));
         _bubble = new BubbleFilm(_unitSphere, new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/plane_bubble.gdshader") });
         _sparkMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/light_shot.gdshader"), RenderPriority = 2 };
-        if (OctoShoots.Game.Fx.VisualStudy.Active)
-            _tracerMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/passage_tracer.gdshader"), RenderPriority = 2 };
+        _tracerMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/passage_tracer.gdshader"), RenderPriority = 2 };
         _trails = new LightTrails();
         AddChild(_trails);
         _fireworks = new FxParticles(1024, additive: true) { CanvasCombat = true };

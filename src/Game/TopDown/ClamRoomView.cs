@@ -106,7 +106,11 @@ public partial class ClamRoomView : Node3D
         light.SetShaderParameter(SN.Of("reach"), reach);
         light.SetShaderParameter(SN.Of("glow_strength"), 0f);
         var patch = new MeshInstance3D { Mesh = FloorPatch(map, at, reach), MaterialOverride = light, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-        if (PaperScenery.Active) patch.SetInstanceShaderParameter(PaperScenery.Height, true);
+        if (PaperScenery.Active)
+        {
+            patch.SetInstanceShaderParameter(PaperScenery.Height, true);
+            PaperActorCanvas.Track(patch);
+        }
         root.AddChild(patch);
         return light;
     }
@@ -151,6 +155,8 @@ public partial class ClamRoomView : Node3D
         {
             lower.SetInstanceShaderParameter(PaperScenery.Height, true);
             upper.SetInstanceShaderParameter(PaperScenery.Height, true);
+            PaperOpaqueCanvas.Track(lower);
+            PaperOpaqueCanvas.Track(upper);
         }
         hinge.AddChild(upper);
 
@@ -173,12 +179,14 @@ public partial class ClamRoomView : Node3D
                 ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                 BlendMode = BaseMaterial3D.BlendModeEnum.Add, AlbedoColor = c.Tint with { A = 0f }, RenderPriority = 3,
             });
-            clam.AddChild(new MeshInstance3D
+            var glow = new MeshInstance3D
             {
                 Mesh = PaperScenery.Sheet(new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 32, Rings = 8 }), MaterialOverride = c.Glow,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 Scale = new Vector3(ClamHalf * 0.98f, 0.3f, rz * 0.98f), Position = new Vector3(0f, lip + 0.12f, 0f),
-            });
+            };
+            if (PaperScenery.Active) PaperActorCanvas.Track(glow);
+            clam.AddChild(glow);
         }
         return c;
     }

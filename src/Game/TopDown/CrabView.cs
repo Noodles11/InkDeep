@@ -90,6 +90,7 @@ void fragment() {
             Mesh = _bodyMesh,
             MaterialOverride = skin, Position = at, Scale = scale, RotationDegrees = turn,
         };
+        if (PaperScenery.Active) PaperOpaqueCanvas.Track(m);
         parent.AddChild(m);
     }
 

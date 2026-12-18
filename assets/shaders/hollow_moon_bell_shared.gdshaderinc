@@ -1,7 +1,7 @@
 #include "res://assets/shaders/her_burn.gdshaderinc"
 #include "res://assets/shaders/gonad_shape.gdshaderinc"
 #ifdef PAPER_CANVAS
-#include "res://assets/shaders/paper_actor_occlusion.gdshaderinc"
+#include "res://assets/shaders/paper_effect_surface.gdshaderinc"
 instance uniform vec4 moon_elevation;
 instance uniform vec2 moon_lean;
 varying vec3 moon_world;
@@ -30,13 +30,21 @@ void vertex() {
 	p.y -= 0.04 * pulse * u * u * u;
 	p.y += 0.014 * sin(UV.y * 100.530965 - TIME * 3.1) * pow(u, 5.0);
 #ifdef PAPER_CANVAS
-	// The projection of the bell?s local up contributes to its silhouette as the Moon leans.
-	mat2 basis = mat2(MODEL_MATRIX[0].xy, MODEL_MATRIX[1].xy);
-	VERTEX = p.xz + inverse(basis) * moon_lean * p.y;
-	vec2 at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
-	moon_world = vec3(at.x, moon_elevation.x + dot(p, moon_elevation.yzw), at.y);
-	moon_facing = dot(CUSTOM1.xyz, normalize(moon_elevation.yzw));
 	gonad_at = CUSTOM0.yz;
+	if (projected_view) {
+		EffectProjection surface = effect_project(p, CUSTOM1.xyz, MODEL_MATRIX[3].xy);
+		VERTEX = surface.canvas;
+		effect_position = surface.world;
+		effect_depth = surface.depth;
+		effect_normal = surface.normal;
+	} else {
+		// The projection of local up contributes to the silhouette as the Moon leans.
+		mat2 basis = mat2(MODEL_MATRIX[0].xy, MODEL_MATRIX[1].xy);
+		VERTEX = p.xz + inverse(basis) * moon_lean * p.y;
+		vec2 at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+		moon_world = vec3(at.x, moon_elevation.x + dot(p, moon_elevation.yzw), at.y);
+		moon_facing = dot(CUSTOM1.xyz, normalize(moon_elevation.yzw));
+	}
 #else
 	VERTEX = p;
 #endif
@@ -49,11 +57,11 @@ float bayer4(vec2 p) {
 }
 
 void fragment() {
-	#ifdef PAPER_CANVAS
+#ifdef PAPER_CANVAS
 	float winding = dFdx(UV.x) * dFdy(UV.y) - dFdy(UV.x) * dFdx(UV.y);
-	if (winding <= 0.0 || paper_actor_hidden(SCREEN_UV, moon_world.y)) discard;
-	vec3 world = moon_world;
-	float facing = max(moon_facing, 0.0);
+	if (winding <= 0.0 || (projected_view ? effect_hidden(SCREEN_UV) : paper_actor_hidden(SCREEN_UV, moon_world.y))) discard;
+	vec3 world = projected_view ? effect_position : moon_world;
+	float facing = max(projected_view ? dot(normalize(effect_normal), effect_eye_direction()) : moon_facing, 0.0);
 	vec2 gonad_uv = gonad_at;
 #else
 	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;

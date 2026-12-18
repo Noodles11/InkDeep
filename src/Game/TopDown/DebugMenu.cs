@@ -46,6 +46,7 @@ public partial class DebugMenu : Control
     PlaneWorld? _world;
     LightSettings? _manual;
     CheckBox _byHand = null!;
+    static int _reefPalette; // (project.godot's reef_palette default: by her light)
     HSlider _red = null!, _green = null!, _blue = null!, _power = null!, _coherence = null!, _width = null!, _pulse = null!;
     ColorPickerButton _weaponColour = null!;
     Button _automaticTint = null!;
@@ -134,6 +135,19 @@ public partial class DebugMenu : Control
         zoomRow.AddChild(Inline("Camera zoom", 13, Ink));
         zoomRow.AddChild(OctoShoots.Game.Title.SettingsCard.ZoomSlider(CameraRig.DefaultZoom, v => ZoomChanged?.Invoke(v), Ink));
         box.AddChild(zoomRow);
+        // (0.339.0) The reef's palette (paper_water_paint's reef_palette); 0.349.0: by default warm in her light and a
+        // lumen's, the cool sea greens of before out of it, or either held.
+        var paletteRow = new HBoxContainer();
+        paletteRow.AddThemeConstantOverride("separation", 16);
+        paletteRow.AddChild(Inline("Reef colours", 13, Ink));
+        var palette = new OptionButton();
+        palette.AddItem("By her light (warm lit, cool unlit)");
+        palette.AddItem("Cool (sea green, teal, blue)");
+        palette.AddItem("Warm (ochre, rust, plum)");
+        palette.Selected = _reefPalette;
+        palette.ItemSelected += i => RenderingServer.GlobalShaderParameterSet("reef_palette", _reefPalette = (int)i);
+        paletteRow.AddChild(palette);
+        box.AddChild(paletteRow);
 
         // Clementine's light by hand: each of its physical characteristics a gauge (PlaneOptics' LightSettings).
         BuildLight(box);

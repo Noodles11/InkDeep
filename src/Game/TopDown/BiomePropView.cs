@@ -31,8 +31,6 @@ public partial class BiomePropView : Node3D
     {
         Clear();
         // (0.321.0) None in the minimal reef: GrowSeaDecor.
-        if (ArtLook.IsMinimal) return;
-        AddChild(Build(Scatter(DecorGround.Of(map))));
     }
 
     public Node3D Build(List<Part> parts)
@@ -45,10 +43,10 @@ public partial class BiomePropView : Node3D
                 var source = MeshOf(group.Key);
                 var paint = MaterialOf(group.Key);
                 art = (source, paint);
-                if (ArtLook.IsMinimal && IsReefFrond(group.Key) && paint is StandardMaterial3D standard)
+                if (IsReefFrond(group.Key) && paint is StandardMaterial3D standard)
                 {
-                    if (PlanarEffects.ReefLifeActive) source = PlanarEffects.Sheet(source);
-                    paint = PlanarEffects.ReefSurfaceMaterial(standard, planar: PlanarEffects.ReefLifeActive, foliage: true);
+                    source = PlanarEffects.Sheet(source);
+                    paint = PlanarEffects.ReefSurfaceMaterial(standard, planar: true, foliage: true);
                     art = (source, paint);
                 }
                 _art[group.Key] = art;
@@ -64,7 +62,7 @@ public partial class BiomePropView : Node3D
                 mesh.CustomAabb = bounds;
             }
             node.AddChild(new MultiMeshInstance3D { Multimesh = mesh, MaterialOverride = art.Material,
-                ExtraCullMargin = ArtLook.IsMinimal && IsReefFrond(group.Key) ? 16f : 0f });
+                ExtraCullMargin = IsReefFrond(group.Key) ? 16f : 0f });
         }
         return node;
     }

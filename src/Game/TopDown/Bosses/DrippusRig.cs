@@ -71,7 +71,7 @@ public partial class DrippusRig : BossRig
         _glow = new OmniLight3D { LightColor = BlightView.Kin.PrimeCore, OmniRange = R * 3f, ShadowEnabled = false };
         AddChild(_glow);
         PearlHeight = 0f;
-        if (VisualStudy.Active) BuildStreamers();
+        BuildStreamers();
     }
 
     void BuildStreamers()

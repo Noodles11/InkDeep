@@ -19,14 +19,10 @@ public partial class CameraRig : Node3D
     /// </summary>
     public static bool Flat { get; set; }
 
-    /// <summary>
-    /// Downward tilt from the horizontal: 60° (the older look); Flat (the crossover) tilted only a little, FlatTilt, so the
-    /// rock's faces show a touch. The watercolour study is overhead.
-    /// </summary>
-    static float BaseTilt => ArtLook.IsWatercolour ? 90f : Flat ? FlatTilt : 60f;
-    public static float Tilt => Mathf.Clamp(BaseTilt + TiltOffset, TiltLeast, 90f);
-    /// <summary>The game's tilt (as if Flat), whatever the scene's: the title's dive settles onto it.</summary>
-    public static float GameTilt => Mathf.Clamp((ArtLook.IsWatercolour ? 90f : FlatTilt) + TiltOffset, TiltLeast, 90f);
+    /// <summary>Downward tilt from the horizontal: the game's overhead view (Flat), the title's sea 60°.</summary>
+    public static float Tilt => Flat ? FlatTilt : 60f;
+    /// <summary>The game's tilt (overhead), whatever the scene's: the title's dive settles onto it.</summary>
+    public const float GameTilt = FlatTilt;
 
     /// <summary>
     /// The render layer of what shows as she dives in from the title (TopDownMain.Boot): her bell, the water's motes, the
@@ -53,19 +49,6 @@ public partial class CameraRig : Node3D
         if (flat) Camera.Size = 2f * Camera.GlobalPosition.DistanceTo(_focus) * Mathf.Tan(Mathf.DegToRad(Fov) * 0.5f);
     }
 
-    /// <summary>
-    /// The player's own change to the tilt (degrees, 0.138.0): held C and the mouse moved, or Select and the right stick
-    /// (TopDownMain.SyncTilt). Kept for the session, within TiltLeast to overhead.
-    /// </summary>
-    public static float TiltOffset { get; private set; }
-    public const float TiltLeast = 32f;
-
-    /// <summary>Tilts the camera by so many degrees (more: nearer overhead).</summary>
-    public static void Nudge(float degrees)
-    {
-        float base_ = BaseTilt;
-        TiltOffset = Mathf.Clamp(TiltOffset + degrees, TiltLeast - base_, 90f - base_);
-    }
     const float Yaw = 0f;
     static Basis ViewBasis => Basis.FromEuler(new Vector3(-Mathf.DegToRad(Tilt), Yaw, 0f));
     public static Vector3 ScreenRight => ViewBasis.X;
@@ -123,9 +106,18 @@ public partial class CameraRig : Node3D
     ShaderMaterial _post = null!;
     internal ShaderMaterial? PaperWaterInk { get; private set; }
     PaperWaterCanvas? _paperWater;
+    PaperWaterResolve? _paperResolve;
+    float _paperPlane = OctoShoots.Core.Gen.TopDown.LevelMap.SwimBand;
+    bool _paperResolved;
     PaperActorCanvas? _paperActors;
 
     internal void PresentActorSheets() => _paperActors?.UseSheetsThisFrame();
+
+    internal void SetReefPlane(float height)
+    {
+        _paperPlane = height;
+        RenderingServer.GlobalShaderParameterSet(SN.Of("reef_plane_y"), height);
+    }
 
     void SetWaterParameter(StringName name, Variant value)
     {
@@ -135,18 +127,37 @@ public partial class CameraRig : Node3D
 
     internal void PresentPaperWater(PaperWaterCanvas pass)
     {
-        if (_paperWater == pass) return;
-        _paperWater = pass;
-        _post.SetShaderParameter(SN.Of("paper_water_screen"), pass.GetTexture());
-        _post.SetShaderParameter(SN.Of("paper_water_active"), true);
+        if (_paperWater != pass)
+        {
+            _paperWater = pass;
+            _post.SetShaderParameter(SN.Of("paper_water_screen"), pass.GetTexture());
+            _post.SetShaderParameter(SN.Of("paper_water_active"), true);
+        }
+        if (_paperResolve is { } resolve)
+        {
+            bool ready = resolve.Present(pass.GetTexture(), pass.Size, Camera, _paperPlane, ReefStreamer.ViewBelow, out float marker);
+            if (ready) _post.SetShaderParameter(SN.Of("paper_post_marker"), marker);
+            SetPaperResolved(ready);
+        }
     }
 
     internal void HidePaperWater(PaperWaterCanvas pass)
     {
         if (_paperWater != pass) return;
         _paperWater = null;
+        _paperResolve?.Stop();
+        SetPaperResolved(false);
         _post.SetShaderParameter(SN.Of("paper_water_active"), false);
         _post.SetShaderParameter(SN.Of("paper_water_screen"), default(Variant));
+    }
+
+    void SetPaperResolved(bool ready)
+    {
+        if (_paperResolved == ready) return;
+        _paperResolved = ready;
+        _post.SetShaderParameter(SN.Of("paper_post_native"), ready);
+        _post.SetShaderParameter(SN.Of("paper_post_ownership"), ready ? Variant.From(_paperResolve!.Mask) : default);
+        if (ready && OS.GetCmdlineUserArgs().Contains("--dbg-perf")) GD.Print("Paper post: native HDR water resolve");
     }
     bool _snapped;
     float _shake, _shakeTime;
@@ -499,16 +510,29 @@ public partial class CameraRig : Node3D
         AddChild(Camera);
         if (PaperActorCanvas.Requested)
             AddChild(_paperActors = new PaperActorCanvas { Camera = Camera, ProjectTitle = GetParent() is Title.TitleMain });
+        if (PaperOpaqueCanvas.Requested && RenderingServer.GetRenderingDevice() is not null && GetParent() is TopDownMain)
+            AddChild(new PaperOpaqueCanvas { Camera = Camera, Actors = _paperActors });
         // The depth focus: the swim level sharp, the deeps blurred into fog, high rock blurred into silhouette (Below's look).
         var args = OS.GetCmdlineUserArgs();
-        bool paintedPost = VisualStudy.Active && !args.Any(arg => arg is "--dbg-lightview" or "--dbg-inkview" or "--paper-post-mipmaps");
+        bool paintedPost = !args.Any(arg => arg is "--dbg-lightview" or "--dbg-inkview");
         var postPath = paintedPost ? "res://assets/shaders/topdown_painted_post.gdshader" : "res://assets/shaders/topdown_post.gdshader";
         _post = new ShaderMaterial { Shader = GD.Load<Shader>(postPath), RenderPriority = -100 };
-        if (PaperWaterCanvas.Requested && VisualStudy.Active && GetParent() is TopDownMain &&
+        if (PaperWaterCanvas.Requested && GetParent() is TopDownMain &&
             !args.Any(arg => arg is "--no-focus" or "--dbg-lightview" or "--dbg-inkview"))
+        {
             PaperWaterInk = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/paper_water.gdshader") };
-        RenderingServer.GlobalShaderParameterSet(SN.Of("passage_ink"), VisualStudy.Active);
-        _post.SetShaderParameter(SN.Of("painted_study"), VisualStudy.Active);
+            if (PaperWaterResolve.Requested)
+            {
+                _paperResolve = new PaperWaterResolve();
+                var compositor = Camera.Compositor ?? new Compositor();
+                var effects = compositor.CompositorEffects;
+                effects.Add(_paperResolve);
+                compositor.CompositorEffects = effects;
+                Camera.Compositor = compositor;
+            }
+        }
+        RenderingServer.GlobalShaderParameterSet(SN.Of("passage_ink"), true);
+        _post.SetShaderParameter(SN.Of("painted_study"), true);
         if (System.Array.IndexOf(args, "--dbg-lightview") >= 0) _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("debug_view"), 1);
         // (--dbg-inkview: the felt tip's lines alone, white on black.)
         if (System.Array.IndexOf(args, "--dbg-inkview") >= 0) _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("debug_view"), 7);
@@ -522,6 +546,8 @@ public partial class CameraRig : Node3D
             Visible = !args.Contains("--no-focus"),
         });
     }
+
+    public override void _ExitTree() => _paperResolve?.Release();
 
     /// <summary>
     /// Follow a point on the swim band; snap jumps straight there (level start, teleports). The camera centres look

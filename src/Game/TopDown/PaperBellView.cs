@@ -43,7 +43,7 @@ public partial class PaperBellView : Node3D
     public override void _Process(double delta)
     {
         var camera = GetViewport().GetCamera3D();
-        bool use = Enabled && IsVisibleInTree() && ArtLook.IsMinimal && camera is not null &&
+        bool use = Enabled && IsVisibleInTree() && camera is not null &&
             (AllowProjectedView || PaperCameraFrame.Supports(camera));
         Source.Visible = !use;
         _sprite.Visible = use;

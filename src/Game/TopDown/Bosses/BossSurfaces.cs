@@ -8,11 +8,10 @@ namespace OctoShoots.Game.TopDown.Bosses;
 /// <summary>Planar geometry on the original animated nodes, with depth available to the lights and reef.</summary>
 sealed class BossSurfaces
 {
-    static readonly bool Spatial = Array.Exists(OS.GetCmdlineUserArgs(), arg => arg is "--spatial-bosses" or "--spatial-actors");
     const string Murkling = "res://assets/shaders/murkling.gdshader";
     static readonly StringName PaperBoss = "paper_boss";
 
-    public static bool Active(Camera3D? camera) => !Spatial && PlanarEffects.Active(camera);
+    public static bool Active(Camera3D? camera, bool projected = false) => PlanarEffects.Active(camera, projected);
 
     sealed class Surface(Mesh mesh, Material material, MultiMesh? instances)
     {
@@ -41,7 +40,8 @@ sealed class BossSurfaces
         if (mesh is null || part.MaterialOverride is not { } material) return;
         var surface = new Surface(mesh, material, instances);
         _parts.Add(part, surface);
-        if (!Spatial && part is MeshInstance3D single &&
+        PaperOpaqueCanvas.Track(part);
+        if (part is MeshInstance3D single &&
             (material is StandardMaterial3D { ShadingMode: BaseMaterial3D.ShadingModeEnum.Unshaded }
                 || material is ShaderMaterial { Shader.ResourcePath: "res://assets/shaders/corruption_orb.gdshader" }))
             PaperActorCanvas.Track(single);

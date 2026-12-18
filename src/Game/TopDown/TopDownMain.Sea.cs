@@ -209,8 +209,7 @@ public partial class TopDownMain
         float next = _world.Options.LumenGrowth && _world.Options.LumenSize
             ? LumenTuning.CameraScale(_world.Player.Hp + LumenTuning.CameraStep * LumenTuning.Hp) : 1f;
         float zoomAhead = Mathf.Max(1f, next / _camera.TrackedBodyScale);
-        float lowerTilt = Mathf.Max(CameraRig.TiltLeast, tilt - 8f);
-        var reserve = new Vector2(wide, tall / Mathf.Sin(Mathf.DegToRad(lowerTilt))) * zoomAhead;
+        var reserve = view * zoomAhead;
         Timed("reef Step", () => reef.Step(inSea, speed > 0.1f ? moved / speed : System.Numerics.Vector2.Zero, speed, view, reserve, _world.BodyScale));
         SetReefGlobals();
         if (_diving) return;
@@ -272,7 +271,7 @@ public partial class TopDownMain
     void SetReefGlobals()
     {
         SyncBiomeVisuals(_level.Reef?.Depth ?? 0f);
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_plane_y"), _level.Position.Y + LevelMap.SwimBand);
+        _camera.SetReefPlane(_level.Position.Y + LevelMap.SwimBand);
         RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_player"), _bell.GlobalPosition);
         RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_camera_back"), _camera.Camera.GlobalBasis.Z);
         float openedAt = _map.SecretFound ? _level.Position.Y + LevelMap.SwimBand + (_level.Reef?.Depth ?? 0f) : -1000f;

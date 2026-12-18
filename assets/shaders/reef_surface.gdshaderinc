@@ -10,7 +10,6 @@
 
 #include "res://assets/shaders/sunlight.gdshaderinc"
 #include "res://assets/shaders/level_frame.gdshaderinc"
-#include "res://assets/shaders/reef_art.gdshaderinc"
 #include "res://assets/shaders/reef_show.gdshaderinc"
 
 global uniform vec3 reef_water_shallow;
@@ -159,8 +158,8 @@ ReefSkin reef_surface(vec3 local, vec3 n, float time, float px) {
 	float apron = (1.0 - smoothstep(0.8, 0.97, up)) * sandK * smoothstep(-3.0, -1.8, h);
 	sand = mix(sand, sand * mix(vec3(0.72), reef_algae * 1.1, 0.4), apron);
 	c = mix(c, sand, sandK);
-	// (A painted look smooths the sand's ripples away.)
-	s.normal = normalize(mix(n, mix(nn, n, art_flatten()), sandK));
+	// (The minimal reef smooths the sand's ripples away.)
+	s.normal = n;
 	// Matte all over: rough rock and sand (no polish).
 	s.rough = mix(0.96, 0.98, sandK);
 	if (passage_clear_water) {
@@ -206,9 +205,6 @@ float reef_show_skin(inout ReefSkin s, ReefSkin nat, vec3 world, vec3 cam) {
 			: her_show_aura.xyz + vec3(0.0, 0.8, 0.0);
 		vec3 to = normalize(lamp - world);
 		float ndl = clamp(dot(nat.normal, to), 0.0, 1.0);
-		// (Watercolour, look 7: seen from straight overhead, the walls' tops face up, away from her; her light brings
-		// their wash out whole.)
-		if (reef_art == 7) ndl = 1.0;
 		vec3 lamp_tint = her_show_aura.w > 0.0 ? her_show_light : weapon_light_colour(her_show_light);
 		s.emission += nat.albedo * lamp_tint * lit * (0.3 + 0.7 * ndl) * 1.25;
 	}

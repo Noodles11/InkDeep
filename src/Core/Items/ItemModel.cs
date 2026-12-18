@@ -31,6 +31,8 @@ public enum Stat
     FireflyReturn,
     /// <summary>The lumens she can carry (PlaneRun.Carry, 0.263.0): she gathers no more once she holds this many.</summary>
     LumenCarry,
+    /// <summary>(0.348.0) How far past her body lumens' particles drift to her (PlaneRun.Magnet, SpeckTuning.Magnet).</summary>
+    LumenMagnet,
 }
 
 public enum StatOp { Add, Mult }

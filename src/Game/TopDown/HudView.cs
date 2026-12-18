@@ -193,7 +193,7 @@ public partial class HudView : Control
         var ts = font.GetStringSize(_banner, HorizontalAlignment.Left, -1, fs);
         var size = new Vector2(ts.X + 56f, 36f);
         // It drops in a short way to its place (never across the title or the boss's bar).
-        float rest = Margin + Top + (_bossShown > 0.01f ? 50f : _titleShown > 0.01f && !VisualStudy.Active ? 76f : 6f), hidden = rest - 22f;
+        float rest = Margin + Top + (_bossShown > 0.01f ? 50f : 6f), hidden = rest - 22f;
         float stay = _banners.Count > 0 ? BannerStayQueued : BannerStay;
         float y, a;
         if (_bannerAge < BannerIn)
@@ -214,17 +214,8 @@ public partial class HudView : Control
             y = Mathf.Lerp(rest, hidden, e);
             a = 1f - t * t;
         }
-        if (VisualStudy.Active)
-        {
-            var at = new Vector2(Size.X - ts.X - 28f, Size.Y - 24f + (1f - a) * 6f);
-            Outlined(font, at, _banner, fs, VisualStudy.Paper with { A = a * 0.72f }, a);
-            return;
-        }
-        var p = new Vector2((Size.X - size.X) * 0.5f, y);
-        DrawRect(new Rect2(p + new Vector2(0f, 3f), size), new Color(0f, 0f, 0f, 0.25f * a));
-        DrawRect(new Rect2(p, size), new Color(0.03f, 0.05f, 0.08f, 0.78f * a));
-        DrawRect(new Rect2(p + new Vector2(0f, size.Y - 2f), new Vector2(size.X, 2f)), new Color(1f, 0.85f, 0.55f, 0.85f * a));
-        DrawString(font, p + new Vector2((size.X - ts.X) * 0.5f, size.Y * 0.5f + ts.Y * 0.32f), _banner, HorizontalAlignment.Left, -1, fs, new Color(1f, 0.95f, 0.86f, a));
+        var at = new Vector2(Size.X - ts.X - 28f, Size.Y - 24f + (1f - a) * 6f);
+        Outlined(font, at, _banner, fs, VisualStudy.Paper with { A = a * 0.72f }, a);
     }
 
     /// <summary>The run's elapsed play time (it stands still while paused).</summary>
@@ -270,16 +261,7 @@ public partial class HudView : Control
     {
         float a = Mathf.Max(_titleShown, Overlay * Overlay * (3f - 2f * Overlay));
         if (a <= 0.01f) return;
-        if (VisualStudy.Active)
-        {
-            DrawPassageTitle(font, a);
-            return;
-        }
-        float drift = (1f - a) * -6f;
-        var ss = font.GetStringSize(_subtitle, HorizontalAlignment.Left, -1, 17);
-        Outlined(font, new Vector2((Size.X - ss.X) * 0.5f, Margin + 20f + Top + drift), _subtitle, 17, new Color(1f, 0.9f, 0.75f, 0.85f * a), a);
-        var ts = font.GetStringSize(_title, HorizontalAlignment.Left, -1, 34);
-        Outlined(font, new Vector2((Size.X - ts.X) * 0.5f, Margin + 58f + Top + drift), _title, 34, new Color(1f, 0.96f, 0.9f, a), a);
+        DrawPassageTitle(font, a);
     }
 
     void DrawPassageTitle(Font font, float alpha) => DrawPassageTitle(this, font, Size, _title, _subtitle, alpha);
@@ -473,7 +455,7 @@ public partial class HudView : Control
         {
             var jitter = new Vector2(Mathf.Sin(_time * 53f + i * 2.1f) + 0.5f * Mathf.Sin(_time * 87f + i * 5.3f),
                 Mathf.Sin(_time * 61f + i * 3.7f) + 0.5f * Mathf.Sin(_time * 79f + i * 1.3f)) * shake * 0.67f;
-            PixelHud.Text(this, start + new Vector2(i * 13f, -fs * 0.7f) + jitter, "!", col, 3f);
+            Outlined(font, start + new Vector2(i * 13f, 0f) + jitter, "!", fs, col);
         }
     }
 
@@ -506,8 +488,7 @@ public partial class HudView : Control
         float k2 = _pulse * _pulse;
         float counter = _adventure ? GaugeShell : CounterSize;
         // The adventure's counter shows only once she has a shell (or one is on its way).
-        // (0.336.0) The counter's own shell is the pixel sprite (DrawLumens); only those flying in are 3D.
-        _counterShell.Visible = false;
+        _counterShell.Visible = !_adventure || _shellsSeen || _flights.Count > 0;
         PlaceShell(_counterShell, ShellIcon, counter * (1f + 0.3f * k2), CounterLie);
         foreach (var f in _flights)
         {
@@ -545,8 +526,24 @@ public partial class HudView : Control
         }
     }
 
-    /// <summary>A light bomb as the HUD draws it (0.336.0): the pixel sprite, a violet orb with a gold-white X.</summary>
-    void DrawBombIcon(Vector2 c, float r, float alpha = 1f) => PixelHud.Sprite(this, c, PixelHud.Bomb, r * 0.25f, alpha);
+    /// <summary>A light bomb as the HUD draws it: a violet glow round a pale violet heart, a small gold-white X on it.</summary>
+    void DrawBombIcon(Vector2 c, float r, float alpha = 1f)
+    {
+        var violet = new Color(0.66f, 0.36f, 1f);
+        DrawCircle(c, r * 1.7f, violet with { A = 0.22f * alpha });
+        DrawCircle(c, r, violet with { A = alpha });
+        DrawCircle(c, r * 0.62f, new Color(0.86f, 0.72f, 1f, alpha));
+        float s = r * 0.42f;
+        var x = new Color(1f, 0.94f, 0.72f, alpha);
+        DrawLine(c + new Vector2(-s, -s), c + new Vector2(s, s), x, Mathf.Max(1.5f, r * 0.2f), true);
+        DrawLine(c + new Vector2(-s, s), c + new Vector2(s, -s), x, Mathf.Max(1.5f, r * 0.2f), true);
+    }
+
+    const float NumberBox = 140f;
+
+    /// <summary>A number drawn right-aligned to end at that x (its baseline at y).</summary>
+    void NumberEndingAt(Font font, float right, float y, string text, int size, Color color) =>
+        Outlined(this, font, new Vector2(right - NumberBox, y), text, size, color, 1f, HorizontalAlignment.Right, NumberBox);
 
     /// <summary>Her light bombs: the counter (swelling as one lands; those in flight not counted yet), and those flying to it.</summary>
     void DrawBombs(Font font, float iconRadius, int fontSize)
@@ -557,9 +554,8 @@ public partial class HudView : Control
         DrawBombIcon(at, iconRadius * (1f + 0.3f * k2));
         int shown = Mathf.Max(_bombs - _bombFlights.Count, 0);
         var bombColour = new Color(1f, 0.9f, 0.8f).Lerp(new Color(1f, 1f, 0.75f), k2);
-        float px = PixelHud.Px * fontSize / 19f * (1f + 0.3f * k2);
-        if (Stacked) PixelHud.TextEndingAt(this, at.X - iconRadius * 1.6f - 6f, at.Y, shown.ToString("00"), bombColour, px);
-        else PixelHud.TextFrom(this, at.X + iconRadius * 1.6f + 6f, at.Y, shown.ToString("00"), bombColour, px);
+        if (Stacked) NumberEndingAt(font, at.X - iconRadius - 7f, at.Y + fontSize * 0.36f + 2f * k2, shown.ToString(), (int)(fontSize * (1f + 0.3f * k2)), bombColour);
+        else Outlined(font, at + new Vector2(iconRadius + 6f, fontSize * 0.36f + 2f * k2), shown.ToString(), (int)(fontSize * (1f + 0.3f * k2)), bombColour);
         foreach (var f in _bombFlights)
         {
             if (f.Age < 0f) continue;
@@ -630,12 +626,11 @@ public partial class HudView : Control
             var at = ShellIcon;
             if (k2 > 0.01f) DrawCircle(at, 14f * (1f + 0.35f * k2), new Color(1f, 0.8f, 0.55f, 0.4f * k2));
             if (_ring > 0.01f) DrawArc(at, 12f * (1.3f + 2.2f * (1f - _ring)), 0f, Mathf.Tau, 40, new Color(1f, 0.92f, 0.7f, 0.8f * _ring * _ring), 2.5f * _ring + 0.5f, true);
-            string shells = Mathf.Max(_shells - InFlight, 0).ToString("00");
+            string shells = Mathf.Max(_shells - InFlight, 0).ToString();
+            int sfs = (int)(19f * (1f + 0.3f * k2));
             var shellColour = new Color(1f, 0.9f, 0.8f).Lerp(new Color(1f, 1f, 0.75f), k2);
-            PixelHud.Sprite(this, at, PixelHud.Shell, 2f * (1f + 0.3f * k2));
-            float px = PixelHud.Px * (1f + 0.3f * k2);
-            if (Stacked) PixelHud.TextEndingAt(this, at.X - 19f, at.Y, shells, shellColour, px);
-            else PixelHud.TextFrom(this, at.X + 19f, at.Y, shells, shellColour, px);
+            if (Stacked) NumberEndingAt(font, at.X - 17f, at.Y + 7f + 2f * k2, shells, sfs, shellColour);
+            else Outlined(font, at + new Vector2(16f, 7f + 2f * k2), shells, sfs, shellColour);
         }
     }
 
@@ -702,7 +697,7 @@ public partial class HudView : Control
         // The boss's health, top centre.
         if (_bossShown > 0.01f)
         {
-            bool passage = VisualStudy.Active;
+            const bool passage = true;
             float bw = passage ? 264f : 380f, bh = passage ? 4f : 12f;
             int labelSize = passage ? 13 : 16;
             var b = new Vector2((Size.X - bw) * 0.5f, Margin + 26f + Top);
@@ -756,8 +751,7 @@ public partial class HudView : Control
             if (_ring > 0.01f) DrawArc(c, size * (1.3f + 2.2f * (1f - _ring)), 0f, Mathf.Tau, 40, new Color(1f, 0.92f, 0.7f, 0.8f * _ring * _ring), 2.5f * _ring + 0.5f, true);
             // Shells still in flight are not counted yet.
             int shown = Mathf.Max(_shells - InFlight, 0);
-            PixelHud.Sprite(this, c, PixelHud.Shell, 3f * (1f + 0.3f * k2));
-            PixelHud.TextFrom(this, c.X + 26f, c.Y, shown.ToString("00"), col, PixelHud.Px * fontSize / 19f);
+            Outlined(font, c + new Vector2(26f, 8f + 3f * k2), shown.ToString(), fontSize, col);
             DrawBombs(font, 11f, 26);
         }
 

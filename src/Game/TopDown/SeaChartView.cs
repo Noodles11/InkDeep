@@ -37,7 +37,7 @@ public partial class SeaChartView : Control
 
     public override void _Ready()
     {
-        if (OctoShoots.Game.Fx.ArtLook.IsMinimal) Material = OctoShoots.Game.Ui.DrawerStyle.Paper;
+        Material = OctoShoots.Game.Ui.DrawerStyle.Paper;
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
     }

@@ -34,8 +34,6 @@ public partial class ReefStreamer : Node3D
     bool _reset;
     Func<long, long, long, IReadOnlyList<ReefField.Nudge>> _nudges = (_, _, _) => Array.Empty<ReefField.Nudge>();
     ShaderMaterial? _material;
-    readonly bool _meshComparison = OS.GetCmdlineUserArgs().Contains("--paper-mesh");
-    readonly bool _spatialPaper = OS.GetCmdlineUserArgs().Contains("--paper-spatial");
     PaperSeaCanvas? _canvas;
     bool _canvasActive, _nativeTerrain;
     public bool ReducedParallax { get; set; }
@@ -159,7 +157,7 @@ public partial class ReefStreamer : Node3D
 
     public void SetDecorPortal(Vector4 portal)
     {
-        if (!ArtLook.IsMinimal || _decorPortal == portal) return;
+        if (_decorPortal == portal) return;
         _decorPortal = portal;
         foreach (var decor in _decor.Values) SetDecorPortal(decor);
     }
@@ -404,7 +402,7 @@ public partial class ReefStreamer : Node3D
             double cutoff = _cutoff;
             var nudges = _nudges;
             var finite = _finite;
-            bool paper = OctoShoots.Game.Fx.ArtLook.IsMinimal && !_meshComparison;
+            const bool paper = true;
             _jobs[key] = new Job(key, _version, Task.Run(() => Build(key, seed, cutoff, nudges, above, below, finite, paper)));
             _columns.Add((key.X, key.Z));
         }
@@ -578,7 +576,7 @@ public partial class ReefStreamer : Node3D
             _canvas?.RemoveTile(key);
             old.Node.QueueFree();
         }
-        if (built.Paper && !_spatialPaper && OctoShoots.Game.Fx.VisualStudy.Active)
+        if (built.Paper)
         {
             if (_canvas is null)
             {

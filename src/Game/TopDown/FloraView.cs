@@ -62,8 +62,12 @@ public partial class FloraView : Node3D
         RenderPriority = 3,
     };
 
-    static MeshInstance3D Mesh(Mesh mesh, Material m, Vector3 at) =>
-        new() { Mesh = mesh, MaterialOverride = m, Position = at, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+    static MeshInstance3D Mesh(Mesh mesh, Material m, Vector3 at)
+    {
+        var plant = new MeshInstance3D { Mesh = mesh, MaterialOverride = m, Position = at, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        if (m is ShaderMaterial) PaperOpaqueCanvas.Track(plant);
+        return plant;
+    }
 
     public void Show(PlaneWorld world)
     {

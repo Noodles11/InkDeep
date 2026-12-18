@@ -39,6 +39,7 @@ public sealed class StatBlock
         s[Stat.DashCooldown] = 1f;
         s[Stat.Glow] = 1f;
         s[Stat.LumenCarry] = OctoShoots.Core.Plane.LumenCarryTuning.Base;
+        s[Stat.LumenMagnet] = OctoShoots.Core.Plane.SpeckTuning.Magnet;
         s[Stat.EnemyShotSpeed] = 1f;
         s[Stat.Knockback] = 1f;
         s[Stat.Regen] = 0f;

@@ -106,6 +106,9 @@ public sealed class PlaneRun
     /// <summary>The lumens she can carry (Stat.LumenCarry: 2, and half a lumen more a level at the well).</summary>
     public float Carry => Loadout.Stats[Stat.LumenCarry];
 
+    /// <summary>(0.348.0) How far past her body lumens' particles drift to her (Stat.LumenMagnet, raised at the well).</summary>
+    public float Magnet => Loadout.Stats[Stat.LumenMagnet];
+
     /// <summary>
     /// Her light's energy (PlaneSpecks.cs): the light specks she has gathered and not yet spent, a float (a speck may be
     /// worth more or less than one).

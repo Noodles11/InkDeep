@@ -82,12 +82,6 @@ public sealed record ReefLook
         };
     }
 
-    /// <summary>
-    /// The game's look (docs/VISUAL-SHOWCASE.md): every depth painted in the Blue Hollow's deep clear blue, lighter and
-    /// sunnier toward the top, darker and more hers toward the bottom (each depth keeps its name). False (`--showcase=0`):
-    /// the drawn palettes of the depths below.
-    /// </summary>
-    public static bool Painted = true;
 
     static readonly ReefLook?[] PaintedLooks = new ReefLook?[16];
 
@@ -98,7 +92,6 @@ public sealed record ReefLook
     public static ReefLook For(int depth)
     {
         depth = System.Math.Min(6, 2 + (System.Math.Max(1, depth) - 1) / 2);
-        if (!Painted) return Drawn(depth);
         int at = System.Math.Clamp(depth, 0, PaintedLooks.Length - 1);
         if (PaintedLooks[at] is { } made) return made;
         // Depth 3 to the player (code 4) is the Blue Hollow itself; up to three depths either side reach the ends.
@@ -130,14 +123,14 @@ public sealed record ReefLook
         Sand = C("5a5863"), Rock = C("393a49"), SunEnergy = 0f, AmbientEnergy = 0f, Caustics = 0f,
     };
 
-    static readonly System.Collections.Generic.Dictionary<(OctoShoots.Core.Run.Biome, int, bool), ReefLook> BiomeLooks = new();
+    static readonly System.Collections.Generic.Dictionary<(OctoShoots.Core.Run.Biome, int), ReefLook> BiomeLooks = new();
 
     public static ReefLook ForBiome(OctoShoots.Core.Run.Biome biome, int depth)
     {
         if (biome == OctoShoots.Core.Run.Biome.SunlitReef) return For(depth);
         lock (BiomeLooks)
         {
-            if (BiomeLooks.TryGetValue((biome, depth, Painted), out var made)) return made;
+            if (BiomeLooks.TryGetValue((biome, depth), out var made)) return made;
             var own = biome switch
             {
                 OctoShoots.Core.Run.Biome.KelpForest => Kelp,
@@ -148,8 +141,8 @@ public sealed record ReefLook
                 _ => Ruins,
             };
             // (Its hue whole: the biome's own grade, not halfway.)
-            var look = (Painted ? Blend(For(depth), own, BiomeShare) : own) with { Name = OctoShoots.Core.Run.Biomes.Name(biome), Grade = own.Grade };
-            return BiomeLooks[(biome, depth, Painted)] = look;
+            var look = Blend(For(depth), own, BiomeShare) with { Name = OctoShoots.Core.Run.Biomes.Name(biome), Grade = own.Grade };
+            return BiomeLooks[(biome, depth)] = look;
         }
     }
 
@@ -422,7 +415,7 @@ public sealed record ReefLook
         env.FogDensity = 0.0015f + 0.006f * Menace;
         env.AdjustmentEnabled = true;
         env.AdjustmentContrast = Contrast;
-        env.AdjustmentSaturation = OctoShoots.Game.Fx.ArtLook.IsDrawn ? 1.12f : 1f;
+        env.AdjustmentSaturation = 1f;
         env.AdjustmentBrightness = Brightness;
     }
 

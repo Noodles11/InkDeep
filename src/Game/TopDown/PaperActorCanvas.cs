@@ -14,8 +14,8 @@ public partial class PaperActorCanvas : CanvasLayer
     internal const Mesh.ArrayFormat HeightAndStyle = Mesh.ArrayFormat.FlagUse2DVertices |
         (Mesh.ArrayFormat)((ulong)Mesh.ArrayCustomFormat.RgbFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift);
     static readonly StringName Sources = "paper_actor_sources";
-    internal static bool Requested { get; } = Array.IndexOf(OS.GetCmdlineUserArgs(), "--canvas-actors") >= 0
-        && Array.IndexOf(OS.GetCmdlineUserArgs(), "--spatial-actors") < 0;
+    /// <summary>The paper canvases need a RenderingDevice (none headless).</summary>
+    internal static bool Requested { get; } = RenderingServer.GetRenderingDevice() is not null;
     static readonly bool Profile = Array.IndexOf(OS.GetCmdlineUserArgs(), "--dbg-perf") >= 0;
     static readonly string[] ShellUniforms = { "pull", "swim", "tear", "seed", "red", "wake", "rating", "fade", "hit", "backwake", "core_look", "core_spots", "dash_cue" };
     static readonly string[] MoteUniforms = { "radius", "bright", "clip", "red", "indigo", "bomb", "flash", "dormant", "cut", "rating", "hue" };
@@ -55,6 +55,14 @@ public partial class PaperActorCanvas : CanvasLayer
         ["hollow_moon_strands"] = new(Family.Ribbon, Geometry.Xz, 3, "canvas_hollow_moon_strands", NoUniforms, MoonStrandPaint),
         ["boss_paper_alpha"] = new(Family.EffectSurface, Geometry.EffectSurface, 1, "canvas_boss_alpha", NoUniforms, ["paint"]),
         ["boss_paper_add"] = new(Family.EffectSurface, Geometry.EffectSurface, 1, "canvas_boss_add", NoUniforms, ["paint"]),
+        ["paper_scenery_unshaded_alpha"] = new(Family.EffectSurface, Geometry.EffectSurface, 1, "canvas_scenery_alpha",
+            NoUniforms, ["paint", "vertex_colour", "glow", "glow_energy"]),
+        ["paper_scenery_add"] = new(Family.EffectSurface, Geometry.EffectSurface, 1, "canvas_scenery_add",
+            NoUniforms, ["paint", "vertex_colour", "glow", "glow_energy"]),
+        ["pearl_floor_light"] = new(Family.EffectSurface, Geometry.EffectSurface, 0, "canvas_pearl_floor_light",
+            NoUniforms, ["glow_pos", "glow_c0", "glow_c1", "glow_c2", "glow_seed", "glow_strength", "facing", "half_angle", "edge", "reach"]),
+        ["seal_emblem"] = new(Family.EffectSurface, Geometry.EffectSurface, 1, "canvas_seal_emblem", NoUniforms,
+            ["fill", "flash", "fade", "light_color", "shape", "ember"]),
         ["corruption_orb"] = new(Family.EffectSurface, Geometry.EffectSurface, 2, "canvas_corruption_orb",
             ["ember", "wobble", "seed", "swell", "fade", "ember_tint", "skin", "aim", "pull", "bud", "drip", "hit", "worn"],
             ["ember_color", "rim_color"]),
@@ -71,6 +79,7 @@ public partial class PaperActorCanvas : CanvasLayer
         public bool Taken, Projected;
         public float EffectExtent;
         public Rect2? EffectBounds;
+        public Transform3D? EffectPose;
         public GeometryInstance3D.ShadowCastingSetting? Shadow;
     }
 
@@ -87,7 +96,12 @@ public partial class PaperActorCanvas : CanvasLayer
     internal bool ProjectTitle { get; init; }
     PaperSceneDepth? _sceneDepth;
     ulong? _sheetFrame;
+    ulong? _opaqueFrame;
+    Texture2D? _opaqueDepth;
+    Vector4 _opaqueRect, _opaqueSample;
+    bool _opaquePublished;
     bool _sceneDepthActive;
+    bool _depthRequested;
     bool _projected, _depthPublished;
     Vector2 _sceneRange;
     Transform2D _lastView;
@@ -114,12 +128,38 @@ public partial class PaperActorCanvas : CanvasLayer
     }
 
     internal void UseSheetsThisFrame() => _sheetFrame = Engine.GetProcessFrames();
+    internal void UseOpaqueDepthThisFrame(Texture2D depth, Vector4 rect, Vector4 sample)
+    {
+        _opaqueFrame = Engine.GetProcessFrames();
+        _opaqueRect = rect;
+        _opaqueSample = sample;
+        if (_opaqueDepth != depth)
+        {
+            _opaqueDepth = depth;
+            _opaquePublished = false;
+        }
+    }
+
+    void PublishOpaqueDepth(bool active)
+    {
+        if (active)
+        {
+            RenderingServer.GlobalShaderParameterSet(SN.Of("paper_actor_opaque_rect"), _opaqueRect);
+            RenderingServer.GlobalShaderParameterSet(SN.Of("paper_actor_opaque_sample"), _opaqueSample);
+        }
+        if (active == _opaquePublished) return;
+        if (active && !_opaquePublished && _opaqueDepth is not null)
+            RenderingServer.GlobalShaderParameterSet(SN.Of("paper_actor_opaque_depth"), _opaqueDepth);
+        RenderingServer.GlobalShaderParameterSet(SN.Of("paper_actor_use_opaque_depth"), active);
+        _opaquePublished = active;
+    }
 
     void Frame(Transform2D screenFromWorld, bool fromScene)
     {
         if (_current != this)
         {
             _depthPublished = false;
+            _opaquePublished = false;
             _sceneRange = new Vector2(float.NaN, float.NaN);
         }
         if (_current != this || _sceneDepthActive != fromScene)
@@ -161,21 +201,24 @@ public partial class PaperActorCanvas : CanvasLayer
     {
         _current = null;
         RenderingServer.GlobalShaderParameterSet(SN.Of("paper_actor_use_scene_depth"), false);
+        RenderingServer.GlobalShaderParameterSet(SN.Of("paper_actor_use_opaque_depth"), false);
     }
 
     public override void _Process(double delta)
     {
         var viewport = GetViewport();
         var camera = Camera;
-        bool current = ArtLook.IsMinimal && camera == viewport.GetCamera3D();
+        bool current = camera == viewport.GetCamera3D();
         bool overhead = current && PaperCameraFrame.Supports(camera);
         bool projected = current && (ProjectTitle || !overhead);
         bool sheets = !projected && overhead && _sheetFrame == Engine.GetProcessFrames();
         bool needSceneDepth = !projected && overhead && !sheets;
-        if (_sceneDepth is not null) _sceneDepth.Enabled = needSceneDepth ||
-            (projected && (!_sceneDepth.Ready || _projectedBatchFrame == Engine.GetProcessFrames()));
+        bool opaque = sheets && _opaqueFrame == Engine.GetProcessFrames();
+        bool captureDepth = needSceneDepth ||
+            (projected && _sceneDepth is { } depth && (!depth.Ready || _projectedBatchFrame == Engine.GetProcessFrames()));
         if (!current || (needSceneDepth && _sceneDepth is not { Ready: true }))
         {
+            EnableDepth(captureDepth);
             Stop();
             return;
         }
@@ -183,6 +226,9 @@ public partial class PaperActorCanvas : CanvasLayer
             foreach (var batch in _batches.Values) batch.Hide();
         _projected = projected;
         Frame(projected ? Transform2D.Identity : PaperCameraFrame.From(camera, LevelMap.SwimBand).ScreenFromWorld, needSceneDepth);
+        PublishOpaqueDepth(opaque);
+        if (opaque) UpdateSceneRange();
+        if (projected) UpdateEffectView();
         uint mask = camera.CullMask;
         var eye = camera.GlobalBasis;
         bool? effectDepthAvailable = null;
@@ -199,17 +245,20 @@ public partial class PaperActorCanvas : CanvasLayer
                 if (draw is not null) Restore(source, draw);
                 continue;
             }
-            bool projectedSurface = projected && style.Family is Family.Stroke or Family.Shard or Family.ArmGhost;
-            if ((style.Geometry == Geometry.EffectSurface || projectedSurface)
-                && (effectDepthAvailable ??= ShareEffectDepth()) != true)
+            if (style.Geometry == Geometry.EffectSurface || projected && (ProjectsSurface(style) || style.Shader == "canvas_clementine_trail"))
             {
-                if (draw is not null) Restore(source, draw);
-                continue;
+                captureDepth = true;
+                if ((effectDepthAvailable ??= ShareEffectDepth()) != true)
+                {
+                    if (draw is not null) Restore(source, draw);
+                    continue;
+                }
             }
             draw ??= AddDraw(source);
-            if (projected && style.Family is Family.Spark or Family.Mote) _sceneDepth!.Enabled = true;
+            if (projected && style.Family is Family.Spark or Family.Mote) captureDepth = true;
             Sync(source, mesh, material, style, draw, eye);
         }
+        EnableDepth(captureDepth);
         _gone.Clear();
         foreach (var (source, draw) in _draws)
         {
@@ -232,7 +281,10 @@ public partial class PaperActorCanvas : CanvasLayer
         foreach (var key in _closedBatches) _batches.Remove(key);
     }
 
-    bool CanProject(Style style) => style.Family is Family.Bell or Family.EffectSurface or Family.Stroke or Family.Shard or Family.ArmGhost ||
+    static bool ProjectsSurface(Style style) => style.Family is Family.Stroke or Family.Shard or Family.ArmGhost or Family.MoonBell ||
+        style.Shader == "canvas_hollow_moon_strands";
+
+    bool CanProject(Style style) => style.Family is Family.Bell or Family.EffectSurface || ProjectsSurface(style) ||
         style.Shader == "canvas_clementine_trail" ||
         (style.Family is Family.Spark or Family.Mote && _depthPublished);
 
@@ -320,6 +372,7 @@ public partial class PaperActorCanvas : CanvasLayer
             if (draw.EffectBounds.HasValue)
                 RenderingServer.CanvasItemSetCustomRect(item.GetCanvasItem(), false);
             draw.EffectBounds = null;
+            draw.EffectPose = null;
             draw.SourceMesh = null;
             item.ZIndex = style.Order;
         }
@@ -359,8 +412,7 @@ public partial class PaperActorCanvas : CanvasLayer
             z = basis.Y;
             x = new Vector3(-z.Z, 0f, z.X);
         }
-        item.Transform = new Transform2D(Xz(x), Xz(z), Xz(pose.Origin));
-        if (style.Geometry == Geometry.EffectSurface || (_projected && style.Family is Family.Stroke or Family.Shard or Family.ArmGhost))
+        if (style.Geometry == Geometry.EffectSurface || (_projected && ProjectsSurface(style)))
             PlaceEffect(draw, pose);
         else if (_projected)
         {
@@ -395,11 +447,11 @@ public partial class PaperActorCanvas : CanvasLayer
             else
             {
                 item.Transform = Transform2D.Identity;
-                draw.Ink!.SetShaderParameter(SN.Of("actor_view_projection"),
-                    Camera.GetCameraProjection() * new Projection(Camera.GetCameraTransform().AffineInverse()));
-                draw.Ink.SetShaderParameter(SN.Of("actor_view_pixels"), GetViewport().GetVisibleRect().Size);
+                draw.Ink!.SetShaderParameter(SN.Of("actor_view_projection"), _effectView.Clip);
+                draw.Ink.SetShaderParameter(SN.Of("actor_view_pixels"), _effectView.Pixels);
             }
         }
+        else item.Transform = new Transform2D(Xz(x), Xz(z), Xz(pose.Origin));
         if (style.Geometry == Geometry.Shell)
         {
             float morph = draw.BlendShapes == 0 ? 0f : source.GetBlendShapeValue(0);

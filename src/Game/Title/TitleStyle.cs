@@ -13,16 +13,16 @@ namespace OctoShoots.Game.Title;
 /// </summary>
 public static class TitleStyle
 {
-    public static readonly Color Pearl = VisualStudy.Active ? VisualStudy.Paper : new Color(1f, 0.98f, 0.957f);
-    public static readonly Color Coral = VisualStudy.Active ? VisualStudy.Accent : new Color(1f, 0.478f, 0.42f);
+    public static readonly Color Pearl = VisualStudy.Paper;
+    public static readonly Color Coral = VisualStudy.Accent;
     public static readonly Color Mint = new(0.435f, 0.89f, 0.757f);
     public static readonly Color Butter = new(1f, 0.82f, 0.4f);
-    public static readonly Color Ink = VisualStudy.Active ? VisualStudy.Panel : new Color(0.231f, 0.122f, 0.169f);
+    public static readonly Color Ink = VisualStudy.Panel;
     public static readonly Color Deep = new(0.055f, 0.196f, 0.216f);
     /// <summary>Muted ink on a card, and muted pearl on the water.</summary>
     public static readonly Color InkSoft = new(0.54f, 0.35f, 0.4f);
     public static readonly Color WaterSoft = new(0.78f, 0.88f, 0.88f);
-    public static readonly Color Rule = VisualStudy.Active ? VisualStudy.Rule : new Color(1f, 0.85f, 0.82f);
+    public static readonly Color Rule = VisualStudy.Rule;
 
     const string Fonts = "res://assets/fonts/";
     static Font? _display, _body, _bold, _italic, _mono, _slim, _symbols;

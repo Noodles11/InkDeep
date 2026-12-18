@@ -16,6 +16,15 @@ void fragment() {
     float depth_fraction = 2.0 * COLOR.a - 1.0;
     float tile_y = reef_plane_y - depth_fraction * reef_view.x + grid_point.y * REEF_VERTICAL_CELL;
     // The classification and exact contour use the same sheet coordinate from UV.x.
-    if (solid < 0.5 && reef_section_density_smooth(density_field, grid_point, tile_y) < 0.0) discard;
-    COLOR = vec4(depth_fraction, 0.0, 0.0, 1.0);
+    float density = solid < 0.5 ? reef_section_density_smooth(density_field, grid_point, tile_y) : 1e3;
+    float slope = max(fwidth(density), 1e-5); // (Before the discard: derivatives need the whole quad.)
+    if (density < 0.0) discard;
+    // (0.341.0) Its shoreline, as on the sheets over her plane (paper_sea_layer_above): a line about 1.5 px wide along the
+    // contour, half seen, coming in over the first step under her plane so a sheet sinking past it does not pop. Carried
+    // in the alpha over 1 (every reader tests alpha > 0.5; the veils over her add none), so only the rock's paint reads it
+    // (reef_layer_colour_lined) and nothing swimming over it is struck through.
+    // (0.350.0) The lower the sheet, the wider its line (the higher ones thinner: half again as wide at the bottom).
+    float width = mix(1.0, 1.5, clamp(depth_fraction, 0.0, 1.0));
+    float line = 0.5 * smoothstep(0.0, 0.097, depth_fraction) * (1.0 - smoothstep(0.8 * width, 1.6 * width, density / slope));
+    COLOR = vec4(depth_fraction, 0.0, 0.0, 1.0 + line);
 }

@@ -6,14 +6,22 @@ uniform bool illuminated;
 uniform bool paper_ribbon = false;
 varying vec3 world_at;
 #ifdef PAPER_CANVAS
-#include "res://assets/shaders/paper_actor_occlusion.gdshaderinc"
+#include "res://assets/shaders/paper_effect_surface.gdshaderinc"
 varying vec2 strand_style;
 #endif
 
 void vertex() {
 #ifdef PAPER_CANVAS
-	vec2 at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
-	world_at = vec3(at.x, CUSTOM0.x, at.y);
+	if (projected_view) {
+		EffectProjection surface = effect_project(vec3(VERTEX.x, CUSTOM0.x, VERTEX.y), vec3(0.0, 1.0, 0.0), MODEL_MATRIX[3].xy);
+		VERTEX = surface.canvas;
+		effect_position = surface.world;
+		effect_depth = surface.depth;
+		world_at = surface.world;
+	} else {
+		vec2 at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+		world_at = vec3(at.x, CUSTOM0.x, at.y);
+	}
 	strand_style = CUSTOM0.yz;
 #else
 	if (paper_ribbon) VERTEX = vec3(VERTEX.x, CUSTOM0.x, VERTEX.y);
@@ -26,7 +34,7 @@ void fragment() {
 	float crosswise = abs(UV.y * 2.0 - 1.0);
 	float lit = illuminated ? clamp(max(her_reveal(world_at), her_reach(world_at)), 0.0, 1.0) : 0.0;
 #ifdef PAPER_CANVAS
-	if (paper_actor_hidden(SCREEN_UV, world_at.y)) discard;
+	if (projected_view ? effect_hidden(SCREEN_UV) : paper_actor_hidden(SCREEN_UV, world_at.y)) discard;
 	vec2 style = strand_style;
 #else
 	vec2 style = UV2;

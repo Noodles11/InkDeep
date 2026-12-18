@@ -73,7 +73,9 @@ to the intensity reaching the water and reef. The cone's middle reaches farther 
 (0.210.0). The wall's density above and below the swim plane gives the patch its shape, and a soft glow spreads from
 the lit edge. Clementine and the glowing cores remain visible under a roof. Exposure to the sky keeps the usual reef brightness.
 Loose lumens and dormant Murkling cores scatter warm light into a small pool in roofed and open water (0.214.0).
-The point-light mask follows each dot and clips its light at obstacles.
+The point-light mask follows each dot and clips its light at obstacles. The paper renderer sends those ray stops to
+the GPU, which blends the colours and intensities on the swim plane. The beam and crystals keep their existing
+shadow and edge falloff.
 Warm gold scattering shows the full cone and its soft shoulders in brighter water (0.212.0). The visible beam, the
 darkness mask and the wall contact share ray stops traced along the rounded reef contour each simulation tick.
 At a corner, the renderer blends the visibility of nearby rays so their shadows soften without a wedge of light

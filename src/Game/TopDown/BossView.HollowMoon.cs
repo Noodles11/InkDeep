@@ -4,6 +4,7 @@ using OctoShoots.Core.Bosses;
 using OctoShoots.Core.Gen.TopDown;
 using OctoShoots.Core.Plane;
 using OctoShoots.Game.Fx;
+using OctoShoots.Game.TopDown.Bosses;
 using SVec = System.Numerics.Vector2;
 
 namespace OctoShoots.Game.TopDown;
@@ -42,7 +43,8 @@ public partial class HollowMoonView : Node3D
 
     public void Sync(PlaneBoss boss, HollowMoonState moon, float dt, Camera3D? camera, bool planar)
     {
-        _bell.SyncHollowMoon(boss, moon, dt, camera, planar);
+        bool paperBody = planar || (PaperActorCanvas.Requested && BossSurfaces.Active(camera, projected: true));
+        _bell.SyncHollowMoon(boss, moon, dt, camera, paperBody);
         _warning.ClearSurfaces();
         _marks.Clear();
         bool warning = !boss.Freed && boss.Act == BossAct.Telegraph;

@@ -163,7 +163,11 @@ public partial class SealView : Node3D
             material.SetShaderParameter(SN.Of("ember"), 1f);
         }
         var mesh = new MeshInstance3D { Mesh = PaperScenery.Commit(st), MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-        if (PaperScenery.Active) mesh.SetInstanceShaderParameter(PaperScenery.Height, true);
+        if (PaperScenery.Active)
+        {
+            mesh.SetInstanceShaderParameter(PaperScenery.Height, true);
+            PaperActorCanvas.Track(mesh);
+        }
         // In the wall's own frame (both are laid out in the level's metres), so it rises and sinks with it.
         if (level.SealWall(seal.Rock.Center) is { } wall)
         {
