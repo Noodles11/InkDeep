@@ -24,6 +24,8 @@ superseded designs (history only, never rules).
 
 ## Bosses (standing rules)
 
+- **The Hollow Moon (depth 11) is the one boss.** Depths 1–10 have no bosses since 0.358.0: elite Murklings take
+  their place (GAME.md §6 Elites). The rules below hold for any boss.
 - **Every boss holds a corrupted pearl.** It is what makes the boss attack and "be evil". Beating a boss is always a
   matter of finding that pearl and illuminating it with her light: it is the boss's only weak spot
   (`PlaneBoss.PearlAt`), possibly reachable only at certain moments (Queen Clam: while her shell is open).

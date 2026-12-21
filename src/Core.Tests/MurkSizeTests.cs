@@ -82,13 +82,13 @@ public class MurkSizeTests
         var sizes = Enumerable.Range(0, 1000).Select(i => MurkSizeTuning.FullOf(i * 0.1f)).ToList();
         Assert.All(sizes, s => Assert.InRange(s, MurkSizeTuning.Least, MurkSizeTuning.Most));
         var grades = sizes.Select(MurkSizeTuning.GradeOf).ToList();
-        int lesser = grades.Count(g => g == MurkGrade.Lesser), regular = grades.Count(g => g == MurkGrade.Regular), elite = grades.Count(g => g == MurkGrade.Elite);
+        int lesser = grades.Count(g => g == MurkGrade.Lesser), regular = grades.Count(g => g == MurkGrade.Regular), elite = grades.Count(g => g == MurkGrade.Big);
         Assert.True(regular > lesser && lesser > elite && elite > 50, $"{lesser} {regular} {elite}");
 
         var (w, m, _, _) = Budded();
         Assert.True(m.Sized);
         Assert.Equal(MurkSizeTuning.GradeOf(m.Full), m.Grade);
-        Assert.Equal(m.Full, m.Radius, 3);
+        Assert.Equal(m.Full * MurkSizeTuning.BodyShare, m.Radius, 3);
     }
 
     [Fact]
@@ -106,7 +106,7 @@ public class MurkSizeTests
         m.Corruption.Value = m.Corruption.Max * 0.5f;
         Step(w, m, at, d, false);
         Assert.Equal(0.5f, m.CoreFill, 2);
-        Assert.Equal(0.6f, m.Radius, 2);
+        Assert.Equal(0.6f * MurkSizeTuning.BodyShare, m.Radius, 2);
         Assert.Equal(m.Radius, m.Body, 4);
     }
 
@@ -117,7 +117,7 @@ public class MurkSizeTests
         for (int i = 0; i < 20 * PlaneWorld.TickRate && m.Alive; i++)
         {
             Step(w, m, at, d, true);
-            Assert.Equal(0.5f, m.Radius, 2);
+            Assert.Equal(0.5f * MurkSizeTuning.BodyShare, m.Radius, 2);
         }
         Assert.False(m.Alive);
         Assert.Equal(1f, m.CoreFill);
@@ -138,7 +138,7 @@ public class MurkSizeTests
         for (int i = 0; i < 6 * PlaneWorld.TickRate; i++) Step(w, m, at, d, false);
         Assert.Equal(m.Corruption.Max, m.Corruption.Value, 2);
         Assert.Equal(0f, m.CoreFill, 2);
-        Assert.Equal(0.6f, m.Radius, 2);
+        Assert.Equal(0.6f * MurkSizeTuning.BodyShare, m.Radius, 2);
     }
 
     [Theory]
@@ -207,14 +207,17 @@ public class MurkSizeTests
             LumenGrowth = true, RubyMurklings = true, BeamOnly = true, Glow = false,
         });
         world.Step(default);
-        Assert.Equal(radius, murk.Radius);
-        Assert.Equal(radius, murk.Body);
-        Assert.Equal(1.35f, murk.ShellRadius, 4);
+        Assert.Equal(radius * MurkSizeTuning.BodyShare, murk.Radius, 4);
+        Assert.Equal(radius * MurkSizeTuning.BodyShare, murk.Body, 4);
+        // (0.354.0) A regular one's shell is twice her radius.
+        Assert.Equal(2f * world.Radius, murk.ShellRadius, 2);
+        // (0.354.0) A regular one's ram on the first depth takes about 0.07 of a lumen.
+        Assert.Equal(0.07f, MurkStrikeTuning.DashDamage * world.MurklingDamageScale(murk) / LumenTuning.Hp, 3);
         Assert.Equal(BlightTuning.MurkCorruption, murk.Corruption.Max, 4);
         Assert.Equal(1f, world.MurklingDamageScale(murk), 4);
         Assert.Equal(BlightTuning.ClingDrain, world.MurklingDrainRate(murk), 4);
 
-        world.DebugBurst(murk.Position + Vector2.UnitY * 1.15f, 0f, 2f);
+        world.DebugBurst(murk.Position + Vector2.UnitY * 0.6f, 0f, 2f);
         Assert.Equal(BlightTuning.MurkCorruption - 2f, murk.Corruption.Value, 4);
     }
 
@@ -395,11 +398,11 @@ public class MurkSizeTests
     }
 
     [Fact]
-    public void Her_dash_breaks_an_elite_ones_pull()
+    public void Her_dash_breaks_a_big_ones_pull()
     {
         var (w, m, away) = Puller();
         float was = Vector2.Distance(w.Player.Position, m.Position);
-        for (int i = 0; i < PlaneWorld.TickRate / 2; i++) w.Step(new PlaneInput { Move = away, Dash = i == 0, DashHeld = true });
+        for (int i = 0; i < PlaneWorld.TickRate / 2; i++) w.Step(new PlaneInput { Move = away, Dash = i == 0 });
         Assert.True(Vector2.Distance(w.Player.Position, m.Position) > was + 2f, "her dash did not get her out");
     }
 
@@ -428,7 +431,7 @@ public class MurkSizeTests
     public void The_magnet_alternates_its_power_stroke_between_the_two_ends()
     {
         var (w, m) = MurklingInOpenWater(1.35f, 18f);
-        m.Grade = MurkGrade.Elite;
+        m.Grade = MurkGrade.Big;
         var start = m.Position;
         float range = MurkStrikeTuning.PullReach(m.Full) + 2f;
         bool right = false, left = false;
@@ -454,7 +457,7 @@ public class MurkSizeTests
         (float Travel, float Force) Stroke(bool dormant)
         {
             var (w, m) = MurklingInOpenWater(1.35f, 18f, new PlaneOptions { Boss = War.Boss, RubyMurklings = dormant });
-            m.Grade = MurkGrade.Elite;
+            m.Grade = MurkGrade.Big;
             float travel = 0f, force = 0f;
             for (int tick = 0; tick < MagnetMotion.StrokeSeconds * PlaneWorld.TickRate; tick++)
             {
@@ -476,7 +479,7 @@ public class MurkSizeTests
     public void Each_magnet_morph_takes_a_second_and_overshoots_with_paddles_tucked()
     {
         var (w, m) = MurklingInOpenWater(1.35f, 4f);
-        m.Grade = MurkGrade.Elite;
+        m.Grade = MurkGrade.Big;
         var start = m.Position;
         var near = w.Player.Position;
         var far = start + Vector2.UnitX * (MurkStrikeTuning.PullReach(m.Full) + 2f);

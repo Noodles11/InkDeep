@@ -1,6 +1,8 @@
 shader_type canvas_item;
 render_mode blend_premul_alpha;
 
+// (0.380.0) The title's beams keep their even light (beam_reach is the reef's).
+#define BEAM_NO_REACH
 #include "res://assets/shaders/reef_beam_contact.gdshaderinc"
 #include "res://assets/shaders/murkling_wake.gdshaderinc"
 #include "res://assets/shaders/menu_dissolve.gdshaderinc"

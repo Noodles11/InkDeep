@@ -48,7 +48,7 @@ public class BlastTests
 
         w.FlashBlast(at - Vector2.UnitX * 1.5f, 2.5f);
         Hold(1);
-        Assert.True(murk.Illuminated, "the flash reveals it as any light does");
+        Assert.True(murk.Illuminated, "her blast's flash is her light: it reveals it");
         Assert.False(murk.Activated, "too brief to wake it");
 
         Hold((int)MathF.Ceiling(BlastTuning.Out * PlaneWorld.TickRate));

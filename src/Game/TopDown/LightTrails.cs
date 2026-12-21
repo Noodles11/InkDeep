@@ -73,6 +73,8 @@ public partial class LightTrails : Node3D
         public float Life;
         public bool Fed;
         public int Seed;
+        /// <summary>How far apart its points are laid (a slow light's closer: <see cref="Follow"/>).</summary>
+        public float Spacing = LightTrails.Spacing;
     }
 
     sealed class Flare
@@ -113,7 +115,8 @@ public partial class LightTrails : Node3D
     /// <summary>Neon passes' widths: its glow and its white-hot thread, as shares of the tube's.</summary>
     const float NeonGlow = 3.4f, NeonCore = 0.34f;
 
-    readonly Dictionary<PlaneShot, Trail> _live = new();
+    /// <summary>Live afterlight, by what leaves it: her shots, or any other moving light (<see cref="Follow"/>).</summary>
+    readonly Dictionary<object, Trail> _live = new();
     readonly List<Trail> _fading = new();
     readonly ArrayMesh _mesh = new();
     MeshInstance3D _view = null!;
@@ -186,8 +189,28 @@ public partial class LightTrails : Node3D
         trail.Color = tint ?? CombatView.LightOf(shot.Hue).Lerp(new Color(1f, 0.95f, 0.84f), shot.Hue == OctoShoots.Core.Plane.PrismHue.None ? warmth : warmth * 0.3f);
         trail.Strength = strength;
         trail.Style = style;
+        Lay(trail, at);
+    }
+
+    /// <summary>
+    /// (0.386.0) The same neon afterimage behind any other moving light (a lumen her magnet draws to her), fed each
+    /// frame it moves, keyed by its own object; when it is no longer fed its afterimage fades where it ended.
+    /// </summary>
+    public void Follow(object key, Vector3 at, Color color, float strength, float width, float life)
+    {
+        // (Its points closer than a shot's: a drawn lumen moves 1–5 m/s, a shot several times that.)
+        if (!_live.TryGetValue(key, out var trail)) _live[key] = trail = new Trail { Seed = _ids++ * 17, Life = life, Spacing = 0.05f };
+        trail.Fed = true;
+        trail.Color = color;
+        trail.Strength = strength;
+        trail.Style = new Style(jag: 0f, width: width, neon: true);
+        Lay(trail, at);
+    }
+
+    void Lay(Trail trail, Vector3 at)
+    {
         var pts = trail.Points;
-        if (pts.Count == 0 || pts[^1].At.DistanceTo(at) >= Spacing) pts.Add((at, _time, _ids++));
+        if (pts.Count == 0 || pts[^1].At.DistanceTo(at) >= trail.Spacing) pts.Add((at, _time, _ids++));
         else pts[^1] = (at, pts[^1].Born, pts[^1].Id);
     }
 
@@ -349,7 +372,7 @@ public partial class LightTrails : Node3D
             float distance = (camera.GlobalPosition.Y - OctoShoots.Core.Gen.TopDown.LevelMap.SwimBand) / Mathf.Max(camera.GlobalBasis.Z.Y, 0.1f);
             _pixel = CameraRig.ViewHeight(camera, distance) / Mathf.Max(camera.GetViewport().GetVisibleRect().Size.Y, 1f);
         }
-        var gone = new List<PlaneShot>();
+        var gone = new List<object>();
         foreach (var (shot, trail) in _live)
         {
             if (!trail.Fed)

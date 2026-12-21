@@ -61,7 +61,7 @@ public partial class TopDownMain
     /// </summary>
     async Task CompileShaders()
     {
-        if (!_bootLive) return;
+        if (!_bootLive && !_perf) return;
         var watch = Stopwatch.StartNew();
         int count = 0;
         foreach (var resource in Warmed.ToArray())

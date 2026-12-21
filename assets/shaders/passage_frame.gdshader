@@ -1,34 +1,70 @@
 // A radial blur vignette (0.281.0: was a tilt-shift band) and optical falloff (no grain: a pattern fixed to the screen hid the layers' parallax). HUD is composited later.
 shader_type canvas_item;
 #include "res://assets/shaders/ink_flood.gdshaderinc"
-#include "res://assets/shaders/light_bubble.gdshaderinc"
+global uniform float reef_menace;
+#include "res://assets/shaders/reef_palette.gdshaderinc"
+#include "res://assets/shaders/rock_texture.gdshaderinc"
 
 uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap, repeat_disable;
 uniform vec2 focus_center = vec2(0.5);
 // The ink overlay under a menu (0.282.0, TopDownMain.StepMenu; ink_flood.gdshaderinc).
 uniform float overlay = 0.0;
-global uniform float reef_menace;
 // (0.285.0) The reef's sheets over her plane (PaperSeaCanvas): their faint veils, summed in the canvas's green (her
 // plane's rock 1 under them), laid as a dark ink over everything drawn, her too: the rock overhead's soft shape only.
 global uniform sampler2D paper_sheet_canvas;
+// (0.355.0) The sheets over her plane alone (paper_sea_layer_above): the highest one's veil (green) and shoreline (red)
+// where it has rock, a lower one's only where it sticks out.
+global uniform sampler2D paper_sheet_above_canvas;
 global uniform bool paper_sheets_above;
+global uniform vec3 reef_player;
 // (0.350.0) Where she is on the screen, and a metre across her plane in screen heights (Fisheye.TrackFocus).
 uniform vec2 her_at = vec2(0.5);
 uniform float metre = 0.05;
-// (0.350.0) Under the rock the sheets over her fade to UNDER_ROCK round her (inside OPEN_IN m, back by OPEN_OUT): only the
-// rock over her, not each sheet whole. Unfaded, a sheet over her casts a soft shadow down the screen (SHADOW, its
-// offset and blur in metres).
-const float UNDER_ROCK = 0.15, OPEN_IN = 2.5, OPEN_OUT = 5.5;
+// A sheet over her casts a soft shadow down the screen (SHADOW, its offset and blur in metres).
 const float SHADOW = 0.13, SHADOW_DROP = 0.45, SHADOW_BLUR = 0.5;
+// (0.371.0) The rock over her plane is always a flat fill OVERHANG_FILL seen (partly see-through, so the way under it
+// shows); under it (or within UNDER_BUFFER m of its edge, easing in as she nears it) only UNDER_FILL, so her plane's
+// edges show through it. (0.350.0's bubble of light, the sheets over her shown only round her, is gone.)
+// (0.375.0: 70% and 5% seen, 5.5 m; were 90%, 50%, 4.5 m.)
+const float OVERHANG_FILL = 0.7, UNDER_FILL = 0.05, UNDER_BUFFER = 5.5;
+// (0.363.0) The fog's grain over the sheets over her plane: (0.364.0) light motes, not holes; (0.368.0) the palette's
+// pale cool haze (REEF_HAZE).
 
 vec4 sheet_at(vec2 uv) {
-	ivec2 size = textureSize(paper_sheet_canvas, 0);
-	return texelFetch(paper_sheet_canvas, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0);
+	ivec2 size = textureSize(paper_sheet_above_canvas, 0);
+	return texelFetch(paper_sheet_above_canvas, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0);
 }
-// The veils over her plane summed in the green (her plane's rock carries 1 under them).
-float sheet_veil(vec4 sheet) { return sheet.g > 0.75 ? sheet.g - 1.0 : sheet.g; }
-float sheet_line(vec2 uv) { vec4 s = sheet_at(uv); return min(s.r, s.b); }
-float plane_rock(vec2 uv) { return step(0.75, sheet_at(uv).g); }
+float sheet_veil(vec4 sheet) { return sheet.g; }
+// (0.369.0) The red, unpremultiplied, under -0.8 is a speck of grain (paper_sea_layer_above), not a stroke.
+bool sheet_speck(vec4 sheet) { return sheet.r < -0.8 * max(sheet.a, 1e-4); }
+float sheet_line(vec2 uv) { vec4 s = sheet_at(uv); return sheet_speck(s) ? 0.0 : max(s.r, 0.0); }
+// (0.379.0) The sheets over her out of focus by their height over her plane: blurred ABOVE_BLUR m across at the top of
+// the stack (× height^1.1), their fill, texture and shoreline alike; the highest sheet within reach sets the blur, so it
+// spreads past a sheet's edge too. (Specks taken out: they stay crisp, plankton in the water.)
+const float ABOVE_BLUR = 0.9;
+vec4 sheet_clean(vec4 s) { if (sheet_speck(s)) s.r = 0.0; return s; }
+vec4 sheet_soft(vec2 uv, vec2 reach) {
+	vec4 c = sheet_clean(sheet_at(uv));
+	float h = c.a > 0.001 ? c.b / c.a : 0.0;
+	for (int k = 0; k < 6; k++) {
+		float a = float(k) * 1.0471976;
+		vec4 s = sheet_at(uv + vec2(cos(a), sin(a)) * reach * 0.7);
+		if (s.a > 0.001) h = max(h, s.b / s.a);
+	}
+	vec2 r = reach * pow(clamp(h, 0.0, 1.0), 1.1);
+	if (r.y * float(textureSize(paper_sheet_above_canvas, 0).y) < 0.75) return c;
+	vec4 sum = c;
+	for (int i = 0; i < 16; i++) {
+		float a = float(i) * 2.3999632, d = sqrt((float(i) + 0.5) / 16.0);
+		sum += sheet_clean(sheet_at(uv + vec2(cos(a), sin(a)) * d * r));
+	}
+	return sum / 17.0;
+}
+// Her plane's rock (its 1 in the green of the sheets' own canvas).
+float plane_rock(vec2 uv) {
+	ivec2 size = textureSize(paper_sheet_canvas, 0);
+	return step(0.75, texelFetch(paper_sheet_canvas, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0).g);
+}
 
 float grit_hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -65,12 +101,20 @@ void fragment() {
 		vec2 px = 1.0 / vec2(textureSize(paper_sheet_canvas, 0));
 		vec4 sheet = sheet_at(uv);
 		vec2 across = vec2(aspect, 1.0);
-		float d = length((uv - her_at) * across) / max(metre, 1e-4);
-		// (0.350.0) Only in her bubble of light (light_bubble.gdshaderinc), the outlines fading more slowly than the veils.
-		float fill = light_bubble(d), outline = light_bubble_line(d);
-		// Under the rock: what lies over her fades round her, the rest of each sheet kept.
+		vec4 soft = sheet_soft(uv, ABOVE_BLUR * metre / across);
+		// (0.370.0) Under the rock, eased by how near the rock over her is: a sheet's veil at her (1), or on rings out to
+		// UNDER_BUFFER m from her (less the further), so she is "under" a little before she swims under it.
 		float under = smoothstep(0.0, 0.012, sheet_veil(sheet_at(her_at)));
-		float clear = 1.0 - under * (1.0 - UNDER_ROCK) * (1.0 - smoothstep(OPEN_IN, OPEN_OUT, d));
+		for (int ring = 1; ring <= 4; ring++) {
+			float r = float(ring) * 0.25 * UNDER_BUFFER;
+			float near_w = 1.0 - r / (UNDER_BUFFER + 0.75);
+			for (int k = 0; k < 8; k++) {
+				float a = float(k) * 0.7853982 + float(ring) * 0.39;
+				vec2 at_r = her_at + vec2(cos(a), sin(a)) * r * metre / across;
+				under = max(under, near_w * smoothstep(0.0, 0.012, sheet_veil(sheet_at(at_r))));
+			}
+		}
+		under = smoothstep(0.0, 1.0, under);
 		// Its shadow: the sheets' cover a little up the screen, blurred, laid 10-15% dark on what lies under them.
 		vec2 drop = vec2(0.0, SHADOW_DROP * metre), blur = SHADOW_BLUR * metre / across;
 		float cast = 0.0;
@@ -79,12 +123,38 @@ void fragment() {
 			vec2 o = vec2(cos(a), sin(a)) * blur * (i % 2 == 0 ? 1.0 : 0.5);
 			cast += smoothstep(0.0, 0.01, sheet_veil(sheet_at(uv - drop + o)));
 		}
-		color *= 1.0 - SHADOW * (cast / 8.0) * fill * clear;
-		color = mix(color, vec3(0.012, 0.022, 0.03), clamp(sheet_veil(sheet), 0.0, 0.5) * fill * clear);
+		// (0.368.0) Its shadow in the palette's deep navy, not black.
+		color = mix(color, REEF_SHADOW, SHADOW * (cast / 8.0));
+		// (0.369.0) The highest sheet over her at the pixel (paper_sea_layer_above: its height in the blue) filled with its
+		// own flat colour, lighter the higher it lies (reef_layer_colour), greyed as the world out of her light. (0.371.0)
+		// Everywhere, OVERHANG_FILL seen, UNDER_FILL when she is under it.
+		float high = soft.b / max(soft.a, 1e-4);
+		float beyond = clamp(soft.a, 0.0, 1.0) * mix(OVERHANG_FILL, UNDER_FILL, under);
+		if (beyond > 0.0) {
+			// (0.378.0) Rough and porous: the rock's texture on its sheet (paper_sea_layer_above's green).
+			vec3 solid = rock_texture_shade(reef_layer_colour(-high * 18.0, 0.0), (soft.g / max(soft.a, 1e-4) - 0.02) / 0.98, 1.0);
+			color = mix(color, mix(vec3(dot(solid, vec3(0.299, 0.587, 0.114))), solid, 0.6), beyond);
+		}
+		bool speck = sheet_speck(sheet);
+		// (0.363.0) The fog's grain of the sheet over the pixel (paper_sea_layer_above), half seen, over all under it.
+		// (0.365.0: over the whole screen, not only in her bubble.)
+		// (0.367.0: not where a sheet strokes: its blue is then the height of the sheet under it.)
+		float stroked = step(1e-6, soft.r);
+		color = mix(color, REEF_HAZE, speck ? (-sheet.r - sheet.a) * 0.1 : 0.0);
+		// (0.367.0) A sheet's line and hatching in the colour of the sheet under it, lit as her plane is there (her glow,
+		// the lumens: reef_paint_lit at her plane's point under the pixel, a metre `metre` screen heights from her).
+		vec3 ink = vec3(0.0);
+		if (stroked > 0.0) {
+			vec2 plane_at = reef_player.xz + (uv - her_at) * across / max(metre, 1e-4);
+			float lit_here = reef_warm_lit(plane_at);
+			// (0.368.0) Its rim catches her light gold.
+			ink = mix(reef_layer_colour(REEF_SHEET_STEP - high * 18.0, lit_here), REEF_RIM_GOLD, 0.7 * lit_here);
+		}
 		// (0.338.0) The sheets' shorelines over her plane (paper_sea_layer_above), half seen: a lighter stroke of what is under them.
 		// (0.350.0) A cave's mouth: a shoreline over her plane's open water (no rock under it within a few pixels) is
 		// drawn thicker and brighter, so the eye finds the opening without seeing the cave.
-		float line = min(sheet.r, sheet.b);
+		// (0.379.0) Out of focus with its sheet (soft); no hatching over her plane any more.
+		float line = max(soft.r, 0.0);
 		float rock_near = plane_rock(uv);
 		for (int i = 0; i < 4; i++) {
 			vec2 o = vec2(i == 0 ? 4.0 : i == 1 ? -4.0 : 0.0, i == 2 ? 4.0 : i == 3 ? -4.0 : 0.0) * px;
@@ -92,16 +162,21 @@ void fragment() {
 		}
 		float wide = max(max(sheet_line(uv + vec2(1.5, 0.0) * px), sheet_line(uv - vec2(1.5, 0.0) * px)),
 			max(sheet_line(uv + vec2(0.0, 1.5) * px), sheet_line(uv - vec2(0.0, 1.5) * px)));
+		// (0.379.0: the crisp widening only on the low sheets, in focus; a high one's mouth blurs with it.)
+		wide *= 1.0 - smoothstep(0.0, 0.3, high);
 		float mouth = (1.0 - rock_near) * step(0.02, max(line, wide));
-		line = mix(clamp(line, 0.0, 0.6), clamp(max(line, wide) * 1.8, 0.0, 0.9), mouth) * outline * clear;
-		color = mix(color, color * mix(1.9, 2.6, mouth) + vec3(mix(0.05, 0.09, mouth)), line);
+		line = mix(clamp(line, 0.0, 0.6), clamp(max(line, wide) * 1.8, 0.0, 0.9), mouth);
+		// (A cave's mouth keeps its bold stroke, (0.368.0) in the palette's cool white: an opening, not a light.)
+		color = mix(color, mix(ink, REEF_CAVE_MOUTH, mouth), clamp(line * mix(1.6, 1.0, mouth), 0.0, 0.9));
 	}
 
 	float luma = dot(color, vec3(0.26, 0.56, 0.18));
-	vec3 indigo = mix(vec3(0.86, 0.94, 1.12), vec3(0.98, 0.85, 1.14), threat);
+	// (0.368.0: a cool sea grey in the shadows, was an indigo push that turned the water violet.)
+	vec3 indigo = mix(vec3(0.84, 0.98, 1.06), vec3(0.98, 0.85, 1.14), threat);
 	color = mix(luma * indigo, color, 0.72 + 0.28 * smoothstep(0.07, 0.46, luma));
 	float vignette = smoothstep(mix(0.46, 0.28, threat), 1.15, edge);
-	color *= 1.0 - vignette * mix(0.46, 0.65, threat);
+	// (0.368.0: into the water's navy, not black.)
+	color = mix(color, REEF_VIGNETTE, vignette * mix(0.46, 0.65, threat));
 	color *= 1.0 - INK_FLOOD_DARK * flood;
 	COLOR = vec4(color, 1.0);
 }

@@ -29,7 +29,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 ink = shoreline(world, grid_position, MODEL_MATRIX[3].xyz, 2.0 / abs(PROJECTION_MATRIX[1][1]), CAMERA_POSITION_WORLD);
+	vec4 ink = shoreline(world, grid_position, MODEL_MATRIX[3].xyz, 2.0 / abs(PROJECTION_MATRIX[1][1]), CAMERA_POSITION_WORLD, 0.0, vec4(0.0), line_colour);
 	ALBEDO = ink.rgb;
 	ALPHA = ink.a;
 }

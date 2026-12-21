@@ -137,7 +137,7 @@ public sealed partial class PlaneWorld
     {
         float sum = 0f;
         foreach (var e in Lights.All)
-            if (e.Owner is not PlaneFlora) sum += LightQuery.Brightness(e, at, LineOfSight);
+            if (e.Owner is not PlaneFlora) sum += LightQuery.Brightness(e, at, Sight);
         return sum;
     }
 
@@ -341,7 +341,7 @@ public sealed partial class PlaneWorld
         float sum = 0f;
         foreach (var b in Born)
             if (b.Word == PathWord.Mirror && room.Mirrors.Exists(m => m.Distance(b.At) < 0.4f))
-                sum += LightQuery.Brightness(b.Emitter, room.Centre, LineOfSight);
+                sum += LightQuery.Brightness(b.Emitter, room.Centre, Sight);
         return sum;
     }
 

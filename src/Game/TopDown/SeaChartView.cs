@@ -20,6 +20,10 @@ public partial class SeaChartView : Control
     public IReadOnlyDictionary<ChartCell, byte>? BelowTerrain { get; set; }
     public SVec? Landing { get; set; }
     public SVec Player { get; set; }
+    /// <summary>(0.374.0) Her mark white in a soft glow (the Tab map: she is found at once), the glow pulsing while Pulse
+    /// (the map held open).</summary>
+    public bool Beacon { get; set; }
+    public bool Pulse { get; set; }
     public SVec Heading { get; set; }
     public IReadOnlyList<SVec> Hostiles { get; set; } = Array.Empty<SVec>();
     public string HereTitle { get; set; } = "";
@@ -187,8 +191,15 @@ public partial class SeaChartView : Control
         if (field.Grow(-9f).HasPoint(you))
         {
             var forward = Heading.LengthSquared() > 0.04f ? new Vector2(Heading.X, Heading.Y).Normalized() : Vector2.Up;
-            if (Below) DrawArc(you, 6f, 0f, Mathf.Tau, 16, Gold, 1.5f, true);
-            else DrawColoredPolygon(new[] { you + forward * 9f, you - forward * 5f + forward.Orthogonal() * 5f, you - forward * 3f, you - forward * 5f - forward.Orthogonal() * 5f }, Gold);
+            var mark = Beacon ? Colors.White : Gold;
+            if (Beacon)
+            {
+                float k = Pulse ? 0.5f + 0.5f * Mathf.Sin(Time.GetTicksMsec() * 0.001f * 5f) : 0.4f;
+                for (int r = 3; r >= 0; r--)
+                    DrawCircle(you, (8f + 5f * r) * (0.85f + 0.3f * k), new Color(1f, 1f, 1f, (0.1f + 0.06f * (3 - r)) * (0.5f + 0.5f * k)), true, -1f, true);
+            }
+            if (Below) DrawArc(you, 6f, 0f, Mathf.Tau, 16, mark, 1.5f, true);
+            else DrawColoredPolygon(new[] { you + forward * 9f, you - forward * 5f + forward.Orthogonal() * 5f, you - forward * 3f, you - forward * 5f - forward.Orthogonal() * 5f }, mark);
         }
         if (!Expanded)
         {

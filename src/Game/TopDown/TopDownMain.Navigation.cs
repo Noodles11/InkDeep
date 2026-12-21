@@ -37,6 +37,7 @@ public partial class TopDownMain
         // (0.323.0) Held Tab / Select: the minimap's own map over the whole screen (the dive chart is --map's alone).
         _seaFull = new MinimapView { Full = true, Visible = false };
         _seaFull.ChartView.Hostiles = _minimapHostiles;
+        _seaFull.ChartView.Beacon = true;
         layer.AddChild(_seaFull);
         _seaReview = new SeaChartView { Expanded = true, Visible = false };
         layer.AddChild(_seaReview);
@@ -102,8 +103,8 @@ public partial class TopDownMain
 
     void SyncSeaNavigation(float dt)
     {
-        _seaMini.Visible = UsesSeaChart && !_readingChart && !_hud.Diving;
-        _hud.ShellsUnder = UsesSeaChart ? new Rect2(_seaMini.Position, _seaMini.Size) : null;
+        _seaMini.Visible = UsesSeaChart && !_readingChart && !_mapOverlay && !_hud.Diving;
+        _hud.Minimap = UsesSeaChart ? new Rect2(_seaMini.Position, _seaMini.Size) : null;
         if (!UsesSeaChart) return;
         var origin = ChartOrigin;
         var player = _world.Player.Position + origin;

@@ -55,7 +55,7 @@ public class MurkHabitatTests
             Assert.True(Vector2.Distance(m.Position, w.BroodAt!.Value) <= MurkHabitatTuning.BroodRadius + 0.01f);
         });
         Assert.All(w.Murklings, m => Assert.NotEqual(MurkHabitat.None, m.Habitat));
-        Assert.All(w.Murklings.Where(m => m.Habitat == MurkHabitat.Chamber), m => Assert.Equal(MurkGrade.Elite, m.Grade));
+        Assert.All(w.Murklings.Where(m => m.Habitat == MurkHabitat.Chamber), m => Assert.Equal(MurkGrade.Big, m.Grade));
         Assert.DoesNotContain(w.Murklings, m => w.InClearWater(m.Position));
         // The rest of the level is far thinner than the brood.
         Assert.True(w.Murklings.Count(m => m.Habitat != MurkHabitat.Brood) < brood.Count);
@@ -118,7 +118,7 @@ public class MurkHabitatTests
     {
         var w = OpenWater();
         var at = w.Player.Position + new Vector2(-15f, 0f);
-        var big = Sized(w, at, MurkGrade.Elite, 1.4f, MurkHabitat.Chamber);
+        var big = Sized(w, at, MurkGrade.Big, 1.4f, MurkHabitat.Chamber);
         var speck = w.AddSpeck(at + new Vector2(0f, 7f), 0.03f, Vector2.Zero);
         float was = Vector2.Distance(speck.Home, at);
         for (int i = 0; i < 5 * PlaneWorld.TickRate; i++) w.Step(new PlaneInput { Aim = Vector2.UnitX });

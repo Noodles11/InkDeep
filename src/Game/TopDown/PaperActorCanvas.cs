@@ -26,6 +26,7 @@ public partial class PaperActorCanvas : CanvasLayer
     static readonly string[] MoonBellPaint = { "pulse", "waking", "gonads", "warning", "illuminated" };
     static readonly string[] MoonStrandPaint = { "summoning", "charge_time", "illuminated" };
     static readonly string[] NoUniforms = Array.Empty<string>();
+    static readonly string[] KelpPaint = { "kelp_offsets", "kelp_eye", "kelp_world", "kelp_depth", "kelp_time" };
     enum Geometry { Xz, Xy, Billboard, Shell, Shards, Needle, EffectSurface }
     static readonly string[] FilmUniforms = { "fade", "rainbow", "ink", "seed", "wobble", "hole", "lantern", "warmth", "dark", "soap", "blur", "dissolve" };
     static readonly string[] FilmPaint = { "tint", "soap_edge", "base_light" };
@@ -34,6 +35,8 @@ public partial class PaperActorCanvas : CanvasLayer
     static readonly Dictionary<string, Style> Styles = new()
     {
         ["paper_actor_sprite"] = new(Family.Bell, Geometry.Xy, 4, "canvas_actor_sprite", NoUniforms, ["sprite"]),
+        // (0.385.0) Her outline over whatever covers her (the kelp over her plane, Order 8).
+        ["paper_bell_outline"] = new(Family.Bell, Geometry.Xy, 9, "canvas_bell_outline", NoUniforms, ["sprite", "shown"]),
         ["paper_murkling"] = new(Family.Shell, Geometry.Shell, 1, "canvas_murkling", ShellUniforms, NoUniforms),
         ["paper_murkling_ripple"] = new(Family.Ripple, Geometry.Shell, 2, "canvas_murkling_ripple", ShellUniforms, NoUniforms),
         ["light_mote"] = new(Family.Mote, Geometry.Billboard, 6, "canvas_light_mote", MoteUniforms, NoUniforms),
@@ -53,6 +56,9 @@ public partial class PaperActorCanvas : CanvasLayer
         ["vault_bubble"] = new(Family.Film, Geometry.Xz, 5, "canvas_vault_bubble", FilmUniforms, FilmPaint),
         ["hollow_moon_bell"] = new(Family.MoonBell, Geometry.Xz, 4, "canvas_hollow_moon_bell", NoUniforms, MoonBellPaint),
         ["hollow_moon_strands"] = new(Family.Ribbon, Geometry.Xz, 3, "canvas_hollow_moon_strands", NoUniforms, MoonStrandPaint),
+        // (0.385.0) The Kelp Forest's strands (KelpView): under every actor, and over her above her plane.
+        ["kelp_under"] = new(Family.Ribbon, Geometry.Xz, -1, "canvas_kelp_under", NoUniforms, KelpPaint),
+        ["kelp_over"] = new(Family.Ribbon, Geometry.Xz, 8, "canvas_kelp_over", NoUniforms, KelpPaint),
         ["boss_paper_alpha"] = new(Family.EffectSurface, Geometry.EffectSurface, 1, "canvas_boss_alpha", NoUniforms, ["paint"]),
         ["boss_paper_add"] = new(Family.EffectSurface, Geometry.EffectSurface, 1, "canvas_boss_add", NoUniforms, ["paint"]),
         ["paper_scenery_unshaded_alpha"] = new(Family.EffectSurface, Geometry.EffectSurface, 1, "canvas_scenery_alpha",

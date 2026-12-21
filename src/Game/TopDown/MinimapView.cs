@@ -94,7 +94,7 @@ public partial class MinimapView : Control
     const float FullMargin = 48f, FullMostPx = 14f;
     SubViewport _viewport = null!;
     const int Diameter = 220;
-    const float Margin = 18f, Top = 66f;
+    const float Margin = 18f;
     static readonly Color Rim = new(0.85f, 0.88f, 0.9f, 0.9f);
     const float RingGap = 2f, RingWidth = 2f;
 
@@ -106,29 +106,30 @@ public partial class MinimapView : Control
     float[] _depths = Array.Empty<float>();
     ChartCell _corner;
 
-    /// <summary>Diving in, the minimap comes in from beyond the top right corner as the HUD does (HudView.Arrive).</summary>
+    /// <summary>Diving in, the minimap comes in from beyond the bottom right corner as the HUD does (HudView.Arrive).</summary>
     public void Arrive(float arrive)
     {
         var size = GetParentAreaSize();
-        var off = HudView.Arriving(new Vector2(size.X - Margin - Diameter * 0.5f, Top + Diameter * 0.5f), size, arrive);
+        var off = HudView.Arriving(new Vector2(size.X - Margin - Diameter * 0.5f, size.Y - Margin - Under - Diameter * 0.5f), size, arrive);
+        Place(off);
+    }
+
+    /// <summary>(0.382.0) Bottom right (was top right), its pin's line under it (Under).</summary>
+    void Place(Vector2 off)
+    {
         OffsetLeft = -Diameter - Margin + off.X;
         OffsetRight = -Margin + off.X;
-        OffsetTop = Top + off.Y;
-        OffsetBottom = Top + Diameter + 36f + off.Y;
+        OffsetTop = -Margin - Under - Diameter + off.Y;
+        OffsetBottom = -Margin + off.Y;
     }
+    const float Under = 22f;
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
         if (Full) SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        else SetAnchorsPreset(LayoutPreset.TopRight);
-        if (!Full)
-        {
-            OffsetLeft = -Diameter - Margin;
-            OffsetRight = -Margin;
-            OffsetTop = Top;
-            OffsetBottom = Top + Diameter + 36f;
-        }
+        else SetAnchorsPreset(LayoutPreset.BottomRight);
+        if (!Full) Place(Vector2.Zero);
 
         var viewport = new SubViewport
         {

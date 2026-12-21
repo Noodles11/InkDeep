@@ -2,6 +2,7 @@
 #define REEF_BEAM_INC
 
 #include "res://assets/shaders/her_weapon_light.gdshaderinc"
+#include "res://assets/shaders/beam_reach.gdshaderinc"
 
 global uniform sampler2D reef_beam_field : filter_nearest, repeat_disable;
 global uniform int reef_beam_count;
@@ -57,6 +58,11 @@ vec4 reef_beam_sample(vec2 at, int row, bool wall_contact, out float half_height
 	float cone = 1.0 - smoothstep(0.82, 1.08, side);
 	float falloff = 1.0 - smoothstep(0.56, 1.0, distance / beam_shape.x);
 	float power = beam_colour.a * falloff * smoothstep(0.2, 0.82, distance);
+#ifndef BEAM_NO_REACH
+	// (0.380.0) Brighter and tighter the nearer what it lights is to her bell (beam_reach): far off, its edge softens in.
+	float reach = distance / beam_shape.x;
+	power *= beam_reach_power(reach) * mix(1.0, 1.0 - smoothstep(0.25, 1.0, side), 0.8 * beam_reach_spread(reach));
+#endif
 
 	if (wall_contact) {
 		vec4 faces = vec4(a.y, b.y, c.y, d.y) * transmission * (1.0 - smoothstep(vec4(0.32), vec4(1.38), gap));

@@ -23,11 +23,11 @@ public class MurkDivisionTests
 
     static Murkling AttachSucker(PlaneWorld world)
     {
-        const float radius = 0.6f;
+        const float full = 0.6f, radius = full * MurkSizeTuning.BodyShare;
         var murk = new Murkling
         {
             Kind = MurkKind.Basic, Grade = MurkGrade.Lesser, Bud = 0f,
-            Full = radius, Radius = radius, Body = radius,
+            Full = full, Radius = radius, Body = radius,
             Position = world.Player.Position + Vector2.UnitX * (world.Radius + radius - 0.05f),
         };
         world.Murklings.Add(murk);
@@ -42,7 +42,7 @@ public class MurkDivisionTests
         for (int tick = 0; tick < 8 * PlaneWorld.TickRate && !murk.Dividing; tick++) world.Step(default);
         Assert.True(murk.Dividing);
         Assert.False(murk.Clinging);
-        Assert.Equal(2f * murk.Full, murk.Radius, 4);
+        Assert.Equal(2f * murk.Full * MurkSizeTuning.BodyShare, murk.Radius, 4);
     }
 
     [Fact]
@@ -55,10 +55,10 @@ public class MurkDivisionTests
         world.Player.ShieldTimer = 1f;
         for (int i = 0; i < PlaneWorld.TickRate / 2; i++) world.Step(default);
         Assert.Equal(initialHp, world.Player.Hp);
-        Assert.Equal(murk.Full, murk.Radius);
+        Assert.Equal(murk.Full * MurkSizeTuning.BodyShare, murk.Radius, 4);
         world.Player.ShieldTimer = 0f;
         for (int i = 0; i < PlaneWorld.TickRate / 2; i++) world.Step(default);
-        Assert.InRange(murk.Radius, murk.Full + 0.001f, 2f * murk.Full - 0.001f);
+        Assert.InRange(murk.Radius, murk.Full * MurkSizeTuning.BodyShare + 0.001f, 2f * murk.Full * MurkSizeTuning.BodyShare - 0.001f);
         ReachDivision(world, murk);
         Assert.Equal(MurkDivisionTuning.LumensToDivide, LumenTuning.Of(initialHp - world.Player.Hp), 3);
 
@@ -88,7 +88,7 @@ public class MurkDivisionTests
         {
             Assert.True(m.Alive && m.Activated);
             Assert.False(m.Dividing);
-            Assert.Equal(murk.Full, m.Radius);
+            Assert.Equal(murk.Full * MurkSizeTuning.BodyShare, m.Radius, 4);
             Assert.True(resumed.Clear(m.Position, m.Body));
         });
 

@@ -82,6 +82,11 @@ public static class SpeckTuning
     public const float Least = 0.06f, Most = 0.18f, Typical = (Least + Most) * 0.5f;
     /// <summary>(0.311.0) A loose lumen's cloud's radius (m), and a freed creature's, burst as wide as its shell's shards fly.</summary>
     public const float CloudSpread = 0.55f, DropSpread = 1.2f;
+    /// <summary>(0.354.0) A freed creature's cloud: half its particles a dot this wide (m) where its core was, half a splash
+    /// from SplashFrom × its spread out round it.</summary>
+    public const float DropDot = 0.12f, SplashFrom = 0.35f;
+    /// <summary>(0.354.0) A freed creature's cloud has at least this many particles, so its splash reads.</summary>
+    public const int DropMotes = 16;
     /// <summary>How far from her start they lie, and the open water round each.</summary>
     public const float FromStart = 6f, Clearance = 0.5f;
     public const float PatchNoiseScale = 34f, PatchRadius = 4.2f, PatchSpacing = 10f, SpeckSpacing = 1.15f;
@@ -96,9 +101,10 @@ public static class SpeckTuning
     public const float Gather = 0.45f, Draw = 2.6f, DrawSpeed = 7f;
     /// <summary>(0.348.0) A cloud's particles: one for each MoteWorth lumens (MinMotes to MaxMotes), a freed creature's
     /// cloud opening at Burst /s. She gathers each within Gather m of her body; within her magnet's reach (Magnet m past
-    /// her body, Stat.LumenMagnet: MagnetPer more a level at the well) one leaves its cloud and drifts lazily to her, from
-    /// MagnetSlow m/s at the reach's edge to MagnetFast at her, easing into its way at MagnetEase /s.</summary>
-    public const float MoteWorth = 0.012f, Burst = 3.4f, Magnet = 1.5f, MagnetPer = 0.5f, MagnetSlow = 1.2f, MagnetFast = 5f, MagnetEase = 3f;
+    /// her body, Stat.LumenMagnet: MagnetPer more a level at the well) one leaves its cloud and is pulled in, from
+    /// MagnetSlow m/s at the reach's edge to MagnetFast at her (0.387.0: was 1.2 to 5, too slow), easing into its way at
+    /// MagnetEase /s: near her it falls into her.</summary>
+    public const float MoteWorth = 0.012f, Burst = 3.4f, Magnet = 3f, MagnetPer = 0.5f, MagnetSlow = 4f, MagnetFast = 22f, MagnetEase = 14f;
     public const int MinMotes = 4, MaxMotes = 40;
     /// <summary>A dropped speck's fling (m/s) and the water's drag on it (/s).</summary>
     public const float Fling = 3.5f, Drag = 3f;
@@ -357,7 +363,10 @@ public sealed partial class PlaneWorld
             if (!m.Free) continue;
             // Out of her reach (or she is full) a loose one slows and stays where it is.
             m.Velocity += (want - m.Velocity) * MathF.Min(1f, SpeckTuning.MagnetEase * Dt);
-            var next = m.Position + m.Velocity * Dt;
+            var step = m.Velocity * Dt;
+            // (0.387.0: fast now, it never flies past her: a step longer than the way left lands on her.)
+            if (want != Vector2.Zero && step.LengthSquared() > d * d) step = to;
+            var next = m.Position + step;
             if (Map.IsOpen(next)) m.Position = next;
             else m.Velocity = Vector2.Zero;
         }
@@ -367,11 +376,15 @@ public sealed partial class PlaneWorld
     static LumenMote[] MakeMotes(LightSpeck s)
     {
         var rng = new Rng((ulong)BitConverter.SingleToInt32Bits(s.Seed) * 0x9E3779B97F4A7C15UL ^ 0x10E7UL);
-        int n = Math.Clamp((int)MathF.Round(s.Value / SpeckTuning.MoteWorth), SpeckTuning.MinMotes, SpeckTuning.MaxMotes);
+        bool drop = s.Spread >= SpeckTuning.DropSpread;
+        int n = Math.Clamp((int)MathF.Round(s.Value / SpeckTuning.MoteWorth), drop ? SpeckTuning.DropMotes : SpeckTuning.MinMotes, SpeckTuning.MaxMotes);
         var motes = new LumenMote[n];
         for (int k = 0; k < n; k++)
         {
-            float a = rng.Range(0f, MathF.Tau), r = s.Spread * MathF.Pow(rng.NextFloat(), 0.65f);
+            float a = rng.Range(0f, MathF.Tau), u = rng.NextFloat();
+            float r = !drop ? s.Spread * MathF.Pow(u, 0.65f)
+                : k < n / 2 ? SpeckTuning.DropDot * MathF.Sqrt(u)
+                : s.Spread * (SpeckTuning.SplashFrom + (1f - SpeckTuning.SplashFrom) * MathF.Sqrt(u));
             motes[k].Offset = new Vector2(MathF.Cos(a), MathF.Sin(a)) * r;
             motes[k].Position = s.Position;
             motes[k].Worth = s.Value / n;

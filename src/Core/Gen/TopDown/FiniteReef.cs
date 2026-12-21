@@ -314,8 +314,8 @@ public sealed partial class FiniteReef
         }
         else
         {
-            // Its boss arena, a node of the passages, carved round after them.
-            var arena = _arenas[band] = PlaceArena(y, shape, required, arenas);
+            // (0.358.0) No boss arena on depths 1–10 any more: elites instead (PlaneElites.cs).
+            Vector2? arena = _arenas[band];
             if (arena is { } a) required.Add(a);
             var passages = CarveGraph(y, shape, required, erosion, terrain);
             if (arena is { } round) StampEllipse(y, round, new Vector2(ArenaCells + 0.3f, ArenaCells), arenas.Range(0f, MathF.Tau), erosion, 0.3f);
@@ -327,41 +327,6 @@ public sealed partial class FiniteReef
             KeepRockInView(y, protectedSites);
         }
         ClosePockets(y, Cell(_starts[band]));
-    }
-
-    /// <summary>
-    /// Where a depth's arena lies (cells): its clearing and a margin carvable rock, well away from her landings and the
-    /// shafts; of the tries, the one farthest from them. Null if none fits.
-    /// </summary>
-    Vector2? PlaceArena(int y, Shape shape, List<Vector2> required, Rng rng)
-    {
-        Vector2? best = null;
-        // (At least 9 m of rock and water between its rim and a landing or shaft, failing that 8 m, then 6 m, farther out:
-        // the deep, narrow depths need it that near.)
-        float bestGap = ArenaCells + 4.5f;
-        for (int attempt = 0; attempt < 720; attempt++)
-        {
-            if (attempt % 240 == 0 && attempt > 0 && best is null) bestGap = ArenaCells + (attempt == 240 ? 4f : 3f);
-            var at = Spot(shape, attempt < 240 ? 0.72f : 0.88f, rng);
-            float gap = required.Count == 0 ? float.PositiveInfinity : required.Min(r => Vector2.Distance(r, at));
-            if (gap <= bestGap || !ArenaFits(at, y)) continue;
-            best = at;
-            bestGap = gap;
-            if (gap >= ArenaCells + 16f) break;
-        }
-        return best;
-    }
-
-    bool ArenaFits(Vector2 at, int y)
-    {
-        if (!InLattice((long)at.X, (long)at.Y, y) || !CanCarve(At(at, y))) return false;
-        for (int i = 0; i < 24; i++)
-        {
-            float a = i * MathF.Tau / 24f;
-            var rim = Snap(at + new Vector2(MathF.Cos(a), MathF.Sin(a)) * (ArenaCells + 0.5f));
-            if (!InLattice((long)rim.X, (long)rim.Y, y) || !CanCarve(At(rim, y))) return false;
-        }
-        return true;
     }
 
     List<Passage> CarveGraph(int y, Shape shape, List<Vector2> required, float[] erosion, Rng rng)

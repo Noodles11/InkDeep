@@ -44,6 +44,10 @@ public partial class CombatView : Node3D
     /// <summary>The shells lying in the reef: each a silver nautilus (NautilusShell), lying as it fell — turned at random
     /// in every axis — turning slowly about its own tilt, bobbing a little on the swim band.</summary>
     readonly Dictionary<PlaneShell, (MeshInstance3D Mesh, Basis Lie, Vector3 Spin, float Phase, MeshInstance3D Halo)> _shells = new();
+    /// <summary>(0.372.0) The shells in her beam: one flashes as a lumen does when her beam finds it, and again only once it has
+    /// been out of it.</summary>
+    readonly HashSet<PlaneShell> _shellsInBeam = new();
+    static readonly Color ShellFlash = new(0.9f, 0.93f, 1f);
     /// <summary>A shell's size on the plane (across, metres).</summary>
     public const float ShellSize = 0.62f;
     /// <summary>
@@ -364,6 +368,7 @@ public partial class CombatView : Node3D
         }
         foreach (var st in _stands) st.QueueFree();
         _shells.Clear();
+        _shellsInBeam.Clear();
         _stands.Clear();
         _standFilms.Clear();
         _prices.Clear();
@@ -1684,6 +1689,7 @@ void fragment() {
                 _shells[gone].Mesh.QueueFree();
                 _shells[gone].Halo.QueueFree();
                 _shells.Remove(gone);
+                _shellsInBeam.Remove(gone);
             }
         foreach (var (sh, view) in _shells)
         {
@@ -1694,6 +1700,11 @@ void fragment() {
             view.Mesh.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("illumination"), illumination);
             Outline(view.Mesh, world.HerLightAt(sh.Position));
             view.Halo.Visible = illumination > 0f;
+            bool inBeam = false;
+            foreach (var (beam, _) in world.HerBeams)
+                if (beam.Shining && world.BeamLight(beam, sh.Position, 0f, 0.2f) > 0f) { inBeam = true; break; }
+            if (!inBeam) _shellsInBeam.Remove(sh);
+            else if (_shellsInBeam.Add(sh)) LumenClouds.Spark(sh.Position, ShellFlash);
             float rare = 1f + 0.35f * (int)sh.Kind;
             view.Halo.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("strength"), (0.27f + 0.12f * Mathf.Sin(_time * 2.6f + view.Phase)) * rare * illumination);
         }

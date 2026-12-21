@@ -52,7 +52,7 @@ the reef was never being called home. It was being kept.
 - **Her body** (THEME-BIBLE §5): a clear glass bell with four glowing gonads and a glowing rim, four oral arms and eight
   hair-thin tentacles. She swims in pulses, lurch then glide, and drifts and bobs when left alone.
 - **Moves** (DESIGN-TOPDOWN §2.2): free swimming on her plane; the **ink dash** (a burst, briefly untouchable, leaving a
-  slowing ink cloud), and the **fast swim** while the dash is held. A dash reads fast: she leaves afterimages, copies of
+  slowing ink cloud); holding the dash key does nothing more (the fast swim is gone since 0.360.0). A dash reads fast: she leaves afterimages, copies of
   her bell every 0.55 m along her way in her light's colour, fading over 0.32 s (`BellView`, bell_ghost.gdshader), and
   the camera leads 2.4 m the way she dashes, easing back after. When she is shoved (her shot's recoil, a hit's knock)
   the view leans a little the way she went and eases back, further the harder the shove (0.239.0).
@@ -159,8 +159,8 @@ The seeded openings form patches. The generator preserves existing dive shafts a
   | 10 | The Silent Reef (Atlantis's empty approach) | built (0.131.0) |
   | 11 | Bedrock, the dark arena of the Hollow Moon | built (0.208.0) |
 
-  Every depth 1–10 has a boss arena in its reef (0.288.0, `FiniteReef.Arena`; an older run's open sea, every depth but
-  10), its boss from the biome's roster (§7). The looks were drawn for
+  Since 0.358.0 no depth 1–10 has a boss arena in its finite reef (`FiniteReef.Arena` is none; elites instead, §6);
+  an older run's open sea still has one on every depth but 10. The looks were drawn for
   five depths: two depths share each (`ReefLook.For`).
 - **The dive's reef graph** (`Run.DiveGraph`) is kept only as the roll every level's plan is drawn from
   (`LevelPlan.For`), so the levels stay the same; its havens are never planned and nothing shows the graph (the pause
@@ -401,6 +401,9 @@ The seeded openings form patches. The generator preserves existing dive shafts a
   drawn, in the ring's gold (0.326.0). Places are badges in their colour with
   a drawn sign (`PlaceEmblem`). Every place she has found and not finished that lies beyond the minimap's reach waits
   at its rim, its badge with a small arrow pointing its way (not the dive shafts, found all over the reef).
+  (0.374.0) On the Tab map her mark is white in a soft glow, pulsing while the button is held, so she is found at
+  once. A tap (under 0.25 s) leaves the map on the screen instead, 22% seen, with no blur and the sea going on under it
+  (the minimap hidden meanwhile), till the next tap.
 
 ## 6. The corrupted
 
@@ -418,26 +421,29 @@ emptied, it is freed, leaving a core of light.
   those at a reef's start, the brood, a shoal, how many may be near her). Their bud rate, dash speed and throws still
   follow the plain Menace.
   - **Threat ratings** (0.259.0, `PlaneMurkThreat.cs`): each Murkling is rated once, on its first step after it buds,
-    T = (H / I) × (M / D) / L: its hit on her H (6 for a basic one's touch, 7 for a strike, × its size and G, over her
+    T = (H / I) × (M / D) / L: its hit on her H (9 for a basic one's touch, 10.5 for a strike since 0.354.0, × its size and G, over her
     body), every I seconds (1.5 basic, 2.2 the striking kinds), against how long she needs to free it, its meter M over
     her fire power D (a plain shot's damage over the time between shots, with her stats; 45 a second bare), as a share
-    of her light L then. Under 0.15 it is easy (green), under 0.45 normal (red), else hard (burgundy-purple), its core
+    of her light L then. Under 0.225 it is easy (green), under 0.675 normal (red), else hard (burgundy-purple), its core
     and outline in that colour; the rating never changes after, in a fight or as she grows. Her beam wakes an easy one
     in 2 s, a normal one in 1.2 s, a hard one in 0.5 s, and its specks are worth × 1, φ, φ².
-  Their size is their corruption (0.5–1.5 m) and their size
+  Their size is their corruption (0.5–1.5 m; since 0.354.0 their body is `BodyShare` of it, so a regular one's shell
+  is twice her radius, 0.7 m) and their size
   is how they go for her (0.151.0, CORRUPTION, Murklings): none throws; within 6 m a small one winds up and flings
   itself at her, stretched along its dash, and sticks to her and drinks her light; a middling one strikes her and
   knocks her away (harder the bigger it is); a big one swims within 12 m of her, then stops and draws her in so hard only a dash breaks free. Each
   wears a faint pixel-wide outline in the reef boundary's hue; they wear no ring. Only the black shell squashes and
-  stretches. The core grows as the shell takes damage. A dormant Murkling drifts like a lumen with a gold-white
-  core. Any light reveals its shell; her beam stops at the shell's edge and lights the rim facing her as it lights
+  stretches. The core grows as the shell takes damage. A dormant Murkling drifts as a small lumen cloud (0.359.0):
+  light gathers the cloud into its core. Only her light (her glow, beam, shots and blasts) reveals its shell (0.361.0: a
+  lumen's, a plant's or a crystal's no longer does); her beam stops at the shell's edge and lights the rim facing her as it lights
   the reef's walls, with its tapered contact (0.234.0); on paper only along its rim, a few pixels in (0.321.0). Clementine's beam and shot light make it aware and hold it still.
   Its outline is gold all round its silhouette while it is aware. Two continuous seconds in her light or a hit triggers it,
   and it throws out three red rings of its outline as it turns (0.242.0; gold rings pulsed while it was aware before).
   Its core turns red and it starts attacking.
-  The shell disappears whenever the light leaves it. A triggered Murkling returns to dormancy after three seconds
-  away from Clementine's light if it hasn't been hit. Its wind-up is the old slingshot (a C bent back
-  from her), its dash a tear drop thick toward her with a dithered tail; an elite's pull is hot air drawn in to it
+  The shell disappears whenever the light leaves it. A triggered Murkling hunts her (0.359.0, CORRUPTION "Hunting"):
+  it sleeps again only once she has been 28 m away for 5 s, and while her beam shines on its side it circles the
+  edge of her glow toward her back before it strikes. Its wind-up is the old slingshot (a C bent back
+  from her), its dash a tear drop thick toward her with a dithered tail; a big one's pull is hot air drawn in to it
   (0.154.0). One clinging to her circles her close, drinking her light through a tube of dithered black specks
   streaming to her with a thin line of her light streaming back up its middle, its core wiggling. A hit brightens
   the core. Triggered Murklings immediately close ground or begin their attack if in range. Later light can dazzle them.
@@ -454,12 +460,27 @@ emptied, it is freed, leaving a core of light.
   they implode in a springing ripple and fade back in near Clementine. They pause for 1.5 s once fully formed,
   then wind up and blink toward her before dashing. After the pause, each nonlethal hit has a 50% chance to trigger
   another teleport (0.221.0).
+- **Elites** (0.358.0, `PlaneElites.cs`, in place of the bosses of Depths 1–10): any Murkling may come out elite as it
+  is made (not primes, their pieces, a split one's pieces, turned fish or division daughters; never on Depth 11), on
+  its own random stream so the levels stay the same. The chance is 3% on Depth 1, 12% on Depth 2 and 3.5% more a depth
+  to 40% on Depth 10, × (1 + ¼ the danger step), at most 60%. An elite has one modifier; a second with 25% (Depth 1)
+  to 45% (Depth 10) × the same danger factor (at most 70%), each further one half as likely, four at most. They are
+  drawn without repeats from ten: **Armoured** (meter × 3), **Cruel** (hits × 3), **Swift** (swims × 1.6, winds up and
+  throws ÷ 1.6), **Tiny** (body × 0.6, same meter and hit), **Vengeful** (a ring of 6 ink drops on each hit of hers,
+  at most every 0.6 s), **Regrowing** (8% of its meter back a second after 2 s unhit), **Leech** (each hit on her
+  heals it 15% of its meter, clinging 15% a second), **Splitting** (two lesser plain ones come out as it breaks),
+  **Shaded** (her beam burns it at half) and **Spiteful** (a ring of 10 ink drops as it breaks). Its threat rating
+  counts them. Each modifier is a violet outline of its shell, its battle cry's ripple held still, each 0.13 m farther
+  out than the last, drawn while its shell is seen. Freed, its lumens are × (1 + modifiers), it leaves 2–4 shells a modifier (a pot's), and a pearl with
+  3% × modifiers × (1 + 0.15 × luck), at most 20%, from the bosses' pool while any is left.
 - **Kept, switched off** (CORRUPTION; ADVENTURE §3–4): the war's creatures (Blightroots, Blotters, Thumpsquirts,
   Inkwardens, Lashjaws, their dens) and the fish that turn (spiked, tadpole and shoal murklings, Hearthguards).
 - **Planned** (proposals/DEEP-FISH-PROPOSAL.md): two fish of their own for each depth.
 
 ## 7. Bosses
 
+- **Only the Hollow Moon** (0.358.0): Depths 1–10 have no boss arena and no boss; elites (§6) take their place. The
+  reef bosses below (the folk, Drippus Prime, the generator's) are kept in the code, switched off.
 - **Reef bosses hold a corrupted pearl**, their weak spot. Lighting it cleanses the pearl and washes the arena clean.
   The ordinary arenas leave the cleansed pearl as a reward (BOSS-GENERATOR §0, CLAUDE.md).
 - **The folk** (FOLK.md): the five neighbours as the Leak made them, one a depth, each fight built round finding her
@@ -496,6 +517,10 @@ emptied, it is freed, leaving a core of light.
     creature of the ink or a boss (0.204.0, `BeamOnMob`): shone on rock or water it costs nothing. Each shot costs 0.0005 times
     its damage against a plain shot (`PayShots`). An active pearl costs 0.15 lumens (`ActiveNotReady` governs whether
     she can pay). Swimming and the dash are free (the dash keeps its cooldown).
+  - **Her light fades** (0.359.0, `PlaneOptions.LightFades`, `LumenTuning.FadeAt`): beam or no beam, it fades at a
+    steady rate: her starting half lumen is gone in 300 s on Depth 1 if she gathers nothing, 10% faster each depth
+    below (Depth 3: 250 s). The rate does not change with what she holds, so every lumen gathered is more time. It
+    replaces the old glow drink (0.00005 a second); it stops where the sea is barren (the Hollow Moon's approach and arena).
     Spent to nothing, she is out (`PlayerDefeated`).
   - **What gives:** specks and freed Murkling cores add their worth past her refill limit, up to her lumen carry
     (0.263.0, `PlaneRun.Carry`, `LumenCarryTuning`: 2 lumens, +0.5 a level at the well): at it she takes only what fits
@@ -551,7 +576,7 @@ emptied, it is freed, leaving a core of light.
     - **Her stat levels** (five at most): each stat shows its level as pips, the real change beside them and the next
       level's. Shot damage +10%, fire rate +8%, shot
       range +10%, swim speed +5%, dash cooldown −8%, lumen carry +0.5 lumens (0.263.0: 2, 2.5, 3… up to 4.5; it
-      replaced max light), lumen magnet +0.5 m (0.348.0: 1.5, 2… up to 4 m past her body), luck +1, each per level. Her levels apply on every dive of hers (`PlaneRun.Levels`).
+      replaced max light), lumen magnet +0.5 m (0.348.0: 1.5, 2… up to 4 m past her body; 0.355.0: from 3 m, up to 5.5 m), luck +1, each per level. Her levels apply on every dive of hers (`PlaneRun.Levels`).
   - **Size (dormant since 0.225.0:** `PlaneOptions.LumenSize` is off, so `PlaneWorld.BodyScale` and `CameraScale` stay
     1: she keeps one size and the camera one distance, and everything sized to her body is sized as at 1; the code and
     its tests remain, the tests turning it on**)** (0.178.0): each whole 0.2-lumen increment in the current pool changes her bell scale and collision radius.
@@ -586,19 +611,25 @@ emptied, it is freed, leaving a core of light.
       `Spread` (0.55 m loose). Since 0.348.0 the particles are the sim's (`LightSpeck.Motes`), and each has its own big
       soft additive halo (ten times its drawing, faint, so a cloud's add up to a soft glow) that pulses on its own
       phase (about 2.4 s a beat, each a little apart).
+      Now and then (0.362.0, once every 5–10 s a cloud, a sleeping Murkling's disguise too) one particle flashes: a
+      bright point with four long thin rays in an X, in the lumen's own colour (shape 3 of `lumen_particle`), that
+      grows to 1.4 m and shrinks away again in 0.3 s, turning half a turn clockwise all the while.
       Until 0.310.0 each was a steady gold-white dot (`light_mote.gdshader`), as a dormant murkling's core still is.
     - The cloud never moves of itself (0.311.0: no wander, no drift to her): only a fling's last way, slowing, and the water
       (the current, a blast's or her wave's push: `StepLocalWater`) carry it. A dormant murkling still wanders as the
       lumens did (0.153.0), so it no longer passes for one.
     - Each loose cloud is worth three times a speck of before (0.06–0.18 lumens, `SpeckTuning.Least`, `Most`); a freed
       creature's drop is worth what it was (`DropWorth` a third as large) and bursts out from its middle as wide as its
-      shell's shards fly (`DropSpread` 1.2 m, slowing with their drag).
+      shell's shards fly (`DropSpread` 1.2 m, slowing with their drag). Since 0.354.0 it has at least 16 particles
+      (`DropMotes`): half a dot 0.12 m wide where its core was (`DropDot`), half a splash round it from 0.35 of the
+      spread out (`SplashFrom`).
     - It is a light like any other in the registry (a 4 m reach): it shows the murklings near it (`SpeckSees`), and
       they come to drink it.
     - She gathers its particles one by one (0.348.0; before, the whole cloud at a touch, its particles sucked into
       her): each within 0.45 m of her body is hers, and blinks out on its own (it swells and flares for 0.3 s). Within
-      her **lumen magnet**'s reach (1.5 m past her body, +0.5 m a level at the well: `Stat.LumenMagnet`) a particle
-      leaves its cloud and drifts lazily to her (1.2 m/s at the reach's edge, up to 5 m/s at her, easing into its way);
+      her **lumen magnet**'s reach (3 m past her body since 0.355.0, 1.5 m before; +0.5 m a level at the well: `Stat.LumenMagnet`) a particle
+      leaves its cloud and is pulled in, faster the nearer (0.387.0: 4 m/s at the reach's edge, up to 22 m/s at her, easing
+      into its way within a few hundredths of a second; it never flies past her), so near her it falls straight into her;
       out of reach again it slows and stays where it is. Full (her carry), none is drawn or taken. Each particle's worth
       is added to her lumens (past her max). A murkling drinking a cloud thins it (its last particles first).
     - Lit by her, a cloud does not pulse (0.311.0; from 0.291.0 to 0.310.0 every lumen beat in her beam).
@@ -723,10 +754,11 @@ The [Lantern Passage visual study](VISUAL-STUDY.md) uses procedural chalk-matte 
   middle half lumen (her own, the bank's floor) stays in her gold, and below half a lumen the whole fill is red; no
   purple. Diagonal hatching in the
   bar's middle marks the amount her active pearl would spend. It turns red when she cannot pay the cost.
-  No number sits under the bar (0.204.0; until then the exact count did). The optional clock under its right end and the minimap at the top right,
-  the shells under it (0.195.0); since 0.301.0 the shells, the light bombs and the danger's marks stand one under
-  another there, flush with its right edge (each icon at the edge, its number right-aligned before it; pixel art in
-  0.336.0–0.339.0, the outlined font and her 3D shell again since 0.340.0). The level's depth and habitat stay at the bottom left the whole dive (0.195.0; the
+  No number sits under the bar (0.204.0; until then the exact count did). Since 0.382.0 the corners hold: top left
+  her shells with the light bombs a row under them (each icon, its number after it; the outlined font and her 3D
+  shell since 0.340.0); top right the optional clock with the danger's marks under it, ending at the margin; bottom
+  right the minimap, the messages' line ending left of it. (0.195.0–0.381.0 the minimap stood top right, the clock
+  under the bar's right end, and from 0.301.0 the shells, bombs and danger's marks one under another under it.) The level's depth and habitat stay at the bottom left the whole dive (0.195.0; the
   minimap keeps only its hint). The
   boss's bar and messages come in under it. Messages slide down from the top edge. Nothing else stays on
   the screen.
@@ -782,6 +814,144 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.387.0, lumens fall into her.** Gathering was slow: a particle her magnet took drifted to her at 1.2 m/s, 5 near
+  her. Now it is pulled in at 4 m/s from the reach's edge, up to 22 m/s at her, turning toward her within a few
+  hundredths of a second and never flying past her: a cloud at the edge of her reach is hers within half a second
+  (1.55 s before). Verification: `--dbg-perf` started straight into a level warms and compiles every shader first, as
+  the title's dive does, so its timings are play's (a Murkling's first ripples or core cost 45–90 ms only unwarmed).
+- **0.386.0, drawn lumens leave a streak.** A lumen's particle her magnet draws to her leaves the same short neon
+  afterimage her shots do (`LightTrails.Follow`): a bright line, near white, behind it as it flies, gone within 0.3 s.
+  Its points lie closer than a shot's (a drawn particle moves slower than a shot), so even a slow one leaves a line.
+- **0.385.0, the Kelp Forest stands from the floor.** Where a level's biome is the Kelp Forest, giant kelp grows in
+  groves with clearings between them (`KelpForest.Grow`, a noise field the same on every level): each strand is rooted
+  on the rock under its column as deep as it reaches (at most 54.5 m), rises 14 m over the forest's highest plane (never
+  through rock) and never reaches the plane of the first level under the forest. Swimming over a forest, its tips show
+  below her; inside it, she pushes through ribbons running from above her down out of sight. They sway with the water
+  and part around her, the Murklings, mobs and fish (`KelpView`, a verlet chain per strand near her), and while a
+  blade passes over her a thin warm-white line rings her bell (`canvas_bell_outline`). Cosmetic for now: kelp blocks
+  nothing. `--at=kelp` / `--at=kelp-west` place her in (or west of) the thickest grove near her start.
+- **0.384.0, less garbage per frame.** The sim's light queries (plants, fish, water pockets, the teleporter) passed
+  `LineOfSight` as a method group, a new delegate on every call: thousands a frame, growing as the level fills. One cached
+  delegate (`PlaneWorld.Sight`) cuts the sim's allocations about fivefold late in a level (15 MB/s to under 3), so fewer
+  garbage-collector stalls. `--dbg-perf` also prints each sub-viewport's GPU/CPU time. Nothing looks different.
+- **0.383.0, the shell counter always shown.** Top left it reads 0 before her first shell (it was hidden till then);
+  the light bombs under it line up with it, icon under icon and number under number.
+
+- **0.382.0, a corner each.** The minimap moves to the bottom right corner; her shells and light bombs to the top
+  left; the clock and the danger's marks to the top right. The messages' line keeps left of the minimap.
+
+- **0.381.0, crystals light their corner.** A glowing crystal lifts the dark round it far more (its light 1.6, was a
+  third), paler in its colour so it lights more than it tints; shattering one leaves its corner dark.
+
+- **0.380.0, her beam brighter up close.** What her beam lights (the water, the rock, a wall, a creature) is the
+  brighter and the tighter the nearer it is to her bell, and farther off spread, dimmer and soft-edged, still seen;
+  smoothly all the way. (The sim's light already fell off with distance; this is how it looks.)
+
+- **0.379.0, the far sheets out of focus.** The further a sheet lies from her plane, down or up, the more it blurs,
+  its outline with it; the sheets over her are no longer hatched.
+
+- **0.378.0, one pace for the whole reef, and rough rock.** The sheets over and under her differ in colour only as
+  much as the levels darken going down (8 m of sheets is one depth's step), the colours change smoothly through a dive,
+  and all rock is rough and porous, its texture fixed to its own sheet.
+
+- **0.377.0, sand in the shallows, indigo in the deep.** The reef's palette follows the dive: in the first depths her
+  plane's rock is pale underwater sand under clear turquoise water; halfway down the slate-sage and navy of 0.368.0;
+  at the bottom a darker indigo. A level's menace greys it at most half as much as before, so the deep keeps its hue.
+
+- **0.376.0, the deep fades instead of fogging.** No fog specks under her plane: each sheet down fades into the
+  water, the deepest only 1% seen, so something is felt down there without being seen. Over her the faint plankton stays.
+
+- **0.375.0, a lighter overhang.** The rock over her is 70% seen (was 90%), and only 5% once she is under it (was
+  50%), easing in from 5.5 m off its edge (was 4.5 m).
+
+- **0.374.0, a map to keep on the screen.** On the Tab map she is a white mark in a pulsing glow. A tap of Tab /
+  Select leaves the map over the play, very see-through, till the next tap; holding it opens it as before.
+
+- **0.373.0, louder shots.** A shot is now as loud as a shell picked up (11 dB louder than before; a volley still
+  softer per shot the more fly at once).
+
+- **0.372.0, silver shells.** Shells to collect stay silver in the dark instead of going black, and each flashes once,
+  as a lumen does, when her beam finds it (and again when it finds it anew).
+
+- **0.371.0, no bubble.** The rock over her is drawn everywhere, its lines and hatching too, a flat fill a tenth
+  see-through so the way under it shows, half see-through once she is under it or within 4.5 m of its edge. Her bubble
+  of light is gone: the world's colour now follows her glow, the lumens and her beam.
+
+- **0.370.0, seeing through the overhang.** Swimming under an overhang, the flat rock over her turns see-through (40%),
+  so her own plane's edges show through it; it eases in from about 3 m before she reaches the overhang's edge.
+
+- **0.369.0, the whole reef in view.** The sheets under her are drawn everywhere, not only in her bubble of light; out
+  of the bubble the rock over her is a flat colour, the highest sheet at each point, lighter the higher it lies,
+  sliding with its parallax as she swims, fading into the veils of her bubble.
+
+- **0.368.0, cool water, gold light.** A colour-theory pass over the whole view, its palette in one place: a sea-navy
+  water (no longer violet), slate-sage rock, each sheet under her a step nearer the water, a pale cool haze over her;
+  her light the one warm colour (gold rock and gold rims where it falls); colour in three tiers (60% out of her light,
+  82% in her bubble, full in her beam); navy shadows and vignette instead of black, cave mouths a cool white.
+
+- **0.367.0, outlines in the colour of the sheet under them.** Each sheet's outline and hatching, her plane's and
+  those over her, are drawn in the colour of the sheet one step under it, so every rim reads as the deeper rock showing.
+
+- **0.366.0, hatched rock and greyer dark.** Her plane's rock and every sheet over it are hatched just inside their
+  outline like the minimap, in the outline's own colour; a higher sheet's hatching covers the ones under it, so they
+  never overlap. Out of her bubble of light and her beam the world loses 40% of its colour.
+
+- **0.365.0, fog over the whole screen.** The grain now covers the whole screen, the open water too, not only her
+  bubble of light: out of the bubble it is the deepest sheet's (so it does not give away the reef she cannot see), its
+  specks a shade lighter than the water so they show on it.
+
+- **0.364.0, a quieter fog.** The grain now mostly covers the sheets under her: it grows steeply with depth (20% a
+  metre down, 45% at 4.5 m, 90% at the deepest), its specks fainter near her plane. Over her it is only a touch: 3% to
+  1% of a sheet, pale sea-blue and faint.
+
+- **0.363.0, the fog's grain.** Every sheet of the reef over and under her plane is now covered with fine half-seen
+  specks of the water's colour, fixed to the sheet so they move with its parallax, sparse high over her (3%) and
+  denser the deeper the sheet (12% just under her plane to 80% at the deepest), so the deep rock reads as if seen
+  through a fog of particles. Her plane's rock has none. (Replaces the deep sheets' dither on the paper canvas.)
+
+- **0.362.0, lumens flash.** Now and then (every 5–10 s a cloud) one of a lumen cloud's particles flashes into a
+  four-rayed X star in the lumen's own colour, growing and shrinking again in 0.3 s as it turns clockwise. A sleeping
+  Murkling's lumen cloud flashes too.
+
+- **0.361.0, only her light shows a Murkling; lumens light plainly.** A Murkling is revealed (its shell shown, its
+  lumen cloud gathered) only by her light: her glow, her beam, her shots and her blasts' flashes; a lumen's, a plant's
+  or a crystal's light no longer shows it (`IlluminatingMurkling`). A lumen's light no longer turns the reef to her
+  warm palette: it only brightens the reef round it, its colours kept (`ReefWarmLights` lists it as plain,
+  `reef_plain_lit`, on the paper canvas).
+
+- **0.360.0, no fast swim.** Holding the dash key past its burst no longer keeps her swimming fast
+  (`Tuning.SprintMultiplier`, `PlaneBody.Sprinting` and `PlaneInput.DashHeld` are gone): a dash is its burst alone.
+
+- **0.359.0, her light fades and the Murklings hunt.** Her light fades on its own: half a lumen in 5 minutes on
+  Depth 1, 10% faster each depth, so gathering is how she lives. A woken Murkling no longer falls asleep when her
+  light leaves it; it loses her only 28 m off for 5 s, and while her beam shines on its side it circles the edge of
+  her glow to her back before it strikes. A sleeping Murkling now looks like a small lumen cloud that gathers into
+  its core when her light finds it. `--dormant` puts two sleeping ones beside her.
+
+- **0.358.0, elites instead of bosses.** Depths 1–10 lose their boss arenas (`FiniteReef` carves none); any Murkling
+  may come out elite with one to four of ten modifiers, likelier and with more of them deeper and with the danger,
+  each a violet outline of its shell (its battle cry's ripple held still), freed for more lumens, shells and now and then a pearl (§6 Elites). The big
+  Murkling's size grade is `MurkGrade.Big` now (was `Elite`). `--elite` buds four elites round her for captures.
+- **0.357.0, shells sound like shells.** Picking up a shell plays one of five shell and ceramic clicks at random
+  (never the same twice running, `Sfx.PlayShellPick`), levelled to the crystal's shatter; light bombs keep the old
+  gather.
+- **0.356.0, a capped recoil and a rising shine.** Her guns' kicks no longer stack without end: all of them together
+  (machine gun, grenades, pellets, a charged rifle) give her at most 6 m/s at once, coming back at 3 m/s a second
+  (`GunTuning.KickMost`, `KickBack`). A lumen's shine rises a semitone with each one gathered within 0.6 s of the
+  last, up to an octave; a pause starts it low again (`Sfx.PlayShine`).
+- **0.355.0, the highest rock covers and a wider lumen magnet.** The reef's sheets over her plane no longer draw
+  every sheet's outline: the highest covers those under it, so under a massif only its outer outline shows and a lower
+  sheet only where it sticks out past it (ART-LOOKS, "The highest covers"). Her lumen magnet reaches 3 m past her body
+  by default (`SpeckTuning.Magnet`, 1.5 m before; still +0.5 m a level at the well).
+- **0.354.0, smaller, harder-hitting Murklings that watch her light.** A sized Murkling's body is `BodyShare` (0.52)
+  of its full size, so a regular one's shell is twice her radius; grades, loot, hops and pulls still read the full
+  size. Its hits are × 1.5 (a strike 10.5, a touch 9: a regular ram takes 0.07 of a lumen on the first depth), and the
+  threat bands × 1.5 with them (normal from 0.225, hard from 0.675). Its core follows her whenever her light is on,
+  asleep or awake, and never comes nearer the shell's edge than 0.12 of its radius (`BlightView.EyeRoom`: a round
+  shell's radius, a triangle's inner circle, a bar's or comma's half width, less the core). Its outline is 1.4 px
+  wider (`murkling_ruby` `edge_px`). A freed one's lumen cloud is half a dot where its core was and half a splash
+  round it (`SpeckTuning.DropDot`, `SplashFrom`, `DropMotes`). An elite's pull now counts her as touching when she
+  reaches its shell (`Hull`), not its smaller body.
 - **0.353.0, one look on 2D canvases.** The minimal reef on paper is the game's only look: the painted look, the
   studies, felt tip, watercolour, the "original" visual style, the `reef_art` global and all `--look=`,
   `--spatial-*`, `--canvas-*`, `--paper-mesh`, `--paper-spatial` and `--cpu-reef-lights` comparison paths are gone, as
@@ -1759,6 +1929,9 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
   (Sardine Run) a **machine gun**, each shot's kick a third of a plain one's. **The Hammerhead is a real shotgun**
   (0.134.0, `ShotSpec.Pellets`): each volley 10 to 16 pellets at random within ±14° of her aim, short (40% of the
   range), and a hard kick back on her, 6 m/s since 0.135.0, past `RecoilMost` (her beam keeps its 5-ray floodlight);
+  **every gun's kicks summed** (machine gun, grenades, pellets, a charged rifle; 0.356.0, `GunTuning.KickMost`) give
+  her at most 6 m/s at once (about 0.35 m to a stop), coming back at 3 m/s a second (`KickBack`), so no mix of
+  pearls throws her far;
   since 0.135.0 it also lowers her fire rate stat to two thirds (`fireRate` × 0.667: half as long again between
   volleys, and her beam's ticks slower by as much). **Her shots'
   shape costs rate** (0.134.0, `PlaneCombatTuning.ShotDelay`): after a volley she waits the plain wait × (1 + 0.1 a
@@ -1900,7 +2073,7 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
     (`MurklingWoke`, raised when its light lock or a hit first activates it) and any other mob noticing her
     (`MobNoticed`).
     Since 0.86.0 her shots are heard one by one (`Sfx.PlayShots`): for each projectile of a volley a 0.32 s slice of
-    `audio/sfx/shots.mp3` from a random place in it, faded in and out, 25 ms apart, a touch apart in pitch, at −8 dB (−15 before 0.135.0)
+    `audio/sfx/shots.mp3` from a random place in it, faded in and out, 25 ms apart, a touch apart in pitch, at +3 dB, as loud as a shell picked up (−8 dB before 0.373.0, −15 before 0.135.0)
     (−3 dB more each time the count doubles); it replaces the recorded pops. A creature her light hits splats
     (`wet_splat.wav` since 0.267.0, `kick-hit.mp3` before; `Sfx.PlayKick`, −4 dB, in place of the squish, which bosses and vases keep), and one she defeats
     goes down (`mob-down.mp3`, `Sfx.PlayMobDown`, −6 dB); each at most once a step (0.87.0). The going-down is pitched

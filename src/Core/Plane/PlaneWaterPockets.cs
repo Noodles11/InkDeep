@@ -158,7 +158,7 @@ public sealed partial class PlaneWorld
                 {
                     float lit = 0f;
                     foreach (var e in Lights.All)
-                        if (e.Owner != w) lit = MathF.Max(lit, LightQuery.Brightness(e, w.Centre, LineOfSight));
+                        if (e.Owner != w) lit = MathF.Max(lit, LightQuery.Brightness(e, w.Centre, Sight));
                     bool was = w.Glow > 0.5f;
                     w.Glow = lit >= PocketTuning.BloomSense ? MathF.Min(1f, w.Glow + 2f * Dt) : MathF.Max(0f, w.Glow - PocketTuning.BloomFade * Dt);
                     if (!was && w.Glow > 0.5f) Events.Add(new PlaneEvent(PlaneEventType.BloomLit, w.Centre, Vector2.Zero, w.Radius));

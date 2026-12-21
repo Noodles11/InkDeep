@@ -62,19 +62,13 @@ public class PlaneWorldTests
     }
 
     [Fact]
-    public void HoldingTheDashKeySheSwimsOnFastAfterItsBurst_LettingGoSheSlowsToHerCruise()
+    public void HoldingTheDashKeyPastItsBurstSheSwimsAtHerCruise()
     {
-        var t = new Tuning();
         var w = World();
         Vector2 dir = DownTheCorridor(w);
-        w.Step(new PlaneInput { Move = dir, Dash = true, DashHeld = true });
-        // Past the burst (0.24 s), still held: her sprint, not her cruise.
-        for (int i = 0; i < 40; i++) w.Step(new PlaneInput { Move = dir, DashHeld = true });
-        Assert.True(w.Player.Sprinting);
-        Assert.Equal(6f * t.SprintMultiplier, w.Player.Velocity.Length(), 0);
-        // Let go: back to her cruise.
-        for (int i = 0; i < 60; i++) w.Step(new PlaneInput { Move = dir });
-        Assert.False(w.Player.Sprinting);
+        w.Step(new PlaneInput { Move = dir, Dash = true });
+        // (0.360.0: no fast swim. Past the burst, the key held or not, she is back at her cruise.)
+        for (int i = 0; i < 100; i++) w.Step(new PlaneInput { Move = dir });
         Assert.Equal(6f, w.Player.Velocity.Length(), 0);
     }
 

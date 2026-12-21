@@ -155,7 +155,7 @@ public class BeamReserveTests
     }
 
     [Fact]
-    public void Ambient_light_reveals_a_dormant_mob_and_only_Clementines_beam_starts_the_wake_timer()
+    public void Ambient_light_does_not_reveal_a_dormant_mob_and_only_Clementines_beam_starts_the_wake_timer()
     {
         var world = OpenWater();
         var at = world.Player.Position + Vector2.UnitX * 8f;
@@ -163,8 +163,9 @@ public class BeamReserveTests
         world.Murklings.Add(murk);
         var lamp = world.Lights.Add(new LightEmitter { Owner = new LightPool(40f), Position = at + Vector2.UnitX, Range = 4f, Intensity = 30f });
 
+        // (0.361.0: only her light shows a Murkling.)
         Watch(default, PlaneWorld.MurklingWakeTicks + 1);
-        Assert.True(murk.Illuminated);
+        Assert.False(murk.Illuminated);
         Assert.Equal(MurklingAwareness.Dormant, murk.Awareness);
         Assert.Equal(0, murk.IlluminationTicks);
         Assert.Null(murk.LockedLight);
@@ -175,7 +176,7 @@ public class BeamReserveTests
         Assert.Null(murk.LockedLight);
 
         Watch(default, 1);
-        Assert.True(murk.Illuminated);
+        Assert.False(murk.Illuminated);
         Assert.Equal(MurklingAwareness.Dormant, murk.Awareness);
         Assert.Equal(0, murk.IlluminationTicks);
 
@@ -190,7 +191,7 @@ public class BeamReserveTests
         Assert.Equal(MurklingAwareness.Triggered, murk.Awareness);
         Watch(default, 1);
         Assert.Equal(MurklingAwareness.Dormant, murk.Awareness);
-        Assert.True(murk.Illuminated);
+        Assert.False(murk.Illuminated);
         Assert.Null(murk.LockedLight);
         Assert.False(murk.Clinging);
 
@@ -245,7 +246,7 @@ public class BeamReserveTests
         restored.Step(default);
         var pursuer = Assert.Single(restored.Murklings);
         Assert.Equal(MurklingAwareness.Dormant, pursuer.Awareness);
-        Assert.True(pursuer.Illuminated);
+        Assert.False(pursuer.Illuminated);
         Assert.Null(pursuer.LockedLight);
     }
 }

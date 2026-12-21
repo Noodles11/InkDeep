@@ -15,6 +15,7 @@
 //                her_beam2_lit/_dir and her_beam3_lit/_dir: Rear Fin's and Lighthouse's beams, the same
 
 #include "res://assets/shaders/light_field.gdshaderinc"
+#include "res://assets/shaders/beam_reach.gdshaderinc"
 
 global uniform vec4 her_burn0;
 global uniform vec4 her_burn1;
@@ -78,7 +79,16 @@ void hb_beam(vec3 world, vec3 n, inout float lit, inout float facing, inout vec3
 	}
 	float flat_d = max(length(flat_to), 1e-3);
 	float angle = acos(clamp(dot(flat_to / flat_d, normalize(her_beam_dir.xz)), -1.0, 1.0));
-	hb_take(to, max(length(to) - her_beam_at.w, flat_d * (angle - her_beam_dir.w)), n, lit, facing, way);
+	// (0.380.0) Brighter the nearer it is to her bell, dimmer and softer-edged far off (beam_reach).
+	float reach = flat_d / max(her_beam_at.w, 1e-3), l = 0.0, f = facing;
+	vec3 w = way;
+	hb_take(to, max(length(to) - her_beam_at.w, flat_d * (angle - her_beam_dir.w)), n, l, f, w);
+	l *= beam_reach_power(reach) * mix(1.0, 1.0 - smoothstep(0.25, 1.0, angle / max(her_beam_dir.w, 1e-3)), 0.8 * beam_reach_spread(reach));
+	if (l > lit) {
+		lit = l;
+		facing = f;
+		way = w;
+	}
 }
 
 // Her light's colours on what it lights (PlaneColour.cs): one colour as it is; two or three mixed, each in its own
@@ -154,8 +164,9 @@ void her_burn_paint(vec3 world, vec3 n, float spot, float amount, inout vec3 alb
 	float stream = hb_noise(q + vec3(spot)) * 0.6 + hb_noise(q * 2.3 + vec3(0.0, spot, 3.1)) * 0.4;
 	float pulse = 0.92 + 0.08 * sin(TIME * 13.0 + spot * 5.0);
 	float shade = lit * face * sqrt(face);
-	albedo = mix(albedo, albedo * 0.9 + c * 0.03, lit);
-	roughness = mix(roughness, 0.4, lit);
+	// (0.380.0: lit can pass 1 close to her bell, brighter only in what it gives off.)
+	albedo = mix(albedo, albedo * 0.9 + c * 0.03, min(lit, 1.0));
+	roughness = mix(roughness, 0.4, min(lit, 1.0));
 	emission += c * shade * (0.5 + 0.5 * stream) * 0.9 * pulse;
 	emission += c * lit * pow(face, 6.0) * 0.45 * pulse;
 }

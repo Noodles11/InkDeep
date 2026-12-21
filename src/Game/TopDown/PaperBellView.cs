@@ -12,6 +12,10 @@ public partial class PaperBellView : Node3D
     static readonly QuadMesh SpriteMesh = new() { Size = Vector2.One * Span };
     SubViewport _canvas = null!;
     MeshInstance3D _sprite = null!;
+    /// <summary>(0.385.0) Her outline when something covers her (BellView.Covered): the sprite's silhouette edge, over the kelp.</summary>
+    MeshInstance3D _outline = null!;
+    readonly ShaderMaterial _outlineInk = new() { Shader = GD.Load<Shader>("res://assets/shaders/paper_bell_outline.gdshader") };
+    public float Outline { get; set; }
 
     public MeshInstance3D Source { get; set; } = null!;
     internal bool AllowProjectedView { get; init; }
@@ -38,6 +42,11 @@ public partial class PaperBellView : Node3D
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(_sprite);
         PaperActorCanvas.Track(_sprite);
+        _outlineInk.SetShaderParameter("sprite", _canvas.GetTexture());
+        _outline = new MeshInstance3D { Mesh = SpriteMesh, MaterialOverride = _outlineInk, TopLevel = true, Visible = false,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        AddChild(_outline);
+        PaperActorCanvas.Track(_outline);
     }
 
     public override void _Process(double delta)
@@ -47,6 +56,7 @@ public partial class PaperBellView : Node3D
             (AllowProjectedView || PaperCameraFrame.Supports(camera));
         Source.Visible = !use;
         _sprite.Visible = use;
+        _outline.Visible = use && Outline > 0.001f;
         _canvas.RenderTargetUpdateMode = use ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;
         if (!use || camera is null) return;
 
@@ -65,13 +75,17 @@ public partial class PaperBellView : Node3D
         Ink.SetShaderParameter("sprite_size", Vector2.One * size);
         _sprite.GlobalTransform = new Transform3D(eye.Scaled(Vector3.One * scale), subject.Origin);
         _sprite.Layers = Source.Layers;
+        if (!_outline.Visible) return;
+        _outline.GlobalTransform = _sprite.GlobalTransform;
+        _outline.Layers = Source.Layers;
+        _outlineInk.SetShaderParameter("shown", Outline);
     }
 
     public void RestoreSource()
     {
         Enabled = false;
         Source.Visible = true;
-        _sprite.Visible = false;
+        _sprite.Visible = _outline.Visible = false;
     }
 
     internal static ArrayMesh Flatten(Mesh source)

@@ -165,7 +165,8 @@ public sealed partial class PlaneWorld
         var light = m.LockedLight ?? SeekLight(m.Position, sense, blind: blind);
         bool seesHer = m.LockedLight is not null ? light?.Owner == Her
             : !blind && distance < sense && (Options.Glow || light?.Owner == Her);
-        bool touching = distance < m.Radius + Radius;
+        // (0.354.0) Touching its shell (Hull): her pull pressed her against it and the smaller shell along.
+        bool touching = distance < m.Hull + Radius + 0.02f;
         bool folding = seesHer && (touching || distance < reach && LineOfSight(m.Position, p.Position));
         var motion = m.Magnet ??= new MagnetMotion();
         if (folding)
@@ -177,9 +178,9 @@ public sealed partial class PlaneWorld
             Move(ref m.Position, ref m.Velocity, m.Body, report: false);
             if (touching)
             {
-                if (HurtPlayer(BlightTuning.ContactDamage * MurklingDamageScale(m), dir, DamageSource.Murkling))
+                if (HurtBy(m, BlightTuning.ContactDamage * MurklingDamageScale(m), dir))
                     Push(dir * MurkStrikeTuning.SuckShove);
-                var outward = dir * ((m.Radius + Radius - distance) / Dt);
+                var outward = dir * (MathF.Max(m.Hull + Radius - distance, 0f) / Dt);
                 Move(ref p.Position, ref outward, Radius, report: false, soft: true);
                 return;
             }

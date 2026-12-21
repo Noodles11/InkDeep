@@ -30,10 +30,10 @@ public class MurkThreatTests
     {
         // A plain basic one on Depth 1: 6 every 1.5 s, while she takes 72 ÷ 45.45 s to free it, against her 75.
         Assert.Equal(0.0845f, MurkThreatTuning.Of(6f, 1.5f, 72f, 10f / 0.22f, 75f), 3);
-        Assert.Equal(MurkThreat.Easy, MurkThreatTuning.Band(0.149f));
-        Assert.Equal(MurkThreat.Normal, MurkThreatTuning.Band(0.15f));
-        Assert.Equal(MurkThreat.Normal, MurkThreatTuning.Band(0.449f));
-        Assert.Equal(MurkThreat.Hard, MurkThreatTuning.Band(0.45f));
+        Assert.Equal(MurkThreat.Easy, MurkThreatTuning.Band(0.224f));
+        Assert.Equal(MurkThreat.Normal, MurkThreatTuning.Band(0.225f));
+        Assert.Equal(MurkThreat.Normal, MurkThreatTuning.Band(0.674f));
+        Assert.Equal(MurkThreat.Hard, MurkThreatTuning.Band(0.675f));
     }
 
     [Fact]

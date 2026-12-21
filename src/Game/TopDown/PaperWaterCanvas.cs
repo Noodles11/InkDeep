@@ -45,6 +45,8 @@ public partial class PaperWaterCanvas : SubViewport
         }
         if (_eyeHeight != frame.Eye.Y)
             ink.SetShaderParameter(SN.Of("eye_height"), _eyeHeight = frame.Eye.Y);
+        // (0.363.0) For the sheets' grain (paper_water: where a pixel lies on its own sheet).
+        ink.SetShaderParameter(SN.Of("eye_at"), new Vector2(frame.Eye.X, frame.Eye.Z));
         camera.PresentPaperWater(this);
     }
 

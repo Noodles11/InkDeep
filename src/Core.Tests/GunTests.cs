@@ -219,6 +219,23 @@ public class GunTests
     }
 
     [Fact]
+    public void Her_kicks_summed_over_a_burst_stay_under_KickMost()
+    {
+        var w = World(true, "hammerhead");
+        var aim = OpenWay(w);
+        float kicked = 0f;
+        for (int i = 0; i < 60; i++)
+        {
+            w.Player.Position = w.Player.PrevPosition = w.Map.Start.Position;
+            w.Step(new PlaneInput { Fire = true, Aim = aim });
+            kicked += MathF.Max(0f, -Vector2.Dot(w.Player.Pushed, aim));
+        }
+        // (A second of fire: at most KickMost at once, and KickBack more for each second after.)
+        Assert.True(kicked > GunTuning.RecoilMost, $"kicked {kicked}");
+        Assert.True(kicked <= GunTuning.KickMost + GunTuning.KickBack + 1e-3f, $"kicked {kicked}");
+    }
+
+    [Fact]
     public void The_Hammerhead_is_a_shotgun_of_ten_to_sixteen_short_pellets_that_kicks_her_back_hard()
     {
         for (int k = 0; k < 2; k++)

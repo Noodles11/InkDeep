@@ -104,7 +104,7 @@ public sealed partial class PlaneWorld
             shot.Velocity = shot.Grenade!.Heading * shot.Speed0;
             LastVolleyDamage += shot.Damage;
         }
-        Push(-(aim * (shotgun && spread ? GunTuning.PelletKick : GunTuning.RecoilMost)));
+        Kick(-(aim * (shotgun && spread ? GunTuning.PelletKick : GunTuning.RecoilMost)));
         _lastVolleyGrenades = true;
         return count;
     }

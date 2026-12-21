@@ -456,6 +456,36 @@ public partial class TopDownMain
 
     /// <summary>Verification (--dbg-arena): she swims to the boss arena, opens its seal and goes in (Explore).</summary>
     bool _dbgArena;
+    bool _dbgElite;
+
+    /// <summary>Verification (--elite): four elite murklings round her, with one to four modifiers.</summary>
+    void DebugElites()
+    {
+        _dbgElite = false;
+        var mods = new[] { EliteMod.Armoured, EliteMod.Cruel | EliteMod.Tiny, EliteMod.Swift | EliteMod.Shaded | EliteMod.Leech,
+            EliteMod.Vengeful | EliteMod.Regrowing | EliteMod.Splitting | EliteMod.Spiteful };
+        for (int i = 0; i < mods.Length; i++)
+        {
+            float a = i * Mathf.Tau / mods.Length + 0.4f;
+            var at = _world.Player.Position + new System.Numerics.Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 3.2f;
+            var m = _world.DebugBud(at, prime: false);
+            m.Bud = 0f;
+            _world.MakeElite(m, mods[i]);
+        }
+    }
+    /// <summary>Verification (--dormant): two sleeping Murklings 7 m to either side of her, out of her glow (their lumen
+    /// cloud disguise, 0.359.0).</summary>
+    bool _dbgDormant;
+
+    void DebugDormant()
+    {
+        _dbgDormant = false;
+        foreach (float side in new[] { -1f, 1f })
+        {
+            var m = _world.DebugBud(_world.Player.Position + new System.Numerics.Vector2(7f * side, -1f), prime: false);
+            m.Bud = 0f;
+        }
+    }
     /// <summary>Verification (--dbg-closed): every level a template level, as before open levels (to compare their look).</summary>
     static bool _dbgClosed;
 

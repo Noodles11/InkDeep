@@ -110,10 +110,7 @@ What changes is the protagonist's skin:
 - **Ink dash** inherited (DESIGN-2D §30): Space, ~3.4× speed, 0.32 s
   untouchable, 0.85 s cooldown, leaves a slowing ink cloud. (Yes, a jellyfish
   inks — the Leak changed her. The Sea-pedia entry says so.)
-- **The fast swim:** holding the dash key on past its burst, she keeps swimming
-  at 1.75× her cruise (`Tuning.SprintMultiplier`, `PlaneBody.Sprinting`) for as
-  long as it is held, at no cost for now; letting go, she eases back to her
-  cruise. Pressed while the dash cools down, the key starts the fast swim alone.
+- **No fast swim** (0.360.0): holding the dash key past its burst does nothing more.
 - Base swim speed 4.5 m/s equivalent, scaled by the `speed` stat.
 
 ### 2.3 Combat — bubbles
@@ -310,13 +307,14 @@ of the corrupted (`PlaneExperience.cs`, `PlaneRun`).
   canopies all fade; a cave's roof, and a tunnel's, fade whole. It clears quickly (in about 0.13 s) and returns gently (about 0.3 s)
   (`LevelView.UpdateCanopy`). This is what makes the reef read as
   layered and physical rather than painted flat (§4.5, §11). What may pass over
-  her is what really stands tall between her and the camera: kelp (Stage 5) and
+  her is what really stands tall between her and the camera: the Kelp Forest's kelp (Stage 5) and
   a Blightroot's pole and head (CORRUPTION.md), drawn over her by one rule
   (`over_her.gdshaderinc`) — only those, only near her. While one
   does, a thin warm-white outline (the light of the line her hits draw round a
   corrupted creature) shows round her bell over everything, so she is never
   lost in it; it comes in quickly and lingers a moment after
-  (`clementine_outline`, `KelpView.Covers`, `BlightView.Covers`).
+  (`clementine_outline`, `KelpView.Covers`, `BlightView.Covers`; on the paper canvas the line is drawn just outside her
+  bell's sprite, `canvas_bell_outline`, over the kelp).
 - **Camera breaks (only two, ever):** boss-awakening dips (2 s low-angle swell
   toward the boss) and the **Tank transition** — the Crack sucks Clementine down
   through a vertical shaft in a short cutscene (the one time true verticality is
@@ -511,6 +509,16 @@ its own.
   drawn as the rock it is and fades whole as a canopy (§3).
 
 **Stage 5 — Reef & decoration from the map:**
+- **The Kelp Forest's groves** (0.385.0; `KelpForest.Grow`, drawn and moved by `KelpView`): wherever a level's biome is
+  the Kelp Forest, strands stand 1.4 m apart in groves (two octaves of noise over the sea, 21 m across, about half the
+  forest) with clearings between. Each is rooted on the rock under its column as deep as it reaches (at most 54.5 m),
+  rises 14 m over the forest's highest open plane (or to the rock over it) and stops short of the plane of the first
+  level under the forest, so a level over a forest sees its tips below and a level under one sees none of it. Seen
+  from above each strand is a ribbon from its tip to out of sight, narrowing with depth by the reef's parallax; the
+  part under her plane draws with the reef (`canvas_kelp_under`, fading out by 18 m), the part over her over the actors
+  (`canvas_kelp_over`, fading 5–10 m over her). Near her (14 m) the strands sway as verlet chains (32 nodes) that she,
+  the Murklings, mobs and fish push aside; far ones only sway. A blade over her rings her bell (§ the outline above).
+  Cosmetic: the sim never reads it (blocking dash or the beam is a later step).
 - **Kelp beds** (`LevelMap.Kelp`; drawn and moved by `KelpView`; not built since 0.233.0, for the frame rate): 2–4 a level
   (5–7 in the Kelp depth), each a blob 3–5.5 m across with a wavering edge, its
   strands rooted about 0.55 m apart on the open floor (thinning to the edge),

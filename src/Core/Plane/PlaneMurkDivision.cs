@@ -17,7 +17,7 @@ public sealed partial class PlaneWorld
         if (!Options.RubyMurklings || !murk.IsSucker || Defeated) return;
         const float needed = MurkDivisionTuning.LumensToDivide * LumenTuning.Hp;
         murk.DrainedForDivision = MathF.Min(needed, murk.DrainedForDivision + stolenHp);
-        murk.Radius = murk.Body = murk.GrownRadius;
+        murk.Radius = murk.Body = murk.GrownRadius * MurkSizeTuning.BodyShare;
         if (murk.DrainedForDivision < needed || !TrySetDivisionAxis(murk)) return;
 
         murk.DivisionTicksLeft = MurkDivisionTuning.DivisionTicks;
@@ -35,7 +35,7 @@ public sealed partial class PlaneWorld
         ReadOnlySpan<float> scales = [MurkSizeTuning.ShellScale, 1f];
         foreach (float scale in scales)
         {
-            float radius = murk.Full * scale;
+            float radius = murk.Full * MurkSizeTuning.BodyShare * scale;
             float side = radius * MurkDivisionTuning.DaughterSpacing;
             for (int i = 0; i < bearings; i++)
             {
@@ -71,7 +71,7 @@ public sealed partial class PlaneWorld
         var daughter = new Murkling
         {
             Position = centre + offset,
-            Full = parent.Full, Radius = parent.Full, Body = parent.Full,
+            Full = parent.Full, Radius = parent.Full * MurkSizeTuning.BodyShare, Body = parent.Full * MurkSizeTuning.BodyShare,
             Grade = parent.Grade, Kind = parent.Kind, Bud = 0f,
             Seed = _blightRng.Range(0f, 100f), ClingDrain = parent.ClingDrain,
             ArmCooldown = parent.ArmCooldown, Provoked = parent.Provoked,
@@ -84,7 +84,7 @@ public sealed partial class PlaneWorld
         };
         parent.Position = centre - offset;
         parent.DrainedForDivision = 0f;
-        parent.Radius = parent.Body = parent.Full;
+        parent.Radius = parent.Body = parent.Full * MurkSizeTuning.BodyShare;
         parent.Knock = parent.Velocity = Vector2.Zero;
         if (awake)
         {

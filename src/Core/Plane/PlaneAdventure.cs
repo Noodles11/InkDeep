@@ -904,7 +904,7 @@ public sealed partial class PlaneWorld
 
         if (TouchesHer(m, Vector2.Distance(m.Position, p.Position)))
         {
-            if (HurtPlayer(BlightTuning.ContactDamage * MurklingDamageScale(m), dir, DamageSource.Murkling)) Push(dir * AdventureTuning.SpikedKnock);
+            if (HurtBy(m, BlightTuning.ContactDamage * MurklingDamageScale(m), dir)) Push(dir * AdventureTuning.SpikedKnock);
             m.Velocity -= dir * AdventureTuning.SpikedKnock * 0.5f;
         }
         m.ThrowAge += Dt;

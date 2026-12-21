@@ -9,6 +9,7 @@ uniform bool disc = true;
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
 	float r = length(UV - vec2(0.5)) * 2.0;
-	float a = disc ? 1.0 - smoothstep(1.0 - fwidth(r) * 1.5, 1.0, r) : 1.0;
+	// (0.374.0) Times its modulate's alpha (the Tab map left on the screen, see-through).
+	float a = (disc ? 1.0 - smoothstep(1.0 - fwidth(r) * 1.5, 1.0, r) : 1.0) * COLOR.a;
 	COLOR = vec4(c.rgb * a, c.a * a);
 }

@@ -9,7 +9,8 @@ namespace OctoShoots.Game.TopDown;
 /// (0.349.0) The lights that warm the reef's colour (paper_water_paint's reef_paint_lit): her glow and the lumens' near
 /// her, on every level (the point lights' mask, ReefDarkness, is only kept under a roof). Each a texel of
 /// reef_warm_lights: x, z, reach (m), strength; with her beam they give the rock its warm palette and full colour, the
-/// rest of the reef keeping the cool sea greens.
+/// rest of the reef keeping the cool sea greens. (0.361.0) A lumen's light is plain (strength listed negative): it
+/// brightens the reef round it (reef_plain_lit) and leaves its palette as it is.
 /// </summary>
 static class ReefWarmLights
 {
@@ -37,7 +38,7 @@ static class ReefWarmLights
         var her = world.Player.Position;
         if (world.Aura.Shining) Add(world.Aura.Position, world.Aura.Range, 1f);
         foreach (var s in world.Specks)
-            if (!s.Gone && SVec.DistanceSquared(s.Position, her) < Near * Near) Add(s.Position, LumenReach, 1f);
+            if (!s.Gone && SVec.DistanceSquared(s.Position, her) < Near * Near) Add(s.Position, LumenReach, -1f);
         Buffer.BlockCopy(Data, 0, Bytes, 0, Bytes.Length);
         if (_image is null || _texture is null)
         {

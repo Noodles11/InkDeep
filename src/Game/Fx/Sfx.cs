@@ -34,22 +34,31 @@ public partial class Sfx : Node
     /// <summary>A lumen gathered: a shine, no closer together than ShineGap (s), so a handful at once is one shine.</summary>
     const string ShinePath = "res://audio/sfx/lumen_shine.mp3";
     const float ShineGap = 0.12f;
+    /// <summary>(0.356.0) Shines within ShineRun (s) of the last climb a semitone each, up to ShineSteps, then hold;
+    /// a pause longer than that starts the run again at the bottom.</summary>
+    const float ShineRun = 0.6f;
+    const int ShineSteps = 12;
+    int _shineStep;
     /// <summary>A mob waking: a muffled cry, no closer together than WakeGap (s), so a group woken at once is one cry.</summary>
     const string WakePath = "res://audio/sfx/mob_wake.ogg";
     const float WakeGap = 0.4f;
     const string SecretPath = "res://audio/sfx/secret.wav", GatherPath = "res://audio/sfx/gather.wav", FirePath = "res://audio/sfx/fire.ogg";
     static readonly string[] GatherVariants = { "res://audio/sfx/gather2.ogg", "res://audio/sfx/gather3.ogg" };
+    /// <summary>(0.357.0) A shell picked up: shell_pick1–5.wav, levelled to the crystal's shatter (glass_shatter.mp3).</summary>
+    const int ShellPicks = 5;
     /// <summary>Gathers no closer together than this (s): a handful of shells at once is one gather, not a pile of them.</summary>
     const float GatherGap = 0.07f;
     /// <summary>
     /// Her shots (shots.mp3, a run of them): for each projectile a slice of ShotSlice seconds from a random place in it,
     /// faded in and out, the volley's slices a touch apart (ShotStagger), each at ShotDb, softer the more fly at once.
+    /// (0.373.0) ShotDb +3 (was -8): a single shot as loud as a shell picked up (its loudest 0.1 s: a slice of shots.mp3
+    /// peaks about -23.5 dB, a shell pick -16.3 dB played at -4).
     /// </summary>
     const string ShotsPath = "res://audio/sfx/shots.mp3";
     /// <summary>A creature struck by her (wet_splat.wav), and a creature freed (mob-down.mp3).</summary>
     const string KickPath = "res://audio/sfx/wet_splat.wav", DownPath = "res://audio/sfx/mob-down.mp3";
     AudioStream? _kick, _down;
-    const float ShotSlice = 0.32f, ShotFadeIn = 0.012f, ShotFadeOut = 0.14f, ShotStagger = 0.025f, ShotDb = -8f;
+    const float ShotSlice = 0.32f, ShotFadeIn = 0.012f, ShotFadeOut = 0.14f, ShotStagger = 0.025f, ShotDb = 3f;
     const int ShotVoices = 12;
     AudioStream? _shots;
     float _shotsLength;
@@ -74,7 +83,8 @@ public partial class Sfx : Node
     const float FireDb = -6f, FireIn = 6f, FireOut = 3f;
 
     AudioStream? _secret, _gather, _fire, _bubble, _shatter, _shine, _wake, _bloop, _fuse, _rocket, _dash;
-    readonly List<AudioStream> _gathers = new();
+    readonly List<AudioStream> _gathers = new(), _shellPicks = new();
+    int _lastShellPick = -1;
     AudioStreamPlayer? _firePlayer;
     float _fireOn;
     ulong _lastGather, _lastRocket, _lastShine, _lastWake;
@@ -122,6 +132,8 @@ public partial class Sfx : Node
         _gather = ResourceLoader.Exists(GatherPath) ? GD.Load<AudioStream>(GatherPath) : null;
         foreach (string path in GatherVariants)
             if (ResourceLoader.Exists(path)) _gathers.Add(GD.Load<AudioStream>(path));
+        for (int i = 1; i <= ShellPicks; i++)
+            if (ResourceLoader.Exists($"res://audio/sfx/shell_pick{i}.wav")) _shellPicks.Add(GD.Load<AudioStream>($"res://audio/sfx/shell_pick{i}.wav"));
         _fire = ResourceLoader.Exists(FirePath) ? GD.Load<AudioStream>(FirePath) : null;
         if (_fire is AudioStreamOggVorbis ogg) ogg.Loop = true;
         _kick = ResourceLoader.Exists(KickPath) ? GD.Load<AudioStream>(KickPath) : null;
@@ -291,13 +303,14 @@ public partial class Sfx : Node
         if (_shatter is not null) PlayRecorded(_shatter, volumeDb, 0.92f + (float)_random.NextDouble() * 0.16f);
     }
 
-    /// <summary>A lumen gathered: a shine, a touch apart in pitch each time, at most one every ShineGap.</summary>
+    /// <summary>A lumen gathered: a shine, at most one every ShineGap, rising a semitone with each that follows quickly.</summary>
     public void PlayShine(float volumeDb = -8f)
     {
         ulong now = Time.GetTicksMsec();
         if (_shine is null || now - _lastShine < (ulong)(ShineGap * 1000f)) return;
+        _shineStep = now - _lastShine < (ulong)(ShineRun * 1000f) ? Math.Min(_shineStep + 1, ShineSteps) : 0;
         _lastShine = now;
-        PlayRecorded(_shine, volumeDb, 0.95f + (float)_random.NextDouble() * 0.1f);
+        PlayRecorded(_shine, volumeDb, Mathf.Pow(2f, _shineStep / 12f) * (0.99f + (float)_random.NextDouble() * 0.02f));
     }
 
     /// <summary>A mob waking: its cry, a touch apart in pitch each time, at most one every WakeGap.</summary>
@@ -330,6 +343,19 @@ public partial class Sfx : Node
         float pitch = 0.95f + (float)_random.NextDouble() * 0.1f;
         if (_gather is not null) PlayRecorded(_gather, -6f, pitch);
         if (_gathers.Count > 0) PlayRecorded(_gathers[_random.Next(_gathers.Count)], -4f, pitch);
+    }
+
+    /// <summary>A shell picked up: one of the shell picks at random (never the same twice running), as loud as a crystal's
+    /// shatter, at most one every GatherGap.</summary>
+    public void PlayShellPick(float volumeDb = -4f)
+    {
+        ulong now = Time.GetTicksMsec();
+        if (_shellPicks.Count == 0 || now - _lastGather < (ulong)(GatherGap * 1000f)) return;
+        _lastGather = now;
+        int k = _random.Next(_shellPicks.Count - (_lastShellPick >= 0 && _shellPicks.Count > 1 ? 1 : 0));
+        if (_lastShellPick >= 0 && _shellPicks.Count > 1 && k >= _lastShellPick) k++;
+        _lastShellPick = k;
+        PlayRecorded(_shellPicks[k], volumeDb, 0.95f + (float)_random.NextDouble() * 0.1f);
     }
 
     /// <summary>Her beam's fire: roaring while it burns a creature (on), swelling in and dying away; paused, it stops.</summary>

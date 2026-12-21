@@ -13,8 +13,9 @@ public enum MurkThreat { Easy, Normal, Hard }
 public static class MurkThreatTuning
 {
     public const float Phi = 1.6180340f;
-    /// <summary>The bands: normal from NormalFrom, hard from HardFrom.</summary>
-    public const float NormalFrom = 0.15f, HardFrom = 0.45f;
+    /// <summary>The bands: normal from NormalFrom, hard from HardFrom (× 1.5 in 0.354.0 with every Murkling's hit, so
+    /// the bands still split them as before).</summary>
+    public const float NormalFrom = 0.225f, HardFrom = 0.675f;
     /// <summary>Seconds between its hits: a basic one's touch then cling, the dashing kinds' strike.</summary>
     public const float BasicInterval = 1.5f, StrikeInterval = 2.2f;
     /// <summary>By band: how long her beam must rest on it to wake it (s), and what its specks are worth (× 1, φ, φ²).</summary>

@@ -32,6 +32,9 @@ public static class GunTuning
     public const float RifleBoost = 0.8f, RifleKnock = 2f, RifleKick = 2.5f;
     public const float MachineKick = 0.35f;
     public const float PelletSpreadDeg = 14f, PelletRange = 0.4f, PelletKick = 6f;
+    /// <summary>(0.356.0) Every kick of her guns summed (machine gun, grenades, pellets, a charged rifle): at most
+    /// KickMost m/s at once (one pellet volley's, about 0.35 m to a stop), coming back at KickBack m/s a second.</summary>
+    public const float KickMost = 6f, KickBack = 3f;
 }
 
 public sealed partial class PlaneWorld
@@ -81,6 +84,20 @@ public sealed partial class PlaneWorld
         }
         float kick = GunTuning.Recoil * (shotgun ? GunTuning.ShotgunKick : 1f) * (1f + GunTuning.RifleKick * charge) * (machine ? GunTuning.MachineKick : 1f);
         // (A pellet shotgun kicks like one: PelletKick, past the cap the others keep to.)
-        Push(-(aim * (pellets ? GunTuning.PelletKick * (1f + GunTuning.RifleKick * charge) : MathF.Min(kick, GunTuning.RecoilMost))));
+        Kick(-(aim * (pellets ? GunTuning.PelletKick * (1f + GunTuning.RifleKick * charge) : MathF.Min(kick, GunTuning.RecoilMost))));
     }
+
+    /// <summary>How much of KickMost her guns have spent (StepKicks gives it back).</summary>
+    float _kickSpent;
+
+    /// <summary>A gun's kick on her, cut to what is left of KickMost.</summary>
+    void Kick(Vector2 by)
+    {
+        float want = by.Length(), k = MathF.Min(want, GunTuning.KickMost - _kickSpent);
+        if (k <= 0f) return;
+        _kickSpent += k;
+        Push(by * (k / want));
+    }
+
+    void StepKicks() => _kickSpent = MathF.Max(0f, _kickSpent - GunTuning.KickBack * Dt);
 }

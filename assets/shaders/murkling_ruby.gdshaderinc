@@ -6,7 +6,8 @@
 //   aim into a C, its middle hauled back, its tips left reaching toward her, trembling; above naught the snap forward.
 // - `tear` (swim, its way): flung at her, a tear drop, round and thick at the front toward her, drawn out behind into a
 //   tapering tail whose end dissolves in an ordered dither (a 4x4 Bayer grid) as it flies.
-// A ripple is the same body grown a little (its scale) drawn only as its outline in red, fading out (`fade`).
+// A ripple is the same body grown a little (its scale) drawn only as its outline in red, fading out (`fade`); an elite's
+// outline (0.358.0) is a ripple held still in the colour its `rating` gives (violet).
 
 #ifndef PAPER_CANVAS
 instance uniform vec3 aim = vec3(0.0, 0.0, 1.0);
@@ -47,6 +48,8 @@ global uniform vec3 reef_grade;
 // times brighter, in its own colour, fading in over her light's edge, so its shape reads against the dark water.
 uniform float lit_rim = 1.6;
 uniform float lit_rim_px = 1.2;
+// (0.354.0) Its outline drawn this much wider (pixels), so every shell reads clearly.
+uniform float edge_px = 1.4;
 #include "res://assets/shaders/her_burn.gdshaderinc"
 #include "res://assets/shaders/murkling_wake.gdshaderinc"
 #include "res://assets/shaders/reef_beam_contact.gdshaderinc"
@@ -193,10 +196,11 @@ void fragment() {
 	sil = mix(sil, bevel_rim * 0.8, tetrahedral);
 #endif
 	if (sil < 0.05) discard;
+	vec3 ripple_hue = mix(murkling_alert_red, rating.rgb, rating.a);
 #ifdef PAPER_CANVAS
-	COLOR = vec4(paper_actor_display(murkling_alert_red), sil * fade);
+	COLOR = vec4(paper_actor_display(ripple_hue), sil * fade);
 #else
-	ALBEDO = murkling_alert_red;
+	ALBEDO = ripple_hue;
 	ALPHA = sil * fade;
 #endif
 #else
@@ -232,7 +236,7 @@ void fragment() {
 	}
 	float px = lit_rim_px * lit;
 #ifdef PAPER_SHELL
-	float sil = 1.0 - smoothstep(0.35 + px, 1.65 + px, rim_pixels);
+	float sil = 1.0 - smoothstep(0.35 + px + edge_px, 1.65 + px + edge_px, rim_pixels);
 	vec2 her_way = her_light_at.xz - edge_at;
 	float toward_light = dot(outward, normalize(her_way + vec2(1e-5)));
 	sil *= mix(0.32, 1.0, max(wake, smoothstep(-0.15, 0.45, toward_light)));

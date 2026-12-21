@@ -78,6 +78,8 @@ public partial class TopDownMain : Node3D
     OpticWallView _opticWalls = null!;
     SpeckView _specks = null!;
     FloraView _flora = null!;
+    /// <summary>(0.385.0) The Kelp Forest's groves.</summary>
+    readonly KelpView _kelp = new();
     PocketView _pockets = null!;
     FaunaView _fauna = null!;
     VaultView _vaults = null!;
@@ -193,6 +195,10 @@ public partial class TopDownMain : Node3D
     CameraRig _camera = null!;
     DebugMapOverlay _debugMap = null!;
     TopoMap _fullMap = null!;
+    /// <summary>(0.374.0) The Tab map left on the screen by a tap: the tap's longest press (s), and how much of it shows.</summary>
+    const float MapTap = 0.25f, MapOverlayAlpha = 0.22f;
+    bool _mapOverlay, _reviewLatched;
+    ulong _reviewPressed;
     readonly HashSet<int> _visited = new();
     readonly FogOfWar _fog = new();
     LineEdit _seedField = null!;
@@ -508,7 +514,9 @@ public partial class TopDownMain : Node3D
         if (OS.GetCmdlineUserArgs().Contains("--dbg-noshadow"))
             foreach (var l in sun.FindChildren("*", "DirectionalLight3D", true, false)) ((DirectionalLight3D)l).ShadowEnabled = false;
         BeginBoot();
-        if (_booting)
+        // (Verification, --dbg-perf started straight into a level: the shaders the title's dive warms, warmed here too, so
+        // its timings are play's and not a first use's.)
+        if (_booting || _perf)
         {
             await Warm();
             await CompileShaders();
@@ -564,6 +572,7 @@ public partial class TopDownMain : Node3D
         await Breathe();
         _flora = new FloraView();
         AddChild(_flora);
+        AddChild(_kelp);
         await Breathe();
         _pockets = new PocketView();
         AddChild(_pockets);
@@ -671,6 +680,9 @@ public partial class TopDownMain : Node3D
             else if (arg == "--dive") _autoDive = true;
             else if (arg == "--dbg-arena") _autopilot = _dbgExplore = _dbgArena = true;
             else if (arg == "--calm") _calm = true;
+            // Verification: four elite murklings (one to four modifiers) bud round her a moment in (0.358.0).
+            else if (arg == "--elite") _dbgElite = true;
+            else if (arg == "--dormant") _dbgDormant = true;
             else if (arg == "--dbg-bomb") _dbgBomb = true;
             else if (arg.StartsWith("--at=")) _startAt = Value("--at=");
             // Verification: the camera tilted by hand this many degrees (CameraRig.Nudge).
@@ -830,7 +842,7 @@ public partial class TopDownMain : Node3D
     internal static PlaneOptions GameplayOptions() => new()
     {
         LocalWater = true,
-        Adventure = true, LumenGrowth = true, RubyMurklings = true, SwitchableLight = true, BeamOnly = true,
+        Adventure = true, LumenGrowth = true, RubyMurklings = true, Elites = true, LightFades = true, Hunters = true, SwitchableLight = true, BeamOnly = true,
         Shots = true, Glow = false, Gun = true, FastShots = true,
         Optics = true, Specks = true, Flora = true, Pockets = true, Fauna = true, Tidy = true, Vaults = false,
         BeamBurn = 0f, ReefFish = false,
@@ -1166,9 +1178,17 @@ public partial class TopDownMain : Node3D
 
     static ReefLook LookAt(LevelMap map, System.Numerics.Vector2 p) => LookOf(map);
 
+    /// <summary>(0.377.0) The palette's depth (reef_palette.gdshaderinc): 0 at Depth 1, 1 at the deepest; (0.378.0) eased
+    /// from one depth's to the next through a dive or a slide, so the colours change smoothly as she sinks.</summary>
+    static float DepthTone(LevelMap? map) =>
+        map is null ? 0f : (Mathf.Clamp(map.LookDepth ?? map.Id.Depth, 1, LevelPlan.Depths) - 1f) / (LevelPlan.Depths - 1f);
+    static void SetDepthTone(float tone) => RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_depth_tone"), tone);
+    void SetDepthToneBetween(float k) => SetDepthTone(Mathf.Lerp(DepthTone(_map), _belowMap is { } below ? DepthTone(below) : DepthTone(_map), k));
+
     void ApplyLook(ReefLook look)
     {
         look.Apply();
+        SetDepthTone(DepthTone(_map));
         look.ApplyTo(_environment.Environment);
         ApplyPassageEnvironment(_environment.Environment);
         SetFloorFog(_floorFog);
@@ -2265,6 +2285,8 @@ public partial class TopDownMain : Node3D
         if (_lastHp >= 0f && hp > _lastHp && max > 0f) _vapour.FromHer(Focus(alpha), (hp - _lastHp) / max);
         _lastHp = hp;
         _vapour.Tick(dt, _camera.Camera);
+        if (_dbgElite && _world.Tick > 30) DebugElites();
+        if (_dbgDormant && _world.Tick > 30) DebugDormant();
         _blight.Sync(_world, dt, _camera.Camera);
         _camera.SetPulls(_blight.Pulls, _blight.PullDirections, _blight.PullCount);
         _bars.Visible = _damage.Visible = _hudRoot.Visible;
@@ -2287,6 +2309,20 @@ public partial class TopDownMain : Node3D
     }
 
     /// <summary>Verification: start somewhere interesting.</summary>
+    /// <summary>Verification (--at=kelp): the sea point on her plane with the most Kelp Forest strands within 4 m, near her start.</summary>
+    System.Numerics.Vector2? ThickestGrove(FiniteReef reef, OpenSea sea)
+    {
+        var her = _world.Player.Position + _seaW;
+        float plane = sea.Slice * ReefField.Band;
+        var strands = new List<KelpStrand>();
+        int tx = (int)MathF.Floor(her.X / ReefField.Tile), tz = (int)MathF.Floor(her.Y / ReefField.Tile);
+        for (int z = tz - 1; z <= tz + 1; z++)
+        for (int x = tx - 1; x <= tx + 1; x++)
+            strands.AddRange(KelpForest.Grow(reef, x, z, sea.ReefSeed).Where(s => s.Top < plane + 18f && s.Bottom > plane));
+        return strands.Count == 0 ? null
+            : strands.MaxBy(s => strands.Count(o => System.Numerics.Vector2.DistanceSquared(o.Root, s.Root) < 16f)).Root;
+    }
+
     void PlaceAt(string? where)
     {
         _dbgSecret = false;
@@ -2321,6 +2357,10 @@ public partial class TopDownMain : Node3D
             // Six metres out from a region's first cave mouth, or a leak cave's way out (with --dbg-steer she swims into it).
             "mouth" => _map.Mouths.Count > 0 ? _map.Mouths[0].At - _map.Mouths[0].Into * 6f : null,
             "way" => _map.Way is { } way ? way.At - way.Into * 6f : null,
+            // (0.385.0) In the Kelp Forest's thickest grove near her start, or just west of it (with --dbg-steer=1,0 she
+            // swims straight through it).
+            "kelp" or "kelp-west" when Sea is { Finite: { } forest } kelpSea && ThickestGrove(forest, kelpSea) is { } grove =>
+                grove - _seaW - (where == "kelp-west" ? new System.Numerics.Vector2(8f, 0f) : System.Numerics.Vector2.Zero),
             // Just west of the biggest kelp bed (with --dbg-steer=1,0 she swims straight through it).
             "kelp-west" => _map.Kelp.OrderByDescending(k => k.Roots.Count).Select(k => (System.Numerics.Vector2?)(k.Center - new System.Numerics.Vector2(k.Radius + 2f, 0f))).FirstOrDefault(q => q is { } v && _world.Clear(v, 0.6f)),
             // In the biggest kelp bed, a little in from its edge.
@@ -2644,6 +2684,15 @@ public partial class TopDownMain : Node3D
         // The costliest parts of a frame: average per frame, and the worst single one.
         GD.Print("  " + string.Join("  ", _perfCosts.OrderByDescending(kv => kv.Value.Total).Take(8).Select(kv => $"{kv.Key} {kv.Value.Total / _perfFrames:0.00}/{kv.Value.Worst:0.0}")));
         GD.Print("  alloc KB/s: " + string.Join("  ", _perfCosts.OrderByDescending(kv => kv.Value.Bytes).Take(10).Select(kv => $"{kv.Key} {kv.Value.Bytes / 1024}")));
+        // (0.384.0) Each sub-viewport's own render time (the main viewport's above leaves them out): GPU / CPU ms.
+        var views = GetTree().Root.FindChildren("*", "SubViewport", true, false);
+        GD.Print("  viewports: " + string.Join("  ", views.OfType<SubViewport>().Select(v =>
+        {
+            var rid = v.GetViewportRid();
+            RenderingServer.ViewportSetMeasureRenderTime(rid, true);
+            return $"{v.Name}[{v.Size.X}x{v.Size.Y} {v.RenderTargetUpdateMode}] {RenderingServer.ViewportGetMeasuredRenderTimeGpu(rid):0.00}/{RenderingServer.ViewportGetMeasuredRenderTimeCpu(rid):0.00}";
+        })));
+        GD.Print($"  frame setup cpu {RenderingServer.GetFrameSetupTimeCpu():0.00} ms, process {1000.0 * _perfProcess / Math.Max(_perfFrames, 1):0.0} ms/frame");
         _perfCosts.Clear();
         _perfClock = _perfProcess = _perfWorst = 0;
         _perfFrames = _perfHitches = _perfFightFrames = _perfDiveFrames = 0;
@@ -3027,7 +3076,7 @@ public partial class TopDownMain : Node3D
                 }
                 else if (e.Type == PlaneEventType.ShellCollected)
                 {
-                    _sfx.PlayGather();
+                    _sfx.PlayShellPick();
                     // The very shell flies from where she took it to the counter: from where it is shown, its size there,
                     // turned as it lay (as the camera sees it).
                     var cam = _camera.Camera;
@@ -3397,8 +3446,10 @@ public partial class TopDownMain : Node3D
             _swells.Sync();
             _camera.SetSwells(_swells);
         }
-        // Behind a blade, she wears a thin outline.
-        _bell.Covered = _blight.Covers(_bell.GlobalPosition, _camera.Camera);
+        // Behind a blade or under the kelp, she wears a thin outline.
+        float herDepth = (Sea?.Slice ?? 0) * ReefField.Band + (_level.Reef?.Depth ?? 0f);
+        Guard("kelp", () => _kelp.Sync(_world, Sea, _seaW, herDepth, _level.Position.Y + LevelMap.SwimBand, _camera.Camera, dt));
+        _bell.Covered = _blight.Covers(_bell.GlobalPosition, _camera.Camera) || _kelp.Covers(_world, _seaW, herDepth);
         Guard("currents", () => _currents.Sync(_world, dt, _camera));
         Guard("vases", () => _vases.Sync(dt));
         Guard("optic walls", () => _opticWalls.Sync());
@@ -3668,6 +3719,7 @@ public partial class TopDownMain : Node3D
         _camera.SetSwimLevel(-drop);
         var look = _lookFrom == _lookTo ? _lookFrom : ReefLook.Blend(_lookFrom, _lookTo, sink);
         if (_lookFrom != _lookTo) ApplyLook(look);
+        SetDepthToneBetween(sink);
         look.SetDrop(drop);
 
         // The iris: the level above is cut away from the hole outward; the level below shows inside the same ring.
@@ -4506,7 +4558,7 @@ public partial class TopDownMain : Node3D
     {
         _menuBlend = _pause.IsOpen || _growth.IsOpen || _upgrade.IsOpen ? Mathf.Min(1f, _menuBlend + dt / MenuIn) : Mathf.Max(0f, _menuBlend - dt / MenuOut);
         // (0.324.0) The Tab map lies on the same blur, there at once and gone at once (no flood in or out).
-        _fisheye.SetOverlay(_seaFull.Visible ? 1f : _menuBlend);
+        _fisheye.SetOverlay(_seaFull.Visible && _readingChart ? 1f : _menuBlend);
         _hud.Overlay = _menuBlend;
     }
 
@@ -4566,8 +4618,20 @@ public partial class TopDownMain : Node3D
         // The whole level's map, held on Tab / Select (back in 0.322.0; 0.230.0 had kept it for review, --map, alone).
         bool reviewing = Input.IsActionPressed(InputSetup.Review) && !typing;
         bool debugMap = OS.GetCmdlineUserArgs().Any(arg => arg is "--map" or "--map-below");
+        // (0.374.0) A tap (shorter than MapTap s) leaves it on the screen instead, very see-through (MapOverlayAlpha) and
+        // the sea going on under it, till the next tap; held, it is the whole map as before, her mark's glow pulsing.
+        ulong now = Time.GetTicksMsec();
+        if (reviewing && !_reviewLatched) _reviewPressed = now;
+        else if (!reviewing && _reviewLatched && now - _reviewPressed < (ulong)(MapTap * 1000f)) _mapOverlay = !_mapOverlay;
+        _reviewLatched = reviewing;
+        bool overlay = _mapOverlay && !reviewing && !debugMap;
         SetSeaReview(UsesSeaChart && (reviewing || debugMap), chart: debugMap);
-        _fullMap.Visible = !UsesSeaChart && (reviewing || debugMap);
+        if (UsesSeaChart && overlay) _seaFull.Visible = true;
+        var seen = new Color(1f, 1f, 1f, overlay ? MapOverlayAlpha : 1f);
+        _seaFull.Modulate = _fullMap.Modulate = seen;
+        _seaFull.ChartView.Pulse = reviewing;
+        if (_seaFull.Visible) _seaFull.ChartView.QueueRedraw();
+        _fullMap.Visible = !UsesSeaChart && (reviewing || debugMap || overlay);
     }
 
     /// <summary>
@@ -4755,7 +4819,7 @@ public partial class TopDownMain : Node3D
             if (_dbgDashes && (_dashEvery -= (float)PlaneWorld.Dt) <= 0f)
             {
                 _dashEvery = 1.5f;
-                input.Dash = input.DashHeld = true;
+                input.Dash = true;
             }
             AutoFire(ref input);
             return input;
@@ -4766,7 +4830,6 @@ public partial class TopDownMain : Node3D
         input.Move = CameraRig.SwimDirection(stick);
         bool dash = Input.IsActionPressed(InputSetup.Dash);
         input.Dash = dash && !_dashLatched;
-        input.DashHeld = dash;
         _dashLatched = dash;
         bool dive = Input.IsActionPressed(InputSetup.Dive);
         input.Dive = dive && !_diveLatched || _autoDive && _world.CanDive && (!_dbgArena || _seaBossFreed);

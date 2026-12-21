@@ -97,18 +97,8 @@ public sealed class FiniteReefTests
                 Assert.True(Vector2.Distance(dives[i], dives[j]) >= PlaceRules.SameKindApart);
             Assert.True(places.Any(p => p.Kind == PoiKind.Shop && p.Facing is not null), $"Depth {band} has a carved shop.");
             Assert.Single(places, p => p.Kind == PoiKind.Shop);
-            // (0.288.0) Its boss arena: a round clearing she can swim into, apart from her landings, the shafts and the places.
-            var arena = Assert.IsType<ReefArena>(reef.Arena(band));
-            for (int i = 0; i < 16; i++)
-            {
-                float a = i * MathF.Tau / 16f;
-                var rim = (arena.At + new Vector2(MathF.Cos(a), MathF.Sin(a)) * (arena.Radius - 2f)) / ReefField.Cell;
-                Assert.True(reef.Sample((long)MathF.Round(rim.X), (long)MathF.Round(rim.Y), height) < 0f, $"Depth {band}: the arena is open water");
-            }
-            Assert.Contains(Cells(arena.At), wet);
-            var landings = band == 1 ? new[] { reef.Start(1) } : reef.DiveSites(band - 1).ToArray();
-            Assert.All(landings.Concat(dives), at => Assert.True(Vector2.Distance(at, arena.At) >= arena.Radius + 6f, $"Depth {band}: {at} by the arena"));
-            Assert.All(places, p => Assert.True(Vector2.Distance(p.At, arena.At) >= arena.Radius + p.Radius + 2f, $"Depth {band}: {p.Kind} in the arena"));
+            // (0.358.0) No boss arena above the finale: elites instead.
+            Assert.Null(reef.Arena(band));
             Assert.True(places.Any(p => p.Kind == PoiKind.TreasureCave && p.Facing is not null), $"Depth {band} has a carved clam shelf.");
             foreach (var site in dives)
             {
@@ -168,7 +158,7 @@ public sealed class FiniteReefTests
             int y = band * Steps;
             var place = Assert.Single(reef.Places(band), p => p.Kind == PoiKind.Shop);
             // (The rare alcove, where no tunnel fits, is 7.2 or 5.7 m.)
-            if (place.Radius > 6.01f || place.Radius < 4.99f) continue;
+            if (MathF.Abs(place.Radius - 6f) > 0.01f && MathF.Abs(place.Radius - 5f) > 0.01f) continue;
             chambers++;
             var facing = Assert.NotNull(place.Facing);
             var at = place.At / ReefField.Cell;

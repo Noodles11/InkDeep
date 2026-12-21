@@ -381,6 +381,10 @@ public sealed partial class PlaneWorld
         }
     }
 
+    /// <summary>LineOfSight as one delegate: passing the method group made a new one on every light query (garbage each frame).</summary>
+    Func<Vector2, Vector2, bool> Sight => _sight ??= LineOfSight;
+    Func<Vector2, Vector2, bool>? _sight;
+
     /// <summary>True when nothing solid stands between two points on the plane.</summary>
     public bool LineOfSight(Vector2 a, Vector2 b)
     {

@@ -4,6 +4,7 @@
 #include "res://assets/shaders/reef_darkness.gdshaderinc"
 #include "res://assets/shaders/reef_density.gdshaderinc"
 #include "res://assets/shaders/reef_beam_contact.gdshaderinc"
+#include "res://assets/shaders/rock_hatch.gdshaderinc"
 
 uniform sampler2D density_field : filter_nearest, repeat_disable;
 uniform vec3 line_colour = vec3(0.86, 0.83, 0.74);
@@ -142,7 +143,12 @@ float crack_gap(vec2 at) {
 	return (1.0 - smoothstep(CRACK_MOUTH * 1.0, CRACK_MOUTH * 1.6, across)) * step(-1.0, along) * (1.0 - step(3.0, along));
 }
 
-vec4 shoreline(vec3 world, vec3 grid_position, vec3 tile_origin, float view_height, vec3 eye) {
+// (0.366.0) `hatched`: how much of the minimap's hatching (rock_hatch) to draw just inside the rock, in the line's colour.
+// (0.367.0) `layer_tint`: the line's own colour (rgb; a: how much), in place of the reef's grade, before her light's.
+// (0.368.0) `rim_light`: its colour near her and in her light (line_colour, or the palette's gold rim); with a layer
+// tint the beam's own colour tints it only lightly.
+vec4 shoreline(vec3 world, vec3 grid_position, vec3 tile_origin, float view_height, vec3 eye, float hatched, vec4 layer_tint,
+		vec3 rim_light) {
 	float tile_y = tile_origin.y;
 	vec2 bent = pull_shift(world.xz, water_pull_0, water_pull_dirs_a.xy, view_height)
 		+ pull_shift(world.xz, water_pull_1, water_pull_dirs_a.zw, view_height)
@@ -158,6 +164,8 @@ vec4 shoreline(vec3 world, vec3 grid_position, vec3 tile_origin, float view_heig
 	if (dot(bent, bent) > 1e-8) density = section_density(grid_position + vec3(bent.x, 0.0, bent.y) / 2.0, tile_y);
 	float gradient = max(length(slope), 1e-4);
 	float rock = density / gradient;
+	float hatch = hatched > 0.0 && rock > 0.0
+		? hatched * rock_hatch(world.xz, 1.0 / max(length(wx), 1e-6), rock / max(fwidth(rock), 1e-5)) : 0.0;
 	// Pushed back in front of her: by as much as she has come within line_her_radius of it (the field read at her
 	// own place, in this point's metres), full over her body and easing off line_bend past it.
 	float from_her = distance(world.xz, reef_player.xz);
@@ -175,7 +183,7 @@ vec4 shoreline(vec3 world, vec3 grid_position, vec3 tile_origin, float view_heig
 	float crack = crack_light(world.xz, density, rock);
 	// Outside the widest outline, reflection and secret slit, no light samples can affect this pixel.
 	float widest = max(line_px.x, line_px.y) + line_lit_px + line_press_px * press;
-	if (px >= widest * 0.5 + 1.0 && distance_to_wall >= 2.15 && crack <= 0.008) discard;
+	if (px >= widest * 0.5 + 1.0 && distance_to_wall >= 2.15 && crack <= 0.008 && hatch <= 0.0) discard;
 	vec4 point_light = vec4(0.0);
 	vec3 direct_hue = vec3(1.0);
 	float lit;
@@ -195,7 +203,7 @@ vec4 shoreline(vec3 world, vec3 grid_position, vec3 tile_origin, float view_heig
 	float line = 1.0 - smoothstep(width * 0.5, width * 0.5 + 1.0, px);
 	float exposure = mix(reef_sky(world.xz), 1.0, smoothstep(0.0, 0.12, lit));
 	float ambient_line = mix(reef_near_outline(from_her) * 0.05, mix(line_alpha.x, line_alpha.y, near) + press, exposure);
-	float outline = line * min(1.0, ambient_line + line_lit_alpha * lit);
+	float outline = max(line, 0.8 * hatch) * min(1.0, ambient_line + line_lit_alpha * lit);
 	float beam_light = 0.0, other_light = 0.0, core = 0.0;
 	vec3 beam_tint = vec3(0.0);
 	if (distance_to_wall < 2.15 && gradient > 0.01) {
@@ -235,10 +243,11 @@ vec4 shoreline(vec3 world, vec3 grid_position, vec3 tile_origin, float view_heig
 	float alpha = min(1.0, max(rim_alpha, crack)) * smoothstep(line_her_radius * 0.6, line_her_radius * 0.85, from_her);
 	if (alpha <= 0.008) discard;
 	vec3 hue = reef_grade / max(max(reef_grade.r, max(reef_grade.g, reef_grade.b)), 1e-3) * line_hue_bright;
-	vec3 line_tint = mix(hue, line_colour, max(max(near * near, lit), press));
+	hue = mix(hue, layer_tint.rgb, layer_tint.a);
+	vec3 line_tint = mix(hue, rim_light, max(max(near * near, lit), press));
 	vec3 rim_colour = line_tint;
 	if (reef_darkness_on) {
-		line_tint = mix(line_tint, direct_hue, 0.64 * lit);
+		line_tint = mix(line_tint, direct_hue, mix(0.64, 0.2, layer_tint.a) * lit);
 		vec3 point_hue = point_light.rgb / max(point_light.a, 1e-4);
 		vec3 wall_hue = (beam_tint * beam_light + point_hue * other_light) / max(reflection, 1e-4);
 		vec3 scatter = mix(line_tint, wall_hue, 0.68 + core * 0.22);

@@ -107,7 +107,6 @@ public partial class HudView : Control
         _lossHold = LossHold;
         _lossGold = false;
     }
-    bool _shellsSeen;
     /// <summary>The level's leaks: sealed or not, in order.</summary>
     float _time;
     /// <summary>The shell counter's size (pixels across).</summary>
@@ -214,7 +213,8 @@ public partial class HudView : Control
             y = Mathf.Lerp(rest, hidden, e);
             a = 1f - t * t;
         }
-        var at = new Vector2(Size.X - ts.X - 28f, Size.Y - 24f + (1f - a) * 6f);
+        float right = Minimap is { } map ? map.Position.X - 12f : Size.X - 28f;
+        var at = new Vector2(right - ts.X, Size.Y - 24f + (1f - a) * 6f);
         Outlined(font, at, _banner, fs, VisualStudy.Paper with { A = a * 0.72f }, a);
     }
 
@@ -360,7 +360,6 @@ public partial class HudView : Control
             _lumenGauge.PivotOffset = _lumenGauge.Size * 0.5f;
             _lumenGauge.Scale = Vector2.One * (1f + RefuseSwell * Mathf.Sin(Mathf.Pi * e));
             SyncLumenGauge(world.ActiveCost, world.Run.Carry);
-            if (_shells > 0) _shellsSeen = true;
         }
         _titleAge += dt;
         // (In the Lantern look the level's title shows bottom left for a while after she arrives, then fades, 0.282.0; it
@@ -446,9 +445,8 @@ public partial class HudView : Control
     {
         if (Danger <= 0) return;
         const int fs = 26;
-        // (Right of her shells and bombs; stacked, a row under them, the last mark ending at the minimap's right edge.)
-        var start = Stacked ? new Vector2(ShellsUnder!.Value.End.X - (Danger - 1) * 13f - 8f, BombIcon.Y + RowStep + 9f)
-            : BombIcon + new Vector2(58f, 9f);
+        // (0.382.0) Top right, under the clock, the last mark ending at the screen's margin (was under the minimap).
+        var start = new Vector2(Size.X - Margin - 8f - (Danger - 1) * 13f, Margin + 50f);
         float shake = 0.7f + 0.9f * Danger;
         var col = new Color(1f, 0.38f, 0.26f);
         for (int i = 0; i < Danger; i++)
@@ -487,8 +485,8 @@ public partial class HudView : Control
         _shellCamera.Size = Mathf.Max(Size.Y, 1f);
         float k2 = _pulse * _pulse;
         float counter = _adventure ? GaugeShell : CounterSize;
-        // The adventure's counter shows only once she has a shell (or one is on its way).
-        _counterShell.Visible = !_adventure || _shellsSeen || _flights.Count > 0;
+        // (0.383.0) Always shown, 0 before her first shell (was hidden till then).
+        _counterShell.Visible = true;
         PlaceShell(_counterShell, ShellIcon, counter * (1f + 0.3f * k2), CounterLie);
         foreach (var f in _flights)
         {
@@ -506,14 +504,9 @@ public partial class HudView : Control
         }
     }
 
-    /// <summary>Her light bombs' counter: right of her shells'.</summary>
-    Vector2 BombIcon => Stacked ? ShellIcon + new Vector2(0f, RowStep) : ShellIcon + new Vector2(_adventure ? 58f : 76f, 0f);
-
-    /// <summary>
-    /// (0.301.0) Under the minimap the counters stand one under another, flush with its right edge: each row's icon at
-    /// the edge, its number right-aligned before it, the danger's marks a row under them, ending at the edge too.
-    /// </summary>
-    bool Stacked => _adventure && ShellsUnder is not null;
+    /// <summary>Her light bombs' counter: (0.382.0) in the adventure a row under her shells' (top left), else right of it.</summary>
+    /// (0.383.0: 1.5 px right, so its icon and its number line up with the shell's, drawn in 3D, above it.)
+    Vector2 BombIcon => _adventure ? ShellIcon + new Vector2(1.5f, RowStep) : ShellIcon + new Vector2(76f, 0f);
     const float RowStep = 28f;
 
     /// <summary>Light bombs bought at that point of the screen (HUD units): each flies to the counter as a shell does, one after another.</summary>
@@ -539,12 +532,6 @@ public partial class HudView : Control
         DrawLine(c + new Vector2(-s, s), c + new Vector2(s, -s), x, Mathf.Max(1.5f, r * 0.2f), true);
     }
 
-    const float NumberBox = 140f;
-
-    /// <summary>A number drawn right-aligned to end at that x (its baseline at y).</summary>
-    void NumberEndingAt(Font font, float right, float y, string text, int size, Color color) =>
-        Outlined(this, font, new Vector2(right - NumberBox, y), text, size, color, 1f, HorizontalAlignment.Right, NumberBox);
-
     /// <summary>Her light bombs: the counter (swelling as one lands; those in flight not counted yet), and those flying to it.</summary>
     void DrawBombs(Font font, float iconRadius, int fontSize)
     {
@@ -554,8 +541,7 @@ public partial class HudView : Control
         DrawBombIcon(at, iconRadius * (1f + 0.3f * k2));
         int shown = Mathf.Max(_bombs - _bombFlights.Count, 0);
         var bombColour = new Color(1f, 0.9f, 0.8f).Lerp(new Color(1f, 1f, 0.75f), k2);
-        if (Stacked) NumberEndingAt(font, at.X - iconRadius - 7f, at.Y + fontSize * 0.36f + 2f * k2, shown.ToString(), (int)(fontSize * (1f + 0.3f * k2)), bombColour);
-        else Outlined(font, at + new Vector2(iconRadius + 6f, fontSize * 0.36f + 2f * k2), shown.ToString(), (int)(fontSize * (1f + 0.3f * k2)), bombColour);
+        Outlined(font, at + new Vector2(iconRadius + (_adventure ? 6.5f : 6f), fontSize * 0.36f + 2f * k2), shown.ToString(), (int)(fontSize * (1f + 0.3f * k2)), bombColour);
         foreach (var f in _bombFlights)
         {
             if (f.Age < 0f) continue;
@@ -567,13 +553,11 @@ public partial class HudView : Control
         }
     }
 
-    /// <summary>The minimap's box (the HUD's own coordinates), when there is one: her shells sit under it (0.195.0).</summary>
-    public Rect2? ShellsUnder { get; set; }
+    /// <summary>The minimap's box (the HUD's own coordinates), when there is one: (0.382.0) bottom right, the banner keeps left of it.</summary>
+    public Rect2? Minimap { get; set; }
 
-    /// <summary>The middle of the counter's shell icon (in the adventure, under the minimap, else under the lumens bar's left end).</summary>
-    Vector2 ShellIcon => _adventure
-        ? ShellsUnder is { } map ? new Vector2(map.End.X - 12f, map.End.Y + 14f) : new Vector2(LumenBar.Position.X + GaugeShell * 0.5f, LumenBar.End.Y + 40f)
-        : new(Margin + 12f, Size.Y - Margin - 22f);
+    /// <summary>The middle of the counter's shell icon: (0.382.0) in the adventure top left (was under the minimap), else bottom left.</summary>
+    Vector2 ShellIcon => _adventure ? new Vector2(Margin + 12f, Margin + 14f) : new(Margin + 12f, Size.Y - Margin - 22f);
 
     // ───────────────────────── her lumens (the crossover) ─────────────────────────
 
@@ -619,8 +603,7 @@ public partial class HudView : Control
     /// <summary>The shell counter (no lumen count under the gauge since 0.204.0: the bar alone shows her lumens).</summary>
     void DrawLumens(Font font)
     {
-        // Her shells (ShellIcon; the shell itself is drawn in 3D over this).
-        if (_shellsSeen || _flights.Count > 0)
+        // Her shells (ShellIcon; the shell itself is drawn in 3D over this), (0.383.0) always, 0 before her first.
         {
             float k2 = _pulse * _pulse;
             var at = ShellIcon;
@@ -629,8 +612,7 @@ public partial class HudView : Control
             string shells = Mathf.Max(_shells - InFlight, 0).ToString();
             int sfs = (int)(19f * (1f + 0.3f * k2));
             var shellColour = new Color(1f, 0.9f, 0.8f).Lerp(new Color(1f, 1f, 0.75f), k2);
-            if (Stacked) NumberEndingAt(font, at.X - 17f, at.Y + 7f + 2f * k2, shells, sfs, shellColour);
-            else Outlined(font, at + new Vector2(16f, 7f + 2f * k2), shells, sfs, shellColour);
+            Outlined(font, at + new Vector2(16f, 7f + 2f * k2), shells, sfs, shellColour);
         }
     }
 
@@ -691,7 +673,8 @@ public partial class HudView : Control
         // (What sits at the top comes in from above as the HUD arrives.)
         DrawSetTransform(Arriving(LumenBar.GetCenter(), Size, _arrive));
         // The run's clock, with its setting on: small and faint, top left.
-        if (ShowClock) Outlined(font, _adventure ? new Vector2(Size.X - Margin - 48f, LumenBar.End.Y + 20f) : new Vector2(Margin, Margin + 16f), Clock(Elapsed), 16, new Color(1f, 1f, 1f, 0.7f));
+        // (0.382.0) In the adventure top right, the danger's marks under it.
+        if (ShowClock) Outlined(font, _adventure ? new Vector2(Size.X - Margin - 48f, Margin + 18f) : new Vector2(Margin, Margin + 16f), Clock(Elapsed), 16, new Color(1f, 1f, 1f, 0.7f));
         // (No line under the lumen bar for her light's tier since 0.281.0: the bar stands alone.)
 
         // The boss's health, top centre.

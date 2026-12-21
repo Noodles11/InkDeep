@@ -16,6 +16,9 @@ public partial class PaperSeaCanvas : Node3D
     readonly Dictionary<(int Band, int Sheet), Node2D> _layers = new();
     readonly Dictionary<(int X, int Z, int Band), List<MeshInstance2D>> _pieces = new();
     SubViewport _canvas = null!;
+    /// <summary>(0.355.0) The sheets over her plane, on a canvas of their own: each covers those under it (the highest
+    /// drawn last, replacing), so under a massif only its own outline shows and a lower sheet only where it sticks out.</summary>
+    SubViewport _aboveCanvas = null!;
     PaperWaterCanvas? _water;
     PaperShoreline? _shoreline;
     static readonly bool CanvasTerrain = PaperWaterCanvas.Requested;
@@ -41,6 +44,9 @@ public partial class PaperSeaCanvas : Node3D
             _water.AddChild(_canvas);
         }
         else AddChild(_canvas);
+        _aboveCanvas = new SubViewport { Disable3D = true, World2D = new World2D(), TransparentBg = true,
+            UseHdr2D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled };
+        _canvas.GetParent().AddChild(_aboveCanvas);
         _ink = GD.Load<Shader>("res://assets/shaders/paper_sea_layer.gdshader");
         _inkAbove = GD.Load<Shader>("res://assets/shaders/paper_sea_layer_above.gdshader");
         _inkCut = GD.Load<Shader>("res://assets/shaders/paper_sea_cut.gdshader");
@@ -169,14 +175,18 @@ public partial class PaperSeaCanvas : Node3D
             RenderingServer.GlobalShaderParameterSet("paper_sheet_parallax", _parallax = distance);
         if (enabled != _above)
         {
-            if (enabled) RenderingServer.GlobalShaderParameterSet("paper_sheet_canvas", _canvas.GetTexture());
+            if (enabled)
+            {
+                RenderingServer.GlobalShaderParameterSet("paper_sheet_canvas", _canvas.GetTexture());
+                RenderingServer.GlobalShaderParameterSet("paper_sheet_above_canvas", _aboveCanvas.GetTexture());
+            }
             RenderingServer.GlobalShaderParameterSet("paper_sheets_above", _above = enabled);
         }
         if (!enabled)
         {
             _water?.Stop();
             if (_shoreline is not null) _shoreline.Visible = false;
-            _canvas.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
+            _canvas.RenderTargetUpdateMode = _aboveCanvas.RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled;
             _lastFrame = null;
             return;
         }
@@ -185,7 +195,7 @@ public partial class PaperSeaCanvas : Node3D
         var projection = PaperCameraFrame.From(camera, origin.Y);
         // Match the world render size so the swimming-plane cut meets the full-resolution beam and rim.
         var pixels = (Vector2I)(projection.ViewSize * Mathf.Min(1f, viewport.Scaling3DScale)).Ceil();
-        if (_canvas.Size != pixels) _canvas.Size = pixels;
+        if (_canvas.Size != pixels) _canvas.Size = _aboveCanvas.Size = pixels;
         if (camera.GetParent() is CameraRig rig)
         {
             rig.PresentActorSheets();
@@ -198,8 +208,8 @@ public partial class PaperSeaCanvas : Node3D
         var frame = new FrameState(transform, pixels, slice, descent, origin.Y, SecretY, parallax);
         if (_lastFrame == frame) return;
         _lastFrame = frame;
-        _canvas.CanvasTransform = transform;
-        _canvas.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
+        _canvas.CanvasTransform = _aboveCanvas.CanvasTransform = transform;
+        _canvas.RenderTargetUpdateMode = _aboveCanvas.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
         float step = ReefField.Band / PaperReefMask.Sheets;
         foreach (var (key, cut) in _cuts)
         {
@@ -222,6 +232,8 @@ public partial class PaperSeaCanvas : Node3D
             if (layer.GetMeta("above", false).AsBool() != above)
             {
                 layer.SetMeta("above", above);
+                layer.GetParent().RemoveChild(layer);
+                (above ? _aboveCanvas : _canvas).AddChild(layer);
                 foreach (var child in layer.GetChildren())
                     if (child is MeshInstance2D piece) piece.Material = piece.GetMeta(above ? "above_ink" : "ink").As<Material>();
             }

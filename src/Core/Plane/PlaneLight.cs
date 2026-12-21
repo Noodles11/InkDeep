@@ -750,13 +750,13 @@ public sealed partial class PlaneWorld
     public LightEmitter? LightOf(PlaneShot shot) => _shotLights.TryGetValue(shot, out var e) ? e : null;
 
     /// <summary>All the light falling on a point, rock blocking it.</summary>
-    public float LightAt(Vector2 at) => LightQuery.Total(Lights.All, at, LineOfSight);
+    public float LightAt(Vector2 at) => LightQuery.Total(Lights.All, at, Sight);
     /// <summary>Her own light here (her glow and beam, in sight): what outlines a shell or pearl it falls on (0.204.0).</summary>
-    public float HerLightAt(Vector2 at) => LightQuery.Total(System.Linq.Enumerable.Where(Lights.All, l => l.Owner == Her), at, LineOfSight);
+    public float HerLightAt(Vector2 at) => LightQuery.Total(System.Linq.Enumerable.Where(Lights.All, l => l.Owner == Her), at, Sight);
 
     /// <summary>The brightest drinkable light a light-seeker at <paramref name="at"/> can see (null: none).</summary>
     public LightEmitter? BrightestLight(Vector2 at, float scan = LightTuning.Scan) =>
-        LightQuery.Brightest(Lights.All, at, scan, LightTuning.Threshold, LineOfSight);
+        LightQuery.Brightest(Lights.All, at, scan, LightTuning.Threshold, Sight);
 
     /// <summary>A light-seeker drinks this much of an emitter: its owner pays (returns what it took).</summary>
     public float DrinkLight(LightEmitter e, float amount) => e.Shining ? e.Owner.Absorb(amount) : 0f;

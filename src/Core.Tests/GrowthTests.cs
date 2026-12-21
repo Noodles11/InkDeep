@@ -112,6 +112,34 @@ public class GrowthTests
     }
 
     [Fact]
+    public void A_lumen_at_the_edge_of_her_magnet_falls_into_her_within_half_a_second()
+    {
+        var w = World();
+        foreach (var s in w.Specks) w.Lights.Remove(s.Light);
+        w.Specks.Clear();
+        var her = w.Map.Start.Position;
+        // (The whole cloud inside her magnet's reach, at its far edge.)
+        float reach = w.Radius + w.Run.Magnet - SpeckTuning.CloudSpread - 0.1f;
+        Vector2 at = Vector2.Zero;
+        for (int k = 0; k < 16 && at == Vector2.Zero; k++)
+        {
+            var d = new Vector2(MathF.Cos(k * MathF.Tau / 16f), MathF.Sin(k * MathF.Tau / 16f));
+            if (w.LineReach(her, d, reach + 2f, out _) >= reach + 1f) at = her + d * reach;
+        }
+        Assert.NotEqual(Vector2.Zero, at);
+        var speck = w.AddSpeck(at, SpeckTuning.MoteWorth * 4f, Vector2.Zero);
+        int ticks = 0;
+        for (; ticks < 60 * 3 && !speck.Gone; ticks++)
+        {
+            w.Player.Position = w.Player.PrevPosition = her;
+            w.Player.Hp = 30f;
+            w.Step(default);
+        }
+        Assert.True(speck.Gone, "she never gathered it");
+        Assert.True(ticks * PlaneWorld.Dt <= 0.5f, $"it took {ticks * PlaneWorld.Dt:0.00} s");
+    }
+
+    [Fact]
     public void Overlapping_lumen_drops_fit_the_nearby_batch_without_losing_value()
     {
         var w = World();

@@ -82,7 +82,7 @@ public sealed partial class PlaneWorld
             if (chambers.Count >= MurkHabitatTuning.ChamberMost) break;
             if (!Free(at) || !Clear(at, MurkHabitatTuning.ChamberRoom * 0.5f) || !Clear(at, MurkHabitatTuning.ChamberRoom)) continue;
             if (chambers.Any(c => Vector2.Distance(c, at) < MurkHabitatTuning.ChamberApart)) continue;
-            if (Hatch(at, MurkGrade.Elite, MurkHabitat.Chamber) is { } big)
+            if (Hatch(at, MurkGrade.Big, MurkHabitat.Chamber) is { } big)
             {
                 big.Home = big.Haunt = at;
                 chambers.Add(at);

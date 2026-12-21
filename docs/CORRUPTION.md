@@ -243,7 +243,7 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
 ## Murklings (`Murkling`)
 
 - **Threat rating and the Menace** (0.259.0, `PlaneMurkThreat.cs`, GAME.md §6 "Threat ratings"): rated once as it buds,
-  T = (H / I) × (M / D) / L, easy (green, under 0.15), normal (red, under 0.45) or hard (burgundy-purple), on its core
+  T = (H / I) × (M / D) / L, easy (green, under 0.225), normal (red, under 0.675; × 1.5 in 0.354.0 with the hits) or hard (burgundy-purple), on its core
   (`light_mote` `rating`) and outline (`murkling_ruby` `rating`). Wake time 2 / 1.2 / 0.5 s
   (`MurkThreatTuning.WakeSeconds`), specks × 1 / φ / φ² (`PlaneEvent.Worth`). Hits and meters take
   `MenaceScale` = φ^(2.5 × Menace) in place of the drawn growth; counts take its square root.
@@ -426,8 +426,11 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
   `murkling_ruby.gdshaderinc`, its bend and tear kept). The hit briefly brightens its core.
 - **Its core is caught inside its shell**: the glowing core expands within the silhouette as the murkling takes damage.
   It follows the comma's thicker end or the magnet's poles as the shell moves. A full-size flash marks defeat.
-- **Dormant** (0.203.0): it drifts like a lumen and contact alone is harmless. Its gold-white core is always
-  visible. Ambient light reveals the shell while it drifts.
+- **Dormant** (0.203.0): it drifts like a lumen and contact alone is harmless. Since 0.359.0 it *is* drawn as a
+  small lumen cloud (twelve white and ecru lumen particles, `LumenClouds.DrawDisguises`) and its core is hidden; when
+  any light finds it (or it wakes) the particles gather into its core over 0.5 s and the core fades in as they arrive,
+  and they scatter again when it sleeps. Her magnet never draws them: the one tell. Only her light (glow, beam, shots, blasts' flashes) reveals the shell and gathers
+  the cloud (0.361.0); a lumen's, a plant's or a crystal's light does not.
 - **Aware**: Clementine's beam or shot light makes it hold still. While aware its outline runs gold all round its
   visible silhouette (a faceted shell's traced on the screen from its tips, so no edge is missed:
   `BlightView.DrawWakeLines`, 0.229.0). It throws out three red rings of its outline only as it turns alert (0.242.0;
@@ -437,6 +440,13 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
   touching it, lit or not (her body within 0.1 m of its shell, `MurklingTouch`), triggers the attack.
   Its core turns red and its shell still needs light to show. A Murkling that has taken no hits settles back into
   dormancy after three seconds away from her light (`MurklingCalmTicks`). In the seeded reef, an attacker targets Clementine.
+- **Hunting** (0.359.0, `PlaneOptions.Hunters`, `PlaneHunters.cs`, on in the game): a triggered Murkling no longer
+  settles when her light leaves it, hit or not. It sleeps again only once she has been more than 2 × its Sense
+  (28 m) away for 5 s (`HunterTuning.LoseAt`, `LoseSeconds`). While her beam shines and it is in the beam's front half,
+  it does not come straight at her: it circles at the edge of her glow (her aura's reach, at least 3 m, + 0.8 m) at
+  0.75 × its swim speed, the short way round toward her back. Once it is at her side or back (cosine from her beam
+  −0.17 or less), or her beam is off, it strikes the way its kind does and stays committed for 2 s. Backwakes,
+  Teleporters, primes, schooling fish and clinging ones keep their own ways.
 - Regular enemies have twice their previous health. Murkling health still scales with size relative to Clementine.
 
 ### Habitats (`PlaneMurkHabitats.cs`, 0.251.0)
@@ -577,7 +587,7 @@ light over a plain shot's (0.6–2.2 times). Since 0.321.0 no shot or run of sho
 1.8 m all told; `KnockTuning.Fastest`), however charged or boosted: blasts keep their own shove. Rock stops it dead. A clinging, budding or leaping creature is not moved, nor
 the rooted ones (Blightroots, Lashjaws).
 
-## Drippus Prime (every depth's boss)
+## Drippus Prime (switched off since 0.358.0: depths 1–10 have elites, not bosses)
 
 A murkling prime that never stopped drinking: it has gathered most of a level's ink into one body, a mother of
 murklings that spends herself, for every child she sends out is a piece of her (`PlaneDrippus.cs`, `DrippusTuning`;

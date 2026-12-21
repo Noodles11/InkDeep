@@ -58,6 +58,8 @@ public class RubyMurklingTests
         var (w, m, aim) = Scenario(4f);
         m.Prime = prime;
         m.Full = prime ? 0f : 0.8f;
+        // (A prime's own radius, as PlaneWorld gives one: not the sized one it was budded with.)
+        if (prime) m.Radius = m.Body = BlightTuning.MurkRadius * BlightTuning.PrimeScale;
         m.ThrowTimer = 2f;
         Step(w, PlaneWorld.MurklingWakeTicks, new PlaneInput { Beam = true, Aim = aim });
         Assert.True(m.Activated);
@@ -70,7 +72,7 @@ public class RubyMurklingTests
         // It wakes beyond its size-adjusted pull.
         var (w, m, aim) = Scenario(MurkStrikeTuning.PullReach(1.3f) + 1.2f);
         m.Full = 1.3f;
-        m.Grade = MurkGrade.Elite;
+        m.Grade = MurkGrade.Big;
         Step(w, PlaneWorld.MurklingWakeTicks, new PlaneInput { Beam = true, Aim = aim });
         Assert.True(m.Activated);
         Assert.False(m.Sucking);

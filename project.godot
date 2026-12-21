@@ -76,6 +76,10 @@ reef_palette={
 "type": "int",
 "value": 0
 }
+reef_depth_tone={
+"type": "float",
+"value": 0.0
+}
 reef_warm_lights={
 "type": "sampler2D",
 "value": ""
@@ -457,6 +461,10 @@ reef_view={
 "value": Vector2(18, 16)
 }
 paper_sheet_canvas={
+"type": "sampler2D",
+"value": ""
+}
+paper_sheet_above_canvas={
 "type": "sampler2D",
 "value": ""
 }

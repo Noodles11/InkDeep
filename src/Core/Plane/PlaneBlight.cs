@@ -88,7 +88,7 @@ public static class BlightTuning
     public const float AreaSpent = 0.8f;
     public const int CapBase = 2;
     public const float CapPerMenace = 1.5f;
-    public const float ContactDamage = 6f, ClingDrain = 2.5f;
+    public const float ContactDamage = 9f, ClingDrain = 2.5f;
     public const int MaxClingers = 3;
     public const float ThrowEvery = 2.4f, ThrowRange = 9f, ThrowSpeed = 10f, ThrowDamage = 7f, ThrowRadius = 0.1f, ThrowLife = 3f;
     /// <summary>
@@ -241,10 +241,15 @@ public sealed class Murkling
     /// </summary>
     public float Full;
     public MurkGrade Grade;
+    /// <summary>(0.358.0) Its elite modifiers (PlaneElites.cs; None: a plain one), where it stood after its last step (Swift), and when it last threw its ring back (Vengeful).</summary>
+    public EliteMod Elite;
+    internal Vector2 LastAt;
+    internal float RingAt = -10f;
+    public int EliteTier => EliteTuning.Tier(Elite);
     public bool Sized => Full > 0f;
     public bool IsSucker => Sized && Grade == MurkGrade.Lesser && Kind is not (MurkKind.Backwake or MurkKind.Teleporter);
     public bool IsRam => Sized && Grade == MurkGrade.Regular && Kind is not (MurkKind.Backwake or MurkKind.Teleporter);
-    public bool IsMagnet => Sized && Grade == MurkGrade.Elite && Kind is not (MurkKind.Backwake or MurkKind.Teleporter);
+    public bool IsMagnet => Sized && Grade == MurkGrade.Big && Kind is not (MurkKind.Backwake or MurkKind.Teleporter);
     public bool Phasing => TeleportTime > 0f;
     public bool Present => Alive && !Phasing;
     internal float TeleportTime;
@@ -332,6 +337,8 @@ public sealed class Murkling
         : IlluminationTicks > 0 ? MurklingAwareness.Aware : MurklingAwareness.Dormant;
     public int IlluminationTicks { get; internal set; }
     internal bool Provoked;
+    /// <summary>(0.359.0) A hunter's strike under way (s): it stops circling her beam (PlaneHunters.cs).</summary>
+    internal float StalkCommit;
     internal int UnlitTicks;
     public LightEmitter? LockedLight { get; internal set; }
     /// <summary>Whether it is a basic light-seeker (not a variant, a prime or a turned fish).</summary>
@@ -1048,6 +1055,7 @@ public sealed partial class PlaneWorld
                 m.Position = p.Position + m.ClingOffset;
                 float before = p.Hp;
                 Drain(MurklingDrainRate(m) * Dt, DamageSource.Murkling);
+                if (m.Elite.HasFlag(EliteMod.Leech)) Heal(m, EliteTuning.Leech * Dt);
                 GrowSucker(m, before - p.Hp);
                 continue;
             }
@@ -1091,6 +1099,7 @@ public sealed partial class PlaneWorld
                 m.Velocity = Vector2.Zero;
                 continue;
             }
+            if (StepStalk(m)) continue;
             if (m.Kind == MurkKind.Backwake)
             {
                 StepBackwake(m);
@@ -1165,7 +1174,7 @@ public sealed partial class PlaneWorld
             // It clings on touch.
             else if (TouchesHer(m, Vector2.Distance(m.Position, p.Position)))
             {
-                if (HurtPlayer(BlightTuning.ContactDamage * MurklingDamageScale(m), SafeNormalize(p.Position - m.Position), DamageSource.Murkling) && Clingers < BlightTuning.MaxClingers)
+                if (HurtBy(m, BlightTuning.ContactDamage * MurklingDamageScale(m), SafeNormalize(p.Position - m.Position)) && Clingers < BlightTuning.MaxClingers)
                 {
                     m.Clinging = true;
                     m.Windup = 0f;
@@ -1271,8 +1280,8 @@ public sealed partial class PlaneWorld
     /// <summary>A throw (or a sized one's dash) begins: it bends back away from her, the telegraph.</summary>
     void BeginThrow(Murkling m)
     {
-        m.ThrowTimer = BlightTuning.ThrowEvery / (1f + BlightTuning.ThrowRatePerMenace * Menace) * _blightRng.Range(0.8f, 1.2f);
-        m.WindupTotal = m.Windup = (m.Prime ? BlightTuning.PrimeWindup : BlightTuning.WindupSeconds) / (1f + BlightTuning.WindupPerMenace * Menace);
+        m.ThrowTimer = BlightTuning.ThrowEvery / (1f + BlightTuning.ThrowRatePerMenace * Menace) * _blightRng.Range(0.8f, 1.2f) / SpeedMul(m);
+        m.WindupTotal = m.Windup = (m.Prime ? BlightTuning.PrimeWindup : BlightTuning.WindupSeconds) / (1f + BlightTuning.WindupPerMenace * Menace) / SpeedMul(m);
         m.Aim = AimOf(m);
         Events.Add(new PlaneEvent(PlaneEventType.MurklingWindup, m.Position, m.Aim, m.WindupTotal));
     }
@@ -1296,7 +1305,7 @@ public sealed partial class PlaneWorld
         var shot = new MurkShot
         {
             Position = at, From = at, Velocity = m.Aim * speed, FromMurkling = true,
-            Damage = BlightTuning.ThrowDamage * MurklingSizeFactor(m) / SizeGrowth(m) * MenaceScale,
+            Damage = BlightTuning.ThrowDamage * MurklingSizeFactor(m) / SizeGrowth(m) * MenaceScale * HitMul(m),
         };
         if (m.Prime)
         {
@@ -1338,6 +1347,7 @@ public sealed partial class PlaneWorld
         m.Corruption.Max = m.Corruption.Value = (Options.LumenGrowth ? BlightTuning.MurkCorruption : meter) * (prime ? BlightTuning.PrimeMeter : 1f);
         if (!prime) Size(m, meter);
         if (m.Kind == MurkKind.Shoal) MakeShoal(m, _nextShoal++, meter);
+        if (!prime) RollElite(m);
         if (prime)
         {
             m.Prime = true;
@@ -1408,6 +1418,7 @@ public sealed partial class PlaneWorld
         int ripple = Options.LocalWater ? LocalWater.AddRipple(m.Position, Math.Clamp(0.65f + shell * 0.42f, 0.7f, 1.5f),
             2.6f * MathF.Max(0.65f, shell * 1.25f), CoreTuning.ShellBurstSeconds + 0.24f, startRadius: shell) : 0;
         MurklingDefeats.Add(new MurklingDefeat(m, core, visible, ripple));
+        EliteBurst(m);
         if (m.Lesser)
         {
             // A lesser one is a fish again (its loot its specks, as every freed one's, 0.167.0).
@@ -1433,10 +1444,10 @@ public sealed partial class PlaneWorld
                 var at = m.Position + dir * m.Radius * 0.55f;
                 for (int k = 0; k < 4 && !Clear(at, BlightTuning.MurkRadius); k++) at = Vector2.Lerp(at, m.Position, 0.35f);
                 // (Joining the others at the step's end: a prime bursts while loops walk them.)
-                _budLater = true;
+                _budLater = _plainBuds = true;
                 // (Always all of them: not Bud, which keeps murklings out of the light, and a prime is mostly freed in hers.)
                 var piece = MakeMurkling(at, m.Area, prime: false, drink: false, born: true, fit: false);
-                _budLater = false;
+                _budLater = _plainBuds = false;
                 if (piece is null) continue;
                 piece.Surfacing = true;
                 piece.BudTotal = BlightTuning.PieceEmerge;

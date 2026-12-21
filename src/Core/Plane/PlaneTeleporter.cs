@@ -19,6 +19,7 @@ public sealed partial class PlaneWorld
     {
         if (!murk.Present || murk.Corruption.Empty || light <= 0f) return false;
         if (murk.Corruption.Hit(light)) return true;
+        EliteStruck(murk);
         ProvokeMurkling(murk);
         TryHitTeleport(murk);
         return false;
@@ -80,7 +81,7 @@ public sealed partial class PlaneWorld
                 var at = her + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
                 if (!Clear(at, murk.Body) || !LineOfSight(at, her) || OverlapsMurkling(at)) continue;
                 // (0.251.0) It comes back only in the dark: her beam and any other light (not her glow) fence it out.
-                if (InClearWater(at, murk.Body) || LightQuery.Total(Lights.All.Where(l => l != Aura), at, LineOfSight) > DangerTuning.Dark) continue;
+                if (InClearWater(at, murk.Body) || LightQuery.Total(Lights.All.Where(l => l != Aura), at, Sight) > DangerTuning.Dark) continue;
                 return at;
             }
         }

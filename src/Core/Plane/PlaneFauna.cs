@@ -89,7 +89,7 @@ public sealed partial class PlaneWorld
         float sum = 0f;
         foreach (var e in Lights.All)
             if (e.Owner == Her) sum += Options.SwitchableLight && e == _aura
-                ? e.Intensity * BeamLight(e, at, 0f, 0f) / LightTuning.NearLight : LightQuery.Brightness(e, at, LineOfSight);
+                ? e.Intensity * BeamLight(e, at, 0f, 0f) / LightTuning.NearLight : LightQuery.Brightness(e, at, Sight);
         return sum;
     }
 
@@ -157,7 +157,7 @@ public sealed partial class PlaneWorld
             foreach (var e in Lights.All)
             {
                 if (e.Owner is PlaneFauna) continue;
-                float b = LightQuery.Brightness(e, f.Position, LineOfSight);
+                float b = LightQuery.Brightness(e, f.Position, Sight);
                 if (b <= 0f) continue;
                 lit += b;
                 // (Her light in her spectrum's colour, as her beam is drawn.)

@@ -19,7 +19,8 @@ namespace OctoShoots.Core.Plane;
 public static class MurkStrikeTuning
 {
     public const float DashReach = 6f, DashSpeed = 23f, DashSeconds = 0.29f, DashEvery = 2.2f;
-    public const float DashDamage = 7f, Knock = 11f, Bounce = 4f;
+    /// <summary>(0.354.0) A regular ram's hit on the first depth: 0.07 of a lumen (×1.5 from 7).</summary>
+    public const float DashDamage = 10.5f, Knock = 11f, Bounce = 4f;
     public const float HopSeconds = 0.46f, HopCooldown = 0.13f, RamDashSeconds = 0.25f;
     // The edge of a regular tetrahedron with this circumradius, before the shell's small bevel.
     public static float TetrahedronEdge(float full) => full * 1.6329932f;
@@ -27,7 +28,7 @@ public static class MurkStrikeTuning
     public static float RamDashDistance(float full) => TetrahedronEdge(full) * 5.6f;
     public const float SuckReach = 12f, SuckSpeed = 7.5f, SuckLeast = 0.85f, SuckOverSwim = 1.05f, SuckShove = 8f, SuckSense = 6f;
     /// <summary>Pull starts at the lightest elite's reach and strength, and scales up with shell size.</summary>
-    public static float PullScale(float full) => 1f + 1.2f * MathF.Max(0f, full - MurkSizeTuning.EliteAbove);
+    public static float PullScale(float full) => 1f + 1.2f * MathF.Max(0f, full - MurkSizeTuning.BigAbove);
     public static float PullReach(float full) => SuckReach * PullScale(full) + full;
     /// <summary>(0.155.0) A murkling clinging to her circles her this far off her body (m), this fast round her (m/s).</summary>
     public const float ClingGap = 0.9f, ClingSpin = 2f;
@@ -224,7 +225,7 @@ public sealed partial class PlaneWorld
                 return;
             }
         }
-        else if (m.Dash > 0f && HurtPlayer(MurkStrikeTuning.DashDamage * MurklingDamageScale(m), dir, DamageSource.Murkling))
+        else if (m.Dash > 0f && HurtBy(m, MurkStrikeTuning.DashDamage * MurklingDamageScale(m), dir))
             Push(dir * MurkStrikeTuning.Knock * m.Radius);
         // (Struck, or kept off her: it bounces back.)
         m.Dash = 0f;

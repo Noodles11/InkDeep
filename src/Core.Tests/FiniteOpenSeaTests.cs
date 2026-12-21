@@ -131,9 +131,8 @@ public class FiniteOpenSeaTests
         {
             var sea = SeaAt(finite, depth);
             var next = SeaAt(finite, depth + 1);
-            // (0.288.0) Every depth above the finale has its own boss arena, the reef's own.
-            Assert.Equal(finite.Arena(depth), sea.Arena);
-            Assert.NotNull(sea.Arena);
+            // (0.358.0) No depth above the finale has a boss arena: elites instead.
+            Assert.Null(sea.Arena);
             Assert.True(sea.DiveSites.Count >= 2);
             foreach (var shaft in sea.DiveSites)
             {

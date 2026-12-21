@@ -8,7 +8,8 @@
 - `fuse.ogg` — an ink bomb's detonator set off (`Sfx.PlayFuse`), supplied for the project.
 - `splat.wav` (converted from the supplied `splat.flac`, from the "independent.nu ljudbank" wet squish, slurp and impacts pack) — supplied for the project; not played now (an ink bomb going off until 0.267.0).
 - `secret.wav` (converted from the supplied `secret.aif`) — a sealed wall unlocking (`Sfx.PlaySecret`), supplied for the project.
-- `gather.wav`, `gather2.ogg`, `gather3.ogg` — a shell gathered: `gather.wav` with one of the other two at random (`Sfx.PlayGather`), supplied for the project.
+- `gather.wav`, `gather2.ogg`, `gather3.ogg` — light bombs taken: `gather.wav` with one of the other two at random (`Sfx.PlayGather`; shells too until 0.357.0), supplied for the project.
+- `shell_pick1.wav` – `shell_pick5.wav` (the supplied `shell.wav` and `CeramicCrack10.wav`, `(1)`–`(3)`, each raised to the crystal shatter's loudness, −16.3 dB RMS over 100 ms) — a shell picked up, one at random (`Sfx.PlayShellPick`), supplied for the project.
 - `fire.ogg` — her beam's fire, looped while it burns a creature (`Sfx.Burning`), supplied for the project.
 - `electric_discharge.mp3` — "Electric Discharge" by Dragon Studio (Pixabay, id 386160), supplied for the project; not played now.
 - `shots.mp3` — her shots: a short slice of it, from a random place, for each projectile (`Sfx.PlayShots`), supplied for the project.

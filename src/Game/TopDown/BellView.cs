@@ -659,7 +659,9 @@ public partial class BellView : Node3D
         // Covered, the outline comes quickly; uncovered, it lingers a moment.
         _outline = Mathf.MoveToward(_outline, Covered ? 1f : 0f, h * (Covered ? 8f : 3f));
         _outlineMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("pulse"), _pulse);
-        _outlineMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("shown"), _outline * _outline * (3f - 2f * _outline));
+        float shown = _outline * _outline * (3f - 2f * _outline);
+        _outlineMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("shown"), shown);
+        if (_paperBell is not null) _paperBell.Outline = shown;
         PaintBell(OctoShoots.Game.Fx.SN.Of("wave"), _phase < 0.55f ? _phase / 0.55f : 1.3f);
         PaintBell(OctoShoots.Game.Fx.SN.Of("hurt"), _hurt);
         PaintBell(OctoShoots.Game.Fx.SN.Of("ink"), _inkGhost);

@@ -47,6 +47,12 @@ public sealed class PlaneOptions
     public bool InkMurklings = true;
     /// <summary>Murklings wake after sustained illumination and stay with the light that woke them.</summary>
     public bool RubyMurklings;
+    /// <summary>(0.358.0) Murklings may come out elite (PlaneElites.cs): on in the game, off in the older loops' tests.</summary>
+    public bool Elites;
+    /// <summary>(0.359.0) Her light fades on its own (LumenTuning.FadeAt): on in the game, off in older tests.</summary>
+    public bool LightFades;
+    /// <summary>(0.359.0) Woken Murklings hunt her (PlaneHunters.cs): on in the game, off in older tests.</summary>
+    public bool Hunters;
     /// <summary>
     /// The reef's fish turn in the ink (docs/ADVENTURE.md §3: tangs, clownfish and chromis into murklings, flounders into
     /// Hearthguards, pufferfish into Inkwardens). Off in the game: the only creatures are the murklings budded from the

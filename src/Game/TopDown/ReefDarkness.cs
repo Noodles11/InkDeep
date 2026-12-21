@@ -19,7 +19,9 @@ sealed class ReefDarkness
     const float MoteReach = 1.55f, MoteStrength = 0.42f;
     const int PointRays = 40, CrystalRays = 80;
     const float CrystalRockSpill = 1.35f;
-    const float CrystalLight = 1f / 3f;
+    // (0.381.0: 1.6, was a third: a crystal lifts the dark round it nearly as her glow does, so shattering it darkens
+    // its corner; its colour paled by CrystalPale toward white, so it lights more than it tints.)
+    const float CrystalLight = 1.6f, CrystalPale = 0.45f;
     static readonly Color LumenTint = new(1f, 0.74f, 0.42f), CoreRed = new(1f, 0.10f, 0.08f);
     static readonly StringName ActiveName = "reef_darkness_on", SkyName = "reef_sky_mask", SkyRectName = "reef_sky_rect",
         LightName = "reef_reveal_mask", LightRectName = "reef_reveal_rect", OutlineScaleName = "reef_outline_scale";
@@ -213,6 +215,7 @@ sealed class ReefDarkness
             if (!_crystals.TryGetValue(stone, out var patch)) _crystals[stone] = patch = new CrystalPatch();
             var colour = ChargeStoneView.GlowColour(stone);
             if (stone.Lent != LightHue.None) colour = colour.SrgbToLinear();
+            colour = colour.Lerp(Colors.White, CrystalPale);
             bool shadowed = BodyNear(world, stone.Position, ChargeStoneTuning.Reach + 1f);
             bool rebuilt = returnedToCpu || !patch.Built || s * CrystalTurns == _crystalTurn
                 || patch.At != stone.Position || patch.Found != world.Map.SecretFound;

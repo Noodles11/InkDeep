@@ -56,6 +56,25 @@ public class WaterMotionTests
     }
 
     [Fact]
+    public void A_defeat_cloud_is_half_a_dot_where_the_core_was_and_half_a_splash_round_it()
+    {
+        var w = OpenWater(combat: true);
+        w.Specks.Clear();
+        var m = new Murkling { Position = w.Player.Position + Vector2.UnitX * 4f, Corruption = new CorruptionMeter(0.1f) };
+        w.Murklings.Add(m);
+        for (int i = 0; i < 30 && m.Alive; i++)
+            w.Step(new PlaneInput { Fire = i == 0, Aim = Vector2.UnitX });
+        var cloud = w.Specks.Single(s => s.Spread >= SpeckTuning.DropSpread);
+        w.Player.Position = cloud.Position + Vector2.UnitY * 20f;
+        w.Step(default);
+        var motes = cloud.Motes!;
+        int dot = motes.Count(k => k.Offset.Length() <= SpeckTuning.DropDot);
+        int splash = motes.Count(k => k.Offset.Length() >= SpeckTuning.DropDot * 2f);
+        Assert.Equal(motes.Length / 2, dot);
+        Assert.Equal(motes.Length - motes.Length / 2, splash);
+    }
+
+    [Fact]
     public void A_blast_ring_loses_its_push_as_it_runs_out()
     {
         // (A blast's ring: 18 m, quick off the mark. Its strongest push near the start of its run, and near its end.)

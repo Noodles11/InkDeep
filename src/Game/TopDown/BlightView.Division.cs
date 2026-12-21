@@ -39,7 +39,7 @@ public partial class BlightView
         var tip = MurklingShell.DivisionTip;
         float progress = m.DivisionProgress;
         float copy = Mathf.SmoothStep(0.20f, 0.58f, progress);
-        float coreClip = m.Full * 0.44f;
+        float coreClip = m.Full * MurkSizeTuning.BodyShare * 0.44f;
         Vector3 firstSpot, secondSpot;
 
         if (progress < SeparateAt)
@@ -62,7 +62,7 @@ public partial class BlightView
         }
         else
         {
-            float daughterRadius = m.Full * MurkSizeTuning.ShellScale;
+            float daughterRadius = m.Full * MurkSizeTuning.BodyShare * MurkSizeTuning.ShellScale;
             float spacing = Mathf.Lerp(tip.Length() * daughterRadius, m.DivisionHalfSpacing,
                 Mathf.SmoothStep(SeparateAt, 1f, progress));
             var offset = rotation * tip.Normalized() * spacing;

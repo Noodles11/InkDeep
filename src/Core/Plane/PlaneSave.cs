@@ -46,7 +46,7 @@ public sealed partial class PlaneWorld
                 if (feature is PlaneVault vault) RestoreVault(vault, tile.At);
         foreach (var murk in Murklings)
         {
-            if (murk.Sized) murk.Radius = murk.Body = murk.GrownRadius;
+            if (murk.Sized) murk.Radius = murk.Body = murk.GrownRadius * MurkSizeTuning.BodyShare * BodyMul(murk);
         }
         SyncMurklingThreats();
         foreach (var stone in ChargeStones) if (!stone.Vault || Map.SecretFound) stone.KeepFull(Lights);

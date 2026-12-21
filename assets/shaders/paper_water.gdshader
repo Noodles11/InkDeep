@@ -4,6 +4,7 @@ render_mode unshaded, blend_disabled;
 #include "res://assets/shaders/reef_show.gdshaderinc"
 #include "res://assets/shaders/paper_tooth.gdshaderinc"
 #include "res://assets/shaders/paper_water_paint.gdshaderinc"
+#include "res://assets/shaders/rock_texture.gdshaderinc"
 #include "res://assets/shaders/reef_water_motion.gdshaderinc"
 
 uniform sampler2D sheet_field : filter_nearest, repeat_disable;
@@ -12,6 +13,10 @@ uniform vec2 world_right;
 uniform vec2 world_down;
 uniform float eye_height;
 uniform float swim_level;
+// (0.363.0) The eye over her plane (world x, z) and how far over the deep it stands for the sheets' parallax
+// (PaperSeaCanvas.ParallaxDistance; 0 without parallax): where a pixel lies on its own sheet, for its grain.
+uniform vec2 eye_at;
+global uniform float paper_sheet_parallax;
 global uniform float her_glow_on;
 
 // The same disk used by the spatial pass, built once and rotated per pixel rather than evaluating trigonometry per tap.
@@ -46,7 +51,10 @@ vec2 paper_world_at(vec2 uv) { return world_zero + uv.x * world_right + uv.y * w
 
 // (lit: the light at the pixel for the reef's palette, reef_paint_lit: 0.349.0.)
 vec3 paper_layer(vec4 sheet, vec2 uv, float lit) {
-	return sheet.a > 0.5 ? reef_layer_dithered(max(0.0, paper_surface_depth(sheet)) * reef_view.x, paper_world_at(uv), lit) : reef_open(lit);
+	if (sheet.a <= 0.5) return reef_open(lit);
+	// (0.379.0) With its shoreline (the sheet canvas's alpha over 1), so the line blurs with its sheet.
+	float under = max(0.0, paper_surface_depth(sheet)) * reef_view.x;
+	return reef_under_sheet(reef_layer_colour(under, lit), sheet.a - 1.0, under);
 }
 
 vec3 paper_focused(vec2 uv, vec2 pixels, float radius, vec4 sheet, vec2 frag, float lit) {
@@ -87,7 +95,9 @@ void fragment() {
 	vec2 shift = water_bend_at(at, pixels, study_hot_gain, 1.0, swell_density, wake_glint, wave_shift) * study_bend_gain;
 	vec2 sample_at = uv + shift;
 	vec4 sample_sheet = texture(sheet_field, sample_at);
-	float focus = rock.a > 0.5 ? clamp(sample_sheet.a > 0.5 ? paper_surface_depth(sample_sheet) : 1.0, 0.0, 1.0) : 0.0;
+	// (0.379.0) The open deep at the deepest focus too (was none), so a sheet's blur spreads out over the water past its
+	// edge, its shoreline with it.
+	float focus = clamp(sample_sheet.a > 0.5 ? paper_surface_depth(sample_sheet) : 1.0, 0.0, 1.0);
 	// The lamp's silhouette stays sharp as the water moves. Point lights are sampled through the ripples.
 	vec3 beam_hue = vec3(0.0);
 	bool beam_active = reef_darkness_on || beam_in_open_water;
@@ -95,9 +105,20 @@ void fragment() {
 	vec2 lit_at = beam_active ? paper_world_at(uv + wave_shift * study_bend_gain) : at;
 	float paint_lit = reef_paint_lit(lit_at, beam);
 	vec3 paint = paper_focused(sample_at, pixels, focus, sample_sheet, FRAGCOORD.xy, paint_lit);
-	// (0.350.0) The sheets under her only in her bubble of light, their shorelines fading more slowly.
-	if (sample_sheet.a > 0.5) paint = reef_under_bubble(paint, sample_sheet.a - 1.0, paper_surface_depth(sample_sheet) * reef_view.x,
-		distance(at, her_light_at.xz), paint_lit);
+	// (0.369.0) The sheets under her drawn whole, not only in her bubble, with their shorelines ((0.379.0) in paper_layer,
+	// before the blur).
+	// (0.376.0) No fog specks under her plane (0.363.0-0.375.0): a sheet there just fades into the open deep the lower it
+	// lies (reef_layer_fog), the deepest all but gone.
+	// (0.378.0) Every sheet's rock rough and porous (rock_texture), fixed to its sheet (its parallax), crisp over its blur,
+	// fading with its fog.
+	if (sample_sheet.a > 0.5) {
+		float under = max(0.0, paper_surface_depth(sample_sheet)) * reef_view.x;
+		float shrink = paper_sheet_parallax > 0.0 ? paper_sheet_parallax / (paper_sheet_parallax + under) : 1.0;
+		vec2 layer_at = eye_at + (paper_world_at(sample_at) - eye_at) / shrink;
+		paint = rock_texture_shade(paint, rock_texture(layer_at), 1.0 - reef_layer_fog(under));
+	}
+	// (0.361.0) A lumen's plain light: brighter, its colour kept.
+	paint *= 1.0 + 0.6 * reef_plain_lit(lit_at);
 	paint += vec3(0.54, 0.72, 0.76) * wake_glint * 0.064;
 	if (her_glow_on > 0.5 && her_scatter > 0.0) {
 		vec3 eye = vec3(at.x, eye_height, at.y);
@@ -113,6 +134,12 @@ void fragment() {
 	vec2 corner = (uv - 0.5) * vec2(pixels.x / pixels.y, 1.0);
 	paint *= 1.0 - corner_dark * smoothstep(0.4, 1.0, length(corner));
 
+	// (0.366.0) Out of her light and her beam the world keeps only 60% of its colour. (0.368.0) Three tiers, the only
+	// greying: 60% out of her light, 82% in her glow (0.371.0: her glow and the lumens', no longer her bubble), all of it
+	// in her beam; the world's own colour only, before the lights are laid on it (her beam's own colour is kept).
+	float in_beam = beam_active ? reef_light_coverage(beam.a) : 0.0;
+	float colour_kept = max(mix(0.6, 0.82, reef_warm_lit(at)), mix(0.6, 1.0, in_beam));
+	paint = mix(vec3(dot(paint, vec3(0.299, 0.587, 0.114))), paint, colour_kept);
 	vec3 drawn = mix(reveal_paint(paint, lit_at, beam, beam_hue, step(0.5, rock.a)), vec3(0.84, 0.76, 0.63), edge_flash * 0.30);
 	COLOR = vec4(water_pressure_shade(drawn, water_hue, at), paper_encode_height(rock));
 }

@@ -21,8 +21,12 @@ public sealed partial class PlaneWorld
         bool herLight = source is not null && IsClementinesLight(source);
         murk.Illuminated = source is not null;
         bool staysAlert = Options.BeamOnly ? herLight || murk.Dividing : murk.Illuminated;
-        murk.UnlitTicks = murk.Activated && !murk.Provoked && !staysAlert ? murk.UnlitTicks + 1 : 0;
-        if (murk.UnlitTicks >= MurklingCalmTicks) CalmMurkling(murk);
+        // (0.359.0) A hunter does not lose her when her light leaves it: only once she is far off a while (PlaneHunters.cs).
+        bool losing = Options.Hunters
+            ? murk.Activated && Vector2.Distance(murk.Position, Player.Position) > murk.Sense * HunterTuning.LoseAt
+            : murk.Activated && !murk.Provoked && !staysAlert;
+        murk.UnlitTicks = losing ? murk.UnlitTicks + 1 : 0;
+        if (murk.UnlitTicks >= (Options.Hunters ? (int)(HunterTuning.LoseSeconds * TickRate) : MurklingCalmTicks)) CalmMurkling(murk);
         if (!murk.Activated)
         {
             murk.LockedLight = murk.Light = murk.Feeding = null;
@@ -89,7 +93,7 @@ public sealed partial class PlaneWorld
     {
         Events.Add(new PlaneEvent(defeated ? PlaneEventType.MobDefeated : PlaneEventType.MobHit,
             murk.Position, direction, damage, Source: DamageSource.Murkling, Health: murk.Corruption.Max, Visible: MurklingShellLit(murk),
-            Worth: MurkThreatTuning.Reward[(int)murk.Threat], ReleasedCore: defeated && Options.RubyMurklings && !murk.Brood));
+            Worth: MurkThreatTuning.Reward[(int)murk.Threat] * (1 + murk.EliteTier), ReleasedCore: defeated && Options.RubyMurklings && !murk.Brood));
     }
 
     static void CalmMurkling(Murkling murk)
@@ -156,6 +160,8 @@ public sealed partial class PlaneWorld
         foreach (var source in Lights.All)
         {
             if (!source.Shining) continue;
+            // (0.361.0) Only her light shows a Murkling (her glow, beam and shots): a lumen's, a plant's or a crystal's does not.
+            if (Options.BeamOnly && !IsClementinesLight(source)) continue;
 
             float strength;
             // Only a registered aura can be in this list. Accessing Aura here can add it during iteration.
@@ -171,8 +177,8 @@ public sealed partial class PlaneWorld
                 strength = LightQuery.Brightness(source, surface);
                 if (strength > 0f && !LineOfSight(source.Position, surface)) strength = 0f;
             }
-            // A dormant creature may be in both kinds of light. Give her light priority over any brighter lamp.
-            if (strength > 0f && Options.BeamOnly && IsClementinesLight(source)) return source;
+            // Her light first: any of it on the creature is the light it is in.
+            if (strength > 0f && Options.BeamOnly) return source;
             if (strength <= brightest) continue;
             best = source;
             brightest = strength;
@@ -180,5 +186,6 @@ public sealed partial class PlaneWorld
         return best;
     }
 
-    bool IsClementinesLight(LightEmitter source) => source.Owner == Her || EmittingShot(source) is not null;
+    /// <summary>Her glow and beams, her shots' light, and (0.361.0) her blasts' flashes (her grenades, bombs and bursts).</summary>
+    bool IsClementinesLight(LightEmitter source) => source.Owner == Her || source.Owner is BlastFlash || EmittingShot(source) is not null;
 }

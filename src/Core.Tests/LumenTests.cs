@@ -132,7 +132,7 @@ public class LumenTests
         w.Step(default);
         Assert.True(m.Corruption.Max > initial);
         Assert.Equal(0.25f, m.CoreFill, 4);
-        Assert.Equal(0.9f, m.Radius);
+        Assert.Equal(0.9f * MurkSizeTuning.BodyShare, m.Radius, 4);
     }
 
     [Fact]
