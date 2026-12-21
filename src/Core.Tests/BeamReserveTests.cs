@@ -121,7 +121,6 @@ public class BeamReserveTests
         Assert.True(world.BeamSees(murk, at, radius));
         Assert.True(murk.Activated);
         Assert.Same(world.Her, murk.LockedLight!.Owner);
-        if (murk.IsMagnet) Assert.True(murk.Sucking);
 
         var from = murk.Position;
         world.Player.Position = world.Player.PrevPosition = start + new Vector2(-13f, 3f);

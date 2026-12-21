@@ -49,6 +49,8 @@ public sealed class PlaneOptions
     public bool RubyMurklings;
     /// <summary>(0.358.0) Murklings may come out elite (PlaneElites.cs): on in the game, off in the older loops' tests.</summary>
     public bool Elites;
+    /// <summary>(0.399.0) Lesser Murklings cling to her and drink her light; off in the game (they strike and bounce off), on in the tests.</summary>
+    public bool Leeches = true;
     /// <summary>(0.359.0) Her light fades on its own (LumenTuning.FadeAt): on in the game, off in older tests.</summary>
     public bool LightFades;
     /// <summary>(0.359.0) Woken Murklings hunt her (PlaneHunters.cs): on in the game, off in older tests.</summary>

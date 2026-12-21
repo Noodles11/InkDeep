@@ -81,6 +81,9 @@ public partial class HazardView : Node3D
             f.ShadowMat.AlbedoColor = new Color(0.02f, 0.02f, 0.03f, (f.Sim.Landed ? 0.45f * (1f - f.Sim.Lain / 4f) : 0.25f + 0.5f * k));
             f.RingMat.AlbedoColor = new Color(0.9f, 0.85f, 0.75f, f.Sim.Landed ? 0f : 0.3f + 0.45f * k);
             f.Ring.Scale = new Vector3(HazardTuning.DebrisRadius * 2.2f, 1f, HazardTuning.DebrisRadius * 2.2f);
+            // (Kept where it lies as an open level's window moves on.)
+            f.Shadow.Position = f.Shadow.Position with { X = f.Sim.Position.X, Z = f.Sim.Position.Y };
+            f.Ring.Position = f.Ring.Position with { X = f.Sim.Position.X, Z = f.Sim.Position.Y };
             // The timber: out of sight above till its last half second, then down onto her plane, then sinking.
             float plane = LevelMap.SwimBand, floor = world.Map.HeightAt(f.Sim.Position);
             float y = f.Sim.Landed ? Mathf.Lerp(plane, floor + 0.15f, Mathf.Clamp(f.Sim.Lain / 1.5f, 0f, 1f))

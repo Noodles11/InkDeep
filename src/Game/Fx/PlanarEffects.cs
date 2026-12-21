@@ -133,6 +133,64 @@ static class PlanarEffects
         return Sheet(arrays, source.SurfaceGetPrimitiveType(0), format, uvHeight: true);
     }
 
+    /// <summary>(0.401.0) A fish body (ReefFishMeshes) for the paper canvas (canvas_reef_fish): its plan (x, z) in 2D, its
+    /// attachment and fin data in CUSTOM0 and CUSTOM1 as before, and in UV what each part needs of the rest: the body its
+    /// flank's height (CUSTOM2.z), the eye its own UV (CUSTOM2.xy), the dorsal and anal fins their height (to ripple).</summary>
+    public static ArrayMesh FishCanvas(ArrayMesh source)
+    {
+        using var arrays = source.SurfaceGetArrays(0);
+        var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        var c0 = arrays[(int)Mesh.ArrayType.Custom0].AsFloat32Array();
+        var c2 = arrays[(int)Mesh.ArrayType.Custom2].AsFloat32Array();
+        var vertices = new Vector2[points.Length];
+        var uv = new Vector2[points.Length];
+        for (int i = 0; i < points.Length; i++)
+        {
+            var p = points[i];
+            float part = c0[i * 4 + 3];
+            vertices[i] = new Vector2(p.X, p.Z);
+            uv[i] = part < 0.5f ? new Vector2(c2[i * 4 + 2], 0f) : part < 1.5f ? new Vector2(c2[i * 4], c2[i * 4 + 1]) : new Vector2(p.Y, 0f);
+        }
+        return Flat(source, arrays, vertices, uv, keepCustom: true);
+    }
+
+    /// <summary>(0.401.0) An anemone (ReefMeshes.Anemone) for the paper canvas (canvas_anemone): its plan in 2D, its vertex
+    /// colours kept, each point's height in UV.x (to sway).</summary>
+    public static ArrayMesh AnemoneCanvas(ArrayMesh source)
+    {
+        using var arrays = source.SurfaceGetArrays(0);
+        var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        var vertices = new Vector2[points.Length];
+        var uv = new Vector2[points.Length];
+        for (int i = 0; i < points.Length; i++)
+        {
+            vertices[i] = new Vector2(points[i].X, points[i].Z);
+            uv[i] = new Vector2(points[i].Y, 0f);
+        }
+        return Flat(source, arrays, vertices, uv, keepCustom: false);
+    }
+
+    static ArrayMesh Flat(ArrayMesh source, Godot.Collections.Array arrays, Vector2[] vertices, Vector2[] uv, bool keepCustom)
+    {
+        var flat = new Godot.Collections.Array();
+        flat.Resize((int)Mesh.ArrayType.Max);
+        flat[(int)Mesh.ArrayType.Vertex] = vertices;
+        flat[(int)Mesh.ArrayType.TexUV] = uv;
+        flat[(int)Mesh.ArrayType.Color] = arrays[(int)Mesh.ArrayType.Color];
+        flat[(int)Mesh.ArrayType.Index] = arrays[(int)Mesh.ArrayType.Index];
+        var flags = Mesh.ArrayFormat.FlagUse2DVertices;
+        if (keepCustom)
+        {
+            flat[(int)Mesh.ArrayType.Custom0] = arrays[(int)Mesh.ArrayType.Custom0];
+            flat[(int)Mesh.ArrayType.Custom1] = arrays[(int)Mesh.ArrayType.Custom1];
+            ulong rgba = (ulong)Mesh.ArrayCustomFormat.RgbaFloat;
+            flags |= (Mesh.ArrayFormat)((rgba << (int)Mesh.ArrayFormat.FormatCustom0Shift) | (rgba << (int)Mesh.ArrayFormat.FormatCustom1Shift));
+        }
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(source.SurfaceGetPrimitiveType(0), flat, flags: flags);
+        return mesh;
+    }
+
     public static ShaderMaterial ReefSurfaceMaterial(StandardMaterial3D source, bool planar = true, bool foliage = false)
     {
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/reef_life_paper.gdshader") };

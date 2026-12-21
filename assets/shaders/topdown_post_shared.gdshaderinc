@@ -488,7 +488,7 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 		// (Rock over her plane the 3D pass leaves in its dissolve keeps her plane's colour; the sheets over it are a veil
 		// laid in passage_frame.)
 		// (0.349.0) Its palette by the light at the pixel (lit: reef_paint_lit), warm in her light and a lumen's, cool out of it.
-		vec3 rock_paint = reef_layer_dithered(max(under, 0.0), world.xz + world_origin, lit);
+		vec3 rock_paint = reef_layer_colour(max(under, 0.0), lit);
 		float edge = smoothstep(0.22, 0.50, abs(uv.y - 0.5));
 		return mix(rock_paint, void_color * 0.9, 0.53 * edge * smoothstep(4.5, 11.0, h));
 	}

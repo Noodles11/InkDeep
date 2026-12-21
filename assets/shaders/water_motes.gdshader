@@ -2,8 +2,16 @@
 // nearer the eye than the last, so it slides past faster than the reef under it (the view is flat: parallax is faked
 // here), its dots larger, softer and fainter. They drift slowly. Drawn over the 3D picture, under the frame pass, so
 // the edges' blur and a menu's ink overlay take them too.
+// (0.389.0) Only over the water, never over rock (her plane's, a sheet under her as far as it is seen through the fog,
+// the overhang where it is drawn), and half as strong as they were.
 shader_type canvas_item;
 render_mode unshaded;
+global uniform float reef_menace;
+#include "res://assets/shaders/reef_palette.gdshaderinc"
+global uniform sampler2D paper_sheet_canvas;
+global uniform sampler2D paper_sheet_above_canvas;
+global uniform bool paper_sheets_above;
+global uniform vec2 reef_view;
 
 // The world point (x, z) at the screen's middle on her plane, and the world (x, z) one pixel right and one down covers.
 uniform vec2 centre;
@@ -37,5 +45,10 @@ void fragment() {
 		float twinkle = 0.75 + 0.25 * sin(drift_time * (0.6 + hash(id) * 0.8) + hash(id + 5.0) * 6.283);
 		shown = max(shown, dot_shown * (0.55 - 0.08 * k) * twinkle);
 	}
-	COLOR = vec4(0.66, 0.74, 0.76, shown);
+	// How much rock shows at the pixel: a sheet (its depth under her plane: red less blue), faded by its fog, or the
+	// overhang (its cover in the alpha) unless she is under it (then it is not drawn).
+	vec4 sheet = texture(paper_sheet_canvas, SCREEN_UV);
+	float rock = sheet.a > 0.5 ? 1.0 - reef_layer_fog(max(0.0, sheet.r - sheet.b) * reef_view.x) : 0.0;
+	if (paper_sheets_above) rock = max(rock, step(1e-4, texture(paper_sheet_above_canvas, SCREEN_UV).a) * (1.0 - reef_overhang));
+	COLOR = vec4(0.66, 0.74, 0.76, 0.5 * shown * (1.0 - rock));
 }

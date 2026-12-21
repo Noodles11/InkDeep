@@ -63,7 +63,7 @@ same coverage as hostile spawn placement (0.209.0). Older finite-reef saves rebu
 local ceilings for lighting.
 
 - **Tiles:** 48 × 48 m (24 field cells of 2 m) by one 21 m depth band (three 7 m steps), keyed by tile x, z and band.
-  Her slice's band has its top at her plane. The bands in view (0.35 m over her plane to 18 m under it) are drawn, the one
+  Her slice's band has its top at her plane. The bands in view ((0.390.0) 8.75 m over her plane, its three sheets over her, to 21 m under it) are drawn, the one
   under them is kept ready for a dive.
 - **Priorities:** visible tiles load first. The next requests reserve room for two growth tiers and eight degrees of
   lower tilt, then look ahead along her movement. The base 28 m margin and 116 m look-ahead grow with her body size.

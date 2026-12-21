@@ -158,6 +158,9 @@ public partial class SpeckView : Node3D
     /// <summary>(0.311.0) The loose and dropped lumens, each a cloud of light's particles.</summary>
     LumenClouds? _clouds;
 
+    /// <summary>An open level's window moved on by <paramref name="by"/> (sea metres).</summary>
+    public void Shift(System.Numerics.Vector2 by) => _clouds?.Shift(by);
+
     public void Clear()
     {
         _clouds?.Clear();

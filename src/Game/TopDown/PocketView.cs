@@ -16,6 +16,9 @@ public partial class PocketView : Node3D
         public WaterPocket Pocket = null!;
         public Node3D Root = null!;
         public MeshInstance3D? Bloom;
+        /// <summary>(0.401.0) A bloom's three copies on the paper canvas, one a layer (Layers), while the canvas draws.</summary>
+        public MeshInstance2D[]? Flat;
+        public int Lowest;
         public readonly List<MeshInstance3D> Puffs = new();
         public StandardMaterial3D? Material;
     }
@@ -44,9 +47,12 @@ public partial class PocketView : Node3D
         RenderPriority = 2,
     };
 
+    static ShaderMaterial? _flatMaterial;
+    static readonly StringName CloudUnder = "cloud_under", CloudSpread = "cloud_spread";
+
     public void Clear()
     {
-        foreach (var s in _shown.Values) s.Root.QueueFree();
+        foreach (var s in _shown.Values) Free(s);
         _shown.Clear();
     }
 
@@ -81,6 +87,8 @@ public partial class PocketView : Node3D
                 bloom.SetInstanceShaderParameter(CloudRadius, w.Radius);
                 root.AddChild(bloom);
                 s.Bloom = bloom;
+                // (0.401.0) Its three layers, side by side, one of them her plane: from −2..0 to 0..2.
+                s.Lowest = PaperLayers.Pick(w.Seed, -2, 0);
                 break;
             }
             default:
@@ -107,6 +115,55 @@ public partial class PocketView : Node3D
         return s;
     }
 
+    static void Free(Shown s)
+    {
+        s.Root.QueueFree();
+        if (s.Flat is not null) foreach (var copy in s.Flat) copy.QueueFree();
+    }
+
+    /// <summary>(0.401.0) While the paper canvas draws, a bloom is three 2D copies of it on three layers next to one another
+    /// (its glow shared, the cloud spread anew on each layer but her plane's), each seen as its layer is; else its 3D cloud.</summary>
+    void Flatten(Shown s, WaterPocket w)
+    {
+        var root = PaperActorCanvas.Root(this);
+        if (root is null)
+        {
+            if (s.Flat is not null) foreach (var copy in s.Flat) copy.Visible = false;
+            s.Bloom!.Visible = true;
+            return;
+        }
+        s.Bloom!.Visible = false;
+        if (s.Flat is null || s.Flat[0].GetParent() != root)
+        {
+            if (s.Flat is not null) foreach (var copy in s.Flat) copy.QueueFree();
+            _flatMaterial ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/canvas_plankton_bloom.gdshader") };
+            s.Flat = new MeshInstance2D[3];
+            for (int j = 0; j < 3; j++)
+            {
+                int layer = s.Lowest + j;
+                var copy = new MeshInstance2D { Mesh = OctoShoots.Game.Fx.PlanarEffects.Quad, Material = _flatMaterial, ZIndex = PaperLayers.Order(layer) };
+                copy.SetInstanceShaderParameter(CloudSeed, layer == 0 ? w.Seed : w.Seed + 17.31f * (layer + 3));
+                copy.SetInstanceShaderParameter(CloudRadius, w.Radius);
+                copy.SetInstanceShaderParameter(CloudUnder, PaperLayers.Under(layer));
+                root.AddChild(copy);
+                s.Flat[j] = copy;
+            }
+        }
+        var centre = s.Root.GlobalPosition;
+        float view = GetViewport().GetCamera3D() is { } camera ? camera.Size : 20f;
+        for (int j = 0; j < 3; j++)
+        {
+            var copy = s.Flat[j];
+            float under = PaperLayers.Under(s.Lowest + j);
+            float side = w.Radius * 2.35f, grown = side + 2f * PaperLayers.Blur(under, view);
+            var at = new Transform2D(w.Seed * 1.17f, new Vector2(centre.X, centre.Z)).ScaledLocal(Vector2.One * grown);
+            copy.Transform = PaperLayers.Seen(at, under);
+            copy.SetInstanceShaderParameter(CloudGlow, w.Glow);
+            copy.SetInstanceShaderParameter(CloudSpread, side / grown);
+            copy.Visible = true;
+        }
+    }
+
     public void Sync(PlaneWorld world, float dt)
     {
         _time += dt;
@@ -129,6 +186,7 @@ public partial class PocketView : Node3D
                     break;
                 case PocketKind.Plankton:
                     s.Bloom!.SetInstanceShaderParameter(CloudGlow, w.Glow);
+                    Flatten(s, w);
                     break;
             }
         }
@@ -138,7 +196,7 @@ public partial class PocketView : Node3D
         if (gone is null) return;
         foreach (var w in gone)
         {
-            _shown[w].Root.QueueFree();
+            Free(_shown[w]);
             _shown.Remove(w);
         }
     }

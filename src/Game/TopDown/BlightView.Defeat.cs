@@ -11,7 +11,7 @@ public partial class BlightView
 {
     readonly List<Murkling?> _rubyOwners = new();
 
-    internal void BurstMurkling(MurklingDefeat defeat, CombatView combat)
+    internal void BurstMurkling(MurklingDefeat defeat)
     {
         var m = defeat.Mob;
         int slot = _rubyOwners.IndexOf(m);
@@ -23,16 +23,14 @@ public partial class BlightView
         if (defeat.Core is { Settled: true } core) CoreView.Preserve(core, primary, pole);
 
         var at = before?.Position ?? new Vector3(m.Position.X, LevelMap.SwimBand, m.Position.Y);
-        var basis = before?.Basis ?? Basis.FromScale(Vector3.One * m.ShellRadius);
-        combat.CoreSplatter(primary?.Position ?? at + Vector3.Up * LightMote.Lift,
-            pole is { Visible: true } ? pole.Position : null, m.ShellRadius, m.Activated);
+        // (0.398.0) No splatter flung out of its core: it burns its shell out from the inside (ShatterView).
         if (defeat.Ripple != 0 && before is not null)
             Swells?.Motion?.FitRipple(defeat.Ripple, new System.Numerics.Vector2(at.X, at.Z), BurstOutline(before, m.ShellRadius));
         if (!defeat.Visible)
             return;
 
-        // Its shell breaks into pieces of itself, as posed when it fell (0.273.0: a magnet's horseshoe or straight tube),
-        // a dividing one's daughter with it.
+        // Its shell, as posed when it fell (0.273.0: a magnet's horseshoe or straight tube), a dividing one's daughter with
+        // it, burnt out from the inside by its core (0.398.0).
         var body = new List<MeshInstance3D>();
         if (before is not null) body.Add(before);
         if (division?.Shell is { Visible: true } daughter) body.Add(daughter);

@@ -1,6 +1,6 @@
-// A defeated creature's ink shell breaking apart (ShatterView): Voronoi shards flung out from where it was, slowed by
-// the water, tumbling and sinking a little, their fresh fracture faces glowing with her light a moment, each shard then
-// dithered away (a 4x4 ordered dither, its own moment). Everything moves here: the CPU sets only `age`. The lumen it
+// A defeated creature's ink shell burnt out by its freed core (ShatterView, 0.398.0; until then flung apart in shards):
+// it stays where it fell, swelling a little, and is dithered away (a 4x4 ordered dither) from its middle out to its
+// edge behind a white-hot front of the lumen's light. The CPU sets only `age`. The lumen it
 // held is freed at its middle (the model's origin; the sim's speck, ShatterView's flare) and is what lights them: its
 // flare, then its glow.
 // Each vertex carries its shard's middle (UV: x, z) and the shard's seed and its crack (UV2): 2 on a fracture face; on the

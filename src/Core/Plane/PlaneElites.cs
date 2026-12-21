@@ -70,7 +70,12 @@ public sealed partial class PlaneWorld
             next *= 0.5f;
         }
         var mods = EliteMod.None;
-        while (EliteTuning.Tier(mods) < tiers) mods |= (EliteMod)(1 << rng.Int(EliteTuning.Mods));
+        while (EliteTuning.Tier(mods) < tiers)
+        {
+            var mod = (EliteMod)(1 << rng.Int(EliteTuning.Mods));
+            // (0.400.0) No leeches: Splitting would have nothing to split into.
+            if (mod != EliteMod.Splitting || Options.Leeches) mods |= mod;
+        }
         MakeElite(m, mods);
     }
 

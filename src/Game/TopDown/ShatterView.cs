@@ -9,15 +9,16 @@ namespace OctoShoots.Game.TopDown;
 /// <summary>
 /// A defeated creature's ink shell breaking apart (0.269.0): its own body, as it was posed when it fell (0.273.0: a
 /// magnet's horseshoe or straight tube, a Lashjaw's head), cut into Voronoi pieces by its triangles; a body not given,
-/// its round outline cut into Voronoi shards (VoronoiCells), each a slab domed like the shell. Flung out and dithered
-/// away by shatter.gdshader. One mesh and one draw a burst, built
+/// its round outline cut into Voronoi shards (VoronoiCells), each a slab domed like the shell. (0.398.0) No longer flung
+/// apart: its freed core burns it out from the inside where it fell, dithered away behind a front of light
+/// (shatter.gdshader), the core's light swelling and pouring out into the lumen cloud. One mesh and one draw a burst, built
 /// once (a body's pieces on a worker, 0.277.0: the burst waits at age 0 till they are cut); each frame only its age is set. The lumen it held is freed at its middle that same step (the sim's speck,
 /// PlaneWorld.StepSpecks, left there to gather); here only its flare as the shell breaks (a LightMote over it), and its
 /// light on the shards (shatter.gdshader's sh_lumen).
 /// </summary>
 public partial class ShatterView : Node3D
 {
-    const float Life = 1.2f;
+    const float Life = 0.9f;
     const int Most = 16, Rim = 14;
     /// <summary>The shell's height over the swim band (m).</summary>
     const float Above = 0.35f;
@@ -104,10 +105,12 @@ public partial class ShatterView : Node3D
         }
     }
 
-    /// <summary>The freed lumen's flare at that age, over the speck itself (at a lumen's float): wider and brighter, gone in a beat.</summary>
+    /// <summary>The freed lumen's flare at that age, over the speck itself (at a lumen's float): (0.398.0) swelling as it
+    /// burns the shell out, its light pouring out wide, then gone into the lumen cloud.</summary>
     static void ShowLumen(MeshInstance3D view, float age)
     {
-        float flare = Mathf.Exp(-age * 6f);
+        float t = age / Life;
+        float flare = Mathf.SmoothStep(0f, 0.35f, t) * (1f - Mathf.SmoothStep(0.55f, 1f, t));
         LightMote.Set(view, new Vector3(0f, LightMote.Lift - Above, 0f), 0f, LightMote.LumenHeart * (1f + 1.2f * flare),
             LightMote.Steady * 1.5f * flare, LightMote.LumenClip);
     }
@@ -370,8 +373,7 @@ public partial class ShatterView : Node3D
             var mid = System.Numerics.Vector2.Zero;
             foreach (var p in cell) mid += p;
             mid /= cell.Length;
-            // (A hair apart, so the cracks between them show as they leave.)
-            for (int k = 0; k < cell.Length; k++) cell[k] = mid + (cell[k] - mid) * 0.94f;
+            // (0.398.0: whole, edge to edge: it burns out where it fell, no cracks between its pieces.)
             float seed = _rng.Randf() * 100f;
             void Add(Vector3 v, Vector3 n, float crack)
             {

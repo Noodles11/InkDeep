@@ -344,6 +344,16 @@ public partial class LightTrails : Node3D
         Strokes(_scratch, null, ring.Color, (1f - k) * (1f - k) * 1.2f, 11, neon: true);
     }
 
+    /// <summary>An open level's window moved on (<paramref name="by"/>: what the world moved by): the afterlight goes with it.</summary>
+    public void Shift(Vector3 by)
+    {
+        foreach (var trail in _live.Values.Concat(_fading))
+            for (int i = 0; i < trail.Points.Count; i++) trail.Points[i] = trail.Points[i] with { At = trail.Points[i].At + by };
+        foreach (var f in _flares) f.Center += by;
+        foreach (var s in _streaks) s.At += by;
+        foreach (var r in _rings) r.Center += by;
+    }
+
     /// <summary>A new level: no afterlight carries over.</summary>
     public void Clear()
     {

@@ -26,7 +26,7 @@ public static class MurkStrikeTuning
     public static float TetrahedronEdge(float full) => full * 1.6329932f;
     public static float HopDistance(float full) => TetrahedronEdge(full) * 1.65f;
     public static float RamDashDistance(float full) => TetrahedronEdge(full) * 5.6f;
-    public const float SuckReach = 12f, SuckSpeed = 7.5f, SuckLeast = 0.85f, SuckOverSwim = 1.05f, SuckShove = 8f, SuckSense = 6f;
+    public const float SuckReach = 5f, SuckSpeed = 4f, SuckLeast = 0.85f, SuckOverSwim = 0.55f, SuckShove = 8f, SuckSense = 6f;
     /// <summary>Pull starts at the lightest elite's reach and strength, and scales up with shell size.</summary>
     public static float PullScale(float full) => 1f + 1.2f * MathF.Max(0f, full - MurkSizeTuning.BigAbove);
     public static float PullReach(float full) => SuckReach * PullScale(full) + full;
@@ -214,7 +214,7 @@ public sealed partial class PlaneWorld
     {
         if (!TouchesHer(m, d)) return;
         var p = Player;
-        if (m.IsSucker)
+        if (m.IsSucker && Options.Leeches)
         {
             if (p.ShieldTimer <= 0f && p.DashInvulnerableTimer <= 0f && Clingers < BlightTuning.MaxClingers)
             {

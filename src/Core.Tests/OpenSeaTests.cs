@@ -171,10 +171,12 @@ public class OpenSeaTests
         w.ShiftWindow(by);
         Assert.All(w.ReefFish, f =>
         {
-            if (f.Kind == ReefFishKind.Clownfish) Assert.Equal(w.Anemones[f.Host].Position, f.Home);
+            // (0.402.0) The sea grows no anemones: its clownfish swim free.
+            if (f.Kind == ReefFishKind.Clownfish) Assert.Equal(-1, f.Host);
             if (f.Kind == ReefFishKind.Chromis) Assert.Contains(f, w.Schools[f.Host].Fish);
         });
-        Assert.All(w.Anemones, a => Assert.InRange(a.Position.X, 0f, map.Size));
+        Assert.Empty(w.Anemones);
+        Assert.Contains(w.ReefFish, f => f.Kind == ReefFishKind.Clownfish);
         Assert.All(w.Fish, f => Assert.InRange(f.Position.X, 0f, map.Size));
     }
 

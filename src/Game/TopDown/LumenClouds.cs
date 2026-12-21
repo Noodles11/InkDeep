@@ -76,6 +76,16 @@ public partial class LumenClouds : Node3D
         AddChild(_trails = new LightTrails());
     }
 
+    /// <summary>An open level's window moved on by <paramref name="by"/> (sea metres): the particles' last places, blinks and afterimages go with the world.</summary>
+    public void Shift(SVec by)
+    {
+        foreach (var cloud in _clouds.Values)
+            for (int i = 0; i < cloud.Last.Length; i++) cloud.Last[i] -= by;
+        for (int i = 0; i < _blinks.Count; i++) _blinks[i] = _blinks[i] with { At = _blinks[i].At - by };
+        for (int i = 0; i < Sparks.Count; i++) Sparks[i] = Sparks[i] with { At = Sparks[i].At - by };
+        _trails?.Shift(new Vector3(-by.X, 0f, -by.Y));
+    }
+
     public void Clear()
     {
         _clouds.Clear();

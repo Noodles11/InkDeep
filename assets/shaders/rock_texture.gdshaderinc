@@ -28,4 +28,21 @@ vec3 rock_texture_shade(vec3 colour, float texture_value, float strength) {
 	return colour * mix(1.0, mix(0.75, 1.12, texture_value), strength);
 }
 
+// (0.396.0) The rock's texture as a mask: big irregular blotches (about 7 m across, warped value noise), each sheet its
+// own (sheet: any number, its seed), 0 dark .. 1 light. A dark blotch is see-through (rock_blotch_cover: down to
+// 1 - ROCK_BLOTCH_CLEAR), a light one filled; the paper passes dither it (paper_dither) rather than shade by it.
+float rock_blotch(vec2 at, float sheet) {
+	vec2 p = at * 0.14 + sheet * vec2(37.17, 91.73);
+	p += (vec2(rock_texture_noise(p * 0.7 + 3.1), rock_texture_noise(p * 0.7 + 17.9)) - 0.5) * 1.6;
+	return smoothstep(0.32, 0.68, 0.65 * rock_texture_noise(p) + 0.35 * rock_texture_noise(p * 2.3 + 5.7));
+}
+const float ROCK_BLOTCH_CLEAR = 0.65;
+float rock_blotch_cover(float blotch) { return 1.0 - ROCK_BLOTCH_CLEAR * (1.0 - clamp(blotch, 0.0, 1.0)); }
+// (0.396.0) A 4 × 4 ordered dither's threshold at a pixel (0..1): a pixel is drawn where its cover exceeds it.
+float paper_dither(vec2 frag) {
+	const float order[16] = { 0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0 };
+	ivec2 p = ivec2(mod(floor(frag), 4.0));
+	return (order[p.x + p.y * 4] + 0.5) / 16.0;
+}
+
 #endif

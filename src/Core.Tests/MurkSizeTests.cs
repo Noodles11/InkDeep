@@ -318,8 +318,29 @@ public class MurkSizeTests
             w.Step(new PlaneInput());
         }
         Assert.True(m.Clinging);
-        Assert.Equal(w.Radius + w.HullOf(m) + MurkStrikeTuning.ClingGap, Vector2.Distance(m.Position, w.Player.Position), 2);
+        Assert.Equal(w.OffHer(m) + MurkStrikeTuning.ClingGap, Vector2.Distance(m.Position, w.Player.Position), 2);
         Assert.True(Vector2.Dot(first, Vector2.Normalize(m.Position - w.Player.Position)) < 0.95f);
+    }
+
+    [Fact]
+    public void With_leeches_off_a_lesser_one_never_sticks_to_her()
+    {
+        var (w, m) = Facing(0.55f);
+        // (The test worlds share their options: put it back.)
+        w.Options.Leeches = false;
+        try
+        {
+            bool near = false;
+            for (int i = 0; i < 4 * PlaneWorld.TickRate; i++)
+            {
+                w.Player.Hp = 100f;
+                w.Step(new PlaneInput());
+                Assert.False(m.Clinging);
+                near |= Vector2.Distance(m.Position, w.Player.Position) < w.Radius + w.HullOf(m) + 0.3f;
+            }
+            Assert.True(near, "it never reached her");
+        }
+        finally { w.Options.Leeches = true; }
     }
 
     [Theory]
@@ -389,12 +410,15 @@ public class MurkSizeTests
     }
 
     [Fact]
-    public void An_elite_ones_pull_beats_her_swimming_away()
+    public void She_swims_slowly_out_of_even_the_largest_elites_pull()
     {
-        var (w, m, away) = Puller();
+        // (0.399.0) The pull slows her, never holds her.
+        var (w, m, away) = Puller(MurkSizeTuning.Most);
         float was = Vector2.Distance(w.Player.Position, m.Position);
         for (int i = 0; i < PlaneWorld.TickRate; i++) w.Step(new PlaneInput { Move = away });
-        Assert.True(Vector2.Distance(w.Player.Position, m.Position) < was, "she swam out of its pull");
+        float now = Vector2.Distance(w.Player.Position, m.Position);
+        Assert.True(now > was + 0.3f, $"she did not get away: {was:0.00} -> {now:0.00} m");
+        Assert.True(now < was + w.CruiseSpeed * 0.8f, "its pull did not slow her");
     }
 
     [Fact]
@@ -456,7 +480,7 @@ public class MurkSizeTests
     {
         (float Travel, float Force) Stroke(bool dormant)
         {
-            var (w, m) = MurklingInOpenWater(1.35f, 18f, new PlaneOptions { Boss = War.Boss, RubyMurklings = dormant });
+            var (w, m) = MurklingInOpenWater(1.35f, 10f, new PlaneOptions { Boss = War.Boss, RubyMurklings = dormant });
             m.Grade = MurkGrade.Big;
             float travel = 0f, force = 0f;
             for (int tick = 0; tick < MagnetMotion.StrokeSeconds * PlaneWorld.TickRate; tick++)

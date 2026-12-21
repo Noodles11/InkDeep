@@ -80,6 +80,10 @@ reef_depth_tone={
 "type": "float",
 "value": 0.0
 }
+reef_overhang={
+"type": "float",
+"value": 0.0
+}
 reef_warm_lights={
 "type": "sampler2D",
 "value": ""
@@ -411,6 +415,18 @@ reef_darkness_on={
 reef_sky_mask={
 "type": "sampler2D",
 "value": ""
+}
+reef_overhang_map={
+"type": "sampler2D",
+"value": ""
+}
+reef_overhang_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 1)
+}
+reef_overhang_on={
+"type": "bool",
+"value": false
 }
 reef_sky_rect={
 "type": "vec4",

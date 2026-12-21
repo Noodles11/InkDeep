@@ -19,8 +19,23 @@ namespace OctoShoots.Game.TopDown;
 /// </summary>
 public partial class ReefStreamer : Node3D
 {
-    /// <summary>The view round her plane (metres above and below): the shaders' reef_view (set as an open level is entered).</summary>
-    public const float ViewAbove = 0.35f, ViewBelow = 18f;
+    /// <summary>The view round her plane (metres above and below): the shaders' reef_view (set as an open level is entered).
+    /// (0.390.0: 21 m below, was 18: twelve sheets under her, the twelfth a blurred backdrop; (0.394.0) 10.5 m, six.)</summary>
+    public const float ViewAbove = 0.35f, ViewBelow = 10.5f;
+    /// <summary>(0.390.0) Over her plane only OverSheets sheets, OverStep m apart (2/3 more than a sheet under her), fixed to
+    /// her height rather than the reef's: the rock OverStep, 2 × and 3 × OverStep over her wherever she is.</summary>
+    public const float OverStep = ReefField.Band / PaperReefMask.Sheets * 5f / 3f;
+    public const int OverSheets = 3;
+    public const float ViewOver = OverStep * OverSheets;
+
+    /// <summary>(0.390.0) The band of the <paramref name="k"/>th sheet over her plane (1 the lowest) and where in it it lies,
+    /// in sheets (0 to PaperReefMask.Sheets).</summary>
+    public static (int Band, float Sheet) OverSheet(int slice, float depth, int k)
+    {
+        float g = slice * PaperReefMask.Sheets + (depth - k * OverStep) * PaperReefMask.Sheets / ReefField.Band;
+        int band = Mathf.FloorToInt(g / PaperReefMask.Sheets + 1e-4f);
+        return (band, Mathf.Max(0f, g - band * PaperReefMask.Sheets));
+    }
     /// <summary>The prototype's streaming: margin past the view, look-ahead in her heading, the dive's speed (m/s) for priorities.</summary>
     const float StreamMargin = 28f, LookAhead = 116f, DepthSpeed = 13f;
     const int MaxJobs = 3, UploadsPerFrame = 2;
@@ -121,6 +136,139 @@ public partial class ReefStreamer : Node3D
 
     /// <summary>A tile, if streamed and not waiting to be built again (a stale one lacks its level's nudges).</summary>
     public ReefTile? TileAt(int x, int z, int band) => !_stale.Contains((x, z, band)) && _tiles.TryGetValue((x, z, band), out var t) ? t.Tile : null;
+
+    /// <summary>(0.388.0) How far she is under the overhang (0..1): (0.393.0) the share of her plane's water within
+    /// <paramref name="reach"/> m of <paramref name="at"/> (a sea point; OverhangSamples spread evenly over the disc) that
+    /// one of the OverSheets sheets over her plane covers. Her plane's rock is left out, so rock overhanging rock never
+    /// counts; at a straight edge of the overhang it is a half, wholly under it <paramref name="reach"/> m in, none as far
+    /// out.</summary>
+    public float Overhead(System.Numerics.Vector2 at, float reach)
+    {
+        int water = 0, covered = 0;
+        for (int i = 0; i < OverhangSamples; i++)
+        {
+            // (A sunflower: the i-th point at radius √((i + 0.5) / n), turned by the golden angle, even over the disc.)
+            float r = reach * Mathf.Sqrt((i + 0.5f) / OverhangSamples), a = i * 2.3999632f;
+            float x = at.X + Mathf.Cos(a) * r, z = at.Y + Mathf.Sin(a) * r;
+            if (RockAt(x, z, 0)) continue;
+            water++;
+            for (int k = 1; k <= OverSheets; k++)
+                if (RockAt(x, z, k)) { covered++; break; }
+        }
+        return water == 0 ? 0f : covered / (float)water;
+    }
+    const int OverhangSamples = 48;
+
+    float[] _shadeWater = Array.Empty<float>(), _shadeCover = Array.Empty<float>(), _shadeRow = Array.Empty<float>();
+    bool[] _shadeRoofed = Array.Empty<bool>();
+
+    /// <summary>(0.398.0) The overhang's shade over a grid of <paramref name="w"/> × <paramref name="h"/> cells of
+    /// <paramref name="cell"/> m from a sea point <paramref name="corner"/>: its rows <paramref name="from"/> to
+    /// <paramref name="to"/> sampled (a few a frame: the whole grid at once cost ~4 ms), then OverheadShade.</summary>
+    public void OverheadRows(System.Numerics.Vector2 corner, float cell, int w, int h, int from, int to)
+    {
+        int n = w * h;
+        if (_shadeWater.Length != n) { _shadeWater = new float[n]; _shadeCover = new float[n]; _shadeRoofed = new bool[n]; _shadeRow = new float[Math.Max(w, h)]; }
+        for (int y = from; y < Math.Min(to, h); y++)
+            for (int x = 0; x < w; x++)
+            {
+                float sx = corner.X + (x + 0.5f) * cell, sz = corner.Y + (y + 0.5f) * cell;
+                bool water = !RockAt(sx, sz, 0);
+                bool covered = false;
+                for (int k = 1; k <= OverSheets && !covered; k++) covered = RockAt(sx, sz, k);
+                _shadeWater[y * w + x] = water ? 1f : 0f;
+                _shadeCover[y * w + x] = water && covered ? 1f : 0f;
+                _shadeRoofed[y * w + x] = covered;
+            }
+    }
+
+    /// <summary>The sampled grid's shade into <paramref name="shade"/> (0-255): at each cell the share of her plane's water
+    /// within about <paramref name="reach"/> m that the sheets over her plane cover (Overhead's measure, by a box blur twice
+    /// over), so the dark deepens the further in under the overhang a point lies and an opening in it is lighter,
+    /// softly.</summary>
+    public void OverheadShade(float cell, int w, int h, float reach, byte[] shade)
+    {
+        int n = w * h;
+        int r = Math.Max(1, (int)MathF.Round(reach / cell * 0.5f));
+        for (int pass = 0; pass < 2; pass++)
+        {
+            BoxBlur(_shadeWater, w, h, r, _shadeRow);
+            BoxBlur(_shadeCover, w, h, r, _shadeRow);
+        }
+        for (int i = 0; i < n; i++)
+            _shadeCover[i] = _shadeWater[i] > 0.05f ? _shadeCover[i] / _shadeWater[i] : _shadeRoofed[i] ? -1f : 0f;
+        // Rock far from any water with rock over it too takes the shade of the water beside it (spread in, a cell a step),
+        // so the rock under the overhang is as dark as its water and no hard edge shows where the blur ran out; rock open
+        // to the sky above stays lit.
+        for (int step = 0; step < ShadeSpread; step++)
+        {
+            bool any = false;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    int i = y * w + x;
+                    if (_shadeCover[i] >= 0f) continue;
+                    float m = -1f;
+                    if (x > 0) m = MathF.Max(m, _shadeCover[i - 1]);
+                    if (x < w - 1) m = MathF.Max(m, _shadeCover[i + 1]);
+                    if (y > 0) m = MathF.Max(m, _shadeCover[i - w]);
+                    if (y < h - 1) m = MathF.Max(m, _shadeCover[i + w]);
+                    // (Marked below -1 this step, so it spreads a cell a step, not across the row at once.)
+                    if (m >= 0f) { _shadeCover[i] = -2f - m; any = true; }
+                }
+            if (!any) break;
+            for (int i = 0; i < n; i++) if (_shadeCover[i] <= -2f) _shadeCover[i] = -2f - _shadeCover[i];
+        }
+        for (int i = 0; i < n; i++)
+            shade[i] = (byte)Math.Clamp((int)MathF.Round(255f * MathF.Max(_shadeCover[i], 0f)), 0, 255);
+    }
+    const int ShadeSpread = 16;
+
+    /// <summary>A box blur of radius <paramref name="r"/> cells across, then down (edges clamped).</summary>
+    static void BoxBlur(float[] f, int w, int h, int r, float[] row)
+    {
+        float span = 2 * r + 1;
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++) row[x] = f[y * w + x];
+            float sum = 0f;
+            for (int k = -r; k <= r; k++) sum += row[Math.Clamp(k, 0, w - 1)];
+            for (int x = 0; x < w; x++)
+            {
+                f[y * w + x] = sum / span;
+                sum += row[Math.Min(x + r + 1, w - 1)] - row[Math.Max(x - r, 0)];
+            }
+        }
+        for (int x = 0; x < w; x++)
+        {
+            for (int y = 0; y < h; y++) row[y] = f[y * w + x];
+            float sum = 0f;
+            for (int k = -r; k <= r; k++) sum += row[Math.Clamp(k, 0, h - 1)];
+            for (int y = 0; y < h; y++)
+            {
+                f[y * w + x] = sum / span;
+                sum += row[Math.Min(y + r + 1, h - 1)] - row[Math.Max(y - r, 0)];
+            }
+        }
+    }
+
+    /// <summary>Whether the <paramref name="k"/>th sheet over her plane (0 her plane itself) has rock at a sea point (its
+    /// density, as PaperReefMask.Bake samples it); false where its tile is not streamed.</summary>
+    bool RockAt(float x, float z, int k)
+    {
+        int tx = Mathf.FloorToInt(x / ReefField.Tile), tz = Mathf.FloorToInt(z / ReefField.Tile);
+        float lx = x / ReefField.Cell - tx * ReefField.TileCells, lz = z / ReefField.Cell - tz * ReefField.TileCells;
+        int cx = Math.Clamp((int)lx, 0, ReefField.TileCells - 1), cz = Math.Clamp((int)lz, 0, ReefField.TileCells - 1);
+        float fx = lx - cx, fz = lz - cz;
+        var (band, sheet) = OverSheet(_slice, Depth, k);
+        if (TileAt(tx, tz, band) is not { Density.Length: ReefMesher.Points } t) return false;
+        float Level(int y) => Mathf.Lerp(
+            Mathf.Lerp(t.Density[ReefMesher.Index(cx, cz, y)], t.Density[ReefMesher.Index(cx + 1, cz, y)], fx),
+            Mathf.Lerp(t.Density[ReefMesher.Index(cx, cz + 1, y)], t.Density[ReefMesher.Index(cx + 1, cz + 1, y)], fx), fz);
+        float at = sheet / PaperReefMask.Subdivisions;
+        int level = Math.Min((int)at, ReefField.Steps - 1);
+        return Mathf.Lerp(Level(level), Level(level + 1), at - level) > 0f;
+    }
 
     /// <summary>Whether every wanted tile of a band in view is uploaded (not stale), as of the last plan: a dive may sweep into it.</summary>
     public bool BandReady(int band)
@@ -282,8 +430,10 @@ public partial class ReefStreamer : Node3D
     }
 
     /// <summary>The bands in view (relative to her slice), as the prototype's highest and lowest visible levels: never above her slice's band over her.</summary>
+    /// (0.390.0) As high as the sheets over her reach (and, while it reached a band's foot, not the next band for its first
+    /// sheet: that one is preloaded by Plan).
     (int Highest, int Lowest) Visible() =>
-        ((int)Mathf.Floor((-ViewAbove + Depth) / ReefField.Band), (int)Mathf.Floor((ViewBelow + Depth) / ReefField.Band));
+        ((int)Mathf.Floor((-ViewOver + Depth) / ReefField.Band), (int)Mathf.Floor((ViewBelow - 0.01f + Depth) / ReefField.Band));
 
     static Vector4I Bounds(Vector2 center, Vector2 extent, Vector2 ahead)
     {

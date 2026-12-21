@@ -300,6 +300,8 @@ public sealed class Murkling
     public float HopTravel { get; internal set; }
     /// <summary>Where a dormant one wanders round (where it first slept), and a turn of its way after it meets rock (StepDormant).</summary>
     public Vector2? Haunt;
+    /// <summary>(0.400.0) With PlaneOptions.Hunters, whether this one hunts (HunterTuning.Share of those budded; true for ones made by hand).</summary>
+    public bool Hunter = true;
     public float Turn;
     /// <summary>Budding out of the ground (counting down; above zero it is not yet out).</summary>
     public float Bud = BlightTuning.BudSeconds;
@@ -931,6 +933,12 @@ public sealed partial class PlaneWorld
                 m.Velocity = Vector2.Zero;
                 return;
             }
+            // (0.399.0) Leeches off: a lesser one only bumps her and bounces back.
+            if (m.IsSucker && !Options.Leeches)
+            {
+                Touch(m, to / MathF.Max(dist, 1e-4f), dist);
+                return;
+            }
             // On her: it clings, unless her shield or her dash keeps it off, or she has as many on her as can hold.
             if (p.ShieldTimer <= 0f && p.DashInvulnerableTimer <= 0f && Clingers < BlightTuning.MaxClingers)
             {
@@ -1048,7 +1056,7 @@ public sealed partial class PlaneWorld
             {
                 // (0.155.0) It circles her close as it drinks her light (its tube to her: BlightView), ClingGap off her
                 // body, ClingSpin m/s round her, its way round from its seed.
-                float orbit = Radius + HullOf(m) + MurkStrikeTuning.ClingGap;
+                float orbit = OffHer(m) + MurkStrikeTuning.ClingGap;
                 var round = m.ClingOffset.LengthSquared() > 1e-6f ? Vector2.Normalize(m.ClingOffset) : Vector2.UnitX;
                 float spin = (m.Seed % 2f < 1f ? 1f : -1f) * MurkStrikeTuning.ClingSpin / orbit;
                 m.ClingOffset = Rotate(round, spin * Dt) * orbit;
@@ -1331,6 +1339,7 @@ public sealed partial class PlaneWorld
 
     Murkling? MakeMurkling(Vector2 at, int area, bool prime, bool drink, bool born, bool fit, MurkGrade? grade = null, MurkKind? kind = null)
     {
+        if (grade == MurkGrade.Lesser && !Options.Leeches) return null;
         InkDraw? draught = null;
         if (drink && Corruption is { } ground)
         {
@@ -1342,6 +1351,11 @@ public sealed partial class PlaneWorld
         // A habitat's grade: its seed rolled again till its size is of that grade.
         if (grade is { } g)
             for (int i = 0; i < 64 && GradeFor(m.Seed) != g; i++) m.Seed = _blightRng.Range(0f, 100f);
+        // (0.400.0) No leeches: no lesser one is made (its bed stays empty), none rolls lesser, and no shoal comes out.
+        else if (!Options.Leeches && !prime)
+            for (int i = 0; i < 64 && GradeFor(m.Seed) == MurkGrade.Lesser; i++) m.Seed = _blightRng.Range(0f, 100f);
+        if (!Options.Leeches && m.Kind == MurkKind.Shoal) m.Kind = MurkKind.Basic;
+        m.Hunter = m.Seed * 0.7548777f % 1f < HunterTuning.Share;
         if (!prime && Options.Fauna) GiveTrait(m);
         float meter = BlightTuning.MurkCorruption * (1f + BlightTuning.MeterPerMenace * Menace);
         m.Corruption.Max = m.Corruption.Value = (Options.LumenGrowth ? BlightTuning.MurkCorruption : meter) * (prime ? BlightTuning.PrimeMeter : 1f);

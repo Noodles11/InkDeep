@@ -12,7 +12,8 @@
 - `shell_pick1.wav` – `shell_pick5.wav` (the supplied `shell.wav` and `CeramicCrack10.wav`, `(1)`–`(3)`, each raised to the crystal shatter's loudness, −16.3 dB RMS over 100 ms) — a shell picked up, one at random (`Sfx.PlayShellPick`), supplied for the project.
 - `fire.ogg` — her beam's fire, looped while it burns a creature (`Sfx.Burning`), supplied for the project.
 - `electric_discharge.mp3` — "Electric Discharge" by Dragon Studio (Pixabay, id 386160), supplied for the project; not played now.
-- `shots.mp3` — her shots: a short slice of it, from a random place, for each projectile (`Sfx.PlayShots`), supplied for the project.
+- `shot.wav` (the supplied `Random8.wav`) — her shot, played whole for each projectile (`Sfx.PlayShots`), supplied for the project.
+- `shots.mp3` — supplied for the project; not played now (her shots, a slice of it each, until 0.391.0).
 - `kick-hit.mp3` — supplied for the project; not played now (a creature taking her hit until 0.267.0).
 - `wet_splat.wav` (the supplied `WetSplat3.wav`) — a creature taking her hit (`Sfx.PlayKick`), supplied for the project.
 - `glass_shatter.mp3` ("glass shatter 3", freesound_community, Pixabay id 100155) — a crystal shattering (`Sfx.PlayShatter`), supplied for the project.

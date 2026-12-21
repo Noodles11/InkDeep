@@ -49,19 +49,17 @@ public partial class Sfx : Node
     /// <summary>Gathers no closer together than this (s): a handful of shells at once is one gather, not a pile of them.</summary>
     const float GatherGap = 0.07f;
     /// <summary>
-    /// Her shots (shots.mp3, a run of them): for each projectile a slice of ShotSlice seconds from a random place in it,
-    /// faded in and out, the volley's slices a touch apart (ShotStagger), each at ShotDb, softer the more fly at once.
-    /// (0.373.0) ShotDb +3 (was -8): a single shot as loud as a shell picked up (its loudest 0.1 s: a slice of shots.mp3
-    /// peaks about -23.5 dB, a shell pick -16.3 dB played at -4).
+    /// Her shots: (0.392.0) one shot (shot.wav, 0.2 s) played whole for each projectile (was a slice of the run in
+    /// shots.mp3), the volley's a touch apart (ShotStagger), each at ShotDb, softer the more fly at once. ShotDb +4 keeps
+    /// 0.373.0's loudness (its loudest 0.1 s -24.7 dB RMS, shots.mp3's slices -23.5 dB played at +3).
     /// </summary>
-    const string ShotsPath = "res://audio/sfx/shots.mp3";
+    const string ShotsPath = "res://audio/sfx/shot.wav";
     /// <summary>A creature struck by her (wet_splat.wav), and a creature freed (mob-down.mp3).</summary>
     const string KickPath = "res://audio/sfx/wet_splat.wav", DownPath = "res://audio/sfx/mob-down.mp3";
     AudioStream? _kick, _down;
-    const float ShotSlice = 0.32f, ShotFadeIn = 0.012f, ShotFadeOut = 0.14f, ShotStagger = 0.025f, ShotDb = 3f;
+    const float ShotStagger = 0.025f, ShotDb = 4f;
     const int ShotVoices = 12;
     AudioStream? _shots;
-    float _shotsLength;
     readonly List<(AudioStreamPlayer Player, Tween? Tween)> _shotPlayers = new();
     int _nextShot;
 
@@ -139,8 +137,6 @@ public partial class Sfx : Node
         _kick = ResourceLoader.Exists(KickPath) ? GD.Load<AudioStream>(KickPath) : null;
         _down = ResourceLoader.Exists(DownPath) ? GD.Load<AudioStream>(DownPath) : null;
         _shots = ResourceLoader.Exists(ShotsPath) ? GD.Load<AudioStream>(ShotsPath) : null;
-        if (_shots is AudioStreamMP3 mp3) mp3.Loop = false;
-        _shotsLength = (float)(_shots?.GetLength() ?? 0.0);
         for (int i = 0; i < ShotVoices && _shots is not null; i++)
         {
             var p = new AudioStreamPlayer { Bus = Bus, Stream = _shots, VolumeDb = -80f };
@@ -214,12 +210,12 @@ public partial class Sfx : Node
     }
 
     /// <summary>
-    /// Her shots leaving her (heard whatever OnlyToggle says): a slice of shots.mp3 for each of the <paramref name="count"/>
-    /// projectiles, from a random place in it, faded in and out, a touch apart and a touch apart in pitch.
+    /// Her shots leaving her (heard whatever OnlyToggle says): the shot for each of the <paramref name="count"/>
+    /// projectiles, a touch apart and a touch apart in pitch.
     /// </summary>
     public void PlayShots(int count, float volumeDb = 0f)
     {
-        if (_shotPlayers.Count == 0 || _shotsLength <= ShotSlice) return;
+        if (_shotPlayers.Count == 0) return;
         count = Math.Clamp(count, 1, ShotVoices);
         // (Softer the more fly at once, so a spread is never much louder than one shot.)
         float db = ShotDb + volumeDb - 3f * MathF.Log2(count);
@@ -230,16 +226,12 @@ public partial class Sfx : Node
             var (p, old) = _shotPlayers[slot];
             old?.Kill();
             p.Stop();
-            p.VolumeDb = -80f;
+            p.VolumeDb = db;
             p.PitchScale = 0.94f + (float)_random.NextDouble() * 0.14f;
-            float from = (float)_random.NextDouble() * (_shotsLength - ShotSlice);
+            if (k == 0) { p.Play(); _shotPlayers[slot] = (p, null); continue; }
             var t = CreateTween();
-            if (k > 0) t.TweenInterval(k * ShotStagger);
-            t.TweenCallback(Callable.From(() => p.Play(from)));
-            t.TweenProperty(p, "volume_db", db, ShotFadeIn);
-            t.TweenInterval(ShotSlice - ShotFadeIn - ShotFadeOut);
-            t.TweenProperty(p, "volume_db", -80f, ShotFadeOut).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.In);
-            t.TweenCallback(Callable.From(p.Stop));
+            t.TweenInterval(k * ShotStagger);
+            t.TweenCallback(Callable.From(() => p.Play()));
             _shotPlayers[slot] = (p, t);
         }
     }

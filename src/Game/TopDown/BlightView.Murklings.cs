@@ -164,7 +164,8 @@ public partial class BlightView
     /// <summary>Whether a murkling showed this frame (her light, a charge stone's, a sealed leak's wave): its health bar is drawn only then.</summary>
     public bool Shown(Murkling m) => !m.Budding && RubyVisible(m);
 
-    static bool RubyVisible(Murkling m) => m.Present && m.Illuminated;
+    // (0.402.0) Woken, it stays seen out of her light too.
+    static bool RubyVisible(Murkling m) => m.Present && (m.Illuminated || m.Activated);
 
     ShaderMaterial? _rubyMurkling;
     ShaderMaterial RubyMaterial() => _rubyMurkling ??= new ShaderMaterial
@@ -209,7 +210,7 @@ public partial class BlightView
         /// (0 → 1), and its knock from a shot: where the push began (m), its way, its progress (−1 none) and whether it is
         /// on its way back to the middle.</summary>
         public Vector3 Gaze, Kick, KickFrom, KickDir;
-        public float Shut, KickT = -1f;
+        public float Shut, KickT = -1f, Lid, Lean, Smoke;
         public bool KickBack;
         public bool WasTriggered;
         /// <summary>A prime's piece still waiting to surface (Murkling.Surfacing): its ripple goes out as it starts to.</summary>
@@ -385,10 +386,22 @@ public partial class BlightView
             Swells?.AddRing(new Vector2(m.Position.X, m.Position.Y), 0.9f, Mathf.Max(0.8f, 2.2f * m.ShellRadius), 0.5f, snap: 2.5f);
         look.Waiting = waiting;
         core.Visible = m.Present && !waiting;
-        // (0.259.0) Its threat band, rated as it budded: its core and outline in green, red or burgundy-purple.
-        var rating = m.Rated ? ThreatColour(m.Threat) : new Color(0f, 0f, 0f, 0f);
+        // (0.259.0) Its threat band, rated as it budded: its core and outline in green, red or burgundy-purple. (0.398.0)
+        // Woken it is red whatever its band: a green one hunting her read as friendly.
+        var rating = m.Activated ? ThreatColour(MurkThreat.Normal) : m.Rated ? ThreatColour(m.Threat) : new Color(0f, 0f, 0f, 0f);
         view.SetInstanceShaderParameter("rating", rating);
         core.SetInstanceShaderParameter("rating", rating);
+        // (0.398.0) Woken, its shell's brow comes down over its core.
+        look.Lid = Mathf.MoveToward(look.Lid, m.Activated ? 1f : 0f, dt * 5f);
+        core.SetInstanceShaderParameter("lid", look.Lid);
+        // (0.402.0) Its brow slants down toward her side on the screen: a glare her way.
+        if (GetViewport().GetCamera3D() is { } eyeCam)
+        {
+            var mine = new Vector3(m.Position.X, playerAt.Y, m.Position.Y);
+            float side = eyeCam.UnprojectPosition(playerAt).X - eyeCam.UnprojectPosition(mine).X;
+            look.Lean = Mathf.MoveToward(look.Lean, Mathf.Clamp(side / 30f, -1f, 1f), dt * 4f);
+        }
+        core.SetInstanceShaderParameter("lid_lean", look.Lean);
         float appearance = teleporter ? Mathf.SmoothStep(0f, 1f, m.TeleportAppearance(tick)) : 1f;
         float fade = m.Budding ? Mathf.Clamp(1f - m.Bud / m.BudTotal, 0f, 1f) : appearance;
         float heart = Mathf.Lerp(LightMote.LumenHeart, LightMote.HeartWoken, look.Red);
@@ -421,6 +434,8 @@ public partial class BlightView
             look.Ripple = -1f;
             look.HopTravel = m.HopTravel;
             Tube(m, slot, false, default, playerAt);
+            look.Smoke = 0f;
+            Smoke(m, slot, 0f, default, 0f, default, default);
             if (ripples is not null) foreach (var r in ripples) r.Visible = false;
             if ((teleporter || tetrahedron) && m.Windup is > 0f and <= BlightTuning.SnapSeconds)
                 coreBright *= 1f + Mathf.Sin(Mathf.Pi * m.Windup / BlightTuning.SnapSeconds);
@@ -509,6 +524,8 @@ public partial class BlightView
         view.SetInstanceShaderParameter("dash_cue", new Vector4(cue.X, cue.Y, cue.Z, blink));
         var hook = shell == RubyShell.Comma ? basis * MurklingShell.CommaHook : Vector3.Zero;
         Tube(m, slot, m.Clinging, at + hook + Vector3.Up * 0.05f, playerAt + Vector3.Up * 0.05f);
+        look.Smoke = Mathf.MoveToward(look.Smoke, m.Illuminated && !m.Clinging && !m.Budding ? 1f : 0f, dt * 4f);
+        Smoke(m, slot, look.Smoke, at, scale, playerAt, rating.A > 0f ? rating : ThreatColour(MurkThreat.Normal));
         UpdateMurklingRipples(m, look, dt);
         int newest = look.Ripple < 0f ? -1 : Mathf.Min(look.LastRipple, Mathf.FloorToInt(look.Ripple / MurklingWake.Gap));
         if (newest >= 0 && ripples is null)
@@ -758,6 +775,44 @@ public partial class BlightView
 
         look.RamRotation = pose.Normalized();
         return new Basis(look.RamRotation.Value);
+    }
+
+    /// <summary>Each slot's smoke (made when first wanted), its material, and its reach and width (shares of its shell's radius).</summary>
+    readonly List<MeshInstance3D?> _smokes = new();
+    ShaderMaterial? _smokeMat;
+    const float SmokeReach = 3.4f, SmokeSpan = 2.6f;
+
+    /// <summary>
+    /// (0.398.0) A lit murkling's smoke (murk_smoke.gdshader): specks of its colour streaming from the side of its shell
+    /// her light does not reach, the way her light runs (from her through it), under its shell.
+    /// </summary>
+    void Smoke(Murkling m, int slot, float shown, Vector3 at, float radius, Vector3 light, Color tint)
+    {
+        var smoke = slot < _smokes.Count ? _smokes[slot] : null;
+        var way = new Vector3(at.X - light.X, 0f, at.Z - light.Z);
+        if (shown <= 0.01f || way.LengthSquared() < 1e-4f)
+        {
+            if (smoke is not null) smoke.Visible = false;
+            return;
+        }
+        if (smoke is null)
+        {
+            while (_smokes.Count <= slot) _smokes.Add(null);
+            _smokeMat ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/murk_smoke.gdshader"), RenderPriority = 0 };
+            smoke = _smokes[slot] = new MeshInstance3D { Mesh = _tubeQuad, MaterialOverride = _smokeMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            AddChild(smoke);
+            PaperActorCanvas.Track(smoke);
+        }
+        var dir = way.Normalized();
+        float len = radius * SmokeReach, span = radius * SmokeSpan;
+        smoke.Visible = true;
+        smoke.Basis = new Basis(dir * len, Vector3.Up, new Vector3(-dir.Z, 0f, dir.X) * span);
+        smoke.Position = at - Vector3.Up * 0.02f + dir * (len * 0.5f);
+        smoke.SetInstanceShaderParameter("len", len);
+        smoke.SetInstanceShaderParameter("span", span);
+        smoke.SetInstanceShaderParameter("body", radius);
+        smoke.SetInstanceShaderParameter("seed", m.Seed);
+        smoke.SetInstanceShaderParameter("tint", tint with { A = shown });
     }
 
     /// <summary>

@@ -36,6 +36,10 @@ public partial class FloraView : Node3D
     }
 
     readonly List<Plant> _plants = new();
+    /// <summary>New plants not built yet (Show with spread): a few made each frame in Sync.</summary>
+    readonly List<PlaneFlora> _waiting = new();
+    /// <summary>How long (ms) Sync spends a frame making waiting plants.</summary>
+    const double MakeBudget = 2.0;
     /// <summary>An orrery's quartz heart and its glow.</summary>
     readonly List<(LightRoom Room, MeshInstance3D Orb, StandardMaterial3D Glow)> _hearts = new();
     float _time;
@@ -69,15 +73,17 @@ public partial class FloraView : Node3D
         return plant;
     }
 
-    public void Show(PlaneWorld world)
+    public void Show(PlaneWorld world, bool spread = false)
     {
         // A plant still in the sim is kept, only moved to where it lies now (an open level's window moves, its chunks come
-        // and go: building every plant afresh each time was a hitch); those gone are freed, the new made.
+        // and go: building every plant afresh each time was a hitch); those gone are freed, the new made (with spread, as
+        // the window moves on: a few a frame in Sync, 0.389.0, as the new tiles' plants together were a hitch).
         var kept = new Dictionary<PlaneFlora, Plant>();
         foreach (var p in _plants) kept[p.Flora] = p;
         foreach (var (_, orb, _) in _hearts) orb.QueueFree();
         _hearts.Clear();
         _plants.Clear();
+        _waiting.Clear();
         foreach (var f in world.Flora)
         {
             if (kept.Remove(f, out var p))
@@ -86,6 +92,7 @@ public partial class FloraView : Node3D
                 p.Root.Position = new Vector3(f.Position.X, p.Floor, f.Position.Y);
                 _plants.Add(p);
             }
+            else if (spread) _waiting.Add(f);
             else _plants.Add(Make(world, f));
         }
         foreach (var p in kept.Values) p.Root.QueueFree();
@@ -224,6 +231,12 @@ public partial class FloraView : Node3D
     public void Sync(PlaneWorld world, float dt)
     {
         _time += dt;
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        while (_waiting.Count > 0 && System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds < MakeBudget)
+        {
+            _plants.Add(Make(world, _waiting[^1]));
+            _waiting.RemoveAt(_waiting.Count - 1);
+        }
         foreach (var p in _plants)
         {
             var f = p.Flora;

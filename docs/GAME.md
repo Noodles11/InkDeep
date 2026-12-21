@@ -356,9 +356,9 @@ The seeded openings form patches. The generator preserves existing dive shafts a
   - **The cut at her plane** (0.133.0): the reef's inside at her plane is filled with the hatched cap, seen through the
     half-faded rock over it, and its edge is drawn over everything, bold in her light (0.141.0; §5, What is drawn).
   - **Its creatures** (`PlaneWorld.AddSeaLife`): each 48 m tile, once it lies whole in the window, brings the reef's
-    own fish at a chunk's old chance per area (×3.56, the tile's own roll rounding the count), the anemones and tangs
-    at three times and the chromis schools at two and a half times a template level's (0.143.0): anemones with their
-    clownfish, tangs, chromis schools, pufferlings, at open spots apart from its place and from her, seeded by where it
+    own fish at a chunk's old chance per area (×3.56, the tile's own roll rounding the count), the clownfish and tangs
+    at three times and the chromis schools at two and a half times a template level's (0.143.0): clownfish in twos and
+    threes, swimming free (no anemones since 0.402.0, `PlaneSeaPlaces.AddClowns`), tangs, chromis schools, pufferlings, at open spots apart from its place and from her, seeded by where it
     lies. Fish beyond the window leave the sim and come back with their tile.
   - **Its corruption, hazards and specks**: murklings out of the dark round her as on a crossover level; each tile
     brings its share of its biome's traps and of a tidy level's light specks (`SeaTiles`, the window's area in tiles),
@@ -814,6 +814,90 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.404.0, nothing over her bell.** Murklings kept off her met her 0.35 m body while her bell is drawn 0.55 m
+  wide, so a crowd's shells lay over it. Now a murkling's whole shell is held outside her bell as drawn
+  (`BodyTuning.Bell`, `PlaneWorld.OffHer`), once more after the crowd's own pushes; touching, an elite's pull, a
+  backwake's return and a clinging one's circle all go by it. Her body against rock is unchanged.
+- **0.403.0, a murkling's glare.** A woken murkling's brow only cuts its core's light away above a line (the shell's
+  own black shows there), so no black half-disc shows round it as it is struck; the line slants down toward her side
+  of the screen (`lid_lean`), a glare her way. A woken murkling stays seen out of her light.
+- **0.402.0, no anemones at sea.** The open sea grows no anemones any more; its clownfish come in twos and threes and
+  roam free as the tangs do, each on a layer of its own (a template reef level keeps its anemones).
+- **0.401.0, fish and plankton on the reef's layers, drawn in 2D.** The reef fish, their anemones and the plankton
+  blooms are drawn on the paper canvas (`ReefFishView`, `PocketView`, `PaperLayers`; their 3D drawing only while the
+  camera tilts). Each is on a layer: 0 her plane, 1–5 the sheets under her, −1 to −3 the sheets over her, seen as that
+  layer is (`paper_layer.gdshaderinc`): with the sheets' parallax, hidden by rock over it, fogged, lit by her light and
+  blurred as the sheets there blur. A blue tang takes a layer of its own from all of them; a clownfish family takes its
+  anemone's (the anemone drawn on it too); a chromis school stays on her plane, where it forms its arrow. Out of the
+  layers in focus (her plane and the sheet next to it either side) a fish is drawn as its blur, a soft oval of its
+  colours. A plankton bloom shows on three layers next to one another, one of them her plane (from −2..0 to 0..2), as
+  copies that glow together, the two off her plane with the cloud spread anew, each blurred as its layer.
+- **0.400.0, elites and hunters in the open sea, no lesser Murklings, half of them hunt.** The open sea's world now
+  takes the game's Elites and Hunters (before, it left them off, so no elite and no hunter came out at sea). No
+  lesser Murkling is made with `PlaneOptions.Leeches` off: a budded one's size is rolled again till it is not lesser,
+  a lumen bed's grazer and a Splitting elite's pieces are not made (Splitting is not drawn as a modifier), and no
+  shoal comes out. Half of the budded Murklings hunt (`HunterTuning.Share`, from its seed, `Murkling.Hunter`); the
+  rest fall back asleep once her light leaves them, as before 0.359.0.
+- **0.399.0, a gentler elite pull and no leeches.** An elite Murkling's pull now starts 5 m beyond its body for
+  the smallest elite (was 12 m) and it senses her 6 m past that, so it no longer drags her from off screen; its pull
+  (4 m/s, at the edge 85% of that, larger elites up to × 1.3) slows her but never beats her swim, so she always gets
+  away by swimming as well as by dashing. Lesser Murklings no longer cling to her and drink her light
+  (`PlaneOptions.Leeches`, off in the game): their dash strikes her and they bounce off as a regular one does.
+- **0.398.0, angry Murklings that burn out, paper grain over all the water, and the overhang's dark by place.** A woken Murkling is red whatever
+  its threat band (green read as friendly) and a dark lid closes over the top of its core on a slant. In her light a
+  dithered smoke of its colour streams off its shadowed side, away from the light. Freed, no creature flies apart in
+  shards any more: its core burns the shell out from the middle to the edge, dithered behind a white-hot front, the
+  light swelling out into the lumen cloud it leaves (no more ruby and gold streaks). The paper's fine grain is laid
+  over all the water, the dark deep and the blurred edges too (`paper_water`, `passage_frame`). The overhang's dark lies
+  where the overhang is, not on the whole picture when she is under it: deeper the further in, softly lighter past its
+  mouth and under a hole in it, and the water under it dark seen from outside too (`reef_overhang_map`, ART-LOOKS.md).
+
+- **0.397.0, no invisible walls for the Murklings.** The way round the rock (PlaneNav) kept the open water it had
+  found on the first window of the open sea: once the window moved on (every 18 m she swam) or a tile came in, it
+  judged the way by rock that was no longer there, so a Murkling after her stopped at an invisible wall and went round
+  rock that did not exist. It is now found again whenever the map changes. A dormant Murkling's haunt also moves with
+  the window (it used to swim off 18 m after each move).
+- **0.396.0, rock with big blotches, see-through by a dither.** The rock's texture is five times larger, big irregular
+  blotches (about 7 m), different on every sheet, and no longer shades the rock: it is a mask, a dark blotch
+  see-through and a light one filled. The sheets under her dither their dark blotches away so the sheet under each
+  shows through; her plane's rock shows the colour of the sheet under it there; the overhang is again partly
+  see-through (75%) when she is not under it, by an ordered dither its blotches add to, not by a blend.
+- **0.395.0, a lower sheet over her never shows inside a higher one.** Where a higher sheet of the overhang begins only it
+  is drawn: the blur no longer carries a lower sheet's colour or outline into it (a higher sheet's blur still spreads a
+  little over a lower one, as something nearer the eye does).
+- **0.394.0, a solid, dotted overhang; six sheets under her.** The overhang is drawn whole (was 70% seen), so only its
+  highest sheet shows and nothing under it shows through at its edge; its rock's dotted texture is now laid crisp over
+  its blur, so the whole overhang is dotted as the sheets under her are. Under her only six sheets (to 10.5 m, was
+  twelve to 21 m), the sixth wholly blurred and a quarter seen.
+- **0.393.0, the overhang's darkness deepens as she swims under it.** It is now the share of the water within 2.5 m of
+  her that the overhang covers (her plane's rock left out, so rock over rock still never counts): half dark at the
+  overhang's edge, wholly dark 2.5 m under it, none 2.5 m out, following her smoothly (a 0.15 s ease instead of 0.391.0's
+  0.8 s fade).
+- **0.392.0, a new sound for her shot.** Each shot of hers plays the new shot sound (`audio/sfx/shot.wav`) whole, as
+  loud as before, a touch apart in pitch; the slices of the old run of shots are gone.
+- **0.391.0, the overhang darkens smoothly, and only over her.** The darkness under the overhang now comes only from
+  rock right over her (one of the three sheets over her plane), not from rock within 5.5 m of her, so swimming up to a
+  rock's edge no longer darkens the screen and rock hanging over rock never counts. It eases in and out over 0.8 s
+  instead of stepping with the distance, and the overhang's fill fades by the same measure.
+- **0.390.0, twelve sheets under her, three over her.** Under her plane the reef's sheets now reach 21 m (twelve, 1.75 m
+  apart, was ten to 18 m): the first crisp, each lower one more blurred, the twelfth wholly blurred and a quarter seen, a
+  backdrop to the rock over it (the fog ends at 21 m at 75%, was 99% at 18 m). Over her only three sheets, 2/3 further
+  apart (2.92, 5.83 and 8.75 m over her, fixed to her height rather than the reef's): the first crisp, the second a little
+  blurred, the third more. Only these three count as the overhang that darkens the world (about 30% of Depth 1's water
+  lies under them). The sheet canvases cost about 1.7 ms less GPU time a frame at 1028 × 749.
+- **0.389.0, no hitch as the window moves on; damage numbers stay put.** Each time she swims on a cell (18 m) the open
+  sea's window moves with her, and that frame was a hitch of 25–56 ms. Now only the strips of the sim's map the window
+  newly covers are filled (the rest moved over), the sun's wider map is filled on its worker, and the new tiles' plants
+  are made a few a frame: the frame takes 10–20 ms. Damage numbers move with the window too: a number rising as it moved
+  showed 18 m off, often across the screen from any creature. Her shots, darts, falling debris and ink clouds now move
+  with it as well (they were cleared, so her light vanished mid-fight), and so do her light's afterimages and the
+  lumens' (they streaked 18 m across the screen). No specks on rock any more (the overhang's grain is gone), and the
+  water's motes are half as strong and drawn only over open water.
+- **0.388.0, dark under the overhang.** Swimming under an overhang the whole view goes very dark: the water and rock
+  take the deepest depth's colours and only what her beam, her glow or another light reaches shows, the rock's edges
+  lit; the overhang itself turns fully see-through. Only two sheets show under her: the third is blurred and 1% seen,
+  as the deepest is otherwise. All of it eases in from the bottom up over the same 5.5 m off the overhang's edge as
+  its see-through.
 - **0.387.0, lumens fall into her.** Gathering was slow: a particle her magnet took drifted to her at 1.2 m/s, 5 near
   her. Now it is pulled in at 4 m/s from the reach's edge, up to 22 m/s at her, turning toward her within a few
   hundredths of a second and never flying past her: a cloud at the edge of her reach is hers within half a second
@@ -2072,8 +2156,9 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
     `Sfx.PlayWake`, −4 dB, fainter the farther off, at most one every 400 ms): a murkling as it wakes
     (`MurklingWoke`, raised when its light lock or a hit first activates it) and any other mob noticing her
     (`MobNoticed`).
-    Since 0.86.0 her shots are heard one by one (`Sfx.PlayShots`): for each projectile of a volley a 0.32 s slice of
-    `audio/sfx/shots.mp3` from a random place in it, faded in and out, 25 ms apart, a touch apart in pitch, at +3 dB, as loud as a shell picked up (−8 dB before 0.373.0, −15 before 0.135.0)
+    Since 0.86.0 her shots are heard one by one (`Sfx.PlayShots`): for each projectile of a volley (0.392.0) the one
+    shot `audio/sfx/shot.wav` (0.2 s) played whole (a 0.32 s slice of `shots.mp3` until 0.391.0), 25 ms apart, a touch
+    apart in pitch, at +4 dB, as loud as a shell picked up (+3 dB with shots.mp3, −8 dB before 0.373.0, −15 before 0.135.0)
     (−3 dB more each time the count doubles); it replaces the recorded pops. A creature her light hits splats
     (`wet_splat.wav` since 0.267.0, `kick-hit.mp3` before; `Sfx.PlayKick`, −4 dB, in place of the squish, which bosses and vases keep), and one she defeats
     goes down (`mob-down.mp3`, `Sfx.PlayMobDown`, −6 dB); each at most once a step (0.87.0). The going-down is pitched

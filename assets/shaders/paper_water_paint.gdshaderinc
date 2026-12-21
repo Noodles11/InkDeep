@@ -38,18 +38,15 @@ float paper_decode_height(float tag) { return reef_plane_y + (tag - 0.75) * 2.0 
 // (0.345.0) How far out of focus a sheet under her plane is (t: its depth over the 18 m drawn), in study_deep_blur
 // screen heights: a curve, so the first sheets stay near crisp and those under the fourth (7 m) blur wide.
 // (0.379.0: t^1.3, was t^1.5: the sheets blur a little sooner; their shorelines now blur with them.)
-float reef_deep_focus(float t) { return pow(clamp(t, 0.0, 1.0), 1.3); }
-
-
-
-// (0.345.0) Before the blur, a growing share of a sheet's rock dithered out to the open deep (none at her plane, 60% at
-// 18 m), so the deep sheets blur into a grainy haze rather than a smear. Fixed to the rock (at: a world position), so it
-// moves with its sheet and no pattern stands on the screen.
-vec3 reef_layer_dithered(float under, vec2 at, float lit) {
-	vec2 cell = floor(at * 6.0);
-	float noise = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
-	return noise < 0.6 * smoothstep(0.0, 18.0, under) ? reef_open(lit) : reef_layer_colour(under, lit);
+// (0.388.0: over reef_fog_end, so under the overhang the third sheet is as blurred as the deepest.)
+// (0.390.0) The first sheet under her (REEF_SHEET_STEP) crisp too, from there to the fog's end wholly blurred.
+float reef_deep_focus(float t) {
+	return pow(clamp((t * reef_view.x - REEF_SHEET_STEP) / (reef_fog_end() - REEF_SHEET_STEP), 0.0, 1.0), 1.3);
 }
+
+
+
+// (0.345.0-0.388.0 a share of a sheet's rock was dithered out to the open deep before the blur: (0.389.0) no specks on rock.)
 
 // (0.341.0) A sheet's shoreline under her plane (shore: the sheet canvas's alpha over 1, paper_sea_layer), the same
 // lighter stroke as over it (passage_frame), fogged with its sheet. Laid over the paint after its defocus (a line 1.5 px
@@ -92,11 +89,16 @@ vec3 reef_under_bubble(vec3 paint, float shore, float under, float d, float lit)
 	return reef_shore_over(paint, shore * light_bubble_line(d), under);
 }
 
+// (0.388.0) Under the overhang what no light reaches keeps only 1 - OVERHANG_DARK of the half it keeps elsewhere.
+const float OVERHANG_DARK = 0.85;
 // (rock: 1 where the pixel is the reef's rock, 0 for the open deep, creatures and other objects.)
 vec3 reveal_paint(vec3 col, vec2 at, vec4 beam, vec3 beam_hue, float rock) {
-	if (!reef_darkness_on && !beam_in_open_water) return col;
+	// (0.398.0) The overhang's shade where the point lies (reef_overhang_at), no longer how far she is under it.
+	float overhang = reef_overhang_at(at);
+	if (!reef_darkness_on && !beam_in_open_water && overhang <= 0.0) return col;
 	vec4 point_light = reef_darkness_on ? reef_point_light(at) : vec4(0.0);
-	float sky = reef_darkness_on ? reef_sky(at) : 1.0;
+	// (0.388.0) Under the overhang no light from above: only her beam's and the lights' show the world.
+	float sky = (reef_darkness_on ? reef_sky(at) : 1.0) * (1.0 - overhang);
 	float strength = point_light.a + beam.a;
 	vec3 hue = (point_light.rgb + beam_hue * beam.a) / max(strength, 1e-4);
 	float direct = reef_light_coverage(strength);
@@ -108,7 +110,7 @@ vec3 reveal_paint(vec3 col, vec2 at, vec4 beam, vec3 beam_hue, float rock) {
 	// (0.368.0: no longer: the world is greyed once, in paper_water's three tiers.)
 	// (The minimal reef keeps more of its unlit rock (0.297.0: half), so its contours still show, if barely, in the
 	// darkest depths.)
-	vec3 lit = col * mix(dark_arena ? 0.0 : 0.5, 1.0, reveal) * tint;
+	vec3 lit = col * mix(dark_arena ? 0.0 : 0.5 * (1.0 - OVERHANG_DARK * overhang), 1.0, reveal) * tint;
 	// (Look 8, 0.270.0: the lights mostly cut the dark away, the sheet seen as it is; a breath of their glow, half of
 	// her beam's, so her light stays the warm one on the sea-green paper.)
 	bool sheet = reef_volume > 0.5;

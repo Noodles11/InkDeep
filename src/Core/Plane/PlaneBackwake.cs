@@ -88,7 +88,7 @@ public sealed partial class PlaneWorld
             case BackwakePhase.Return:
                 var was = m.Position;
                 if (!SwimBackwake(m, motion, motion.Advance(0f, BackwakeTuning.ReturnSeconds))) return;
-                bool struck = Geo.SegmentDistance(Player.Position, was, m.Position) < m.Radius + Radius
+                bool struck = Geo.SegmentDistance(Player.Position, was, m.Position) < Touching(m)
                     && LineOfSight(m.Position, Player.Position)
                     && HurtBy(m, MurkStrikeTuning.DashDamage * MurklingDamageScale(m), m.Aim);
                 if (struck) Push(m.Aim * MurkStrikeTuning.Knock * m.Radius);

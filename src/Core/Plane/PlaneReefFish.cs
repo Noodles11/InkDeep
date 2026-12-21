@@ -286,6 +286,21 @@ public sealed partial class PlaneWorld
             });
     }
 
+    /// <summary>(0.402.0) Clownfish with no anemone (the open sea's): a few round a spot, roaming as tangs do.</summary>
+    void AddClowns(Vector2 anchor, int size, Rng rng)
+    {
+        for (int k = 0; k < size; k++)
+        {
+            var at = anchor + new Vector2(rng.Range(-1f, 1f), rng.Range(-1f, 1f));
+            if (!Clear(at, ReefFishTuning.ClownRadius + 0.1f)) at = anchor;
+            ReefFish.Add(new PlaneReefFish
+            {
+                Kind = ReefFishKind.Clownfish, Id = ReefFish.Count, Home = anchor, Position = at,
+                Heading = rng.Range(0f, MathF.Tau), Wait = rng.Range(0f, 3f), Rng = new Rng(rng.NextU64()),
+            });
+        }
+    }
+
     /// <summary>Blue tangs round a spot, alone or in a pair.</summary>
     void AddTangs(Vector2 anchor, int size, Rng rng)
     {
@@ -359,6 +374,7 @@ public sealed partial class PlaneWorld
             // A chromis lives with its school (asleep with it).
             switch (f.Kind)
             {
+                case ReefFishKind.Clownfish when f.Host < 0: StepTang(f); break;
                 case ReefFishKind.Clownfish: StepClownfish(f); break;
                 case ReefFishKind.BlueTang: StepTang(f); break;
                 default: StepChromis(f); break;

@@ -70,9 +70,10 @@ public static class SunMap
     /// <summary>
     /// An open level's: the sea round the window, past it by a margin on every side (made from the chunks there), so the
     /// sun's map reaches past what the screen shows and its edge, on the window's edge (a chunk's), never shows as a line
-    /// across the reef's relief. Null on any other level.
+    /// across the reef's relief. Null on any other level. Called on the main thread; the map it gives is built on the
+    /// cast's worker (0.389.0: building it on the main thread was a hitch each time the window moved).
     /// </summary>
-    public static System.Func<(LevelMap Map, float Margin)>? Wide;
+    public static System.Func<(System.Func<LevelMap> Map, float Margin)>? Wide;
 
     static void Install(byte[] bytes, LevelMap map, float margin = 0f, int extent = 0)
     {
@@ -133,7 +134,7 @@ public static class SunMap
     /// <summary>Once a frame: a finished map goes to the shaders (if it is still this level's) and the shade turns on.</summary>
     /// <summary>How far an open level's window has moved since the map in place was cast, and its recast (on a copy of the window as it was).</summary>
     static Vector3 _since, _recastAt;
-    static System.Threading.Tasks.Task<byte[]>? _recast;
+    static System.Threading.Tasks.Task<(byte[] Bytes, int Size)>? _recast;
     static bool _stale;
 
     /// <summary>
@@ -154,7 +155,7 @@ public static class SunMap
 
     static void Recast(LevelMap map, Vector3 sunDir)
     {
-        LevelMap copy;
+        System.Func<LevelMap> copy;
         if (Wide?.Invoke() is { } wide)
         {
             copy = wide.Map;
@@ -162,20 +163,23 @@ public static class SunMap
         }
         else
         {
-            copy = new LevelMap(map.Size);
-            System.Array.Copy(map.Heights, copy.Heights, map.Heights.Length);
+            var heights = new LevelMap(map.Size);
+            System.Array.Copy(map.Heights, heights.Heights, map.Heights.Length);
+            copy = () => heights;
             _recastMargin = 0f;
         }
         _recastAt = _since;
         _stale = false;
         // (It supersedes a first cast still running: that one's window is narrower.)
         _pending = null;
-        _recast = System.Threading.Tasks.Task.Run(() => Cast(copy, sunDir));
-        _recastSize = copy.Size;
+        _recast = System.Threading.Tasks.Task.Run(() =>
+        {
+            var cast = copy();
+            return (Cast(cast, sunDir), cast.Size);
+        });
     }
 
     static float _recastMargin;
-    static int _recastSize;
 
     public static void Poll(LevelMap current)
     {
@@ -184,7 +188,7 @@ public static class SunMap
             _recast = null;
             if (!recast.IsFaulted)
             {
-                Install(recast.Result, current, _recastMargin, _recastSize);
+                Install(recast.Result.Bytes, current, _recastMargin, recast.Result.Size);
                 _since -= _recastAt;
                 SetOffset(-_since);
             }

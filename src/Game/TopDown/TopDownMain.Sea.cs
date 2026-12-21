@@ -101,12 +101,25 @@ public partial class TopDownMain
     /// <summary>Her band's tile at (x, z), if streamed.</summary>
     ReefTile? HerTile(int x, int z) => Sea is { } sea ? _level.Reef?.TileAt(x, z, sea.Slice) : null;
 
-    /// <summary>The sea round the window, SunMargin past it on every side, from the tiles streamed there (SunMap.Wide).</summary>
-    (LevelMap Map, float Margin) WideSea()
+    /// <summary>
+    /// The sea round the window, SunMargin past it on every side, from the tiles streamed there (SunMap.Wide): the tiles
+    /// looked up here (the streamer is the main thread's), the map filled on the sun cast's worker.
+    /// </summary>
+    (System.Func<LevelMap> Map, float Margin) WideSea()
     {
-        var wide = new LevelMap(LevelMap.Seeded + 2 * SunMargin);
-        Sea!.Fill(wide, _seaW - new System.Numerics.Vector2(SunMargin), tiles: HerTile);
-        return (wide, SunMargin);
+        var sea = Sea!;
+        var corner = _seaW - new System.Numerics.Vector2(SunMargin);
+        const int Size = LevelMap.Seeded + 2 * SunMargin, Tile = (int)ReefField.Tile;
+        var tiles = new Dictionary<(int, int), ReefTile?>();
+        for (int z = Mathf.FloorToInt(corner.Y / Tile); z <= Mathf.FloorToInt((corner.Y + Size) / Tile); z++)
+        for (int x = Mathf.FloorToInt(corner.X / Tile); x <= Mathf.FloorToInt((corner.X + Size) / Tile); x++)
+            tiles[(x, z)] = HerTile(x, z);
+        return (() =>
+        {
+            var wide = new LevelMap(Size);
+            sea.Fill(wide, corner, tiles: (x, z) => tiles.GetValueOrDefault((x, z)));
+            return wide;
+        }, SunMargin);
     }
 
     /// <summary>The window round a point: its corner a whole number of cells, the point within a cell of its middle.</summary>
@@ -179,6 +192,7 @@ public partial class TopDownMain
         if (max.X - _seaW.X > 0f && max.Y - _seaW.Y > 0f && min.X - _seaW.X < LevelMap.Seeded && min.Y - _seaW.Y < LevelMap.Seeded)
         {
             Timed("tile Fill", () => sea.Fill(_map, _seaW, tile));
+            _world.TerrainChanged();
             // (Its sun's shade cast again once, at the end of the frame's StepSea: two tiles may come in a frame.)
             _seaSunStale = true;
         }
@@ -345,7 +359,7 @@ public partial class TopDownMain
         _hazards.ShowCurtains(_world);
         if (entering) return;
         _opticWalls.Show(_world);
-        _flora.Show(_world);
+        _flora.Show(_world, spread: moved);
         _pockets.Clear();
         _fauna.Clear();
         _springs.Show(_world);
@@ -361,7 +375,7 @@ public partial class TopDownMain
         if (_world.BossBattle) DropSeaArena();
         _seaW += by;
         SyncBiomeVisuals(_level.Reef?.Depth ?? 0f);
-        Timed("shift Fill", () => Sea!.Fill(_map, _seaW, tiles: HerTile));
+        Timed("shift Fill", () => Sea!.Shift(_map, _seaW, by, tiles: HerTile));
         Timed("shift ShiftWindow", () => _world.ShiftWindow(by));
         _level.ShiftSeaSeal(by);
         for (int i = 0; i < _route.Count; i++) _route[i] -= by;
@@ -371,6 +385,9 @@ public partial class TopDownMain
         _camera.SetWorldOrigin(_origin);
         _bell.Shift(shift);
         _blight.Shift(shift);
+        _damage.Shift(by);
+        _combat.Shift(by);
+        _specks.Shift(by);
         Timed("shift Place", () => _level.Place(Vector3.Zero, _origin));
         _level.SetSeaOrigin(_seaW);
         Timed("shift SunMap", () => OctoShoots.Game.Fx.SunMap.Shifted(_map, OctoShoots.Game.Fx.SunLight.Direction, new Vector3(by.X, 0f, by.Y)));

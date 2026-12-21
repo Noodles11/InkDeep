@@ -80,8 +80,8 @@ void vertex() {
 void fragment() {
 	float under = v_depth - kelp_depth;
 #ifdef KELP_UNDER
-	if (under < 0.0 || under > REEF_FOG_END) discard;
-	float alpha = 1.0 - smoothstep(REEF_FOG_END * 0.75, REEF_FOG_END, under);
+	if (under < 0.0 || under > reef_fog_end()) discard;
+	float alpha = 1.0 - smoothstep(reef_fog_end() * 0.75, reef_fog_end(), under);
 #else
 	// (Under the forest's levels she sees none of it: a strand ending over her plane is not over her.)
 	if (under >= 0.0 || v_bottom < kelp_depth + 0.5) discard;

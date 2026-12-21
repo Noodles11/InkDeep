@@ -21,6 +21,25 @@ public class HunterTests
             new PlaneOptions { Adventure = true, InkMurklings = false, RubyMurklings = true, BeamOnly = true, Glow = false, Shots = false, BeamBurn = 0f, LightFades = fades, Hunters = hunters });
     }
 
+    [Fact]
+    public void About_half_of_budded_murklings_hunt_and_with_leeches_off_none_is_lesser()
+    {
+        var plan = TestLevels.Find(p => p.Id.Depth == 3 && !p.HasBoss);
+        var tuning = new Tuning();
+        var w = new PlaneWorld(TestLevels.Get(plan), tuning, new PlaneRun(Catalog.Value, tuning),
+            new PlaneOptions { Adventure = true, RubyMurklings = true, Hunters = true, Leeches = false });
+        int hunters = 0;
+        const int n = 200;
+        for (int i = 0; i < n; i++)
+        {
+            var m = w.DebugBud(w.Player.Position, prime: false);
+            Assert.NotEqual(MurkGrade.Lesser, m.Grade);
+            Assert.NotEqual(MurkKind.Shoal, m.Kind);
+            if (m.Hunter) hunters++;
+        }
+        Assert.InRange(hunters, n * 0.35f, n * 0.65f);
+    }
+
     static (Murkling M, Vector2 Aim) Near(PlaneWorld w, float distance)
     {
         var start = w.Player.Position;

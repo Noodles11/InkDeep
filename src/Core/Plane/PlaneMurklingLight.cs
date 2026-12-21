@@ -22,11 +22,12 @@ public sealed partial class PlaneWorld
         murk.Illuminated = source is not null;
         bool staysAlert = Options.BeamOnly ? herLight || murk.Dividing : murk.Illuminated;
         // (0.359.0) A hunter does not lose her when her light leaves it: only once she is far off a while (PlaneHunters.cs).
-        bool losing = Options.Hunters
+        bool hunts = Options.Hunters && murk.Hunter;
+        bool losing = hunts
             ? murk.Activated && Vector2.Distance(murk.Position, Player.Position) > murk.Sense * HunterTuning.LoseAt
             : murk.Activated && !murk.Provoked && !staysAlert;
         murk.UnlitTicks = losing ? murk.UnlitTicks + 1 : 0;
-        if (murk.UnlitTicks >= (Options.Hunters ? (int)(HunterTuning.LoseSeconds * TickRate) : MurklingCalmTicks)) CalmMurkling(murk);
+        if (murk.UnlitTicks >= (hunts ? (int)(HunterTuning.LoseSeconds * TickRate) : MurklingCalmTicks)) CalmMurkling(murk);
         if (!murk.Activated)
         {
             murk.LockedLight = murk.Light = murk.Feeding = null;

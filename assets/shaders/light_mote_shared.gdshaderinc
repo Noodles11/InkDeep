@@ -19,6 +19,10 @@ instance uniform float dormant = 0.0;
 instance uniform float cut = 0.0;
 // (0.259.0) A Murkling's threat band's colour (green, red, burgundy-purple), a its strength: its core's heart and spill.
 instance uniform vec4 rating = vec4(0.0);
+// (0.398.0) A woken Murkling's core: a brow of its black shell lowered over the top of it, slanting (0..1).
+instance uniform float lid = 0.0;
+// (0.402.0) Which way its brow slants down: -1 to the left, 1 to the right (toward her).
+instance uniform float lid_lean = 0.0;
 // (0.296.0) A lumen's colour (red, green, blue), a its strength (0: a white lumen's warm look). Paper lumens: the instance colour.
 instance uniform vec4 hue = vec4(0.0);
 // Her main beam as BeamView sets it: origin and reach, its way (xz), the shadow grid's half-width (BeamShadow.Margin ×
@@ -125,6 +129,14 @@ void fragment() {
 		c = vec3(0.5, 0.18, 0.86);
 	}
 	if (clip_radius > 0.0) c *= step(off, clip_radius);
+	// The brow: above a line falling toward her side (lid_lean), lowered over the heart as it wakes, the heart is cut
+	// away (its spill dimmed a little farther out), leaving the shell's own black: nothing is drawn over it (0.402.0).
+	if (lid > 0.0) {
+		vec2 v = (UV - 0.5) * 2.0 * draw_half / draw_radius;
+		float edge = mix(1.4, -0.1, lid) - 0.6 * lid_lean * v.x;
+		float above = smoothstep(edge - 0.06, edge + 0.06, -v.y);
+		c *= 1.0 - above * (1.0 - smoothstep(1.6, 2.6, d));
+	}
 	// In her beam its heart covers the beam's light with that light negated, so it reads through the beam.
 	float negate = cut > 0.0 ? in_beam(mote_at) * (1.0 - smoothstep(0.75, 1.0, d)) : 0.0;
 	c = mix(c, (vec3(1.0) - her_light) / max(draw_bright, 0.05), negate);

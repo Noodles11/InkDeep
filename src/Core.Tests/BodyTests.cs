@@ -62,7 +62,27 @@ public class BodyTests
             w.Step(new PlaneInput { Move = d, Aim = -d });
             nearest = MathF.Min(nearest, Vector2.Distance(w.Player.Position, m.Position));
         }
-        Assert.True(nearest >= w.HullOf(m) + w.Radius - 0.02f, $"{nearest} < {w.HullOf(m) + w.Radius}");
+        Assert.True(nearest >= w.OffHer(m) - 0.02f, $"{nearest} < {w.OffHer(m)}");
+    }
+
+    [Fact]
+    public void A_crowd_pressed_round_her_stays_outside_her_bell()
+    {
+        var w = World();
+        var her = w.Player.Position;
+        var crowd = new System.Collections.Generic.List<Murkling>();
+        // Eight still murklings piled onto her and onto each other.
+        for (int k = 0; k < 8; k++)
+        {
+            float a = k * MathF.Tau / 8f;
+            crowd.Add(Still(w, her + new Vector2(MathF.Cos(a), MathF.Sin(a)) * 0.3f));
+        }
+        for (int i = 0; i < 10; i++) w.Step(new PlaneInput { Aim = new Vector2(1f, 0f) });
+        foreach (var m in crowd.Where(m => m.Present && !m.Budding))
+        {
+            float d = Vector2.Distance(w.Player.Position, m.Position);
+            Assert.True(d >= w.OffHer(m) - 0.02f, $"{d} < {w.OffHer(m)}");
+        }
     }
 
     [Fact]

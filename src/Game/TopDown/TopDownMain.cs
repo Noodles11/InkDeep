@@ -67,6 +67,68 @@ public partial class TopDownMain : Node3D
     CurrentView _currents = null!;
     CrabView _crab = null!;
     float _holeShown;
+    /// <summary>(0.388.0) How far she is under the overhang (ReefStreamer.Overhead): (0.393.0) the share of the water within
+    /// OverhangReach m of her that the overhang covers, so half at its edge and whole a little way under it, eased over
+    /// OverhangEase s (exponentially) so its steps do not show.</summary>
+    float _overhang;
+    const float OverhangReach = 2.5f, OverhangEase = 0.15f;
+    /// <summary>(0.398.0) The overhang's shade by place (reef_overhang_map): ShadeW × ShadeH cells of ShadeCell m round
+    /// her (the view and its parallax), blurred over ShadeReach m, built again (ShadeRows rows a frame) when she has swum
+    /// ShadeMove m from where it was or every ShadeEvery s (tiles streaming in).</summary>
+    const float ShadeCell = 0.75f, ShadeReach = 3.5f, ShadeMove = 1.5f, ShadeEvery = 0.5f;
+    const int ShadeW = 72, ShadeH = 56, ShadeRows = 14;
+    Image? _shadeImage;
+    ImageTexture? _shadeTexture;
+    readonly byte[] _shade = new byte[ShadeW * ShadeH];
+    System.Numerics.Vector2 _shadeAt = new(float.MaxValue, 0f), _shadeSeaW, _shadeCorner;
+    float _shadeAge;
+    int _shadeNext = -1;
+    bool _shadeOn;
+
+    void StepOverhangShade(float dt)
+    {
+        _shadeAge += dt;
+        if (_level.Reef is not { } reef || Sea is null)
+        {
+            if (_shadeOn) RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_overhang_on"), _shadeOn = false);
+            _shadeAt = new(float.MaxValue, 0f);
+            _shadeNext = -1;
+            return;
+        }
+        var her = _world.Player.Position + _seaW;
+        // (The open sea's window moved: its map's points moved under the shade, so it is built again there.)
+        if (_shadeNext < 0 || _seaW != _shadeSeaW)
+        {
+            if (System.Numerics.Vector2.Distance(her, _shadeAt) < ShadeMove && _shadeAge < ShadeEvery && _seaW == _shadeSeaW) return;
+            _shadeAge = 0f;
+            _shadeAt = her;
+            _shadeSeaW = _seaW;
+            _shadeNext = 0;
+            // (On the grid's cells, so a rebuild does not shift the shade under the picture.)
+            _shadeCorner = new System.Numerics.Vector2(
+                Mathf.Floor((her.X - ShadeW * ShadeCell * 0.5f) / ShadeCell) * ShadeCell,
+                Mathf.Floor((her.Y - ShadeH * ShadeCell * 0.5f) / ShadeCell) * ShadeCell);
+        }
+        reef.OverheadRows(_shadeCorner, ShadeCell, ShadeW, ShadeH, _shadeNext, _shadeNext + ShadeRows);
+        _shadeNext += ShadeRows;
+        if (_shadeNext < ShadeH) return;
+        _shadeNext = -1;
+        reef.OverheadShade(ShadeCell, ShadeW, ShadeH, ShadeReach, _shade);
+        if (_shadeImage is null)
+        {
+            _shadeImage = Image.CreateFromData(ShadeW, ShadeH, false, Image.Format.R8, _shade);
+            _shadeTexture = ImageTexture.CreateFromImage(_shadeImage);
+            RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_overhang_map"), _shadeTexture);
+        }
+        else
+        {
+            _shadeImage.SetData(ShadeW, ShadeH, false, Image.Format.R8, _shade);
+            _shadeTexture!.Update(_shadeImage);
+        }
+        var at = _shadeCorner - _seaW;
+        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_overhang_rect"), new Vector4(at.X, at.Y, ShadeW * ShadeCell, ShadeH * ShadeCell));
+        if (!_shadeOn) RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_overhang_on"), _shadeOn = true);
+    }
     /// <summary>How far round a template level's hole the ground darkens as it falls into the deep (metres).</summary>
     const float HoleDark = 5.5f;
     /// <summary>How dark the deep down a template level's hole is, against the water's own colour.</summary>
@@ -842,7 +904,7 @@ public partial class TopDownMain : Node3D
     internal static PlaneOptions GameplayOptions() => new()
     {
         LocalWater = true,
-        Adventure = true, LumenGrowth = true, RubyMurklings = true, Elites = true, LightFades = true, Hunters = true, SwitchableLight = true, BeamOnly = true,
+        Adventure = true, LumenGrowth = true, RubyMurklings = true, Elites = true, Leeches = false, LightFades = true, Hunters = true, SwitchableLight = true, BeamOnly = true,
         Shots = true, Glow = false, Gun = true, FastShots = true,
         Optics = true, Specks = true, Flora = true, Pockets = true, Fauna = true, Tidy = true, Vaults = false,
         BeamBurn = 0f, ReefFish = false,
@@ -854,7 +916,7 @@ public partial class TopDownMain : Node3D
         if (!_map.HasBoss || DebugBossSpec() is not { } spec) return null;
         var d = PlaneOptions.Default;
         GD.Print($"Debug boss: {spec.Name} ({spec.Tier} {spec.Form}, {spec.Concept}, {spec.Theme}, {spec.Exposure}, {spec.Signature})");
-        return new PlaneOptions { LocalWater = d.LocalWater, Corruption = d.Corruption, Pufferlings = d.Pufferlings, Vases = d.Vases, Vaults = d.Vaults, Adventure = d.Adventure, LumenGrowth = d.LumenGrowth, Shots = d.Shots, Glow = d.Glow, BeamBurn = d.BeamBurn, Gun = d.Gun, FastShots = d.FastShots, RubyMurklings = d.RubyMurklings, SwitchableLight = d.SwitchableLight, BeamOnly = d.BeamOnly, ReefFish = d.ReefFish, Boss = spec };
+        return new PlaneOptions { LocalWater = d.LocalWater, Corruption = d.Corruption, Pufferlings = d.Pufferlings, Vases = d.Vases, Vaults = d.Vaults, Adventure = d.Adventure, LumenGrowth = d.LumenGrowth, Shots = d.Shots, Glow = d.Glow, BeamBurn = d.BeamBurn, Gun = d.Gun, FastShots = d.FastShots, RubyMurklings = d.RubyMurklings, SwitchableLight = d.SwitchableLight, BeamOnly = d.BeamOnly, ReefFish = d.ReefFish, Leeches = d.Leeches, Boss = spec };
     }
 
     /// <summary>The boss `--boss=` names (a boss level's, or an open level's arena's), or null.</summary>
@@ -876,7 +938,7 @@ public partial class TopDownMain : Node3D
     static PlaneOptions SeaOptions()
     {
         var d = PlaneOptions.Default;
-        return new PlaneOptions { LocalWater = d.LocalWater, OpenSea = true, Corruption = false, Vaults = d.Vaults, Adventure = d.Adventure, LumenGrowth = d.LumenGrowth, InkMurklings = d.InkMurklings, Specks = d.Specks, Tidy = d.Tidy, Optics = d.Optics, Flora = d.Flora, Pockets = d.Pockets, Fauna = d.Fauna, Shots = d.Shots, Glow = d.Glow, BeamBurn = d.BeamBurn, Gun = d.Gun, FastShots = d.FastShots, RubyMurklings = d.RubyMurklings, SwitchableLight = d.SwitchableLight, BeamOnly = d.BeamOnly, ReefFish = d.ReefFish };
+        return new PlaneOptions { LocalWater = d.LocalWater, OpenSea = true, Corruption = false, Vaults = d.Vaults, Adventure = d.Adventure, LumenGrowth = d.LumenGrowth, InkMurklings = d.InkMurklings, Specks = d.Specks, Tidy = d.Tidy, Optics = d.Optics, Flora = d.Flora, Pockets = d.Pockets, Fauna = d.Fauna, Shots = d.Shots, Glow = d.Glow, BeamBurn = d.BeamBurn, Gun = d.Gun, FastShots = d.FastShots, RubyMurklings = d.RubyMurklings, SwitchableLight = d.SwitchableLight, BeamOnly = d.BeamOnly, ReefFish = d.ReefFish, Leeches = d.Leeches, Elites = d.Elites, Hunters = d.Hunters };
     }
 
     /// <summary>Saves the run as it stands at the start of this level (continuing puts her back here).</summary>
@@ -2904,7 +2966,7 @@ public partial class TopDownMain : Node3D
             _world.Step(input);
             // (The capture's bomb lies 2.5 m east of her, so she does not hide it.)
             if (dbgBomb && _world.LightBombs.Count > 0) _world.LightBombs[^1].Position += new System.Numerics.Vector2(2.5f, 0f);
-            foreach (var defeat in _world.MurklingDefeats) _blight.BurstMurkling(defeat, _combat);
+            foreach (var defeat in _world.MurklingDefeats) _blight.BurstMurkling(defeat);
             if (_perf) PerfAdd("sim", simStart, simBytes);
             _recorder.Observe(_world);
             // Something found for the first time: its Sea-pedia entry unlocked (Codex.cs).
@@ -3179,7 +3241,7 @@ public partial class TopDownMain : Node3D
                 {
                     PulseCrosshair(Mathf.RoundToInt(e.Size));
                     _bell.Spend(e.Size);
-                    // Her shots leaving her: a slice of shots.mp3 for each projectile of the volley (Sfx.PlayShots).
+                    // Her shots leaving her: the shot for each projectile of the volley (Sfx.PlayShots).
                     _sfx.PlayShots(Mathf.Max(1, Mathf.RoundToInt(e.Size)));
                     ShotKick(_world.LastVolleyDamage / PlaneCombatTuning.ShotDamage);
                     // A gun's shot (PlaneGun.cs): the view kicked a touch (no sparks sprayed from her).
@@ -3448,6 +3510,12 @@ public partial class TopDownMain : Node3D
         }
         // Behind a blade or under the kelp, she wears a thin outline.
         float herDepth = (Sea?.Slice ?? 0) * ReefField.Band + (_level.Reef?.Depth ?? 0f);
+        // (0.388.0) Under the overhang the world darkens and the sheets under her fade from the bottom up (reef_palette).
+        float overhead = _level.Reef is { } overReef && Sea is not null ? overReef.Overhead(_world.Player.Position + _seaW, OverhangReach) : 0f;
+        float overhang = Mathf.Abs(overhead - _overhang) < 0.002f ? overhead : Mathf.Lerp(_overhang, overhead, 1f - Mathf.Exp(-dt / OverhangEase));
+        if (overhang != _overhang)
+            RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_overhang"), _overhang = overhang);
+        StepOverhangShade(dt);
         Guard("kelp", () => _kelp.Sync(_world, Sea, _seaW, herDepth, _level.Position.Y + LevelMap.SwimBand, _camera.Camera, dt));
         _bell.Covered = _blight.Covers(_bell.GlobalPosition, _camera.Camera) || _kelp.Covers(_world, _seaW, herDepth);
         Guard("currents", () => _currents.Sync(_world, dt, _camera));
@@ -5243,7 +5311,7 @@ public partial class TopDownMain : Node3D
             {
                 if (!m.Alive) continue;
                 _world.DebugFreeMurkling(m);
-                _blight.BurstMurkling(_world.MurklingDefeats[^1] with { Visible = true }, _combat);
+                _blight.BurstMurkling(_world.MurklingDefeats[^1] with { Visible = true });
             }
             _dbgBursts.Clear();
             _blight.OnEvent(new PlaneEvent(PlaneEventType.ThumpBurst, her + new System.Numerics.Vector2(4.5f, -1f), System.Numerics.Vector2.Zero, 0f));

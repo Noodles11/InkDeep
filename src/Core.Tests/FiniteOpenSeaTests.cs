@@ -29,6 +29,95 @@ public class FiniteOpenSeaTests
         Assert.Equal(source.Run.SeaArrival, replay.Run.SeaArrival);
     }
 
+    [Theory]
+    [InlineData(18f, 0f)]
+    [InlineData(-18f, 18f)]
+    [InlineData(0f, -18f)]
+    [InlineData(200f, 0f)]
+    public void A_shifted_window_matches_one_filled_afresh(float bx, float bz)
+    {
+        var sea = SeaAt(FiniteReef.For(Seed), 3);
+        var origin = sea.Start(Vector2.Zero) - new Vector2(55f);
+        var by = new Vector2(bx, bz);
+        var shifted = new LevelMap(LevelMap.Seeded);
+        sea.Fill(shifted, origin);
+        sea.Shift(shifted, origin + by, by);
+        var fresh = new LevelMap(LevelMap.Seeded);
+        sea.Fill(fresh, origin + by);
+        Assert.Equal(fresh.Heights, shifted.Heights);
+        Assert.Equal(origin + by, shifted.SeaOrigin);
+    }
+
+    [Fact]
+    public void Shots_darts_debris_and_ink_move_with_the_window_instead_of_vanishing()
+    {
+        var sea = SeaAt(FiniteReef.For(Seed), 3);
+        var origin = sea.Start(Vector2.Zero) - new Vector2(55f);
+        var map = new LevelMap(LevelMap.Seeded) { Id = Crossover.AtDepth(sea.Slice), SilentApproach = true };
+        map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = new Vector2(55f), Radius = 2f });
+        map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = new Vector2(60f), Radius = 2f });
+        sea.Fill(map, origin);
+        var world = new PlaneWorld(map, new Tuning(), options: new PlaneOptions { Adventure = true, OpenSea = true });
+        var shot = new PlaneShot { Position = new Vector2(60f, 55f), Line = new Vector2(59f, 55f), From = new Vector2(58f, 55f), FromPlayer = true, Life = 1f };
+        var dart = new PlaneDart { Position = new Vector2(50f, 50f) };
+        var debris = new PlaneDebris { Position = new Vector2(52f, 50f) };
+        var ink = new PlaneInk { Position = new Vector2(54f, 50f), Radius = 1f, Life = 1f, MaxLife = 1f };
+        world.Shots.Add(shot);
+        world.Darts.Add(dart);
+        world.Debris.Add(debris);
+        world.Clouds.Add(ink);
+        var murk = new Murkling { Position = new Vector2(56f, 50f), Haunt = new Vector2(57f, 50f) };
+        world.Murklings.Add(murk);
+
+        var by = new Vector2(18f, 0f);
+        world.ShiftWindow(by);
+
+        Assert.Contains(shot, world.Shots);
+        Assert.Equal(new Vector2(42f, 55f), shot.Position);
+        Assert.Equal(new Vector2(41f, 55f), shot.Line);
+        Assert.Equal(new Vector2(40f, 55f), shot.From);
+        Assert.Equal(new Vector2(32f, 50f), Assert.Single(world.Darts).Position);
+        Assert.Equal(new Vector2(34f, 50f), Assert.Single(world.Debris).Position);
+        Assert.Equal(new Vector2(36f, 50f), Assert.Single(world.Clouds).Position);
+        // (A dormant one wanders round its haunt: left where it was, it swam off 18 m after each move of the window.)
+        Assert.Equal(new Vector2(39f, 50f), murk.Haunt);
+    }
+
+    [Fact]
+    public void The_way_to_her_follows_the_rock_of_the_moved_window()
+    {
+        var sea = SeaAt(FiniteReef.For(Seed), 3);
+        var origin = sea.Start(Vector2.Zero) - new Vector2(55f);
+        LevelMap Map()
+        {
+            var map = new LevelMap(LevelMap.Seeded) { Id = Crossover.AtDepth(sea.Slice), SilentApproach = true };
+            map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = new Vector2(55f), Radius = 2f });
+            map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = new Vector2(60f), Radius = 2f });
+            return map;
+        }
+        var shifted = Map();
+        sea.Fill(shifted, origin);
+        var world = new PlaneWorld(shifted, new Tuning());
+        world.NavLine(new Vector2(55f), new Vector2(56f));
+
+        var by = new Vector2(18f, -18f);
+        sea.Shift(shifted, origin + by, by);
+        world.ShiftWindow(by);
+        var fresh = Map();
+        sea.Fill(fresh, origin + by);
+        var truth = new PlaneWorld(fresh, new Tuning());
+
+        int differ = 0, checkedLines = 0;
+        for (float y = 5f; y < 105f; y += 2f)
+        for (float x = 5f; x < 105f; x += 2f)
+        {
+            var a = new Vector2(x, y);
+            checkedLines++;
+            if (world.NavLine(a, a + Vector2.UnitX) != truth.NavLine(a, a + Vector2.UnitX)) differ++;
+        }
+        Assert.True(differ == 0, $"{differ} of {checkedLines} lines judged by the old window's rock");
+    }
+
     [Fact]
     public void Mid_run_snapshot_uses_the_regenerated_reef()
     {

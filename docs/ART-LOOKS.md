@@ -71,7 +71,7 @@ drawn (18 m) blurred 16% of the screen's height wide (`study_deep_blur`), along 
 0.345.0) so the first sheets stay near crisp and those under the fourth (7 m) blur wide (24 taps, each counted only
 as far as its own layer blurs, so every rim softens both ways by its own depth's width). (0.345.0 to 0.362.0 a growing
 share of a sheet's rock was dithered out to the open deep's colour before the blur; on the paper canvas the fog's grain
-below replaces it, the old 3D pass keeps it.)
+below replaces it, the old 3D pass kept it until 0.389.0: no specks on rock anywhere now.)
 
 **Cool water, gold light** (0.368.0, `reef_palette.gdshaderinc`; design:
 docs/superpowers/specs/2026-12-19-cool-water-gold-light-palette-design.md): the view's palette in one file every pass
@@ -147,6 +147,9 @@ she cannot see; under her plane each speck is the water's colour a shade lighter
 (0.376.0) **No specks under her plane any more**: a sheet there simply fades into the open deep the lower it lies
 (`reef_layer_fog` = 0.99 × (depth / 18 m)^0.85: about 86% seen a step down, 45% at 9 m, 1% at 18 m and under), so the
 deepest are still felt rather than seen. The pale specks over her plane stay, as plankton that shows the parallax.
+(0.389.0) **No specks on rock at all**: the overhang's grain is gone too, and the water's motes (ParallaxMotes,
+`water_motes.gdshader`) are half as strong and drawn only over the water: none over her plane's rock, a sheet under
+her as far as its fog lets it show, or the overhang where it is drawn.
 
 **Her bubble of light** (0.350.0, `light_bubble.gdshaderinc`): the sheets under her plane and over it show only round
 her. Out to 2.5 m from her they are whole; beyond, they fade softly (an eased curve on an eased curve) to nothing at
@@ -164,7 +167,46 @@ canvas** (the 3D pass keeps it): the sheets over her are drawn everywhere with t
 highest one at each point filled 70% seen (`OVERHANG_FILL`, 0.375.0; 90% in 0.371.0), 5% (50%) when
 she is under it or within 5.5 m (4.5 m) of its edge (`UNDER_FILL`, `UNDER_BUFFER`); her plane's hatching is covered wherever a
 sheet over her has rock; the world keeps 82% of its colour in her glow and the lumens' (`reef_warm_lit`), not in a
-bubble round her. Further:
+bubble round her. (0.388.0) **Under the overhang it is dark:** the same eased measure is taken on the CPU
+(`ReefStreamer.Overhead`, the sheets' density over her plane on the same rings out to 5.5 m) and set as
+`reef_overhang` (0..1). The overhang's fill, shadow and lines fade out whole (`UNDER_FILL` 0); the water and rock take
+the deepest depth's colours (`reef_tone`); no light falls from above and what no light reaches keeps 15% of its usual
+half (`OVERHANG_DARK`, `reveal_paint`), so only what her beam, her glow and the lights reach shows; and the sheets under
+her fade and blur from the bottom up, the fog's end lifted from 18 m to the third sheet (5.25 m, `reef_fog_end`, also
+`reef_deep_focus`), so two sheets show and the third is as faint as the deepest otherwise.
+(0.390.0) **Twelve sheets under her, three over her:** under her plane the reef's own sheets to 21 m (`ViewBelow`,
+`REEF_FOG_END`), the first crisp and the rest blurring to the twelfth wholly (`reef_deep_focus` from REEF_SHEET_STEP to
+the fog's end), the fog 0.75 × (depth / 21 m)^0.85 so the deepest stays a quarter seen as a backdrop (0.99 under the
+overhang). Over it only `ReefStreamer.OverSheets` (3) sheets `OverStep` (2.92 m, 5/3 of a sheet step) apart, fixed to
+her height: a whole-tile quad each, cut to its rock by `paper_sea_layer_above` at the sheet's own height
+(`free_sheet`); the first crisp, the second blurred 0.35 × `ABOVE_BLUR`, the third whole. Only they make the overhang
+(`ReefStreamer.Overhead` and passage_frame alike). (0.391.0) **Only over water, no buffer:** no rings or `UNDER_BUFFER`; passage_frame fades the overhang's fill by the
+same `reef_overhang`. (0.393.0) **Deeper the further under:** the measure is the share of her plane's water within
+2.5 m of her (48 points spread evenly over the disc; her plane's rock left out) that one of those sheets covers, so a
+half at the overhang's edge and whole 2.5 m in (`OverhangReach`), eased over 0.15 s (`OverhangEase`).
+(0.398.0) **The dark by place, as in nature:** the dark under the overhang (`reveal_paint`'s sky and `OVERHANG_DARK`)
+no longer follows how far she is under it but where each point lies: `reef_overhang_at`, a 72 × 56 grid of 0.75 m cells
+round her (`reef_overhang_map`, TopDownMain.StepOverhangShade, 14 rows a frame, built again every 1.5 m she swims or
+0.5 s), each the share of her plane's water within about 3.5 m that the sheets over her cover
+(`ReefStreamer.OverheadRows`/`OverheadShade`: a box blur twice over; rock with rock over it takes the shade of the water
+beside it, rock open above stays lit). So the dark deepens the further in under the overhang, the water past its mouth
+and under a hole in it is softly lighter seen from under it, and from outside the water under it is as dark as from
+inside. The rest of `reef_overhang` (the palette's tone, the fog, the overhang's fill fading) still follows her.
+(0.394.0) **Solid and dotted, six sheets under her:** `OVERHANG_FILL` 1 (was 0.7), so only the highest sheet over her
+shows; its rock texture is taken from the crisp canvas wherever the sheet has rock (the blurred one only past its
+edge), so the dots stay sharp over the blur; the stack's top fade in `paper_sea_layer_above` is gone. Under her
+`ViewBelow` and `REEF_FOG_END` are 10.5 m: six sheets, the sixth wholly blurred and a quarter seen.
+(0.395.0) **Only the highest:** the above canvas holds only the highest sheet at each pixel; passage_frame's blur
+(`sheet_soft`) now takes the pixel's own sheet in place of any lower one it samples, so a lower sheet never blurs into
+a higher one (the higher one's blur still spreads over the lower).
+(0.396.0) **Blotches as a mask, dithered:** `rock_blotch` (rock_texture.gdshaderinc: warped value noise at 0.14 /m,
+about 7 m blotches, seeded per sheet: band × 12 + sheet under her, 1000 + k over her, 0.5 her plane) replaces
+`rock_texture`'s shading. `rock_blotch_cover` makes a dark blotch 35% filled, a light one whole, and every cover is
+drawn by a 4 × 4 ordered dither (`paper_dither`): the sheets under her discard their uncovered pixels in the canvas
+(`paper_sea_layer`, their lines kept), so the next sheet shows in the holes and the deep ones blur it smooth; her plane's
+rock takes the colour of the sheet under it there (paper_water); the overhang's cover (its blurred edge × `OVERHANG_FILL`
+0.75, 0 under it × the blotches) is dithered over what lies under it (passage_frame).
+Further:
 - **Under the rock:** when a sheet's veil covers her, what lies over her fades to 15% within 2.5 m of her, coming back
   by 5.5 m (`passage_frame`), so only the rock over her clears, not each sheet whole.
 - **Its shadow:** an unfaded sheet over her casts a soft shadow down the screen (its cover 0.45 m up, blurred 0.5 m,
@@ -198,7 +240,12 @@ Use `--dbg-shells` for four round her.
 
 The overhead effects use 2D mesh vertices. Projectiles and dash afterimages keep their original light
 shaders and use the world depth pass. Shatter cuts the face seen from above and carries height with each
-vertex so the tumbling fragments still shade and disappear behind reef walls.
+vertex so the pieces still shade and disappear behind reef walls; (0.398.0) they no longer fly: the freed core burns
+the shell out where it fell, dithered from its middle to its edge behind a white-hot front.
+
+**The water's paper grain** (0.398.0): every pixel of the water is a little lighter or darker by turns (±10% of its
+colour plus ±0.011, so the dark deep shows it too; `paper_water`'s `paper_grain`, `paper_grain_floor`), laid again
+over the blur toward the screen's edges (`passage_frame`), so the whole sea reads as one sheet of paper.
 
 Loose and dropped lumens are clouds of glyphs, each with its own faint, big additive halo pulsing on its own phase (0.348.0); a gathered one blinks out on its own. One her magnet draws to her leaves a short near-white neon line behind it, her shots' afterimage (0.386.0, `LightTrails.Follow`). Murkling cores keep their own light and pulse. Vaults, their bursts, the shop's light orbs, and Bubble Shield use a planar cap with the original film shader.
 
@@ -212,8 +259,13 @@ still use the same poses, light and reef depth.
 For a repeatable fight capture, use `--depth=11 --at=boss-near --fire --dbg-moon-phase=4`. With `--dbg-perf`,
 each timing sample reports how many of its frames were spent in active boss combat.
 
-Reef fish and pufferlings use planar vertices with a depth channel for the original fin strokes, banking and puffer
-inflation. Paper fish schools upload each group's poses together. Look 8 streams kelp canopies and coral fans as
+Since 0.401.0 the reef fish, their anemones and the plankton blooms are drawn on the paper canvas itself
+(`canvas_reef_fish`, `canvas_reef_fish_blur`, `canvas_anemone`, `canvas_plankton_bloom`), each on a reef layer
+(`PaperLayers`, `paper_layer.gdshaderinc`): the sheets' parallax on its transform, rock over it hiding it, the fog, her
+light and the blur of the sheets at that depth (under her the deep focus curve, over her the over-sheets' blur). A fish
+off the layers in focus is a soft oval of its colours spread by the blur; a bloom averages its cloud over a disc of
+the blur. Their 3D drawing is kept for the tilted camera. Pufferlings use planar vertices with a depth channel for the
+original fin strokes, banking and puffer inflation. Paper fish schools upload each group's poses together. Look 8 streams kelp canopies and coral fans as
 instanced planar ribbons. They move with the reef's parallax, including the foliage in the band below a dive.
 Giant kelp and fluorescent coral use the same planar format with depth while reacting to light. The Kelp Forest's
 groves (0.385.0) are 2D ribbons on the actor canvas: dark olive blades with a midrib, gold where her light or the

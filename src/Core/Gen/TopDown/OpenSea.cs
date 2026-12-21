@@ -168,19 +168,60 @@ public sealed class OpenSea
     /// </summary>
     public void Fill(LevelMap map, Vector2 origin, ReefTile? only = null, Func<int, int, ReefTile?>? tiles = null)
     {
-        const int Cells = ReefField.TileCells, Tile = (int)ReefField.Tile;
+        int n = map.Samples, ox = (int)origin.X, oy = (int)origin.Y;
+        Begin(map, origin, keepKelp: only is not null);
+        FillIn(map, ox, oy, ox, ox + n, oy, oy + n, only, tiles);
+    }
+
+    /// <summary>
+    /// The window moved on by <paramref name="by"/> (whole metres) to <paramref name="origin"/>: the samples it still
+    /// covers moved over from where they were, only the strips it newly covers filled (as Fill would; 0.389.0, filling
+    /// it all was most of a hitch each time she swam on a cell).
+    /// </summary>
+    public void Shift(LevelMap map, Vector2 origin, Vector2 by, Func<int, int, ReefTile?>? tiles = null)
+    {
+        int n = map.Samples, ox = (int)origin.X, oy = (int)origin.Y, bx = (int)by.X, bz = (int)by.Y;
+        if (Math.Abs(bx) >= n || Math.Abs(bz) >= n)
+        {
+            Fill(map, origin, tiles: tiles);
+            return;
+        }
+        var was = (float[])map.Heights.Clone();
+        Begin(map, origin, keepKelp: false);
+        // (The samples both windows cover, at their new index.)
+        int kx0 = Math.Max(0, -bx), kx1 = Math.Min(n, n - bx), ky0 = Math.Max(0, -bz), ky1 = Math.Min(n, n - bz);
+        for (int y = ky0; y < ky1; y++) Array.Copy(was, (y + bz) * n + kx0 + bx, map.Heights, y * n + kx0, kx1 - kx0);
+        // The rows above or below what was kept, then the columns beside it.
+        FillIn(map, ox, oy, ox, ox + n, oy, oy + ky0, null, tiles);
+        FillIn(map, ox, oy, ox, ox + n, oy + ky1, oy + n, null, tiles);
+        FillIn(map, ox, oy, ox, ox + kx0, oy + ky0, oy + ky1, null, tiles);
+        FillIn(map, ox, oy, ox + kx1, ox + n, oy + ky0, oy + ky1, null, tiles);
+    }
+
+    void Begin(LevelMap map, Vector2 origin, bool keepKelp)
+    {
         map.Reef = Finite;
         map.ReefBand = Slice;
         map.SeaOrigin = origin;
-        int n = map.Samples, ox = (int)origin.X, oy = (int)origin.Y;
-        if (only is null) map.Kelp.Clear();
-        for (int tz = FloorDiv(oy, Tile); tz <= FloorDiv(oy + n - 1, Tile); tz++)
-        for (int tx = FloorDiv(ox, Tile); tx <= FloorDiv(ox + n - 1, Tile); tx++)
+        if (!keepKelp) map.Kelp.Clear();
+        // The simulation's template shafts stay off the map. The sea handles dives in world coordinates.
+        map.Holes.Clear();
+        map.Shaft = new Shaft(new Vector2(-100f, -100f), Vector2.UnitX, 0.01f, 0.01f);
+    }
+
+    /// <summary>The samples from (<paramref name="fx0"/>, <paramref name="fy0"/>) up to (<paramref name="fx1"/>, <paramref name="fy1"/>) (sea metres) of a window cornered at (ox, oy), filled.</summary>
+    void FillIn(LevelMap map, int ox, int oy, int fx0, int fx1, int fy0, int fy1, ReefTile? only, Func<int, int, ReefTile?>? tiles)
+    {
+        if (fx0 >= fx1 || fy0 >= fy1) return;
+        const int Cells = ReefField.TileCells, Tile = (int)ReefField.Tile;
+        int n = map.Samples;
+        for (int tz = FloorDiv(fy0, Tile); tz <= FloorDiv(fy1 - 1, Tile); tz++)
+        for (int tx = FloorDiv(fx0, Tile); tx <= FloorDiv(fx1 - 1, Tile); tx++)
         {
             if (only is not null && (only.X, only.Z) != (tx, tz)) continue;
             var tile = only ?? tiles?.Invoke(tx, tz);
             var density = tile?.Density ?? PlaneDensity(tx, tz);
-            int x0 = Math.Max(tx * Tile, ox), x1 = Math.Min(tx * Tile + Tile, ox + n), y0 = Math.Max(tz * Tile, oy), y1 = Math.Min(tz * Tile + Tile, oy + n);
+            int x0 = Math.Max(tx * Tile, fx0), x1 = Math.Min(tx * Tile + Tile, fx1), y0 = Math.Max(tz * Tile, fy0), y1 = Math.Min(tz * Tile + Tile, fy1);
             for (int y = y0; y < y1; y++)
             for (int x = x0; x < x1; x++)
             {
@@ -189,9 +230,6 @@ public sealed class OpenSea
                     : ReefMesher.Interpolate(density, g + Vector3.UnitY) >= 0f ? -0.3f : -2.3f;
             }
         }
-        // The simulation's template shafts stay off the map. The sea handles dives in world coordinates.
-        map.Holes.Clear();
-        map.Shaft = new Shaft(new Vector2(-100f, -100f), Vector2.UnitX, 0.01f, 0.01f);
     }
 
     /// <summary>A tile's field at her plane and the one a step down (as ReefTile.Density holds them, the places' nudges in).</summary>

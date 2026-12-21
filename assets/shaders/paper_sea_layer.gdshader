@@ -1,15 +1,21 @@
 shader_type canvas_item;
 render_mode unshaded, blend_disabled;
 #include "res://assets/shaders/reef_density.gdshaderinc"
+#include "res://assets/shaders/rock_texture.gdshaderinc"
 uniform sampler2D density_field : filter_nearest, repeat_disable;
 global uniform float reef_plane_y;
 global uniform vec2 reef_view;
 // The sheet comes in the UV's x (PaperSeaCanvas.AddTile).
 uniform float subdivisions = 4.0;
+// (0.396.0) Where the tile lies (metres) and the sheet's seed (its band × 12 + sheet), for its blotches (PaperSeaCanvas.AddTile).
+instance uniform vec2 tile_at;
+instance uniform float sheet_seed;
+varying vec2 local_at;
 varying vec3 grid_point;
 varying flat float solid;
 void vertex() {
     solid = UV.y;
+    local_at = VERTEX;
     grid_point = vec3(VERTEX.x * 0.5, round(UV.x) / subdivisions, VERTEX.y * 0.5);
 }
 void fragment() {
@@ -26,5 +32,7 @@ void fragment() {
     // (0.350.0) The lower the sheet, the wider its line (the higher ones thinner: half again as wide at the bottom).
     float width = mix(1.0, 1.5, clamp(depth_fraction, 0.0, 1.0));
     float line = 0.5 * smoothstep(0.0, 0.097, depth_fraction) * (1.0 - smoothstep(0.8 * width, 1.6 * width, density / slope));
+    // (0.396.0) Its dark blotches see-through, dithered: the sheet under it shows in their holes (its line kept whole).
+    if (line < 0.05 && paper_dither(FRAGCOORD.xy) >= rock_blotch_cover(rock_blotch(local_at + tile_at, sheet_seed))) discard;
     COLOR = vec4(depth_fraction, 0.0, 0.0, 1.0 + line);
 }

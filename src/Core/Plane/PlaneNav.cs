@@ -29,6 +29,7 @@ public sealed partial class PlaneWorld
     bool[]? _navOpen;
     int[]? _navSteps;
     int _navHerCell = -1, _navRockKey;
+    bool _navTerrainStale;
     long _navBuilt = long.MinValue;
     readonly Queue<int> _navWalk = new();
 
@@ -101,10 +102,16 @@ public sealed partial class PlaneWorld
         return true;
     }
 
-    /// <summary>The terrain's open cells (once a level; the sealed walls are laid over them as they stand).</summary>
+    /// <summary>(0.397.0) The map's rock changed (the open sea's window moved on, a tile came in): the open cells are found
+    /// again before the next way is (they were kept from the old window, so the creatures went round rock no longer
+    /// there and stopped at rock they could not see).</summary>
+    public void TerrainChanged() => _navTerrainStale = true;
+
+    /// <summary>The terrain's open cells (once a level and as TerrainChanged says; the sealed walls are laid over them as they stand).</summary>
     void BuildOpen()
     {
-        if (_navOpen is not null && _navRockKey == RockKey()) return;
+        if (_navOpen is not null && !_navTerrainStale && _navRockKey == RockKey()) return;
+        _navTerrainStale = false;
         _navOpen ??= new bool[NavN * NavN];
         _navRockKey = RockKey();
         for (int i = 0; i < NavN * NavN; i++)

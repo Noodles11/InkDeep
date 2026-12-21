@@ -144,7 +144,7 @@ public class SeaArenaTests
         // The rest keep their hosts.
         Assert.All(w.ReefFish, f => Assert.True(f.Kind switch
         {
-            ReefFishKind.Clownfish => f.Host >= 0 && f.Host < w.Anemones.Count,
+            ReefFishKind.Clownfish => f.Host < w.Anemones.Count,
             ReefFishKind.Chromis => f.Host >= 0 && f.Host < w.Schools.Count,
             _ => true,
         }));

@@ -29,6 +29,11 @@ public partial class PaperActorCanvas
         return _billboardView;
     }
 
+    /// <summary>(0.401.0) The canvas's own node (sea metres, overhead) for a view that draws there itself, or null when
+    /// the canvas is not drawing for it (the camera tilted, or no canvas).</summary>
+    internal static Node2D? Root(Node3D owner) =>
+        ActiveFor(owner) && _current is { _projected: false } canvas ? canvas._actors : null;
+
     internal static bool ProjectsFor(Node3D owner) =>
         Requested && _current is { _projected: true } canvas && owner.GetViewport() == canvas.GetViewport();
 

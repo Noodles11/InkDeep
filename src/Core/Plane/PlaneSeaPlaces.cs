@@ -111,8 +111,9 @@ public sealed partial class PlaneWorld
         var habitat = Map.BiomeBlendAt(centre);
         float activity = habitat is { } blend ? BlendRules(blend, blend.First.Rules.AmbientFishScale, blend.Second.Rules.AmbientFishScale) : 1f;
         AddSeaFeatures(min, max, inSea, biome, depthSalt);
-        for (int i = Rolled(SeaAnemone * PerTile * activity, rng); i > 0; i--)
-            if (Spot(ReefFishTuning.ClownRange, true) is { } a) AddAnemone(a, rng);
+        // (0.402.0) No anemones at sea: its clownfish swim free, a pair or trio together.
+        for (int i = Rolled(SeaClowns * PerTile * activity, rng); i > 0; i--)
+            if (Spot(ReefFishTuning.TangRadius + 0.6f, false) is { } a) AddClowns(a, 2 + rng.Int(2), rng);
         for (int i = Rolled(SeaTangs * PerTile * activity, rng); i > 0; i--)
             if (Spot(ReefFishTuning.TangRadius + 0.6f, false) is { } t) AddTangs(t, 1 + rng.Int(2), rng);
         // (A school the adventure's size: a template level's few big ones would crowd the sea.)
@@ -165,7 +166,7 @@ public sealed partial class PlaneWorld
     /// pufferlings): (0.143.0) the reef's fish three times a template level's to the window, its schools two and a half
     /// (pufferlings, which may turn into Inkwardens, as before).
     /// </summary>
-    public const float SeaAnemone = 1.5f, SeaTangs = 1.5f, SeaSchool = 0.5f, SeaPuffers = 0.35f;
+    public const float SeaClowns = 1.5f, SeaTangs = 1.5f, SeaSchool = 0.5f, SeaPuffers = 0.35f;
     /// <summary>No fish comes in this near her (metres).</summary>
     const float SeaLifeClear = 10f;
 
@@ -190,8 +191,15 @@ public sealed partial class PlaneWorld
         Player.PrevPosition -= by;
         LocalWater.Shift(-by);
         _armJetAt -= by;
-        Shots.Clear();
-        Clouds.Clear();
+        // (Shots, darts, debris and ink go on where they were: cleared, her light vanished mid-fight each time, 0.389.0.)
+        foreach (var s in Shots)
+        {
+            s.Position -= by;
+            s.Line -= by;
+            s.From -= by;
+            if (s.PendingObstacle is { } hit) s.PendingObstacle = (hit.From - by, hit.At - by);
+        }
+        foreach (var c in Clouds) c.Position -= by;
         foreach (var poi in Map.Pois) poi.Position -= by;
         foreach (var c in Clams) c.Position -= by;
         foreach (var q in Pearls) q.Position -= by;
@@ -214,6 +222,7 @@ public sealed partial class PlaneWorld
             m.Position -= by;
             m.Target -= by;
             if (m.Home is { } h) m.Home = h - by;
+            if (m.Haunt is { } w) m.Haunt = w - by;
         }
         foreach (var s in MurkShots)
         {
@@ -230,8 +239,8 @@ public sealed partial class PlaneWorld
         foreach (var t in DartTraps) t.Position -= by;
         foreach (var b in LightBombs) b.Position -= by;
         foreach (var c in Curtains) c.Rock = c.Rock with { Center = c.Rock.Center - by };
-        Darts.Clear();
-        Debris.Clear();
+        foreach (var d in Darts) d.Position -= by;
+        foreach (var d in Debris) d.Position -= by;
         for (int i = 0; i < _trail.Count; i++) _trail[i] = (_trail[i].At - by, _trail[i].Time);
         foreach (var b in Bombs)
         {
@@ -240,6 +249,7 @@ public sealed partial class PlaneWorld
         }
         ShiftSeaFeatures(by);
         ShiftSeaArena(by);
+        TerrainChanged();
         DropOutside();
     }
 
@@ -279,13 +289,13 @@ public sealed partial class PlaneWorld
         // (A fish leaving, freed out of a creature (Drippus Prime's swallowed), keeps to no host: it goes by where it is.)
         ReefFish.RemoveAll(f => f.Leaving != Vector2.Zero ? gone(f.Position) : f.Kind switch
         {
-            ReefFishKind.Clownfish => anemones[f.Host] < 0,
+            ReefFishKind.Clownfish when f.Host >= 0 => anemones[f.Host] < 0,
             ReefFishKind.Chromis => schools[f.Host] < 0,
             _ => gone(f.Position),
         });
         foreach (var f in ReefFish)
             if (f.Leaving == Vector2.Zero)
-                f.Host = f.Kind switch { ReefFishKind.Clownfish => anemones[f.Host], ReefFishKind.Chromis => schools[f.Host], _ => f.Host };
+                f.Host = f.Kind switch { ReefFishKind.Clownfish when f.Host >= 0 => anemones[f.Host], ReefFishKind.Chromis => schools[f.Host], _ => f.Host };
         for (int i = anemones.Length - 1; i >= 0; i--) if (anemones[i] < 0) Anemones.RemoveAt(i);
         for (int i = schools.Length - 1; i >= 0; i--) if (schools[i] < 0) Schools.RemoveAt(i);
     }

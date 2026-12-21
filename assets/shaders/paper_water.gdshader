@@ -18,6 +18,8 @@ uniform float swim_level;
 uniform vec2 eye_at;
 global uniform float paper_sheet_parallax;
 global uniform float her_glow_on;
+uniform float paper_grain = 0.2;
+uniform float paper_grain_floor = 0.022;
 
 // The same disk used by the spatial pass, built once and rotated per pixel rather than evaluating trigonometry per tap.
 const vec2 focus_disk[24] = {
@@ -109,14 +111,12 @@ void fragment() {
 	// before the blur).
 	// (0.376.0) No fog specks under her plane (0.363.0-0.375.0): a sheet there just fades into the open deep the lower it
 	// lies (reef_layer_fog), the deepest all but gone.
-	// (0.378.0) Every sheet's rock rough and porous (rock_texture), fixed to its sheet (its parallax), crisp over its blur,
-	// fading with its fog.
-	if (sample_sheet.a > 0.5) {
-		float under = max(0.0, paper_surface_depth(sample_sheet)) * reef_view.x;
-		float shrink = paper_sheet_parallax > 0.0 ? paper_sheet_parallax / (paper_sheet_parallax + under) : 1.0;
-		vec2 layer_at = eye_at + (paper_world_at(sample_at) - eye_at) / shrink;
-		paint = rock_texture_shade(paint, rock_texture(layer_at), 1.0 - reef_layer_fog(under));
-	}
+	// (0.378.0-0.395.0 every sheet's rock was shaded rough and porous by rock_texture here.) (0.396.0) Its blotches are a
+	// mask instead: the sheets under her dither their dark ones away in the canvas (paper_sea_layer); her plane's rock
+	// shows the sheet under it there (its colour), dithered too.
+	if (sample_sheet.a > 0.5 && paper_surface_depth(sample_sheet) * reef_view.x < 0.01
+			&& paper_dither(FRAGCOORD.xy) >= rock_blotch_cover(rock_blotch(paper_world_at(sample_at), 0.5)))
+		paint = reef_layer_colour(REEF_SHEET_STEP, paint_lit);
 	// (0.361.0) A lumen's plain light: brighter, its colour kept.
 	paint *= 1.0 + 0.6 * reef_plain_lit(lit_at);
 	paint += vec3(0.54, 0.72, 0.76) * wake_glint * 0.064;
@@ -141,5 +141,10 @@ void fragment() {
 	float colour_kept = max(mix(0.6, 0.82, reef_warm_lit(at)), mix(0.6, 1.0, in_beam));
 	paint = mix(vec3(dot(paint, vec3(0.299, 0.587, 0.114))), paint, colour_kept);
 	vec3 drawn = mix(reveal_paint(paint, lit_at, beam, beam_hue, step(0.5, rock.a)), vec3(0.84, 0.76, 0.63), edge_flash * 0.30);
-	COLOR = vec4(water_pressure_shade(drawn, water_hue, at), paper_encode_height(rock));
+	drawn = water_pressure_shade(drawn, water_hue, at);
+	// (0.398.0) The paper's grain over all the water, as the deep sheets' blur leaves it where they are light: a pixel's
+	// worth lighter or darker by turns, by its share and a little more, so the dark water shows it too.
+	float grain = hash12(FRAGCOORD.xy) - 0.5;
+	drawn = max(drawn * (1.0 + paper_grain * grain) + paper_grain_floor * grain, vec3(0.0));
+	COLOR = vec4(drawn, paper_encode_height(rock));
 }

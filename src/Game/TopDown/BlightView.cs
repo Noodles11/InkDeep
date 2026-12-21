@@ -157,6 +157,7 @@ public partial class BlightView : Node3D
                 foreach (var r in gone) r.Visible = false;
             if (!view.Visible) HideEliteOutlines(i);
             if (!view.Visible && i < _rubyTubes.Count && _rubyTubes[i] is { } tube) tube.Visible = false;
+            if (!view.Visible && i < _smokes.Count && _smokes[i] is { } smoke) smoke.Visible = false;
             if (!view.Visible && i < _backwakeTrails.Count && _backwakeTrails[i] is { } trail) trail.Visible = false;
             if (!view.Visible) HideMurklingDivision(i);
             if (!view.Visible) continue;

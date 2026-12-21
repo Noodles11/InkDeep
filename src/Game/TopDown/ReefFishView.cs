@@ -29,6 +29,11 @@ public partial class ReefFishView : Node3D
         public Vector3 Min, Max;
         public float[]? Instances;
         public bool Dirty;
+        /// <summary>(0.401.0) Its layer (PaperLayers) and, while the paper canvas draws, its own MultiMesh there (a blur of
+        /// quads off the layers in focus).</summary>
+        public int Layer, Kind;
+        public MultiMesh? Flat;
+        public bool Blur;
     }
     const int InstanceStride = 20;
 
@@ -112,17 +117,19 @@ public partial class ReefFishView : Node3D
         _shownFish.AddRange(world.ReefFish);
         _shownAnemones.Clear();
         _shownAnemones.AddRange(world.Anemones);
-        var index = new Dictionary<(ReefFishKind, int), int>();
+        var index = new Dictionary<(ReefFishKind, int, int), int>();
+        var layers = new List<int>();
         var counts = new List<int>();
         var kinds = new List<ReefFishKind>();
         foreach (var f in world.ReefFish)
         {
-            var key = (f.Kind, f.Kind == ReefFishKind.BlueTang ? -1 : f.Host);
+            var key = (f.Kind, f.Kind == ReefFishKind.BlueTang ? -1 : f.Host, LayerOf(f, world));
             if (!index.TryGetValue(key, out int g))
             {
                 index[key] = g = counts.Count;
                 counts.Add(0);
                 kinds.Add(f.Kind);
+                layers.Add(key.Item3);
             }
             _poses.Add(new Pose { Group = g, Slot = counts[g]++, Time = f.Id * 0.73f });
         }
@@ -131,7 +138,9 @@ public partial class ReefFishView : Node3D
             {
                 Mesh = Add(_bodies[(int)kinds[g]], _materials[(int)kinds[g]], counts[g], shadow: true),
                 Instances = _planar ? new float[counts[g] * InstanceStride] : null,
+                Layer = layers[g], Kind = (int)kinds[g],
             });
+        DropFlat();
 
         _hostTops.Clear();
         for (int i = 0; i < world.Anemones.Count; i++)
@@ -151,6 +160,162 @@ public partial class ReefFishView : Node3D
         }
     }
 
+    // (0.401.0) The paper canvas's own drawing of them: each group (and each anemone, with its clownfish) on its layer.
+    static readonly Color[] BlurColours = { new(0.95f, 0.5f, 0.15f), new(0.12f, 0.3f, 0.85f), new(0.35f, 0.75f, 0.7f) };
+    static readonly StringName LayerUnder = "layer_under";
+    const float BlurBreadth = 0.11f, AnemoneReach = 0.35f;
+    Node2D? _flatRoot;
+    readonly List<Node2D> _flatNodes = new();
+    readonly List<(MultiMesh Mesh, int Layer, bool Blur)> _flatAnemones = new();
+    ShaderMaterial[]? _flatInks, _blurInks;
+    ShaderMaterial? _flatAnemoneInk, _blurAnemoneInk;
+    Mesh[]? _flatBodies;
+    Mesh? _flatAnemoneMesh;
+    bool Flat => _flatRoot is not null;
+
+    /// <summary>A fish's layer: a school's always her plane (its arrow is read there), a clownfish with an anemone its
+    /// anemone's, any other one of the layers in view, steady for the fish.</summary>
+    static int LayerOf(PlaneReefFish f, PlaneWorld world) => f.Kind switch
+    {
+        ReefFishKind.Chromis => 0,
+        ReefFishKind.Clownfish when f.Host >= 0 && f.Host < world.Anemones.Count => AnemoneLayer(world.Anemones[f.Host]),
+        _ => PaperLayers.Pick(f.Id * 0.7311f + 3.1f, -PaperLayers.Highest, PaperLayers.Deepest),
+    };
+
+    static int AnemoneLayer(PlaneAnemone a) => PaperLayers.Pick(a.Scale * 113.7f, -PaperLayers.Highest, PaperLayers.Deepest);
+
+    /// <summary>Only her plane and the sheet next to it either side are in focus: farther, a fish is drawn as its blur.</summary>
+    static bool Blurred(int layer) => layer is < -1 or > 1;
+
+    void DropFlat()
+    {
+        foreach (var node in _flatNodes) node.QueueFree();
+        _flatNodes.Clear();
+        _flatAnemones.Clear();
+        foreach (var g in _groups) g.Flat = null;
+        _flatRoot = null;
+    }
+
+    MultiMesh AddFlat(Node2D root, Mesh mesh, Material ink, int count, int layer)
+    {
+        var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform2D, UseColors = true, UseCustomData = true, Mesh = mesh, InstanceCount = count };
+        var node = new MultiMeshInstance2D { Multimesh = mm, Material = ink, ZIndex = PaperLayers.Order(layer) };
+        node.SetInstanceShaderParameter(LayerUnder, PaperLayers.Under(layer));
+        root.AddChild(node);
+        _flatNodes.Add(node);
+        return mm;
+    }
+
+    /// <summary>While the paper canvas draws for it, its groups and anemones there (the 3D ones hidden); else the 3D ones.</summary>
+    void Flatten(PlaneWorld world)
+    {
+        var root = PaperActorCanvas.Root(this);
+        if (root == _flatRoot) return;
+        DropFlat();
+        foreach (var node in _nodes) ((Node3D)node).Visible = root is null;
+        if (root is null) return;
+        _flatRoot = root;
+        if (_flatInks is null)
+        {
+            var shader = GD.Load<Shader>("res://assets/shaders/canvas_reef_fish.gdshader");
+            var blur = GD.Load<Shader>("res://assets/shaders/canvas_reef_fish_blur.gdshader");
+            _flatInks = new ShaderMaterial[Styles.Length];
+            _blurInks = new ShaderMaterial[Styles.Length];
+            _flatBodies = new Mesh[Styles.Length];
+            for (int k = 0; k < Styles.Length; k++)
+            {
+                var st = Styles[k];
+                var ink = _flatInks[k] = new ShaderMaterial { Shader = shader };
+                ink.SetShaderParameter(SN.Of("kind"), k);
+                ink.SetShaderParameter(SN.Of("body_length"), st.Spec.Length);
+                ink.SetShaderParameter(SN.Of("waves"), st.Waves);
+                ink.SetShaderParameter(SN.Of("wave_amp"), st.WaveAmp);
+                ink.SetShaderParameter(SN.Of("tail_amp"), st.TailAmp);
+                ink.SetShaderParameter(SN.Of("fin_amp"), st.FinAmp);
+                _blurInks[k] = new ShaderMaterial { Shader = blur };
+                _blurInks[k].SetShaderParameter(SN.Of("body_colour"), BlurColours[k]);
+                using var body = ReefFishMeshes.Build(st.Spec);
+                _flatBodies[k] = PlanarEffects.FishCanvas(body);
+            }
+            _flatAnemoneInk = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/canvas_anemone.gdshader") };
+            _flatAnemoneInk.SetShaderParameter(SN.Of("tip_color"), new Color(0.97f, 0.9f, 0.72f));
+            _blurAnemoneInk = new ShaderMaterial { Shader = blur };
+            _blurAnemoneInk.SetShaderParameter(SN.Of("body_colour"), new Color(0.72f, 0.6f, 0.48f));
+            _flatAnemoneMesh = PlanarEffects.AnemoneCanvas((ArrayMesh)_anemoneMesh);
+        }
+        foreach (var g in _groups)
+        {
+            g.Blur = Blurred(g.Layer);
+            int count = g.Mesh.InstanceCount;
+            g.Flat = g.Blur ? AddFlat(root, PlanarEffects.Quad, _blurInks![g.Kind], count, g.Layer)
+                : AddFlat(root, _flatBodies![g.Kind], _flatInks[g.Kind], count, g.Layer);
+            for (int i = 0; i < count; i++) g.Flat.SetInstanceTransform2D(i, new Transform2D(0f, Vector2.Zero).ScaledLocal(Vector2.Zero));
+        }
+        for (int i = 0; i < world.Anemones.Count; i++)
+        {
+            int layer = AnemoneLayer(world.Anemones[i]);
+            bool blur = Blurred(layer);
+            var mm = blur ? AddFlat(root, PlanarEffects.Quad, _blurAnemoneInk!, 1, layer) : AddFlat(root, _flatAnemoneMesh!, _flatAnemoneInk!, 1, layer);
+            var c = AnemoneColours[i % AnemoneColours.Length];
+            if (!blur) mm.SetInstanceCustomData(0, new Color(c.R, c.G, c.B, 0f));
+            _flatAnemones.Add((mm, layer, blur));
+        }
+    }
+
+    /// <summary>The anemones on the canvas, each on its layer (its clownfish's), a turned one gone.</summary>
+    void FlatAnemones(PlaneWorld world, float view)
+    {
+        for (int i = 0; i < _flatAnemones.Count && i < world.Anemones.Count && i < _anemones.Count; i++)
+        {
+            var (mm, layer, blur) = _flatAnemones[i];
+            var a = world.Anemones[i];
+            if (a.Turned)
+            {
+                mm.SetInstanceTransform2D(0, new Transform2D(0f, Vector2.Zero).ScaledLocal(Vector2.Zero));
+                continue;
+            }
+            float under = PaperLayers.Under(layer);
+            var at = OnCanvas(_anemones[i].At.Origin);
+            if (!blur)
+            {
+                mm.SetInstanceTransform2D(0, PaperLayers.Seen(new Transform2D(i * 2.4f, at).ScaledLocal(Vector2.One * a.Scale), under));
+                continue;
+            }
+            float reach = AnemoneReach * a.Scale, r = PaperLayers.Blur(under, view);
+            mm.SetInstanceTransform2D(0, PaperLayers.Seen(new Transform2D(0f, at).ScaledLocal(Vector2.One * 2f * (reach + r)), under));
+            mm.SetInstanceCustomData(0, new Color(reach, reach, r, 0f));
+        }
+    }
+
+    float ViewMetres => GetViewport().GetCamera3D() is { } camera ? camera.Size : 20f;
+
+    Vector2 OnCanvas(Vector3 at)
+    {
+        var g = ToGlobal(at);
+        return new Vector2(g.X, g.Z);
+    }
+
+    /// <summary>One fish on the canvas, on its group's layer: its body, or (out of focus) its blur laid along it.</summary>
+    void WriteFlat(Group group, int slot, Transform3D transform, Color tint, Color swim, float length, float view)
+    {
+        var b = transform.Basis;
+        float under = PaperLayers.Under(group.Layer);
+        var at = OnCanvas(transform.Origin);
+        if (!group.Blur)
+        {
+            var t = new Transform2D(new Vector2(b.X.X, b.X.Z), new Vector2(b.Z.X, b.Z.Z), at);
+            group.Flat!.SetInstanceTransform2D(slot, PaperLayers.Seen(t, under));
+            group.Flat.SetInstanceColor(slot, tint);
+            group.Flat.SetInstanceCustomData(slot, swim);
+            return;
+        }
+        var along = new Vector2(b.X.X, b.X.Z).Normalized();
+        float r = PaperLayers.Blur(under, view), half = 0.5f * length, breadth = BlurBreadth * length;
+        var blob = new Transform2D(along * 2f * (half + r), new Vector2(-along.Y, along.X) * 2f * (breadth + r), at);
+        group.Flat!.SetInstanceTransform2D(slot, PaperLayers.Seen(blob, under));
+        group.Flat.SetInstanceCustomData(slot, new Color(half, breadth, r, tint.R));
+    }
+
     static bool Same<T>(List<T> shown, List<T> now) where T : class
     {
         if (shown.Count != now.Count) return false;
@@ -165,6 +330,9 @@ public partial class ReefFishView : Node3D
         // Fish come into the reef (those Drippus Prime took, swimming out of it as it is freed): a pose for each.
         // (On an open level the fish and anemones of chunks that left and came in may number as before: each is checked.)
         if (!Same(_shownFish, world.ReefFish) || !Same(_shownAnemones, world.Anemones)) Show(world);
+        Flatten(world);
+        float view = ViewMetres;
+        if (Flat) FlatAnemones(world, view);
         // An anemone turned (an Inkwarden now, BlightView draws it) is gone from its shelf until it is freed. (An open
         // level's window moves it on: it keeps over its sim.)
         for (int i = 0; i < _anemones.Count && i < world.Anemones.Count; i++)
@@ -202,6 +370,7 @@ public partial class ReefFishView : Node3D
                     group.Dirty = true;
                 }
                 else group.Mesh.SetInstanceTransform(p.Slot, new Transform3D(Basis.Identity.Scaled(Vector3.Zero), Vector3.Zero));
+                group.Flat?.SetInstanceTransform2D(p.Slot, new Transform2D(0f, Vector2.Zero).ScaledLocal(Vector2.Zero));
                 continue;
             }
             if (System.Numerics.Vector2.DistanceSquared(f.Position, world.Player.Position) > Drawn * Drawn && !float.IsNaN(p.Height))
@@ -228,7 +397,8 @@ public partial class ReefFishView : Node3D
             float floor = _map.HeightAt(f.Position);
             float want = f.Kind switch
             {
-                ReefFishKind.Clownfish => _hostTops[f.Host] + (f.Hiding ? -0.2f : 0.12f),
+                ReefFishKind.Clownfish when f.Host >= 0 => _hostTops[f.Host] + (f.Hiding ? -0.2f : 0.12f),
+                ReefFishKind.Clownfish => LevelMap.SwimBand,
                 ReefFishKind.BlueTang => LevelMap.SwimBand + 0.05f,
                 _ => LevelMap.SwimBand - 0.3f + 0.5f * (Mathf.PosMod(f.Id * 0.618f, 1f) - 0.5f),
             };
@@ -262,6 +432,7 @@ public partial class ReefFishView : Node3D
                 group.Mesh.SetInstanceCustomData(p.Slot, new Color(p.Tail, p.Fin, p.Swim, turn));
                 group.Mesh.SetInstanceColor(p.Slot, tint);
             }
+            if (Flat) WriteFlat(group, p.Slot, transform, tint, new Color(p.Tail, p.Fin, p.Swim, turn), st.Spec.Length * scale, view);
             group.Min = group.Min.Min(at);
             group.Max = group.Max.Max(at);
         }

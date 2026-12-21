@@ -268,7 +268,8 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
   of any kind gives off no light of its own and is drawn only where her light falls on it: within her aura (5.5 m),
   along her beam's lines to what stops them, within a burning shot's light. A murkling half in it shows its lit part,
   the edge ragged; but once light falls on its **core** (its middle: `PlaneWorld.CoreLit`), all of it shows (eased in
-  quickly, out more slowly: `core_seen`). This holds at every depth, the sunlit shallows too.
+  quickly, out more slowly: `core_seen`). This holds at every depth, the sunlit shallows too. (0.403.0) A woken
+  (Activated) ruby murkling is the exception: it stays drawn out of her light too (`BlightView.RubyVisible`).
 - **Freed, it leaves its core** (`PlaneCores.cs`, `CoreTuning`; `CoreView`, `light_core.gdshader`; `CoreTests`):
   the light it had drunk hangs where it was, a soft ball of her light swelling and thinning out over 1 s. Touching it
   (within 0.9 m) gives her 4 HP (a prime's 20, a turned fish's 2), never past her max. Her Remora Sucker draws cores
@@ -280,7 +281,8 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
   to her (a body's width either side of the line, 0.45 m) it swims straight at her; with rock between, it follows the
   way round. The open water is a 1 m grid (cells kept 0.5 m off the rock and the sealed walls standing), each cell
   knowing its steps to her cell, counted outward from her (8 ways round, never cutting a rock's corner) — found again
-  as she moves (at most every 6 ticks; at once when she jumps) and when a sealed wall opens or shuts. It heads for the
+  as she moves (at most every 6 ticks; at once when she jumps) and when a sealed wall opens or shuts. Its open cells
+  are found again whenever the map's rock changes (the open sea's window moves on, a tile comes in: 0.397.0). It heads for the
   farthest cell up to 14 steps along the way that it can reach in a straight line, so it rounds corners rather than
   hugging every step. (A pufferling only goes after her while it sees her.)
 - *(Gone since 0.156.0: the game draws every murkling ruby, below; the liquid body and its black-hole lens survive only
@@ -301,13 +303,18 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
     plane, the nearer the faster.
   - *Its core*: a dim ember; while her light burns it, a small hot heart in her light's exact colour (her pearls' hue),
     as bright as her beam is drawn (`BeamView.BrightOf`), fading over about 0.4 s once she stops.
+  - *Woken* (0.398.0): it is red whatever its threat band (a green one hunting her read as friendly), and a dark lid
+    closes down over its core's top, cut on a slant. While her light is on it, a dithered smoke of its colour streams
+    from it away from her light, the shadowed side, wavering as it goes (`murk_smoke`, 3.4 m long).
   - *Burnt, it sheds its ink*: flecks of black peel off the side her light comes from (10 a second, and 120 more for each
     whole meter she takes a second, at most 60), drift toward her light at about 1 m/s and burn away within about half
     a second, flaring to embers of her light's colour. They hurt nothing.
   - *Regrowing*, lit or unseen: rings of the water's shimmer are drawn in from 3 m to where it is, one every 0.6 s, each
     over 0.9 s, for as long as it regrows.
-  - *Freed, it bursts*: an illuminated shell swells and dithers away in 0.34 s. Ruby and gold streaks radiate out of its
-    core, and a clear pressure wave expands from its outline and pushes nearby swimmers and loose objects. The core
+  - *Freed, its core burns it out* (0.398.0; it burst into flying shards with ruby and gold streaks before): the shell
+    stays where it fell and is dithered away from its middle out to its edge in 0.9 s behind a white-hot front, the
+    core's light swelling and pouring out into the lumen cloud it leaves (ShatterView, `shatter.gdshader`). A clear
+    pressure wave expands from its outline and pushes nearby swimmers and loose objects. The core
     keeps its position and shape as a lumen until Clementine collects it. A magnet's two visible poles remain in place.
     Clementine takes only what fits in her carry, with any remaining light still in the core.
 - **Her hits dent it** (`BlightView.Struck`): the struck side dents deep (the deeper, the more of its meter the hit
@@ -359,11 +366,12 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
   and locked on her) it rushes her. In sight and within 6 m, a lesser or regular one starts its first wind-up as soon
   as it wakes. Afterwards it winds up every 2.2 s (÷ 1 + 0.25 × Menace). It bends back into a slingshot for 0.42 s ÷
   (1 + 0.3 × Menace), then flings its whole body along its locked aim. A **lesser** one charges at 23 m/s for
-  0.29 s. It sticks to her and drinks her light as a clinging seeker does. A **regular** one strikes her and
+  0.29 s. It strikes her and bounces off (0.399.0; before, it stuck to her and drank her light as a clinging seeker
+  does, kept behind `PlaneOptions.Leeches`, off in the game). A **regular** one strikes her and
   knocks her away at 11 m/s for each metre of its radius, bouncing back off her. An **elite** stops and draws her in
-  once she is in sight and in range. Its pull starts at 12 m beyond its body for the smallest elite. Larger elites
-  pull harder and reach farther, with the wave matching the pull radius. The pull beats her normal swim. Her dash
-  can break free. Damage from charges and elite contact, and the light drained while clinging, scale with shell
+  once she is in sight and in range. Its pull starts at 5 m beyond its body for the smallest elite (12 m before 0.399.0). Larger elites
+  pull harder and reach farther, with the wave matching the pull radius. The pull (4 m/s, 85% of that at its edge) slows her normal swim but never beats it (0.399.0); her dash
+  breaks free at once. Damage from charges and elite contact, and the light drained while clinging, scale with shell
   size relative to Clementine. Touching an elite hurts and shoves her back out, and
   she is never drawn inside it.
 - **Solid bodies** (0.231.0, `PlaneBodies.cs`, `BodyTuning`; `BodyTests`): a murkling's body is its visible shell (a
@@ -371,7 +379,10 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
   bodies are pushed apart along the line between them, each by its share of their areas (the smaller moves more),
   never into rock, and their closing speed is taken off. Murklings that meet only bump: no damage either way. A
   budding, dividing or clinging one has no body. It touches her (clings, rams, hurts) where its shell meets her, or
-  when it was pressed against her the step before; a clinging one circles just outside her. The same body stops her
+  when it was pressed against her the step before; a clinging one circles just outside her. (0.404.0) Against her
+  it is its whole shell (a faceted one's corners too) and her bell as drawn (`BodyTuning.Bell`, 0.55 m × her body's
+  scale, not her 0.35 m body against rock), kept apart once more after the murklings push each other, so no shell
+  ever lies over her bell; an elite's pull and a backwake's return meet her there too. The same body stops her
   light (0.234.0): her beam ends at its edge and lights the rim facing her, the far side in its shadow.
 - **Regular murkling movement** (0.177.0, `MurkStrikeTuning`): once awake, it releases one hop at a time,
   traveling 1.65 shell edges in 0.46 s and pausing for 0.13 s. It rolls around its path, accelerating and
@@ -440,7 +451,8 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
   touching it, lit or not (her body within 0.1 m of its shell, `MurklingTouch`), triggers the attack.
   Its core turns red and its shell still needs light to show. A Murkling that has taken no hits settles back into
   dormancy after three seconds away from her light (`MurklingCalmTicks`). In the seeded reef, an attacker targets Clementine.
-- **Hunting** (0.359.0, `PlaneOptions.Hunters`, `PlaneHunters.cs`, on in the game): a triggered Murkling no longer
+- **Hunting** (0.359.0, `PlaneOptions.Hunters`, `PlaneHunters.cs`, on in the game; since 0.400.0 only half of the budded
+  Murklings hunt, `HunterTuning.Share`, the rest calm as before): a triggered Murkling no longer
   settles when her light leaves it, hit or not. It sleeps again only once she has been more than 2 × its Sense
   (28 m) away for 5 s (`HunterTuning.LoseAt`, `LoseSeconds`). While her beam shines and it is in the beam's front half,
   it does not come straight at her: it circles at the edge of her glow (her aura's reach, at least 3 m, + 0.8 m) at

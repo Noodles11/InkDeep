@@ -201,6 +201,13 @@ public partial class DamageNumbers : Control
         }
     }
 
+    /// <summary>An open level's window moved on by <paramref name="by"/> (sea metres): the numbers stay over the spots they rose from.</summary>
+    public void Shift(System.Numerics.Vector2 by)
+    {
+        foreach (var n in _live) n.At -= new Vector3(by.X, 0f, by.Y);
+        for (int i = 0; i < _gathering.Count; i++) _gathering[i] = _gathering[i] with { At = _gathering[i].At - by };
+    }
+
     /// <summary>A new room: no numbers carry over.</summary>
     public void Clear()
     {

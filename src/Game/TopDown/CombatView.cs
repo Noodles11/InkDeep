@@ -936,22 +936,6 @@ void fragment() {
         _trails.Streak(from, heading * speed, _rng.RandfRange(0.14f, 0.3f), width, colour, drag: _rng.RandfRange(5f, 9f));
     }
 
-    internal void CoreSplatter(Vector3 primary, Vector3? second, float radius, bool triggered)
-    {
-        var ruby = new Color(1f, 0.19f, 0.27f);
-        var gold = new Color(1f, 0.77f, 0.37f);
-        int count = Mathf.Clamp(Mathf.RoundToInt(22f + radius * 9f), 24, 46);
-        float start = _rng.RandfRange(0f, Mathf.Tau);
-        for (int i = 0; i < count; i++)
-        {
-            float angle = start + (i + _rng.RandfRange(-0.3f, 0.3f)) * Mathf.Tau / count;
-            var way = new Vector3(Mathf.Cos(angle), _rng.RandfRange(-0.15f, 0.22f), Mathf.Sin(angle));
-            Color colour = (i % 3 == 0) == triggered ? gold : ruby;
-            var from = i % 2 == 0 && second is { } pole ? pole : primary;
-            SplatterStreak(from + way * radius * 0.12f, way, Mathf.Clamp(radius, 0.65f, 2.4f), colour);
-        }
-    }
-
     /// <summary>
     /// Her shot landed on a creature (its middle, its outline's radius, the way the shot flew, the hit's strength, 0.242.0):
     /// a small white-hot spark where it went in, gold at its edge, gone in about SparkLife (a few frames); a little bigger
@@ -1247,6 +1231,14 @@ void fragment() {
 
     void AddBloom(System.Numerics.Vector2 at, float strength, float life, float radius) =>
         _blooms.Add(new Bloom { At = at, Strength = strength, Life = life, Radius = Mathf.Min(radius, 3f) });
+
+    /// <summary>An open level's window moved on by <paramref name="by"/> (sea metres): her light's afterlight and blooms go with the world.</summary>
+    public void Shift(System.Numerics.Vector2 by)
+    {
+        _trails.Shift(new Vector3(-by.X, 0f, -by.Y));
+        foreach (var b in _blooms) b.At -= by;
+        foreach (var shot in _seen.Keys.ToList()) _seen[shot] = _seen[shot] with { At = _seen[shot].At - by };
+    }
 
     /// <summary>A new room: no light carries over.</summary>
     public void ClearLights()

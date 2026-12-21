@@ -18,7 +18,7 @@ public partial class PaperActorCanvas : CanvasLayer
     internal static bool Requested { get; } = RenderingServer.GetRenderingDevice() is not null;
     static readonly bool Profile = Array.IndexOf(OS.GetCmdlineUserArgs(), "--dbg-perf") >= 0;
     static readonly string[] ShellUniforms = { "pull", "swim", "tear", "seed", "red", "wake", "rating", "fade", "hit", "backwake", "core_look", "core_spots", "dash_cue" };
-    static readonly string[] MoteUniforms = { "radius", "bright", "clip", "red", "indigo", "bomb", "flash", "dormant", "cut", "rating", "hue" };
+    static readonly string[] MoteUniforms = { "radius", "bright", "clip", "red", "indigo", "bomb", "flash", "dormant", "cut", "rating", "hue", "lid", "lid_lean" };
     static readonly string[] RibbonUniforms = { "hurt", "ink", "glow", "flash", "mimic", "mimic_c0", "mimic_c1", "burst", "bell_centre", "bell_radius", "own_body", "own_light", "own_tips" };
     static readonly string[] ShardUniforms = { "age", "life", "size", "push", "glow" };
     static readonly string[] SparkUniforms = { "seed", "ink", "prism_hue", "lantern", "warmth", "motion", "twin", "points", "spin", "pearl" };
@@ -44,6 +44,7 @@ public partial class PaperActorCanvas : CanvasLayer
         ["shatter"] = new(Family.Shard, Geometry.Shards, 2, "canvas_shatter", NoUniforms, ShardUniforms),
         ["backwake_trail"] = new(Family.Wake, Geometry.Xy, 0, "canvas_backwake_trail", TrailUniforms, NoUniforms),
         ["murk_tube"] = new(Family.Tube, Geometry.Xz, 0, "canvas_murk_tube", ["len", "on", "seed"], ["width"]),
+        ["murk_smoke"] = new(Family.Tube, Geometry.Xz, 0, "canvas_murk_smoke", ["len", "span", "body", "seed", "tint"], NoUniforms),
         ["light_wash"] = new(Family.Stroke, Geometry.Xz, 0, "canvas_light_wash", NoUniforms, NoUniforms),
         ["light_stroke"] = new(Family.Stroke, Geometry.Xz, 5, "canvas_light_stroke", NoUniforms, ["use_weapon_tint"]),
         ["needle"] = new(Family.Needle, Geometry.Needle, 5, "canvas_needle", ["fade"], NoUniforms),

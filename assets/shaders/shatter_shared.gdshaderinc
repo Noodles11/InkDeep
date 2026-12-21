@@ -18,6 +18,8 @@ varying float fade;
 varying float crack;
 varying float heat;
 varying float lumen;
+// (0.398.0) How far from its middle a point of the body lies (a share of its size): it burns out from there.
+varying float from_middle;
 
 // The freed lumen's light on the shards at an age: a flare as the shell breaks (ShatterView.ShowLumen), then its steady
 // glow, until the shards are gone.
@@ -46,19 +48,9 @@ void vertex() {
 	vec3 middle = vec3(UV.x, 0.0, UV.y);
 	float s = piece.x;
 	crack = piece.y;
-	vec2 away = length(middle.xz) > 1e-3 ? normalize(middle.xz) : vec2(cos(s * 6.283), sin(s * 6.283));
-	// Out from the middle and on along the blow, up a little; the water's drag (k) stops it within the second.
-	vec3 v = vec3(away.x, 0.0, away.y) * size * (2.4 + 1.8 * sh_hash(s + 1.0))
-		+ vec3(push.x, 0.0, push.y) * size * (1.2 + 1.4 * sh_hash(s + 2.0))
-		+ vec3(0.0, size * (0.4 + 1.4 * sh_hash(s + 3.0)), 0.0);
-	const float k = 3.4;
-	float travel = (1.0 - exp(-k * age)) / k;
-	vec3 sink = vec3(0.0, -0.3 * age * age, 0.0);
-	vec3 axis = normalize(vec3(sh_hash(s + 4.0) - 0.5, 0.35 * (sh_hash(s + 5.0) - 0.5), sh_hash(s + 6.0) - 0.5) + 1e-4);
-	float spin = (5.0 + 7.0 * sh_hash(s + 7.0)) * travel * (sh_hash(s + 8.0) < 0.5 ? -1.0 : 1.0) / max(size, 0.3);
-	mat3 r = sh_rotation(axis, spin);
-	point = middle + v * travel + sink + r * (point - middle);
-	normal = r * normal;
+	// (0.398.0) It no longer flies apart: it stays where it fell, swelling a little as the light inside pushes out.
+	from_middle = length(point.xz) / max(size, 0.05);
+	point.xz *= 1.0 + 0.08 * smoothstep(0.0, life, age);
 #ifdef PAPER_CANVAS
 	if (projected_view) {
 		EffectProjection p = effect_project(point, normal, MODEL_MATRIX[3].xy);
@@ -93,10 +85,12 @@ void fragment() {
 #ifdef PAPER_CANVAS
 	if (projected_view ? effect_hidden(SCREEN_UV) : paper_actor_hidden(SCREEN_UV, shard_y)) discard;
 #endif
-	// A piece cut from a creature's own body (ShatterView.BodyShards, COLOR.a 0): only its own side of its smooth border,
-	// a little inside it (COLOR.r 0.5 the border), so it is a rounded chip with a crack round it.
-	if (COLOR.a < 0.5 && COLOR.r < 0.56) discard;
-	if (sh_bayer(FRAGCOORD.xy) >= fade) discard;
+	// (0.398.0) Its freed core burns it out from the inside: the burning reaches out from its middle to its edge over its
+	// life, dithered away behind a front of the lumen's light. (Its pieces no longer fly: no cracks between them.)
+	float burnt = clamp((1.75 * age / life - 0.75 * min(from_middle, 1.0)) / 0.3, 0.0, 1.0);
+	float dither = sh_bayer(FRAGCOORD.xy);
+	if (dither < burnt) discard;
+	float front = 1.0 - smoothstep(0.0, 0.3, dither - burnt);
 	// Glossy ink, drained toward ash as it goes (the corruption's colour leaving it): a sheen of her light where the
 	// shell's curve turns away from the eye.
 	vec3 ink = mix(vec3(0.012, 0.013, 0.018), vec3(0.1, 0.1, 0.105), 0.7 * (1.0 - fade));
@@ -106,11 +100,8 @@ void fragment() {
 	float facing = dot(normalize(NORMAL), VIEW);
 #endif
 	float sheen = pow(1.0 - clamp(facing, 0.0, 1.0), 3.0);
-	// The cracks glowing a moment, cooling as the shards fly; the shell's face stays ink, lit only where it turns to the
-	// lumen.
-	float broken = step(1.5, crack);
-	float rim = (1.0 - broken) * smoothstep(1.0 - max(2.0 * fwidth(crack), 0.01), 1.0, crack);
-	vec3 colour = ink + glow * (0.12 * sheen + 1.4 * lumen + (broken * (0.04 + 1.3 * heat) + rim * (0.1 + 2.2 * heat)));
+	// The shell's face stays ink, lit where it turns to the lumen, white-hot along the burning front.
+	vec3 colour = ink + glow * (0.12 * sheen + 1.4 * lumen + 2.4 * front * step(0.001, burnt));
 #ifdef PAPER_CANVAS
 	COLOR = vec4(paper_actor_display(colour), 1.0);
 #else

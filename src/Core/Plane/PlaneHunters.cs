@@ -15,6 +15,8 @@ public static class HunterTuning
     /// <summary>It circles Edge m past her aura's reach (at least Ring m) at StalkPace × its swim speed; out of her beam's
     /// front half (Behind: the cosine from her beam, past which it is at her side or back) it commits for Commit s.</summary>
     public const float Edge = 0.8f, Ring = 3f, StalkPace = 0.75f, Behind = -0.17f, Commit = 2f;
+    /// <summary>(0.400.0) The share of budded Murklings that hunt; the rest fall back asleep as before.</summary>
+    public const float Share = 0.5f;
 }
 
 public sealed partial class PlaneWorld
@@ -25,7 +27,7 @@ public sealed partial class PlaneWorld
     /// </summary>
     bool StepStalk(Murkling m)
     {
-        if (!Options.Hunters || m.LockedLight?.Owner != Her || m.Prime || m.Fish is not null || m.Clinging
+        if (!Options.Hunters || !m.Hunter || m.LockedLight?.Owner != Her || m.Prime || m.Fish is not null || m.Clinging
             || m.Kind is MurkKind.Backwake or MurkKind.Teleporter || m.Windup > 0f || m.Dash > 0f) return false;
         if (m.StalkCommit > 0f)
         {

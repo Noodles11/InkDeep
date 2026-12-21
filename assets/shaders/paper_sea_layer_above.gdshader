@@ -11,27 +11,24 @@ uniform sampler2D density_field : filter_nearest, repeat_disable;
 global uniform float reef_plane_y;
 global uniform vec2 reef_view;
 uniform float subdivisions = 4.0;
+// (0.390.0) The sheet's place in its band (in sheets), the tile's whole quad cut to it here (PaperSeaCanvas._over).
+instance uniform float free_sheet = -1.0;
+// (0.396.0) Where the tile lies (metres) and the sheet's seed, for its blotches.
+instance uniform vec2 tile_at;
+instance uniform float sheet_seed;
 const float SHEET_VEIL = 0.1;
 const float SHEET_LINE = 0.5;
-// (0.363.0) The fog's grain over a sheet over her plane (as reef_fog_speck under it): GRAIN_CELL mesh units (about as fine as under it) specks fixed to the sheet,
-// 12% of its cells just over her plane thinning to 3% at the top of the stack; its share of the water's colour in the
-// blue (passage_frame lays it).
-const float GRAIN_CELL = 0.045;
 varying vec3 grid_point;
 varying vec2 sheet_at;
 void vertex() {
     grid_point = vec3(VERTEX.x * 0.5, round(UV.x) / subdivisions, VERTEX.y * 0.5);
     sheet_at = VERTEX;
 }
-float grain_hash(vec2 p) {
-    vec3 q = fract(vec3(p.xyx) * 0.1031);
-    q += dot(q, q.yzx + 33.33);
-    return fract((q.x + q.y) * q.z);
-}
 void fragment() {
     float depth_fraction = 2.0 * COLOR.a - 1.0;
-    float tile_y = reef_plane_y - depth_fraction * reef_view.x + grid_point.y * REEF_VERTICAL_CELL;
-    float density = reef_section_density_smooth(density_field, grid_point, tile_y);
+    vec3 point = free_sheet >= 0.0 ? vec3(grid_point.x, free_sheet / subdivisions, grid_point.z) : grid_point;
+    float tile_y = reef_plane_y - depth_fraction * reef_view.x + point.y * REEF_VERTICAL_CELL;
+    float density = reef_section_density_smooth(density_field, point, tile_y);
     float slope = max(fwidth(density), 1e-5); // (Before the discard: derivatives need the whole quad.)
     if (density <= 0.0) discard;
     float high = clamp(-depth_fraction, 0.0, 1.0);
@@ -46,17 +43,15 @@ void fragment() {
     // (Premultiplied: over its first step it fades in over what it covers, then replaces it; near the top of the stack
     // it fades out again, uncovering the sheet under it, so none pops as it leaves the view.)
     // (0.369.0: its edge smoothed over a pixel, as the whole sheet is now filled out of her bubble.)
-    float cover = rise * (1.0 - smoothstep(0.8, 1.0, high)) * smoothstep(0.0, 1.0, density / slope);
-    vec2 cell = floor(sheet_at / GRAIN_CELL);
-    // (0.364.0) Only a touch over her plane: 3% of the cells just over it to 1% at the top, 15-30% seen.
-    float grain = grain_hash(cell) < mix(0.03, 0.01, high) ? mix(0.15, 0.3, grain_hash(cell + 71.3)) : 0.0;
+    // (0.394.0: no fade at the top of the stack: only ReefStreamer.OverSheets sheets, all well under reef_view.x.)
+    float cover = rise * smoothstep(0.0, 1.0, density / slope);
+    // (0.363.0-0.388.0 its grain, specks on the rock: (0.389.0) none on rock.)
     // (0.366.0-0.378.0 the minimap's hatching lay just inside its rock; (0.379.0) no longer over her plane.)
     // (0.369.0) The blue is the sheet's height over her plane (0 to 1 at 18 m), everywhere it has rock: passage_frame
     // fills it in its colour and strokes its line in the colour of the sheet under it.
-    // Its grain moves to the red, as -(1 + 10 × its share) (the canvas keeps values under 0,
-    // not over 1; a pixel holds a stroke or a speck, not both).
-    float red = line > 0.0 ? line : (grain > 0.0 ? -1.0 - 10.0 * grain : 0.0);
+    float red = max(line, 0.0);
     // (0.378.0) The green, no longer drawn as a veil (only its presence counts: shadow, under the rock), carries the
-    // rock's texture on its own sheet (rock_texture), 0.02 + 0.98 × it, for passage_frame's fill.
-    COLOR = vec4(red, veil > 0.0 ? 0.02 + 0.98 * rock_texture(sheet_at) : 0.0, high, 1.0) * cover;
+    // rock's texture on its own sheet (rock_texture), 0.02 + 0.98 × it, for passage_frame's fill. (0.396.0) Its blotches
+    // (rock_blotch, a mask passage_frame dithers by), fixed to the world and its own on each sheet.
+    COLOR = vec4(red, veil > 0.0 ? 0.02 + 0.98 * rock_blotch(sheet_at + tile_at, sheet_seed) : 0.0, high, 1.0) * cover;
 }
