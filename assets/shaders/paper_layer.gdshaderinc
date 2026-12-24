@@ -6,6 +6,7 @@
 #include "res://assets/shaders/paper_actor_occlusion.gdshaderinc"
 global uniform float reef_menace;
 #include "res://assets/shaders/light_map.gdshaderinc"
+#include "res://assets/shaders/eink.gdshaderinc"
 
 // (paper_water's study_deep_blur and passage_frame's ABOVE_BLUR, OVER_STEP.)
 const float LAYER_DEEP_BLUR = 0.16, LAYER_ABOVE_BLUR = 0.9, LAYER_OVER_STEP = REEF_SHEET_STEP * 5.0 / 3.0;
@@ -42,5 +43,7 @@ vec3 layer_paint(vec3 col, vec3 glow, vec2 world, float under) {
 	float lit = light.a * exp(-max(under, 0.0) / 6.0);
 	col *= mix(0.45, 1.1, lit);
 	if (under > 0.0) col = reef_sunk(col, under, lit);
-	return paper_actor_display(reef_drained(col) * light.rgb + glow * layer_seen(max(under, 0.0)));
+	// (0.430.0) Grey out of her light, as the reef round it (eink); what shines by itself keeps its colour.
+	col = mix(reef_drained(col) * light.rgb, eink_body(col, light.rgb), eink_share(lit));
+	return paper_actor_display(col + glow * layer_seen(max(under, 0.0)));
 }

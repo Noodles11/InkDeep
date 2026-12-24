@@ -97,7 +97,10 @@ global uniform float reef_plane_y;
 global uniform vec3 reef_player;
 global uniform vec3 reef_camera_back;
 global uniform vec2 reef_view;
+#ifndef REEF_DISSOLVE_NOISE
+#define REEF_DISSOLVE_NOISE
 global uniform sampler2D reef_dissolve_noise : filter_linear, repeat_enable;
+#endif
 
 // Her layer's line (0..1): about a pixel and a bit either side of her plane's height.
 float lf_reef_line(vec3 world) {

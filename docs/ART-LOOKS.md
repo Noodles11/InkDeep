@@ -325,6 +325,19 @@ RenderingDevice, so a headless run draws none of them.
     light: to 0.8, `WELL_LIFT`.) To make a depth lighter or darker, change these numbers, not the paint. Objects the
     3D pass draws and corrupted orbs carry their depth's dark in their own paint and are only shaded by roofs and
     overhangs (`day` 1, `light_shade`).
+- **E-ink** (0.430.0, `eink.gdshaderinc`): the reef where none of her light falls (`eink_share` of her own light, the light
+  map's alpha). One rule for the water and rock (`paper_water`), her plane's edge and hatching (`paper_shoreline`), the
+  sheets over her (`passage_frame`), fish (`paper_layer`) and kelp (`canvas_kelp`).
+  - *The page*: `EINK_STEPS` (8) greys from `EINK_INK` to `EINK_PAPER`, dim enough that nothing out-glows her, the steps
+    dotted by the blue-noise map (`eink_threshold`). The dots lie on their own sheet and slide with it in whole pixels.
+    What swims or sways is smooth grey: dots would crawl over it.
+  - *Depth*: a tone for each sheet (`eink_sheet`, `EINK_NEAR` to `EINK_FAR`, the open deep `EINK_OPEN`), and
+    `eink_relief`, from the sheets' heights alone: the light comes low from the top left, a sheet a metre higher throws
+    `EINK_THROW` metres of shadow, the foot of a wall is darker (`EINK_FOOT`), a rim that faces the light paler
+    (`EINK_RIM`). Seven steps, two reads each.
+  - *Light*: `eink_light` turns the light there into tone by the eye's curve and never to nothing, so the reef stays
+    legible in the dark. Another source's colour reaches the paper at `EINK_TINT` (0.35) of its strength.
+  - *What it leaves alone*: Clementine, lumens, cores, shots, blooms, crystals and corals themselves, the corruption, the HUD.
 - **Enclosed terrain** (`PaperLevelSheet`): ground, hatched cuts, cave lids, tunnel roofs, sealed walls, the rock
   beside their gates, cave-mouth roofs and draining sand covers as height and normal buffers, clipped to the
   visible footprint. The surface receiver writes the scene depth with the reef lighting, ink and portal cut.

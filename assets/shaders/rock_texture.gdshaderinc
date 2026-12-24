@@ -32,7 +32,9 @@ vec3 rock_texture_shade(vec3 colour, float texture_value, float strength) {
 // own (sheet: any number, its seed), 0 dark .. 1 light. A dark blotch is see-through (rock_blotch_cover: down to
 // 1 - ROCK_BLOTCH_CLEAR), a light one filled; the paper passes dither it (paper_dither) rather than shade by it.
 float rock_blotch(vec2 at, float sheet) {
-	vec2 p = at * 0.14 + sheet * vec2(37.17, 91.73);
+	// (0.430.0: the seed's offset wrapped small. Thousands of metres off, the hash lost its last digits and the noise broke
+	// along straight lines.)
+	vec2 p = at * 0.14 + mod(sheet * vec2(37.17, 91.73), 61.0);
 	p += (vec2(rock_texture_noise(p * 0.7 + 3.1), rock_texture_noise(p * 0.7 + 17.9)) - 0.5) * 1.6;
 	return smoothstep(0.32, 0.68, 0.65 * rock_texture_noise(p) + 0.35 * rock_texture_noise(p * 2.3 + 5.7));
 }

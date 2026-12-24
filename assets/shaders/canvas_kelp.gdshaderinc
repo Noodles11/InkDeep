@@ -9,6 +9,7 @@
 #include "res://assets/shaders/paper_actor_occlusion.gdshaderinc"
 global uniform float reef_menace;
 #include "res://assets/shaders/light_map.gdshaderinc"
+#include "res://assets/shaders/eink.gdshaderinc"
 global uniform float paper_sheet_parallax;
 
 uniform sampler2D kelp_offsets : filter_nearest, repeat_disable;
@@ -102,6 +103,7 @@ void fragment() {
 	col *= 0.92 + 0.1 * sin(v_along * 0.7 + v_seed * 9.0);
 	col *= 1.0 - 0.3 * smoothstep(0.55, 1.0, abs(v_across) / margin);
 	if (under > 0.0) col = reef_sunk(col, under, lit);
-	col = reef_drained(col) * light.rgb;
+	// (0.430.0) Grey out of her light (eink); a strand is dark, so lifted to stand off the rock under it.
+	col = mix(reef_drained(col) * light.rgb, eink_body(col * 2.0, light.rgb), eink_share(lit));
 	COLOR = vec4(paper_actor_display(col) * alpha, alpha);
 }

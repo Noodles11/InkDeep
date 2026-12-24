@@ -857,6 +857,12 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.430.0, the unlit reef is e-ink.** Whatever none of her light falls on (her beam, her glow, the lumens) is shown as
+  electronic paper shows a picture: no colour, eight greys from ink to a dim matt paper, the steps between them dotted.
+  Her light alone brings the colours out; a crystal or a coral only tints the paper a little. Depth is told by light and
+  shade: each sheet has its own grey, a higher sheet throws a shadow on the lower ones, the foot of a wall is darker and
+  the rim that faces the light is pale, so terraces and the funnel's spiral stand out where they used to sink into the
+  black (ART-LOOKS.md, "E-ink"). The blotches on the rock no longer break along straight lines.
 - **0.429.0, combat and banking sounds.** Her shots and the blows they land each have four variations. Her own bell
   makes a lower sound when she takes damage. A waking Murkling gives one of three roars, fainter at a distance.
   At a spring she hears lumens flowing while she banks them and a single chime when the deposit ends.

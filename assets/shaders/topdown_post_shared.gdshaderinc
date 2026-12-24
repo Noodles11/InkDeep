@@ -28,7 +28,10 @@ global uniform float reef_vignette;
 global uniform float reef_fog;
 global uniform sampler2D paper_sheet_canvas;
 global uniform bool paper_sheets_above;
+#ifndef REEF_DISSOLVE_NOISE
+#define REEF_DISSOLVE_NOISE
 global uniform sampler2D reef_dissolve_noise : filter_nearest, repeat_enable;
+#endif
 /// Clementine's bell in world space and her glow pool's radius; how strong her glow on the floor is (BellView).
 global uniform vec4 her_glow;
 global uniform float her_glow_strength;

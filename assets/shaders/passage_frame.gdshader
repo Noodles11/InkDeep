@@ -3,6 +3,8 @@ shader_type canvas_item;
 #include "res://assets/shaders/ink_flood.gdshaderinc"
 global uniform float reef_menace;
 #include "res://assets/shaders/light_map.gdshaderinc"
+#include "res://assets/shaders/eink.gdshaderinc"
+global uniform float paper_sheet_parallax;
 #include "res://assets/shaders/rock_texture.gdshaderinc"
 
 uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap, repeat_disable;
@@ -31,6 +33,7 @@ const float SHADOW = 0.13, SHADOW_DROP = 0.45, SHADOW_BLUR = 0.5;
 // (0.394.0) OVERHANG_FILL 1 (was 0.7): the highest sheet alone shows, nothing under it through it. (0.396.0) 0.75 again,
 // see-through by a dither (as its blotches are), not by a blend.
 const float OVERHANG_FILL = 0.75, UNDER_FILL = 0.0;
+const float EINK_OVER = 0.72;
 // (0.363.0) The fog's grain over the sheets over her plane: (0.364.0) light motes, not holes; (0.368.0) the palette's
 // pale cool haze (REEF_HAZE).
 
@@ -153,10 +156,18 @@ void fragment() {
 			* rock_blotch_cover((grain.g / max(grain.a, 1e-4) - 0.02) / 0.98);
 		if (hole < 0.0) beyond = 0.0;
 		else beyond = max(beyond, mix(OVERHANG_FILL, UNDER_FILL, under) * (1.0 - smoothstep(0.3 * WELL_LIP, WELL_LIP, hole)));
-		beyond = step(paper_dither(FRAGCOORD.xy), beyond);
+		// (0.430.0) Its dots, and the e-ink's, lie on the sheet and slide with it (eink_threshold).
+		vec2 pixel_metre = vec2(metre / SCREEN_PIXEL_SIZE.y);
+		float nearer = paper_sheet_parallax > 0.0 ? paper_sheet_parallax / (paper_sheet_parallax - high * reef_view.x) : 1.0;
+		vec2 slid = round((reef_player.xz + (vec2(0.5) - her_at) * across / max(metre, 1e-4)) * pixel_metre * nearer);
+		beyond = step(eink_threshold(FRAGCOORD.xy, slid), beyond);
 		if (beyond > 0.0) {
-			vec3 solid = reef_layer_colour(-high * reef_view.x, 0.0) * reef_daylight();
-			color = mix(color, mix(vec3(dot(solid, vec3(0.299, 0.587, 0.114))), solid, 0.6), beyond);
+			// (0.430.0) No light of hers reaches it, so always e-ink: a foreground a little darker than her plane's rock,
+			// lighter the higher it lies, the rim that faces the light pale.
+			vec2 up_light = vec2(-0.56, -0.83) * 2.0 * SCREEN_PIXEL_SIZE;
+			float rim = (1.0 - smoothstep(0.2, 0.8, sheet_at(uv + up_light).a)) * (1.0 - smoothstep(0.0, 0.3, high));
+			float tone = (EINK_OVER + 0.15 * high + 0.3 * rim) * eink_light(vec3(reef_daylight()));
+			color = mix(color, eink_display(eink(tone, eink_threshold(FRAGCOORD.xy, slid + vec2(23.0, 41.0)))), beyond);
 		}
 		// (0.363.0-0.388.0 the fog's grain of the sheet over the pixel was laid here: (0.389.0) no specks on rock.)
 		float stroked = step(1e-6, soft.r);
