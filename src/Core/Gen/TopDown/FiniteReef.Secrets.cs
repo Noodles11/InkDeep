@@ -208,10 +208,9 @@ public sealed partial class FiniteReef
     /// <summary>Room for it: away from her start, the shafts, the band's places and landmarks (relaxed: nearer, 0.262.0).</summary>
     bool SecretSpace(ReefSecret secret, int band, bool relaxed = false)
     {
-        float start = relaxed ? 10f : 14f, shaftGap = relaxed ? 9f : 13f, placeGap = relaxed ? 6f : 9f, siteGap = relaxed ? 9f : 15f;
+        float start = relaxed ? 10f : 14f, shaftGap = relaxed ? 9f : 13f, placeGap = relaxed ? 8f : 9f, siteGap = relaxed ? 9f : 15f;
         if (Vector2.DistanceSquared(secret.Outside, Start(band)) < start * start) return false;
         if (band == Bands && Vector2.DistanceSquared(secret.Centre, Boss) < (RunFinale.Radius + 7f) * (RunFinale.Radius + 7f)) return false;
-        if (Arena(band) is { } arena && Vector2.DistanceSquared(secret.Centre, arena.At) < (arena.Radius + 7f) * (arena.Radius + 7f)) return false;
         bool NearShaft(Vector2 shaft) => Vector2.DistanceSquared(secret.Centre, shaft) < shaftGap * shaftGap;
         if (_dives[band].Any(NearShaft) || band > 1 && _dives[band - 1].Any(NearShaft)) return false;
         if (_wells[band] is { } well)
@@ -265,6 +264,8 @@ public sealed partial class FiniteReef
                 int i = Index(x, z, y + dy);
                 _density[i] = MathF.Max(_density[i], 0.6f);
             }
+            // (Its floor is a ceiling over the depth below.)
+            if (HasPlannedSky) _sky[Math.Min(Bands, y / Steps + 1)][Index(x, z, y) % Plane] = 0;
         }
     }
 

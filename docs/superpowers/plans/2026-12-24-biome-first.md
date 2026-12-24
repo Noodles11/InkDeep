@@ -40,6 +40,9 @@ the footprint's size gives nothing away. At least 90% named right.
 
 ## 3b. The game switches over (after the sheet is accepted)
 
+*Tasks 4 to 6 built 2026-12-25 (0.431.0).* A biome's size is counted in depths, not cells: by area the last of five took
+four of the ten small deep depths. The sky's openings stop at the depth above, or they would cut its shape to pieces.
+
 **Task 4. Biomes from the footprint.** `BiomeLayout.CountWater` counts the footprint's cells, not finished water. One or two
 biomes a depth, the main one at least 60%. The size limits are checked again on the finished water.
 

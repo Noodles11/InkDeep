@@ -126,8 +126,8 @@ nothing, lights nothing, never changes the simulation, makes no sound, and is ne
 
 ## 4. The dive
 
-**New runs (0.186.0, habitats 0.192.0).** `FiniteReef` builds an irregular, downward-tapering reef from the dive seed. Each depth has
-a connected network of chambers and passages behind a solid outer wall. From Depth 1 to 10, several marked
+**New runs (0.186.0, habitats 0.192.0).** `FiniteReef` builds an irregular, downward-tapering reef from the dive seed. Its biomes are
+laid out first and each depth's water takes the shape of its biome (0.431.0, BIOMES.md), one piece of water behind a solid outer wall. From Depth 1 to 10, several marked
 shafts let Clementine choose where to descend. Water spirals inward over each shaft's downward funnel. The whole
 funnel is the way down (0.246.0: she may dive anywhere within its 6 m mouth; the use radius had been 2 m, a third of
 it). Its rim is tinted the destination's colour and it sinks dark toward its centre, black at the throat (0.253.0;
@@ -146,14 +146,13 @@ back on, they fade (`WayDownView`; `--dark` starts with her light off).
 **The water does not draw toward the funnels (removed in 0.281.0):** nothing carries her or anything else to the
 nearest way down, and no shimmer runs in to it. The swirl over a shaft itself stays.
 Each dive sweeps 21 m onto the same stream of terrain tiles. A
-three-dimensional field places five habitats across the reef. Every dive begins in Sunlit Reef and draws four
-more from the catalog. Where neighboring habitats meet, their colors, haze, decoration and wildlife blend
+dive begins in Sunlit Reef and draws four more habitats from the catalog, one below the other, one or two to a depth.
+Where neighboring habitats meet, their colors, haze, decoration and wildlife blend
 across the boundary. The dive chart names the current habitat under the depth and records discovered landmarks.
 Terrain and the matched shafts hold their shape while the habitat changes.
 **The reef prototype (0.194.0, launch with `--reef=crossover`; `FiniteReef.CrossoverRock`).** The same plan cut into
 the crossover's own rock: the base is `ReefField`'s warped 3D noise (72% rock at her planes, 50% on the steps between,
-each step with its own cutoff), and each depth's passages, chambers, alcoves, shafts, closed pockets and kept-in-view
-pillars (their outlines broken by noise) are carved into it as before. There is no flat band of rock between depths:
+each step with its own cutoff), and each depth's water, alcoves and shafts are carved into it as before. There is no flat band of rock between depths:
 a passage carries a step or so up and down as a tunnel, and elsewhere the noise's caverns and masses show over and
 under her water. The boss's depth is carved alone as before. Off by default; the plan's tests hold either way.
 
@@ -857,6 +856,12 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.431.0, every biome has a shape.** The reef's generator is turned round: footprint, then biomes, then shafts, then the
+  water of each depth cut in its biome's own shape, then rock and places. A biome is known from the minimap alone
+  (BIOMES.md): bays, kelp channels, a wreck's keel and ribs, mirrored courts, round grottos, branching caves, one great void.
+  The five follow each other down, about two depths each, one or two to a depth, and grow into each other where they meet.
+  No neck is too narrow for her at her largest. The sky over a depth no longer cuts holes through the depths above.
+  Dives saved before this do not load.
 - **0.430.0, the unlit reef is e-ink.** Whatever none of her light falls on (her beam, her glow, the lumens) is shown as
   electronic paper shows a picture: no colour, eight greys from ink to a dim matt paper, the steps between them dotted.
   Her light alone brings the colours out; a crystal or a coral only tints the paper a little. Depth is told by light and

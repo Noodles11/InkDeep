@@ -13,261 +13,215 @@ public readonly record struct BiomeBlend(BiomeDefinition First, BiomeDefinition 
 }
 
 /// <summary>
-/// A deterministic, area-balanced partition of the reef. Boundaries follow a continuous warped coordinate.
-/// A path can branch either way from the Sunlit starting region, and its blend bands never intersect.
+/// Which biome lies where, planned on the reef's bare footprint before any rock is cut. The five follow each other down,
+/// Sunlit Reef first, and every border leans: a depth holds one biome, or two with the main one on at least Main of it.
 /// </summary>
-public sealed partial class BiomeLayout
+public sealed class BiomeLayout
 {
-    public const int Version = 1;
+    public const int Version = 2;
     public const int BiomesPerRun = 5;
-    const int Fade = 6, MinimumSpan = 22;
-    const int MaxOrders = 72, MaxSearchSteps = 4096;
+    /// <summary>The main biome's least share of a depth, and a second one's.</summary>
+    public const float Main = 0.6f, Least = 0.1f;
+    /// <summary>Half the width of a border's blend (metres).</summary>
+    const float Fade = 8f;
+    /// <summary>How many depths a border climbs from the reef's middle to its edge.</summary>
+    const float Lean = 0.56f;
+    /// <summary>Metres round her first landing that stay the first biome's alone.</summary>
+    const float Home = 19f;
+    const int MaxOrders = 72;
 
-    readonly Phase _phase;
+    readonly Slope _slope;
     readonly float[] _cuts;
-    readonly Star? _star;
 
     public IReadOnlyList<BiomeDefinition> Definitions { get; }
     public IReadOnlyList<string> OrderedIds { get; }
+    public BiomeDefinition Starting => Definitions[0];
 
-    BiomeLayout(BiomeDefinition[] definitions, BiomeDefinition start, Phase phase, float[] cuts, Star? star = null)
+    BiomeLayout(BiomeDefinition[] definitions, Slope slope, float[] cuts)
     {
         Definitions = Array.AsReadOnly(definitions);
         OrderedIds = Array.AsReadOnly(definitions.Select(d => d.Id).ToArray());
-        _phase = phase;
-        _cuts = cuts;
-        _star = star;
-        _start = start;
+        (_slope, _cuts) = (slope, cuts);
     }
 
     public BiomeBlend At(Vector2 at, float band)
     {
-        if (_star is { } star) return star.At(at, band, Definitions);
-        float phase = _phase.At(at, band);
+        float down = _slope.At(at, band), metres = _slope.Metres(band);
         for (int i = 0; i < _cuts.Length; i++)
         {
-            float cut = _cuts[i];
-            if (phase <= cut - Fade) return Pure(Definitions[i]);
-            if (phase < cut + Fade)
-                return new BiomeBlend(Definitions[i], Definitions[i + 1], Smooth((phase - cut + Fade) / (Fade * 2f)));
+            float past = (down - _cuts[i]) * metres;
+            if (past <= -Fade) return Pure(Definitions[i]);
+            if (past < Fade) return new BiomeBlend(Definitions[i], Definitions[i + 1], Smooth((past + Fade) / (Fade * 2f)));
         }
         return Pure(Definitions[^1]);
     }
 
     public BiomeDefinition DominantAt(Vector2 at, float band) => At(at, band).Dominant;
 
+    /// <summary>The place in the order of the biome a spot lies in.</summary>
+    internal int PlaceAt(Vector2 at, float band)
+    {
+        float down = _slope.At(at, band);
+        return _cuts.Count(cut => down > cut);
+    }
+
+    /// <summary>How far past the border from the biome of this place in the order into the next a spot lies (metres; negative: before it).</summary>
+    internal float Past(int biome, Vector2 at, float band) => (_slope.At(at, band) - _cuts[biome]) * _slope.Metres(band);
+
     static BiomeBlend Pure(BiomeDefinition biome) => new(biome, biome, 0f);
     static float Smooth(float t) => t * t * (3f - 2f * t);
 
     internal static BiomeLayout Plan(FiniteReef reef, ulong seed, BiomeCatalog catalog, IReadOnlyList<string>? orderedIds)
     {
+        var rng = new Rng(seed).Stream("habitats");
         var start = reef.Start(1);
-        var side = MakePhase(seed, start, branch: true);
-        var descent = MakePhase(seed, start, branch: false);
+        // Down along the slope is away from her first landing.
+        float bearing = MathF.Atan2(-start.Y, -start.X) + rng.Range(-0.49f, 0.49f);
+        var slope = new Slope(reef, new Vector2(MathF.Cos(bearing), MathF.Sin(bearing)), rng.Range(0f, MathF.Tau), rng.Range(0f, MathF.Tau));
+        var ground = new Ground(reef, slope);
+        float home = slope.At(start, 1f) + Home / slope.Metres(1f);
+        var sizes = Enumerable.Range(0, BiomesPerRun).Select(_ => rng.Range(0.7f, 1.3f) / BiomesPerRun).ToArray();
+
         if (orderedIds is not null)
         {
-            var replay = orderedIds.Select(catalog.Get).ToArray();
-            if (replay.Length != BiomesPerRun || replay.Select(b => b.Id).Distinct(StringComparer.Ordinal).Count() != BiomesPerRun ||
-                !replay.Any(b => b.Id == catalog.Default.Id))
-                throw new InvalidOperationException("The saved reef needs five distinct habitats including the starting biome.");
-            if (IsPath(replay, catalog))
-            {
-                bool branch = replay[0].Id != catalog.Default.Id;
-                var phase = branch ? side : descent;
-                if (Fit(replay, catalog, phase, CountWater(reef, phase), start, branch) is { } path) return path;
-            }
-            return PlanStar(reef, seed, catalog, replay)
-                ?? throw new InvalidOperationException("The saved habitat order no longer fits the reef generation contract.");
+            var saved = orderedIds.Select(catalog.Get).ToArray();
+            if (saved.Length != BiomesPerRun || saved.Select(b => b.Id).Distinct(StringComparer.Ordinal).Count() != BiomesPerRun || saved[0].Id != catalog.Default.Id)
+                throw new InvalidOperationException("The saved reef needs five distinct habitats, the starting biome first.");
+            return Fit(saved, slope, ground, home, sizes) ?? throw new InvalidOperationException("The saved habitat order no longer fits the reef.");
         }
-
-        var sideWater = CountWater(reef, side);
-        foreach (var order in CandidateOrders(catalog, seed, branch: true, sideWater, side.At(start, 1f)))
-            if (Fit(order, catalog, side, sideWater, start, branch: true) is { } layout) return layout;
-
-        var descentWater = CountWater(reef, descent);
-        foreach (var order in CandidateOrders(catalog, seed, branch: false, descentWater, descent.At(start, 1f)))
-            if (Fit(order, catalog, descent, descentWater, start, branch: false) is { } layout) return layout;
-
-        return PlanStar(reef, seed, catalog, null)
-            ?? throw new InvalidOperationException("The biome catalog could not fit five compatible habitats around the start within their area limits.");
+        foreach (var order in Orders(catalog, rng.Stream("order")).Take(MaxOrders))
+            if (Fit(order, slope, ground, home, sizes) is { } layout) return layout;
+        throw new InvalidOperationException("The biome catalog could not fit five compatible habitats within their size limits.");
     }
 
-    public BiomeDefinition Starting => _start;
-    readonly BiomeDefinition _start;
-
-    // Both phases run across and down the reef. A sideways bearing puts Sunlit between two contacts,
-    // while the downwards bearing can put it first when authored area and neighbor rules are tighter.
-    static Phase MakePhase(ulong seed, Vector2 start, bool branch)
+    /// <summary>
+    /// The coordinate the biomes follow each other along: the depth, and a little more of it toward one side of the reef,
+    /// bent so that no border runs straight.
+    /// </summary>
+    readonly record struct Slope(FiniteReef Reef, Vector2 Down, float BendA, float BendB)
     {
-        var rng = new Rng(seed).Stream(branch ? "habitat branches" : "habitat descent");
-        float inward = MathF.Atan2(-start.Y, -start.X);
-        float bearing = inward + rng.Range(-0.49f, 0.49f);
-        if (branch) bearing += (rng.Int(2) == 0 ? 1f : -1f) * MathF.PI * 0.5f;
-        return new Phase(new Vector2(MathF.Cos(bearing), MathF.Sin(bearing)), branch ? 0.96f : 0.48f,
-            branch ? 0.46f : 1f, rng.Range(0f, MathF.Tau), rng.Range(0f, MathF.Tau));
-    }
+        float Reach(float band) => 1f / (Down / Reef.ShapeAt(band).Radii).Length();
+        public float Metres(float band) => Reach(band) / Lean;
 
-    readonly record struct Phase(Vector2 Direction, float Across, float Descending, float BendA, float BendB)
-    {
         public float At(Vector2 at, float band)
         {
-            float along = Vector2.Dot(at, Direction);
-            float side = at.Y * Direction.X - at.X * Direction.Y;
-            float depth = (band - 1f) * ReefField.Band;
-            return along * Across + depth * Descending + MathF.Sin(side * 0.038f + depth * 0.025f + BendA) * 7f
-                + MathF.Sin(along * 0.047f + side * 0.012f - depth * 0.016f + BendB) * 3f;
+            var d = at - Reef.ShapeAt(band).Centre;
+            float reach = Reach(band), along = Vector2.Dot(d, Down) / reach, side = (d.Y * Down.X - d.X * Down.Y) / reach;
+            return band + Lean * (along + 0.06f * MathF.Sin(side * 4.6f + band * 0.5f + BendA) + 0.03f * MathF.Sin(along * 5.6f + side * 1.4f - band * 0.34f + BendB));
         }
     }
 
-    readonly record struct Water(int First, int[] Counts, int[] BandTotals)
+    /// <summary>The cells of every depth above the last that may be carved, counted along the slope.</summary>
+    sealed class Ground
     {
-        public int Total => Counts[^1];
-        public int Span => Counts.Length - 1;
-        public int Before(float phase) => Counts[Math.Clamp((int)MathF.Floor(phase) - First, 0, Span)];
-    }
+        /// <summary>Steps of the slope to a depth.</summary>
+        public const int Fine = 32;
+        const int Count = (Crossover.FinalDepth + 1) * Fine;
+        /// <summary>A share of a depth too small to be any biome's.</summary>
+        const float Corner = 0.004f;
+        readonly int[][] _before = new int[Crossover.FinalDepth][];
+        /// <summary>
+        /// How much of the dive lies before each step, and the sum of its depths. Every depth counts alike, though the
+        /// deeper are smaller: a biome's size is how long the dive stays in it.
+        /// </summary>
+        public readonly float[] Size = new float[Count + 1], Depths = new float[Count + 1];
+        /// <summary>The steps a border may lie on: it leaves every depth whole or in two fair parts.</summary>
+        public readonly int[] Fair;
+        /// <summary>For a border on each step: the last depth it leaves some of before it, and the first it leaves some of past it.</summary>
+        public readonly int[] Last = new int[Count + 1], First = new int[Count + 1];
 
-    static Water CountWater(FiniteReef reef, Phase phase)
-    {
-        // Absolute reef dimensions and bounded bends fit comfortably in this signed one-metre histogram.
-        const int extent = 512;
-        var counts = new int[extent * 2];
-        var depths = new int[counts.Length];
-        int first = counts.Length, last = 0;
-        for (int band = 1; band < Crossover.FinalDepth; band++)
-        for (int z = FiniteReef.MinCellZ; z <= FiniteReef.MaxCellZ; z++)
-        for (int x = FiniteReef.MinCellX; x <= FiniteReef.MaxCellX; x++)
+        public Ground(FiniteReef reef, Slope slope)
         {
-            if (reef.Sample(x, z, band * ReefField.Steps) >= 0f) continue;
-            var at = new Vector2(x, z) * ReefField.Cell;
-            int bin = (int)MathF.Floor(phase.At(at, band)) + extent;
-            counts[bin]++;
-            depths[bin] += band;
-            first = Math.Min(bin, first);
-            last = Math.Max(bin, last);
-        }
-
-        int span = last - first + 1;
-        var water = new int[span + 1];
-        var bands = new int[span + 1];
-        for (int i = 0; i < span; i++)
-        {
-            water[i + 1] = water[i] + counts[first + i];
-            bands[i + 1] = bands[i] + depths[first + i];
-        }
-        return new Water(first - extent, water, bands);
-    }
-
-    static IEnumerable<BiomeDefinition[]> CandidateOrders(BiomeCatalog catalog, ulong seed, bool branch, Water water, float startPhase)
-    {
-        float startShare = water.Before(startPhase) / (float)water.Total;
-        int[] starts = branch ? new[] { 1, 2, 3 }.OrderBy(i => MathF.Abs((i + 0.5f) / BiomesPerRun - startShare)).ToArray()
-                              : new[] { 0 };
-        var rng = new Rng(seed).Stream(branch ? "branched habitat selection" : "descending habitat selection");
-        var definitions = catalog.Definitions.Where(d => d.Id != catalog.Default.Id).OrderBy(d => d.Id, StringComparer.Ordinal).ToArray();
-        // Stable, weighted random order. Re-key for each slot to avoid forcing the same first choices into all paths.
-        var picks = new BiomeDefinition[BiomesPerRun][];
-        for (int i = 0; i < picks.Length; i++)
-            picks[i] = definitions.OrderBy(d => -MathF.Log(MathF.Max(1e-6f, rng.NextFloat())) / d.Weight).ToArray();
-
-        foreach (int centre in starts)
-        {
-            var order = new BiomeDefinition[BiomesPerRun];
-            order[centre] = catalog.Default;
-            var taken = new HashSet<string>(StringComparer.Ordinal) { catalog.Default.Id };
-            int steps = 0, results = 0;
-            foreach (var path in Advance(centre, centre)) yield return path;
-
-            IEnumerable<BiomeDefinition[]> Advance(int left, int right)
+            for (int band = 1; band < Crossover.FinalDepth; band++)
             {
-                if (++steps > MaxSearchSteps || results >= MaxOrders) yield break;
-                if (left == 0 && right == order.Length - 1)
+                var before = _before[band] = new int[Count + 1];
+                int y = band * ReefField.Steps;
+                for (int z = FiniteReef.MinCellZ; z <= FiniteReef.MaxCellZ; z++)
+                for (int x = FiniteReef.MinCellX; x <= FiniteReef.MaxCellX; x++)
+                    if (reef.Contains(x, z, y) && !reef.IsBoundary(x, z, y))
+                        before[Math.Clamp((int)(slope.At(new Vector2(x, z) * ReefField.Cell, band) * Fine), 0, Count - 1) + 1]++;
+                for (int i = 1; i <= Count; i++) before[i] += before[i - 1];
+                for (int i = 1; i <= Count; i++)
                 {
-                    if (order.Sum(d => d.MinShare) > 1f || order.Sum(d => d.MaxShare) < 1f) yield break;
-                    results++;
-                    yield return (BiomeDefinition[])order.Clone();
-                    yield break;
-                }
-
-                bool extendLeft = left > 0;
-                int slot = extendLeft ? left - 1 : right + 1;
-                var previous = order[extendLeft ? left : right];
-                foreach (var next in picks[slot])
-                {
-                    if (steps >= MaxSearchSteps || results >= MaxOrders) break;
-                    if (taken.Contains(next.Id) || !catalog.CanTouch(previous.Id, next.Id)) continue;
-                    taken.Add(next.Id);
-                    order[slot] = next;
-                    foreach (var path in Advance(extendLeft ? slot : left, extendLeft ? right : slot)) yield return path;
-                    taken.Remove(next.Id);
+                    Size[i] += Share(band, 0, i) / (Crossover.FinalDepth - 1);
+                    Depths[i] += Share(band, 0, i) * band / (Crossover.FinalDepth - 1);
                 }
             }
-        }
-    }
-
-    static BiomeLayout? Fit(BiomeDefinition[] definitions, BiomeCatalog catalog, Phase phase, Water water, Vector2 start, bool branch)
-    {
-        if (!IsPath(definitions, catalog)) return null;
-
-        float startPhase = phase.At(start, 1f);
-        float protection = branch ? 19f : 13f;
-        int span = water.Span;
-        int stride = span + 1;
-        var parents = new int[BiomesPerRun * stride];
-        var previous = new float[stride];
-        var next = new float[stride];
-        Array.Fill(previous, float.PositiveInfinity);
-        previous[0] = 0f;
-        // Find split points by volume, with narrow blend strips and enough pure habitat on both sides.
-        for (int region = 0; region < definitions.Length; region++)
-        {
-            var definition = definitions[region];
-            int min = (int)MathF.Ceiling(definition.MinShare * water.Total);
-            int max = (int)MathF.Floor(definition.MaxShare * water.Total);
-            bool first = region == 0, last = region == definitions.Length - 1;
-            bool home = definition.Id == catalog.Default.Id;
-            float want = Math.Clamp(1f / BiomesPerRun, definition.MinShare, definition.MaxShare);
-            Array.Fill(next, float.PositiveInfinity);
-            for (int left = 0; left <= span; left++)
+            for (int i = 0; i <= Count; i++)
             {
-                if (float.IsPositiveInfinity(previous[left]) || (home && !first && water.First + left > startPhase - protection)) continue;
-                int earliest = last ? span : left + MinimumSpan;
-                int latest = span - MinimumSpan * (definitions.Length - region - 1);
-                if (home && !last) earliest = Math.Max(earliest, (int)MathF.Ceiling(startPhase + protection) - water.First);
-                int coreLeft = left + (first ? 0 : Fade);
-                for (int right = earliest; right <= latest; right++)
+                First[i] = Crossover.FinalDepth;
+                for (int band = 1; band < Crossover.FinalDepth; band++)
                 {
-                    int amount = water.Counts[right] - water.Counts[left];
-                    if (amount < min) continue;
-                    if (amount > max) break;
-                    int coreRight = right - (last ? 0 : Fade);
-                    int core = water.Counts[coreRight] - water.Counts[coreLeft];
-                    if (core < Math.Max(40, amount * 0.35f)) continue;
-                    float shareError = amount / (float)water.Total - want;
-                    float depth = (water.BandTotals[right] - water.BandTotals[left]) / (float)amount;
-                    float depthError = (depth - definition.PreferredDepth) / Crossover.FinalDepth;
-                    float cost = previous[left] + shareError * shareError * 9f + depthError * depthError * 0.5f;
-                    if (cost >= next[right]) continue;
-                    next[right] = cost;
-                    parents[region * stride + right] = left;
+                    float share = Share(band, 0, i);
+                    if (share > Corner) Last[i] = band;
+                    if (share < 1f - Corner) First[i] = Math.Min(First[i], band);
                 }
             }
-            (previous, next) = (next, previous);
+            Fair = Enumerable.Range(0, Count + 1).Where(i => Enumerable.Range(1, Crossover.FinalDepth - 1).All(band =>
+            {
+                float share = Share(band, 0, i), less = MathF.Min(share, 1f - share);
+                return less < Corner || less is >= Least and <= 1f - Main;
+            })).ToArray();
         }
 
-        if (float.IsPositiveInfinity(previous[span])) return null;
-        var cuts = new float[BiomesPerRun - 1];
-        for (int i = cuts.Length, right = span; i > 0; i--)
-        {
-            right = parents[i * stride + right];
-            cuts[i - 1] = water.First + right;
-        }
-        return new BiomeLayout(definitions, catalog.Default, phase, cuts);
+        public int Steps => Count;
+        public float Share(int band, int from, int to) => (_before[band][to] - _before[band][from]) / (float)_before[band][Count];
+        /// <summary>Whether what lies between two borders is the main biome of some depth.</summary>
+        public bool Leads(int from, int to) => Enumerable.Range(1, Crossover.FinalDepth - 1).Any(band => Share(band, from, to) >= Main - 0.001f);
     }
 
-    static bool IsPath(BiomeDefinition[] definitions, BiomeCatalog catalog)
+    /// <summary>Compatible orders of five, the starting biome first, in a random turn: the likelier the nearer a biome comes to the depth it likes.</summary>
+    static IEnumerable<BiomeDefinition[]> Orders(BiomeCatalog catalog, Rng rng)
     {
-        for (int i = 1; i < definitions.Length; i++)
-            if (!catalog.CanTouch(definitions[i - 1].Id, definitions[i].Id)) return false;
-        return true;
+        var others = catalog.Definitions.Where(d => d.Id != catalog.Default.Id).OrderBy(d => d.Id, StringComparer.Ordinal).ToArray();
+        // (Rolled anew for each place in the order, so that a first choice is not the first everywhere.)
+        var picks = Enumerable.Range(0, BiomesPerRun).Select(place => others.OrderBy(d =>
+        {
+            float off = (d.PreferredDepth - (1.3f + 1.8f * place)) / 2f;
+            return -MathF.Log(MathF.Max(1e-6f, rng.NextFloat())) * (1f + off * off) / d.Weight;
+        }).ToArray()).ToArray();
+        return Next(new[] { catalog.Default });
+
+        IEnumerable<BiomeDefinition[]> Next(BiomeDefinition[] order) => order.Length == BiomesPerRun ? new[] { order }
+            : picks[order.Length].Where(d => !order.Contains(d) && catalog.CanTouch(order[^1].Id, d.Id)).SelectMany(d => Next(order.Append(d).ToArray()));
+    }
+
+    /// <summary>The borders between biomes in this order, near the wanted sizes and the depths they like; null where none keep the rules.</summary>
+    static BiomeLayout? Fit(BiomeDefinition[] order, Slope slope, Ground ground, float home, float[] sizes)
+    {
+        // The best cost of ending each biome at each step, and where it then began.
+        var best = new Dictionary<int, float> { [0] = 0f };
+        var began = new Dictionary<int, int>[order.Length];
+        for (int i = 0; i < order.Length; i++)
+        {
+            var biome = order[i];
+            var next = new Dictionary<int, float>();
+            began[i] = new Dictionary<int, int>();
+            foreach (int to in i == order.Length - 1 ? new[] { ground.Steps } : ground.Fair)
+            {
+                if (i == 0 && to < home * Ground.Fine) continue;
+                foreach (var (from, cost) in best)
+                {
+                    // (Never three to a depth.)
+                    if (to <= from || i > 0 && ground.First[to] <= ground.Last[from]) continue;
+                    float share = ground.Size[to] - ground.Size[from];
+                    if (share < biome.MinShare || share > biome.MaxShare || !ground.Leads(from, to)) continue;
+                    float size = share - Math.Clamp(sizes[i], biome.MinShare, biome.MaxShare);
+                    float depth = ((ground.Depths[to] - ground.Depths[from]) / share - biome.PreferredDepth) / Crossover.FinalDepth;
+                    float sum = cost + size * size * 9f + depth * depth * 0.5f;
+                    if (next.TryGetValue(to, out float least) && least <= sum) continue;
+                    (next[to], began[i][to]) = (sum, from);
+                }
+            }
+            best = next;
+        }
+        if (best.Count == 0) return null;
+        var cuts = new float[order.Length - 1];
+        for (int i = cuts.Length, to = ground.Steps; i > 0; i--)
+        {
+            to = began[i][to];
+            cuts[i - 1] = to / (float)Ground.Fine;
+        }
+        return new BiomeLayout(order, slope, cuts);
     }
 }

@@ -59,7 +59,8 @@ public sealed partial class FiniteReef
         for (int cell = 0; cell < Plane; cell++)
         {
             float roll = dice.NextFloat() * WellAwayDice / ReefField.Cell;
-            if (_density[offset + cell] >= 0f) continue;
+            // (Not out of a shop.)
+            if (_density[offset + cell] >= 0f || _shopKeep.Contains(offset + cell)) continue;
             var mouth = Point(cell);
             foreach (var (dx, dz) in Directions)
             {

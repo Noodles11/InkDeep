@@ -27,11 +27,17 @@ public sealed class BiomeShapeTests
     /// <summary>A depth's cells she may swim in, off the rim, and the shafts that come into it and lead out of it (in cells of the map).</summary>
     sealed record Footprint(bool[] Area, Vector2[] Sites);
 
-    static readonly ConcurrentDictionary<(ulong, int), Footprint> Footprints = new();
+    static readonly ConcurrentDictionary<ulong, Lazy<Footprint[]>> Footprints = new();
 
-    static Footprint Of(ulong seed, int depth) => Footprints.GetOrAdd((seed, depth), _ =>
+    /// <summary>(A reef's depths all at once: it is made once, though the cache holds few.)</summary>
+    static Footprint Of(ulong seed, int depth) => Footprints.GetOrAdd(seed, _ => new(() =>
     {
         var reef = FiniteReef.For(seed);
+        return Enumerable.Range(1, Crossover.FinalDepth - 1).Select(d => Outline(reef, d)).ToArray();
+    })).Value[depth - 1];
+
+    static Footprint Outline(FiniteReef reef, int depth)
+    {
         var area = new bool[Width * Height];
         for (int i = 0; i < area.Length; i++)
         {
@@ -40,21 +46,29 @@ public sealed class BiomeShapeTests
         }
         var sites = (depth == 1 ? new[] { reef.Start(1) } : reef.DiveSites(depth - 1)).Concat(reef.DiveSites(depth));
         return new Footprint(area, sites.Select(s => s / ReefField.Cell - new Vector2(FiniteReef.MinCellX, FiniteReef.MinCellZ)).ToArray());
-    });
+    }
 
     static float[] Map(string biome, ulong seed, int depth)
     {
         var footprint = Of(seed, depth);
-        return BiomeStructure.Plan(biome, footprint.Area, Width, footprint.Sites, seed * 131 + (ulong)depth);
+        ulong roll = seed * 131 + (ulong)depth;
+        if (biome.Split('+') is not [var first, var second]) return BiomeStructure.Plan(biome, footprint.Area, Width, footprint.Sites, roll);
+        // Two that meet: a border across the footprint, so that the second has from a tenth to nine tenths of it.
+        var way = new Vector2(MathF.Cos(roll), MathF.Sin(roll));
+        var past = Enumerable.Range(0, footprint.Area.Length).Select(i => Vector2.Dot(new Vector2(i % Width, i / Width), way)).ToArray();
+        float border = past.Where((_, i) => footprint.Area[i]).Order().ElementAt((int)(footprint.Area.Count(a => a) * (0.1f + 0.8f * (roll * 7 % 10) / 9f)));
+        return BiomeStructure.Plan(first, second, past.Select(p => p - border).ToArray(), footprint.Area, Width, footprint.Sites, roll);
     }
 
     public static IEnumerable<object[]> All => Biomes.Select(b => new object[] { b });
+    public static IEnumerable<object[]> Meeting => BiomeCatalog.BuiltIn.Definitions.SelectMany(a => a.Neighbors.Select(b => new object[] { $"{a.Id}+{b}" }));
 
     [Theory]
     [MemberData(nameof(All))]
+    [MemberData(nameof(Meeting))]
     public void Its_water_is_one_piece_inside_the_footprint_and_holds_every_shaft(string biome)
     {
-        Parallel.For(0, 40, i =>
+        Parallel.For(0, biome.Contains('+') ? 10 : 40, i =>
         {
             ulong seed = (ulong)i % 10;
             int depth = 1 + (i * 3 + i / 10) % 10;
@@ -77,13 +91,15 @@ public sealed class BiomeShapeTests
     /// </summary>
     [Theory]
     [MemberData(nameof(All))]
+    [MemberData(nameof(Meeting))]
     public void Its_necks_let_her_through_at_her_largest(string biome)
     {
         const float neck = 4.6f / 2f / ReefField.Cell;
-        Parallel.For(0, 100, i =>
+        // (Of each two that meet fewer: there are three times as many of them.)
+        Parallel.For(0, biome.Contains('+') ? 5 : 40, i =>
         {
             ulong seed = (ulong)i % 10;
-            int depth = 1 + i / 10;
+            int depth = 1 + (biome.Contains('+') ? i * 2 : (i + i / 10) % 10);
             var footprint = Of(seed, depth);
             var map = Map(biome, seed, depth);
             var (goes, across) = Disc(map, footprint.Sites[0], neck - 0.05f);
@@ -264,6 +280,20 @@ public sealed class BiomeShapeTests
                 foreach (float d in Map(biome.Id, seed, depth)) file.Write(d);
                 foreach (bool a in Of(seed, depth).Area) file.Write(a);
             }
+        });
+        // The game's own depths, as finished: four dives from top to bottom.
+        Parallel.For(0, 40, i =>
+        {
+            var reef = FiniteReef.For((ulong)(1 + i / 10));
+            int depth = 1 + i % 10;
+            var here = Enumerable.Range(0, Width * Height).Where(c => Of(1 + (ulong)i / 10, depth).Area[c])
+                .GroupBy(c => reef.Layout.DominantAt(new Vector2(c % Width + FiniteReef.MinCellX, c / Width + FiniteReef.MinCellZ) * ReefField.Cell, depth).Name)
+                .OrderByDescending(g => g.Count()).Select(g => g.Key);
+            using var file = new BinaryWriter(File.Create(Path.Combine(folder, $"reef_{i / 10}_{depth}.map")));
+            file.Write(Width); file.Write(Height); file.Write(depth); file.Write(1 + i / 10);
+            for (int c = 0; c < Width * Height; c++) file.Write(reef.Sample(c % Width + FiniteReef.MinCellX, c / Width + FiniteReef.MinCellZ, depth * ReefField.Steps));
+            foreach (bool a in Of(1 + (ulong)i / 10, depth).Area) file.Write(a);
+            file.Write(string.Join(" + ", here));
         });
     }
 

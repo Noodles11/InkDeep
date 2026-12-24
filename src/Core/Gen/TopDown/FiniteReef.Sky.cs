@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 
 namespace InkDeep.Core.Gen.TopDown;
@@ -19,7 +20,7 @@ public sealed partial class FiniteReef
     public float SkyShare(int band) => _skyShares[Math.Clamp(band, 1, Bands)];
     public ReadOnlyMemory<byte> SkySamples(int band) => _sky[Math.Clamp(band, 1, Bands)];
 
-    /// <summary>Sky visible straight above this spot, using the same samples as the view.</summary>
+    /// <summary>How far this spot sees the sky, using the same samples as the view.</summary>
     public float SkyAt(Vector2 at, int band)
     {
         var point = at / ReefField.Cell - new Vector2(MinCellX, MinCellZ);
@@ -31,6 +32,10 @@ public sealed partial class FiniteReef
         return MathUtil.Lerp(MathUtil.Lerp(sky[i], sky[i + 1], u), MathUtil.Lerp(sky[i + Width], sky[i + Width + 1], u), v) / 255f;
     }
 
+    /// <summary>
+    /// Opens the rock over each depth where its water sees the sky, up to the depth above and no farther: that one's own
+    /// water and rock stay as its biome shaped them. The rest of its water gets a ceiling.
+    /// </summary>
     void CarveSkyOpenings()
     {
         var rank = new (int Cell, float Score)[Plane];
@@ -41,68 +46,36 @@ public sealed partial class FiniteReef
             rank[i] = (i, SdfMath.Noise(q / 17f, _noiseSeed ^ 0x7b15) + 0.28f * SdfMath.Noise(q / 5.5f, _noiseSeed ^ 0xc36a));
         }
         Array.Sort(rank, static (a, b) => a.Score != b.Score ? b.Score.CompareTo(a.Score) : a.Cell.CompareTo(b.Cell));
-        var priority = new int[Plane];
-        for (int i = 0; i < rank.Length; i++) priority[rank[i].Cell] = i;
-        var openToSky = new bool[Plane];
-        var fixedRoof = new int[Plane];
-        Array.Fill(fixedRoof, int.MaxValue);
-        // Deeper openings also open the same vertical column on every shallower reef.
-        // Reserve a ceiling for covered water before any shallower cuts are made.
-        for (int band = Bands; band >= 1; band--)
+        for (int band = 1; band <= Bands; band++)
         {
-            int y = band * Steps;
-            JoinSkyPockets(y, Cell(_starts[band]));
-            // (A shaft from below into a nook the kept walls shut in on every side has no way out: filled.)
-            ClosePockets(y, Cell(_starts[band]));
-            int offset = Layer(y), water = 0, alreadyOpen = 0;
-            for (int cell = 0; cell < Plane; cell++)
-            {
-                if (_density[offset + cell] >= 0f) continue;
-                water++;
-                if (openToSky[cell]) alreadyOpen++;
-            }
-
-            float target = SkyTarget(band);
-            int minimumWater = target > 0f ? (int)MathF.Ceiling(alreadyOpen / target) : water;
-            if (water < minimumWater)
-                water += ExtendCoveredWater(y, minimumWater - water, priority);
-
-            int left = (int)MathF.Round(water * target) - alreadyOpen;
+            int y = band * Steps, offset = Layer(y), roof = Math.Max(MinSampleDepth, y - Steps + 1);
+            var sky = _sky[band] = new byte[Plane];
+            int left = (int)MathF.Round(rank.Count(r => _density[offset + r.Cell] < 0f) * SkyTarget(band));
             foreach (var (cell, _) in rank)
             {
-                if (left <= 0) break;
-                if (_density[offset + cell] >= 0f || openToSky[cell] || fixedRoof[cell] < y || _skyKeep[cell]) continue;
-                bool fits = !_shopKeep.Contains(offset + cell);
-                for (int upper = MinSampleDepth; upper < y && fits; upper++)
-                    fits = CanCarve(Layer(upper) + cell) && !_shopKeep.Contains(Layer(upper) + cell);
-                if (!fits) continue;
-                for (int upper = MinSampleDepth; upper < y; upper++)
+                if (_density[offset + cell] >= 0f) continue;
+                bool open = left > 0 && !_skyKeep[cell];
+                // (Nor through the walls and floor of a shop or a spring on the depth above.)
+                for (int upper = Math.Max(MinSampleDepth, y - Steps); upper <= y && open; upper++)
+                    open = CanCarve(Layer(upper) + cell) && !_shopKeep.Contains(Layer(upper) + cell);
+                if (!open)
                 {
-                    int i = Layer(upper) + cell;
-                    _density[i] = MathF.Min(_density[i], -1.15f);
+                    ReserveCeiling(cell, y, roof);
+                    continue;
                 }
-                openToSky[cell] = true;
+                for (int upper = roof; upper < y; upper++) _density[Layer(upper) + cell] = MathF.Min(_density[Layer(upper) + cell], -1.15f);
+                sky[cell] = 255;
                 left--;
             }
-            for (int cell = 0; cell < Plane; cell++)
-                if (!openToSky[cell] && fixedRoof[cell] >= y && _density[offset + cell] < 0f)
-                    fixedRoof[cell] = ReserveCeiling(cell, y);
         }
     }
 
-    int ReserveCeiling(int cell, int y)
+    void ReserveCeiling(int cell, int y, int roof)
     {
-        var point = Point(cell);
-        for (int upper = y - 1; upper >= MinSampleDepth; upper--)
-        {
-            if (upper % Steps == 0) continue;
-            int i = Layer(upper) + cell;
-            if (_density[i] >= 0f) return upper;
-            if (WithinDiveShaft(point, upper / Steps)) continue;
-            _density[i] = 1.15f;
-            return upper;
-        }
-        return int.MaxValue;
+        for (int upper = y - 1; upper >= roof; upper--)
+            if (_density[Layer(upper) + cell] >= 0f) return;
+        // (The shaft she comes down by stays open.)
+        if (!WithinDiveShaft(Point(cell), y / Steps - 1)) _density[Layer(y - 1) + cell] = 1.15f;
     }
 
     bool WithinDiveShaft(Vector2 point, int band)
@@ -114,121 +87,22 @@ public sealed partial class FiniteReef
         return false;
     }
 
-    // Broaden covered galleries when the shafts from below already occupy this band's sky allowance.
-    int ExtendCoveredWater(int y, int needed, int[] priority)
-    {
-        int offset = Layer(y), made = 0;
-        var waiting = new PriorityQueue<int, int>();
-        var offered = new bool[Plane];
-        for (int cell = 0; cell < Plane; cell++)
-            if (_density[offset + cell] < 0f) OfferNeighbors(cell);
-        while (made < needed && waiting.TryDequeue(out int cell, out _))
-        {
-            _density[offset + cell] = -1.1f;
-            made++;
-            OfferNeighbors(cell);
-        }
-        return made;
-
-        void OfferNeighbors(int cell)
-        {
-            foreach (var (dx, dz) in Cardinal)
-            {
-                int next = cell + dx + dz * Width;
-                // Keep a full layer of roof here so carving the next shallower depth cannot open this column.
-                if (offered[next] || _density[offset + next] < 0f || _density[offset - Plane + next] < 0f
-                    || !CanCarve(offset + next) || _skyKeep[next] || _shopKeep.Contains(offset + next)) continue;
-                offered[next] = true;
-                waiting.Enqueue(next, priority[next]);
-            }
-        }
-    }
-
-    void JoinSkyPockets(int y, Vector2 start)
-    {
-        int offset = Layer(y), root = At(start, y) - offset;
-        var reached = new bool[Plane];
-        var water = new Queue<int>();
-        Fill(root);
-
-        bool hasPocket = false;
-        for (int i = 0; i < Plane && !hasPocket; i++) hasPocket = !reached[i] && _density[offset + i] < 0f;
-        if (!hasPocket) return;
-
-        // Find the shortest route back to the existing reef for each newly cut, isolated patch of water.
-        var route = new int[Plane];
-        Array.Fill(route, -1);
-        var search = new Queue<int>();
-        for (int i = 0; i < Plane; i++)
-        {
-            if (!reached[i]) continue;
-            route[i] = i;
-            search.Enqueue(i);
-        }
-        while (search.TryDequeue(out int cell))
-        {
-            foreach (var (dx, dz) in Cardinal)
-            {
-                int next = cell + dx + dz * Width;
-                if (!CanCarve(offset + next) || _skyKeep[next] || _shopKeep.Contains(offset + next) || route[next] >= 0) continue;
-                route[next] = cell;
-                search.Enqueue(next);
-            }
-        }
-        for (int cell = 0; cell < Plane; cell++)
-        {
-            if (reached[cell] || route[cell] < 0 || _density[offset + cell] >= 0f) continue;
-            int next = cell;
-            while (!reached[next])
-            {
-                _density[offset + next] = MathF.Min(_density[offset + next], -1.1f);
-                next = route[next];
-            }
-            Fill(cell);
-        }
-
-        void Fill(int first)
-        {
-            reached[first] = true;
-            water.Enqueue(first);
-            while (water.TryDequeue(out int cell))
-            {
-                foreach (var (dx, dz) in Cardinal)
-                {
-                    int next = cell + dx + dz * Width;
-                    if (reached[next] || _density[offset + next] >= 0f) continue;
-                    reached[next] = true;
-                    water.Enqueue(next);
-                }
-            }
-        }
-    }
-
     void ReadSky()
     {
         for (int band = 1; band <= Bands; band++)
         {
-            var sky = _sky[band] = new byte[Plane];
-            if (!HasPlannedSky && band >= Bands - 1) continue;
+            // Old saved reefs keep their shape. Their local ceilings still decide how the level is lit.
+            var sky = _sky[band] ??= new byte[Plane];
             int y = band * Steps, water = 0, open = 0;
             for (int cell = 0; cell < Plane; cell++)
             {
-                // Old saved reefs keep their shape. Their local ceilings still decide how the level is lit.
-                bool clear = HasPlannedSky ? OpenColumn(cell, y) : _density[Layer(y - 1) + cell] < 0f;
-                if (clear) sky[cell] = 255;
+                if (!HasPlannedSky && band < Bands - 1 && _density[Layer(y - 1) + cell] < 0f) sky[cell] = 255;
                 if (_density[Layer(y) + cell] >= 0f) continue;
                 water++;
-                if (clear) open++;
+                if (sky[cell] != 0) open++;
             }
             _skyShares[band] = water > 0 ? (float)open / water : 0f;
         }
-    }
-
-    bool OpenColumn(int cell, int y)
-    {
-        for (int upper = MinSampleDepth; upper < y; upper++)
-            if (_density[Layer(upper) + cell] >= 0f) return false;
-        return true;
     }
 
     static int Layer(int y) => (y - MinSampleDepth) * Plane;

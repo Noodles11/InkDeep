@@ -1,9 +1,29 @@
 # Biomes
 
-The dive seed selects Sunlit Reef and four other habitats from [data/biomes.json](../data/biomes.json). Their
-boundaries run through the same continuous terrain that Clementine swims through. A habitat can run sideways
-across a depth and carry on through several depths. The descent to Depth 11 takes Clementine into the Hollow Moon's
-unlit Bedrock arena.
+The dive seed selects Sunlit Reef and four other habitats from [data/biomes.json](../data/biomes.json). They follow each
+other down, Sunlit Reef always first, about two depths each. Every border leans, so a depth holds one biome, or two with
+the main one on at least 60% of it. The descent to Depth 11 takes Clementine into the Hollow Moon's unlit Bedrock arena.
+
+## The shape of the water (0.431.0)
+
+The biomes are planned first and the rock is cut to them (`BiomeLayout`, then `BiomeStructure` for each depth), so a biome
+is known from its black-and-white map alone:
+
+| Habitat | Shape on the map |
+|---|---|
+| Sunlit Reef | wide bays that run into each other round headlands, islets |
+| Kelp Forest | long channels side by side, cross-cuts, clearings |
+| Shipwreck Graveyard | one long straight keel, ribs off both sides, square holds |
+| Lost Atlantis | courts, rings and avenues, mirrored both ways, smooth walls |
+| Spore Grottos | round rooms joined by narrow necks |
+| Treasure Shoals | many small caves in branching clusters |
+| Abyss | one great void, lone pillars, clefts running out of it |
+
+- No neck is narrower than 4.6 m: she fits through at her largest. (A shop's tunnel is meant to be narrower.)
+- Water is never more than 16 m from rock, but in the Abyss.
+- **Where two meet**, within 16 m of the border, the first's channels run on into the second, and the second's walls and
+  pillars stand in the first's wide water: a wreck in kelp, courts broken off into the void.
+- The rock over a depth is opened to the sky only as far as the depth above: that one's own shape stays whole.
 
 ## What Clementine finds
 
@@ -31,17 +51,18 @@ chart and retain their state as the simulation window moves.
 
 Add entries to `definitions` using stable lowercase IDs. `defaultBiome` is the starting entry. List each permitted
 contact in both entries' `neighbors` arrays. `weight` biases selection, and `preferredDepth` biases placement.
-`minShare` and `maxShare` bound a habitat's share of sampled swim water across Depths 1–10. At least one connected
-group of five entries must fit those limits and have enough room around the start. Where authored rules fail to
-fit a seed, the game logs the problem and starts that dive with the built-in catalog.
+`minShare` and `maxShare` bound a habitat's share of Depths 1–10, every depth counting alike (0.2 is two depths). At
+least one chain of five entries, each touching the next, must fit those limits. Where authored rules fail to fit a seed,
+the game logs the problem and starts that dive with the built-in catalog.
 
 `look` sets the water and rock colors, accent, haze and silt. `legacyProfile` supplies the existing water and rock
 physics and other shared features. The weighted `mobs`, `fauna`, `plants` and `decoration` lists use the game's
 existing kinds. `rules` controls ambient fish activity and tile cannon chance. Each optional `landmarks` entry sets
 a landmark kind, display name, light band, sensitivity, charge time, radius and shell reward. Adding an entry
-that uses the existing kinds requires only a catalog edit. A new mechanic or decoration kind requires code.
+that uses the existing kinds needs a catalog edit and a shape of its own (`BiomeStructure.Shape`). A new mechanic or
+decoration kind requires code.
 
-The layout measures the terrain's open water once and fits the five regions to the authored size and contact rules.
+The layout measures the reef's bare footprint and fits the five regions to the authored size and contact rules.
 The blend is sampled in world coordinates, so changing a streamed tile leaves its local habitat intact. A worker
 bakes two small palette volumes for the renderer. Tile decoration uses seeded Poisson spacing and the local
 blend, and simulation checks fixtures only in the loaded window. The save records the chosen definitions and

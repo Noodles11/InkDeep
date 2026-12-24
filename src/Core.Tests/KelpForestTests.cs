@@ -10,7 +10,8 @@ namespace InkDeep.Core.Tests;
 
 public sealed class KelpForestTests
 {
-    const ulong Seed = 4321;
+    /// <summary>A dive with a Kelp Forest on Depths 2 and 3.</summary>
+    const ulong Seed = 1;
     static readonly FiniteReef Reef = FiniteReef.For(Seed);
 
     static List<KelpStrand> All()

@@ -19,6 +19,8 @@ public sealed class BiomeStructure
     const float Core = Neck + 0.35f;
     /// <summary>Pieces of clear water with fewer points of that grid are not joined, but filled in.</summary>
     const int Scrap = 24;
+    /// <summary>How far either side of a border two biomes reach into each other.</summary>
+    const float Meeting = 8f;
 
     readonly bool[] _area;
     readonly int _width, _height;
@@ -37,21 +39,62 @@ public sealed class BiomeStructure
     public static float[] Plan(string biome, bool[] area, int width, IReadOnlyList<Vector2> sites, ulong seed)
     {
         var plan = new BiomeStructure(area, width, new Rng(seed).Stream(biome));
+        plan.Shape(biome);
+        return plan.Finish(sites, _ => biome != "abyss");
+    }
+
+    /// <summary>
+    /// The map of a depth two biomes share; `past` is how far each cell lies past the border between them (cells; negative
+    /// in the first). Round the border the first's channels run on into the second, and the second's walls and pillars
+    /// stand in the first's wide water, the fewer the farther out: a wreck in kelp, courts broken off into the void.
+    /// </summary>
+    public static float[] Plan(string first, string second, float[] past, bool[] area, int width, IReadOnlyList<Vector2> sites, ulong seed)
+    {
+        var rng = new Rng(seed);
+        BiomeStructure Part(string biome, float side)
+        {
+            var part = new BiomeStructure(area.Select((a, i) => a && past[i] * side < Meeting).ToArray(), width, rng.Stream(biome));
+            part.Shape(biome);
+            return part;
+        }
+        BiomeStructure one = Part(first, 1f), two = Part(second, -1f), both = new(area, width, rng.Stream("border"));
+        float[] room = one.Distances(i => one._density[i] < 0f), wall = two.Distances(i => two._density[i] >= 0f);
+        for (int i = 0; i < area.Length; i++)
+        {
+            if (!area[i]) continue;
+            float into = Math.Clamp(past[i] / Meeting, -1f, 1f);
+            float a = one._density[i] + 2.4f * MathF.Max(into, 0f), b = two._density[i] + 2.4f * MathF.Max(-into, 0f);
+            both._density[i] = into <= -1f ? one._density[i] : into >= 1f ? two._density[i] : SdfMath.SMin(a, b, 0.85f);
+            // (Not in a narrow channel of the first's: those stay open.)
+            if (into is > -1f and < 0f && wall[i] is > 0f and < 2.5f && room[i] is 0f or > 2.6f
+                && SdfMath.Noise(new Vector3(i % width, 0f, i / width) / 4f, both._noise) > -0.35f - into * 0.8f)
+                both._density[i] = MathF.Max(both._density[i], 1.2f);
+        }
+        return both.Finish(sites, i => (past[i] < 0f ? first : second) != "abyss");
+    }
+
+    void Shape(string biome)
+    {
         switch (biome)
         {
-            case "sunlit-reef": plan.Bays(); break;
-            case "kelp-forest": plan.Channels(); break;
-            case "shipwreck-graveyard": plan.Wreck(); break;
-            case "lost-atlantis": plan.Courts(); break;
-            case "spore-grottos": plan.Grottos(); break;
-            case "treasure-shoals": plan.Clusters(); break;
-            case "abyss": plan.Void(); break;
-            default: throw new ArgumentException($"No structure for the biome '{biome}'.", nameof(biome));
+            case "sunlit-reef": Bays(); break;
+            case "kelp-forest": Channels(); break;
+            case "shipwreck-graveyard": Wreck(); break;
+            case "lost-atlantis": Courts(); break;
+            case "spore-grottos": Grottos(); break;
+            case "treasure-shoals": Clusters(); break;
+            case "abyss": Void(); break;
+            default: throw new InvalidOperationException($"No structure for the biome '{biome}'.");
         }
-        foreach (var site in sites) plan.Round(site, new Vector2(SiteRadius), rough: 0.25f);
-        plan.Join();
-        if (biome != "abyss") plan.KeepRockInView(sites);
-        return plan._density;
+    }
+
+    /// <summary>One piece of water that holds every site; rock in view of all of it that is `bound`.</summary>
+    float[] Finish(IReadOnlyList<Vector2> sites, Func<int, bool> bound)
+    {
+        foreach (var site in sites) Round(site, new Vector2(SiteRadius), rough: 0.25f);
+        Join();
+        KeepRockInView(sites, bound);
+        return _density;
     }
 
     BiomeStructure(bool[] area, int width, Rng rng)
@@ -496,8 +539,8 @@ public sealed class BiomeStructure
         var off = clear.Select(c => c == reef ? 0f : 1e6f).ToArray();
         Spread(off, Fine, 0.5f);
         for (int i = 0; i < _density.Length; i++)
-            // (No deeper than rock is: a cliff in the density makes the smooth contour ring, and specks of water beside it.)
-            if (_density[i] < 0f) _density[i] = MathF.Max(_density[i], MathF.Min(off[i / _width * 2 * Fine + i % _width * 2] - Neck - 0.6f, 1f));
+            // (Neither barely rock nor deeper than rock is: either makes the smooth contour ring, and specks of water beside it.)
+            if (_density[i] < 0f && off[i / _width * 2 * Fine + i % _width * 2] - Neck - 0.6f is > 0f and var past) _density[i] = Math.Clamp(past, 0.4f, 1f);
 
         void Way(Vector2 a, Vector2 b) => Passage(a, b, 1.7f, 1.7f, MathF.Min(_rough, 0.4f));
     }
@@ -552,14 +595,14 @@ public sealed class BiomeStructure
     }
 
     /// <summary>A pillar in the middle of any water farther than InView from rock, off the shafts.</summary>
-    void KeepRockInView(IReadOnlyList<Vector2> sites)
+    void KeepRockInView(IReadOnlyList<Vector2> sites, Func<int, bool> bound)
     {
         for (int pass = 0; pass < 60; pass++)
         {
             var far = Distances(i => _density[i] < 0f);
             int widest = -1;
             for (int i = 0; i < far.Length; i++)
-                if (far[i] > InView && (widest < 0 || far[i] > far[widest]) && sites.All(s => Vector2.Distance(s, Point(i)) > SiteRadius + 2.6f)) widest = i;
+                if (far[i] > InView && bound(i) && (widest < 0 || far[i] > far[widest]) && sites.All(s => Vector2.Distance(s, Point(i)) > SiteRadius + 2.6f)) widest = i;
             if (widest < 0) return;
             Rock(Point(widest), new Vector2(_rng.Range(1.6f, 2.4f), 1.6f), _rng.Range(0f, MathF.Tau), 0.4f * MathF.Min(_rough, 1f));
             _density[widest] = MathF.Max(_density[widest], 1f);

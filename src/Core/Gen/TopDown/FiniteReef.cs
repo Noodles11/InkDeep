@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Threading.Tasks;
 using InkDeep.Core.Run;
 
 namespace InkDeep.Core.Gen.TopDown;
@@ -25,21 +26,19 @@ public sealed partial class FiniteReef
     readonly Vector2[] _starts = new Vector2[Bands + 1];
     readonly IReadOnlyList<Vector2>[] _dives = new IReadOnlyList<Vector2>[Bands + 1];
     readonly IReadOnlyList<ReefPlace>[] _places = new IReadOnlyList<ReefPlace>[Bands + 1];
-    /// <summary>Each depth's boss arena (cells), Depth 11's the finale's own (Boss).</summary>
-    readonly Vector2?[] _arenas = new Vector2?[Bands + 1];
     readonly List<Relief>[] _relief = new List<Relief>[Bands + 1];
-    readonly (Biome Kind, Vector3 At)[] _biomes;
     readonly uint _noiseSeed;
 
     readonly record struct Shape(Vector2 Center, Vector2 Radii);
     readonly record struct Passage(Vector2 Across, Vector2 Center);
     readonly record struct Relief(Vector2 At, Vector2 Radii, float Angle, int Offset);
-    readonly record struct ReefKey(ulong Seed, BiomeCatalog? Catalog, string Order, bool CrossoverRock, bool PlannedSky, bool Secrets);
+    readonly record struct ReefKey(ulong Seed, BiomeCatalog Catalog, string Order, bool CrossoverRock, bool PlannedSky, bool Secrets);
 
     public static FiniteReef For(ulong seed, BiomeCatalog? catalog = null, IReadOnlyList<string>? orderedIds = null,
         bool? crossoverRock = null, bool skyOpenings = true, bool secretChambers = true)
     {
         if (catalog is null && orderedIds is not null) throw new ArgumentException("A saved habitat order needs its catalog.", nameof(catalog));
+        catalog ??= BiomeCatalog.BuiltIn;
         var saved = orderedIds?.ToArray();
         bool crossover = crossoverRock ?? CrossoverRock;
         var key = new ReefKey(seed, catalog, saved is null ? "" : string.Join("\n", saved), crossover, skyOpenings, secretChambers);
@@ -64,48 +63,39 @@ public sealed partial class FiniteReef
         return reef.Value;
     }
 
-    FiniteReef(ulong seed, BiomeCatalog? catalog, string[]? orderedIds, bool crossoverRock, bool skyOpenings, bool secretChambers)
+    /// <summary>The footprint, the biomes on it, the shafts, each depth's structure, its rock between, and then its places.</summary>
+    FiniteReef(ulong seed, BiomeCatalog catalog, string[]? orderedIds, bool crossoverRock, bool skyOpenings, bool secretChambers)
     {
         var rng = new Rng(seed);
         _noiseSeed = (uint)rng.Stream("cave density").NextU64();
-        _biomes = MakeBiomes(rng.Stream("biomes"));
         MakeFootprint(rng.Stream("footprint"));
         if (crossoverRock) MakeCrossoverRock();
+        _starts[1] = Meters(Snap(_shapes[1].Center + _shapes[1].Radii * new Vector2(-0.56f, 0.28f)));
+        Catalog = catalog;
+        Layout = BiomeLayout.Plan(this, seed, catalog, orderedIds);
         PlanDives(rng);
         Boss = Meters(Snap(_shapes[Bands].Center));
+        var structures = new float[Bands][];
+        Parallel.For(1, Bands, band => structures[band] = PlanStructure(band, rng.Stream($"structure {band}").NextU64()));
         for (int band = 1; band <= Bands; band++)
-            BuildPlane(band, rng.Stream($"chambers {band}"), rng.Stream($"places {band}"), rng.Stream($"arena {band}"));
+            BuildPlane(band, band < Bands ? structures[band] : null, rng.Stream($"chambers {band}"), rng.Stream($"places {band}"));
         BlendPlanes();
         HasPlannedSky = skyOpenings;
         CarveWells(rng.Stream("light springs"));
         if (skyOpenings) CarveSkyOpenings();
         OpenWells();
-        ReadSky();
-        if (catalog is not null)
-        {
-            Catalog = catalog;
-            Layout = BiomeLayout.Plan(this, seed, catalog, orderedIds);
-            PlanBiomeLandmarks(Layout, seed);
-        }
+        PlanBiomeLandmarks(Layout, seed);
         HasSecretChambers = secretChambers;
         if (secretChambers) CarveSecretChambers(rng.Stream("secret chambers"));
+        ReadSky();
     }
 
     public Vector2 Boss { get; }
-    public BiomeCatalog? Catalog { get; }
-    public BiomeLayout? Layout { get; }
+    public BiomeCatalog Catalog { get; }
+    public BiomeLayout Layout { get; }
     public Vector2 Start(int band) => _starts[band];
     public IReadOnlyList<Vector2> DiveSites(int band) => _dives[band];
     public IReadOnlyList<ReefPlace> Places(int band) => _places[band];
-    /// <summary>A boss arena's radius on Depths 1-10 (metres, a template boss arena's).</summary>
-    public const float ArenaRadius = CaveLayout.ArenaRadius;
-    const float ArenaCells = ArenaRadius / ReefField.Cell;
-    /// <summary>
-    /// Depth <paramref name="band"/>'s boss arena (0.288.0): a round clearing on Depths 1-10, joined to the reef's passages
-    /// and never sealed (she and a chasing boss may leave it); null on Depth 11 (the finale's, Boss) or where none fits.
-    /// </summary>
-    public ReefArena? Arena(int band) => band < Bands && _arenas[band] is { } at
-        ? new ReefArena(Meters(at), ArenaRadius, Vector2.UnitX, Meters(at)) : null;
     public bool Contains(long x, long z, long y) => InLattice(x, z, y) && _inside[Index((int)x, (int)z, (int)y)];
     public bool IsBoundary(long x, long z, long y) => InLattice(x, z, y) && _boundary[Index((int)x, (int)z, (int)y)];
     public float Sample(long x, long z, long y)
@@ -116,43 +106,23 @@ public sealed partial class FiniteReef
         return Solid;
     }
 
-    public BiomeBlend? BiomeBlendAt(Vector2 at, float band) => Layout?.At(at, band);
+    public BiomeBlend BiomeBlendAt(Vector2 at, float band) => Layout.At(at, band);
 
     /// <summary>Compatibility profile for existing light, life and decoration rules.</summary>
-    public Biome BiomeAt(Vector2 at, int band)
+    public Biome BiomeAt(Vector2 at, int band) => Layout.DominantAt(at, band).LegacyProfile;
+
+    /// <summary>The middle and the half axes of the reef's outline at a depth (metres; between depths too).</summary>
+    internal (Vector2 Centre, Vector2 Radii) ShapeAt(float band)
     {
-        if (Layout is { } layout) return layout.DominantAt(at, band).LegacyProfile;
-        if (band >= Bands) return Biome.Atlantis;
-        var p = new Vector3(at.X / ReefField.Cell, band * 8f, at.Y / ReefField.Cell);
-        p.X += SdfMath.Noise(p / 36f, _noiseSeed ^ 0x7ab5) * 11f;
-        p.Z += SdfMath.Noise(p / 34f, _noiseSeed ^ 0x6bb2) * 10f;
-        float distance = float.PositiveInfinity;
-        Biome best = Biome.SunlitReef;
-        foreach (var (kind, anchor) in _biomes)
-        {
-            float candidate = Vector3.DistanceSquared(p, anchor);
-            if (candidate >= distance) continue;
-            distance = candidate;
-            best = kind;
-        }
-        return best;
+        var shape = Outline(band);
+        return (Meters(shape.Center), Meters(shape.Radii));
     }
 
-    static (Biome, Vector3)[] MakeBiomes(Rng rng)
+    Shape Outline(float band)
     {
-        (Biome, Vector3)[] anchors =
-        [
-            (Biome.SunlitReef, new(-29f, 9f, 9f)),
-            (Biome.KelpForest, new(-18f, 26f, -23f)),
-            (Biome.Shipwreck, new(29f, 28f, 10f)),
-            (Biome.SunkenRuins, new(2f, 49f, 13f)),
-            (Biome.AlienWreckage, new(19f, 65f, -16f)),
-            (Biome.DrownedTemple, new(-23f, 66f, 14f)),
-            (Biome.Atlantis, new(0f, 85f, 0f)),
-        ];
-        for (int i = 0; i < anchors.Length; i++)
-            anchors[i].Item2 += new Vector3(rng.Range(-6f, 6f), rng.Range(-3f, 3f), rng.Range(-6f, 6f));
-        return anchors;
+        band = Math.Clamp(band, 1f, Bands);
+        int low = (int)band, high = Math.Min(Bands, low + 1);
+        return new Shape(Vector2.Lerp(_shapes[low].Center, _shapes[high].Center, band - low), Vector2.Lerp(_shapes[low].Radii, _shapes[high].Radii, band - low));
     }
 
     static bool InLattice(long x, long z, long y) => x >= MinCellX && x <= MaxCellX && z >= MinCellZ && z <= MaxCellZ &&
@@ -177,10 +147,7 @@ public sealed partial class FiniteReef
         Array.Fill(_density, Solid);
         for (int y = MinSampleDepth; y <= MaxSampleDepth; y++)
         {
-            float level = Math.Clamp((float)y / Steps, 1f, Bands);
-            int low = (int)level, high = Math.Min(Bands, low + 1);
-            var shape = new Shape(Vector2.Lerp(_shapes[low].Center, _shapes[high].Center, level - low),
-                Vector2.Lerp(_shapes[low].Radii, _shapes[high].Radii, level - low));
+            var shape = Outline((float)y / Steps);
             for (int z = MinCellZ + 1; z < MaxCellZ; z++)
             for (int x = MinCellX + 1; x < MaxCellX; x++)
             {
@@ -212,7 +179,6 @@ public sealed partial class FiniteReef
 
     void PlanDives(Rng rng)
     {
-        _starts[1] = Meters(Snap(_shapes[1].Center + _shapes[1].Radii * new Vector2(-0.56f, 0.28f)));
         for (int band = 1; band < Bands; band++)
         {
             var random = rng.Stream($"shafts {band}");
@@ -277,7 +243,26 @@ public sealed partial class FiniteReef
         return true;
     }
 
-    void BuildPlane(int band, Rng terrain, Rng places, Rng arenas)
+    /// <summary>Where water has to be on a depth: her landing or the shafts from above, and the shafts on down (cells).</summary>
+    List<Vector2> Shafts(int band) => (band == 1 ? new[] { _starts[1] } : _dives[band - 1]).Concat(_dives[band]).Select(Cell).ToList();
+
+    /// <summary>A depth's water as its biome shapes it, or its two biomes.</summary>
+    float[] PlanStructure(int band, ulong seed)
+    {
+        int offset = Index(MinCellX, MinCellZ, band * Steps);
+        var area = Enumerable.Range(0, Plane).Select(i => CanCarve(offset + i)).ToArray();
+        var cells = new int[BiomeLayout.BiomesPerRun];
+        for (int i = 0; i < Plane; i++)
+            if (area[i]) cells[Layout.PlaceAt(Meters(Point(i)), band)]++;
+        // (A corner a border only grazes is no second biome.)
+        var here = Enumerable.Range(0, cells.Length).Where(b => cells[b] > cells.Sum() * BiomeLayout.Least / 2f).ToArray();
+        var sites = Shafts(band).Select(s => s - new Vector2(MinCellX, MinCellZ)).ToArray();
+        if (here.Length == 1) return BiomeStructure.Plan(Layout.OrderedIds[here[0]], area, Width, sites, seed);
+        var past = Enumerable.Range(0, Plane).Select(i => Layout.Past(here[0], Meters(Point(i)), band) / ReefField.Cell).ToArray();
+        return BiomeStructure.Plan(Layout.OrderedIds[here[0]], Layout.OrderedIds[here[1]], past, area, Width, sites, seed);
+    }
+
+    void BuildPlane(int band, float[]? structure, Rng terrain, Rng places)
     {
         int y = band * Steps, offset = Index(MinCellX, MinCellZ, y);
         var shape = _shapes[band];
@@ -290,16 +275,12 @@ public sealed partial class FiniteReef
             float coarse = SdfMath.Noise(p / 14f, _noiseSeed ^ 0x5ca7);
             float fine = SdfMath.Noise(p / 4.5f, _noiseSeed ^ 0xe820);
             erosion[i] = coarse * 0.92f + fine * 0.67f;
-            // (The prototype's rock, but for the boss's depth: its arena is carved alone, as planned.)
-            _density[offset + i] = band < Bands && _crossover is { } rock ? rock[offset + i] : 3.4f + coarse * 1.1f + fine * 0.55f;
+            _density[offset + i] = structure?[i] ?? 3.4f + coarse * 1.1f + fine * 0.55f;
         }
 
-        var required = new List<Vector2>();
-        if (band == 1) required.Add(Cell(_starts[1]));
-        else required.AddRange(_dives[band - 1].Select(Cell));
-        required.AddRange(_dives[band].Select(Cell));
+        var required = Shafts(band);
         _relief[band] = new List<Relief>();
-        if (band == Bands)
+        if (structure is null)
         {
             Vector2 boss = Cell(Boss);
             StampEllipse(y, boss, shape.Radii * new Vector2(0.82f, 0.78f), 0.15f, erosion, 1.5f);
@@ -316,85 +297,34 @@ public sealed partial class FiniteReef
         }
         else
         {
-            // (0.358.0) No boss arena on depths 1–10 any more: elites instead (PlaneElites.cs).
-            Vector2? arena = _arenas[band];
-            if (arena is { } a) required.Add(a);
-            var passages = CarveGraph(y, shape, required, erosion, terrain);
-            if (arena is { } round) StampEllipse(y, round, new Vector2(ArenaCells + 0.3f, ArenaCells), arenas.Range(0f, MathF.Tau), erosion, 0.3f);
-            foreach (var site in required) StampEllipse(y, site, new Vector2(3.55f), 0f, erosion, 0.25f);
-            ClosePockets(y, Cell(_starts[band]));
             _places[band] = SetPlaces(y, required, erosion, places, _relief[band]);
-            AddArches(y, passages, required, _relief[band]);
-            var protectedSites = required.Concat(_places[band].Select(p => Cell(p.At))).ToArray();
-            KeepRockInView(y, protectedSites);
+            AddArches(y, Passages(y, terrain), required, _relief[band]);
         }
         ClosePockets(y, Cell(_starts[band]));
     }
 
-    List<Passage> CarveGraph(int y, Shape shape, List<Vector2> required, float[] erosion, Rng rng)
+    /// <summary>Spots in the middle of a way between two walls, in a random turn: an arch may span them.</summary>
+    List<Passage> Passages(int y, Rng rng)
     {
-        var nodes = required.ToList();
-        int target = 6 + (int)(shape.Radii.X * shape.Radii.Y / 143f);
-        for (int attempt = 0; attempt < 450 && nodes.Count < target; attempt++)
+        var passages = new List<Passage>();
+        for (int cell = 0; cell < Plane; cell++)
         {
-            Vector2 next = Spot(shape, 0.84f, rng);
-            if (CanCarve(At(next, y)) && nodes.All(p => Vector2.DistanceSquared(p, next) >= 81f))
-                nodes.Add(next);
-        }
-
-        var attached = new bool[nodes.Count];
-        var parent = Enumerable.Repeat(-1, nodes.Count).ToArray();
-        var distance = Enumerable.Repeat(float.PositiveInfinity, nodes.Count).ToArray();
-        var edges = new List<(int A, int B)>();
-        distance[0] = 0f;
-        for (int step = 0; step < nodes.Count; step++)
-        {
-            int next = -1;
-            for (int i = 0; i < nodes.Count; i++)
-                if (!attached[i] && (next < 0 || distance[i] < distance[next])) next = i;
-            attached[next] = true;
-            if (parent[next] >= 0) edges.Add((parent[next], next));
-            for (int i = 0; i < nodes.Count; i++)
+            var at = Point(cell);
+            if (!Water(at, y)) continue;
+            foreach (var (dx, dz) in Directions)
             {
-                if (attached[i]) continue;
-                float cost = Vector2.DistanceSquared(nodes[next], nodes[i]);
-                if (cost >= distance[i]) continue;
-                distance[i] = cost;
-                parent[i] = next;
+                var side = Vector2.Normalize(new Vector2(dx, dz));
+                var along = new Vector2(-side.Y, side.X) * 3f;
+                if (dx > 0 || dx == 0 && dz > 0 || Water(Snap(at + side * 4.2f), y) || Water(Snap(at - side * 4.2f), y)
+                    || !Water(Snap(at + along), y) || !Water(Snap(at - along), y)) continue;
+                passages.Add(new Passage(side, at));
+                break;
             }
         }
-
-        var shortcuts = new List<(int A, int B, float Score)>();
-        for (int a = 0; a < nodes.Count; a++)
-        for (int b = a + 1; b < nodes.Count; b++)
+        for (int i = passages.Count - 1; i > 0; i--)
         {
-            if (a == parent[b] || b == parent[a]) continue;
-            float length = Vector2.Distance(nodes[a], nodes[b]);
-            if (length >= 11f && length <= 31f) shortcuts.Add((a, b, length + rng.Range(0f, 17f)));
-        }
-        edges.AddRange(shortcuts.OrderBy(e => e.Score).Take(nodes.Count / 3).Select(e => (e.A, e.B)));
-
-        var passages = new List<Passage>();
-        foreach (var (a, b) in edges)
-        {
-            Vector2 from = nodes[a], to = nodes[b];
-            Vector2 delta = to - from;
-            float length = delta.Length();
-            var side = new Vector2(-delta.Y, delta.X) / length;
-            float bend = rng.Range(-0.20f, 0.20f) * MathF.Min(length, 28f);
-            Vector2 turn = Vector2.Lerp(from, to, 0.45f) + bend * side;
-            // Pull bends inside the protected rim without changing their connected endpoints.
-            if (!CanCarve(At(Snap(turn), y))) turn = Vector2.Lerp(from, to, 0.45f);
-            float width = rng.Range(2.45f, 3.55f);
-            StampPassage(y, from, turn, width + 0.4f, width, erosion);
-            StampPassage(y, turn, to, width, width + 0.4f, erosion);
-            passages.Add(new Passage(side, Snap(turn)));
-        }
-
-        for (int i = 0; i < nodes.Count; i++)
-        {
-            float radius = i < required.Count || rng.NextFloat() > 0.58f ? rng.Range(4.6f, 8.6f) : rng.Range(3f, 4.7f);
-            StampEllipse(y, nodes[i], new Vector2(radius, radius * rng.Range(0.74f, 1.08f)), rng.Range(0f, MathF.Tau), erosion);
+            int j = rng.Int(i + 1);
+            (passages[i], passages[j]) = (passages[j], passages[i]);
         }
         return passages;
     }
@@ -473,9 +403,8 @@ public sealed partial class FiniteReef
     {
         int offset = Index(MinCellX, MinCellZ, y);
         var water = new List<(Vector2 At, uint Key)>();
-        var arena = _arenas[y / Steps];
         for (int cell = 0; cell < Plane; cell++)
-            if (_density[offset + cell] < 0f && (arena is not { } a || Vector2.DistanceSquared(Point(cell), a) >= (ArenaCells + 6f) * (ArenaCells + 6f)))
+            if (_density[offset + cell] < 0f)
                 water.Add((Point(cell), (uint)rng.NextU64()));
         water.Sort(static (a, b) => a.Key.CompareTo(b.Key));
         var reserved = entries.ToList();
@@ -616,7 +545,7 @@ public sealed partial class FiniteReef
 
         // (0.292.0) The shop: a round chamber deep in the rock at the dead end of a very narrow tunnel carved to it from the
         // sea; smaller and nearer where the rock is thin, an alcove only where no tunnel fits at all.
-        if (!AddShopChamber(3f, 3, 7) && !AddShopChamber(2.5f, 2, 7) && !AddAlcove(PoiKind.Shop, 5.2f, 3.6f, 8.4f))
+        if (!AddShopChamber(3f, 3, 7) && !AddShopChamber(2.5f, 3, 7) && !AddAlcove(PoiKind.Shop, 5.2f, 3.6f, 8.4f))
             AddAlcove(PoiKind.Shop, 3.8f, 2.85f, 6f, compact: true);
         if (!AddShelf() && !AddAlcove(PoiKind.TreasureCave, 2.8f, 2.2f, 8.4f))
             AddAlcove(PoiKind.TreasureCave, 2.4f, 2f, 6f, compact: true);
@@ -677,42 +606,6 @@ public sealed partial class FiniteReef
                 continue;
             relief.Add(new Relief(passage.Center, new Vector2(5.3f, 1.85f), MathF.Atan2(side.Y, side.X), -1));
             if (++arches == 4) break;
-        }
-    }
-
-    void KeepRockInView(int y, Vector2[] reserved)
-    {
-        const int DistanceLimit = 8;
-        int offset = Index(MinCellX, MinCellZ, y);
-        var distances = new int[Plane];
-        for (int pass = 0; pass < 24; pass++)
-        {
-            for (int i = 0; i < Plane; i++) distances[i] = _density[offset + i] >= 0f ? 0 : Width + Height;
-            for (int i = Width + 1; i < Plane; i++)
-                distances[i] = Math.Min(distances[i], 1 + Math.Min(distances[i - 1], distances[i - Width]));
-            for (int i = Plane - Width - 2; i >= 0; i--)
-                distances[i] = Math.Min(distances[i], 1 + Math.Min(distances[i + 1], distances[i + Width]));
-
-            int at = -1, widest = DistanceLimit;
-            for (int i = 0; i < Plane; i++)
-            {
-                if (distances[i] <= widest || reserved.Any(p => Vector2.DistanceSquared(p, Point(i)) < 22f)
-                    || _arenas[y / Steps] is { } arena && Vector2.DistanceSquared(arena, Point(i)) < (ArenaCells + 2f) * (ArenaCells + 2f)) continue;
-                at = i;
-                widest = distances[i];
-            }
-            if (at < 0) return;
-            Vector2 center = Point(at);
-            // (In the reef prototype a pillar's outline is broken by noise, a rock rather than a block.)
-            float rough = _crossover is null ? 0f : 0.8f;
-            (int left, int right, int top, int bottom) = TileBounds(center - new Vector2(3), center + new Vector2(3));
-            for (int z = top; z <= bottom; z++)
-            for (int x = left; x <= right; x++)
-            {
-                int i = Index(x, z, y);
-                float pillar = 1.64f - Vector2.Distance(new Vector2(x, z), center) + rough * SdfMath.Noise(new Vector3(x, y, z) / 1.8f, _noiseSeed ^ 0x91e3);
-                if (pillar > 0f) _density[i] = MathF.Max(pillar, _density[i]);
-            }
         }
     }
 

@@ -156,7 +156,7 @@ public partial class TopDownMain
     string CurrentBiomeName(SVec player, float dt)
     {
         if (_map.FinalArena || Sea is not { Finite: { } reef } sea) return DiveForecast.Destination(_id);
-        if (reef.BiomeBlendAt(player, sea.Slice) is not { } blend) return Biomes.Name(sea.BiomeAt(player));
+        var blend = reef.BiomeBlendAt(player, sea.Slice);
         var dominant = blend.Dominant;
         _namedBiome ??= dominant;
         float share = Math.Max(blend.SecondWeight, 1f - blend.SecondWeight);

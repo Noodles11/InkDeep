@@ -148,8 +148,7 @@ public partial class TopDownMain
             var next = DestinationOf(-1);
             bool finite = sea.Finite is not null;
             string below = sea.Finite is { } reef && !Crossover.IsFinale(next)
-                ? reef.BiomeBlendAt(sea.NearestDive(player) ?? player, sea.Slice + 1)?.Dominant.Name
-                    ?? Biomes.Name(reef.BiomeAt(sea.NearestDive(player) ?? player, sea.Slice + 1))
+                ? reef.BiomeBlendAt(sea.NearestDive(player) ?? player, sea.Slice + 1).Dominant.Name
                 : DiveForecast.Destination(next);
             var destination = $"{Crossover.Where(next)} · {below}";
             _seaReview.BelowTitle = destination;

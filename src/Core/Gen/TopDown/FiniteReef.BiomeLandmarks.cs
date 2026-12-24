@@ -86,7 +86,6 @@ public sealed partial class FiniteReef
         if (band > 1)
             foreach (var shaft in DiveSites(band - 1))
                 if (Vector2.DistanceSquared(at, shaft) < 13f * 13f) return false;
-        if (Arena(band) is { } arena && Vector2.DistanceSquared(at, arena.At) < (arena.Radius + 8f) * (arena.Radius + 8f)) return false;
         if (Well(band) is { } well && Vector2.DistanceSquared(at, well.At) < (well.Chamber + 5f) * (well.Chamber + 5f)) return false;
         foreach (var poi in Places(band))
         {
