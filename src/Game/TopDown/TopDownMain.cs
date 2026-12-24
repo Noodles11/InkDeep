@@ -139,6 +139,10 @@ public partial class TopDownMain : Node3D
     VaseView _vases = null!;
     OpticWallView _opticWalls = null!;
     SpeckView _specks = null!;
+    WayDownView _wayDown = null!;
+    LostSwarmView _swarm = null!;
+    /// <summary>The dive won: how long its end has played (s; the summary waits for it).</summary>
+    float _ending;
     FloraView _flora = null!;
     /// <summary>(0.385.0) The Kelp Forest's groves.</summary>
     readonly KelpView _kelp = new();
@@ -632,6 +636,8 @@ public partial class TopDownMain : Node3D
         await Breathe();
         _specks = new SpeckView();
         AddChild(_specks);
+        AddChild(_wayDown = new WayDownView());
+        AddChild(_swarm = new LostSwarmView());
         await Breathe();
         _flora = new FloraView();
         AddChild(_flora);
@@ -984,6 +990,7 @@ public partial class TopDownMain : Node3D
             Growth = _run.Growth.ToDictionary(k => k.Key.ToString(), k => k.Value),
             Gathered = _run.Gathered,
             Banked = _run.Banked,
+            Light = _run.Light.Copy(),
             Luck = _map.Luck,
             Elapsed = _elapsed,
             Foes = _runMobs,
@@ -1113,13 +1120,14 @@ public partial class TopDownMain : Node3D
     /// Saves the level as it stands this very moment, so continuing resumes it exactly (the save's level-start record
     /// stays, to fall back on). Not while she is dying, diving or between levels: then the level's start is kept.
     /// </summary>
-    void SaveMoment()
+    bool SaveMoment()
     {
         // A jelly's dive keeps the moment on her (docs/DIVE.md §1).
-        if (!_persist || _debugRun || (_jelly is { } diver ? diver.Dive : GameSave.Current.Run) is not { } saved) return;
-        if (saved.Cycle != _id.Cycle || saved.Depth != _id.Depth || saved.Level != _id.Level || saved.Lane != _id.Lane || saved.Branch != _id.Branch) return;
-        saved.State = Moment();
-        if (saved.State is null) return;
+        if (!_persist || _debugRun || (_jelly is { } diver ? diver.Dive : GameSave.Current.Run) is not { } saved) return false;
+        if (saved.Cycle != _id.Cycle || saved.Depth != _id.Depth || saved.Level != _id.Level || saved.Lane != _id.Lane || saved.Branch != _id.Branch) return false;
+        // (With no moment to save the last one saved stays: the level's start would give back what she has banked since.)
+        if (Moment() is not { } moment) return false;
+        saved.State = moment;
         saved.Elapsed = _elapsed;
         saved.Foes = _runMobs;
         saved.ShellsCollected = _runShells;
@@ -1127,6 +1135,19 @@ public partial class TopDownMain : Node3D
         saved.LeaksSealed = _runLeaks;
         saved.CoresTaken = _runCores;
         saved.SavedAt = DateTime.Now.ToString("s", CultureInfo.InvariantCulture);
+        return true;
+    }
+
+    /// <summary>
+    /// (0.427.0) What she has banked is hers from now on, whatever becomes of the game: the bank and this very moment go
+    /// to the save together, so the lumens she banked are not in the sea or in her as well. No moment: neither goes.
+    /// </summary>
+    void SaveDeposit()
+    {
+        if (_jelly is not { Dive: { } dive } jelly || !_jellySaved || !SaveMoment()) return;
+        jelly.Lumens += _run.Banked - _bankSaved;
+        dive.Banked = _bankSaved = _run.Banked;
+        GameSave.WriteLater();
     }
 
     /// <summary>This very moment of the level (null while she is dying, diving or between levels, or if it cannot be saved).</summary>
@@ -1851,7 +1872,8 @@ public partial class TopDownMain : Node3D
         await Breathe();
         if (!keepRun || _run is null)
         {
-            _beamOn = true;
+            // (Verification, --dark: her light off from the start.)
+            _beamOn = !OS.GetCmdlineUserArgs().Contains("--dark");
             ResetRunTotals();
             _reefs.Clear();
             _announced.Clear();
@@ -1861,6 +1883,8 @@ public partial class TopDownMain : Node3D
             // Her stat levels bought at the well (WellCard), on every dive of hers.
             if (_jelly is { } levelled)
                 foreach (var (id, level) in levelled.Levels) _run.Levels[id] = level;
+            // (--luck: hers too, for what it gives as she plays and the classes of the pearls she finds.)
+            if (_dbgLuck is { } debugLuck) _run.Levels["luck"] = Mathf.RoundToInt(debugLuck);
             // Her earned achievements are the run's unlocks (the profile's own set: one earned mid-run applies at once).
             _run.Unlocked = _recorder.Profile.Achievements;
             _achievements = new PlaneAchievements(_recorder.Profile, _customSeed);
@@ -1890,6 +1914,7 @@ public partial class TopDownMain : Node3D
                 LoadGrowth(saved.Energy, saved.Growth);
                 _run.Gathered = saved.Gathered;
                 _run.Banked = _bankSaved = saved.Banked;
+                _run.Light = saved.Light.Copy();
                 _run.Refresh();
                 _run.Hp = Mathf.Max(0f, saved.Hp);
                 _run.Shells = saved.Shells;
@@ -1960,7 +1985,7 @@ public partial class TopDownMain : Node3D
         var fresh = new HashSet<string>();
         if (_catalog is not null)
             foreach (string pid in _world.Pearls.Select(q => q.ItemId).Concat(_world.Stands.Where(st => st.Kind == StandKind.Pearl).Select(st => st.ItemId)))
-                if (_catalog.TryGet(pid, out var offered) && offered.Unlock is not null && !_recorder.Profile.SeenItems.Contains(pid)) fresh.Add(pid);
+                if (_catalog.TryGet(pid, out var offered) && offered.Unlock is not null && !_recorder.Profile.SeenItems.Contains(ItemDef.PearlOf(pid))) fresh.Add(pid);
         _recorder.EnterLevel(_world, _id);
         // Back at the moment she left (the save keeps it, should she leave again before saving anew); else the level's
         // start is saved.
@@ -2784,6 +2809,7 @@ public partial class TopDownMain : Node3D
             _sfx.Burning(_world.BeamBurns && !Paused && !_world.Defeated && !_diving, (float)delta);
             // Her swimming while she moves; the danger loop louder with every exclamation mark, fading out once it clears.
             bool live = !Paused && !_world.Defeated && !_diving;
+            _sfx.Banking(live && _world.Banking && !_readingChart && _transition == Transition.None, (float)delta);
             _sfx.Moving(live && _world.Player.Velocity.LengthSquared() > MovingSound * MovingSound, (float)delta);
             _sfx.Danger(live ? _world.Danger / (float)(DangerTuning.Steps - 1) : 0f, (float)delta);
         }
@@ -2809,7 +2835,6 @@ public partial class TopDownMain : Node3D
     void ProcessFrame(double delta)
     {
         _damageEdge.Step((float)delta);
-        TickOralArmHeat((float)delta);
         FitHud();
         StepHudIn((float)delta);
         _hud.ShowClock = _view.ShowClock;
@@ -2949,9 +2974,9 @@ public partial class TopDownMain : Node3D
         }
         if (_dbgDie > 0f && _levelTime > _dbgDie)
         {
-            // Verification: her light spent at once.
+            // Verification: one blow takes all she has.
             _dbgDie = 0f;
-            _world.Player.Hp = 0f;
+            _world.DebugEnd();
         }
         // The pause menu holds the sea still (and the clock): only the views go on, so she still moves in place.
         StepMenu(dt);
@@ -3036,20 +3061,19 @@ public partial class TopDownMain : Node3D
                 if (e.Type is PlaneEventType.MobHit or PlaneEventType.MobDefeated or PlaneEventType.BossHit or PlaneEventType.VaseHit && e.Direction != default)
                 {
                     if (e.Type is PlaneEventType.BossHit or PlaneEventType.VaseHit) _combat.Flares(e.Position, Outline(e), e.Direction, e.Type == PlaneEventType.VaseHit ? 1f : e.Size / PlaneCombatTuning.ShotDamage);
-                    // A creature struck: a kick (once a step, however many it struck; its freeing has its own sound below).
-                    // Anything else (a boss, a vase): a squishy pop.
+                    // One wet hit and one harder crack at most per step. A creature freed has its own sound below.
                     if (e.Type == PlaneEventType.MobHit)
                     {
                         if (!kicked)
                         {
                             kicked = true;
-                            _sfx.PlayKick();
+                            _sfx.PlayHit();
                         }
                     }
                     else if (e.Type != PlaneEventType.MobDefeated && !struck)
                     {
                         struck = true;
-                        _sfx.PlayStrike(-6f);
+                        _sfx.PlayHit(hard: true);
                     }
                     // Struck: the screen shakes a little, more for a harder hit.
                     if (e.Type is PlaneEventType.MobHit or PlaneEventType.MobDefeated) _camera.Shake(Mathf.Clamp(0.08f + 0.006f * e.Size, 0.08f, 0.22f));
@@ -3101,7 +3125,6 @@ public partial class TopDownMain : Node3D
                     _camera.Shake(0.04f + 0.2f * big);
                     _haptics.Pulse(0.05f + 0.6f * big, 0.5f * big, 0.04f + 0.12f * big);
                 }
-                else if (e.Type == PlaneEventType.OralArmSnapped) ShowOralArmSnap(e);
                 else if (e.Type == PlaneEventType.GrenadeBurst)
                 {
                     bool reduced = _view.ReducedMotion;
@@ -3209,9 +3232,10 @@ public partial class TopDownMain : Node3D
                     _haptics.Pulse(0.35f, 0.3f, 0.14f);
                     _sfx.PlayDash();
                 }
-                // A mob waking (a murkling lit long enough or struck, another mob noticing her): its muffled cry, fainter the
-                // farther off it is.
-                else if (e.Type is PlaneEventType.MurklingWoke or PlaneEventType.MobNoticed && Heard(e.Position) is float wakeDb)
+                // Murklings roar on waking. Other creatures keep their own cry.
+                else if (e.Type == PlaneEventType.MurklingWoke && Heard(e.Position) is float roarDb)
+                    _sfx.PlayMurklingRoar(-4f + roarDb);
+                else if (e.Type == PlaneEventType.MobNoticed && Heard(e.Position) is float wakeDb)
                     _sfx.PlayWake(-4f + wakeDb);
                 // A murkling emerging: a bloop (once a step), fainter the farther off it is.
                 else if (e.Type == PlaneEventType.MurklingEmerged && !emerged && Heard(e.Position) is float emergeDb)
@@ -3221,6 +3245,7 @@ public partial class TopDownMain : Node3D
                 }
                 else if (e.Type == PlaneEventType.PlayerHit)
                 {
+                    _sfx.PlayHurt();
                     ShowHitDirection(e);
                     _hud.Hurt();
                     _bell.Splatter(e.Direction, e.Size / Mathf.Max(_world.Run.MaxHp, 1f));
@@ -3263,7 +3288,8 @@ public partial class TopDownMain : Node3D
                 // Lumens banked at a spring: a soft chime as she lets go (0.420.0: no number, the spring's light tells it).
                 else if (e.Type == PlaneEventType.LumensBanked)
                 {
-                    _sfx.PlayPitched("bell_ring", 1.5f, -12f);
+                    _sfx.PlayBanked();
+                    SaveDeposit();
                     if (_captureDir is not null) GD.Print($"Banked {e.Size:0.00} at frame {_frame}");
                 }
                 else if (e.Type is PlaneEventType.ShotPopped or PlaneEventType.FastShotImpact) _combat.EndShot(e, _world.Player.Position);
@@ -3414,12 +3440,6 @@ public partial class TopDownMain : Node3D
                     _sfx.PlayAt("pop", new Vector3(e.Position.X, LevelMap.SwimBand, e.Position.Y), -4f);
                     _camera.Shake(0.27f);
                 }
-                else if (e.Type == PlaneEventType.HollowMoonSnap)
-                {
-                    var end = e.Position + e.Direction * e.Size;
-                    _swells.AddRing(new Vector2(end.X, end.Y), 1f, 1.4f, 0.24f, snap: 3f);
-                    _sfx.PlayAt("snap", new Vector3(end.X, LevelMap.SwimBand, end.Y), -6f);
-                }
                 else if (e.Type == PlaneEventType.BossStagger) _camera.Shake(0.45f);
                 else if (e.Type == PlaneEventType.BossSnap) _camera.Shake(0.35f);
                 else if (e.Type == PlaneEventType.BossDefeated)
@@ -3436,8 +3456,8 @@ public partial class TopDownMain : Node3D
                 else if (e.Type == PlaneEventType.BossFreed)
                 {
                     _camera.Shake(0.4f);
-                    string name = _world.Boss?.Spec.Name ?? PlaneBossTuning.Name;
-                    Say(_world.Boss?.HollowMoon is null ? $"{name} is freed!" : $"{name} defeated");
+                    // (The Moon's end is the swarm coming out of it: no words.)
+                    if (_world.Boss?.HollowMoon is null) Say($"{_world.Boss?.Spec.Name ?? PlaneBossTuning.Name} is freed!");
                 }
             }
         }
@@ -3460,11 +3480,16 @@ public partial class TopDownMain : Node3D
             BeginDying();
             return;
         }
-        if (_world.RunWon)
+        if (_world.RunWon && !Paused)
         {
-            _boss.Sync(_world, dt);
-            BeginRunEnd(victory: true);
-            return;
+            // (0.428.0) The swarm comes out of the Moon first (LostSwarmView), the sea held still; a press after 2 s goes on.
+            if (_ending == 0f) _confirmLatched = true;
+            _ending += dt;
+            if (_ending > LostSwarmView.EndSeconds || Confirmed() && _ending > 2f)
+            {
+                BeginRunEnd(victory: true);
+                return;
+            }
         }
         // In a light spring with energy to lay: the upgrade drawer (PlaneGrowth.cs) when she presses the action button
         // (0.149.0; no longer opened on her way in), its prompt on the HUD meanwhile.
@@ -3537,6 +3562,8 @@ public partial class TopDownMain : Node3D
         Guard("vases", () => _vases.Sync(dt));
         Guard("optic walls", () => _opticWalls.Sync());
         Guard("specks", () => _specks.Sync(_world));
+        Guard("way down", () => _wayDown.Sync(_world, Sea, _seaW, _camera.Camera, dt));
+        Guard("lost swarm", () => _swarm.Sync(_world, Sea, _seaW, _camera.Camera, _seed.Value, Crossover.DepthOf(_id), _bell.Beats, dt));
         Guard("flora", () => _flora.Sync(_world, dt));
         Guard("pockets", () => _pockets.Sync(_world, dt));
         Guard("fauna", () => _fauna.Sync(_world, _blight, dt));
@@ -4007,6 +4034,7 @@ public partial class TopDownMain : Node3D
     {
         ResetMenu();
         _accumulator = 0;
+        _ending = 0f;
         AddToRun();
         if (victory)
         {
@@ -4033,8 +4061,6 @@ public partial class TopDownMain : Node3D
             ("Pearls absorbed", $"{_run!.Items.Count}"),
             ("Seed", _seed.ToString()),
         };
-        // Her light gone out: all she gathered this dive less what she banked is lost with her (0.256.0).
-        if (!victory) stats.Insert(stats.FindIndex(s => s.Item1 == "Shells collected") + 1, ("Lumens lost", $"{Math.Max(0f, _run!.Gathered - _run.Banked):0.00}"));
         _runEndSplash = true;
         string finaleBoss = _world.Boss?.Spec.Name ?? HollowMoonBoss.Name;
         string? finaleTitle = victory ? "Dive complete" : _map.FinalArena ? $"{finaleBoss} ended the dive" : null;
@@ -4051,7 +4077,9 @@ public partial class TopDownMain : Node3D
                 victory ? $"{diver.Name} defeated {finaleBoss}." : "Her next dive starts at the top of the reef.");
         }
         else _splash.Fill(finaleTitle ?? "The corruption took Clementine", stats,
-            victory ? $"Clementine defeated {finaleBoss}." : "Her meter filled with ink. Everything she carried is lost.");
+            victory ? $"Clementine defeated {finaleBoss}." : "Everything she carried is lost.");
+        // Where her light came from and went (0.427.0), and what ended her.
+        _splash.Balance(_run.Light, victory ? null : _run.Light.Ending());
         if (_captureDir is not null) GD.Print($"{(victory ? "Dive complete" : "Dive failed")} at frame {_frame}");
         OpenSplash();
     }
@@ -4516,7 +4544,6 @@ public partial class TopDownMain : Node3D
     {
         _growth.Close();
         _fireBlocked = true;
-        LatchSnapArm();
     }
 
     /// <summary>Her light as set by hand in the F1 menu (null: her pearls make it).</summary>
@@ -4530,7 +4557,6 @@ public partial class TopDownMain : Node3D
         _debug.Close();
         // The click that closed the menu must not fire a shot.
         _fireBlocked = true;
-        LatchSnapArm();
     }
 
     /// <summary>
@@ -4633,7 +4659,6 @@ public partial class TopDownMain : Node3D
         _pause.Close();
         // The click that closed the menu must not fire a shot.
         _fireBlocked = true;
-        LatchSnapArm();
     }
 
     /// <summary>The ink overlay (0.282.0): it floods in while a menu is open and draws back after; the frame pass blurs
@@ -4988,11 +5013,9 @@ public partial class TopDownMain : Node3D
             input.Aim = to.LengthSquared() > 1e-4f ? System.Numerics.Vector2.Normalize(to) : default;
             input.Fire = held && !_fireBlocked;
         }
-        var cursorAim = input.Aim;
         bool firing = _world.Options.Shots && (input.Fire || releasingShot);
         if (_view.AimAssist && (input.Beam || input.Lance || firing))
             input.Aim = _world.AssistAim(input.Aim, assistStrength, includeClinging: firing);
-        ReadOralArmInput(ref input, _pad ? input.Aim : cursorAim);
         return input;
     }
 
@@ -5265,7 +5288,7 @@ public partial class TopDownMain : Node3D
         input.Aim = target is { } at && System.Numerics.Vector2.DistanceSquared(at, from) > 1e-4f ? System.Numerics.Vector2.Normalize(at - from) : _world.Player.Aim;
         if (_dbgSweep) input.Aim = new System.Numerics.Vector2(Mathf.Cos(_world.Time * 1.4f), Mathf.Sin(_world.Time * 1.4f));
         // With Pearl Diver, let go once the pearl is fully charged.
-        input.Fire = !(_world.Run.Loadout.Shot.Charge && _world.Player.Charge >= PlaneCombatTuning.ChargeSeconds);
+        input.Fire = !(_world.Run.Loadout.Shot.Charge && _world.Player.Charge >= _world.ChargeTime);
         input.Beam = !_dbgShoot;
         return true;
     }

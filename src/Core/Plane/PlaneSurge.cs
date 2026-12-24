@@ -167,7 +167,7 @@ public sealed partial class PlaneWorld
         surge.Power = (1f + (SurgeTuning.FocusDamage - 1f) * focus) * (1f + (PlaneCombatTuning.MinigunMax - 1f) * p.Spin) * MathF.Sqrt(cone);
 
         {
-            float shot = PlaneCombatTuning.ShotDamage * spec.DamageMult * DamageScale;
+            float shot = PlaneCombatTuning.ShotDamage * spec.DamageMult * DamageScale * SparkScale;
             float strike = shot / ShotInterval * SurgeTuning.Dps * Dt * (1f + (SurgeTuning.FocusDamage - 1f) * focus) * cone;
             StrikeWithSurge(surge, strike, spec);
         }
@@ -180,7 +180,7 @@ public sealed partial class PlaneWorld
             if (_surgeBurst <= 0f)
             {
                 _surgeBurst += SurgeTuning.BurstEvery;
-                float shot = PlaneCombatTuning.ShotDamage * spec.DamageMult * DamageScale;
+                float shot = PlaneCombatTuning.ShotDamage * spec.DamageMult * DamageScale * SparkScale;
                 BurstSurge(surge, width, shot * PlaneCombatTuning.BurstDamage);
             }
         }

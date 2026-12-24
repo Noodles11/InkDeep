@@ -421,12 +421,6 @@ public partial class CameraRig : Node3D
         if (count > 0) SetWaterParameter(SN.Of("heats"), heats);
     }
 
-    public void SetOralArmHeat(Vector4 heat, Vector2 direction)
-    {
-        SetWaterParameter(InkDeep.Game.Fx.SN.Of("oral_arm_heat"), heat);
-        SetWaterParameter(InkDeep.Game.Fx.SN.Of("oral_arm_heading"), direction);
-    }
-
     /// <summary>The currents' shimmer (CurrentView): the map of them over her plane, and each one's roll and strength.</summary>
     public void SetCurrents(Texture2D? map, Vector2[] flows, int count, float span = InkDeep.Core.Gen.TopDown.LevelMap.Seeded)
     {

@@ -731,8 +731,8 @@ there.
   swims in is put back at its edge, and one clinging to her is thrown off as she enters (`WardSprings`). Their throws and spikes still fly through it.
 - **Found by swimming over it** (0.91.0, `LightSpring.Found`, `SpringFound`): the first time she is inside it, a burst of
   sparkles, and the maps mark it. (0.420.0: its light shows from the start.)
-- When she lets go of the button (or reaches half a lumen) it raises `LumensBanked` with the amount of that streak: a
-  soft bell.
+- She hears a soft stream while she banks lumens. When she lets go, leaves the spring or reaches the reserve,
+  `LumensBanked` reports the amount deposited and a single chime confirms the transfer (0.429.0).
 - Visuals (`SpringView`, 0.420.0; before, a slanting god ray, a ringed emblem, a count and a bar):
   - **The circle of light** is the way to her next upgrade: an eclipse the other way round. A disc of light as wide as the
     spring slides in over it from the north-west, and only where it stands over the spring is lit; the lit share of the

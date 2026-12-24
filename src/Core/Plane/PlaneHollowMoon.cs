@@ -9,7 +9,7 @@ using InkDeep.Core.Saves;
 
 namespace InkDeep.Core.Plane;
 
-public enum HollowMoonAttack { Volley, Summon, Recall, MirrorVolley, MirrorSnap }
+public enum HollowMoonAttack { Volley, Summon, Recall, MirrorVolley }
 
 public sealed class HollowMoonState
 {
@@ -19,12 +19,12 @@ public sealed class HollowMoonState
     public Vector2 Velocity, Aim = Vector2.UnitY;
     public Vector2 WaveOrigin { get; internal set; }
     public HollowMoonAttack Attack;
-    public float WaveRadius = -1f, TimeLeft, SnapFlash;
+    public float WaveRadius = -1f, TimeLeft;
     public bool Illuminated;
     public readonly List<List<Vector2>> Paths = new();
     internal float OrbitSign = 1f, ReverseAfter, CircleTime;
     internal int CircleSign;
-    internal bool WaveHit, MirrorArm;
+    internal bool WaveHit;
     internal int MirrorCount = 1, LastVolley = 1;
     internal long PhaseChanged = -1;
     internal ShotSpec Shot = new();
@@ -129,10 +129,9 @@ public sealed partial class PlaneWorld
             Events.Add(new PlaneEvent(PlaneEventType.BossLanded, boss.Position, Vector2.Zero));
         }
         StepHollowMoonWave(moon);
-        moon.SnapFlash = MathF.Max(0f, moon.SnapFlash - Dt);
 
         if (boss.Act == BossAct.Telegraph && (moon.Attack is HollowMoonAttack.Summon or HollowMoonAttack.Recall
-            or HollowMoonAttack.MirrorSnap or HollowMoonAttack.MirrorVolley))
+            or HollowMoonAttack.MirrorVolley))
             moon.Velocity = Vector2.Zero;
         else OrbitHollowMoon(boss, moon);
 
@@ -149,14 +148,11 @@ public sealed partial class PlaneWorld
                 case HollowMoonAttack.Recall:
                     RecallHollowMoonInk(moon);
                     break;
-                case HollowMoonAttack.MirrorSnap:
-                    SnapHollowMoon(boss, moon);
-                    break;
                 default:
                     ThrowHollowMoonInk(boss, moon);
                     break;
             }
-            float opening = moon.Attack is HollowMoonAttack.MirrorSnap or HollowMoonAttack.MirrorVolley ? 1.8f
+            float opening = moon.Attack == HollowMoonAttack.MirrorVolley ? 1.8f
                 : moon.Attack == HollowMoonAttack.Recall ? 1.25f : 0.85f / moon.Rate;
             SetHollowMoonAct(boss, moon, BossAct.Window, opening);
             return;
@@ -166,7 +162,6 @@ public sealed partial class PlaneWorld
         {
             2 when !Murklings.Exists(m => m.Alive && m.SummonedByHollowMoon) => HollowMoonAttack.Summon,
             3 when moon.Paths.Exists(path => path.Count > 1) => HollowMoonAttack.Recall,
-            4 when moon.MirrorArm => HollowMoonAttack.MirrorSnap,
             4 => HollowMoonAttack.MirrorVolley,
             _ => HollowMoonAttack.Volley,
         };
@@ -380,29 +375,10 @@ public sealed partial class PlaneWorld
         }
     }
 
-    void SnapHollowMoon(PlaneBoss boss, HollowMoonState moon)
-    {
-        moon.SnapFlash = 0.24f;
-        var tip = boss.Position + moon.Aim * HollowMoonBoss.SnapReach;
-        if (Geo.SegmentDistance(Player.Position, boss.Position, tip) < Radius + 0.4f)
-        {
-            var away = SafeNormalize(Player.Position - boss.Position);
-            if (HurtPlayer(12f, away, DamageSource.HollowMoon)) Push(away * 8f);
-        }
-        Events.Add(new PlaneEvent(PlaneEventType.HollowMoonSnap, boss.Position, moon.Aim, HollowMoonBoss.SnapReach));
-    }
-
     void RememberHollowMoonAttacks()
     {
         if (Boss?.HollowMoon is not { } moon) return;
         foreach (var e in Events)
-        {
-            if (e.Type == PlaneEventType.Shot)
-            {
-                moon.MirrorArm = false;
-                moon.LastVolley = Math.Clamp((int)e.Size, 1, HollowMoonBoss.MaxVolley);
-            }
-            else if (e.Type == PlaneEventType.OralArmSnapped) moon.MirrorArm = true;
-        }
+            if (e.Type == PlaneEventType.Shot) moon.LastVolley = Math.Clamp((int)e.Size, 1, HollowMoonBoss.MaxVolley);
     }
 }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
 
 namespace InkDeep.Core.Plane;
 
@@ -21,8 +22,8 @@ public static class CrabTuning
     public const float Tithe = 0.25f;
     /// <summary>Under this share of her health, Molten Carapace's shots pierce and do Molten more.</summary>
     public const float MoltenBelow = 0.5f, Molten = 1.6f;
-    /// <summary>Severed Nerve's strand circles her this far out, this fast (radians a second).</summary>
-    public const float NerveOut = 1.6f, NerveSpin = 2.4f;
+    /// <summary>Severed Nerve's strand circles her this far out, this fast (radians a second), and stings what comes within NerveWidth of it for NerveShare of a shot, once every NerveEvery (s).</summary>
+    public const float NerveOut = 1.6f, NerveSpin = 2.4f, NerveWidth = 0.14f, NerveShare = 0.3f, NerveEvery = 0.4f;
     /// <summary>Last Light's flood of light, and how long she cannot be hurt after it.</summary>
     public const float LastLightReach = 12f, LastLightShield = 1.5f;
 }
@@ -50,11 +51,14 @@ public sealed partial class PlaneWorld
     {
         if (Run.Catalog is not { } catalog) return;
         var side = new Vector2(-facing.Y, facing.X);
-        var best = PlaneRun.InPlay.Where(id => Run.CanOffer(id) && catalog.TryGet(id, out var item) && item.Quality >= 3).ToList();
-        for (int i = 0; i < 2 && best.Count > 0; i++)
+        string first = "";
+        for (int i = 0; i < 2; i++)
         {
-            string item = Run.Pick(best, rng);
-            best.Remove(item);
+            // (Never a Common one: she pays with a part of her max health.)
+            string? item = Run.Draw(rng, c => PlaneRun.InPlay.Where(id => id != first && Run.CanOffer(id, c) && catalog.TryGet(id, out var it) && it.Quality >= 3).ToList(),
+                least: PearlClass.Rare);
+            if (item is null) return;
+            first = ItemDef.PearlOf(item);
             Stands.Add(new ShopStand { Kind = StandKind.Deal, ItemId = item, Position = room.Position + side * (i == 0 ? -CrabTuning.Slot : CrabTuning.Slot) });
         }
     }
@@ -97,7 +101,7 @@ public sealed partial class PlaneWorld
     void PayDeal()
     {
         Run.TakeCut();
-        Player.Hp = MathF.Min(Player.Hp, Run.MaxHp);
+        SetLight(MathF.Min(Player.Hp, Run.MaxHp), LightUse.Cut);
         Events.Add(new PlaneEvent(PlaneEventType.ClawCut, Player.Position, Vector2.Zero));
     }
 
@@ -122,7 +126,7 @@ public sealed partial class PlaneWorld
         var p = Player;
         if (p.Hp > 0f || _lastLightSpent || !Has("lastLight")) return;
         _lastLightSpent = true;
-        p.Hp = 1f;
+        SetLight(1f, LightUse.Healed);
         p.ShieldTimer = CrabTuning.LastLightShield;
         LightDots(p.Position, CrabTuning.LastLightReach, 3f);
         Events.Add(new PlaneEvent(PlaneEventType.LastLight, p.Position, Vector2.Zero));

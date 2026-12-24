@@ -60,7 +60,7 @@ public partial class ActivePearlView : Control
             _id = null;
             return;
         }
-        if (item.Id != _id) Take(item, ready);
+        if (item.Key != _id) Take(item, ready);
         if (ready && !_ready) _flash = 1f;
         _ready = ready;
         _time += dt;
@@ -76,6 +76,8 @@ public partial class ActivePearlView : Control
         _pearl.SetShaderParameter(SN.Of("grey"), 1f - _colour);
         _pearl.SetShaderParameter(SN.Of("flash"), 0.85f * _flash);
         _pearl.SetShaderParameter(SN.Of("spin"), _time);
+        // (At rest on the bar it does not flash: a flash there says it can be used again.)
+        _pearl.SetShaderParameter(SN.Of("class_flash"), look > 0f ? PearlMaterials.FlashRate(item.Class) : 0f);
 
         _light.Visible = _text.Visible = look > 0f;
         if (look <= 0f) return;
@@ -91,15 +93,20 @@ public partial class ActivePearlView : Control
 
     void Take(ItemDef item, bool ready)
     {
-        _id = item.Id;
+        _id = item.Key;
         _ready = ready;
         _colour = ready ? 1f : 0f;
         _flash = 0f;
-        _face.Material = _pearl = PearlMaterials.Flat(item.Pearl);
+        _face.Material = _pearl = PearlMaterials.Flat(item.Pearl, item.Class);
         ClamRoomView.Colour(item, _glow);
         foreach (var child in _text.GetChildren()) child.QueueFree();
         Line(item.Name, 34, new Color(1f, 0.93f, 0.85f));
         if (!string.IsNullOrEmpty(item.Tagline)) Line(item.Tagline, 18, new Color(0.78f, 0.86f, 0.88f));
+        if (item.Modifier is { } m)
+        {
+            Line(item.Class.ToString().ToUpperInvariant(), 16, PearlMaterials.ClassColour(item.Class));
+            Line($"{m.Name}: {ItemCaption.Modifier(m)}", 22, PearlMaterials.ClassColour(item.Class));
+        }
         foreach (string line in ItemCaption.Describe(item)) Line(line, 20, new Color(0.9f, 0.98f, 0.94f));
     }
 

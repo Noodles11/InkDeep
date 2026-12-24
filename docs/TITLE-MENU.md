@@ -120,7 +120,8 @@ In the drawers (`DrawerStyle`, shared with the game's pause menu and the bay's m
   is one, and is then first and focused. **Play** shows her save slots (0.297.0): the sea goes under the game's ink
   overlay (the pause menu's and the upgrade popup's blur and dark flooding in from the edges, `ink_overlay.gdshader`,
   `ink_flood.gdshaderinc`) and the slots stand over it as cards, a row in the middle of the page on the upgrade popup's
-  radial shadow (no drawer: docs/DIVE.md §1, docs/GAME.md §9). Choosing a slot (or Back) fades the cards and the
+  radial shadow (no drawer: docs/DIVE.md §1, docs/GAME.md §9). The goal of a dive stands under the page's title
+  (0.428.0): "Find your lost swarm. Dive to Depth 11 and cleanse the Hollow Moon's pearl." Choosing a slot (or Back) fades the cards and the
   overlay draws back the same way, the sea sharp again, before she dives in. (The dive to the slots and the jellies
   floating in the sea are gone.)
 

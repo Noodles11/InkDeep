@@ -255,7 +255,8 @@ names and looks below are their design; as built, each fight is in her depth's b
 
 - **A mandarin dragonet,** small and slow, hopping on her fins. Her natural pattern is swirls of orange and electric
   blue, so vivid the bay half-suspects she is still corrupted. Natural brilliance next to the Leak's wrong brightness.
-- **Her story.** She is one of the tank's escapees, who came out already changed, and she doesn't know it. To her it's
+- **Her story.** (Open since 0.428.0: the aquarium she came from is no longer in the story, THEME-BIBLE §4.1, and she has
+  no new one yet.) She is one of the tank's escapees, who came out already changed, and she doesn't know it. To her it's
   half a dream: *"Before the sea I lived somewhere small. The sun never moved. Food fell like snow."*
 - **Her name:** the reef doesn't know her, so it can only name her species. She names herself in the bay:
   *"Bubbles. That's the sound the sky made when it looked at me."* Played straight and sad, never as a joke (the
@@ -310,8 +311,8 @@ names and looks below are their design; as built, each fight is in her depth's b
 | Read-at-Range | Every boss carries all three tells: one dominant mutation, the ink look, the drip. Fennel's whole fight turns on the drip giving him away. |
 | Freeing | Each melts back and goes home; Bubbles' fight is a freeing in five steps. |
 | Warmth | None glows; Bubbles' colours are pigment, not light. |
-| Never-Wink | The tank shows only in Bubbles' half-dreams and Tull's late line, both at Depth 4 or after, played straight. |
-| Two-Breaks | Only the boss-awakening dip. The homecoming holds the camera still. |
+| Never-Wink | No joke about the dark. (Bubbles' half-dreams and Tull's late line still speak of the tank: §8.1.) |
+| One-Break | Only the boss-awakening dip. The homecoming holds the camera still. |
 | Sadness | The bay starts empty and fills one neighbour at a time; the folk get stranger and sadder the farther out. |
 
 ## 10. How it is built

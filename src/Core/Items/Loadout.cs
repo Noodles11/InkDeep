@@ -103,6 +103,23 @@ public sealed class Loadout
 
     public int Count(string itemId) => Copies.GetValueOrDefault(itemId);
 
+    readonly Dictionary<Boost, float> _boosts = new();
+
+    /// <summary>What her pearls' modifiers add to a number, all together, within its limit.</summary>
+    public float Boosted(Boost boost) => _boosts.TryGetValue(boost, out float v) ? MathF.Min(v, boost switch
+    {
+        Boost.Damage => 2f,
+        Boost.Wait => 0.6f,
+        Boost.Cost => 0.9f,
+        _ => float.PositiveInfinity,
+    }) : 0f;
+
+    /// <summary>The most a shot grows by its bounces, and by the creatures it has passed (each on its own).</summary>
+    public const float GrowthMost = 3f;
+
+    /// <summary>A shot's damage after so many bounces, or creatures passed (×).</summary>
+    public float Growth(Boost each, int times) => MathF.Min(GrowthMost, 1f + Boosted(each) * times);
+
     public bool Has(string synergyOrTransformation) =>
         Synergies.Contains(synergyOrTransformation) || Transformations.Contains(synergyOrTransformation);
 
@@ -126,9 +143,13 @@ public sealed class Loadout
         // copy of a unique one (never offered, but a debug grant or an old save could hold one) adds nothing.
         var bundles = new List<EffectBundle>();
         var copies = new Dictionary<string, int>();
+        var boosts = new Dictionary<Boost, float>();
         foreach (var item in owned)
         {
             int n = copies[item.Id] = copies.GetValueOrDefault(item.Id) + 1;
+            // (Every copy that counts brings its own modifier.)
+            if (item.Modifier is { } modifier && (n == 1 || !item.Unique))
+                foreach (var (boost, by) in modifier.Boosts) boosts[boost] = boosts.GetValueOrDefault(boost) + by;
             if (n == 1) bundles.Add(item);
             else if (!item.Unique) bundles.Add(item.Stack ?? item);
         }
@@ -162,6 +183,7 @@ public sealed class Loadout
         }
         foreach (var s in synergies) loadout.Synergies.Add(s.Id);
         foreach (var (id, n) in copies) loadout.Copies[id] = n;
+        foreach (var (boost, by) in boosts) loadout._boosts[boost] = by;
         foreach (var t in transformations) loadout.Transformations.Add(t.Id);
         return loadout;
     }

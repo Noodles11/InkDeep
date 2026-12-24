@@ -27,7 +27,8 @@ landmarks can be pinned for a return visit. See [Biomes](BIOMES.md) for the habi
   (`Dives.StartOf`, `LevelId.FirstRun`), and the tutorial's code is gone. A dive saved before 0.132.0 takes up at the
   depth she saw, at its start.
 - **The finale.** In a new run a shaft at Depth 10 sweeps 21 m down to the dark Depth 11 arena. Clementine wakes
-  the Hollow Moon with light or by touching it. Defeating it ends the run in victory, and losing the last light
+  the Hollow Moon with light or by touching it. Defeating it ends the run in victory: its ink runs off, her lost swarm
+  rises past her for about 8.5 s (0.428.0, GAME.md §2), and then the summary shows. Losing the last light
   pip ends it in defeat. Both clear the suspended run and show the result. Use `--run-depth=10` or
   `--run-depth=11` to jump to either depth in a verification run. Legacy saves keep the Silent Reef and its
   63 m descent.
@@ -44,10 +45,12 @@ landmarks can be pinned for a return visit. See [Biomes](BIOMES.md) for the habi
   in the centre and dissolves in a growing ordered dither. Once it is fully gone, the summary fades in
   (`TopDownMain.Death`, 0.171.0). The summary shows how deep she reached, what
   she lost and kept, the reefs she crossed (and the havens among them), the leaks she sealed, the light she freed
-  (creatures and cores taken) and her shells. What she carried is lost, what is banked and always hers stays, and the
-  next dive starts at the top again. (Verification: `--dbg-die=seconds` spends her light that long onto the reef.)
+  (creatures and cores taken) and her shells, and the balance of her light (0.427.0, GAME.md §8). What she carried is lost, what is banked and always hers stays, and the
+  next dive starts at the top again. (Verification: `--dbg-die=seconds` has one blow take all her light that long onto the reef.)
 - **The save** (`SaveCodec`, version 3) keeps the dive where it stands: its seed, the reef she is on (with its lane),
-  the reefs she has been on, the moment she left (resumed exactly), and the dive's totals for its summary. The graph
+  the reefs she has been on, the moment she left (resumed exactly), and the dive's totals for its summary. The moment is
+  also saved each time she banks lumens (0.427.0); dying, diving or between levels the last one saved is kept. If the
+  game was closed in the middle of writing, the save is read from its temporary file. The graph
   itself is made again from the seed. A save from before the graph takes up at the start of the same row's first reef
   (lane 0), all else it carried kept: the moment it held was of a level no longer made the same.
 

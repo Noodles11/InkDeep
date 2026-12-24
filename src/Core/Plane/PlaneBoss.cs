@@ -531,9 +531,6 @@ public sealed partial class PlaneWorld
             ExitOpen = Corruption is null || ArenaCleansed >= CorruptionTuning.ArenaToOpen;
             if (ExitOpen && Corruption is not null) Events.Add(new PlaneEvent(PlaneEventType.CrackOpened, ArenaCenter, Vector2.Zero));
         }
-        var offer = PlaneRun.InPlay.Where(id => Run.CanOffer(id) && Pearls.All(q => q.ItemId != id || q.Taken)).ToList();
-        var boss_ = offer.Where(id => Run.Catalog!.TryGet(id, out var item) && item.Pools.Contains("boss")).ToList();
-        var pick = boss_.Count > 0 ? boss_ : offer;
         var pearlAt = boss.PearlAt;
         boss.LeapFrom = boss.Position;
         if (IsDrippus(boss)) ReleaseSwallowed(boss);
@@ -556,7 +553,7 @@ public sealed partial class PlaneWorld
         }
         // Its pearl, cleansed, is the reward (every boss's rule, docs/CORRUPTION.md): it stays exactly where it sat as
         // the creature moves away from under it, for Clementine to take.
-        if (pick.Count > 0) Pearls.Add(new PlanePearl { ItemId = Run.Pick(pick, _bossRng), Position = pearlAt, Placed = true });
+        if (Run.Draw(_bossRng, BossOffer) is { } found) Pearls.Add(new PlanePearl { ItemId = found, Position = pearlAt, Placed = true });
         Stats.BossesFreed++;
         Events.Add(new PlaneEvent(PlaneEventType.BossFreed, boss.Position, Vector2.Zero));
         // A great cave's leak was the boss: freed, it is sealed.
@@ -1334,6 +1331,8 @@ public sealed partial class PlaneWorld
                 if (shot.HollowMoon is not null) shot.Life = 0f;
             foreach (var mob in Murklings)
                 if (mob.SummonedByHollowMoon) mob.Alive = false;
+            // (The sim stands still from here on: nor does it shade her light any longer.)
+            GatherBodies();
         }
         Bombs.RemoveAll(b => b.FromBoss);
         if (IsDrippus(boss)) FreeDrippus(boss);

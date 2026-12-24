@@ -160,6 +160,7 @@ public sealed partial class PlaneWorld
             return;
         }
         if (shot.BouncesLeft > 0) shot.BouncesLeft--;
+        Bounced(shot);
         if (Vector2.Dot(shot.Velocity, n) < 0f) shot.Velocity -= 2f * Vector2.Dot(shot.Velocity, n) * n;
     }
 

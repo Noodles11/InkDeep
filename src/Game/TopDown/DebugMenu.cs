@@ -392,7 +392,7 @@ public partial class DebugMenu : Control
     /// <summary>The pearl boxes follow what she carries.</summary>
     public void Refresh(PlaneRun run)
     {
-        foreach (var (id, check) in _pearls) check.SetPressedNoSignal(run.Items.Contains(id));
+        foreach (var (id, check) in _pearls) check.SetPressedNoSignal(run.Items.Exists(held => ItemDef.PearlOf(held) == id));
     }
 
     void BuildPearls()

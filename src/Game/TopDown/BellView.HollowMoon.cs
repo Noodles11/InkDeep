@@ -11,6 +11,9 @@ public partial class BellView
     public bool HollowMoon { get; init; }
     public float HollowMoonScale { get; init; } = 1f;
     Vector4 _moonGonads = Vector4.One;
+    /// <summary>Freed, its ink runs off: how much of it is gone (0..1), and how long that takes (s).</summary>
+    float _moonGone;
+    const float MoonGoing = 3.2f;
     readonly BossSurfaces _moonSurface = new();
     int[] _moonRibbonIndices = System.Array.Empty<int>();
 
@@ -48,31 +51,14 @@ public partial class BellView
         _bellMaterial.SetShaderParameter("illuminated", moon.Illuminated);
         float warning = boss.Act == BossAct.Telegraph && !summoning ? Mathf.SmoothStep(0f, boss.TelegraphLength, boss.ActTime) : 0f;
         _bellMaterial.SetShaderParameter("warning", warning);
+        _moonGone = boss.Freed ? Mathf.MoveToward(_moonGone, 1f, dt / MoonGoing) : 0f;
+        _bellMaterial.SetShaderParameter("gone", _moonGone);
+        _strandMaterial.SetShaderParameter("gone", _moonGone);
         _strandMaterial.SetShaderParameter("illuminated", moon.Illuminated);
         _strandMaterial.SetShaderParameter("summoning", summoning ? Mathf.SmoothStep(0f, 0.5f, boss.ActTime) : 0f);
         _strandMaterial.SetShaderParameter("charge_time", boss.ActTime);
         _calm = 0.72f;
         StepStrands(dt, dt > 0f ? (_pulse - before) / dt : 0f, false);
-        PoseHollowMoonSnap(moon);
         if (camera is not null) DrawStrands(camera.GlobalPosition);
-    }
-
-    void PoseHollowMoonSnap(HollowMoonState moon)
-    {
-        _snappingArm = -1;
-        if (moon.SnapFlash <= 0f) return;
-        var forward = new Vector3(moon.Aim.X, 0f, moon.Aim.Y);
-        _snappingArm = ClosestOralArm(moon.Aim);
-        if (_snappingArm < 0) return;
-        var arm = _strands[_snappingArm];
-        if (_snapPoints.Length != arm.Pos.Length) _snapPoints = new Vector3[arm.Pos.Length];
-        float weight = Mathf.SmoothStep(0f, 0.20f, moon.SnapFlash);
-        var tip = GlobalPosition + forward * HollowMoonBoss.SnapReach + Vector3.Down * 0.12f;
-        for (int i = 0; i < _snapPoints.Length; i++)
-        {
-            float t = (float)i / (_snapPoints.Length - 1);
-            var extended = arm.Pos[0].Lerp(tip, t) + Vector3.Down * (0.20f * Mathf.Sin(t * Mathf.Pi));
-            _snapPoints[i] = arm.Pos[i].Lerp(extended, weight);
-        }
     }
 }

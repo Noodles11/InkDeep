@@ -190,7 +190,6 @@ public sealed partial class PlaneWorld
         Player.Position -= by;
         Player.PrevPosition -= by;
         LocalWater.Shift(-by);
-        _armJetAt -= by;
         // (Shots, darts, debris and ink go on where they were: cleared, her light vanished mid-fight each time, 0.389.0.)
         foreach (var s in Shots)
         {
@@ -234,6 +233,7 @@ public sealed partial class PlaneWorld
         {
             s.Position -= by;
             s.Home -= by;
+            for (int k = 0; k < (s.Motes?.Length ?? 0); k++) s.Motes![k].Position -= by;
         }
         foreach (var s in Springs) if (s.RouteLandmark) s.Position -= by;
         foreach (var t in DartTraps) t.Position -= by;
@@ -241,7 +241,6 @@ public sealed partial class PlaneWorld
         foreach (var c in Curtains) c.Rock = c.Rock with { Center = c.Rock.Center - by };
         foreach (var d in Darts) d.Position -= by;
         foreach (var d in Debris) d.Position -= by;
-        for (int i = 0; i < _trail.Count; i++) _trail[i] = (_trail[i].At - by, _trail[i].Time);
         foreach (var b in Bombs)
         {
             b.From -= by;
@@ -251,6 +250,7 @@ public sealed partial class PlaneWorld
         ShiftSeaArena(by);
         TerrainChanged();
         DropOutside();
+        ReturnLeftSpecks();
     }
 
     /// <summary>

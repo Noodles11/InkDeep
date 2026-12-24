@@ -37,8 +37,6 @@ uniform int heat_count = 0;
 // how far its arms have turned (rad) and which way (+1 or -1).
 uniform vec4 her_whirl = vec4(0.0);
 uniform vec2 her_whirl_turn = vec2(0.0, 1.0);
-uniform vec4 oral_arm_heat = vec4(0.0);
-uniform vec2 oral_arm_heading = vec2(0.0, -1.0);
 uniform float wobble = 1.0;
 
 // The water's bending of the picture at a point of the screen (uv offset): her swells, the leaks' hot air (times
@@ -134,7 +132,7 @@ vec2 water_bend_at(vec2 at, vec2 vp, float hot_gain, float squash, out float swe
 	wave_shift = vec2(0.0);
 	swell_density = 0.0;
 	wake_glint = 0.0;
-	if (swell_count > 0 || current_count > 0 || leak_count > 0 || pull_count > 0 || heat_count > 0 || dive_current_count > 0 || her_whirl.w > 0.0 || oral_arm_heat.w > 0.0 || wake_gain > 0.0) {
+	if (swell_count > 0 || current_count > 0 || leak_count > 0 || pull_count > 0 || heat_count > 0 || dive_current_count > 0 || her_whirl.w > 0.0 || wake_gain > 0.0) {
 		// Evaluate noise once, only where a local disturbance can use it.
 		bool sampled_eddy = false;
 		float big = 0.0;
@@ -257,21 +255,6 @@ vec2 water_bend_at(vec2 at, vec2 vp, float hot_gain, float squash, out float swe
 				float crest = 0.5 + 0.5 * cos(whirl_phase(delta, r) + big * 0.6);
 				vec2 swirl = 0.4 * radial + 0.65 * her_whirl_turn.y * vec2(-radial.y, radial.x) + 0.26 * eddy;
 				wave_shift += swirl * 0.46 * crest * crest * whirl_mask(r) * wobble / 25.6 * vec2(vp.y / vp.x, 1.0);
-			}
-		}
-		// The oral arm sheds a thin cone of shimmering water along the strike.
-		if (oral_arm_heat.w > 0.0 && oral_arm_heat.z > 0.05) {
-			vec2 q = at - oral_arm_heat.xy;
-			float along = dot(q, oral_arm_heading);
-			float across = dot(q, vec2(-oral_arm_heading.y, oral_arm_heading.x));
-			float progress = clamp(along / oral_arm_heat.z, 0.0, 1.0);
-			float width = 0.09 + progress * oral_arm_heat.z * 0.21;
-			float cone = smoothstep(0.0, 0.18, progress) * (1.0 - smoothstep(0.76, 1.0, progress));
-			cone *= (1.0 - smoothstep(width * 0.15, width, abs(across))) * oral_arm_heat.w;
-			if (cone > 0.0) {
-				vec2 hq = vec2(along * 5.2 - TIME * 23.0, across * 8.5);
-				vec2 jitter = vec2(value_noise(hq) - 0.5, value_noise(hq + vec2(11.0, 4.0)) - 0.5);
-				shift += (jitter + oral_arm_heading * 0.28) * cone * 0.085 * vec2(vp.y / vp.x, 1.0);
 			}
 		}
 		// The currents: the picture wavers, like the air over a hot road, bent by eddies of denser water rolling down the

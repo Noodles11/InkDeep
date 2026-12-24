@@ -34,7 +34,7 @@ public sealed class PlannedLumen
 {
     public Vector2 At;
     public float Worth;
-    public bool Done, Live;
+    public bool Done, Live, Passed;
 }
 
 public sealed partial class PlaneWorld
@@ -112,16 +112,54 @@ public sealed partial class PlaneWorld
                 if (near is not { } free) { p.Done = true; continue; }
                 at = free;
             }
-            AddSpeck(at, p.Worth, Vector2.Zero).Plan = i;
+            var speck = AddSpeck(at, p.Worth, Vector2.Zero);
+            speck.Plan = i;
+            speck.Passed = p.Passed;
             p.Live = true;
         }
     }
 
-    /// <summary>A speck leaving the sim: one of the level's gathered or drunk (gone), or only out of the window.</summary>
+    /// <summary>(0.427.0) The drops the window has left behind, where they lie in the sea.</summary>
+    readonly List<LightSpeck> _leftSpecks = new();
+
+    /// <summary>Brings back each drop left behind that the window covers again.</summary>
+    void ReturnLeftSpecks()
+    {
+        for (int i = _leftSpecks.Count - 1; i >= 0; i--)
+        {
+            var s = _leftSpecks[i];
+            var at = s.Position - Map.SeaOrigin;
+            if (at.X < 0f || at.Y < 0f || at.X > Map.Size || at.Y > Map.Size) continue;
+            _leftSpecks.RemoveAt(i);
+            s.Position = s.Home = s.Light.Position = at;
+            Lights.Add(s.Light);
+            Specks.Add(s);
+        }
+    }
+
+    /// <summary>The lumens she came by with no room for them and has not taken yet, in the sea's metres.</summary>
+    public IEnumerable<Vector2> MarkedLumens()
+    {
+        foreach (var s in Specks) if (s.Passed && !s.Gone) yield return s.Position + Map.SeaOrigin;
+        foreach (var s in _leftSpecks) if (s.Passed) yield return s.Position;
+        foreach (var p in _plannedLumens) if (p.Passed && !p.Live && !p.Done) yield return p.At;
+    }
+
+    /// <summary>A speck leaving the sim: gathered or drunk (gone), or only out of the window, where it waits.</summary>
     void SpeckLeft(LightSpeck s, bool gone)
     {
-        if (s.Plan < 0 || s.Plan >= _plannedLumens.Count) return;
+        if (s.Plan < 0 || s.Plan >= _plannedLumens.Count)
+        {
+            if (gone || s.Gone) return;
+            s.Position += Map.SeaOrigin;
+            s.Velocity = Vector2.Zero;
+            // (What her magnet had drawn out of it goes back to its place in the cloud.)
+            for (int k = 0; k < (s.Motes?.Length ?? 0); k++) s.Motes![k].Free = false;
+            _leftSpecks.Add(s);
+            return;
+        }
         _plannedLumens[s.Plan].Live = false;
+        _plannedLumens[s.Plan].Passed = s.Passed;
         // Out of the window with some of its particles gathered: it comes back with what is left.
         _plannedLumens[s.Plan].Worth = s.Value;
         if (gone) _plannedLumens[s.Plan].Done = true;

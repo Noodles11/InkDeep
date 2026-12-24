@@ -24,6 +24,17 @@ public static class LuckTuning
     /// </summary>
     public const float SecondClamBase = 0.08f, SecondClamPer = 0.06f, SecondClamMax = 0.45f;
 
+    /// <summary>A found pearl's class by her luck, 0 to 7: the chance of a Rare and of a Legendary one (the rest are Common).</summary>
+    public static readonly float[] Rare = { 0.11f, 0.23f, 0.36f, 0.46f, 0.50f, 0.47f, 0.38f, 0.25f };
+    public static readonly float[] Legendary = { 0.01f, 0.03f, 0.07f, 0.14f, 0.25f, 0.40f, 0.55f, 0.70f };
+
+    /// <summary>The class of a roll (0 to 1): more luck never makes the same roll's class worse.</summary>
+    public static PearlClass ClassOf(float roll, float luck)
+    {
+        int i = Math.Clamp((int)MathF.Round(luck), 0, Rare.Length - 1);
+        return roll < Legendary[i] ? PearlClass.Legendary : roll < Legendary[i] + Rare[i] ? PearlClass.Rare : PearlClass.Common;
+    }
+
     public static float ClamChance(float luck) => Math.Clamp(Clam * luck, 0f, ClamMax);
     public static float SecondClamChance(float luck) => Math.Clamp(SecondClamBase + SecondClamPer * MathF.Max(luck, 0f), 0f, SecondClamMax);
 

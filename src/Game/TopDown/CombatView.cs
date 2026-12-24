@@ -325,18 +325,7 @@ public partial class CombatView : Node3D
         var node = new Node3D { Position = new Vector3(stand.Position.X, LevelMap.SwimBand, stand.Position.Y) };
         if (stand.Kind is StandKind.Pearl or StandKind.Deal or StandKind.Shrine)
         {
-            Color a = new(1f, 0.95f, 0.85f), b = new(0.8f, 0.85f, 1f);
-            if (catalog is not null && catalog.TryGet(stand.ItemId, out var item) && item.Pearl is { } look)
-            {
-                a = new Color(look.Colors[0]);
-                b = new Color(look.Colors[^1]);
-            }
-            node.AddChild(PaperScenery.Surface(new MeshInstance3D
-            {
-                Mesh = new SphereMesh { Radius = PearlRadius, Height = 2f * PearlRadius, RadialSegments = 24, Rings = 12 },
-                MaterialOverride = new StandardMaterial3D { AlbedoColor = a, EmissionEnabled = true, Emission = b, EmissionEnergyMultiplier = 1.4f, Roughness = 0.15f, Metallic = 0.3f, RimEnabled = true, Rim = 1f },
-            }));
-            node.AddChild(new OmniLight3D { LightColor = b.Lerp(Colors.White, 0.3f), LightEnergy = WorldPearlLight, OmniRange = WorldPearlReach, ShadowEnabled = false });
+            Pearl(node, catalog, stand.ItemId, outlined: false);
         }
         else if (stand.Kind == StandKind.LightBombs)
         {
@@ -485,8 +474,9 @@ public partial class CombatView : Node3D
         LightBurst(flat, 3.2f);
     }
     const float PearlFall = 1.4f, PearlFallHeight = 7f;
-    /// <summary>A pearl lying in the world: its glow from within (pearl_common's glow) and the light it sheds round it.</summary>
-    const float WorldPearlGlow = 0.55f, WorldPearlLight = 2.6f, WorldPearlReach = 8f;
+    /// <summary>A pearl lying in the world: its glow from within (pearl_common's glow; 0.424.0, its face's too, so its colours
+    /// and its engraving read in the dark) and the light it sheds round it.</summary>
+    const float WorldPearlGlow = 0.8f, WorldPearlFace = 0.9f, WorldPearlLight = 2.6f, WorldPearlReach = 8f;
 
     /// <summary>
     /// Every pearl floats slowly up and down (loose, on a stand, or over its clam's valve): how far above its rest it is
@@ -521,32 +511,49 @@ public partial class CombatView : Node3D
     void AddPearl(PlanePearl pearl, float born)
     {
         var catalog = _catalog;
+        var node = new Node3D { Position = new Vector3(pearl.Position.X, LevelMap.SwimBand, pearl.Position.Y) };
+        var look = Pearl(node, catalog, pearl.ItemId, outlined: true);
+        AddChild(node);
+        _pearls.Add(node);
+        // A bought pearl begins its ritual at once: no fall.
+        _pearlBorn.Add(pearl.Absorbing || pearl.Placed ? -10f : born);
+        _pearlLooks.Add(look);
+    }
+
+    /// <summary>A Rare or a Legendary pearl flashes as a lumen does (LumenClouds.Spark), at three places round its rim in turn.</summary>
+    void FlashRim(string id, System.Numerics.Vector2 at, float dt)
+    {
+        if (_catalog is null || !_catalog.TryGet(id, out var item) || item.Class == PearlClass.Common) return;
+        float rate = InkDeep.Game.Fx.PearlMaterials.FlashRate(item.Class);
+        int beat = Mathf.FloorToInt(_time * rate);
+        if (beat == Mathf.FloorToInt((_time - dt) * rate)) return;
+        float a = -Mathf.Pi / 2f + Mathf.Tau * Mathf.PosMod(beat, 3) / 3f;
+        LumenClouds.Spark(at + new System.Numerics.Vector2(Mathf.Cos(a), Mathf.Sin(a)) * PearlRadius, InkDeep.Game.Fx.PearlMaterials.ClassColour(item.Class));
+    }
+
+    /// <summary>A pearl's ball and its light under a node: in its colours, its engraving and its class's rim.</summary>
+    (ShaderMaterial? Look, OmniLight3D Light) Pearl(Node3D node, ItemCatalog? catalog, string id, bool outlined)
+    {
+        Color a = new(1f, 0.95f, 0.85f), b = new(0.8f, 0.85f, 1f);
+        // Its own copy of the pearl's look (colours in its pattern), so its ritual can pale it alone.
+        ShaderMaterial? look = null;
+        if (catalog is not null && catalog.TryGet(id, out var item))
         {
-            Color a = new(1f, 0.95f, 0.85f), b = new(0.8f, 0.85f, 1f);
-            if (catalog is not null && catalog.TryGet(pearl.ItemId, out var item) && item.Pearl is { } look)
-            {
-                a = new Color(look.Colors[0]);
-                b = new Color(look.Colors[^1]);
-            }
-            var node = new Node3D { Position = new Vector3(pearl.Position.X, LevelMap.SwimBand, pearl.Position.Y) };
-            // Its own copy of the pearl's look (colours in its pattern), so its ritual can pale it alone.
-            ShaderMaterial? look_ = catalog is not null && catalog.TryGet(pearl.ItemId, out var def) ? (ShaderMaterial)InkDeep.Game.Fx.PearlMaterials.Get(def).Duplicate() : null;
+            look = (ShaderMaterial)InkDeep.Game.Fx.PearlMaterials.Get(item).Duplicate();
             // Glowing from within, but not so much that it burns white: its colours in their pattern must read.
-            look_?.SetShaderParameter(InkDeep.Game.Fx.SN.Of("glow"), WorldPearlGlow);
-            node.AddChild(PaperScenery.Surface(new MeshInstance3D
-            {
-                Mesh = new SphereMesh { Radius = PearlRadius, Height = 2f * PearlRadius, RadialSegments = 24, Rings = 12 },
-                MaterialOverride = look_ is not null ? look_ : new StandardMaterial3D { AlbedoColor = a, EmissionEnabled = true, Emission = b, EmissionEnergyMultiplier = 1.4f, Roughness = 0.15f, Metallic = 0.3f, RimEnabled = true, Rim = 1f },
-                MaterialOverlay = LitOutline,
-            }));
-            var light = new OmniLight3D { LightColor = b.Lerp(Colors.White, 0.3f), LightEnergy = WorldPearlLight, OmniRange = WorldPearlReach, ShadowEnabled = false };
-            node.AddChild(light);
-            AddChild(node);
-            _pearls.Add(node);
-            // A bought pearl begins its ritual at once: no fall.
-            _pearlBorn.Add(pearl.Absorbing || pearl.Placed ? -10f : born);
-            _pearlLooks.Add((look_, light));
+            look.SetShaderParameter(InkDeep.Game.Fx.SN.Of("glow"), WorldPearlGlow);
+            look.SetShaderParameter(InkDeep.Game.Fx.SN.Of("face_glow"), WorldPearlFace);
+            if (item.Pearl is { } colours) (a, b) = (new Color(colours.Colors[0]), new Color(colours.Colors[^1]));
         }
+        node.AddChild(PaperScenery.Surface(new MeshInstance3D
+        {
+            Mesh = new SphereMesh { Radius = PearlRadius, Height = 2f * PearlRadius, RadialSegments = 24, Rings = 12 },
+            MaterialOverride = look is not null ? look : new StandardMaterial3D { AlbedoColor = a, EmissionEnabled = true, Emission = b, EmissionEnergyMultiplier = 1.4f, Roughness = 0.15f, Metallic = 0.3f, RimEnabled = true, Rim = 1f },
+            MaterialOverlay = outlined ? LitOutline : null,
+        }));
+        var light = new OmniLight3D { LightColor = b.Lerp(Colors.White, 0.3f), LightEnergy = WorldPearlLight, OmniRange = WorldPearlReach, ShadowEnabled = false };
+        node.AddChild(light);
+        return (look, light);
     }
 
     /// <summary>
@@ -1071,14 +1078,6 @@ void fragment() {
     {
         AddBloom(at, CoreLight(2), BloomSeconds * 0.6f, BloomRadius);
         Firework(at, 2, System.Numerics.Vector2.Zero);
-    }
-
-    public void OralArmCrack(System.Numerics.Vector2 from, System.Numerics.Vector2 at, System.Numerics.Vector2 aim, bool reducedMotion)
-    {
-        const float height = LevelMap.SwimBand + 0.17f;
-        _trails.OralArmStreak(new Vector3(from.X, height, from.Y), new Vector3(at.X, height, at.Y));
-        TracerImpact(at, aim, hit: true);
-        Shockwave(at, 1.45f, 0.24f, visibleRing: reducedMotion);
     }
 
     /// <summary>
@@ -1638,7 +1637,10 @@ void fragment() {
             _pearls[i].Position = new Vector3(pearl.Position.X, y + drop, pearl.Position.Y);
             _pearls[i].Rotation = new Vector3(0f, _time * 0.7f, 0f);
             Outline(_pearls[i].GetChild<MeshInstance3D>(0), world.HerLightAt(pearl.Position));
+            if (_pearls[i].Visible) FlashRim(pearl.ItemId, pearl.Position, dt);
         }
+        foreach (var stand in world.Stands)
+            if (stand.Kind is StandKind.Pearl or StandKind.Deal && !stand.Sold) FlashRim(stand.ItemId, stand.Position, dt);
         // The shattered pearl's pieces tumble out and dissolve.
         for (int i = _shards.Count - 1; i >= 0; i--)
         {

@@ -218,9 +218,14 @@ public class OpenSeaTests
         foreach (var c in inWindow) w.AddSeaLife(c.Min - origin, c.Max - origin, c.Min, null);
         Assert.NotEmpty(w.Murklings);
         Assert.NotEmpty(w.Specks);
+        // One gathered.
+        var gathered = w.Specks.MaxBy(s => -s.Position.X)!;
+        w.Lights.Remove(gathered.Light);
+        w.Specks.Remove(gathered);
         var homes = w.Specks.ToDictionary(s => s, s => s.Home);
         int lights = w.Lights.All.Count;
-        // Far on and back: what lay beyond the window is gone (its specks' lights with them), and a tile come back brings no specks again.
+        // Far on and back: what lay beyond the window is gone (its specks' lights with them); the specks wait there and come
+        // back (0.427.0), and their tile brings no others.
         var by = new Vector2(3 * OpenSea.Cell, 0f);
         Sea.Fill(map, origin + by);
         w.ShiftWindow(by);
@@ -228,11 +233,13 @@ public class OpenSeaTests
         Assert.All(w.Specks, s => Assert.InRange(s.Position.X, 0f, map.Size));
         Assert.All(w.Specks, s => Assert.Equal(homes[s] - by, s.Home));
         Assert.True(w.Lights.All.Count < lights);
-        int specks = w.Specks.Count;
+        Assert.True(w.Specks.Count < homes.Count);
         Sea.Fill(map, origin);
         w.ShiftWindow(-by);
         foreach (var c in inWindow) w.AddSeaLife(c.Min - origin, c.Max - origin, c.Min, null);
-        Assert.Equal(specks, w.Specks.Count);
+        Assert.Equal(homes.Count, w.Specks.Count);
+        Assert.All(w.Specks, s => Assert.True(Vector2.Distance(homes[s], s.Home) < 0.01f));
+        Assert.Equal(lights, w.Lights.All.Count);
     }
 
     [Fact]

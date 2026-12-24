@@ -265,6 +265,8 @@ public sealed class SuspendedRun
     public float Gathered { get; set; }
     /// <summary>Lumens banked this dive so far (already in her jelly's bank).</summary>
     public float Banked { get; set; }
+    /// <summary>The balance of her light so far (0.427.0).</summary>
+    public InkDeep.Core.Plane.LightLedger Light { get; set; } = new();
     /// <summary>Her luck as the level was made: it is made again with it (her luck can bring a light spring).</summary>
     public float Luck { get; set; }
     /// <summary>Play time of the run so far (the HUD clock).</summary>

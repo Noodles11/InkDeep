@@ -69,11 +69,11 @@ public sealed partial class PlaneWorld
         bool full = charge >= 0.999f;
         int count = GrenadeVolleySize(charge, triShot, shotgun, weave);
         bool spread = count > 1;
-        float spreadDegrees = shotgun ? (triShot ? 17f : 13f) : triShot ? 8f : 0f;
+        float spreadDegrees = (shotgun ? (triShot ? 17f : 13f) : triShot ? 8f : 0f) + (triShot ? Boosted(Boost.FanSpread) : 0f);
         var salvo = new GrenadeVolley(spread);
-        float reach = GrenadeTuning.Range * (spread ? GrenadeTuning.SmallRange : 1f + (GrenadeTuning.RifleRange - 1f) * charge);
-        float radius = GrenadeTuning.Radius * (spread ? GrenadeTuning.SmallRadius : 1f + (GrenadeTuning.RifleRadius - 1f) * charge);
-        float damage = PlaneCombatTuning.ShotDamage * GrenadeTuning.Damage * DamageScale * spec.DamageMult
+        float reach = GrenadeTuning.Range * (1f + Boosted(Boost.Range)) * (spread ? GrenadeTuning.SmallRange : 1f + (GrenadeTuning.RifleRange - 1f) * charge);
+        float radius = (GrenadeTuning.Radius + Boosted(Boost.Blast)) * (spread ? GrenadeTuning.SmallRadius : 1f + (GrenadeTuning.RifleRadius - 1f) * charge);
+        float damage = PlaneCombatTuning.ShotDamage * GrenadeTuning.Damage * DamageScale * SparkScale * spec.DamageMult * (1f + Boosted(Boost.Damage))
             * (spread ? GrenadeTuning.SmallDamage : 1f + (GrenadeTuning.RifleDamage - 1f) * charge);
         float knock = GrenadeTuning.Knock * (spread ? GrenadeTuning.SmallRadius : 1f + (GrenadeTuning.RifleKnock - 1f) * charge);
         int first = Shots.Count;
@@ -84,13 +84,13 @@ public sealed partial class PlaneWorld
             float size = (spread ? 0.22f : 0.32f + 0.17f * charge) * Run.Loadout.Stats[Stat.ShotSize];
             Shots.Add(new PlaneShot
             {
-                Grenade = new GrenadeFlight(salvo, radius, knock * (heavy ? GrenadeTuning.HeavyKnock : 1f), spec.Pierce) { Heading = dir },
+                Grenade = new GrenadeFlight(salvo, radius, knock * (heavy ? GrenadeTuning.HeavyKnock * (1f + Boosted(Boost.WaveShove)) : 1f), spec.Pierce) { Heading = dir },
                 Position = at, Line = at, FromPlayer = true, Gun = true,
                 Range = reach, Life = GrenadeTuning.Fuse, Radius = size, BaseRadius = size,
                 Hue = hue == PrismHue.None && Prism ? PrismHue.Green : hue,
                 Damage = damage, Charged = charge, Volley = _volleys,
                 Split = spec.Split, Cavitation = Has("cavitation"),
-                BouncesLeft = spec.Bounces > 0 ? 1 : 0,
+                BouncesLeft = spec.Bounces > 0 ? 1 + (int)Boosted(Boost.Bounces) : 0,
                 Wave = weave && !full, WavePhase = MathF.Tau * i / count,
             });
         }
@@ -129,7 +129,7 @@ public sealed partial class PlaneWorld
             var line = shot.Line + dir * (speed * (shot.Age - before));
             var side = new Vector2(-dir.Y, dir.X);
             float phase = shot.WavePhase + shot.Age * PlaneCombatTuning.WaveTurns * MathF.Tau;
-            var goal = shot.Wave ? line + side * (MathF.Sin(phase) * MathF.Min(shot.Age * 8f, 1f) * GrenadeTuning.Weave) : line;
+            var goal = shot.Wave ? line + side * (MathF.Sin(phase) * MathF.Min(shot.Age * 8f, 1f) * GrenadeTuning.Weave * (1f + Boosted(Boost.Weave) / PlaneCombatTuning.WaveAmplitude)) : line;
             var next = FastShotEnd(shot, FirstBlocked(shot.Position, goal, shot.Radius), shot.Position);
             if (shot.GrenadeArmed && GrenadeContact(shot, flight, next) is { } hit)
             {
@@ -144,6 +144,7 @@ public sealed partial class PlaneWorld
                 if (shot.BouncesLeft > 0)
                 {
                     shot.BouncesLeft--;
+                    Bounced(shot);
                     var normal = OpticCrossed(wall.From, wall.At, out _)?.Normal ?? SafeNormalize(Map.Gradient(wall.At));
                     flight.Heading = normal == Vector2.Zero || MathF.Abs(Vector2.Dot(dir, normal)) < 0.01f
                         ? -dir : Vector2.Reflect(dir, normal);
@@ -226,7 +227,12 @@ public sealed partial class PlaneWorld
         {
             var flight = shot.Grenade!;
             var at = shot.Position;
-            float pushReach = flight.Radius * (shot.Cavitation ? GrenadeTuning.ConcussionReach : 1f);
+            // (Her other pearls' modifiers on a blast: a bang or a heavy round's wave carries its push farther, a bang's
+            // share, a creature passed and a critical hit add to its damage. What it splits into takes none of that.)
+            float pushReach = flight.Radius * (shot.Cavitation ? GrenadeTuning.ConcussionReach * (1f + Boosted(Boost.BangReach) / PlaneCombatTuning.CavitationRadius) : 1f)
+                * (1f + Boosted(Boost.WaveReach) / GrenadeTuning.HeavyImpactRadius);
+            float push = flight.Knock * (1f + Boosted(Boost.BangShove)), own = shot.Damage;
+            shot.Damage *= (1f + Boosted(Boost.BangDamage)) * Run.Loadout.Growth(Boost.PassDamage, flight.Passed is null ? 0 : 1) * CritRoll();
             float DamageAt(object target, Vector2 center, float size)
             {
                 float fraction = RadialStrength(at, center, size, flight.Radius);
@@ -240,7 +246,7 @@ public sealed partial class PlaneWorld
                 }
                 return damage;
             }
-            ShoveWave(at, pushReach, flight.Knock, flight.Volley.Shoved);
+            ShoveWave(at, pushReach, push, flight.Volley.Shoved);
             BurstOnCorruption(at, flight.Radius, shot.Damage, cleanse: false, damageAt: DamageAt);
             foreach (var mob in Mobs)
                 if (mob.Alive && DamageAt(mob, mob.Position, mob.Radius) is > 0f and var damage)
@@ -249,6 +255,7 @@ public sealed partial class PlaneWorld
             BlastVases(at, flight.Radius, blocked: true);
             Events.Add(new PlaneEvent(PlaneEventType.GrenadeBurst, at, Vector2.Zero, pushReach));
             FlashBlast(at, flight.Radius);
+            shot.Damage = own;
             SplitBubble(shot, flight.Heading);
         }
         _grenadeBursts.Clear();

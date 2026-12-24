@@ -10,10 +10,7 @@ public sealed partial class PlaneWorld
     [NonSerialized] readonly List<Murkling> _waterMagnets = new();
     [NonSerialized] readonly List<PlaneVault> _waterVaults = new();
     [NonSerialized] readonly List<WaterPocket> _waterVents = new();
-    [NonSerialized] readonly object _armWake = new();
     [NonSerialized] Func<Vector2, Vector2, bool>? _waterConnection;
-    [NonSerialized] Vector2 _armJetAt, _armJetDirection;
-    [NonSerialized] float _armJetLength, _armJetTime;
 
     void ClearLocalWater()
     {
@@ -21,7 +18,6 @@ public sealed partial class PlaneWorld
         _waterMagnets.Clear();
         _waterVaults.Clear();
         _waterVents.Clear();
-        _armJetTime = 0f;
     }
 
     void StepLocalWater()
@@ -85,8 +81,6 @@ public sealed partial class PlaneWorld
     void TrackWaterWakes()
     {
         LocalWater.Track(Player, Player.Position, Radius, 0.94f, 0.75f);
-        if (SnapPose is { Weight: > 0.01f } arm)
-            LocalWater.Track(_armWake, HerBody + arm.Direction * arm.Reach, OralArmSnapTuning.TipRadius, 0.63f, 0.30f);
         foreach (var m in Murklings)
             if (m.Present && !m.Budding) LocalWater.Track(m, m.Position, m.Radius, 0.90f);
         foreach (var m in Mobs)
@@ -142,16 +136,6 @@ public sealed partial class PlaneWorld
         _waterVents.Clear();
         foreach (var pocket in Pockets)
             if (pocket.Kind == PocketKind.Vent) _waterVents.Add(pocket);
-
-        _armJetTime = MathF.Max(0f, _armJetTime - Dt);
-        foreach (var e in Events)
-        {
-            if (e.Type != PlaneEventType.OralArmSnapped) continue;
-            _armJetAt = e.Position - e.Direction * e.Size;
-            _armJetDirection = e.Direction;
-            _armJetLength = e.Size;
-            _armJetTime = OralArmSnapTuning.WaterSeconds;
-        }
     }
 
     void Carry(object body, ref Vector2 at, float radius, bool swim = true, bool her = false)
@@ -187,19 +171,6 @@ public sealed partial class PlaneWorld
         }
         foreach (var vent in _waterVents)
             flow += RisingFlow(vent.Centre, at, vent.Radius, 0.42f + 0.14f * MathF.Sin(Time * 5f + vent.Seed));
-        if (_armJetTime > 0f && _armJetLength > 0.05f && !ReferenceEquals(body, Player))
-        {
-            var q = at - _armJetAt;
-            float along = Vector2.Dot(q, _armJetDirection), progress = along / _armJetLength;
-            float across = MathF.Abs(q.X * _armJetDirection.Y - q.Y * _armJetDirection.X);
-            float width = 0.09f + along * 0.21f;
-            if (progress is > 0f and < 1f && across < width && LineOfSight(_armJetAt, at))
-            {
-                float fade = _armJetTime / OralArmSnapTuning.WaterSeconds;
-                float cone = MathUtil.Smoothstep(progress / 0.18f) * MathUtil.Smoothstep((1f - progress) / 0.24f);
-                flow += _armJetDirection * (1.55f * cone * MathUtil.Smoothstep(1f - across / width) * fade * fade);
-            }
-        }
         float speed = flow.Length();
         return speed > 3.2f ? flow * (3.2f / speed) : flow;
     }

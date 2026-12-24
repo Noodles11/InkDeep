@@ -130,10 +130,11 @@ public static class LevelTemplates
         public List<LevelTemplate> Templates { get; set; } = new();
     }
 
-    static IReadOnlyList<LevelTemplate>? _all;
+    // (Lazy: reefs are made on several threads at once, and two lists' templates never compare equal.)
+    static readonly Lazy<IReadOnlyList<LevelTemplate>> _all = new(Load);
 
     /// <summary>Every template, in the file's order.</summary>
-    public static IReadOnlyList<LevelTemplate> All => _all ??= Load();
+    public static IReadOnlyList<LevelTemplate> All => _all.Value;
 
     public static LevelTemplate? Get(string id) => All.FirstOrDefault(t => t.Id == id);
 

@@ -17,7 +17,8 @@ public partial class PearlHint : Control
     PanelContainer _card = null!;
     VBoxContainer _body = null!;
     string? _id;
-    float _shown, _time;
+    PearlClass _class;
+    float _shown, _time, _since;
     Vector2 _at;
 
     public override void _Ready()
@@ -38,7 +39,7 @@ public partial class PearlHint : Control
         if (item is not null)
         {
             _at = over;
-            if (item.Id != _id) Show(item);
+            if (item.Key != _id) Show(item);
         }
         _shown = Mathf.MoveToward(_shown, item is not null ? 1f : 0f, dt / (item is not null ? InTime : OutTime));
         if (_shown <= 0f)
@@ -51,6 +52,7 @@ public partial class PearlHint : Control
         _card.Modulate = new Color(1f, 1f, 1f, ease);
         _card.Size = new Vector2(Width, 0f);
         _card.ResetSize();
+        PearlBanner.Foil(_card, _class, _since += dt);
         var size = _card.Size * Size_;
         var place = _at - new Vector2(size.X * 0.5f, size.Y) + Vector2.Up * (Rise * ease + Bob * Mathf.Sin(_time * 2f));
         _card.Position = new Vector2(Mathf.Clamp(place.X, Margin, Mathf.Max(Size.X - size.X - Margin, Margin)), Mathf.Clamp(place.Y, Margin, Mathf.Max(Size.Y - size.Y - Margin, Margin)));
@@ -58,8 +60,9 @@ public partial class PearlHint : Control
 
     void Show(ItemDef item)
     {
-        _id = item.Id;
-        _shown = 0f;
+        _id = item.Key;
+        _class = item.Class;
+        _shown = _since = 0f;
         foreach (var child in _body.GetChildren()) child.QueueFree();
         _body.AddChild(PauseMenu.Row(item));
         _card.Visible = true;

@@ -63,10 +63,11 @@ public class PlaneCrabTests
         var w = World();
         var deals = w.Stands.Where(s => s.Kind == StandKind.Deal).ToList();
         Assert.Equal(2, deals.Count);
-        Assert.NotEqual(deals[0].ItemId, deals[1].ItemId);
+        Assert.NotEqual(ItemDef.PearlOf(deals[0].ItemId), ItemDef.PearlOf(deals[1].ItemId));
         Assert.All(deals, deal =>
         {
-            Assert.Contains(deal.ItemId, PlaneRun.InPlay);
+            Assert.Contains(ItemDef.PearlOf(deal.ItemId), PlaneRun.InPlay);
+            Assert.NotEqual(PearlClass.Common, w.Run.ClassOf(deal.ItemId));
             Assert.True(w.Run.QualityOf(deal.ItemId) >= 3);
         });
         Hold(w, deals[0].Position, CrabTuning.HoldSeconds * 0.5f);

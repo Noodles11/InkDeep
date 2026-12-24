@@ -482,7 +482,6 @@ public partial class BellView : Node3D
             s.LastAnchor += by;
         }
         _lastCentre += by;
-        ShiftOralArm(by);
         // Her dash's afterimages (top level: the world's own place) move with it, and the next is laid on from where the
         // last now lies, not strewn back across the jump.
         foreach (var (ghost, _) in _ghosts) ghost.GlobalPosition += by;
@@ -597,11 +596,13 @@ public partial class BellView : Node3D
         _lastJet = p.JetTimer;
         _lastDash = p.DashTimer;
         _lastHurt = p.HurtTimer;
+        float beatBefore = _phase;
         if ((jet || dash) && _phase > 0.3f) _phase = 0f;
         bool burst = p.JetTimer > 0f || p.IsDashing || DiveDepth > 0f;
         float ampTarget = burst ? 1f : 0.42f + 0.45f * Mathf.Min(pace, 1f);
         _amp = Mathf.Lerp(_amp, ampTarget, 1f - Mathf.Exp(-4f * h));
         _phase = Mathf.PosMod(_phase + h * (burst ? 1.8f : 0.6f + 0.8f * Mathf.Min(pace, 1.3f)), 1f);
+        if (_phase < beatBefore) Beats++;
         float before = _pulse;
         _pulse = Mathf.Lerp(_pulse, Contraction(_phase) * _amp, 1f - Mathf.Exp(-25f * h));
         // Tide Pulse: her bell draws in hard before each of its waves and snaps open as the wave leaves.
@@ -705,7 +706,6 @@ public partial class BellView : Node3D
         SyncRitual(world, h);
         StepStrands(h, pulseRate, hit);
         var camera = GetViewport().GetCamera3D();
-        if (Part < 0 && !Puppet) SyncOralArm(world, alpha, dt, camera);
         if (camera != null) DrawStrands(camera.GlobalPosition);
         SyncInk(world);
         if (Part < 0) SyncDrains(world, h);
@@ -715,7 +715,7 @@ public partial class BellView : Node3D
             _splatterGlow.Tick(dt, camera.GlobalBasis);
         }
         SyncShield(p, h, camera);
-        SyncCharge(p);
+        SyncCharge(p, world.ChargeTime);
         if (Part < 0 && !Puppet) SyncGlowPool(world);
     }
 
@@ -864,11 +864,11 @@ public partial class BellView : Node3D
     }
 
     /// <summary>Pearl Diver: the pearl grows in front of her as she charges it, and shimmers once it is full.</summary>
-    void SyncCharge(PlaneBody p)
+    void SyncCharge(PlaneBody p, float fullTime)
     {
         _chargeOrb.Visible = p.Charge > 0f;
         if (!_chargeOrb.Visible) return;
-        float k = Mathf.Clamp(p.Charge / PlaneCombatTuning.ChargeSeconds, 0f, 1f);
+        float k = Mathf.Clamp(p.Charge / fullTime, 0f, 1f);
         bool full = k >= 1f;
         float size = PlaneCombatTuning.ShotRadius * (1f + (PlaneCombatTuning.ChargeSize - 1f) * k) * 1.3f * (full ? 1f + 0.07f * Mathf.Sin(_time * 14f) : 1f);
         var aim = new Vector3(p.Aim.X, 0f, p.Aim.Y);
@@ -879,6 +879,9 @@ public partial class BellView : Node3D
         _chargeOrb.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("warmth"), full ? 0.6f : 0.3f * k);
         _chargeOrb.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("seed"), 1.7f);
     }
+
+    /// <summary>How many times her bell has begun to close (LostSwarmView: one of her family answers in her rhythm).</summary>
+    public int Beats { get; private set; }
 
     /// <summary>The contraction over one beat: a quick squeeze, then a slow relax that overshoots into a slight flare.</summary>
     static float Contraction(float phase)
@@ -947,6 +950,9 @@ public partial class BellView : Node3D
 
     // ───────────────────────── the strands ─────────────────────────
 
+    /// <summary>Each oral arm's length, as a share of the sim's arm.</summary>
+    static readonly float[] ArmShares = { 1f, 0.82f, 0.94f };
+
     /// <summary>
     /// Her oral arms: three long ribbons of thin cloth from round her mouth, a little different in length about the sim's
     /// arm (it grows with every skill point she spends). A new length is taken up over a few strokes, the chains easing
@@ -956,9 +962,9 @@ public partial class BellView : Node3D
     {
         if (!_strands.Exists(s => s.Arm))
         {
-            for (int k = 0; k < OralArmSnapTuning.ArmCount; k++)
+            for (int k = 0; k < ArmShares.Length; k++)
             {
-                float a = k * Mathf.Tau / OralArmSnapTuning.ArmCount;
+                float a = k * Mathf.Tau / ArmShares.Length;
                 _strands.Insert(k, new Strand
                 {
                     Arm = true,
@@ -976,7 +982,7 @@ public partial class BellView : Node3D
         }
         int i = 0;
         foreach (var s in _strands)
-            if (s.Arm) s.Length = OralArmSnapTuning.ArmLength(length, i++);
+            if (s.Arm) s.Length = length * ArmShares[i++];
     }
 
     Vector3 AnchorOf(Strand s, Transform3D body) => body * (s.Arm
@@ -1128,7 +1134,7 @@ public partial class BellView : Node3D
         for (int strand = 0; strand < _strands.Count; strand++)
         {
             var s = _strands[strand];
-            var points = strand == _snappingArm ? _snapPoints : s.Pos;
+            var points = s.Pos;
             int count = points.Length;
             // The fringe barely there (an accent), the arm as its shader has it.
             var color = new Color(1f, 1f, 1f, s.Arm || s.Fiber ? 1f : 0.16f);

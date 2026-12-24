@@ -75,6 +75,9 @@ public partial class JellyCard : Control
         var title = DrawerStyle.Title("Your jellies");
         title.HorizontalAlignment = HorizontalAlignment.Center;
         head.AddChild(title);
+        var goal = DrawerStyle.Line("Find your lost swarm. Dive to Depth 11 and cleanse the Hollow Moon's pearl.", DrawerStyle.Text, 17);
+        goal.HorizontalAlignment = HorizontalAlignment.Center;
+        head.AddChild(goal);
         var line = DrawerStyle.Line($"Each jelly is a save of her own. Up to {JellyNames.MaxJellies} live on this machine.", DrawerStyle.Soft);
         line.HorizontalAlignment = HorizontalAlignment.Center;
         head.AddChild(line);

@@ -254,12 +254,13 @@ public class LumenTests
     }
 
     [Fact]
-    public void Spent_out_she_is_out()
+    public void Spending_never_puts_her_out()
     {
         var w = World();
         Quiet(w);
         w.Player.Hp = 0.01f;
         w.Step(new PlaneInput { Aim = Vector2.UnitX, Fire = true });
-        Assert.True(w.Defeated);
+        Assert.Equal(0.01f, w.Player.Hp);
+        Assert.False(w.Defeated);
     }
 }

@@ -36,8 +36,8 @@ The first encounter has no pearls. Each later encounter adds one eligible pearl 
   bell down each oral arm at its own pace. The charge ends with a knockback wave and three regular Murklings.
   Each new summon waits for the previous brood to fall.
 - **Undertow.** The last volley retraces its recorded paths. Dashed tracks show the return lanes first.
-- **Reflection.** It copies the shape of the last attack, either a volley or an oral-arm snap, with a fixed warning
-  direction and a longer opening afterward.
+- **Reflection.** It copies the shape of her last volley, with a fixed warning direction and a longer opening
+  afterward.
 
 **Parked.** For now bosses are hardcoded, one per depth (`BossRoster`; DESIGN-TOPDOWN §12.2): every depth meets
 Drippus Prime (docs/CORRUPTION.md), scaled by Menace. It is authored, not generated: its body plan (Ink: a creature of
@@ -47,8 +47,7 @@ and its rigs stay in the code and its tests, unused by the game, for when the ro
 Clam stays its reference roll. What follows is how it works when it is in use.
 
 - **Generated:** the boss of every real depth's boss level — Depths 1–5 (Kelp Jungle → Abyss).
-- **Authored:** only **The Hand** (Depth 6, the Tank), never generated (not built yet; until it is, Depth 6 rolls a
-  generated boss like the others).
+- **Authored:** only **the Hollow Moon** (Depth 11), never generated.
 - **None:** Depth 0, the tutorial (its open rift has no boss).
 - **Seed:** `bossSeed = hash(runSeed, cycle, depth)`. Each loop meets new bosses. Nothing else feeds the roll: no
   clock, no playthrough state.

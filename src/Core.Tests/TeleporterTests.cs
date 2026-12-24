@@ -68,7 +68,6 @@ public class TeleporterTests
         var world = OpenWater();
         var anchors = world.SaveAnchors();
         var murk = PlaceTeleporter(world);
-        murk.ArmCooldown = 1f;
         for (int tick = 0; tick < PlaneWorld.MurklingWakeTicks; tick++)
             world.Step(new PlaneInput { Beam = true, Aim = Vector2.UnitX });
 
@@ -141,7 +140,6 @@ public class TeleporterTests
     {
         var world = OpenWater();
         var murk = PlaceTeleporter(world);
-        murk.ArmCooldown = 10f;
         for (int tick = 0; tick < PlaneWorld.MurklingWakeTicks; tick++)
             world.Step(new PlaneInput { Beam = true, Aim = Vector2.UnitX });
         for (int teleport = 0; teleport < 2; teleport++)

@@ -74,7 +74,7 @@ public sealed partial class PlaneWorld
             Full = parent.Full, Radius = parent.Full * MurkSizeTuning.BodyShare, Body = parent.Full * MurkSizeTuning.BodyShare,
             Grade = parent.Grade, Kind = parent.Kind, Bud = 0f,
             Seed = _blightRng.Range(0f, 100f), ClingDrain = parent.ClingDrain,
-            ArmCooldown = parent.ArmCooldown, Provoked = parent.Provoked,
+            NerveCooldown = parent.NerveCooldown, Provoked = parent.Provoked,
             Area = parent.Area, Guarding = parent.Guarding, Home = parent.Home, HomeRadius = parent.HomeRadius,
             Brood = parent.Brood, Habitat = parent.Habitat, SummonedByHollowMoon = parent.SummonedByHollowMoon,
             Trait = parent.Trait, Ward = parent.Ward, Shell = parent.Shell,

@@ -69,10 +69,7 @@ public sealed partial class PlaneWorld
             if (Vector2.Distance(pool.At, p.Position) > OpenPathTuning.PoolReach + Radius) continue;
             Mending = true;
             if (p.Hp < Run.MaxHp)
-            {
-                p.Hp = MathF.Min(Run.MaxHp, p.Hp + GreatLightTuning.ReefMend * Dt);
-                Run.Hp = p.Hp;
-            }
+                SetLight(MathF.Min(Run.MaxHp, p.Hp + GreatLightTuning.ReefMend * Dt), LightUse.Healed);
             return;
         }
     }

@@ -24,6 +24,8 @@ public static class LumenTuning
     public const float Glow = 0.00005f, Beam = 0.0001f;
     /// <summary>The beam fades from full power at BeamDimStart to BeamReserveStrength at BeamReserve.</summary>
     public const float BeamReserve = 0.05f, BeamDimStart = 0.15f, BeamReserveStrength = 0.12f;
+    /// <summary>(0.427.0) Her last spark, in health: nothing she does takes her below it, only a hit or a creature's drinking.</summary>
+    public const float ReserveHp = BeamReserve * Hp;
     /// <summary>A shot of the plain damage (PlaneCombatTuning.ShotDamage) costs Shot lumens, a stronger shot as much more.</summary>
     public const float Shot = 0.0005f;
     /// <summary>An active pearl's use.</summary>
@@ -73,22 +75,22 @@ public sealed partial class PlaneWorld
     public bool Hurt => Player.Hp < Run.MaxHp - LightPips.Half * 0.5f;
 
     /// <summary>What her active pearl's use costs, in lumens (none without one).</summary>
-    public float ActiveCost => Run.Active?.Active is null ? 0f : LumenTuning.Active;
+    public float ActiveCost => Run.Active?.Active is null ? 0f : LumenTuning.Active + Boosted(Items.Boost.UseCost);
 
-    /// <summary>Lumens spent on her light, her shots or a pearl (not a hit: no shield or grace); spent out, her light is out.</summary>
-    void Spend(float lumens, float floorHp = 0f)
+    /// <summary>She has the light for her active pearl: its use leaves her the reserve.</summary>
+    public bool ActiveAffordable => Player.Hp - ActiveCost * LumenTuning.Hp >= LumenTuning.ReserveHp;
+
+    /// <summary>She is down to her last spark: her lamp and her shots are faint, and free.</summary>
+    public bool LastSpark => Player.Hp <= LumenTuning.ReserveHp;
+
+    /// <summary>What her last spark leaves of a shot's damage (1: she has light to spend).</summary>
+    float SparkScale => LastSpark ? LumenTuning.BeamReserveStrength : 1f;
+
+    /// <summary>Lumens spent on her light, her shots or a pearl (not a hit: no shield or grace), down to the reserve and no further.</summary>
+    void Spend(float lumens, LightUse use)
     {
-        var p = Player;
-        if (Defeated || lumens <= 0f || floorHp > 0f && p.Hp <= floorHp) return;
-        p.Hp = MathF.Max(floorHp, p.Hp - lumens * LumenTuning.Hp);
-        if (p.Hp <= 0f)
-        {
-            p.Hp = 0f;
-            p.Velocity = Vector2.Zero;
-            Defeated = true;
-            Events.Add(new PlaneEvent(PlaneEventType.PlayerDefeated, p.Position, Vector2.Zero, 0f, DamageSource.None));
-        }
-        Run.Hp = p.Hp;
+        if (Defeated || lumens <= 0f || LastSpark) return;
+        SetLight(MathF.Max(LumenTuning.ReserveHp, Player.Hp - lumens * LumenTuning.Hp), use);
     }
 
     /// <summary>Lumens gained: past her max (a speck) or only up to it (a light source).</summary>
@@ -97,17 +99,17 @@ public sealed partial class PlaneWorld
         var p = Player;
         if (Defeated || lumens <= 0f) return;
         float hp = lumens * LumenTuning.Hp;
-        p.Hp = pastMax ? p.Hp + hp : MathF.Max(p.Hp, MathF.Min(p.Hp + hp, Run.MaxHp));
-        Run.Hp = p.Hp;
+        SetLight(pastMax ? p.Hp + hp : MathF.Max(p.Hp, MathF.Min(p.Hp + hp, Run.MaxHp)), LightUse.Gathered);
     }
 
-    /// <summary>The shots she threw since <paramref name="first"/>: each costs Shot lumens × its damage against the plain shot's.</summary>
+    /// <summary>The shots she threw since <paramref name="first"/>: each costs Shot lumens × its damage against the plain shot's (what her pearls' modifiers add to it is free, and may make it cheaper).</summary>
     void PayShots(int first)
     {
         float cost = 0f;
         for (int i = first; i < Shots.Count; i++)
             if (Shots[i].FromPlayer) cost += LumenTuning.Shot * Shots[i].Damage / PlaneCombatTuning.ShotDamage;
-        Spend(cost);
+        // (Overdrive's extra shots are free too: the same lumens a second.)
+        Spend(cost / (1f + Boosted(Items.Boost.Damage)) * (1f - Boosted(Items.Boost.Cost)) * SpinWait, LightUse.Shots);
     }
 
     /// <summary>The lamp draws from her lumens, and the light sources she is in charge her.</summary>
@@ -115,11 +117,11 @@ public sealed partial class PlaneWorld
     {
         if (Defeated) return;
         // Her beam drinks only while it lights a creature of the ink (0.204.0); lighting rock or water is free.
-        if (BeamOn) { if (BeamOnMob) Spend(LumenTuning.Beam * Dt, Options.BeamOnly ? LumenTuning.BeamReserve * LumenTuning.Hp : 0f); }
-        else if (Aura.Shining && !Options.LightFades) Spend(LumenTuning.Glow * Dt);
+        if (BeamOn) { if (BeamOnMob) Spend(LumenTuning.Beam * Dt, LightUse.Beam); }
+        else if (Aura.Shining && !Options.LightFades) Spend(LumenTuning.Glow * Dt, LightUse.Faded);
         // (0.359.0) Her light fades while her beam shines (0.410.0: dark, she keeps it all): gathering is how she lives
         // (not where the sea is barren).
-        if (Options.LightFades && BeamOn && !Map.Barren) Spend(LumenTuning.FadeAt(Map.Depth) * Dt);
+        if (Options.LightFades && BeamOn && !Map.Barren) Spend(LumenTuning.FadeAt(Map.Depth) * Dt, LightUse.Faded);
         // (0.263.0: a light source no longer charges her; only loose lumens and the creatures' drops give her light.)
     }
 

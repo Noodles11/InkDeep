@@ -127,7 +127,8 @@ public static class PearlOpticsTuning
     public const float Silty = 0.015f, SiltReach = 1.2f, SiltHalo = 0.5f;
     /// <summary>Lens of the Deep: a shot's damage grows by this share a metre it flies, up to LensMost.</summary>
     public const float LensPerMetre = 0.06f, LensMost = 1.6f;
-    public static float Lens(float metres) => MathF.Min(LensMost, 1f + LensPerMetre * metres);
+    public static float Lens(float metres, float steeper = 0f, float more = 0f, float start = 0f) =>
+        MathF.Min(LensMost + more, 1f + start + (LensPerMetre + steeper) * metres);
 }
 
 /// <summary>Each biome's water and rock (LIGHT-WORLD.md §3.1, §4.1).</summary>
@@ -417,8 +418,11 @@ public sealed partial class PlaneWorld
         if (after <= before) return;
         if (Options.Optics) shot.Damage *= ShotKept(after) / ShotKept(before);
         // Lens of the Deep: her shots focus as they fly, harder the farther they go.
-        if (Run.Loadout.Flags.Contains("deepLens")) shot.Damage *= PearlOpticsTuning.Lens(after) / PearlOpticsTuning.Lens(before);
+        if (Run.Loadout.Flags.Contains("deepLens")) shot.Damage *= Lens(after) / (before <= 0f ? 1f : Lens(before));
     }
+
+    /// <summary>The lens's factor at this many metres (its modifiers: steeper, more at most, or some from the start).</summary>
+    float Lens(float metres) => PearlOpticsTuning.Lens(metres, Boosted(Items.Boost.LensPerMetre), Boosted(Items.Boost.LensMost), Boosted(Items.Boost.LensStart));
 
     /// <summary>
     /// One of her gun's shots meets the level's rock (LIGHT-WORLD.md §5): by the material's shares it bounces on (a mirror),
@@ -503,6 +507,7 @@ public sealed partial class PlaneWorld
             if (Vector2.Dot(out1, face) <= 0f) out1 = -dir;
             shot.Velocity = out1 * shot.Velocity.Length();
             shot.Damage *= MathF.Max(OpticsTuning.MirrorKeep, OpticsTuning.BounceFloor);
+            Bounced(shot);
             Events.Add(new PlaneEvent(PlaneEventType.ShotBounced, shot.Line, out1, shot.Radius));
             return true;
         }

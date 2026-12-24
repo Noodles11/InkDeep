@@ -90,6 +90,18 @@ public class PearlsPageTests
                 sb.AppendLine($"| **{i.Name}** | *{Cell(i.Tagline)}* | {Effect(i)} | {Stacks(i)} | {Stars(i.Quality)} | {Found(i)} | {i.Unlock ?? ""} |");
         }
         sb.AppendLine();
+        sb.AppendLine("### Modifiers");
+        sb.AppendLine();
+        sb.AppendLine("What a Rare or a Legendary pearl has besides the pearl itself: one of these, equally likely within its class.");
+        sb.AppendLine();
+        sb.AppendLine("| Pearl | Rare | Legendary |");
+        sb.AppendLine("|---|---|---|");
+        foreach (var i in played)
+        {
+            string Of(PearlClass cls) => string.Join("<br>", i.Modifiers.Where(m => m.Class == cls).Select(m => $"**{m.Name}:** {ItemCaption.Modifier(m)}"));
+            sb.AppendLine($"| **{i.Name}** | {Of(PearlClass.Rare)} | {Of(PearlClass.Legendary)} |");
+        }
+        sb.AppendLine();
         sb.AppendLine("### Starting abilities");
         sb.AppendLine();
         sb.AppendLine("Granted when a new run starts.");

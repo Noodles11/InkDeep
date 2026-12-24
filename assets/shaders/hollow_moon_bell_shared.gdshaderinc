@@ -17,6 +17,7 @@ uniform float waking;
 uniform vec4 gonads;
 uniform float warning;
 uniform bool illuminated;
+uniform float gone = 0.0; // (0.428.0) Freed, its ink runs off from the crown out, in a growing dither.
 
 void vertex() {
 #ifdef PAPER_CANVAS
@@ -85,7 +86,7 @@ void fragment() {
 	}
 	neon = floor(neon * waking * 5.0 + bayer4(FRAGCOORD.xy)) / 5.0;
 	float shell = smoothstep(0.0, 0.12, lit);
-	if (shell < 0.003 && neon < 0.01) discard;
+	if (shell < 0.003 && neon < 0.01 || gone * 1.6 - 0.6 * UV.x > bayer4(FRAGCOORD.xy)) discard;
 	vec3 pigment = vec3(0.004, 0.003, 0.007) + edge * rim * lit * (0.35 + 0.35 * lit)
 		+ neon * vec3(2.0, 0.04, 0.09);
 	float opacity = max(shell, step(0.01, neon));

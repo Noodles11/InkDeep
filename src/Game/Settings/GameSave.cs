@@ -20,6 +20,12 @@ public static class GameSave
         if (!ReadOnly) SaveStore.Write(Current);
     }
 
+    /// <summary>As <see cref="Write"/>, without holding the frame for the disk.</summary>
+    public static void WriteLater()
+    {
+        if (!ReadOnly) SaveStore.WriteLater(Current);
+    }
+
     /// <summary>Replaces the whole save (an imported code) and writes it.</summary>
     public static void Replace(SaveFile save)
     {

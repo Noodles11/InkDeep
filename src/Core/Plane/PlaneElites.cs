@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using InkDeep.Core.Items;
 using InkDeep.Core.Run;
 
 namespace InkDeep.Core.Plane;
@@ -193,10 +195,15 @@ public sealed partial class PlaneWorld
         }
         float pearl = MathF.Min(EliteTuning.PearlMax, EliteTuning.PearlPer * tier * (1f + EliteTuning.PearlLuck * MathF.Max(Map.Luck, 0f)));
         if (rng.NextFloat() >= pearl) return;
-        var offer = PlaneRun.InPlay.Where(id => Run.CanOffer(id) && Pearls.All(q => q.ItemId != id || q.Taken)).ToList();
-        // (The bosses' pearls are the elites' now: their pool first, while any of it is left.)
+        // (The more modifiers it had, the luckier its pearl's class.)
+        if (Run.Draw(rng, BossOffer, extraLuck: tier - 1) is { } found) Pearls.Add(new PlanePearl { ItemId = found, Position = m.Position });
+    }
+
+    /// <summary>The bosses' pearls, the elites' too: their pool first, while any of it is left, and none that still lies about.</summary>
+    List<string> BossOffer(PearlClass cls)
+    {
+        var offer = PlaneRun.InPlay.Where(id => Run.CanOffer(id, cls) && Pearls.All(q => ItemDef.PearlOf(q.ItemId) != id || q.Taken)).ToList();
         var boss = offer.Where(id => Run.Catalog is { } catalog && catalog.TryGet(id, out var item) && item.Pools.Contains("boss")).ToList();
-        var pick = boss.Count > 0 ? boss : offer;
-        if (pick.Count > 0) Pearls.Add(new PlanePearl { ItemId = Run.Pick(pick, rng), Position = m.Position });
+        return boss.Count > 0 ? boss : offer;
     }
 }

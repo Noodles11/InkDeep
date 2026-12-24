@@ -119,7 +119,7 @@ public class PlaneEconomyTests
             Assert.Single(w.Stands, s => s.Kind == StandKind.LightBombs);
             var pearls = w.Stands.Where(s => s.Kind == StandKind.Pearl).ToList();
             Assert.InRange(pearls.Count, 0, 1);
-            Assert.All(pearls, s => Assert.Equal(PlaneEconomyTuning.PriceOf(w.Run.QualityOf(s.ItemId)), s.Price));
+            Assert.All(pearls, s => Assert.Equal(PlaneEconomyTuning.PriceIn(w.Run.ClassOf(s.ItemId), PlaneEconomyTuning.PriceOf(w.Run.QualityOf(s.ItemId))), s.Price));
         }
         Assert.True(shops > 0);
     }

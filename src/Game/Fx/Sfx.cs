@@ -7,11 +7,7 @@ namespace InkDeep.Game.Fx;
 /// <summary>
 /// The game's sounds: synth-style placeholders generated at startup, and recorded ones (audio/sfx), played flat or
 /// positionally. All of them go through the Sfx bus, heard as through water: a low-pass filter takes the treble off,
-/// more the deeper she is (SetDepth). Her light thrown is a pop (PlayThrow: one of the recorded pops at random). Recorded
-/// too, and heard whatever OnlyToggle says: her light striking anything it can harm (PlayStrike: a squish), a murkling
-/// emerging (PlayEmerge: a bloop), her dash (PlayDash: a swish), an ink bomb's detonator set off (PlayFuse), any explosion (PlayRocket: a boom), a sealed
-/// wall unlocking or a cracked seal broken (PlaySecret), a shell gathered (PlayGather: its chime with one of two gathers at random), and
-/// the roar of her beam's fire while it burns a creature (Burning: a loop, eased in and out).
+/// more the deeper she is (SetDepth). Recorded combat and banking effects play independently of OnlyToggle.
 /// </summary>
 public partial class Sfx : Node
 {
@@ -19,9 +15,8 @@ public partial class Sfx : Node
     const string Bus = "Sfx";
     /// <summary>The water's low-pass: its cutoff in the Shallows and at the deepest (Hz).</summary>
     const float ShallowCutoff = 7000f, DeepCutoff = 1500f;
-    /// <summary>The recorded pops (audio/sfx/pop1–pop10.wav) and the strike (squish.mp3).</summary>
+    /// <summary>The recorded pops (audio/sfx/pop1–pop10.wav).</summary>
     const int Pops = 10;
-    const string StrikePath = "res://audio/sfx/squish.mp3";
     /// <summary>A murkling emerging; an ink bomb's detonator set off; any explosion (rocket.wav).</summary>
     const string BloopPath = "res://audio/sfx/bloop.wav", FusePath = "res://audio/sfx/fuse.ogg", RocketPath = "res://audio/sfx/rocket.wav";
     /// <summary>Explosions no closer together than this (s): a chain of them going off at once is one boom, not a pile.</summary>
@@ -42,24 +37,20 @@ public partial class Sfx : Node
     /// <summary>A mob waking: a muffled cry, no closer together than WakeGap (s), so a group woken at once is one cry.</summary>
     const string WakePath = "res://audio/sfx/mob_wake.ogg";
     const float WakeGap = 0.4f;
+    // Keep a swarm's longer calls clear of each other and of the short hits in the shared player pool.
+    const ulong RoarGapMs = 850;
+    ulong _nextRoar;
+    AudioStreamPlayer? _roarPlayer;
     const string SecretPath = "res://audio/sfx/secret.wav", GatherPath = "res://audio/sfx/gather.wav", FirePath = "res://audio/sfx/fire.ogg";
     static readonly string[] GatherVariants = { "res://audio/sfx/gather2.ogg", "res://audio/sfx/gather3.ogg" };
     /// <summary>(0.357.0) A shell picked up: shell_pick1–5.wav, levelled to the crystal's shatter (glass_shatter.mp3).</summary>
     const int ShellPicks = 5;
     /// <summary>Gathers no closer together than this (s): a handful of shells at once is one gather, not a pile of them.</summary>
     const float GatherGap = 0.07f;
-    /// <summary>
-    /// Her shots: (0.392.0) one shot (shot.wav, 0.2 s) played whole for each projectile (was a slice of the run in
-    /// shots.mp3), the volley's a touch apart (ShotStagger), each at ShotDb, softer the more fly at once. ShotDb +4 keeps
-    /// 0.373.0's loudness (its loudest 0.1 s -24.7 dB RMS, shots.mp3's slices -23.5 dB played at +3).
-    /// </summary>
-    const string ShotsPath = "res://audio/sfx/shot.wav";
-    /// <summary>A creature struck by her (wet_splat.wav), and a creature freed (mob-down.mp3).</summary>
-    const string KickPath = "res://audio/sfx/wet_splat.wav", DownPath = "res://audio/sfx/mob-down.mp3";
-    AudioStream? _kick, _down;
-    const float ShotStagger = 0.025f, ShotDb = 4f;
+    const string DownPath = "res://audio/sfx/mob-down.mp3";
+    AudioStream? _hit, _hurt, _down, _banked;
+    const float ShotStagger = 0.025f, ShotDb = 1f;
     const int ShotVoices = 12;
-    AudioStream? _shots;
     readonly List<(AudioStreamPlayer Player, Tween? Tween)> _shotPlayers = new();
     int _nextShot;
 
@@ -74,8 +65,8 @@ public partial class Sfx : Node
     /// <summary>How fast her swimming swells in and dies away, and the danger loop follows its level up and fades out (per second, of its 0..1).</summary>
     const float MovingIn = 4f, MovingOut = 2.5f, DangerRise = 0.3f, DangerFall = 0.3f;
     AudioStream? _spooky, _pearl, _fail, _lightOn, _lightOff;
-    AudioStreamPlayer? _movingPlayer, _dangerPlayer;
-    float _movingOn, _dangerOn;
+    AudioStreamPlayer? _movingPlayer, _dangerPlayer, _bankPlayer;
+    float _movingOn, _dangerOn, _bankOn;
 
     /// <summary>The beam's fire: its loudness at full (dB), and how fast it swells in and dies away (per second, of its 0..1).</summary>
     const float FireDb = -6f, FireIn = 6f, FireOut = 3f;
@@ -89,7 +80,6 @@ public partial class Sfx : Node
 
     AudioEffectLowPassFilter _water = null!;
     readonly List<AudioStream> _pops = new();
-    AudioStream? _strike;
     int _lastPop = -1;
     readonly List<AudioStreamPlayer> _recorded = new();
     int _nextRecorded;
@@ -117,7 +107,6 @@ public partial class Sfx : Node
             string path = $"res://audio/sfx/pop{i}.wav";
             if (ResourceLoader.Exists(path)) _pops.Add(GD.Load<AudioStream>(path));
         }
-        _strike = ResourceLoader.Exists(StrikePath) ? GD.Load<AudioStream>(StrikePath) : null;
         _secret = ResourceLoader.Exists(SecretPath) ? GD.Load<AudioStream>(SecretPath) : null;
         _bubble = ResourceLoader.Exists(BubblePath) ? GD.Load<AudioStream>(BubblePath) : null;
         _bloop = ResourceLoader.Exists(BloopPath) ? GD.Load<AudioStream>(BloopPath) : null;
@@ -134,12 +123,29 @@ public partial class Sfx : Node
             if (ResourceLoader.Exists($"res://audio/sfx/shell_pick{i}.wav")) _shellPicks.Add(GD.Load<AudioStream>($"res://audio/sfx/shell_pick{i}.wav"));
         _fire = ResourceLoader.Exists(FirePath) ? GD.Load<AudioStream>(FirePath) : null;
         if (_fire is AudioStreamOggVorbis ogg) ogg.Loop = true;
-        _kick = ResourceLoader.Exists(KickPath) ? GD.Load<AudioStream>(KickPath) : null;
-        _down = ResourceLoader.Exists(DownPath) ? GD.Load<AudioStream>(DownPath) : null;
-        _shots = ResourceLoader.Exists(ShotsPath) ? GD.Load<AudioStream>(ShotsPath) : null;
-        for (int i = 0; i < ShotVoices && _shots is not null; i++)
+        AudioStream? Sound(string path) => ResourceLoader.Exists(path) ? GD.Load<AudioStream>(path) : null;
+        // Share one pool across all voices of a sound so adjacent projectiles have different takes.
+        AudioStreamRandomizer? Variants(string stem, int count)
         {
-            var p = new AudioStreamPlayer { Bus = Bus, Stream = _shots, VolumeDb = -80f };
+            var pool = new AudioStreamRandomizer { PlaybackMode = AudioStreamRandomizer.PlaybackModeEnum.RandomNoRepeats };
+            for (int i = 1; i <= count; i++)
+                if (Sound($"res://audio/sfx/{stem}{i}.wav") is { } clip) pool.AddStream(-1, clip);
+            return pool.StreamsCount > 0 ? pool : null;
+        }
+        _hit = Variants("ink_hit", 4);
+        _hurt = Sound("res://audio/sfx/bell_hurt.wav");
+        _banked = Sound("res://audio/sfx/lumen_banked.wav");
+        _down = Sound(DownPath);
+        if (Variants("murkling_roar", 3) is { } roars)
+        {
+            roars.RandomPitch = 1.08f;
+            _roarPlayer = new AudioStreamPlayer { Bus = Bus, Stream = roars, MaxPolyphony = 2 };
+            AddChild(_roarPlayer);
+        }
+        var shots = Variants("light_shot", 4);
+        for (int i = 0; i < ShotVoices && shots is not null; i++)
+        {
+            var p = new AudioStreamPlayer { Bus = Bus, Stream = shots, VolumeDb = -80f };
             AddChild(p);
             _shotPlayers.Add((p, null));
         }
@@ -148,17 +154,18 @@ public partial class Sfx : Node
             _firePlayer = new AudioStreamPlayer { Bus = Bus, Stream = _fire, VolumeDb = -80f };
             AddChild(_firePlayer);
         }
-        AudioStream? Sound(string path) => ResourceLoader.Exists(path) ? GD.Load<AudioStream>(path) : null;
         AudioStreamPlayer? Looping(string path)
         {
-            if (Sound(path) is not AudioStreamOggVorbis loop) return null;
-            loop.Loop = true;
+            if (Sound(path) is not { } loop) return null;
+            if (loop is AudioStreamOggVorbis vorbis) vorbis.Loop = true;
+            // WAV loop points are set on import.
             var p = new AudioStreamPlayer { Bus = Bus, Stream = loop, VolumeDb = -80f };
             AddChild(p);
             return p;
         }
         _movingPlayer = Looping(MovingPath);
         _dangerPlayer = Looping(DangerPath);
+        _bankPlayer = Looping("res://audio/sfx/lumen_flow.wav");
         _spooky = Sound(SpookyPath);
         _pearl = Sound(PearlPath);
         _fail = Sound(FailPath);
@@ -236,11 +243,14 @@ public partial class Sfx : Node
         }
     }
 
-    /// <summary>A creature taking her hit (a wet splat), a touch apart in pitch each time; heard whatever OnlyToggle says.</summary>
-    public void PlayKick(float volumeDb = -4f)
+    /// <summary>Her light hits ink. A boss or vase gives a shorter, brighter crack.</summary>
+    public void PlayHit(bool hard = false)
     {
-        if (_kick is not null) PlayRecorded(_kick, volumeDb, 0.92f + (float)_random.NextDouble() * 0.16f);
+        if (_hit is not null) PlayRecorded(_hit, hard ? -6f : -4f, (hard ? 1.16f : 0.92f) + (float)_random.NextDouble() * 0.16f);
     }
+
+    /// <summary>Her own bell taking damage.</summary>
+    public void PlayHurt() { if (_hurt is not null) PlayRecorded(_hurt, -2f, 1f); }
 
     /// <summary>A creature defeated, freed by her light (mob-down.mp3), at <paramref name="pitch"/> (DownPitch), a touch apart each time.</summary>
     public void PlayMobDown(float pitch = 1f, float volumeDb = -6f)
@@ -255,12 +265,6 @@ public partial class Sfx : Node
 
     /// <summary>Octaves the defeat sound drops each time a creature's health doubles, and its pitch's bounds.</summary>
     const float DownStep = 0.25f, DownLeast = 0.5f, DownMost = 1.6f;
-
-    /// <summary>Her light striking something it can harm: a squish, a touch apart in pitch each time.</summary>
-    public void PlayStrike(float volumeDb = 0f)
-    {
-        if (_strike is not null) PlayRecorded(_strike, volumeDb, 0.9f + (float)_random.NextDouble() * 0.2f);
-    }
 
     /// <summary>A murkling emerging: a bloop, a touch apart in pitch each time.</summary>
     public void PlayEmerge(float volumeDb = -4f)
@@ -305,7 +309,16 @@ public partial class Sfx : Node
         PlayRecorded(_shine, volumeDb, Mathf.Pow(2f, _shineStep / 12f) * (0.99f + (float)_random.NextDouble() * 0.02f));
     }
 
-    /// <summary>A mob waking: its cry, a touch apart in pitch each time, at most one every WakeGap.</summary>
+    public void PlayMurklingRoar(float volumeDb)
+    {
+        ulong now = Time.GetTicksMsec();
+        if (_roarPlayer is null || now < _nextRoar) return;
+        _nextRoar = now + RoarGapMs;
+        _roarPlayer.VolumeDb = volumeDb;
+        _roarPlayer.Play();
+    }
+
+    /// <summary>Other mobs waking: a cry, a touch apart in pitch each time, at most one every WakeGap.</summary>
     public void PlayWake(float volumeDb = -4f)
     {
         ulong now = Time.GetTicksMsec();
@@ -366,6 +379,11 @@ public partial class Sfx : Node
 
     /// <summary>Her swimming: heard while she moves (on), from a random place in it each time she sets off.</summary>
     public void Moving(bool on, float dt) => Fade(_movingPlayer, ref _movingOn, on ? 1f : 0f, dt * (on ? MovingIn : MovingOut), randomStart: true);
+
+    /// <summary>Only the transfer runs in a loop. A deposit gets one confirmation when the streak ends.</summary>
+    public void Banking(bool on, float dt) => Fade(_bankPlayer, ref _bankOn, on ? 1f : 0f, dt * (on ? 10f : 8f), randomStart: false);
+
+    public void PlayBanked() { if (_banked is not null) PlayRecorded(_banked, -1f, 1f); }
 
     /// <summary>The danger rising: its level (0 none ... 1 at the most exclamation marks), followed gradually; at 0 it fades out.</summary>
     public void Danger(float level, float dt) => Fade(_dangerPlayer, ref _dangerOn, level, dt * (level > _dangerOn ? DangerRise : DangerFall), randomStart: false);

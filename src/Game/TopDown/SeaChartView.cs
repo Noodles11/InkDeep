@@ -26,6 +26,8 @@ public partial class SeaChartView : Control
     public bool Pulse { get; set; }
     public SVec Heading { get; set; }
     public IReadOnlyList<SVec> Hostiles { get; set; } = Array.Empty<SVec>();
+    /// <summary>(0.427.0) The lumens she passed with no room for them (PlaneWorld.MarkedLumens): small gold dots.</summary>
+    public IReadOnlyList<SVec> LeftLumens { get; set; } = Array.Empty<SVec>();
     public string HereTitle { get; set; } = "";
     public string BiomeTitle { get; set; } = "";
     public string BelowTitle { get; set; } = "";
@@ -185,6 +187,13 @@ public partial class SeaChartView : Control
         else
         {
             DrawTracks(field);
+            foreach (var left in LeftLumens)
+            {
+                var p = Screen(left);
+                if (!field.Grow(-4f).HasPoint(p)) continue;
+                DrawCircle(p, 3.4f, Ink, true, -1f, true);
+                DrawCircle(p, 2.3f, Gold, true, -1f, true);
+            }
             DrawMarks(field);
         }
         var you = Screen(Player);

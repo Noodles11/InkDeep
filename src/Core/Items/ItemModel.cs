@@ -159,6 +159,49 @@ public class EffectBundle
 
 public enum ItemKind { Passive, Active }
 
+/// <summary>How good a found pearl is (docs/PEARLS.md, "Classes"): above Common it has one modifier.</summary>
+public enum PearlClass { Common, Rare, Legendary }
+
+/// <summary>
+/// The numbers a pearl's modifier raises: her shots' own (or Maelstrom's), never her beam's, so none of them is a Stat
+/// or a ShotSpec field. Every value adds to the number it names, and modifiers of the same number add up
+/// (Loadout.Boosted holds the limits).
+/// </summary>
+public enum Boost
+{
+    /// <summary>Shares: +damage, less wait between shots, fewer lumens a shot, +range, +shot speed.</summary>
+    Damage, Wait, Cost, Range, ShotSpeed,
+    /// <summary>Degrees either side: a shotgun's pellets, the machine gun's stray, between Tri-Shot's lanes.</summary>
+    PelletSpread, Stray, FanSpread,
+    /// <summary>Seconds to a full charge, and the share of it that already pierces; seconds to spin up, and the top rate (×).</summary>
+    ChargeTime, PierceCharge, SpinTime, TopRate,
+    /// <summary>Metres: the helix's weave, a grenade's blast.</summary>
+    Weave, Blast,
+    /// <summary>Bounces, the damage each adds (a share), and the range the first adds (a share).</summary>
+    Bounces, BounceDamage, BounceRange,
+    /// <summary>Damage for each creature passed (a share), and a critical hit's chance and extra damage (shares).</summary>
+    PassDamage, CritChance, CritDamage,
+    /// <summary>Split Rounds: each piece's share of the shot, how far it flies (m), its angle off the way (degrees), more pieces.</summary>
+    SplitShare, SplitRange, SplitAngle, SplitPieces,
+    /// <summary>Concussion Rounds: the bang's reach (m), its share of the shot's damage, its shove (a share).</summary>
+    BangReach, BangDamage, BangShove,
+    /// <summary>Longshot Lens: damage a metre, the most it comes to, where it starts (shares).</summary>
+    LensPerMetre, LensMost, LensStart,
+    /// <summary>Heavy Rounds: the shove wave's reach (m) and strength (a share).</summary>
+    WaveReach, WaveShove,
+    /// <summary>Maelstrom: seconds at full speed, the lumens a use costs, its reach (m).</summary>
+    WhirlTime, UseCost, WhirlReach,
+}
+
+/// <summary>One of the modifiers a pearl may be found with (items.json, "modifiers").</summary>
+public sealed class PearlModifier
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public PearlClass Class { get; set; }
+    public Dictionary<Boost, float> Boosts { get; set; } = new();
+}
+
 public enum ActiveAction
 {
     ConchHorn,
@@ -235,6 +278,30 @@ public sealed class ItemDef : EffectBundle
     /// </summary>
     public EffectBundle? Stack { get; set; }
     public ActiveSpec? Active { get; set; }
+
+    /// <summary>The modifiers it may be found with, and the one this copy has (null: a Common one).</summary>
+    public List<PearlModifier> Modifiers { get; set; } = new();
+    [System.Text.Json.Serialization.JsonIgnore]
+    public PearlModifier? Modifier { get; private set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public PearlClass Class => Modifier?.Class ?? PearlClass.Common;
+
+    /// <summary>What names this copy where pearls are held, laid out or saved: "pearl", or "pearl:modifier".</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Key => Modifier is null ? Id : KeyOf(Id, Modifier);
+
+    public static string KeyOf(string id, PearlModifier modifier) => $"{id}:{modifier.Id}";
+
+    /// <summary>Which pearl a key names, whatever its modifier.</summary>
+    public static string PearlOf(string key) => key.IndexOf(':') is >= 0 and var at ? key[..at] : key;
+
+    /// <summary>The same pearl with a modifier (its Id stays the pearl's).</summary>
+    public ItemDef With(PearlModifier modifier)
+    {
+        var copy = (ItemDef)MemberwiseClone();
+        copy.Modifier = modifier;
+        return copy;
+    }
 }
 
 /// <summary>A named combo of specific items (2D §9.4). Bespoke behaviour is keyed by Id in the sim.</summary>

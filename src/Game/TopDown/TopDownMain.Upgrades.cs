@@ -65,7 +65,7 @@ public partial class TopDownMain
             jelly.Lumens -= need;
             jelly.Levels[id] = jelly.Levels.GetValueOrDefault(id) + 1;
             jelly.LastUpgrade = id;
-            if (_jellySaved && !_debugRun) GameSave.Write();
+            SaveDeposit();
         }
         else
         {

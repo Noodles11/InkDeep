@@ -241,6 +241,9 @@ public partial class SeaPediaCard : PanelContainer
         names.AddChild(Chip(PearlWords.Name(PearlWords.Kind(item)).ToUpperInvariant(), DrawerStyle.Gold, DrawerStyle.OnGold));
         if (state == Known.Seen) names.AddChild(Chip("SEEN, NOT TAKEN", DrawerStyle.TileHover, DrawerStyle.Soft));
         foreach (string line in ItemCaption.Describe(item)) _detail.AddChild(Wrapped(line, 16, DrawerStyle.Text, TitleStyle.BodyBold));
+        // The modifiers a Rare or a Legendary one may be found with.
+        foreach (var m in item.Modifiers)
+            _detail.AddChild(Wrapped($"{m.Class} · {m.Name}: {ItemCaption.Modifier(m)}", 14, m.Class == PearlClass.Legendary ? DrawerStyle.Gold : DrawerStyle.Text));
         _detail.AddChild(Wrapped("Found in: " + (PlaneRun.StartingPearls.Contains(id) ? "every run's start" : string.Join(", ", item.Pools.Select(PearlWords.Pool))), 14, DrawerStyle.Soft));
         _detail.AddChild(new HSeparator());
         var r = _profile.Pearls.GetValueOrDefault(id) ?? new PearlRecord();

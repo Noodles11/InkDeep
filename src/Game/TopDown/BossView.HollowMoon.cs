@@ -49,7 +49,7 @@ public partial class HollowMoonView : Node3D
         _marks.Clear();
         bool warning = !boss.Freed && boss.Act == BossAct.Telegraph;
         bool recall = warning && moon.Attack == HollowMoonAttack.Recall && moon.Paths.Exists(p => p.Count > 1);
-        bool mirror = warning && moon.Attack is (HollowMoonAttack.MirrorSnap or HollowMoonAttack.MirrorVolley);
+        bool mirror = warning && moon.Attack == HollowMoonAttack.MirrorVolley;
         bool wave = !boss.Freed && moon.WaveRadius > 0.01f;
         if (!recall && !mirror && !wave)
         {
@@ -68,10 +68,9 @@ public partial class HollowMoonView : Node3D
         }
         else if (mirror)
         {
-            bool snap = moon.Attack == HollowMoonAttack.MirrorSnap;
-            float reach = snap ? HollowMoonBoss.SnapReach : 12f;
+            const float reach = 12f;
             for (float distance = boss.Radius; distance < reach; distance += 0.75f)
-                Mark(boss.Position + moon.Aim * distance, boss.Position + moon.Aim * Mathf.Min(reach, distance + 0.49f), snap ? 0.15f : 0.075f);
+                Mark(boss.Position + moon.Aim * distance, boss.Position + moon.Aim * Mathf.Min(reach, distance + 0.49f), 0.075f);
         }
         if (wave)
         {

@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using Godot;
 using InkDeep.Core.Saves;
 
@@ -6,7 +7,7 @@ namespace InkDeep.Game.Settings;
 /// <summary>Reads and writes the save file in the user directory (format: Core <see cref="SaveCodec"/>).</summary>
 public static class SaveStore
 {
-    const string Path = "user://save.json";
+    const string Path = "user://save.json", Temp = "user://save.tmp";
 
     public static string GlobalPath => ProjectSettings.GlobalizePath(Path);
 
@@ -14,8 +15,10 @@ public static class SaveStore
     public static SaveFile Load()
     {
         LastLoadFailed = false;
-        if (!FileAccess.FileExists(Path)) return new SaveFile();
-        using var file = FileAccess.Open(Path, FileAccess.ModeFlags.Read);
+        // (Closed in the middle of the rename: the new save is still under its temporary name.)
+        string path = FileAccess.FileExists(Path) ? Path : Temp;
+        if (!FileAccess.FileExists(path)) return new SaveFile();
+        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Read);
         string json = file?.GetAsText() ?? "";
         try
         {
@@ -33,14 +36,25 @@ public static class SaveStore
     /// <summary>Writes the save atomically: to a temporary file first, then renamed over the old one.</summary>
     public static void Write(SaveFile save)
     {
-        const string temp = "user://save.tmp";
-        using (var file = FileAccess.Open(temp, FileAccess.ModeFlags.Write))
-        {
-            if (file is null) return;
-            file.StoreString(SaveCodec.Serialize(save));
-        }
-        DirAccess.RenameAbsolute(ProjectSettings.GlobalizePath(temp), GlobalPath);
+        WriteLater(save);
+        _writing.Wait();
     }
+
+    /// <summary>(0.427.0) As <see cref="Write"/>, the file written on a worker, each after the one before it: play goes on.</summary>
+    public static void WriteLater(SaveFile save)
+    {
+        string json = SaveCodec.Serialize(save);
+        _writing = _writing.ContinueWith(_ =>
+        {
+            using (var file = FileAccess.Open(Temp, FileAccess.ModeFlags.Write))
+            {
+                if (file is null || !file.StoreString(json)) return;
+            }
+            DirAccess.RenameAbsolute(ProjectSettings.GlobalizePath(Temp), GlobalPath);
+        }, TaskScheduler.Default);
+    }
+
+    static Task _writing = Task.CompletedTask;
 
     /// <summary>Whether a save existed but could not be read at the last load (a fresh profile was started).</summary>
     public static bool LastLoadFailed { get; private set; }

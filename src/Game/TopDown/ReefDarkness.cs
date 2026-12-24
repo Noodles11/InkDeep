@@ -168,13 +168,14 @@ sealed class ReefDarkness
         bool shifted = world.Map.SeaOrigin != _origin;
         if (shifted) PlaceSky(world.Map);
         // The beam follows every simulation tick. The isolated glows change slowly enough to reuse a frame.
-        if (shifted || _lastBeamTick != world.Tick)
+        // (The dive won, the sim stands still while the Moon's ink runs off: its shadow and its glow must go all the same.)
+        if (shifted || world.RunWon || _lastBeamTick != world.Tick)
         {
             if (Bodies is { } bodyOf) _drawnBodies.Update(world, bodyOf, _terrain);
             _beams.Sync(world, _contour, _terrain, Bodies is null ? null : _drawnBodies.Trace);
             _lastBeamTick = world.Tick;
         }
-        if (!shifted && _lastTick != long.MinValue && world.Tick - _lastTick < 2) return;
+        if (!shifted && !world.RunWon && _lastTick != long.MinValue && world.Tick - _lastTick < 2) return;
         _lastTick = world.Tick;
         bool cpu = _gpuLight is not { Ready: true };
         bool returnedToCpu = cpu && !_stampCpu;

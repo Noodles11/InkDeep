@@ -25,6 +25,46 @@ outward shove follows the flash and hot-air ripple. Walls stop the blast and bos
 | Ricochet Rounds, Piercing Rounds, Longshot Lens | A bank off a wall, passage through the first armed creature contact, or more blast damage with distance flown. |
 | Heavy Rounds, Concussion Rounds, Split Rounds | A stronger shove, a wider shove, or two small light rounds released by the blast. |
 
+Her other pearls' modifiers hold for grenades too: a critical hit, a creature passed and Concussion Rounds' share add
+to the blast's damage, and a wider bang or shove wave carries its push farther.
+
+## Classes and modifiers
+
+Every pearl found has a **class** (0.423.0), rolled with her luck. **Common** is the pearl itself. **Rare** adds one
+modifier, one number about 20 to 50% better; **Legendary** adds one about twice as good, or a cost nearly gone. Each
+pearl in play has three Rare and two Legendary ones of its own (the table "Modifiers" below; `items.json`,
+"modifiers"). Common pearls have none.
+
+| Luck | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 and more |
+|---|---|---|---|---|---|---|---|---|
+| Common | 88% | 74% | 57% | 40% | 25% | 13% | 7% | 5% |
+| Rare | 11% | 23% | 36% | 46% | 50% | 47% | 38% | 25% |
+| Legendary | 1% | 3% | 7% | 14% | 25% | 40% | 55% | 70% |
+
+- **Where.** Clams, secret rooms and altars: the table (`LuckTuning.ClassOf`). A shop too: a Rare pearl costs 1.4 times
+  a Common one, a Legendary twice (100, 140 and 200 shells). An elite's: as with 1 more luck for each of its modifiers
+  past the first. A Crab Deal's is never Common. The two starting pearls always are.
+- **When.** As the pearl is placed (or the elite breaks), with her luck then, and never again. The class rolls first,
+  then which pearl, then its modifier (`PlaneRun.Draw`). The class and the modifier roll apart from the level's own
+  rolls: levels are the same as without them, and more luck never makes the same roll's class worse.
+- **Shots only.** A modifier raises numbers of its own (`Boost`, `Loadout.Boosted`), never a stat or her beam, bombs or
+  arms. It holds for every shot of hers it can touch, whichever pearls shape it, and Murklings' threat ignores it.
+- **Free.** A shot costs lumens by its damage without modifiers, and Overdrive's faster fire costs what the plain rate
+  does.
+- **Adding up.** Modifiers of one number add, at most to +200% damage, 60% less wait, 90% fewer lumens. Growth by
+  bounces, and by creatures passed, stops at ×3 each.
+- **A better one of hers.** A pearl taken once may come back in a higher class than hers, at 0.35 of its weight, and
+  replaces hers. One of a lower class than hers, met later, changes nothing. Each copy of a stacking pearl has its own
+  modifier, and all count.
+- **Maelstrom's** hold for the pearl's whirl. By hand it is the plain one: carried on by hand, the wider water draws in.
+- **Seen.** The card names the class at its right and the modifier first, in silver or gold. The pearl has a thin rim of
+  that colour and flashes as a lumen does (`LumenClouds.Spark`), at three places round its rim in turn: a Legendary three
+  times a second, a Rare once. The card is foil (`card_foil.gdshader`): a slanted streak crosses it from left to right,
+  silver on a Rare one's, a rainbow on a Legendary's. The active pearl on the lumens bar flashes only in its close look
+  (at rest a flash there says it can be used again). Its light is no stronger, and its call does not tell the class.
+- **Held and saved** as "pearl:modifier" (`hammerhead:double_load`; `ItemDef.Key`): whatever compares pearls reads the
+  part before the colon (`ItemDef.PearlOf`). `--pearls=hammerhead:double_load` starts with one, `--luck=5` sets her luck.
+
 ## The kinds of pearl
 
 Her light is a sentence and her pearls are its words (docs/LIGHT-AND-GRAPH.md §10–§16):
@@ -43,10 +83,10 @@ Her light is a sentence and her pearls are its words (docs/LIGHT-AND-GRAPH.md §
 The pause menu's Stats tab reads her light back in these words (`PlaneStatSheet.Words`), above her numbers.
 
 - **Passive** pearls work from the moment she absorbs one. **Active** pearls are used with their button, each use
-  costing her 0.15 lumens (`LumenTuning.Active`; since 0.159.0 they do not recharge, GAME.md §8 "Lumens"); every run starts with **Tide Pulse** and the **Sea Chart Nautilus** (`PlaneRun.StartingPearls`; never
+  costing her 0.15 lumens (`LumenTuning.Active`, less with two of Maelstrom's modifiers; since 0.159.0 they do not recharge, GAME.md §8 "Lumens"); every run starts with **Tide Pulse** and the **Sea Chart Nautilus** (`PlaneRun.StartingPearls`; never
   offered, since she always has them).
 - **Quality** is ★ to ★★★★ (rarer, stronger). **Found in** lists where it can be offered.
-- **Stacks**: a pearl taken **Once** leaves the pools for the run. One that stacks can be absorbed again: it stays in
+- **Stacks**: a pearl taken **Once** leaves the pools for the run, but for one of a higher class ("Classes and modifiers"). One that stacks can be absorbed again: it stays in
   the pools at a lower chance (×0.35 of its weight per copy held, `ItemPools.RepeatWeight`), and each copy adds the
   whole pearl again, or what the column notes.
 
@@ -56,7 +96,7 @@ is its **tick rate** (it burns, seals and charges faster), her shot speed its **
 her knockback its **light pressure** (what is in it is pushed away from her). Stat pearls are never unique, so each copy stacks
 (including the drawbacks of Glass Squid, Sea Cucumber, Pufferfish Pout and Heavy Rounds).
 
-**Luck**, per point (each capped; `LuckTuning`): (no longer a shell more from each freed foe: since 0.167.0 foes leave only lumens); each whole point shifts the
+**Luck** sets the classes of the pearls she finds ("Classes and modifiers"), and per point (each capped; `LuckTuning`): (no longer a shell more from each freed foe: since 0.167.0 foes leave only lumens); each whole point shifts the
 shells a shattered crystal leaves up one (0.262.0: 0–5, 1–6, 2–7…, `ChargeStoneTuning.ShellRange`); a level without a clam room gets
 one with a 10% chance (at most 60%); each shell she picks
 up counts twice with an 8% chance (at most 60%; a second shell flies to her counter); a light spring is 10% likelier (at
@@ -65,6 +105,9 @@ twice as much). A level is planned with her luck as she
 comes to it (the level below is laid out while she plays the one above); a run without luck gets the very same levels.
 
 ## Reading a pearl
+
+Lying in the reef a pearl lights itself, its face as bright whatever its colour (0.424.0, `face_glow` in
+`pearl_common`), so all below reads in the dark.
 
 A pearl looks like what it does (`PearlKey`, applied as the catalogue loads; nothing in `items.json` paints it). Each
 thing it does that helps her stands for a colour, weighted by how strong it is against a usual helping of it (+20 max
@@ -214,6 +257,26 @@ Used with a tap of their button, each use for lumens. She carries one.
 |---|---|---|---|---|---|---|
 | **Maelstrom** | *Hold on to something* | She whirls ever faster, 2 s at full speed: her beam shines all round and the water throws everything away from her; costs 0.15 lumens | Once | ★★ | clam rooms, shops | spin_cycle |
 
+### Modifiers
+
+What a Rare or a Legendary pearl has besides the pearl itself: one of these, equally likely within its class.
+
+| Pearl | Rare | Legendary |
+|---|---|---|
+| **Ricochet Rounds** | **Extra Bounce:** 2 bounces, not 1<br>**Lively Bounce:** +25% damage after each bounce<br>**Second Wind:** +30% range once it has bounced | **Pinball:** 4 bounces, not 1<br>**Gathering Force:** +75% damage after each bounce |
+| **Piercing Rounds** | **Sharp Point:** +20% damage<br>**Hot Passage:** +15% damage for each creature passed<br>**Weak Spot:** 10% chance of ×2 damage | **Gathering Lance:** +50% damage for each creature passed<br>**Heartseeker:** 25% chance of ×3 damage |
+| **Split Rounds** | **Strong Halves:** each half 65% of the shot, not 50%<br>**Long Splinters:** halves fly 6.5 m, not 4<br>**Narrow Split:** halves leave at 25°, not 40 | **Four Shards:** splits into 4, not 2<br>**Whole Halves:** each half 100% of the shot, not 50% |
+| **Charge Rifle** | **Quick Draw:** full charge in 0.8 s, not 1<br>**Heavy Slug:** +25% damage<br>**Fine Needle:** pierces from half charge | **Half a Breath:** full charge in 0.4 s, not 1<br>**Sea Splitter:** ×2 damage |
+| **Helix Shot** | **Wide Weave:** weaves 0.55 m to each side, not 0.35<br>**Swift Coil:** +30% shot speed<br>**Bright Strands:** +25% damage | **Twin Suns:** +80% damage<br>**Long Coil:** ×2 range |
+| **Tri-Shot** | **Closer Fan:** lanes 5° apart, not 8°<br>**Bright Fan:** +25% damage<br>**Long Fan:** +30% range | **Three Suns:** +75% damage<br>**Rapid Fan:** 40% less wait between shots |
+| **Spin-Up Machine Gun** | **Quick Start:** spins up in 0.8 s, not 1.2<br>**Steady Mount:** strays ±3°, not 6<br>**Thrifty Belt:** costs 30% fewer lumens | **Overdrive:** top rate ×6, not ×4, for the same lumens a second<br>**Endless Belt:** costs 85% fewer lumens |
+| **Longshot Lens** | **Steep Lens:** +9% damage a metre, not 6%<br>**Deep Lens:** up to ×1.9 damage, not ×1.6<br>**Near Lens:** starts at ×1.2 damage | **Far Sight:** up to ×2.6 damage, not ×1.6<br>**Instant Focus:** the full ×1.6 damage from the start |
+| **Concussion Rounds** | **Wide Bang:** burst 2.7 m, not 2.2<br>**Hard Bang:** burst does 55% of the shot's damage, not 40%<br>**Hard Shove:** +50% shove of its burst | **Collapse:** burst does 100% of the shot's damage, not 40%<br>**Great Bang:** burst 4 m, not 2.2 |
+| **Grenade Launcher** | **Wide Flash:** blast 3.1 m, not 2.6<br>**Hard Core:** +25% damage<br>**Far Throw:** +30% range | **Great Bloom:** blast 4.2 m, not 2.6<br>**White Heart:** ×2 damage |
+| **Heavy Rounds** | **Dense Core:** +20% damage<br>**Hard Landing:** +50% shove of its wave<br>**Wide Wave:** shove wave 2.4 m, not 1.7 | **Leviathan's Weight:** +90% damage<br>**Tidal Impact:** shove wave 3.4 m, not 1.7; its wave ×2 as hard |
+| **Scatter Shotgun** | **Tight Choke:** spread ±9°, not 14<br>**Quick Pump:** 20% less wait between shots<br>**Long Barrel:** +30% range | **Double Load:** ×2 damage<br>**Feather Load:** costs 80% fewer lumens; +40% damage |
+| **Maelstrom** | **Long Turn:** full speed for 3 s, not 2<br>**Easy Turn:** costs 0.11 lumens, not 0.15<br>**Wide Water:** reaches 7.5 m, not 6 | **Weightless Turn:** costs 0.04 lumens, not 0.15<br>**Great Maelstrom:** reaches 11 m, not 6 |
+
 ### Starting abilities
 
 Granted when a new run starts.
@@ -306,7 +369,7 @@ Loadable in existing saves and available in the debug menu.
 | **Dolphin Fin** | Stat | *Born to sprint* | +25% swim speed; −15% dash cooldown | ★★ |
 | **Brass Compass** | Stat | *Points to what matters* | Every place shows on the maps before she reaches it (secret rooms stay hidden) | ★ |
 | **Firefly Squid** | Glow | *Never blinks* | +4 fireflies of her light round her (each reveals, burns a little and carries her colours) | ★★★★ |
-| **Severed Nerve** | Crab's | *It never stopped stinging* | A severed strand circles her, stinging as her arm does | ★★★★ |
+| **Severed Nerve** | Crab's | *It never stopped stinging* | A severed strand circles her, stinging what it touches | ★★★★ |
 | **Molten Carapace** | Crab's | *Hurt, it runs hot* | Under half health her light burns +60% and runs on through creatures | ★★★★ |
 | **Last Light** | Crab's | *Not yet* | Once a level, a killing blow leaves her at 1 HP in a flood of light | ★★★★ |
 | **Claw Tithe** | Crab's | *Paid in full* | Each cut the crab has taken adds 25% damage | ★★★★ |

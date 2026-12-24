@@ -81,4 +81,60 @@ public class LevelLumenTests
         Assert.Equal(trapped, w.TrappedLumens);
         Assert.Equal(here, w.Specks.Count);
     }
+
+    [Fact]
+    public void A_creatures_lumen_left_far_behind_waits_where_it_was_and_is_no_part_of_the_levels_count()
+    {
+        var (w, sea, map, origin) = Level(1);
+        int trapped = w.TrappedLumens;
+        var at = w.Player.Position + new Vector2(20f, 0f);
+        var drop = w.AddSpeck(at, 0.09f, Vector2.Zero);
+        drop.Hue = LightHue.Red;
+        drop.Spread = SpeckTuning.DropSpread;
+        w.Step(default);
+        var by = new Vector2(500f, 0f);
+        sea.Fill(map, origin + by);
+        w.ShiftWindow(by);
+        Assert.DoesNotContain(w.Specks, s => s.Plan < 0);
+        Assert.DoesNotContain(w.Lights.All, l => l == drop.Light);
+        // Kept with the moment she leaves the game in.
+        w.LoadState(w.SaveAnchors(), w.SaveState(w.SaveAnchors()));
+        sea.Fill(map, origin);
+        w.ShiftWindow(-by);
+        var home = Assert.Single(w.Specks, s => s.Plan < 0);
+        Assert.True(Vector2.Distance(at, home.Position) < 0.01f);
+        Assert.Equal(0.09f, home.Value, 4);
+        Assert.Equal(LightHue.Red, home.Hue);
+        Assert.Contains(w.Lights.All, l => l == home.Light);
+        Assert.Equal(trapped, w.TrappedLumens);
+        w.Step(default);
+        Assert.All(home.Motes!, m => Assert.True(Vector2.Distance(m.Position, at) < 3f));
+    }
+
+    [Fact]
+    public void Lumens_she_passes_while_full_are_marked_until_she_takes_them()
+    {
+        var (w, sea, map, origin) = Level(1);
+        origin = GoToFirst(w, sea, map, origin);
+        var planned = w.Specks.First(s => s.Plan == 0);
+        w.Step(default);
+        Assert.Empty(w.MarkedLumens());
+        w.Player.Position = w.Player.PrevPosition = planned.Position;
+        w.Player.Hp = w.Run.Carry * LumenTuning.Hp;
+        w.Step(default);
+        var there = planned.Position + origin;
+        Assert.Contains(w.MarkedLumens(), m => Vector2.Distance(m, there) < 1f);
+        // Out of the window it is still marked, and once taken no more.
+        var by = new Vector2(400f, 0f);
+        sea.Fill(map, origin + by);
+        w.ShiftWindow(by);
+        Assert.Contains(w.MarkedLumens(), m => Vector2.Distance(m, there) < 1f);
+        sea.Fill(map, origin);
+        w.ShiftWindow(-by);
+        w.SpawnPlannedLumens();
+        w.Player.Position = w.Player.PrevPosition = there - origin;
+        w.Player.Hp = 0.5f * LumenTuning.Hp;
+        for (int i = 0; i < 30; i++) w.Step(default);
+        Assert.DoesNotContain(w.MarkedLumens(), m => Vector2.Distance(m, there) < 1f);
+    }
 }

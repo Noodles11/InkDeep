@@ -559,7 +559,7 @@ public class AdventureTests
     }
 
     [Fact]
-    public void Her_oral_arm_trails_her_stings_what_it_touches_and_grows_with_her_health()
+    public void Her_oral_arms_touch_nothing_and_grow_with_her_health()
     {
         var w = Bare();
         var her = OpenSpot(w);
@@ -571,22 +571,19 @@ public class AdventureTests
         int stung = 0;
         for (int i = 0; i < PlaneWorld.TickRate; i++)
         {
-            // She has just swum in from the west; the murkling lies on her way, by her arm.
-            w.DebugTrail(new[] { her - Vector2.UnitX * 3f, her - Vector2.UnitX * 1.5f, her });
-            m.Position = behind;
+            // She swims off east; the murkling stays right behind her, where her arms trail.
+            w.Player.Position = her + Vector2.UnitX * (0.02f * i);
+            m.Position = w.Player.Position - Vector2.UnitX * 1.4f;
             m.Velocity = Vector2.Zero;
-            w.Player.Position = her;
             w.Player.Velocity = Vector2.Zero;
             w.Player.Hp = 100f;
             w.Step(default);
             stung += w.Events.Count(e => e.Type is PlaneEventType.MobHit or PlaneEventType.MobDefeated);
         }
-        // A share of a shot each ArmEvery: about two or three stings in a second.
-        Assert.InRange(stung, 2, 3);
-        Assert.True(m.Corruption.Value < full);
-        Assert.True(w.Arm.Count >= 2);
+        Assert.Equal(0, stung);
+        Assert.Equal(full, m.Corruption.Value);
 
-        // Its length follows her max HP.
+        // Their length follows her max HP.
         Assert.Equal(AdventureTuning.ArmBase, w.ArmLength, 3);
         Assert.True(AdventureTuning.ArmLength(180f) > AdventureTuning.ArmBase);
         Assert.Equal(AdventureTuning.ArmMax, AdventureTuning.ArmLength(1000f), 3);

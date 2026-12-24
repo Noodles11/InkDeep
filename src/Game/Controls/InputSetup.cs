@@ -27,7 +27,6 @@ public static class InputSetup
 	// behind rather than taken for the new.)
 	public const string Beam = "beam_toggle";
 	public const string Fire = "shoot";
-	public const string SnapArm = "snap_arm";
 	public const string Glow = "toggle_glow";
 	public const string Dash = "dash";
 	public const string Dive = "dive";
@@ -63,7 +62,6 @@ public static class InputSetup
 		new(AimLeft, "Aim left", "key:Left", "axis:RightX:-"),
 		new(AimRight, "Aim right", "key:Right", "axis:RightX:+"),
 		new(Fire, "Shoot bubbles (hold)", "mouse:Left", "axis:TriggerRight:+"),
-		new(SnapArm, "Snap oral arm", "mouse:Right", "button:B"),
 		// Her beam, on and off (it stays as it is left): her light to see by, apart from her shots.
 		new(Beam, "Beam on / off", "key:Ctrl", "button:RightShoulder"),
 		new(Dash, "Dash", "key:Space", "axis:TriggerLeft:+"),

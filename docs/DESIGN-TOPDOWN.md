@@ -32,6 +32,9 @@
 
 ## 1. Pitch & Lore — adapted
 
+(0.428.0: the Tank, the pipe and The Hand, here and below, are no longer the story. The Hollow Moon is the ending:
+THEME-BIBLE §4, GAME.md §2.)
+
 The premise is inherited unchanged: the Crack opened, the Leak bleeds tank-water
 into the reef, corrupted creatures are **freed, not killed** (they burst back to
 true colours), and every dive ends at the pipe into the **Tank** and **The Hand**.
@@ -83,9 +86,7 @@ What changes is the protagonist's skin:
   turns, are pushed back by each stroke, and float out around her in a slow
   current when she stops. Drawn as camera-facing ribbons, always over the
   scene (never cut away); under her bell they show faintly, through its glass.
-  Presentation only — but in the adventure the sim keeps her oral arm too, as a
-  line along the way she swam, and it stings the corrupted creatures it brushes
-  (docs/ADVENTURE.md §6).
+  Presentation only: they touch nothing (docs/ADVENTURE.md §6).
 - **Bioluminescence**: a lamp in her bell, shining all round her as a bulb's (§5.3; docs/ADVENTURE.md §8), and a
   faint glow round the bell itself; the player's light is the primary light source in dark
   depths (inherited rule: *Clementine is
@@ -1243,11 +1244,15 @@ The FP staging ("look up through the surface") is replaced:
 - Music: post-v1 (inherited decision). The soundtrack is off for now (`MusicManager.SoundtrackOn`): no track is loaded or played, only the sound effects.
 - **Heard through water** (`Sfx`): every game sound goes through the Sfx bus, whose low-pass filter takes the treble off
   as water does — 7 kHz in the Shallows, falling off to 1.5 kHz at the deepest (`SetDepth`, by the depth shown).
-- **Her shots are heard one by one** (`Sfx.PlayShots`, GAME.md §14): (0.392.0) audio/sfx/shot.wav, whole,
-  for each projectile. (The recorded pops of `Sfx.PlayThrow` are no longer played.)
-- **Her light striking pops squishily** (`Sfx.PlayStrike`): whenever a shot of hers hits anything it can harm (a
-  creature, a boss, a vase), the squishy pop (audio/sfx/squishpop.mp3), once a step however many it struck, through
-  the same water.
+- **Her shots are heard one by one** (`Sfx.PlayShots`, 0.429.0). Each projectile plays one of four
+  `light_shot` sounds. The shots of a volley are 25 ms apart and softer the more fly together.
+- **Hits** (`Sfx.PlayHit`). A creature hit plays one of four `ink_hit` sounds. A boss or vase gives a higher crack.
+  Each plays at most once per step. A creature freed keeps its own sound. A blow to Clementine rings her bell low
+  (`bell_hurt`). Shots and hits avoid repeating the same take twice in a row.
+- **A waking Murkling** gives one of three `murkling_roar` calls. They fade with distance out to 26 m and a group
+  can give one call every 0.85 s. Other creatures keep their own cry.
+- **Banking** fades in `lumen_flow` during the transfer and fades it out when play pauses or the flow stops.
+  `LumensBanked` plays `lumen_banked` once at the end of the deposit.
 - **Every explosion is felt** (`TopDownMain.Explode`): hers (a Starburst burst — only a subtle tremor, since it comes
   with nearly every shot; a Pistol Shrimp's bang),
   the creatures' (a Blotter's bomb, a creature of ink bursting — a prime far more than a murkling — a Blightroot bursting

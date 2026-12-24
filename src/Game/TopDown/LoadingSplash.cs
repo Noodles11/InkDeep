@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Godot;
+using InkDeep.Core.Plane;
 using InkDeep.Game.Fx;
 
 namespace InkDeep.Game.TopDown;
@@ -15,6 +16,7 @@ public partial class LoadingSplash : Control
 {
     Label _title = null!, _next = null!, _working = null!;
     GridContainer _stats = null!;
+    VBoxContainer _balance = null!;
     Control? _ground;
     Control _box = null!;
     GonadLoader _loader = null!;
@@ -50,6 +52,9 @@ public partial class LoadingSplash : Control
         _stats.AddThemeConstantOverride("h_separation", 40);
         _stats.AddThemeConstantOverride("v_separation", 6);
         box.AddChild(_stats);
+        _balance = new VBoxContainer { Visible = false };
+        _balance.AddThemeConstantOverride("separation", 10);
+        box.AddChild(_balance);
         box.AddChild(new HSeparator());
         _next = Text(24, new Color(0.75f, 0.9f, 0.95f));
         box.AddChild(_next);
@@ -90,6 +95,7 @@ public partial class LoadingSplash : Control
             v.AddThemeColorOverride("font_color", new Color(1f, 0.95f, 0.88f));
             _stats.AddChild(v);
         }
+        _balance.Visible = false;
         _next.Text = next;
         _time = 0f;
         _frame?.QueueFree();
@@ -98,6 +104,82 @@ public partial class LoadingSplash : Control
         _box.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _box.Visible = true;
         Working("Shaping the reef");
+    }
+
+    /// <summary>The colours of a dive's balance: what she banked in her gold, what she spent in tints of her light, what was taken from her in ink.</summary>
+    static readonly (LightUse Use, string Name, Color Colour)[] Shares =
+    {
+        (LightUse.Banked, "Banked", new Color("f4bf4f")),
+        (LightUse.Shots, "Shots", new Color("fff3d6")),
+        (LightUse.Pearl, "Active pearl", new Color("7fcfd6")),
+        (LightUse.Beam, "Beam", new Color("d9a066")),
+        (LightUse.Faded, "Faded", new Color("7d8b92")),
+        (LightUse.Cut, "Crab's price", new Color("c9705a")),
+        (LightUse.Hit, "Lost to hits", new Color("08080d")),
+    };
+
+    /// <summary>(0.427.0) The dive's light under its numbers: all she had, a bar of where it went, and how it ended.</summary>
+    public void Balance(LightLedger light, string? ending)
+    {
+        foreach (var child in _balance.GetChildren()) child.QueueFree();
+        _balance.Visible = light.Gained > 0;
+        if (light.Gained <= 0) return;
+        static string Lumens(double hp) => $"{LumenTuning.Of((float)hp):0.00}";
+        string healed = light.Of(LightUse.Healed) > 0.005 * LumenTuning.Hp ? $" · {Lumens(light.Of(LightUse.Healed))} healed" : "";
+        _balance.AddChild(new HSeparator());
+        var had = Text(18, new Color(1f, 0.95f, 0.88f));
+        had.Text = $"Her light: {Lumens(light.Started ?? 0)} at first · {Lumens(light.Of(LightUse.Gathered))} gathered{healed}";
+        _balance.AddChild(had);
+        var bar = new HBoxContainer { CustomMinimumSize = new Vector2(0f, 18f) };
+        bar.AddThemeConstantOverride("separation", 2);
+        _balance.AddChild(bar);
+        var legend = new HFlowContainer { Alignment = FlowContainer.AlignmentMode.Center };
+        legend.AddThemeConstantOverride("h_separation", 16);
+        _balance.AddChild(legend);
+        void Share(string name, double hp, Color colour)
+        {
+            // (Less than the least it shows: no share.)
+            if (hp < 0.005 * LumenTuning.Hp) return;
+            bar.AddChild(Swatch(colour, new Vector2(3f, 18f), (float)hp));
+            var entry = new HBoxContainer();
+            entry.AddThemeConstantOverride("separation", 6);
+            var dot = Swatch(colour, new Vector2(11f, 11f), 0f);
+            dot.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            entry.AddChild(dot);
+            var label = Text(16, new Color(0.78f, 0.85f, 0.87f));
+            label.Text = $"{name} {Lumens(hp)}";
+            entry.AddChild(label);
+            legend.AddChild(entry);
+        }
+        foreach (var (use, name, colour) in Shares) Share(name, light.Of(use), colour);
+        Share("Still hers", light.Held, new Color("ffe9a8"));
+        if (ending is null) return;
+        var lost = Text(18, new Color(1f, 0.82f, 0.62f));
+        lost.Text = $"{Lumens(light.Gained - light.Of(LightUse.Banked))} lumens are gone for good.";
+        _balance.AddChild(lost);
+        var how = Text(18, new Color(0.75f, 0.9f, 0.95f));
+        how.Text = ending;
+        how.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _balance.AddChild(how);
+    }
+
+    /// <summary>A flat piece of the balance's bar or its key; a thin violet rim keeps the ink one apart from the dark.</summary>
+    static Panel Swatch(Color colour, Vector2 least, float share)
+    {
+        var box = new StyleBoxFlat { BgColor = colour };
+        if (colour.Luminance < 0.05f)
+        {
+            box.BorderColor = new Color(0.55f, 0.45f, 0.75f);
+            box.SetBorderWidthAll(1);
+        }
+        var panel = new Panel { CustomMinimumSize = least };
+        panel.AddThemeStyleboxOverride("panel", box);
+        if (share > 0f)
+        {
+            panel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            panel.SizeFlagsStretchRatio = share;
+        }
+        return panel;
     }
 
     /// <summary>The death veil supplies the black background behind the summary.</summary>

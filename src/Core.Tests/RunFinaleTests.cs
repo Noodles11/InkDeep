@@ -140,7 +140,7 @@ public class RunFinaleTests
     }
 
     [Fact]
-    public void The_last_phases_recall_projectiles_and_copy_a_snap_before_the_fight_can_end()
+    public void The_last_phases_recall_projectiles_and_copy_a_volley_before_the_fight_can_end()
     {
         var world = Arena();
         var boss = Wake(world);
@@ -154,14 +154,15 @@ public class RunFinaleTests
         StepUntil(world, () => boss.Act == BossAct.Window && world.MurkShots.Exists(s => s.HollowMoon is not null));
         world.DebugHurtBoss(boss.MaxHp);
         Assert.Equal(4, boss.Phase);
-        world.Step(new PlaneInput { SnapArm = true, Aim = Vector2.UnitX, SnapArmAim = Vector2.UnitX });
-        StepUntil(world, () => boss.Act == BossAct.Telegraph && moon.Attack == HollowMoonAttack.MirrorSnap);
-        StepUntil(world, () => world.Events.Exists(e => e.Type == PlaneEventType.HollowMoonSnap));
+        StepUntil(world, () => boss.Act == BossAct.Telegraph && moon.Attack == HollowMoonAttack.MirrorVolley);
+        StepUntil(world, () => boss.Act == BossAct.Window);
         world.DebugHurtBoss(boss.MaxHp);
         Assert.True(world.RunWon);
         Assert.False(world.Defeated);
         Assert.Contains(world.Events, e => e.Type == PlaneEventType.BossFreed);
         Assert.Empty(world.Pearls);
+        // (Its shadow goes with it: the sim stands still from here on.)
+        Assert.DoesNotContain(world.LightBodies, b => ReferenceEquals(b.Kin, boss));
 
         var recorder = new PlaneProfileRecorder(new Profile());
         recorder.RunWon(world, levelSeconds: 30, runSeconds: 120);

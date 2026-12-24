@@ -174,16 +174,10 @@ the seabed, a store of healing she may come back to, too bright for any murkling
 
 ## 6. Her oral arm and the HUD
 
-- **Her oral arm** stings: it trails her along the way she swam (her last 1.5 s of it, so it gathers in when she
-  stops), 3.2 m long and 0.2 m longer for every skill point she spends (at most 6 m). A corrupted creature it brushes
-  (a murkling, an Inkwarden) takes 30% of a shot's damage, once every 0.4 s.
+- **Her oral arms** are only drawn (since 0.426.0; they stung before): they trail her, as long as her max HP makes them
+  (§7, "Her max HP is her arm's length"), and touch nothing.
 
-- **Oral-arm snap** (0.183.0): right click or B whips the arm closest to her aim, up to 94% of its length. It stops at
-  the first obstacle, pops an in-reach bubble and shoves a creature back on a hit. It deals twice a basic shot's
-  damage before modifiers. A press while the arm is returning produces a brief flick without another strike.
-  The reaching arm carries the same live bends, twist and frills as its swimming pose (0.184.0).
-  The snap spends no lumens. Exposed boss weak points can take the hit, and rooted creatures stay anchored.
-- **No stamina:** the dash has its own cooldown and a full snap needs time for the arm to recoil.
+- **No stamina:** the dash has its own cooldown.
 - **Her gauge** (top left): Clementine seen from above. Her bell, a disc of glass with her four gonads and her glowing
   rim (static); holding an active pearl, its colours and pattern fill the glass (no pearl is drawn), whitening for a
   beat when she uses it. Under it three of her oral arms hang, one stat each, left to right by urgency, each as long
@@ -217,8 +211,8 @@ Rare rooms where an old crab trades its best pearls for a share of her. The sim 
   and the other crumbles. Its description floats by it.
 - **The price:** when the pearl is absorbed the crab's claw cuts her arms: 25% of her max HP gone for the run. It cannot
   kill her, and it is refused if it would leave less than 40.
-- **Her max HP is her arm's length:** 3.2 m at 100, in proportion, between 1.5 m and 6.5 m. The cut shortens the sting and
-  the health arm on the gauge alike. Every skill point spent adds 6 max HP.
+- **Her max HP is her arm's length:** 3.2 m at 100, in proportion, between 1.5 m and 6.5 m. The cut shortens the arms she trails
+  and the health arm on the gauge alike. Every skill point spent adds 6 max HP.
 - **Stock** follows the collectible shot roster in [PEARLS.md](PEARLS.md). Older crab pearls still load from saves.
 
 ## 8. Her light

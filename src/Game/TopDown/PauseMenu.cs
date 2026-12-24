@@ -446,7 +446,7 @@ public partial class PauseMenu : Control
     {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 14);
-        row.AddChild(new PearlDot(item.Pearl));
+        row.AddChild(new PearlDot(item.Pearl, cls: item.Class));
         var text = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         text.AddThemeConstantOverride("separation", 2);
         row.AddChild(text);
@@ -454,12 +454,29 @@ public partial class PauseMenu : Control
         var name = new Label { Text = item.Name };
         name.AddThemeFontSizeOverride("font_size", 19);
         name.AddThemeColorOverride("font_color", new Color(1f, 0.93f, 0.85f));
-        text.AddChild(name);
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var head = new HBoxContainer();
+        head.AddChild(name);
+        text.AddChild(head);
+        if (item.Modifier is not null)
+        {
+            var cls = new Label { Text = item.Class.ToString().ToUpperInvariant() };
+            cls.AddThemeFontSizeOverride("font_size", 13);
+            cls.AddThemeColorOverride("font_color", InkDeep.Game.Fx.PearlMaterials.ClassColour(item.Class));
+            head.AddChild(cls);
+        }
         if (!string.IsNullOrEmpty(item.Tagline))
         {
             var tagline = new Label { Text = item.Tagline };
             tagline.AddThemeColorOverride("font_color", new Color(0.62f, 0.72f, 0.75f));
             text.AddChild(tagline);
+        }
+        // (What this copy has over a Common one, first.)
+        if (item.Modifier is { } m)
+        {
+            var modifier = new Label { Text = $"◆ {m.Name}: {ItemCaption.Modifier(m)}", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            modifier.AddThemeColorOverride("font_color", InkDeep.Game.Fx.PearlMaterials.ClassColour(item.Class));
+            text.AddChild(modifier);
         }
         foreach (string line in ItemCaption.Describe(item))
         {
@@ -474,12 +491,12 @@ public partial class PauseMenu : Control
     partial class PearlDot : Control
     {
         /// <param name="dark">A pearl not yet unlocked: a dark silhouette.</param>
-        public PearlDot(PearlLook? look, bool dark = false)
+        public PearlDot(PearlLook? look, bool dark = false, PearlClass cls = PearlClass.Common)
         {
             CustomMinimumSize = new Vector2(44f, 44f);
             MouseFilter = MouseFilterEnum.Ignore;
             SizeFlagsVertical = SizeFlags.ShrinkBegin;
-            var material = InkDeep.Game.Fx.PearlMaterials.Flat(look);
+            var material = InkDeep.Game.Fx.PearlMaterials.Flat(look, cls);
             material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("state"), dark ? 2 : 0);
             var face = new ColorRect { Material = material, MouseFilter = MouseFilterEnum.Ignore };
             face.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);

@@ -121,8 +121,7 @@ public sealed partial class PlaneWorld
         foreach (var s in Springs) s.Banking = Banking && s == at;
         if (Banking)
         {
-            p.Hp -= take;
-            Run.Hp = p.Hp;
+            SetLight(p.Hp - take, LightUse.Banked);
             float lumens = take / LumenTuning.Hp;
             Run.Banked += lumens;
             _bankStreak += lumens;

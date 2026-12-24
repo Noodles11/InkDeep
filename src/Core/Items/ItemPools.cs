@@ -14,8 +14,9 @@ public static class ItemPools
     public const float RepeatWeight = 0.35f;
 
     /// <summary>A pearl's weight in a draw, given how many copies she holds (0 when it may not be offered again).</summary>
-    public static float WeightFor(ItemDef item, int held) =>
-        held <= 0 ? item.Weight : item.Unique ? 0f : item.Weight * System.MathF.Pow(RepeatWeight, held);
+    /// <remarks>A unique one she holds may come back only better than hers (<paramref name="better"/>), as likely as a second copy.</remarks>
+    public static float WeightFor(ItemDef item, int held, bool better = false) =>
+        held <= 0 ? item.Weight : item.Unique ? better ? item.Weight * RepeatWeight : 0f : item.Weight * System.MathF.Pow(RepeatWeight, held);
 
     /// <summary>
     /// Picks one item from the pool that is unlocked and not excluded (owned or already offered this run).

@@ -44,8 +44,18 @@ reef, and the game saves it at every arrival.
 Told in full in THEME-BIBLE §4. In brief: the reef's oldest tale is of the jellyfish who failed the Dragon King's errand
 and lost her bones; jellyfish have drifted ever since. When the Crack opened and warm light rose out of it, the reef
 believed the Dragon Palace was lit again, and its folk swam to it and came back corrupted. Clementine's bloom went in one
-current. She dives to finish the errand. The truth at the bottom is a human home aquarium joined to the sea by a pipe:
-the reef was never being called home. It was being kept.
+current. She dives to finish the errand. No Palace is lit at the bottom: the ink took her swarm one by one and turned them
+into the Hollow Moon. Cleansing its pearl on Depth 11 frees them, and that is the ending (0.428.0).
+
+**The lost swarm** (0.428.0, `LostSwarm`, `LostSwarmView`) tells this without a word. All of it is only drawn: it wakes
+nothing, lights nothing, never changes the simulation, makes no sound, and is never gold or red.
+- **They sink away.** As a dive starts on Depth 1, 9 to 12 small blurred lights of different colours and strengths sink
+  under her and go out one by one in 6 s. She can swim from the first moment. The dive's seed says who they are.
+- **Pulses.** A small light comes in 0.15 s and fades over 2.5 s in open water, off the way she swims, 0.62 to 0.95 of
+  half the screen's height from her: about one in 90 s on Depth 1, one in 25 s on Depth 10, none on Depth 11.
+- **An answer.** Each time her light has been out for 4 s there is one chance in three that somebody answers: three to
+  five beats from one far spot, on the beats of her own bell. Then none for 40 s.
+- **In the Hollow Moon** and as it is freed: §7.
 
 ## 3. Clementine
 
@@ -62,23 +72,18 @@ the reef was never being called home. It was being kept.
     in the crossover. Rock and creatures cast shadows. At normal power, the full cone reveals enemies.
     The beam gradually dims below 0.15 lumens. At 0.05 lumens, its faint reserve reveals enemies for free
     when its inner cone reaches their centre. Any light can reveal a Murkling's shell while it is illuminated.
-    Hits, enemy drain and other spending still reduce her lumens. The lamp charges stones, opens seals and
-    reveals enemies, including bosses. Shots and arm snaps deal damage.
+    Only hits and enemy drain take her below it (0.427.0). The lamp charges stones, opens seals and
+    reveals enemies, including bosses. Shots deal damage.
   - her **bubble shots** (since 0.65.0 the right trigger, a mouse click, or the arrow keys, which aim and shoot at once;
     back since 0.57.0, as before 0.13.0): thrown
     bubbles of light that ease out, rest and merge, each a small lantern burning the corrupted it lights;
-  - her **oral-arm snap** (0.183.0, RMB / B) lashes the arm nearest her aim to almost its full length. The first
-    wall, bubble or hostile body stops the tip. It pops bubbles, damages enemies and shoves swimming targets back.
-    The arm carries its swimming shape and frills through the reach (0.184.0). It leaves afterimages on the way
-    out and a streak of light and a burst of shimmering water at the snap.
-    Another press during recoil flicks the arm forward until it can snap again.
 - **Her life is her light: her lumens** (0.159.0, §8 "Lumens"). One pool pays for everything she does: hits take from
   it, her beam draws from it above reserve, and every shot and use of her active pearl costs it. Murklings drink it. It comes
   back from loose lumens (specks), the creatures' drops (cores, their specks) and healing pearls, and from nothing else
   (0.263.0: no place gives lumens, and light sources no longer charge her; springs heal no more: she banks there,
   0.256.0). She carries at most her lumen carry (2 lumens, half a lumen more a level at the well): full, she gathers no
-  more till she spends or banks some (0.263.0). Spent out,
-  she dims and the dive ends (DIVE §2).
+  more till she spends or banks some (0.263.0). Nothing she does herself takes her last 0.05 lumens (0.427.0, her last
+  spark): only a hit or a creature's drinking can put her out, and then the dive ends (DIVE §2).
 - **Her active pearl** is used with a tap of its own button and costs 0.15 lumens a use (no recharge); she carries one at a time.
   Held, the button stops the sea and shows what the pearl does, using nothing (0.409.0); at a spring it banks instead.
 - **Her whirl** (0.412.0, `PlaneWhirl.cs`, `WhirlTuning`): she turns faster and faster for 1.2 s, to 26 rad/s, and
@@ -114,7 +119,7 @@ the reef was never being called home. It was being kept.
 - **Aim assist** (0.168.0) gives shots and the beam a small nudge toward a nearby visible enemy already close to her
   aim. It is off by default. Change it in Settings under Controls or from the pause menu during a dive.
 - **Clinging murklings** can be shot while they circle her (0.170.0). Aim assist can nudge a shot toward them.
-- **Controls:** move, aim, shoot (RT / LMB / arrows), snap oral arm (B / RMB), beam on/off (RB / Ctrl), dash, dive,
+- **Controls:** move, aim, shoot (RT / LMB / arrows), beam on/off (RB / Ctrl), dash, dive,
   active pearl, light bomb (G / LB), review pearls, pause. (The camera's tilt by hand, 0.138.0, was removed in 0.353.0: the view is always overhead.) (0.65.0 renamed the beam's and the shot's actions, so bindings saved for the old
   ones are left behind.) Every one can be rebound, on the
   keyboard and mouse and on a controller (`InputSetup`). Twin-stick aim on a controller.
@@ -130,6 +135,14 @@ from 0.197.0 to 0.252.0 a light in that colour rose from the throat). Since 0.24
 it shows over the open water's dark: the spiral's crests catch a faint cool light from the north-west and shade the
 other side, and the water darkens toward the throat (`topdown_post`'s `funnel_shade`). The HUD shows the
 bound dive control while she's over a shaft.
+**The way down in the dark (0.424.0):** with her light off, grains of light 2.4 m apart mark the way to the nearest funnel
+by water (`WayDown`: Dijkstra over the whole depth's 0.5 m cells from its funnels, a step dearer the nearer the rock, so
+the way keeps to the middle; a hidden chamber's walls stay rock till it is found). They are a hint, not a sign (0.426.0):
+faint turquoise specks, each of its own tone and size, strewn a little about the way on the second reef layer under her
+plane (`PaperLayers`: its parallax, fog and blur; on the floor where that lies higher, in a tunnel), a little brighter within a circle half the
+screen's height across round her. Nothing in them tells which end the funnel is at. The way stays put while she keeps within 5 m of it, and is found anew once she strays. Her light
+back on, they fade (`WayDownView`; `--dark` starts with her light off).
+
 **The water does not draw toward the funnels (removed in 0.281.0):** nothing carries her or anything else to the
 nearest way down, and no shimmer runs in to it. The swirl over a shaft itself stays.
 Each dive sweeps 21 m onto the same stream of terrain tiles. A
@@ -418,6 +431,7 @@ The seeded openings form patches. The generator preserves existing dive shafts a
   (0.374.0) On the Tab map her mark is white in a soft glow, pulsing while the button is held, so she is found at
   once. A tap (under 0.25 s) leaves the map on the screen instead, 22% seen, with no blur and the sea going on under it
   (the minimap hidden meanwhile), till the next tap.
+  (0.427.0) A lumen she came within 8 m of with no room for it is a small gold dot on both maps until she takes it.
 
 ## 6. The corrupted
 
@@ -486,7 +500,8 @@ emptied, it is freed, leaving a core of light.
   **Shaded** (her beam burns it at half) and **Spiteful** (a ring of 10 ink drops as it breaks). Its threat rating
   counts them. Each modifier is a violet outline of its shell, its battle cry's ripple held still, each 0.13 m farther
   out than the last, drawn while its shell is seen. Freed, its lumens are × (1 + modifiers), it leaves 2–4 shells a modifier (a pot's), and a pearl with
-  3% × modifiers × (1 + 0.15 × luck), at most 20%, from the bosses' pool while any is left.
+  3% × modifiers × (1 + 0.15 × luck), at most 20%, from the bosses' pool while any is left
+  (its class as with 1 more luck for each modifier past the first: PEARLS.md "Classes and modifiers").
 - **Kept, switched off** (CORRUPTION; ADVENTURE §3–4): the war's creatures (Blightroots, Blotters, Thumpsquirts,
   Inkwardens, Lashjaws, their dens) and the fish that turn (spiked, tadpole and shoal murklings, Hearthguards).
 - **Planned** (proposals/DEEP-FISH-PROPOSAL.md): two fish of their own for each depth.
@@ -509,6 +524,9 @@ emptied, it is freed, leaving a core of light.
   exposed for three seconds as red pulses run inward along its oral arms, then sends a knockback wave.
   The first encounter starts with a plain volley. On each new encounter it retains its passive pearls and draws
   one additional pearl from the eligible pool. Defeating it completes the dive.
+  It is made of her lost swarm (0.428.0, §2). With each quarter it loses, three of their colours show through the ink
+  for 2.4 s. Freed, its ink runs off and its shadow goes with it. The lights of Depth 1 come out one by one and rise past
+  her for about 8.5 s, and then the summary shows (a press after 2 s goes on at once).
 - **The boss generator** (BOSS-GENERATOR): rolls bosses within hard fairness budgets, with Queen Clam as its reference.
 - Each boss is met in a short cut-in (`BossIntro`), real animals, no cartoon faces.
 
@@ -524,6 +542,9 @@ emptied, it is freed, leaving a core of light.
   stronger blast. With both, a quick release spreads three and full charge fires one. See `PlaneGrenades.cs`. Since
   0.249.0 each round is drawn as one of her light bombs (violet, its X, steady: no pulse in its short fuse); its trail,
   halo, light and burst stay a grenade's (`CombatView`, `LightMote.Dress`).
+- **Classes (0.423.0).** A pearl is found Common, Rare or Legendary, by her luck; the better two add one modifier of that
+  pearl's own (more damage, a quicker charge, a wider blast, fewer lumens), on her shots only. The odds, the 65
+  modifiers and the rules are in [PEARLS.md](PEARLS.md) "Classes and modifiers".
 - **Lumens, her one resource (0.159.0)** (`PlaneLumens.cs`, `LumenTuning`): she is made of light, so everything she
   does is paid from one pool, her health counted in lumens (1 lumen = 150 HP inside the sim: a 100 HP of hits plus what
   her light and shots need). She starts a new dive with 0.5 lumens. The normal refill limit is 1 lumen.
@@ -531,16 +552,22 @@ emptied, it is freed, leaving a core of light.
     creature of the ink or a boss (0.204.0, `BeamOnMob`): shone on rock or water it costs nothing. Each shot costs 0.0005 times
     its damage against a plain shot (`PayShots`). An active pearl costs 0.15 lumens (`ActiveNotReady` governs whether
     she can pay). Swimming and the dash are free (the dash keeps its cooldown).
+  - **Her last spark** (0.427.0, `LumenTuning.ReserveHp`, `LastSpark`): her light's fading, her beam, her shots and her
+    active pearl stop at 0.05 lumens. There her beam and her shots go on at 12% and for free, and the active pearl is
+    refused, as it is whenever it would leave her less than that.
   - **Her light fades** (0.359.0, `PlaneOptions.LightFades`, `LumenTuning.FadeAt`): while her beam is on it fades at a
     steady rate, and with the beam off not at all (0.410.0): her starting half lumen is gone in 300 s on Depth 1 if she gathers nothing, 10% faster each depth
     below (Depth 3: 250 s). The rate does not change with what she holds, so every lumen gathered is more time. It
     replaces the old glow drink (0.00005 a second); it stops where the sea is barren (the Hollow Moon's approach and arena).
-    Spent to nothing, she is out (`PlayerDefeated`).
+    It stops at her last spark (0.427.0).
   - **What gives:** specks and freed Murkling cores add their worth past her refill limit, up to her lumen carry
     (0.263.0, `PlaneRun.Carry`, `LumenCarryTuning`: 2 lumens, +0.5 a level at the well): at it she takes only what fits
     from a speck and leaves the rest, and a speck no longer drifts to her. Since 0.263.0 a light source (`InLightSource`)
     no longer charges her, a light room drops no specks and a cleared den no orb. A light spring heals no more, and
     the shop sells no healing (0.256.0). A heart is only taken once she has lost a quarter pip (`Hurt`).
+  - **What she leaves waits** (0.427.0, `ReturnLeftSpecks`): creatures' drops the simulation's window has moved away from
+    are kept where they lie for the whole level, as its own loose lumens are, and come back with it. They are no part of
+    the level's count. Those she passed while full are marked on her maps (`MarkedLumens`).
   - **Lumen colours and her light's colour** (0.296.0, `LightSpeck.Hue`, `PlaneCore.Hue`, `LightMix`): a lumen is red,
     green, blue or white. Loose lumens are white; a creature's lumen (a freed murkling's core, a mob's drop) is red,
     green or blue, a third each, and shows its colour only once it is loot (in a murkling its core glows as before).
@@ -553,9 +580,14 @@ emptied, it is freed, leaving a core of light.
   - **The lumen bank** (0.256.0, `PlaneLumenBank.cs`, CORRUPTION.md "Light springs"): in a light spring (the gonad well)
     she holds the action button (F / Y; "Hold F  Bank your light" on the HUD) and 0.35 lumens a second pour out of her
     into her jelly's bank, as a swarm of moths flying up off her bell. It stops at half a lumen, so banking never kills
-    her. What she banks on a level is
-    saved to her jelly as she reaches the next one, or as the dive ends; a level left unfinished is played again, so
-    its banking is too. Her death screen shows **Lumens lost**: all she gathered that dive less what she banked.
+    her. (0.427.0) What she banks is hers the moment she lets go of the button (or picks an upgrade): the bank and the
+    level's very moment go to the save in one write (`SaveDeposit`), so the banked lumens are never in her or in the sea
+    as well. With no moment to save, neither is written.
+  - **The balance of the dive** (0.427.0, `PlaneLightLedger.cs`, `PlaneRun.Light`): every change of her light goes
+    through `SetLight`, which tells what it was for: gathered, healed, banked, shots, active pearl, beam, faded, the
+    crab's price, or a hit and what dealt it. What she started with and gained less all the rest is always what she
+    holds. The end of a dive shows it as a bar with its key, how much is gone for good (all but the banked), and a
+    sentence: the last blow, what she had before it, and what cost her the most.
   - **Upgrades at the spring** (0.283.0, `WellTuning.Threshold`/`Offer`, `UpgradePopup`, `TopDownMain.Upgrades.cs`): her
     banked lumens are progress toward her next upgrade, which costs 4 + 2 × the upgrades she has taken (4, 6, 8…; all
     40 levels ≈ 1720 lumens, 0.348.0); what passes a threshold carries on. (0.420.0) The way to the next one is
@@ -799,9 +831,7 @@ The [Lantern Passage visual study](VISUAL-STUDY.md) uses procedural chalk-matte 
 
 ## 12. Decided and not yet built
 
-- **The ending.** Depth 6, the Tank: flat fluorescent light, neon gravel, plastic plants that do not sway, and The Hand
-  in three phases; the bloom found there; the true ending of THEME-BIBLE §4.5. The Abyss's own content before it: its
-  creatures, and the old catfish of the keystone as the last boss of the sea.
+- **The Abyss's own content:** its creatures, and the old catfish of the keystone.
 - **The lore's folklore frame** (THEME-BIBLE §4): the folk's lines, the Sea-pedia and the bosses' cut-ins carry the tale
   of the jellyfish's errand and the Palace, piece by piece across many dives.
 - **The rest of the pearls** on the beam, status effects, transformations (proposals/BEAM-PEARLS-PLAN.md).
@@ -827,6 +857,33 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.429.0, combat and banking sounds.** Her shots and the blows they land each have four variations. Her own bell
+  makes a lower sound when she takes damage. A waking Murkling gives one of three roars, fainter at a distance.
+  At a spring she hears lumens flowing while she banks them and a single chime when the deposit ends.
+- **0.428.0, the lost swarm** (the second stage of Ink Deep V2). The dive has a goal, and it stands on the page of save
+  slots: find the lost swarm. Its lights sink away as a dive starts, small pulses come and fade in open water, one may
+  answer her when her light is out, their colours show in the Hollow Moon as it weakens, and freed they rise past her
+  before the summary. The Hollow Moon is the ending: the aquarium, the pipe and The Hand are archived. (§2, §7.)
+- **0.427.0, her light, told truthfully** (the first stage of Ink Deep V2). Only a hit or a creature's drinking can end a
+  dive: her light's fading, beam, shots and active pearl stop at 0.05 lumens, where her beam and shots go on faint and
+  free. Creatures' drops no longer vanish when she swims far off, and lumens she passed while full are gold dots on both
+  maps. What she banks is saved as she lets go, with the level as it stands. The end of a dive shows where her light came
+  from and went, and what ended her, in place of "Lumens lost". (§8 "Lumens".)
+- **0.426.0, a fainter way down, arms that only trail.** The grains that mark the way down in the dark are faint turquoise
+  specks on a reef layer under her, with no swell running along them, and lead out of the shops too. Her oral arms no longer sting what they brush:
+  they are only drawn.
+- **0.425.0, no arm snap.** Her oral-arm snap (0.183.0) is gone, with its button (the right mouse button and B are free),
+  its streak, afterimages and jet of water. The Hollow Moon's reflection copies her last volley only.
+- **0.424.0, the way down in the dark, pearls that light themselves.** With her light off, sparse grains of light mark the
+  shortest way to the nearest dive funnel, round the rock and in the middle of the passages (`WayDown`, `WayDownView`).
+  A pearl lying in the reef glows over its whole face, so its colours and engraving read in the dark.
+- **0.423.0, pearl classes.** A pearl is found Common, Rare or Legendary, by her luck: 1% Legendary with none, 40% with
+  the five levels the springs give. Rare and Legendary ones have a modifier of their own (65 in all: a shotgun of twice
+  the damage, a rifle charged in 0.8 s, a Maelstrom for a quarter of the lumens), on her shots only and at no more
+  lumens. A better one of a pearl she has may turn up and replaces hers. The card names the class and the modifier, the
+  pearl has a silver or a gold rim and flashes round it as a lumen does (once and three times a second), its card is
+  foil crossed by a silver or a rainbow streak, a shop asks 140 or 200 shells for them, a Crab Deal's is never Common. Shop pearls show their
+  engraving like the others. (PEARLS.md "Classes and modifiers".)
 - **0.422.0, no rainbow in the spring.** The gonads cut out of its light stay dark while she is in it too, but for her beam.
 - **0.421.0, a runner on the spring's rim.** The spring's circle of light has a soft rim, and the four gonads are openings
   cut out of it that come in with it. A streak of light with a shot's tail always runs round the spring, three lumens

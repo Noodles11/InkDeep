@@ -22,6 +22,9 @@ public sealed class Rng
     /// <summary>An independent generator derived from this seed and a stream name.</summary>
     public Rng Stream(string name) => new(Seed ^ (Fnv1a(name) * 0x9E3779B97F4A7C15UL));
 
+    /// <summary>An independent generator from where this one stands now; this one does not move.</summary>
+    public Rng Fork(string name) => new(_s0 ^ Rotl(_s2, 23) ^ (Fnv1a(name) * 0x9E3779B97F4A7C15UL));
+
     public ulong NextU64()
     {
         ulong result = Rotl(_s1 * 5, 7) * 9;

@@ -365,7 +365,7 @@ public partial class HudView : Control
             _lumenGauge.Scale = Vector2.One * (1f + RefuseSwell * Mathf.Sin(Mathf.Pi * e));
             float cost = world.ActiveCost;
             // (Looked at closely, it slides clear of the bar: a gap a little wider than the bar's own from the screen's top.)
-            _activePearl.Step(world.Run.Active, _lumens > cost, PearlLook, _lumenGauge.OffsetTop, _lumenGauge.OffsetBottom + 1.2f * LumenBarTop, dt);
+            _activePearl.Step(world.Run.Active, world.ActiveAffordable, PearlLook, _lumenGauge.OffsetTop, _lumenGauge.OffsetBottom + 1.2f * LumenBarTop, dt);
             SyncLumenGauge(cost, world.Run.Carry);
         }
         else _activePearl.Visible = false;

@@ -112,13 +112,12 @@ public static class AdventureTuning
     public const float ShoalSpeed = 12f, ShoalRing = 1.8f, ShoalLayer = 0.4f, ShoalRadius = 0.2f, ShoalSense = 14f, ShoalOrbit = 1.1f;
 
     /// <summary>
-    /// Her oral arm: ArmBase metres long at ArmHp max HP, in proportion for more or less (between ArmMin and ArmMax).
-    /// trails her along the way she swam (her last ArmMemory seconds of it, so it gathers in when she stops). A
-    /// corrupted creature it touches (within ArmWidth of it) takes ArmShare of a shot's damage, once every ArmEvery.
+    /// Her oral arms: ArmBase metres long at ArmHp max HP, in proportion for more or less (between ArmMin and ArmMax).
+    /// Only drawn: they touch nothing (0.426.0).
     /// </summary>
-    public const float ArmBase = 3.2f, ArmHp = 150f, ArmMin = 1.5f, ArmMax = 6.5f, ArmMemory = 1.5f, ArmWidth = 0.14f, ArmShare = 0.3f, ArmEvery = 0.4f;
+    public const float ArmBase = 3.2f, ArmHp = 150f, ArmMin = 1.5f, ArmMax = 6.5f;
 
-    /// <summary>Her oral arm's length after so many skill points spent.</summary>
+    /// <summary>Her oral arms' length at this max HP.</summary>
     public static float ArmLength(float maxHp) => System.Math.Clamp(ArmBase * maxHp / ArmHp, ArmMin, ArmMax);
 }
 
@@ -486,7 +485,7 @@ public sealed partial class PlaneWorld
     /// <summary>The adventure's turn, after the war's: leaks pour, the ink spreads and trails, fish and anemones fill.</summary>
     void StepAdventure()
     {
-        StepArm();
+        StepNerve();
         if (Dots is not { } dots) return;
         dots.Now = Tick;
         StepLeaks(dots);
@@ -1007,49 +1006,23 @@ public sealed partial class PlaneWorld
         Move(ref m.Position, ref m.Velocity, m.Body, report: false);
     }
 
-    // ───────────────────────── her oral arm ─────────────────────────
+    // ───────────────────────── her oral arms ─────────────────────────
 
-    /// <summary>Where she has been lately (newest last) and when: the way her arm trails.</summary>
-    readonly List<(Vector2 At, float Time)> _trail = new();
-    readonly List<Vector2> _arm = new();
-
-    /// <summary>Her oral arm's length now: her max HP, as a length.</summary>
+    /// <summary>Her oral arms' length now (drawn only): her max HP, as a length.</summary>
     public float ArmLength => AdventureTuning.ArmLength(Run.MaxHp);
 
-    /// <summary>Her oral arm as the sim has it: from her, back along the way she swam, as far as it reaches.</summary>
-    public IReadOnlyList<Vector2> Arm => _arm;
-
-    /// <summary>Her oral arm trails her; a corrupted creature it brushes takes a little of her light.</summary>
-    void StepArm()
+    /// <summary>Severed Nerve's strand stings a corrupted creature it brushes (CrabTuning.NerveShare of a shot, once every NerveEvery).</summary>
+    void StepNerve()
     {
+        if (NerveAt is not { } nerve || Defeated) return;
         var p = Player;
-        if (_trail.Count == 0 || Vector2.Distance(_trail[^1].At, p.Position) > 0.1f) _trail.Add((p.Position, Time));
-        while (_trail.Count > 0 && Time - _trail[0].Time > AdventureTuning.ArmMemory) _trail.RemoveAt(0);
-        _arm.Clear();
-        _arm.Add(p.Position);
-        float left = ArmLength;
-        for (int i = _trail.Count - 1; i >= 0 && left > 0f; i--)
-        {
-            var from = _arm[^1];
-            float d = Vector2.Distance(from, _trail[i].At);
-            if (d < 1e-4f) continue;
-            if (d >= left)
-            {
-                _arm.Add(from + (_trail[i].At - from) * (left / d));
-                break;
-            }
-            _arm.Add(_trail[i].At);
-            left -= d;
-        }
-        if (_arm.Count < 2 || Defeated) return;
-
-        float light = PlaneCombatTuning.ShotDamage * DamageScale * AdventureTuning.ArmShare;
+        float light = PlaneCombatTuning.ShotDamage * DamageScale * CrabTuning.NerveShare;
         foreach (var m in Murklings)
         {
-            m.ArmCooldown -= Dt;
-            if (!m.Present || m.Budding || m.Clinging || m.ArmCooldown > 0f
-                || Options.RubyMurklings && !m.Activated || ArmDistance(m.Position) > m.Radius + AdventureTuning.ArmWidth) continue;
-            m.ArmCooldown = AdventureTuning.ArmEvery;
+            m.NerveCooldown -= Dt;
+            if (!m.Present || m.Budding || m.Clinging || m.NerveCooldown > 0f
+                || Options.RubyMurklings && !m.Activated || Vector2.Distance(m.Position, nerve) > m.Radius + CrabTuning.NerveWidth) continue;
+            m.NerveCooldown = CrabTuning.NerveEvery;
             float dealt = Ward(m, m.Position, light);
             bool emptied = HitMurkling(m, dealt);
             ReportMurklingHit(m, emptied, SafeNormalize(m.Position - p.Position), dealt);
@@ -1057,34 +1030,18 @@ public sealed partial class PlaneWorld
         }
         foreach (var w in Inkwardens)
         {
-            w.ArmCooldown -= Dt;
-            if (!w.Alive || w.ArmCooldown > 0f || ArmDistance(w.Position) > WardenTuning.Radius + AdventureTuning.ArmWidth) continue;
-            w.ArmCooldown = AdventureTuning.ArmEvery;
+            w.NerveCooldown -= Dt;
+            if (!w.Alive || w.NerveCooldown > 0f || Vector2.Distance(w.Position, nerve) > WardenTuning.Radius + CrabTuning.NerveWidth) continue;
+            w.NerveCooldown = CrabTuning.NerveEvery;
             bool emptied = w.Corruption.Hit(light);
             Events.Add(new PlaneEvent(emptied ? PlaneEventType.MobDefeated : PlaneEventType.MobHit, w.Position, SafeNormalize(w.Position - p.Position), light, Health: w.Corruption.Max));
             if (emptied) FreeWarden(w);
         }
         foreach (var f in Flounders)
         {
-            if (!f.Corrupted || f.ArmCooldown > 0f || ArmDistance(f.Position) > FlounderTuning.Radius + AdventureTuning.ArmWidth) continue;
-            f.ArmCooldown = AdventureTuning.ArmEvery;
+            if (!f.Corrupted || f.NerveCooldown > 0f || Vector2.Distance(f.Position, nerve) > FlounderTuning.Radius + CrabTuning.NerveWidth) continue;
+            f.NerveCooldown = CrabTuning.NerveEvery;
             HitFlounder(f, Ward(f, f.Position, light), SafeNormalize(f.Position - p.Position));
         }
-    }
-
-    /// <summary>How far a point is from her oral arm.</summary>
-    float ArmDistance(Vector2 at)
-    {
-        float best = float.MaxValue;
-        for (int i = 1; i < _arm.Count; i++) best = MathF.Min(best, Geo.SegmentDistance(at, _arm[i - 1], _arm[i]));
-        if (NerveAt is { } nerve) best = MathF.Min(best, Vector2.Distance(at, nerve));
-        return best;
-    }
-
-    /// <summary>Tests: her trail laid out behind her (oldest first), as if she had just swum it.</summary>
-    public void DebugTrail(IEnumerable<Vector2> path)
-    {
-        _trail.Clear();
-        foreach (var at in path) _trail.Add((at, Time));
     }
 }

@@ -62,7 +62,7 @@ public sealed partial class PlaneWorld
             {
                 speed *= 1f + GunTuning.RifleBoost * charge;
                 range *= 1f + GunTuning.RifleBoost * charge;
-                if (charge >= 0.999f && s.Hit is null)
+                if (charge >= 0.999f + Boosted(Items.Boost.PierceCharge) && s.Hit is null)
                 {
                     s.Pierce = true;
                     s.Hit = new System.Collections.Generic.HashSet<PlaneMob>();

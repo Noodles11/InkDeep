@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
 
 namespace InkDeep.Core.Plane;
 
@@ -24,6 +25,8 @@ public static class PlaneEconomyTuning
     public const float PearlOffered = 0.5f;
     /// <summary>A template level's shop prices a pearl by its quality (0–4): 50 to 150 shells.</summary>
     public static int PriceOf(int quality) => 50 + 25 * Math.Clamp(quality, 0, 4);
+    /// <summary>A Rare pearl costs 1.4 times a Common one, a Legendary twice (140 and 200 shells on the reef).</summary>
+    public static int PriceIn(PearlClass cls, int common) => cls switch { PearlClass.Legendary => common * 2, PearlClass.Rare => common * 7 / 5, _ => common };
     /// <summary>The shop's stand slots, left to right: the pearl and her light bombs (0.247.0; the heart gone, 0.256.0).</summary>
     public const int PearlSlot = 0, BombSlot = 1, Slots = 2;
     /// <summary>How far a reef shop's crystals stand from its middle (m), by the wall of its chamber (5–6 m round).</summary>
@@ -108,11 +111,10 @@ public sealed partial class PlaneWorld
             if (poi.Kind == PoiKind.Secret && !Map.Labyrinth) continue;
             if (poi.Kind == PoiKind.Secret && SecretHoldsPearl(Map.Seed, Map.Depth, Map.Level, Map.Attempt, pi))
             {
-                var offer = Run.Offer("secret", Pearls.Select(q => q.ItemId));
-                if (offer.Count > 0)
+                var pick = new Rng(SecretSeed(Map.Seed, Map.Depth, Map.Level, Map.Attempt, pi) ^ 0x9E37UL);
+                if (Run.Draw(pick, c => Run.Offer("secret", Pearls.Select(q => q.ItemId), c)) is { } found)
                 {
-                    var pick = new Rng(SecretSeed(Map.Seed, Map.Depth, Map.Level, Map.Attempt, pi) ^ 0x9E37UL);
-                    Pearls.Add(new PlanePearl { ItemId = Run.Pick(offer, pick), Position = poi.Position });
+                    Pearls.Add(new PlanePearl { ItemId = found, Position = poi.Position });
                     continue;
                 }
             }
@@ -158,12 +160,12 @@ public sealed partial class PlaneWorld
     {
         Vector2 side = new(-facing.Y, facing.X);
         // (A template level's shop offers from the shop pool, priced by quality: CROSSOVER.md §7.)
-        var offer = Run.Offer("shop", Pearls.Select(q => q.ItemId));
+        List<string> Offer(PearlClass c) => Run.Offer("shop", Pearls.Select(q => q.ItemId), c);
         Vector2 Slot(int i) => shop.Position + side * ((i - (PlaneEconomyTuning.Slots - 1) * 0.5f) * 2.4f) - facing * 0.8f;
-        if (offer.Count > 0 && rng.NextFloat() < PlaneEconomyTuning.PearlOffered)
+        if (Offer(PearlClass.Common).Count > 0 && rng.NextFloat() < PlaneEconomyTuning.PearlOffered && Run.Draw(rng, Offer) is { } id)
         {
-            string id = Run.Pick(offer, rng);
             int price = Map.Templated ? PlaneEconomyTuning.PriceOf(Run.QualityOf(id)) : PlaneEconomyTuning.PearlPrice;
+            price = PlaneEconomyTuning.PriceIn(Run.ClassOf(id), price);
             Stands.Add(new ShopStand { Kind = StandKind.Pearl, ItemId = id, Price = price, Position = Slot(PlaneEconomyTuning.PearlSlot) });
         }
         Stands.Add(new ShopStand { Kind = StandKind.LightBombs, Price = LightBombTuning.Price, Position = Slot(PlaneEconomyTuning.BombSlot) });

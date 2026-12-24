@@ -54,14 +54,20 @@ public sealed partial class PlaneWorld
         }
     }
     /// <summary>How far round her the water she turns reaches now (m).</summary>
-    public float WhirlReach => WhirlTuning.Reach * (0.5f + 0.5f * WhirlPower);
+    public float WhirlReach => _whirlReach * (0.5f + 0.5f * WhirlPower);
 
     /// <summary>Whether the pearl is turning her now, not slowing yet (using it again then would be wasted).</summary>
     bool PearlWhirls => Player is { WhirlByHand: false, WhirlPhase: WhirlPhase.Up or WhirlPhase.Full };
 
+    /// <summary>The reach of the water she turns at full speed: the pearl's with its modifier, by hand the plain one.</summary>
+    float _whirlReach = WhirlTuning.Reach;
+    /// <summary>How quickly the pearl's wider water draws in (m/s) once the hand carries the whirl on.</summary>
+    const float WhirlDrawIn = 5f;
+
     void BeginWhirl(float seconds)
     {
         var p = Player;
+        _whirlReach = WhirlTuning.Reach + Boosted(Items.Boost.WhirlReach);
         if (p.WhirlPhase == WhirlPhase.None) StartWhirl(_handRate < 0f ? -1f : 1f, WhirlTuning.TopSpeed * WhirlPower);
         else p.WhirlPhase = WhirlPhase.Up;
         p.WhirlByHand = false;
@@ -90,7 +96,9 @@ public sealed partial class PlaneWorld
             if (!caught) return hand;
             StartWhirl(MathF.Sign(_handRate), MathF.Abs(_handRate));
             p.WhirlByHand = true;
+            _whirlReach = WhirlTuning.Reach;
         }
+        if (p is { WhirlByHand: true, WhirlPhase: not WhirlPhase.Down }) _whirlReach = MathF.Max(WhirlTuning.Reach, _whirlReach - WhirlDrawIn * Dt);
         bool kept = _handRate * p.WhirlTurn >= WhirlTuning.Keep;
         switch (p.WhirlPhase)
         {

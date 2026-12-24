@@ -16,6 +16,7 @@ public partial class TopDownMain
     MinimapView _seaMini = null!, _seaFull = null!;
     SeaChartView _seaReview = null!;
     readonly List<SVec> _minimapHostiles = new();
+    readonly List<SVec> _leftLumens = new();
     SeaChart _chart = new();
     ChartRoute? _chartedRoute;
     ChartCell? _chartedCell;
@@ -33,10 +34,12 @@ public partial class TopDownMain
     {
         _seaMini = new MinimapView { Visible = false };
         _seaMini.ChartView.Hostiles = _minimapHostiles;
+        _seaMini.ChartView.LeftLumens = _leftLumens;
         _hudRoot.AddChild(_seaMini);
         // (0.323.0) Held Tab / Select: the minimap's own map over the whole screen (the dive chart is --map's alone).
         _seaFull = new MinimapView { Full = true, Visible = false };
         _seaFull.ChartView.Hostiles = _minimapHostiles;
+        _seaFull.ChartView.LeftLumens = _leftLumens;
         _seaFull.ChartView.Beacon = true;
         layer.AddChild(_seaFull);
         _seaReview = new SeaChartView { Expanded = true, Visible = false };
@@ -70,7 +73,6 @@ public partial class TopDownMain
         if (_readingChart && !open)
         {
             _fireBlocked = true;
-            LatchSnapArm();
             _diveLatched = Input.IsActionPressed(InputSetup.Dive);
             _beamLatched = Input.IsActionPressed(InputSetup.Beam);
         }
@@ -173,6 +175,8 @@ public partial class TopDownMain
         }
         if (_seaMini.Visible || _seaFull.Visible)
         {
+            _leftLumens.Clear();
+            _leftLumens.AddRange(_world.MarkedLumens());
             _minimapHostiles.Clear();
             foreach (var murkling in _world.Murklings)
                 if (murkling is { Activated: true, Illuminated: true, Present: true, Budding: false })

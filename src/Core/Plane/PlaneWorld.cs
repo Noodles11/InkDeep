@@ -14,11 +14,6 @@ public struct PlaneInput
     public Vector2 Aim;
     /// <summary>Held: shoot along Aim (with Pearl Diver, held charges a pearl and letting go throws it).</summary>
     public bool Fire;
-    /// <summary>Pressed: whip the oral arm nearest the aim direction.</summary>
-    public bool SnapArm;
-    /// <summary>The crosshair's direction when the snap was pressed. Zero uses the player's aim.</summary>
-    public Vector2 SnapArmAim;
-    public int SnapArmIndex;
     /// <summary>Held: her beam shines along Aim (docs/LIGHT-AND-GRAPH.md §2.2).</summary>
     public bool Beam;
     /// <summary>Use the collimated line instead of the normal cone when lamp modes are enabled.</summary>
@@ -156,7 +151,7 @@ public enum PlaneEventType { JetStarted, DashStarted, HitWall, Shot, MobHit, Mob
     /// <summary>She swam over a light spring for the first time: it lights up (LightSpring.Found).</summary>
     SpringFound,
     /// <summary>A shut clam opened by light; a school lit long enough to show her a place (Size: its index).</summary>
-    ClamOpened, PlaceRevealed, FastShotImpact, OralArmSnapped, MurklingVanished, MurklingReappeared, HollowMoonWave, HollowMoonSnap,
+    ClamOpened, PlaceRevealed, FastShotImpact, MurklingVanished, MurklingReappeared, HollowMoonWave,
     BiomeLandmarkOpened, SporeBloomReleased,
     /// <summary>Her light's steady burn on a creature or a boss this step, not a hit (Size: what it took off; Visible: whether
     /// the creature can be seen). Only the floating numbers read it (DamageNumbers gathers it into one number).</summary>
@@ -318,6 +313,7 @@ public sealed partial class PlaneWorld
         MurklingDefeats.Clear();
         Player.Pushed = Vector2.Zero;
         if (Defeated || RunWon) return;
+        Run.Light.Started ??= Player.Hp;
         StepFlashes();
         PlaceStartingMurklings();
         Tick++;
@@ -434,7 +430,6 @@ public sealed partial class PlaneWorld
 
         StepBoss();
         SyncMurklingThreats();
-        StepOralArmSnap(input);
         StepCombat(input);
         StepLightBombs(input.DropBomb);
         if (input.ToggleGlow && !Options.BeamOnly && !Options.SwitchableLight && !Defeated)

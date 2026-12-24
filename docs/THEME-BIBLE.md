@@ -7,17 +7,17 @@ that is a direction rather than an existing rule is marked ▸.
 
 ## 1. The game in one breath
 
-A top-down action roguelite in a darkening ocean. You are Clementine, a small bioluminescent jellyfish — the last of her bloom — diving after her family through a reef poisoned by the Leak. Every pearl you swallow changes your light; every creature you defeat is freed, not killed; every dive ends at the Crack. At the bottom waits the truth: the reef was never being watched. It was being kept.
-Genre anchors for anyone new to the project: the run structure and item density of The Binding of Isaac, the map-feeling and campfire-lighting philosophy of Below, the freedom and sadness of a Hollow Knight descent — rendered as one warm lantern drifting down through seven deepening waters, from the sunlit tutorial to the Tank.
+A top-down action roguelite in a darkening ocean. You are Clementine, a small bioluminescent jellyfish — the last of her bloom — diving after her family through a reef poisoned by the Leak. Every pearl you swallow changes your light; every creature you defeat is freed, not killed; every dive ends at the Crack. At the bottom waits the Hollow Moon, and in it her lost swarm, taken by the ink one by one.
+Genre anchors for anyone new to the project: the run structure and item density of The Binding of Isaac, the map-feeling and campfire-lighting philosophy of Below, the freedom and sadness of a Hollow Knight descent — rendered as one warm lantern drifting down through ever darker waters, from the sunlit reef to the black bottom.
 
 ## 2. The theme, stated plainly
 
 Ink Deep is a game about what we carry inside, told through light.
 Three questions the game keeps asking, in ascending order:
 - What does it mean to carry everything inside you? Clementine is a jellyfish: she cannot grab, hold, or anchor. Her items are not worn or wielded — they are absorbed, dissolved into light, and change the light she gives for good. The inventory is her body and her glow. Her family said a jellyfish’s bell is her heart wearing a lantern. The game makes that literal.
-- What does warmth look like when everything warm is artificial? The corruption is not evil — it is domestic. The Leak is warm, too-bright tank-water bleeding down from a human aquarium. Corrupted creatures are drained of their colour and mutated, as if something too warm had cooked them from the inside. The deeper Clementine dives, the more the world is lit by things that were made, not grown — until the finale, where the only light left is a fluorescent LED strip and the horror is that it’s flat and kind and well-fed.
-- What do you owe the things that hurt you? No creature in the game is evil. Every enemy is a neighbour rewritten from the outside. You never kill anything; you wash the ink out of it and watch its true colours come back. The only real adversary is The Hand — and even The Hand is just a child tapping on glass.
-The title does triple duty: ink (the dash, the Leak, the darkening water), deep (the dive, the descent curve), and in deep (the idiom — too far down to turn back, which is the exact moment the Tank reveal lands).
+- What becomes of a light that is swallowed? The corruption is not evil: it is ink. It drinks light and colour and gives nothing back. Clementine swallows light too, and shines with it. At the bottom the two meet: the ink has taken her swarm one by one and made them into one dark thing, and she is the one who can give them back.
+- What do you owe the things that hurt you? No creature in the game is evil. Every enemy is a neighbour rewritten from the outside. You never kill anything; you wash the ink out of it and watch its true colours come back. Not even the Hollow Moon is an enemy: it is the ones she came for.
+The title does triple duty: ink (the dash, the Leak, the darkening water), deep (the dive, the descent curve), and in deep (the idiom — too far down to turn back, which is the moment the Hollow Moon first shows the colours of her swarm).
 
 ## 3. The six pillars
 
@@ -27,9 +27,9 @@ Every decision — art, audio, system, sentence — must serve at least one of t
 
 The Below principle, adapted: our campfires are bioluminescent and the dark is the ocean itself. Clementine is always the warm light in the scene — in every depth, at every menace level, she never gets scary and never goes out. By Depth 5 she is the lighting design.
 
-### Pillar 2 — Kept, not watched
+### Pillar 2 — Lost, not gone
 
-The twist is not surveillance, it’s captivity. A jellyfish in a fish tank is not a prisoner who might escape — it is a decoration. Every foreshadowing beat (plastic plants that don’t sway, price tags, muffled glass thumps, the LED bleed) feeds this single realization. The Hand fight is staged as a pet reaching into the bowl, and its scale — “Clementine is a bug on a countertop” — is the theme made physical.
+Her swarm is down there, and she can tell. The first thing she sees is their lights sinking away under her, going out one by one. On the way down a small light comes and fades somewhere far off; now and then, when her own light is out, one beats back in the rhythm of her own pulse. Someone answers. It is never explained, never marked on a map and never more than a light: the player either wonders or knows.
 
 ### Pillar 3 — Her light is the build sheet
 
@@ -49,9 +49,9 @@ and it must never feel like a death animation.
 
 Tone is not written, it is driven. One global parameter — Menace (0.0 → 1.0) — ramps light, fog, saturation, aggression, telegraph time, corrupted-to- healthy ratios, empty dens, silence. Depth 1 is bright and playful with an ache underneath; Depth 6 is near-black, ruthless, and lonely. The player feels the descent before anyone explains it.
 
-### Pillar 6 — Absurdity at the bottom
+### Pillar 6 — The dark at the bottom is her own
 
-After six depths of creeping dread (the sunlit tutorial and five below it), the finale snaps into bright, flat, artificial comedy-horror. The Hand has a cartoon bandage, a smiley sticker, and chewed nails. Fish-food flakes heal you. The rug-pull only works because the game earned six floors of sincerity first. Never wink early.
+The last fight is not against a monster but for the ones inside it. Each quarter of the Hollow Moon she wins lets a few of the swarm’s colours through the ink for a moment. When its pearl is cleansed the ink runs off, and the lights of the first minute come out one by one and rise past her. No text, no cut-in, no joke: it only works because the whole dive was sincere. Never wink.
 
 ## 4. Narrative theme & arc
 
@@ -73,17 +73,15 @@ The story is rooted in Japanese sea folklore (§4.6), and the reef tells it as i
 - **Why she dives.** She believes what they believed: that the Palace has taken her family in, and that a jellyfish
   who brings the scattered pearls home might at last finish the errand her kind failed. Every pearl she swallows is a
   splinter of the tide jewels.
-- **The truth** (revealed at the end): high above the sea stands a human home aquarium, joined to the ocean by a pipe
-  driven through the split keystone; its mouth lies at the bottom of the Crack. The tank broke once; some fish
-  escaped back to the sea, already changed; its water bleeds down as the Leak. The pipe still draws creatures up. The
-  bloom was taken that way. The Palace the reef longed for is a glass box in a living room, and its Dragon King a
-  child with a bandaged finger.
+- **The truth** (seen at the end, never told): no Palace is lit down there. The corruption is the ink; it needs no maker
+  and has no face. Her bloom, the lost swarm, went down singing, and the ink took them one by one and turned them into
+  the Hollow Moon.
 
 ### 4.2 Why the protagonist is a jellyfish (thematic load-bearing)
 
 - She drifts. A jellyfish cannot grab, hold, or anchor — everything she carries, she carries inside. The absorbent gift makes that literal.
 - She is the counter-adaptation. The Leak rewrites creatures from the outside; Clementine takes things in. The reef’s one perfect answer to the poison is a creature that metabolizes it into light.
-- The Tank twist lands harder. “I was kept” is worse than “I was watched,” and a jellyfish is the single most decorative animal a human keeps. The finale’s horror is domesticity.
+- The bottom lands harder. A jellyfish is hardly more than a light in the water. A swarm of them, drunk by the ink, is a moon with nothing in it.
 - She kept the name and changed species. Clementine is reclaimed from the octopus era — the tangerine warmth survives every redesign.
 - She is the failed messenger's kin. The jellyfish of the old tale lost her bones for talking; Clementine never speaks.
 
@@ -92,22 +90,20 @@ The story is rooted in Japanese sea folklore (§4.6), and the reef tells it as i
 | Act | Depths | Emotional job |
 |---|---|---|
 | I — The errand | 0 Sunlit Shallows (the tutorial), 1 Kelp Jungle | Cute, readable, playful — with empty bloom-dens and the first wrong colours. She believes the tale. Teach the player to love the reef so its loss matters. |
-| II — The wrong palace | 2 Sunken Galleon, 3 Coral Carnival, 4 Twilight Trench | Light fails; corruption outnumbers health; the evidence stops fitting the tale (pipes, plastic, flakes, glass thumps). The freed begin to say the Palace was small, its sky hard. |
-| III — Kept | 5 The Abyss, 6 The Tank | Near-total dark, the split keystone and the old catfish; then the snap to fluorescent flatness. The reveal, The Hand, the rescue, the endings. |
+| II — The wrong palace | 2 Sunken Galleon, 3 Coral Carnival, 4 Twilight Trench | Light fails; corruption outnumbers health; the evidence stops fitting the tale. The freed begin to say the Palace was small, its sky hard. |
+| III — The Hollow Moon | 5 The Abyss, then the bottom (Depth 11 of today's dive) | Near-total dark, and at Depth 11 no answering light at all. The last fight, the swarm inside it, and their lights going up past her. |
 
 ### 4.4 The foreshadowing ladder
 
-The tank never shows on a creature: corruption is ink and mutation (§6.4). From the Coral Carnival (Depth 3) the evidence shows in the world: straight pipes in the far background, a plastic castle shard, a fish-food flake drifting down, muffled thump… thump… of glass-tapping in the Abyss. In the finale the direction of light itself inverts: the Tank’s LED bleeds down into the Abyss below — the first artificial light in the game that reaches downward.
+The swarm is foreshadowed by light alone. Their lights sink away under her at the start of a dive. Small pulses come and fade in open water, rarer above and more often the deeper she is. After her own light has been out a while, one may answer in her rhythm. They are never gold or red, so nobody takes them for lumens or a creature’s core; they wake nothing and lead nowhere. At Depth 11 they stop. (Rules: docs/GAME.md §2.)
 
 ### 4.5 Endings
 
 - **Per reef**, exactly two outcomes: dive on through a hole, or dim (the dive ends). The old Surface Bubble early
   exit is cut: commitment again.
-- **Per depth:** its neighbour freed and gone home, the Crack open under her arena.
-- **The first ending** (Depth 6, the Tank): the final sting; "OW! It stings!"; the aquarium carried to the shore and
-  tipped back into the sea; the bloom pours out; the pipe sealed; the Leak stops; true colour floods back. Credits
-  over Lantern Bay, full of jellyfish again. The dive goes on after it as the endless mode.
-- **The box** (▸): in the Tank's treasure-chest ornament lies the last thing of the old tale, a lacquered box, as
+- **The ending** (Depth 11): the Hollow Moon’s pearl is cleansed, the ink runs off, and the swarm’s lights come out and
+  rise past her. Then the dive’s summary. No words are said.
+- **The box** (▸): somewhere at the bottom lies the last thing of the old tale, a lacquered box, as
   Urashima's was. Left shut, the story ends as above. Opened on a later dive, once the tide jewels are whole again from
   their splinters, it gives the folk back the time the Leak took from them, and with it the memory of why they swam
   to the light. It opens the true descent: under the split keystone, to the real Palace, dark since the first errand
@@ -175,7 +171,7 @@ Clementine never speaks. Her character is communicated entirely through motion a
 - View on screen about 36 × 54 m of ground while calm (the camera 55 m back), drawing in to 38 m in a fight: she is larger when it matters (docs/DIVE.md §3).
 - Canopy fade: arch bodies, cave roofs and overhangs live on a canopy layer that blurs and dissolves while Clementine is underneath — the reef reads as layered and physical, not painted flat. Ridge walls between camera and player are cut open round her in a clean round opening, the floor seen running on under them (DESIGN-TOPDOWN §12.2's cutout).
 - Depth focus (the look, after Below): the swim plane is the focal plane. Within ~0.6 m below / 1.6 m above stays sharp; below blurs, fogs and darkens toward dim blue-green; above blurs and darkens into foreground silhouettes. Heavy oval vignette, cool grade on top. Clementine, the gateway, pearls, shells and ink are drawn after the pass — always sharp.
-- Only two camera breaks, ever: the boss-awakening dip (2 s low swell) and the Tank transition (the pipe draws her up a vertical shaft — the game’s single sanctioned moment of verticality). The dive between reefs is not a break: it is the ordinary way down.
+- Only one camera break, ever: the boss-awakening dip (2 s low swell). The dive between reefs is not a break: it is the ordinary way down.
 
 ### 6.2 Light — the core pillar (fixed)
 
@@ -189,7 +185,6 @@ Per-depth light budget drives palette, mood, and difficulty readability:
 | 3 Carnival | Neon but flickering | None — “stage lights” | Medium | Corrupted neon, bounce pads |
 | 4 Trench | Near zero | None | Large — she is the lantern | Bioluminescent flora specks |
 | 5 Abyss | Black | None | Large, bloom-heavy | Neon outlines + distant glowing eyes |
-| 6 Tank | Flat fluorescent LED | None — wrong | Irrelevant — everything is lit | Harsh, shadowless, artificial |
 
 Rules: fog density, saturation falloff and glow reach all scale with Menace. Fog is also a fairness tool — creature shots glow in their own colour with short trails; telegraphs add rim-light flares. Readability never drowns in mood. The painted look of the reef and the depths' palettes as built are in docs/VISUAL-SHOWCASE.md.
 
@@ -205,7 +200,6 @@ Master rule: warmth belongs to Clementine and to healthy life; artificiality is 
 | 3 Carnival | #3A2A5E | coral #B44FD0 | hot pink #FF4FA3, neon cyan #2FF3E0, violet #9B5CFF | Neon that flickers; colour is off |
 | 4 Trench | #0B1B33 | slate #1A2438 | biolume specks #7FE7FF, Clementine warm #FFC46B | Her glow is the palette |
 | 5 Abyss | #05070F | black rock #0A0D16 | neon outline pink #FF3FA4, cyan #2FF3E0, eye-shine #FFD25E | Neon-on-black; eyes below |
-| 6 Tank | LED white #F4F8FF | neon gravel #3A7BFF | plastic pink #FF6BCB, plastic green #7CFC4D, toy red #FF4D5E | Flat, shadowless, wrong |
 
 Clementine, always: body tangerine #FF8C42, glow warm gold #FFC46B, hurt flash magenta #FF3D7F. She is the only hue that never changes with depth.
 Landmark light language (fixed): treasure gold, shop green, curse red, secret violet — no beacon (found, not advertised), the Crack orange, start white, item cache teal (matching the treasure-pool family), ambushes coral #FF7F6B — warm but not gold, so they never read as treasure.
@@ -271,7 +265,7 @@ shimmer of hot water keep their own look over the painting.
 
 ## 7. The seven depths as themed acts
 
-The tutorial and five depths are built; the Tank is the planned finale (docs/GAME.md §4, §12). Each depth below the
+Named for the dive's first five depths; today's dive has eleven, with these waters as its biomes (docs/GAME.md §14). Each depth below the
 tutorial is a graph of reefs ending in its neighbour's arena (docs/FOLK.md); once she is freed, Drippus Prime holds it.
 The HUD reads "Depth x · Level y".
 
@@ -289,7 +283,7 @@ Amber dust, brass, loot glints; god rays only through wreck holes. Few fish, dri
 
 ### Depth 3 — Coral Carnival · The Party That Isn’t
 
-Hot pink, purple, neon — flickering, “stage lights” with no sun behind them. Corrupted neon is scenery light now; the colours are the Leak’s own. Fish hide. Its neighbour: Fennel, hiding in the kelp stands of his still bed. Foreshadowing turns physical: pipes in the far background, a plastic shard, the first muffled glass thump.
+Hot pink, purple, neon — flickering, “stage lights” with no sun behind them. Corrupted neon is scenery light now; the colours are the Leak’s own. Fish hide. Its neighbour: Fennel, hiding in the kelp stands of his still bed.
 
 ### Depth 4 — Twilight Trench · She Is the Lantern
 
@@ -297,11 +291,11 @@ Near-zero ambient; Clementine’s glow radius is the level design. Bioluminescen
 
 ### Depth 5 — The Abyss · Eyes Below
 
-Black + neon outlines; heavy marine snow; only distant glowing eyes. Currents push along tunnels. Ruthless mobs, minimal telegraphs. Its neighbour: Bubbles, the pale dragonet, dancing on an empty stage. ▸ Beyond her: the split keystone round the pipe, and the old catfish freed of its pin and drowned in the Leak, the last creature of the sea she must free.
+Black + neon outlines; heavy marine snow; only distant glowing eyes. Currents push along tunnels. Ruthless mobs, minimal telegraphs. Its neighbour: Bubbles, the pale dragonet, dancing on an empty stage. ▸ Beyond her: the split keystone, and the old catfish freed of its pin and drowned in the Leak, the last creature of the sea she must free.
 
-### Depth 6 — The Tank · Kept (planned)
+### The bottom — The Hollow Moon (Depth 11)
 
-The look flips: flat fluorescent LED, neon-blue gravel, plastic plants that don’t sway (the uncanny tell against the living-water sim), a bubbling treasure-chest ornament, a plastic diver, a castle. Behind the glass: a giant blurry living room — lamp, TV glow, a cat’s eye passing by. The bloom floats here, listless, among other captured creatures. Mobs: Toy Diver, Snail (its shell blocks her light). Boss: The Hand — three phases (Curious → Catch! → Frustrated): pokes, glass taps, fish-food flakes (they heal; it’s a trap and a kindness at once), the green net, gravel vacuum, pencil lines, sliding ice cubes, the castle tipping as a crushing rectangle. Everything the hand does is huge, slow, and telegraphed by shadow gliding across the gravel.
+Black water, no answering light. A dark jelly twice her size, its four gonads the only red. It is met alone, in the dark, and nothing about it is explained before its pearl is cleansed (docs/GAME.md §7).
 
 ## 8. Audio identity
 
@@ -310,7 +304,7 @@ The look flips: flat fluorescent LED, neon-blue gravel, plastic plants that don�
 - Synth-style SFX only (music post-v1). Sound is information first, atmosphere second.
 - Pitch lowers with depth — the whole world’s voice deepens as she dives. Clementine’s own sounds never pitch down as far: her voice stays younger than the water.
 - Positional audio is the darkness telegraph: in Trench and Abyss, sound is the off-screen warning system. Every telegraph has a 3D-positional cue and a screen-edge marker.
-- Silence is a resource. The sadness curve is partly a foley curve: fewer healthy creatures, fewer calls, more empty water. The Abyss should be the quietest hour in the game — so the Tank’s noise lands like a slap.
+- Silence is a resource. The sadness curve is partly a foley curve: fewer healthy creatures, fewer calls, more empty water. The Abyss should be the quietest hour in the game — so quiet that one far light is an event.
 
 ### 8.2 Per-depth sound beds (▸)
 
@@ -321,20 +315,17 @@ The look flips: flat fluorescent LED, neon-blue gravel, plastic plants that don�
 | 2 | Wooden groans, chain ticks, drips | Cannonball thuds, coin brass |
 | 3 | Detuned calliope fragments, failing neon buzz | Bounce-pad boing, carnival reverb too large for the space |
 | 4 | Near-silence, low sub drone | Sonar-soft pulses, distant clicks, her own bell-pulse audible |
-| 5 | Sub drone + slow pressure groans | Sparse clicks, the far muffled thump… thump… of glass |
-| 6 | Filter-intake hum, LED mains buzz, muffled TV and living-room murmur through glass | Plastic taps, gravel skitter, slosh, and The Hand’s huge soft foomph |
+| 5 | Sub drone + slow pressure groans | Sparse clicks |
 
 ### 8.3 Signature sounds (▸)
 
 - Absorption (the gulp of light): a soft inward breath + rising warm chime resolving into a held tone — the game’s cash-register moment, tuned to feel sacred, not transactional.
 - Freeing poof: a bright bubble-pop chord with a two-note uplift. It should be the happiest sound in the game; players will hear it thousands of times.
 - The Crack opening: deep rock-split + an updraft rush that resolves into a low inviting hum, pitched like a doorway.
-- Glass taps (from the Coral Carnival down): muffled, huge, irregular — never explained until the Tank.
-- The Hand: no roar, no sting — domestic sounds at wrong scale. A finger entering water. A knuckle on glass. A child’s delighted gasp, muffled, enormous.
 
 ### 8.4 Music intent (post-v1; ▸ direction)
 
-Sparse warm pads in the Shallows thinning to single-instrument drones by the Trench; diegetic-first mixing so silence stays available. The Tank gets the game’s only “music as object”: a tinny, looping speaker-muzak lullaby coming from somewhere above the waterline — cheerful, compressed, and unbearable.
+Sparse warm pads in the Shallows thinning to single-instrument drones by the Trench; diegetic-first mixing so silence stays available.
 
 ## 9. UI/UX theme
 
@@ -353,7 +344,7 @@ Rule one: diegetic first. The HUD exists only where the body can’t carry the i
 
 - Item taglines: one breath, warm, a little salty, never jokey about the dark. “Found only on moonlit tides.” · “The Galleon’s cook swore by it.” · “Angry and proud of it.” · “Clingy but protective.”
 - Sea-pedia voice: a field guide written by someone who loves these animals. Facts first, feeling in the last sentence. The ink-dash entry is the model: “Jellyfish do not ink. This one does. The Leak changed her — and she kept the change.”
-- Names: creatures are species-true (Spanish Dancer, Salp Chain, Giant Clam); bosses are storybook (Grandmother Tull, Nine-Fin Kip, Queen Clam, Drippus Prime). The Hand is never named by the game — only by the child: “OW! It stings!”
+- Names: creatures are species-true (Spanish Dancer, Salp Chain, Giant Clam); bosses are storybook (Grandmother Tull, Nine-Fin Kip, Queen Clam, Drippus Prime). What the Hollow Moon is made of is never said, only shown.
 - What the game never says: “kill”, “enemy”, “reward for violence”. Foes are freed; rooms are visited; the run ends when she perishes or descends.
 
 ## 11. Branding (▸)
@@ -362,9 +353,9 @@ Rule one: diegetic first. The HUD exists only where the body can’t carry the i
 - Taglines (pick by context):
   - Primary: “Swallow the light. Dive for your family.”
   - Store short: “A roguelite about what you carry inside.”
-  - Trailer card: “The reef wasn’t being watched. It was being kept.”
+  - Trailer card: “Someone answers.”
 - Iconography (three marks, in priority order): ① the glowing bell throwing its beam; ② the Crack — a hairline of orange light in dark water; ③ the pearl, dissolving into light.
-- Key art: top-down, near-black water; Clementine small and warm at centre, her beam cutting the dark; down the shaft beneath her, the faint neon grid of tank gravel — the entire game in one image, spoiler hidden in plain sight.
+- Key art: top-down, near-black water; Clementine small and warm at centre, her beam cutting the dark; far below her, a few small lights of other colours going out — the entire game in one image.
 - Store capsule: the bell mark on the Abyss's black; title in display face; no characters fighting, no enemies — the promise is descent, not combat.
 
 ## 12. Theme tests — run every new idea through these
@@ -376,11 +367,11 @@ Rule one: diegetic first. The HUD exists only where the body can’t carry the i
 - The Light Test: does this pearl or system show in her light or on her body? If it can’t, why not?
 - The Freeing Test: could this moment be mistaken for a kill? Fix it.
 - The Sadness Test: does this feature respect the Menace ramp — quieter, darker, lonelier downward?
-- The Sway Test: does everything in the ocean move like water, and everything in the Tank refuse to?
-- The Two-Breaks Test: does this need a camera break? Then it’s one of the two, or it doesn’t get one.
-- The No-Villain Test: does this imply any creature is evil? Only The Hand is an adversary, and even it is just curious, then frustrated.
+- The Sway Test: does everything in the ocean move like water?
+- The One-Break Test: does this need a camera break? Then it’s the boss-awakening dip, or it doesn’t get one.
+- The No-Villain Test: does this imply any creature is evil? None is, the Hollow Moon least of all.
 - The Commitment Test: does this let the player take something back? Absorption is forever; descent is one-way; a dive ends only when she dims.
-- The Never-Wink Test: does this joke before the Tank? Cut it.
+- The Never-Wink Test: does this joke about the dark? Cut it.
 
 ## 13. Theme decisions
 
@@ -392,8 +383,8 @@ Rule one: diegetic first. The HUD exists only where the body can’t carry the i
 - **Landmark colours:** as the game has them: start white, item cache teal, ambushes coral (§6.3); the holes' rims in the
   colour of the reef below (docs/LIGHT-AND-GRAPH.md §6.3).
 - **Healthy urchins:** prickly on touch, a small hazard. The reef is allowed to defend itself without being wrong.
-- **The depths:** the tutorial and five depths are built; the Tank is the planned sixth and the ending; the dive loops
-  after the last depth built.
+- **The ending** is the Hollow Moon on Depth 11 (0.428.0). The aquarium, the pipe and The Hand are history
+  (docs/archive/THEME-BIBLE-TANK.md).
 - **The story** is rooted in Japanese sea folklore (§4.1, §4.6).
 - **No faces, anywhere in play:** no boss cut-in; creatures and bosses are real animals.
 - **The corrupted's meters** are rings of ink, never coloured bars.

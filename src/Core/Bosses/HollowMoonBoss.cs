@@ -7,7 +7,7 @@ public static class HollowMoonBoss
 {
     public const string Id = "hollow_moon", Name = "The Hollow Moon";
     public const float Health = 3200f, WakeSeconds = 1.6f, Scale = 2f, SummonSeconds = 3f;
-    public const float WarningSeconds = 0.85f, WaveReach = 10f, WaveSeconds = 0.48f, SnapReach = 8f;
+    public const float WarningSeconds = 0.85f, WaveReach = 10f, WaveSeconds = 0.48f;
     public const int SummonCount = 3, MaxVolley = 5;
 
     public static BossSpec Spec(ulong seed, float menace, float radius) => new()

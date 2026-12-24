@@ -47,6 +47,55 @@ public static class ItemCaption
         return lines;
     }
 
+    /// <summary>What a pearl's modifier does, in numbers against the pearl's own ("full charge in 0.8 s, not 1").</summary>
+    public static string Modifier(PearlModifier modifier) =>
+        string.Join("; ", System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(modifier.Boosts, b => b.Key != Boost.CritDamage), b => BoostLine(b.Key, b.Value, modifier)));
+
+    static string BoostLine(Boost boost, float v, PearlModifier of)
+    {
+        // A share: "×2 damage" from doubling on, else "+25% damage".
+        string Share(string what) => (v >= 1f ? $"×{N(1f + v)} " : $"+{Pct(v)} ") + what;
+        string Now(string what, float own, string unit) => $"{what} {N(own + v)}{unit}, not {N(own)}";
+        return boost switch
+        {
+            Boost.Damage => Share("damage"),
+            Boost.Wait => $"{Pct(v)} less wait between shots",
+            Boost.Cost => $"costs {Pct(v)} fewer lumens",
+            Boost.Range => Share("range"),
+            Boost.ShotSpeed => Share("shot speed"),
+            Boost.PelletSpread => Now("spread ±", GunTuning.PelletSpreadDeg, "°").Replace("± ", "±"),
+            Boost.Stray => Now("strays ±", PlaneCombatTuning.MinigunJitterDeg, "°").Replace("± ", "±"),
+            Boost.FanSpread => $"lanes {N(8f + v)}° apart, not 8°",
+            Boost.ChargeTime => Now("full charge in", PlaneCombatTuning.ChargeSeconds, " s"),
+            Boost.PierceCharge => v <= -0.5f ? "pierces from half charge" : $"pierces from {Pct(1f + v)} charge",
+            Boost.SpinTime => Now("spins up in", PlaneCombatTuning.SpinUp, " s"),
+            Boost.TopRate => $"top rate ×{N(PlaneCombatTuning.MinigunMax + v)}, not ×{N(PlaneCombatTuning.MinigunMax)}, for the same lumens a second",
+            Boost.Weave => $"weaves {N(PlaneCombatTuning.WaveAmplitude + v)} m to each side, not {N(PlaneCombatTuning.WaveAmplitude)}",
+            Boost.Blast => Now("blast", GrenadeTuning.Radius, " m"),
+            Boost.Bounces => $"{N(1f + v)} bounces, not 1",
+            Boost.BounceDamage => Share("damage after each bounce"),
+            Boost.BounceRange => Share("range once it has bounced"),
+            Boost.PassDamage => Share("damage for each creature passed"),
+            Boost.CritChance => $"{Pct(v)} chance of ×{N(1f + of.Boosts.GetValueOrDefault(Boost.CritDamage))} damage",
+            Boost.SplitShare => $"each half {Pct(0.5f + v)} of the shot, not 50%",
+            Boost.SplitRange => Now("halves fly", PlaneCombatTuning.SplitRange, " m"),
+            Boost.SplitAngle => Now("halves leave at", PlaneCombatTuning.SplitAngleDeg, "°"),
+            Boost.SplitPieces => $"splits into {N(2f + v)}, not 2",
+            Boost.BangReach => Now("burst", PlaneCombatTuning.CavitationRadius, " m"),
+            Boost.BangDamage => $"burst does {Pct(PlaneCombatTuning.CavitationDamage + v)} of the shot's damage, not {Pct(PlaneCombatTuning.CavitationDamage)}",
+            Boost.BangShove => Share("shove of its burst"),
+            Boost.LensPerMetre => $"+{Pct(PearlOpticsTuning.LensPerMetre + v)} damage a metre, not {Pct(PearlOpticsTuning.LensPerMetre)}",
+            Boost.LensMost => $"up to ×{N(PearlOpticsTuning.LensMost + v)} damage, not ×{N(PearlOpticsTuning.LensMost)}",
+            Boost.LensStart => 1f + v >= PearlOpticsTuning.LensMost ? $"the full ×{N(PearlOpticsTuning.LensMost)} damage from the start" : $"starts at ×{N(1f + v)} damage",
+            Boost.WaveReach => Now("shove wave", GrenadeTuning.HeavyImpactRadius, " m"),
+            Boost.WaveShove => v >= 1f ? $"its wave ×{N(1f + v)} as hard" : Share("shove of its wave"),
+            Boost.WhirlTime => Now("full speed for", 2f, " s"),
+            Boost.UseCost => Now("costs", LumenTuning.Active, " lumens"),
+            Boost.WhirlReach => Now("reaches", WhirlTuning.Reach, " m"),
+            _ => boost.ToString(),
+        };
+    }
+
     static string? ShotCaption(string id) => id switch
     {
         "hammerhead" => "Fire 10–16 short-range pellets in a wide spread with heavy recoil.",
@@ -193,7 +242,7 @@ public static class ItemCaption
         "cavitation" => $"Held on a creature, her beam snaps every {N(RhythmTuning.SnapEvery)} s: a burst of light {N(RhythmTuning.SnapReach)} m wide that pushes it back",
         "linger" => $"Where her beam ends, a pool of her light stays {N(OpenPathTuning.PoolLife)} s and goes on burning: swept, it paints a trail",
         "mergeBubbles" => $"Her light lingers at the end of its range; shots that touch merge into one, adding their damage (+{Pct(PlaneCombatTuning.BubbleGrowth)} size for each)",
-        "severedNerve" => "A severed strand circles her, stinging as her arm does",
+        "severedNerve" => "A severed strand circles her, stinging what it touches",
         "moltenCarapace" => $"Under half health her light burns {SignedPct(CrabTuning.Molten - 1f)} and runs on through creatures",
         "lastLight" => "Once a level, a killing blow leaves her at 1 HP in a flood of light",
         "clawTithe" => "Each cut the crab has taken adds 25% damage",

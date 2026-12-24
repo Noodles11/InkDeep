@@ -3,6 +3,7 @@
 uniform float summoning;
 uniform float charge_time;
 uniform bool illuminated;
+uniform float gone = 0.0; // (0.428.0) Freed, they go from their tips in.
 uniform bool paper_ribbon = false;
 varying vec3 world_at;
 #ifdef PAPER_CANVAS
@@ -47,7 +48,7 @@ void fragment() {
 	float spine = 1.0 - smoothstep(0.04, 0.29, crosswise);
 	float neon = arm * summoning * band * spine;
 	float shell = lit * COLOR.a;
-	if (max(neon, shell) < 0.005) discard;
+	if (max(neon, shell) < 0.005 || along > 1.0 - gone) discard;
 	float edge = smoothstep(0.68, 0.96, crosswise);
 	vec3 pigment = vec3(0.008, 0.005, 0.012) + edge * lit * vec3(0.26, 0.026, 0.046)
 		+ neon * vec3(1.55, 0.035, 0.09);

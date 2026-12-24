@@ -23,14 +23,14 @@ public partial class PaperActorCanvas : CanvasLayer
     static readonly string[] ShardUniforms = { "age", "life", "size", "push", "glow" };
     static readonly string[] SparkUniforms = { "seed", "ink", "prism_hue", "lantern", "warmth", "motion", "twin", "points", "spin", "pearl" };
     static readonly string[] TrailUniforms = { "tension", "length_scale" };
-    static readonly string[] MoonBellPaint = { "pulse", "waking", "gonads", "warning", "illuminated" };
-    static readonly string[] MoonStrandPaint = { "summoning", "charge_time", "illuminated" };
+    static readonly string[] MoonBellPaint = { "pulse", "waking", "gonads", "warning", "illuminated", "gone" };
+    static readonly string[] MoonStrandPaint = { "summoning", "charge_time", "illuminated", "gone" };
     static readonly string[] NoUniforms = Array.Empty<string>();
     static readonly string[] KelpPaint = { "kelp_offsets", "kelp_eye", "kelp_world", "kelp_depth", "kelp_time" };
     enum Geometry { Xz, Xy, Billboard, Shell, Shards, Needle, EffectSurface }
     static readonly string[] FilmUniforms = { "fade", "rainbow", "ink", "seed", "wobble", "hole", "lantern", "warmth", "dark", "soap", "blur", "dissolve" };
     static readonly string[] FilmPaint = { "tint", "soap_edge", "base_light" };
-    enum Family { Bell, Shell, Ripple, Mote, Ribbon, Shard, Wake, Spark, Stroke, Needle, Bolt, ArmGhost, Tube, Film, MoonBell, EffectSurface }
+    enum Family { Bell, Shell, Ripple, Mote, Ribbon, Shard, Wake, Spark, Stroke, Needle, Bolt, Tube, Film, MoonBell, EffectSurface }
     readonly record struct Style(Family Family, Geometry Geometry, int Order, string Shader, string[] Instance, string[] Material);
     static readonly Dictionary<string, Style> Styles = new()
     {
@@ -49,7 +49,6 @@ public partial class PaperActorCanvas : CanvasLayer
         ["light_stroke"] = new(Family.Stroke, Geometry.Xz, 5, "canvas_light_stroke", NoUniforms, ["use_weapon_tint"]),
         ["needle"] = new(Family.Needle, Geometry.Needle, 5, "canvas_needle", ["fade"], NoUniforms),
         ["paper_enemy_bolt"] = new(Family.Bolt, Geometry.Xy, 5, "canvas_enemy_bolt", NoUniforms, NoUniforms),
-        ["oral_arm_ghost"] = new(Family.ArmGhost, Geometry.Xz, 3, "canvas_oral_arm_ghost", ["fade"], NoUniforms),
         ["light_shot"] = new(Family.Spark, Geometry.Billboard, 5, "canvas_light_shot", SparkUniforms, NoUniforms),
         ["passage_tracer"] = new(Family.Spark, Geometry.Billboard, 5, "canvas_tracer_sprite",
             ["tracer_axis", "tracer_width", "tracer_tint"], NoUniforms),
@@ -288,7 +287,7 @@ public partial class PaperActorCanvas : CanvasLayer
         foreach (var key in _closedBatches) _batches.Remove(key);
     }
 
-    static bool ProjectsSurface(Style style) => style.Family is Family.Stroke or Family.Shard or Family.ArmGhost or Family.MoonBell ||
+    static bool ProjectsSurface(Style style) => style.Family is Family.Stroke or Family.Shard or Family.MoonBell ||
         style.Shader == "canvas_hollow_moon_strands";
 
     bool CanProject(Style style) => style.Family is Family.Bell or Family.EffectSurface || ProjectsSurface(style) ||
@@ -320,7 +319,7 @@ public partial class PaperActorCanvas : CanvasLayer
     {
         Family.Shell or Family.Ripple => mesh is ArrayMesh,
         Family.Shard when _projected => mesh is ArrayMesh && PlanarEffects.Active(Camera, projected: true),
-        Family.Shard or Family.Ribbon or Family.Stroke or Family.Needle or Family.ArmGhost or Family.MoonBell =>
+        Family.Shard or Family.Ribbon or Family.Stroke or Family.Needle or Family.MoonBell =>
             mesh is ArrayMesh planar && (planar.SurfaceGetFormat(0) & Mesh.ArrayFormat.FlagUse2DVertices) != 0,
         Family.Wake => Mathf.Abs(source.Basis.Y.Z) > 0.99f,
         Family.Film => mesh == PlanarEffects.BubbleCap,

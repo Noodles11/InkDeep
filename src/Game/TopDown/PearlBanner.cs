@@ -18,7 +18,8 @@ public partial class PearlBanner : Control
     VBoxContainer _body = null!;
     string? _id;
     bool _absorbed;
-    float _shown, _hold;
+    PearlClass _class;
+    float _shown, _hold, _time;
 
     public override void _Ready()
     {
@@ -50,13 +51,29 @@ public partial class PearlBanner : Control
         return card;
     }
 
+    /// <summary>A Rare pearl's card, or a Legendary's, as foil: a silver or a rainbow streak crosses it from the left, first
+    /// as it comes up (<paramref name="time"/>: seconds since then).</summary>
+    internal static void Foil(PanelContainer card, PearlClass cls, float time)
+    {
+        if (cls == PearlClass.Common)
+        {
+            card.Material = null;
+            return;
+        }
+        if (card.Material is not ShaderMaterial foil)
+            card.Material = foil = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/card_foil.gdshader") };
+        foil.SetShaderParameter(InkDeep.Game.Fx.SN.Of("size"), card.Size);
+        foil.SetShaderParameter(InkDeep.Game.Fx.SN.Of("time"), time);
+        foil.SetShaderParameter(InkDeep.Game.Fx.SN.Of("rainbow"), cls == PearlClass.Legendary ? 1f : 0f);
+    }
+
     /// <summary>
     /// Each frame: the pearl she is absorbing now (null when none). A new one shows its card; once it is hers the card
     /// holds ReadTime, then leaves. <paramref name="raised"/>: an achievement card is showing, so it stands above it.
     /// </summary>
     public void Step(float dt, ItemDef? absorbing, bool raised)
     {
-        if (absorbing is not null && absorbing.Id != _id) Show(absorbing);
+        if (absorbing is not null && absorbing.Key != _id) Show(absorbing);
         if (_id is null) return;
         if (absorbing is null && !_absorbed)
         {
@@ -77,15 +94,17 @@ public partial class PearlBanner : Control
         _card.Modulate = new Color(1f, 1f, 1f, ease);
         _card.Size = new Vector2(Width, 0f);
         _card.ResetSize();
+        Foil(_card, _class, _time += dt);
         var size = _card.Size;
         _card.Position = new Vector2((Size.X - size.X) * 0.5f, Size.Y - size.Y - (raised ? Above : Bottom) + Rise * (1f - ease));
     }
 
     void Show(ItemDef item)
     {
-        _id = item.Id;
+        _id = item.Key;
         _absorbed = false;
-        _shown = 0f;
+        _class = item.Class;
+        _shown = _time = 0f;
         _eyebrow.Text = "ABSORBING";
         // The pearl as the pause menu lists it.
         for (int i = _body.GetChildCount() - 1; i >= 1; i--) _body.GetChild(i).QueueFree();

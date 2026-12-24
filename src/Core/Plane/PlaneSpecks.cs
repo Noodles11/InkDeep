@@ -27,6 +27,8 @@ public sealed class LightSpeck : ILightOwner
     public bool Gone;
     /// <summary>Its place among the level's loose lumens (PlaneLevelLumens.cs), or −1 (a drop).</summary>
     public int Plan = -1;
+    /// <summary>(0.427.0) She came by it with no room for it: it is marked on her map until she takes it.</summary>
+    public bool Passed;
     public LightEmitter Light = null!;
     /// <summary>(0.348.0) Its particles, made at its first step (PlaneWorld.StepSpecks): each gathered on its own, and
     /// within her magnet's reach (Stat.LumenMagnet) it leaves the cloud and drifts lazily to her. Their worth adds up to Value.</summary>
@@ -117,6 +119,8 @@ public static class SpeckTuning
     /// it lay once Leash m off. A dormant murkling wanders just so (it passes for one).
     /// </summary>
     public const float WanderSpeed = 0.35f, Leash = 2.5f;
+    /// <summary>(0.427.0) Full, she marks a lumen she comes this near (m).</summary>
+    public const float Notice = 8f;
 }
 
 public sealed partial class PlaneWorld
@@ -334,6 +338,8 @@ public sealed partial class PlaneWorld
         s.Age += Dt;
         float open = s.Spread >= SpeckTuning.DropSpread ? 1f - MathF.Exp(-SpeckTuning.Burst * s.Age) : 1f;
         float reach = Radius + Run.Magnet, gather = Radius + SpeckTuning.Gather;
+        if (!s.Passed && Run.Carry - Lumens <= 1e-4f && Vector2.DistanceSquared(s.Position, her) <= SpeckTuning.Notice * SpeckTuning.Notice
+            && LineOfSight(her, s.Position)) s.Passed = true;
         for (int k = 0; k < s.Motes.Length && !s.Gone; k++)
         {
             ref var m = ref s.Motes[k];

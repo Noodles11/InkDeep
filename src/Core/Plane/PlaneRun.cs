@@ -64,10 +64,10 @@ public sealed class PlaneRun
     /// <paramref name="lying"/>, the ones of the place's pool ("treasure" a clam's, "shop", "secret" the plainer
     /// treasures); every one she may be offered if the pool has none left.
     /// </summary>
-    public List<string> Offer(string place, IEnumerable<string> lying)
+    public List<string> Offer(string place, IEnumerable<string> lying, PearlClass cls = PearlClass.Common)
     {
-        var held = lying.ToHashSet();
-        var all = InPlay.Where(id => CanOffer(id) && !held.Contains(id)).ToList();
+        var held = lying.Select(ItemDef.PearlOf).ToHashSet();
+        var all = InPlay.Where(id => CanOffer(id, cls) && !held.Contains(id)).ToList();
         if (Catalog is null) return all;
         bool In(string id, System.Func<ItemDef, bool> rule) => Catalog.TryGet(id, out var item) && rule(item);
         var pool = place switch
@@ -121,6 +121,9 @@ public sealed class PlaneRun
 
     /// <summary>The lumens she has banked at the springs this dive (PlaneLumenBank.cs): saved to her jelly as she dives on or dies.</summary>
     public float Banked { get; set; }
+
+    /// <summary>(0.427.0) Where her light came from and went, this dive (PlaneLightLedger.cs).</summary>
+    public LightLedger Light { get; set; } = new();
 
     /// <summary>Her jelly's stat levels bought at the well (WellTuning.Stats ids): set before a dive, for good.</summary>
     public Dictionary<string, int> Levels { get; } = new();
@@ -238,19 +241,30 @@ public sealed class PlaneRun
 
     public void Add(string itemId)
     {
-        bool active = Catalog is not null && Catalog.TryGet(itemId, out var item) && item.Kind == ItemKind.Active;
+        ItemDef? item = null;
+        Catalog?.TryGet(itemId, out item);
+        if (item is { Unique: true })
+        {
+            // Another copy of a unique pearl takes the place of hers, unless hers is the better one.
+            if (Items.Exists(id => ItemDef.PearlOf(id) == item.Id && ClassOf(id) > item.Class)) return;
+            Items.RemoveAll(id => ItemDef.PearlOf(id) == item.Id);
+        }
+        bool active = item?.Kind == ItemKind.Active;
         // She carries one active pearl at a time: a new one takes the old one's place.
         if (active)
             Items.RemoveAll(id => Catalog!.TryGet(id, out var held) && held.Kind == ItemKind.Active);
         Items.Add(itemId);
         Rebuild();
-        if (Active?.Id == itemId) ActiveCharge = 1f;
+        if (Active?.Key == itemId) ActiveCharge = 1f;
     }
 
-    /// <summary>Debug: takes a pearl away again (every copy). Her HP stays within the new maximum.</summary>
+    /// <summary>A pearl's class (Common if unknown).</summary>
+    public PearlClass ClassOf(string itemId) => Catalog is not null && Catalog.TryGet(itemId, out var item) ? item.Class : PearlClass.Common;
+
+    /// <summary>Debug: takes a pearl away again (every copy; named without a modifier, whatever theirs). Her HP stays within the new maximum.</summary>
     public bool Remove(string itemId)
     {
-        if (Items.RemoveAll(id => id == itemId) == 0) return false;
+        if (Items.RemoveAll(id => id == itemId || ItemDef.PearlOf(id) == itemId) == 0) return false;
         Rebuild();
         Hp = System.MathF.Min(Hp, MaxHp);
         return true;
@@ -273,15 +287,32 @@ public sealed class PlaneRun
     /// A pearl a room may hold: a ported one the catalog knows, unlocked, and either not held yet or not unique
     /// (docs/PEARLS.md).
     /// </summary>
-    public bool CanOffer(string itemId) => OfferWeight(itemId) > 0f;
+    public bool CanOffer(string itemId, PearlClass cls = PearlClass.Common) => OfferWeight(itemId, cls) > 0f;
+
+    /// <summary>
+    /// A pearl found (docs/PEARLS.md, "Classes"): its class by her luck, then which pearl of those a place offers in that
+    /// class, then its modifier. The class and the modifier roll apart from <paramref name="rng"/>, so the level's own
+    /// rolls stay as they were. Null: the place has none to offer.
+    /// </summary>
+    public string? Draw(Rng rng, System.Func<PearlClass, List<string>> offer, float extraLuck = 0f, PearlClass least = PearlClass.Common)
+    {
+        var fate = rng.Fork("pearl class");
+        var cls = LuckTuning.ClassOf(fate.NextFloat(), Loadout.Stats.Luck + extraLuck);
+        if (cls < least) cls = least;
+        var pool = offer(cls);
+        if (pool.Count == 0) return null;
+        string id = Pick(pool, rng, cls);
+        var modifiers = Catalog is not null && Catalog.TryGet(id, out var item) ? item.Modifiers.Where(m => m.Class == cls).ToList() : new();
+        return modifiers.Count > 0 ? ItemDef.KeyOf(id, modifiers[fate.Int(modifiers.Count)]) : id;
+    }
 
     /// <summary>
     /// Picks one pearl to offer from a list, by offer weight: a pearl she holds a copy of is less likely. (With every
     /// weight equal it is a plain uniform pick, as before.)
     /// </summary>
-    public string Pick(IReadOnlyList<string> offer, Rng rng)
+    public string Pick(IReadOnlyList<string> offer, Rng rng, PearlClass cls = PearlClass.Common)
     {
-        var weights = offer.Select(OfferWeight).ToList();
+        var weights = offer.Select(id => OfferWeight(id, cls)).ToList();
         if (weights.All(w => w == weights[0])) return offer[rng.Int(offer.Count)];
         float roll = rng.NextFloat() * weights.Sum();
         for (int i = 0; i < offer.Count; i++)
@@ -292,9 +323,12 @@ public sealed class PlaneRun
         return offer[^1];
     }
 
-    /// <summary>How likely a pearl is to be offered: its weight, lower for each copy of a non-unique one she holds, 0 if it may not be.</summary>
-    public float OfferWeight(string itemId) =>
+    /// <summary>
+    /// How likely a pearl is to be offered in a class: its weight, lower for each copy of a non-unique one she holds (and
+    /// for a unique one of a lower class than this), 0 if it may not be.
+    /// </summary>
+    public float OfferWeight(string itemId, PearlClass cls = PearlClass.Common) =>
         !StartingPearls.Contains(itemId) && Catalog is not null && Catalog.TryGet(itemId, out var item) && ItemPools.IsUnlocked(item, Unlocked)
-            ? ItemPools.WeightFor(item, Items.Count(id => id == itemId)) : 0f;
+            ? ItemPools.WeightFor(item, Items.Count(id => ItemDef.PearlOf(id) == itemId), Items.All(id => ItemDef.PearlOf(id) != itemId || ClassOf(id) < cls)) : 0f;
 
 }

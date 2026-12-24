@@ -501,7 +501,7 @@ public sealed partial class PlaneWorld
 
     float CreatureBeamLight(LightEmitter beam, Vector2 at, float height, float radius, object creature)
     {
-        if (Options.BeamOnly && Lumens <= LumenTuning.BeamReserve && beam.Owner == Her
+        if (Options.BeamOnly && LastSpark && beam.Owner == Her
             && beam.Shape == LightShape.Cone && !InBeamCentre(beam, at, height))
             return 0f;
         return BeamLight(beam, at, height, radius, creature);

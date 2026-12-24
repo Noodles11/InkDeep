@@ -367,6 +367,7 @@ public sealed partial class PlaneWorld
             var off = Optics.Reflect(dir, n);
             shot.Velocity = off * shot.Velocity.Length();
             shot.Damage *= OpticWallTuning.MirrorKeep;
+            Bounced(shot);
             Events.Add(new PlaneEvent(PlaneEventType.ShotBounced, shot.Line, off, shot.Radius));
             return;
         }

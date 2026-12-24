@@ -57,8 +57,7 @@ public sealed partial class PlaneWorld
             Relics.Add(new PlaneRelic { Id = id, Position = poi.Position });
             return;
         }
-        var offer = Run.Offer("secret", Pearls.Select(q => q.ItemId));
-        if (offer.Count > 0) Pearls.Add(new PlanePearl { ItemId = Run.Pick(offer, rng), Position = poi.Position });
+        if (Run.Draw(rng, c => Run.Offer("secret", Pearls.Select(q => q.ItemId), c)) is { } found) Pearls.Add(new PlanePearl { ItemId = found, Position = poi.Position });
     }
 
     /// <summary>
@@ -83,11 +82,10 @@ public sealed partial class PlaneWorld
             Relics.Add(new PlaneRelic { Id = id, Position = at, Taken = true, InStartCave = true });
             if (id == Treasures.PearlAltar)
             {
-                var offer = Run.Offer("altar", Pearls.Select(q => q.ItemId));
-                for (int k = 0; k < Treasures.AltarPearls && offer.Count > 0; k++)
+                for (int k = 0; k < Treasures.AltarPearls; k++)
                 {
-                    string pearl = Run.Pick(offer, rng);
-                    offer.Remove(pearl);
+                    // (Those already on it lie among Pearls: no two alike.)
+                    if (Run.Draw(rng, c => Run.Offer("altar", Pearls.Select(q => q.ItemId), c)) is not { } pearl) break;
                     float a = MathF.Tau * k / Treasures.AltarPearls + turn;
                     var on = at + new Vector2(MathF.Cos(a), MathF.Sin(a)) * RelicTuning.AltarRing;
                     Pearls.Add(new PlanePearl { ItemId = pearl, Position = Clear(on, 0.2f) ? on : at, Placed = true, Choice = 1 });

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
 using InkDeep.Core.Saves;
 
 namespace InkDeep.Core.Plane;
@@ -73,7 +74,7 @@ public sealed class PlaneProfileRecorder
     public void StartRun(string seed, bool customSeed, IEnumerable<string> carried, bool continuing)
     {
         _runPearls.Clear();
-        foreach (string id in carried) _runPearls.Add(id);
+        foreach (string id in carried) _runPearls.Add(ItemDef.PearlOf(id));
         if (continuing) return;
         foreach (string id in _runPearls) Profile.Pearl(id).Runs++;
         Profile.Stats.Runs++;
@@ -92,9 +93,9 @@ public sealed class PlaneProfileRecorder
         var s = Profile.Stats;
         int depth = (level.Cycle - 1) * LevelPlan.Depths + level.Depth;
         if (depth > s.BestDepth) s.BestDepth = depth;
-        foreach (var pearl in world.Pearls) Profile.SeenItems.Add(pearl.ItemId);
+        foreach (var pearl in world.Pearls) Profile.SeenItems.Add(ItemDef.PearlOf(pearl.ItemId));
         foreach (var stand in world.Stands)
-            if (stand.Kind == StandKind.Pearl) Profile.SeenItems.Add(stand.ItemId);
+            if (stand.Kind == StandKind.Pearl) Profile.SeenItems.Add(ItemDef.PearlOf(stand.ItemId));
         _landedTick = -1;
     }
 
@@ -166,7 +167,8 @@ public sealed class PlaneProfileRecorder
                 case PlaneEventType.PlayerHit:
                     s.DamageTaken += e.Size;
                     break;
-                case PlaneEventType.PearlCollected when world.LastPearl is { } id:
+                case PlaneEventType.PearlCollected when world.LastPearl is { } last:
+                    string id = ItemDef.PearlOf(last);
                     s.PearlsAbsorbed++;
                     Profile.SeenItems.Add(id);
                     var pearl = Profile.Pearl(id);
@@ -185,7 +187,7 @@ public sealed class PlaneProfileRecorder
         s.FastestRoomSeconds = s.FastestRoomSeconds <= 0 ? seconds : Math.Min(s.FastestRoomSeconds, seconds);
         s.MostShellsInRoom = Math.Max(s.MostShellsInRoom, world.Stats.ShellsCollected);
         if (world.Stats.DamageTaken <= 0f) s.UntouchableRooms++;
-        foreach (string id in world.Run.Items.Distinct()) Profile.Pearl(id).RoomsCleared++;
+        foreach (string id in world.Run.Items.Select(ItemDef.PearlOf).Distinct()) Profile.Pearl(id).RoomsCleared++;
         CloseRoom(world);
     }
 
@@ -197,7 +199,7 @@ public sealed class PlaneProfileRecorder
         string cause = SourceId(world.LastHitSource);
         s.DeathsByCause[cause] = s.DeathsByCause.GetValueOrDefault(cause) + 1;
         if (CreatureOf(world.LastHitSource) is { } killer) Profile.Creature(killer).DefeatedYou++;
-        foreach (string id in world.Run.Items.Distinct()) Profile.Pearl(id).RunsLost++;
+        foreach (string id in world.Run.Items.Select(ItemDef.PearlOf).Distinct()) Profile.Pearl(id).RunsLost++;
         s.LongestRunSeconds = Math.Max(s.LongestRunSeconds, runSeconds);
         CloseRoom(world);
     }

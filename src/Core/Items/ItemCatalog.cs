@@ -42,6 +42,9 @@ public sealed class ItemCatalog
         // Every pearl looks like what it does.
         foreach (var item in Items) item.Pearl = PearlKey.Look(item);
         _byId = Items.ToDictionary(i => i.Id);
+        // (Each pearl with each of its modifiers too, by its key: "hammerhead:double_load".)
+        foreach (var item in Items)
+            foreach (var modifier in item.Modifiers) _byId.Add(ItemDef.KeyOf(item.Id, modifier), item.With(modifier));
     }
 
     public int Version { get; }
@@ -85,6 +88,11 @@ public sealed class ItemCatalog
                 problems.Add($"{who} is active but has no recharge time");
             if (item.Kind == ItemKind.Passive && item.Active is not null)
                 problems.Add($"{who} is passive but defines an active effect");
+            if (item.Id.Contains(':')) problems.Add($"{who} has a ':' in its id");
+            if (item.Modifiers.Select(q => q.Id).Distinct().Count() < item.Modifiers.Count) problems.Add($"{who} has two modifiers of one id");
+            foreach (var modifier in item.Modifiers)
+                if (modifier.Id == "" || modifier.Name == "" || modifier.Class == PearlClass.Common || modifier.Boosts.Count == 0)
+                    problems.Add($"{who} modifier '{modifier.Id}' needs an id, a name, a class above common and a boost");
             // Its look follows what it does (PearlKey): it must do something the key has a colour for.
             if (PearlKey.Parts(item).Count == 0) problems.Add($"{who} does nothing the pearl colour key knows (PearlKey)");
         }

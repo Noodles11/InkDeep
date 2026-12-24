@@ -281,8 +281,8 @@ public sealed class Murkling
     /// <summary>The ink it is drinking while it buds (null once drunk, or for one that drinks nothing), and the ink it is made of (field units, freed when it bursts).</summary>
     public InkDraw? Draw;
     public float Matter;
-    /// <summary>Metres swum since it last left a dot of ink behind (the adventure's trails); until her oral arm may sting it again.</summary>
-    public float Trail, ArmCooldown;
+    /// <summary>Metres swum since it last left a dot of ink behind (the adventure's trails); until Severed Nerve's strand may sting it again.</summary>
+    public float Trail, NerveCooldown;
     /// <summary>How far it senses her (and fish), and how far it throws.</summary>
     public float Sense => Prime ? BlightTuning.Sense * BlightTuning.PrimeReach : BlightTuning.Sense;
     public float ThrowRange => Prime ? BlightTuning.ThrowRange * BlightTuning.PrimeReach : BlightTuning.ThrowRange;
@@ -571,7 +571,7 @@ public sealed partial class PlaneWorld
         if (Defeated || amount <= 0f || p.ShieldTimer > 0f || p.DashInvulnerableTimer > 0f) return;
         // (The curse den's dark, and a dive's leak cave's water, drain the same at any depth.)
         if (source is not (DamageSource.Curse or DamageSource.LeakWater) && !UsesRelativeMurklingDamage(source)) amount *= HurtScale;
-        p.Hp -= amount;
+        Lose(amount, source, drain: true);
         Stats.DamageTaken += amount;
         LastHitSource = _drainSource = source;
         _drained += amount;
