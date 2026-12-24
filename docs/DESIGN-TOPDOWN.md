@@ -999,13 +999,13 @@ exactly and cheaply, and the water glows where light passes through it.
   her (wider and softer the farther the floor). Her shots throw nothing on the floor below them: no spot, no shadow,
   only their own lamps' light. The sea surface's own caustics are §5.1's.
 - **Glints**: wet rock and sand catch her light and the reef's other lights in soft specular glints.
-- **The reef's other lights** cast shadows too: a light spring's god ray (a spotlight), a clam room's inner light and
+- **The reef's other lights** cast shadows too: a clam room's inner light and
   the Crack's (dual-paraboloid, cheaper than hers). Her bubbles' small lights do not.
 - **What throws a shadow** (from the sun and from every shadowed light): every solid body — all the creatures (murklings
   and their chunks, the Blightroot's pole, head and rootlets and its octopus arms, blotters, inkwardens, lashjaws,
   thumpsquirts, pufferlings, the reef fish, the bosses' pearl and crust, thrown ink), the reef's boulders, kelp, flora,
   vases and their shards, and the shells she collects. What is light or water casts none: her own bell and strands,
-  glows, rings and halos, particles and trails, decals, the light springs' god rays and the jellies' see-through
+  glows, rings and halos, particles and trails, decals and the jellies' see-through
   bodies; nor do the copies drawn over her, so nothing is shadowed twice. Under the steep sun a creature's shadow
   lies close beneath it; round her lantern in the deep, shadows stretch away from her across the floor.
 - **Cost** (RTX 3090, 1600×900): about 0.4 ms of GPU per frame over the old look, and a quarter of a millisecond of CPU

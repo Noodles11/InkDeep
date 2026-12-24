@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>Collects triangles with normals and vertex colours and turns them into an ArrayMesh.</summary>
 public sealed class MeshBuilder

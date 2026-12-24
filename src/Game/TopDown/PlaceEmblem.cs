@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>The places' emblems (TopoMap's badges, 0.323.0 shared with the minimap): drawn on any canvas item.</summary>
 public static class PlaceEmblem

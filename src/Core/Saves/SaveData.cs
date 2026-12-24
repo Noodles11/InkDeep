@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace OctoShoots.Core.Saves;
+namespace InkDeep.Core.Saves;
 
 /// <summary>The whole save: one profile plus at most one suspended run (2D §13.1).</summary>
 public sealed class SaveFile
@@ -68,21 +68,21 @@ public sealed class Jelly
 /// </summary>
 public sealed class LightMix
 {
-    public float White { get; set; } = OctoShoots.Core.Plane.LumenTuning.Start;
+    public float White { get; set; } = InkDeep.Core.Plane.LumenTuning.Start;
     public float Red { get; set; }
     public float Green { get; set; }
     public float Blue { get; set; }
 
     public float Total => White + Red + Green + Blue;
 
-    public void Add(OctoShoots.Core.Plane.LightHue hue, float worth)
+    public void Add(InkDeep.Core.Plane.LightHue hue, float worth)
     {
         if (worth <= 0f) return;
         switch (hue)
         {
-            case OctoShoots.Core.Plane.LightHue.Red: Red += worth; break;
-            case OctoShoots.Core.Plane.LightHue.Green: Green += worth; break;
-            case OctoShoots.Core.Plane.LightHue.Blue: Blue += worth; break;
+            case InkDeep.Core.Plane.LightHue.Red: Red += worth; break;
+            case InkDeep.Core.Plane.LightHue.Green: Green += worth; break;
+            case InkDeep.Core.Plane.LightHue.Blue: Blue += worth; break;
             default: White += worth; break;
         }
     }
@@ -223,31 +223,31 @@ public sealed class SuspendedRun
     /// <summary>Regenerate the enclosed reef used by this run. Earlier saves use the original layout.</summary>
     public bool FiniteReef { get; set; }
     /// <summary>The selected biomes and the catalog definitions that shaped their regions. Null for older runs.</summary>
-    public OctoShoots.Core.Run.BiomeRunPlan? BiomePlan { get; set; }
-    public OctoShoots.Core.Gen.TopDown.SeaPoint? SeaArrival { get; set; }
+    public InkDeep.Core.Run.BiomeRunPlan? BiomePlan { get; set; }
+    public InkDeep.Core.Gen.TopDown.SeaPoint? SeaArrival { get; set; }
     /// <summary>The reefs of the dive's graph she has been on, each "cycle/depth/row/lane" (the chart's).</summary>
     public List<string> Reefs { get; set; } = new();
 
     /// <summary>Where the run stands, as the HUD names it.</summary>
-    public string Where => OctoShoots.Core.Run.Crossover.Where(new OctoShoots.Core.Gen.TopDown.LevelId(Cycle, Depth, Level));
+    public string Where => InkDeep.Core.Run.Crossover.Where(new InkDeep.Core.Gen.TopDown.LevelId(Cycle, Depth, Level));
 
     /// <summary>The reef she is on, as the dive's graph has it (an older save's level: lane 0 of its row).</summary>
-    public OctoShoots.Core.Gen.TopDown.LevelId Reef()
+    public InkDeep.Core.Gen.TopDown.LevelId Reef()
     {
-        int depth = Math.Clamp(Depth, 1, OctoShoots.Core.Gen.TopDown.LevelPlan.Depths);
-        var id = new OctoShoots.Core.Gen.TopDown.LevelId(Math.Max(1, Cycle), depth, Math.Clamp(Level, 1, OctoShoots.Core.Run.DiveGraph.RowsOf(depth))) { Lane = Math.Max(0, Lane), Branch = Math.Clamp(Branch, 0, 1) };
+        int depth = Math.Clamp(Depth, 1, InkDeep.Core.Gen.TopDown.LevelPlan.Depths);
+        var id = new InkDeep.Core.Gen.TopDown.LevelId(Math.Max(1, Cycle), depth, Math.Clamp(Level, 1, InkDeep.Core.Run.DiveGraph.RowsOf(depth))) { Lane = Math.Max(0, Lane), Branch = Math.Clamp(Branch, 0, 1) };
         // (The game has no levels: its depth's start. An older save's haven comes back as its depth's start too.)
-        return OctoShoots.Core.Run.Crossover.Normalize(id);
+        return InkDeep.Core.Run.Crossover.Normalize(id);
     }
 
     /// <summary>A reef as the save keeps it, and back.</summary>
-    public static string ReefKey(OctoShoots.Core.Gen.TopDown.LevelId id) => $"{id.Cycle}/{id.Depth}/{id.Level}/{id.Lane}";
+    public static string ReefKey(InkDeep.Core.Gen.TopDown.LevelId id) => $"{id.Cycle}/{id.Depth}/{id.Level}/{id.Lane}";
 
-    public static OctoShoots.Core.Gen.TopDown.LevelId? FromReefKey(string key)
+    public static InkDeep.Core.Gen.TopDown.LevelId? FromReefKey(string key)
     {
         var parts = key.Split('/');
         if (parts.Length != 4 || !int.TryParse(parts[0], out int c) || !int.TryParse(parts[1], out int d) || !int.TryParse(parts[2], out int l) || !int.TryParse(parts[3], out int lane)) return null;
-        return new OctoShoots.Core.Gen.TopDown.LevelId(c, d, l) { Lane = lane };
+        return new InkDeep.Core.Gen.TopDown.LevelId(c, d, l) { Lane = lane };
     }
     public List<string> Items { get; set; } = new();
     public float Hp { get; set; }
@@ -255,7 +255,7 @@ public sealed class SuspendedRun
     public int ArmCuts { get; set; }
     public int Shells { get; set; }
     /// <summary>Her light bombs (older saves: a dive's three).</summary>
-    public int LightBombs { get; set; } = OctoShoots.Core.Plane.LightBombTuning.Start;
+    public int LightBombs { get; set; } = InkDeep.Core.Plane.LightBombTuning.Start;
     /// <summary>How charged her active pearl was (0–1).</summary>
     public float ActiveCharge { get; set; } = 1f;
     /// <summary>Her light's energy not yet laid, and what she has grown with it (by GrowthStat name): PlaneGrowth.cs.</summary>
@@ -292,7 +292,7 @@ public sealed class LevelState
     public string World { get; set; } = "";
     /// <summary>The map's fog: what she has seen of the level (base64), and the places she has visited.</summary>
     public string Fog { get; set; } = "";
-    public OctoShoots.Core.Gen.TopDown.SeaChartState? SeaChart { get; set; }
+    public InkDeep.Core.Gen.TopDown.SeaChartState? SeaChart { get; set; }
     public List<int> Visited { get; set; } = new();
     /// <summary>Time on the level so far.</summary>
     public double LevelTime { get; set; }
@@ -300,11 +300,11 @@ public sealed class LevelState
     public List<string> Items { get; set; } = new();
     public float Hp { get; set; }
     public int Shells { get; set; }
-    public int LightBombs { get; set; } = OctoShoots.Core.Plane.LightBombTuning.Start;
+    public int LightBombs { get; set; } = InkDeep.Core.Plane.LightBombTuning.Start;
 }
 
 /// <summary>
-/// Achievement ids. The first five are the plane's (data/achievements.json; PlaneAchievements earns them); the rest
+/// Achievement ids. The first six are the plane's (data/achievements.json; PlaneAchievements earns them); the rest
 /// are still named by the unlocks of pearls not on the plane yet, for bosses still to come.
 /// </summary>
 public static class Achievements
@@ -314,6 +314,7 @@ public static class Achievements
     public const string ShuckedInFifteen = "shucked_in_fifteen";
     public const string Untouchable = "untouchable";
     public const string HermitHoarder = "hermit_hoarder";
+    public const string SpinCycle = "spin_cycle";
 
     public const string Jesters = "jesters";
     public const string Siphonophore = "siphonophore";

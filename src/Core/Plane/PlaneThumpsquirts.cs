@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// The Thumpsquirt (docs/CORRUPTION.md): a corrupted sea squirt, a tube of ink standing on the seabed, from Depth 2

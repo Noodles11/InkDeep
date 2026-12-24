@@ -2,11 +2,11 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>The world's light registry: her aura, her shots, a plant's glow, and what drinking them costs (PlaneLight.cs).</summary>
 public class LightEmitterTests

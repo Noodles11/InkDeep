@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Saves;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Saves;
 
-namespace OctoShoots.Core.Run;
+namespace InkDeep.Core.Run;
 
 /// <summary>Stable inputs needed to reconstruct a run's habitat layout after the catalog changes.</summary>
 public sealed class BiomeRunPlan

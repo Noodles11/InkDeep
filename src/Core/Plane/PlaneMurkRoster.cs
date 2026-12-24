@@ -1,10 +1,10 @@
 using System;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Run;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// The adventure's murklings (docs/ADVENTURE.md §4): on every reef, at every depth, the only creatures are murklings

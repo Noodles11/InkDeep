@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The biomes' hazards on screen (PlaneHazards.cs). The Shipwreck's debris: where a timber will land, a dark shadow

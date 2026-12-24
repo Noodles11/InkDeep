@@ -1,6 +1,6 @@
 using System;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// Her light as pips (docs/proposals/CROSSOVER.md §6): with PlaneRun.Pips, her health counts in half pips of

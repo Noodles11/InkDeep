@@ -76,6 +76,6 @@ void fragment() {
 	float alpha = (0.045 + 0.59 * cloud_glow) * coverage * layer_seen(cloud_under);
 	// (Its own light: not lit by hers, only fogged; the display canvas's curve as the actors'.)
 	vec3 col = blue;
-	if (cloud_under > 0.0) col = mix(col, REEF_OPEN(0.0), reef_layer_fog(cloud_under) * 0.5);
+	if (cloud_under > 0.0) col = mix(col, REEF_OPEN(0.0) * (REEF_DAY_OPEN * reef_daylight()), reef_layer_fog(cloud_under) * 0.5);
 	COLOR = vec4(paper_actor_display(col) * alpha, 1.0);
 }

@@ -1,13 +1,13 @@
 using System;
 using System.IO;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Saves;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Saves;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>A level saved in play comes back exactly: restored, it carries on step for step as the one that was saved.</summary>
 public class SnapshotTests

@@ -1,7 +1,7 @@
 #include "res://assets/shaders/her_burn.gdshaderinc"
 #ifdef PAPER_CANVAS
 #include "res://assets/shaders/paper_effect_surface.gdshaderinc"
-#include "res://assets/shaders/reef_darkness.gdshaderinc"
+#include "res://assets/shaders/light_map.gdshaderinc"
 #else
 #include "res://assets/shaders/boss_paper_vertex.gdshaderinc"
 #endif
@@ -123,9 +123,7 @@ void fragment() {
 	float rough = 0.72;
 #ifdef PAPER_CANVAS
 	her_burn_paint(effect_position, n, seed, 1.0, albedo, emission, rough);
-	vec4 lamps = reef_darkness_on ? reef_point_light(effect_position.xz) : vec4(0.0);
-	float sky = reef_darkness_on ? reef_sky(effect_position.xz) : 1.0;
-	vec3 pigment = albedo * (vec3(0.20 + 0.54 * sky) + lamps.rgb * 0.22) + emission;
+	vec3 pigment = albedo * 0.74 * light_shade(light_map_at(effect_position.xz)) + emission;
 	COLOR = vec4(paper_actor_display(pigment), 1.0);
 #else
 	her_burn_paint((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, n, seed, 1.0, albedo, emission, rough);

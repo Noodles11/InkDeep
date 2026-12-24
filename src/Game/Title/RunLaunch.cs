@@ -1,14 +1,14 @@
 using System;
 using System.Threading.Tasks;
-using OctoShoots.Core;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Run;
-using OctoShoots.Core.Saves;
-using OctoShoots.Game.Settings;
-using OctoShoots.Game.TopDown;
+using InkDeep.Core;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Run;
+using InkDeep.Core.Saves;
+using InkDeep.Game.Settings;
+using InkDeep.Game.TopDown;
 
-namespace OctoShoots.Game.Title;
+namespace InkDeep.Game.Title;
 
 /// <summary>What the title screen asks the game scene to start: the chosen jelly's dive (the cube reef, the one game).</summary>
 public static class RunLaunch

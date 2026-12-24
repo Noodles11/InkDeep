@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>Sunken amphorae (DESIGN-TOPDOWN §12.2): first guesses, tuned in play.</summary>
 public static class VaseTuning

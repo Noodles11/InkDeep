@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>Draws the playing silhouettes and their effects on the screen canvas. Their old nodes supply poses to
 /// the beam and shatter queries, with no spatial draw while their canvas item is active.</summary>
@@ -17,9 +17,9 @@ public partial class PaperActorCanvas : CanvasLayer
     /// <summary>The paper canvases need a RenderingDevice (none headless).</summary>
     internal static bool Requested { get; } = RenderingServer.GetRenderingDevice() is not null;
     static readonly bool Profile = Array.IndexOf(OS.GetCmdlineUserArgs(), "--dbg-perf") >= 0;
-    static readonly string[] ShellUniforms = { "pull", "swim", "tear", "seed", "red", "wake", "rating", "fade", "hit", "backwake", "core_look", "core_spots", "dash_cue" };
-    static readonly string[] MoteUniforms = { "radius", "bright", "clip", "red", "indigo", "bomb", "flash", "dormant", "cut", "rating", "hue", "lid", "lid_lean" };
-    static readonly string[] RibbonUniforms = { "hurt", "ink", "glow", "flash", "mimic", "mimic_c0", "mimic_c1", "burst", "bell_centre", "bell_radius", "own_body", "own_light", "own_tips" };
+    static readonly string[] ShellUniforms = { "pull", "swim", "tear", "seed", "red", "rating", "fade", "hit", "backwake", "core_look", "core_spots", "dash_cue" };
+    static readonly string[] MoteUniforms = { "radius", "bright", "clip", "red", "bomb", "flash", "dormant", "cut", "rating", "hue", "lid", "lid_lean" };
+    static readonly string[] RibbonUniforms = { "hurt", "ink", "glow", "dark", "flash", "mimic", "mimic_c0", "mimic_c1", "burst", "bell_centre", "bell_radius", "own_body", "own_light", "own_tips" };
     static readonly string[] ShardUniforms = { "age", "life", "size", "push", "glow" };
     static readonly string[] SparkUniforms = { "seed", "ink", "prism_hue", "lantern", "warmth", "motion", "twin", "points", "spin", "pearl" };
     static readonly string[] TrailUniforms = { "tension", "length_scale" };

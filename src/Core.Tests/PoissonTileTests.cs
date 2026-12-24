@@ -1,9 +1,9 @@
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen;
+using InkDeep.Core.Gen;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 public class PoissonTileTests
 {

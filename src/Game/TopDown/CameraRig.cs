@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using OctoShoots.Game.Fx;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The reef camera (DESIGN-TOPDOWN §3): north up, smoothed follow (Lantern Passage keeps the crossover's camera: its
@@ -107,7 +107,7 @@ public partial class CameraRig : Node3D
     internal ShaderMaterial? PaperWaterInk { get; private set; }
     PaperWaterCanvas? _paperWater;
     PaperWaterResolve? _paperResolve;
-    float _paperPlane = OctoShoots.Core.Gen.TopDown.LevelMap.SwimBand;
+    float _paperPlane = InkDeep.Core.Gen.TopDown.LevelMap.SwimBand;
     bool _paperResolved;
     PaperActorCanvas? _paperActors;
 
@@ -199,10 +199,10 @@ public partial class CameraRig : Node3D
     }
 
     /// <summary>The swim level the depth focus is sharp at (the dive slides it down to the level below).</summary>
-    public void SetSwimLevel(float y) => SetWaterParameter(OctoShoots.Game.Fx.SN.Of("swim_level"), y);
+    public void SetSwimLevel(float y) => SetWaterParameter(InkDeep.Game.Fx.SN.Of("swim_level"), y);
 
     /// <summary>The absolute position of the world's origin (the god rays follow it).</summary>
-    public void SetWorldOrigin(Vector2 origin) => _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("world_origin"), origin);
+    public void SetWorldOrigin(Vector2 origin) => _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("world_origin"), origin);
 
     /// <summary>Moves the camera with the world, keeping the view exactly as it was (her halo in the water too).</summary>
     public void Shift(Vector3 by)
@@ -210,7 +210,7 @@ public partial class CameraRig : Node3D
         _focus += by;
         Camera.GlobalPosition += by;
         _player += by;
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("player_pos"), _player);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("player_pos"), _player);
     }
 
     /// <summary>The point her halo in the water is centred on (the last followed point).</summary>
@@ -218,7 +218,7 @@ public partial class CameraRig : Node3D
 
     /// <summary>The reduced-motion setting: no refraction wobble in the water.</summary>
     /// <summary>Debug: the floor's fog and depth blur on (the game's look) or off (the floor seen clear).</summary>
-    public void SetFloorFog(bool on) => _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("floor_fog"), on);
+    public void SetFloorFog(bool on) => _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("floor_fog"), on);
     public void SetDarkArena(bool dark) => SetWaterParameter(SN.Of("dark_arena"), dark);
     public void SetBeamInOpenWater(bool enabled) => SetWaterParameter(SN.Of("beam_in_open_water"), enabled);
 
@@ -239,17 +239,17 @@ public partial class CameraRig : Node3D
 
     public void SetShowcase(bool on)
     {
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("below_blur"), on ? 1.4f : 5.2f);
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("above_blur"), on ? 1.6f : 3.4f);
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("deep_fog"), on ? 0.025f : 0.06f);
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("reef_water"), on ? 1.2f : 3.0f);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("below_blur"), on ? 1.4f : 5.2f);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("above_blur"), on ? 1.6f : 3.4f);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("deep_fog"), on ? 0.025f : 0.06f);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("reef_water"), on ? 1.2f : 3.0f);
         // The game's look: thick fog under her plane, and the colour hers to bring (topdown_post's below_fog, unlit_*).
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("below_fog"), on ? BelowFog : 0f);
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("unlit_saturation"), on ? UnlitSaturation : 1f);
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("unlit_dim"), on ? UnlitDim : 1f);
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("unlit_flatten"), on ? UnlitFlatten : 0f);
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("highlight_knee"), on ? HighlightKnee : 0f);
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("her_seat"), on ? HerSeat : 0f);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("below_fog"), on ? BelowFog : 0f);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("unlit_saturation"), on ? UnlitSaturation : 1f);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("unlit_dim"), on ? UnlitDim : 1f);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("unlit_flatten"), on ? UnlitFlatten : 0f);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("highlight_knee"), on ? HighlightKnee : 0f);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("her_seat"), on ? HerSeat : 0f);
     }
 
     /// <summary>
@@ -258,8 +258,8 @@ public partial class CameraRig : Node3D
     /// </summary>
     public void SetInk(bool on)
     {
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("ink_look"), on ? 1f : 0f);
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("ink_unlit_rock"), UnlitRock);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("ink_look"), on ? 1f : 0f);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("ink_unlit_rock"), UnlitRock);
     }
 
     /// <summary>What the rock keeps of its wash out of all light (topdown_post's ink_unlit_rock): its walls all but dark.</summary>
@@ -268,9 +268,9 @@ public partial class CameraRig : Node3D
     /// <summary>The world dithered where she does not light it (topdown_post's dither): an ordered dither fixed to the world.</summary>
     public void SetDither(bool on, int scope = 2)
     {
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("dither"), on ? 1f : 0f);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("dither"), on ? 1f : 0f);
         // (0 the rock and what stands on it; 1 the water too; 2 everything, her light included.)
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("dither_scope"), scope);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("dither_scope"), scope);
     }
 
     /// <summary>
@@ -281,30 +281,30 @@ public partial class CameraRig : Node3D
     /// <summary>Her shots' light on the reef: how wide it shows (its halo's reach squared × spread) and how strongly.</summary>
     public void SetShotLight(float spread, float gain)
     {
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("shot_spread"), spread);
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("shot_gain"), gain);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("shot_spread"), spread);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("shot_gain"), gain);
     }
 
-    public void SetInkBiome(OctoShoots.Core.Run.Biome biome)
+    public void SetInkBiome(InkDeep.Core.Run.Biome biome)
     {
         var tint = biome switch
         {
-            OctoShoots.Core.Run.Biome.KelpForest => new Vector3(0.3f, 0.72f, 0.38f),
-            OctoShoots.Core.Run.Biome.Shipwreck => new Vector3(0.82f, 0.28f, 0.22f),
-            OctoShoots.Core.Run.Biome.SunkenRuins => new Vector3(0.86f, 0.72f, 0.32f),
-            OctoShoots.Core.Run.Biome.AlienWreckage => new Vector3(0.22f, 0.78f, 0.86f),
-            OctoShoots.Core.Run.Biome.DrownedTemple => new Vector3(0.9f, 0.48f, 0.22f),
-            OctoShoots.Core.Run.Biome.Atlantis => new Vector3(0.6f, 0.42f, 0.92f),
+            InkDeep.Core.Run.Biome.KelpForest => new Vector3(0.3f, 0.72f, 0.38f),
+            InkDeep.Core.Run.Biome.Shipwreck => new Vector3(0.82f, 0.28f, 0.22f),
+            InkDeep.Core.Run.Biome.SunkenRuins => new Vector3(0.86f, 0.72f, 0.32f),
+            InkDeep.Core.Run.Biome.AlienWreckage => new Vector3(0.22f, 0.78f, 0.86f),
+            InkDeep.Core.Run.Biome.DrownedTemple => new Vector3(0.9f, 0.48f, 0.22f),
+            InkDeep.Core.Run.Biome.Atlantis => new Vector3(0.6f, 0.42f, 0.92f),
             _ => new Vector3(0.32f, 0.5f, 0.85f),
         };
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("ink_tint"), tint);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("ink_tint"), tint);
     }
 
     public void SetReducedMotion(bool reduced)
     {
-        SetWaterParameter(OctoShoots.Game.Fx.SN.Of("wobble"), reduced ? 0f : 1f);
+        SetWaterParameter(InkDeep.Game.Fx.SN.Of("wobble"), reduced ? 0f : 1f);
         // (The shoreline's share of the pulls' waves: wobble times the post's study_bend_gain.)
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("water_pull_gain"), reduced ? 0f : 1.6f);
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("water_pull_gain"), reduced ? 0f : 1.6f);
     }
 
     /// <summary>Light bubbles: the halos her bubbles and their pop blooms cast on the swim layer (x, z, radius, strength).</summary>
@@ -325,7 +325,7 @@ public partial class CameraRig : Node3D
             tint[i * 3 + 1] = l.G;
             tint[i * 3 + 2] = l.B;
         }
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("clam_colors"), tint);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("clam_colors"), tint);
         for (int i = 0; i < n; i++)
         {
             flat[i * 4] = glows[i].X;
@@ -333,8 +333,8 @@ public partial class CameraRig : Node3D
             flat[i * 4 + 2] = glows[i].Z;
             flat[i * 4 + 3] = glows[i].W;
         }
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("clam_glows"), flat);
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("clam_count"), n);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("clam_glows"), flat);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("clam_count"), n);
     }
 
     public void SetBubbleLights(Vector4[] lights, int count)
@@ -347,8 +347,8 @@ public partial class CameraRig : Node3D
             _lights[i * 4 + 2] = lights[i].Z;
             _lights[i * 4 + 3] = lights[i].W;
         }
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("bubble_lights"), _lights);
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("bubble_count"), Mathf.Min(count, lights.Length));
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("bubble_lights"), _lights);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("bubble_count"), Mathf.Min(count, lights.Length));
     }
 
     readonly float[] _lights = new float[CombatView.MaxLights * 4];
@@ -356,11 +356,11 @@ public partial class CameraRig : Node3D
     /// <summary>The ways down's openings (up to four), where the ground gives way to water (strength 0: none).</summary>
     public void SetHoles(IReadOnlyList<(System.Numerics.Vector2 At, float Radius)> holes, float strength, float shade = 1f)
     {
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("hole_shade"), shade);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("hole_shade"), shade);
         int n = Mathf.Min(holes.Count, _holes.Length);
         for (int i = 0; i < n; i++) _holes[i] = new Vector4(holes[i].At.X, holes[i].At.Y, holes[i].Radius, strength);
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("holes"), _holes);
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("hole_count"), n);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("holes"), _holes);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("hole_count"), n);
     }
 
     readonly Vector4[] _holes = new Vector4[4];
@@ -373,10 +373,25 @@ public partial class CameraRig : Node3D
         SetWaterParameter(SN.Of("dive_currents"), holes.Currents);
     }
 
+    float _whirlTurned;
+    bool _whirlShown;
+
+    /// <summary>The water she turns as she whirls (PlaneWhirl.cs): a spiral like the dive funnels', thrown outward.</summary>
+    public void SetWhirl(InkDeep.Core.Plane.PlaneWorld world, Vector2 at, float dt)
+    {
+        float power = world.WhirlPower;
+        if (power <= 0f && !_whirlShown) return;
+        _whirlShown = power > 0f;
+        // (Its arms go round slower than she does: as fast, they would only flicker.)
+        _whirlTurned = Mathf.PosMod(_whirlTurned + 14f * power * dt, Mathf.Tau);
+        SetWaterParameter(SN.Of("her_whirl"), new Vector4(at.X, at.Y, world.WhirlReach, power));
+        SetWaterParameter(SN.Of("her_whirl_turn"), new Vector2(_whirlTurned, world.Player.WhirlTurn));
+    }
+
     /// <summary>The leaks' hot air (AdventureView): where each is and how open.</summary>
     public void SetLeaks(Vector3[] leaks, int count)
     {
-        SetWaterParameter(OctoShoots.Game.Fx.SN.Of("leak_count"), count);
+        SetWaterParameter(InkDeep.Game.Fx.SN.Of("leak_count"), count);
         if (count > 0) SetWaterParameter(SN.Of("leaks"), leaks);
     }
 
@@ -385,7 +400,7 @@ public partial class CameraRig : Node3D
 
     public void SetPulls(Vector4[] pulls, Vector2[] directions, int count)
     {
-        SetWaterParameter(OctoShoots.Game.Fx.SN.Of("pull_count"), count);
+        SetWaterParameter(InkDeep.Game.Fx.SN.Of("pull_count"), count);
         if (count > 0)
         {
             SetWaterParameter(SN.Of("pulls"), pulls);
@@ -395,53 +410,53 @@ public partial class CameraRig : Node3D
         for (int i = 0; i < 4; i++)
             RenderingServer.GlobalShaderParameterSet(PullNames[i], i < count ? pulls[i] : Vector4.Zero);
         Vector2 Dir(int i) => i < count ? directions[i] : Vector2.Zero;
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("water_pull_dirs_a"), new Vector4(Dir(0).X, Dir(0).Y, Dir(1).X, Dir(1).Y));
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("water_pull_dirs_b"), new Vector4(Dir(2).X, Dir(2).Y, Dir(3).X, Dir(3).Y));
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("water_pull_dirs_a"), new Vector4(Dir(0).X, Dir(0).Y, Dir(1).X, Dir(1).Y));
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("water_pull_dirs_b"), new Vector4(Dir(2).X, Dir(2).Y, Dir(3).X, Dir(3).Y));
     }
 
     /// <summary>(0.169.0) The bubble vaults dissolving (VaultView.Heats): a breath of hot air over each.</summary>
     public void SetHeats(Vector4[] heats, int count)
     {
-        SetWaterParameter(OctoShoots.Game.Fx.SN.Of("heat_count"), count);
+        SetWaterParameter(InkDeep.Game.Fx.SN.Of("heat_count"), count);
         if (count > 0) SetWaterParameter(SN.Of("heats"), heats);
     }
 
     public void SetOralArmHeat(Vector4 heat, Vector2 direction)
     {
-        SetWaterParameter(OctoShoots.Game.Fx.SN.Of("oral_arm_heat"), heat);
-        SetWaterParameter(OctoShoots.Game.Fx.SN.Of("oral_arm_heading"), direction);
+        SetWaterParameter(InkDeep.Game.Fx.SN.Of("oral_arm_heat"), heat);
+        SetWaterParameter(InkDeep.Game.Fx.SN.Of("oral_arm_heading"), direction);
     }
 
     /// <summary>The currents' shimmer (CurrentView): the map of them over her plane, and each one's roll and strength.</summary>
-    public void SetCurrents(Texture2D? map, Vector2[] flows, int count, float span = OctoShoots.Core.Gen.TopDown.LevelMap.Seeded)
+    public void SetCurrents(Texture2D? map, Vector2[] flows, int count, float span = InkDeep.Core.Gen.TopDown.LevelMap.Seeded)
     {
-        SetWaterParameter(OctoShoots.Game.Fx.SN.Of("current_span"), span);
-        SetWaterParameter(OctoShoots.Game.Fx.SN.Of("current_map"), map);
-        SetWaterParameter(OctoShoots.Game.Fx.SN.Of("current_ids"), map);
-        SetWaterParameter(OctoShoots.Game.Fx.SN.Of("current_flows"), flows);
-        SetWaterParameter(OctoShoots.Game.Fx.SN.Of("current_count"), count);
+        SetWaterParameter(InkDeep.Game.Fx.SN.Of("current_span"), span);
+        SetWaterParameter(InkDeep.Game.Fx.SN.Of("current_map"), map);
+        SetWaterParameter(InkDeep.Game.Fx.SN.Of("current_ids"), map);
+        SetWaterParameter(InkDeep.Game.Fx.SN.Of("current_flows"), flows);
+        SetWaterParameter(InkDeep.Game.Fx.SN.Of("current_count"), count);
     }
 
     /// <summary>The displacement field of nearby movement (WakeField).</summary>
-    public void SetWakes(OctoShoots.Game.Fx.WakeField wakes, bool reducedMotion)
+    public void SetWakes(InkDeep.Game.Fx.WakeField wakes, bool reducedMotion)
     {
         bool active = wakes.Active && wakes.Texture is not null;
         float gain = reducedMotion ? 0.32f : 1f;
-        SetWaterParameter(OctoShoots.Game.Fx.SN.Of("wake_gain"), active ? gain : 0f);
+        SetWaterParameter(InkDeep.Game.Fx.SN.Of("wake_gain"), active ? gain : 0f);
         if (!active) return;
         var map = wakes.Texture!;
-        SetWaterParameter(OctoShoots.Game.Fx.SN.Of("wake_map"), map);
-        SetWaterParameter(OctoShoots.Game.Fx.SN.Of("wake_origin"), wakes.Origin);
-        SetWaterParameter(OctoShoots.Game.Fx.SN.Of("wake_span"), wakes.Span);
+        SetWaterParameter(InkDeep.Game.Fx.SN.Of("wake_map"), map);
+        SetWaterParameter(InkDeep.Game.Fx.SN.Of("wake_origin"), wakes.Origin);
+        SetWaterParameter(InkDeep.Game.Fx.SN.Of("wake_span"), wakes.Span);
     }
 
     /// <summary>The swells in the water round her (WaterSwells): where, how old and strong, and the way she was going.</summary>
-    public void SetSwells(OctoShoots.Game.Fx.WaterSwells swells)
+    public void SetSwells(InkDeep.Game.Fx.WaterSwells swells)
     {
         SetWaterParameter(SN.Of("swell_count"), swells.Count);
         if (swells.Count == 0) return;
-        SetWaterParameter(OctoShoots.Game.Fx.SN.Of("swells"), swells.Rings);
-        SetWaterParameter(OctoShoots.Game.Fx.SN.Of("swell_dirs"), swells.Dirs);
+        SetWaterParameter(InkDeep.Game.Fx.SN.Of("swells"), swells.Rings);
+        SetWaterParameter(InkDeep.Game.Fx.SN.Of("swell_dirs"), swells.Dirs);
         SetWaterParameter(SN.Of("swell_shapes"), swells.Shapes);
         SetWaterParameter(SN.Of("swell_bases"), swells.Bases);
     }
@@ -474,8 +489,8 @@ public partial class CameraRig : Node3D
         }
         for (int i = 0; i < _blurCount; i++)
             for (int c = 0; c < 4; c++) _blurFlat[i * 4 + c] = _blurSpots[i][c];
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("blurs"), _blurFlat);
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("blur_count"), _blurCount);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("blurs"), _blurFlat);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("blur_count"), _blurCount);
     }
 
     const int MaxBlurs = 4;
@@ -533,9 +548,9 @@ public partial class CameraRig : Node3D
         }
         RenderingServer.GlobalShaderParameterSet(SN.Of("passage_ink"), true);
         _post.SetShaderParameter(SN.Of("painted_study"), true);
-        if (System.Array.IndexOf(args, "--dbg-lightview") >= 0) _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("debug_view"), 1);
+        if (System.Array.IndexOf(args, "--dbg-lightview") >= 0) _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("debug_view"), 1);
         // (--dbg-inkview: the felt tip's lines alone, white on black.)
-        if (System.Array.IndexOf(args, "--dbg-inkview") >= 0) _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("debug_view"), 7);
+        if (System.Array.IndexOf(args, "--dbg-inkview") >= 0) _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("debug_view"), 7);
         Camera.AddChild(new MeshInstance3D
         {
             Mesh = new QuadMesh { Size = new Vector2(2f, 2f) },
@@ -582,12 +597,12 @@ public partial class CameraRig : Node3D
         Camera.GlobalTransform = new Transform3D(basis, _focus + offset + jolt + _lurch * bodyScale);
         _player = focus;
         // (How the tilt shows on the screen, for what the water pass lays on the floor and on her plane.)
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("look_slant"), Mathf.Cos(tilt) / Mathf.Sin(tilt));
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("look_squash"), Mathf.Sin(tilt));
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("player_pos"), focus);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("look_slant"), Mathf.Cos(tilt) / Mathf.Sin(tilt));
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("look_squash"), Mathf.Sin(tilt));
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("player_pos"), focus);
         _edgeFlash = Mathf.MoveToward(_edgeFlash, 0f, dt / EdgeFlashSeconds);
-        SetWaterParameter(OctoShoots.Game.Fx.SN.Of("edge_flash"), _edgeFlash);
+        SetWaterParameter(InkDeep.Game.Fx.SN.Of("edge_flash"), _edgeFlash);
         _aberration = Mathf.MoveToward(_aberration, 0f, dt / AberrationSeconds);
-        _post.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("aberration"), _aberration * _aberration);
+        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("aberration"), _aberration * _aberration);
     }
 }

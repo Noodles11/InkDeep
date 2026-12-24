@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 public static class MurkDivisionTuning
 {

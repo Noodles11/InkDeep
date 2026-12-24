@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// Combat numbers for Clementine's shots and the plane's mobs (the corrupted pufferlings; their own numbers are in
@@ -743,6 +743,10 @@ public sealed partial class PlaneWorld
         float size = 0f;
         switch (spec.Action)
         {
+            case ActiveAction.Whirl:
+                if (PearlWhirls) return;
+                BeginWhirl(spec.Duration);
+                break;
             case ActiveAction.BubbleShield:
                 p.ShieldTimer = spec.Duration;
                 break;

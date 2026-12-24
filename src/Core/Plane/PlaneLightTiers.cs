@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// Her light's tiers (0.226.0, docs/GAME.md): the lumens she gathers this dive (PlaneRun.Gathered, never spent) raise

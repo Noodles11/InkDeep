@@ -1,8 +1,8 @@
 using Godot;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Plane;
 using SVec = System.Numerics.Vector2;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>Uploads the simulation's pressure fronts for the camera's refraction pass.</summary>
 public sealed class WaterSwells

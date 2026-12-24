@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 public partial class BlightView
 {
@@ -18,9 +18,7 @@ public partial class BlightView
         var before = slot >= 0 ? _murks[slot] : null;
         var primary = slot >= 0 ? _rubyCores[slot] : null;
         var division = slot >= 0 && slot < _divisionViews.Count ? _divisionViews[slot] : null;
-        var pole = division?.Core is { Visible: true } copy ? copy
-            : slot >= 0 && slot < _indigoCores.Count ? _indigoCores[slot] : null;
-        if (defeat.Core is { Settled: true } core) CoreView.Preserve(core, primary, pole);
+        if (defeat.Core is { Settled: true } core) CoreView.Preserve(core, primary, division?.Core);
 
         var at = before?.Position ?? new Vector3(m.Position.X, LevelMap.SwimBand, m.Position.Y);
         // (0.398.0) No splatter flung out of its core: it burns its shell out from the inside (ShatterView).

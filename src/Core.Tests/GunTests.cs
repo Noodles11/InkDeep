@@ -2,13 +2,13 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Run;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>Her shots as a gun (PlaneGun.cs): fast and straight, a hard shove, a kick back; her pearls shape how it fires.</summary>
 public class GunTests

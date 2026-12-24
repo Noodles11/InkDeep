@@ -3,13 +3,13 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Run;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>Plane combat: Clementine's shots, the pufferlings (corrupted and healthy), their spawns, and the dive down the hole.</summary>
 public class PlaneCombatTests

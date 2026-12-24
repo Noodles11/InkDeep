@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Run;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>The reef director's numbers (DESIGN-TOPDOWN §4.7); first guesses, tuned in play.</summary>
 public static class ReefDirectorTuning

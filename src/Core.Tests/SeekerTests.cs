@@ -2,12 +2,12 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>The basic murkling: it seeks the brightest light, drinks it, and is shaken off (docs/LIGHT-AND-GRAPH.md §3.1).</summary>
 public class SeekerTests
@@ -15,7 +15,7 @@ public class SeekerTests
     static readonly Lazy<ItemCatalog> Catalog = new(() =>
         ItemCatalog.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "items.json"))));
 
-    static readonly PlaneOptions War = new() { Corruption = true, Pufferlings = false, Boss = OctoShoots.Core.Bosses.BossGenerator.QueenClam(1UL, 1, 1) };
+    static readonly PlaneOptions War = new() { Corruption = true, Pufferlings = false, Boss = InkDeep.Core.Bosses.BossGenerator.QueenClam(1UL, 1, 1) };
 
     static PlaneWorld World(Func<LevelPlan, bool> match)
     {

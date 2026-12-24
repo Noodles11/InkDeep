@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 public sealed partial class FiniteReef
 {
@@ -52,6 +52,8 @@ public sealed partial class FiniteReef
         {
             int y = band * Steps;
             JoinSkyPockets(y, Cell(_starts[band]));
+            // (A shaft from below into a nook the kept walls shut in on every side has no way out: filled.)
+            ClosePockets(y, Cell(_starts[band]));
             int offset = Layer(y), water = 0, alreadyOpen = 0;
             for (int cell = 0; cell < Plane; cell++)
             {

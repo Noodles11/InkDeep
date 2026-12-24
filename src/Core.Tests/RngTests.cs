@@ -1,6 +1,6 @@
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 public class RngTests
 {

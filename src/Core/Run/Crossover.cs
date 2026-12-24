@@ -1,6 +1,6 @@
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Core.Run;
+namespace InkDeep.Core.Run;
 
 /// <summary>
 /// The crossover (docs/proposals/CROSSOVER.md): the game's one mode, a room-and-template roguelite built out of the

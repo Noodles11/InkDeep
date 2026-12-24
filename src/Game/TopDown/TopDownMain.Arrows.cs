@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Run;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// What the emblems at the screen's edges show in the crossover (EdgeArrows, the cubes branch's: a ringed sign in its

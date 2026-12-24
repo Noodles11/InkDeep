@@ -25,6 +25,7 @@ vec4 reef_ray_weights(float t) {
 	return vec4(u * u * u, 4.0 - 6.0 * t2 + 3.0 * t3, 1.0 + 3.0 * (t + t2 - t3), t3) / 6.0;
 }
 
+const float WIDE_BEAM = 1.50;
 bool reef_beam_in_bounds(vec2 at) {
 	return reef_beam_count > 0 && all(greaterThanEqual(at, reef_beam_bounds.xy)) && all(lessThanEqual(at, reef_beam_bounds.zw));
 }
@@ -38,11 +39,14 @@ vec4 reef_beam_sample(vec2 at, int row, bool wall_contact, out float half_height
 	vec4 beam_shape = texelFetch(reef_beam_field, ivec2(1, row), 0);
 	vec2 delta = at - frame.xy;
 	float along = dot(delta, frame.zw), d2 = dot(delta, delta);
-	if (along <= 0.0 || d2 >= beam_shape.x * beam_shape.x) return vec4(0.0);
+	// (0.412.0) Past WIDE_BEAM it may open right round her: her whirl's round light, with neither axis nor edge.
+	bool wide = beam_shape.y > WIDE_BEAM;
+	if (along <= 0.0 && !wide || d2 >= beam_shape.x * beam_shape.x) return vec4(0.0);
 	float distance = sqrt(d2), across = dot(delta, vec2(-frame.w, frame.z));
 	float angle = atan(across, along);
-	float cone_half = min(1.50, beam_shape.y * (1.0 + beam_shape.z * distance / beam_shape.x));
+	float cone_half = min(wide ? PI : WIDE_BEAM, beam_shape.y * (1.0 + beam_shape.z * distance / beam_shape.x));
 	float side = beam_shape.w > 0.0 ? abs(across) / beam_shape.w : abs(angle) / max(cone_half, 1e-4);
+	if (wide) side *= 1.0 - 0.6 * smoothstep(2.2, 3.1, beam_shape.y);
 	if (side >= 1.08) return vec4(0.0);
 	vec2 fan = texelFetch(reef_beam_field, ivec2(3, row), 0).rg;
 	float ray = clamp(angle / (2.0 * fan.x) + 0.5, 0.0, 1.0) * fan.y;
@@ -83,9 +87,10 @@ vec4 reef_beam_sample(vec2 at, int row, bool wall_contact, out float half_height
 // their edges crisp as hers (0.301.0: only the last fifth fades), where they cross a soft sum that only glows a little
 // brighter (no hard step), and under her own
 // beam: where hers lights the water they do not show.
+// (`shone_hue`, not `hue`: an includer's own uniform of that name, a lumen's, would be taken for it.)
 const float BORN_GLOW = 1.0, BORN_SUM = 0.3;
-vec4 reef_beam_light(vec2 at, out vec3 hue) {
-	hue = vec3(0.0);
+vec4 reef_beam_light(vec2 at, out vec3 shone_hue) {
+	shone_hue = vec3(0.0);
 	if (!reef_beam_in_bounds(at)) return vec4(0.0);
 	float visible = 0.0, side = 2.0, core = 0.0, weight = 0.0;
 	vec3 rgb = vec3(0.0);
@@ -117,19 +122,20 @@ vec4 reef_beam_light(vec2 at, out vec3 hue) {
 		float rim = smoothstep(0.77, 0.93, side) * (1.0 - smoothstep(0.93, 1.08, side));
 		glow = visible * ((0.105 + 0.06 * min(core, 1.0)) * cone + 0.064 * rim);
 		own = visible * cone;
-		hue = rgb / max(weight, 1e-4);
+		shone_hue = rgb / max(weight, 1e-4);
 	}
-	if (born_glow <= 0.0) return visible > 0.0 ? vec4(hue * glow, own) : vec4(0.0);
+	if (born_glow <= 0.0) return visible > 0.0 ? vec4(shone_hue * glow, own) : vec4(0.0);
 	float under = BORN_GLOW * (1.0 - clamp(own, 0.0, 1.0));
 	float born = under * BORN_SUM * (1.0 - exp(-born_glow / BORN_SUM));
 	vec3 born_hue = born_rgb / born_glow;
-	hue = (hue * glow + born_hue * born) / max(glow + born, 1e-4);
-	return vec4(hue * glow + born_hue * born, max(own, under * born_cover));
+	shone_hue = (shone_hue * glow + born_hue * born) / max(glow + born, 1e-4);
+	return vec4(shone_hue * glow + born_hue * born, max(own, under * born_cover));
 }
 
-vec4 reef_beam_light(vec2 at) {
-	vec3 hue;
-	return reef_beam_light(at, hue);
+// How much of her beam's light gets to a point, its colour left out.
+float reef_beam_strength(vec2 at) {
+	vec3 shone_hue;
+	return reef_beam_light(at, shone_hue).a;
 }
 
 #endif

@@ -1,9 +1,9 @@
 using System;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The currents on screen (DESIGN-TOPDOWN §4.7): the moving water seen as a shimmer, like the air over a hot road seen

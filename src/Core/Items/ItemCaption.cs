@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using System.Globalization;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Core.Items;
+namespace InkDeep.Core.Items;
 
 /// <summary>
 /// One line per real effect, with its exact numbers (2D §29): what it does to her own base stats ("+8.6% damage",
@@ -205,20 +205,21 @@ public static class ItemCaption
         "colorCycle" => "Shots cycle through neon colours",
         "richDrops" => "Foes drop more sand dollars",
         "richCaches" => "Shell caches hold 50% more",
-        "nearUv" => $"Her light turns past frost toward near-UV: {SignedPct(OctoShoots.Core.Plane.PearlOpticsTuning.UvPunch - 1f)} punch; it wakes fluorescent coral, but dusty water drinks it",
-        "infrared" => $"Her light turns toward infrared: murklings cannot see it, but it is {Pct(OctoShoots.Core.Plane.PearlOpticsTuning.InfraReach)} as long and {Pct(OctoShoots.Core.Plane.PearlOpticsTuning.InfraPunch)} as strong",
-        "deepLens" => $"Her shots focus as they fly: +{Pct(OctoShoots.Core.Plane.PearlOpticsTuning.LensPerMetre)} damage a metre, up to ×{N(OctoShoots.Core.Plane.PearlOpticsTuning.LensMost)}",
+        "nearUv" => $"Her light turns past frost toward near-UV: {SignedPct(InkDeep.Core.Plane.PearlOpticsTuning.UvPunch - 1f)} punch; it wakes fluorescent coral, but dusty water drinks it",
+        "infrared" => $"Her light turns toward infrared: murklings cannot see it, but it is {Pct(InkDeep.Core.Plane.PearlOpticsTuning.InfraReach)} as long and {Pct(InkDeep.Core.Plane.PearlOpticsTuning.InfraPunch)} as strong",
+        "deepLens" => $"Her shots focus as they fly: +{Pct(InkDeep.Core.Plane.PearlOpticsTuning.LensPerMetre)} damage a metre, up to ×{N(InkDeep.Core.Plane.PearlOpticsTuning.LensMost)}",
         "polariser" => "Polarised light: mantis shrimp no longer see her",
-        "siltwalker" => $"In silty water her light keeps together: {Pct(OctoShoots.Core.Plane.PearlOpticsTuning.SiltReach)} as long, its halo halved",
+        "siltwalker" => $"In silty water her light keeps together: {Pct(InkDeep.Core.Plane.PearlOpticsTuning.SiltReach)} as long, its halo halved",
         _ => flag,
     };
 
     /// <summary>What an active pearl's use costs her (PlaneLumens.cs: since 0.159.0 they do not recharge).</summary>
-    static string Cost => N(OctoShoots.Core.Plane.LumenTuning.Active);
+    static string Cost => N(InkDeep.Core.Plane.LumenTuning.Active);
 
     static string ActiveLine(ActiveSpec a) => a.Action switch
     {
         ActiveAction.PushWave => $"Three waves push everything loose {N(a.Radius)} m away from her; costs {Cost} lumens",
+        ActiveAction.Whirl => $"She whirls ever faster, {N(a.Duration)} s at full speed: her beam shines all round and the water throws everything away from her; costs {Cost} lumens",
         ActiveAction.GlowBurst => $"For {N(a.Duration)} s her beam beats, burning ×{N(a.Value)} on each beat; costs {Cost} lumens",
         ActiveAction.Prism => $"Splits her into three smaller Clementines, red, green and blue, for {N(a.Duration)} s, each shining in its colour; costs {Cost} lumens",
         ActiveAction.ConchHorn => $"Every murkling within {N(a.Radius)} m is shaken loose, knocked away and stunned for {N(a.Duration)} s; costs {Cost} lumens",

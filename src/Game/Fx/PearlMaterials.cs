@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Items;
+using InkDeep.Core.Items;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>One material per item pearl, built from its gradient and pattern (PearlKey: what it does; pearl.gdshader).</summary>
 public static class PearlMaterials
@@ -21,12 +21,12 @@ public static class PearlMaterials
         Color c1 = Color.FromHtml(look.Colors[Math.Min(1, look.Colors.Count - 1)]);
         Color c2 = Color.FromHtml(look.Colors[^1]);
         var material = new ShaderMaterial { Shader = _shader };
-        material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("c0"), c0);
-        material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("c1"), c1);
-        material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("c2"), c2);
-        material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("icon"), (int)look.Icon);
-        material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("seed"), (float)(StringComparer.Ordinal.GetHashCode(item.Id) % 97));
-        material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("glow"), 1.2f);
+        material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("c0"), c0);
+        material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("c1"), c1);
+        material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("c2"), c2);
+        material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("icon"), (int)look.Icon);
+        material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("seed"), (float)(StringComparer.Ordinal.GetHashCode(item.Id) % 97));
+        material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("glow"), 1.2f);
         Cache[item.Id] = material;
         return material;
     }
@@ -36,10 +36,10 @@ public static class PearlMaterials
     {
         var colors = look?.Colors ?? new List<string> { "#ffffff", "#dddddd" };
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/pearl_icon.gdshader") };
-        material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("c0"), Color.FromHtml(colors[0]));
-        material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("c1"), Color.FromHtml(colors[Math.Min(1, colors.Count - 1)]));
-        material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("c2"), Color.FromHtml(colors[^1]));
-        material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("icon"), (int)(look?.Icon ?? PearlIcon.Star));
+        material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("c0"), Color.FromHtml(colors[0]));
+        material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("c1"), Color.FromHtml(colors[Math.Min(1, colors.Count - 1)]));
+        material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("c2"), Color.FromHtml(colors[^1]));
+        material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("icon"), (int)(look?.Icon ?? PearlIcon.Star));
         return material;
     }
 

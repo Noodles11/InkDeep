@@ -6,7 +6,7 @@ using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>Which level of a depth a template may stand on.</summary>
 public enum TemplateSlot { First, Middle, BeforeBoss, Boss }
@@ -139,7 +139,7 @@ public static class LevelTemplates
 
     static IReadOnlyList<LevelTemplate> Load()
     {
-        using var stream = typeof(LevelTemplates).Assembly.GetManifestResourceStream("OctoShoots.Core.level_templates.json")
+        using var stream = typeof(LevelTemplates).Assembly.GetManifestResourceStream("InkDeep.Core.level_templates.json")
             ?? throw new InvalidOperationException("level_templates.json is not embedded in Core");
         using var reader = new StreamReader(stream);
         return FromJson(reader.ReadToEnd());

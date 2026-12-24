@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Bosses;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Bosses;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown.Bosses;
+namespace InkDeep.Game.TopDown.Bosses;
 
 /// <summary>
 /// A green sea turtle (Grandmother Tull, docs/FOLK.md §4): a high domed shell of scutes over a pale

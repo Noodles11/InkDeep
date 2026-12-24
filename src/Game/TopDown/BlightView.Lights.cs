@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The corrupted creatures' own colours and light (docs/CORRUPTION.md): each kind has its base colour — murklings stay

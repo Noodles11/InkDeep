@@ -1,5 +1,5 @@
-// A faceted murkling's outline (BlightView.DrawWakeLines): its whole silhouette, traced on the screen, gold while her
-// light rouses it, or in the ripples' red as it turns alert (0.242.0; the vertex colour's red says which, its alpha how strong).
+// A faceted murkling's outline (BlightView.DrawWakeLines): its whole silhouette, traced on the screen in the
+// ripples' red, while her light rouses it and as it turns alert (the vertex colour's alpha says how strong).
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 
@@ -10,6 +10,6 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = mix(murkling_wake_gold, murkling_alert_red, COLOR.r);
+	ALBEDO = murkling_alert_red;
 	ALPHA = COLOR.a;
 }

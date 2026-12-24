@@ -1,11 +1,11 @@
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Game;
+namespace InkDeep.Game;
 
 /// <summary>Which build this is, shown on the title screen (bump with each notable change).</summary>
 public static class GameVersion
 {
-    public const string Number = "0.404.0";
+    public const string Number = "0.422.0";
     /// <summary>The line of work this build comes from.</summary>
     public const string Line = "seeded-reef";
 

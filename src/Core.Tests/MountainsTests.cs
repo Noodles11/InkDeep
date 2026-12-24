@@ -1,11 +1,11 @@
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Run;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>Unreachable water raised into mountains (DESIGN-TOPDOWN §4.1).</summary>
 public class MountainsTests

@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace OctoShoots.Core.Gen;
+namespace InkDeep.Core.Gen;
 
 /// <summary>Signed-distance primitives (negative inside the shape), smooth blends and value noise.</summary>
 public static class SdfMath

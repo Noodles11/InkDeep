@@ -1,11 +1,11 @@
 using System;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>The reef's background fish (docs/archive/REEF-FISH-PROPOSAL.md): clownfish, blue tangs, chromis schools.</summary>
 public class ReefFishTests

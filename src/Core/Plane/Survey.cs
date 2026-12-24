@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Run;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// The spectral survey (docs/proposals/LIGHT-WORLD.md §9.4, phase 6): every plant and animal that answers light (§6–§7)

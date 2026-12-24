@@ -2,13 +2,13 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Saves;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Saves;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>Lumens' colours and the mix of her light they make (0.296.0).</summary>
 public class LumenColourTests

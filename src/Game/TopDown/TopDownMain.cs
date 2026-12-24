@@ -4,19 +4,19 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using OctoShoots.Game.Controls;
-using OctoShoots.Core;
-using OctoShoots.Core.Bosses;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Run;
-using OctoShoots.Core.Saves;
-using OctoShoots.Game.Fx;
-using OctoShoots.Game.Settings;
-using OctoShoots.Game.Title;
+using InkDeep.Game.Controls;
+using InkDeep.Core;
+using InkDeep.Core.Bosses;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Run;
+using InkDeep.Core.Saves;
+using InkDeep.Game.Fx;
+using InkDeep.Game.Settings;
+using InkDeep.Game.Title;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The top-down game (DESIGN-TOPDOWN), current pass: generate a level from a seed, show it, and swim it; over the level's
@@ -24,7 +24,7 @@ namespace OctoShoots.Game.TopDown;
 /// screen (RunLaunch); run directly with verification flags, it starts a run on its own and saves nothing.
 /// WASD swims (north is up), Space dashes, Shift dives (InputSetup), the mouse aims, F1 opens the debug menu (any
 /// level, any pearls), F3 toggles the debug map, R regenerates from the seed field.
-/// Verification flags: --seed=, --cycle=, --depth=, --level=, --at=start|brood|arch|arch-near|cave|exit|hole|kelp|shop|shop-out|cache|cache-near|secret|secret-in|clam|clam-pearl|mob|boss|spring|spring-in,
+/// Verification flags: --seed=, --cycle=, --depth=, --level=, --at=start|brood|arch|arch-near|cave|exit|hole|kelp|shop|shop-out|cache|cache-near|secret|secret-in|clam|clam-pearl|mob|boss|spring|spring-out|spring-in,
 /// --autopilot, --dive (dives whenever it can), --dbg-pad (on the controller from the start), --calm (no creatures), --fire, --pearls=, --light-tier=N, --hp=, --luck=, --boss-hp=, --paused, --map, --f3, --no-focus, --dbg-nofog (no floor fog),
 /// --at=optic (facing the first mirror plate or lightglass pane), --at=room (beside the first light room), --dbg-f1 (the F1 menu open), --dbg-light=r,g,b,power,coherence,width,pulse (her light set by hand), --capture=dir --frames=a,b, --dbg-say=text (a message banner, a second in), --dbg-loose=id (that pearl loose near her), --dbg-clam=id (a shut clam keeping that pearl 8 m off her), --at=reef-clam (6 m west of a reef level's own clam), --at=dormant-bomb (4 m south of a dormant light bomb), --at=trio|charge (a charge stones' trio's
 /// nook, before a charge stone), --dbg-shadow (her beam held
@@ -90,7 +90,7 @@ public partial class TopDownMain : Node3D
         _shadeAge += dt;
         if (_level.Reef is not { } reef || Sea is null)
         {
-            if (_shadeOn) RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_overhang_on"), _shadeOn = false);
+            if (_shadeOn) RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("reef_overhang_on"), _shadeOn = false);
             _shadeAt = new(float.MaxValue, 0f);
             _shadeNext = -1;
             return;
@@ -118,7 +118,7 @@ public partial class TopDownMain : Node3D
         {
             _shadeImage = Image.CreateFromData(ShadeW, ShadeH, false, Image.Format.R8, _shade);
             _shadeTexture = ImageTexture.CreateFromImage(_shadeImage);
-            RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_overhang_map"), _shadeTexture);
+            RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("reef_overhang_map"), _shadeTexture);
         }
         else
         {
@@ -126,8 +126,8 @@ public partial class TopDownMain : Node3D
             _shadeTexture!.Update(_shadeImage);
         }
         var at = _shadeCorner - _seaW;
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_overhang_rect"), new Vector4(at.X, at.Y, ShadeW * ShadeCell, ShadeH * ShadeCell));
-        if (!_shadeOn) RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_overhang_on"), _shadeOn = true);
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("reef_overhang_rect"), new Vector4(at.X, at.Y, ShadeW * ShadeCell, ShadeH * ShadeCell));
+        if (!_shadeOn) RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("reef_overhang_on"), _shadeOn = true);
     }
     /// <summary>How far round a template level's hole the ground darkens as it falls into the deep (metres).</summary>
     const float HoleDark = 5.5f;
@@ -153,8 +153,9 @@ public partial class TopDownMain : Node3D
     /// <summary>The biomes' hazards and their own things (CROSSOVER.md §8).</summary>
     HazardView _hazards = null!;
     BiomePropView _props = null!;
-    OctoShoots.Game.Fx.Fisheye _fisheye = null!;
-    OctoShoots.Game.Fx.ParallaxMotes? _motes;
+    InkDeep.Game.Fx.Fisheye _fisheye = null!;
+    LightMap _lightMap = null!;
+    InkDeep.Game.Fx.ParallaxMotes? _motes;
     /// <summary>The crossover's ink look (docs/proposals/CROSSOVER.md §12); --no-ink shows the painted look for comparison.</summary>
     bool InkLook => !OS.GetCmdlineUserArgs().Contains("--no-ink");
     /// <summary>(--treasures=pearl_altar,…: these found already, for the run.)</summary>
@@ -253,7 +254,7 @@ public partial class TopDownMain : Node3D
     LevelView _level = null!;
     BellView _bell = null!;
     /// <summary>Where her light reaches over the reef (light_field.gdshaderinc reads it): redone as she moves.</summary>
-    readonly OctoShoots.Game.Fx.HorizonMap _lantern = new();
+    readonly InkDeep.Game.Fx.HorizonMap _lantern = new();
     CameraRig _camera = null!;
     DebugMapOverlay _debugMap = null!;
     TopoMap _fullMap = null!;
@@ -271,7 +272,7 @@ public partial class TopDownMain : Node3D
     /// making the next frame slower still with more steps (each slow frame costing more steps, and so on).
     /// </summary>
     const int MostSteps = 3;
-    bool _dashLatched, _rLatched, _f3Latched, _escLatched, _backLatched;
+    bool _dashLatched, _rLatched, _f3Latched, _f4Latched, _escLatched, _backLatched;
     PauseMenu _pause = null!;
     /// <summary>When she was last told why the boss's wall will not open.</summary>
     float _sealToldAt = -10f;
@@ -301,7 +302,7 @@ public partial class TopDownMain : Node3D
     /// <summary>The run's play time so far (sim time: still while paused or diving), for the HUD clock.</summary>
     float _elapsed;
     bool _fireBlocked;
-    bool Paused => _pause.Visible || _growth.Visible || _debug.Visible || _upgrade.Visible || _menuBlend > 0f;
+    bool Paused => _pause.Visible || _growth.Visible || _debug.Visible || _upgrade.Visible || _menuBlend > 0f || _pearlLook > 0f;
     /// <summary>F1: the debug menu (level jump, pearls). Once used, the run is neither saved nor recorded.</summary>
     DebugMenu _debug = null!;
     bool _debugRun;
@@ -323,7 +324,7 @@ public partial class TopDownMain : Node3D
     // The corruption (docs/CORRUPTION.md): its creatures and live texture.
     BlightView _blight = null!;
     AdventureView _adventure = null!;
-    readonly OctoShoots.Game.Fx.WaterSwells _swells = new();
+    readonly InkDeep.Game.Fx.WaterSwells _swells = new();
     readonly PearlCallView _pearlCalls = new();
     SpringView _springs = null!;
     InkVapour _vapour = null!;
@@ -471,7 +472,7 @@ public partial class TopDownMain : Node3D
     const float RevealSoft = 10f, RevealRadius = 150f / 2f / 3f - 2.5f + RevealSoft / 2f;
 
     /// <summary>The wakes of moving bodies (WakeField).</summary>
-    readonly OctoShoots.Game.Fx.WakeField _wakes = new();
+    readonly InkDeep.Game.Fx.WakeField _wakes = new();
     /// <summary>With --dbg-murks: the row budded worn down to 15% (freed quickly, for their echoes).</summary>
     bool _dbgWeak;
     readonly List<(Murkling M, System.Numerics.Vector2 At)> _dbgRow = new();
@@ -539,8 +540,8 @@ public partial class TopDownMain : Node3D
         // The bundled fonts: Nunito is every screen's default (THEME-BIBLE §6.8).
         TitleStyle.InstallDefaultFont();
         // Her colours (her plain light's till play's light takes them over: HerColor.FollowLight), for every shader and view.
-        OctoShoots.Game.Fx.HerColor.Load();
-        OctoShoots.Game.Fx.HerColor.SetWeaponTint(OctoShoots.Game.Fx.HerColor.DefaultWeaponTint);
+        InkDeep.Game.Fx.HerColor.Load();
+        InkDeep.Game.Fx.HerColor.SetWeaponTint(InkDeep.Game.Fx.HerColor.DefaultWeaponTint);
         ParseArgs();
         TakeLaunch();
         if (_dbgBossLevel) _id = _id with { Level = LevelPlan.BossLevel(_seed, _id.Cycle, _id.Depth) };
@@ -589,7 +590,7 @@ public partial class TopDownMain : Node3D
         // Prism Pearl: the red and the blue beside her while her light is split.
         foreach (var part in _prismBells) AddChild(part);
         await Breathe();
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_horizon"), _lantern.Texture);
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("her_horizon"), _lantern.Texture);
         _beam = new BeamView();
         AddChild(_beam);
         await Breathe();
@@ -757,6 +758,8 @@ public partial class TopDownMain : Node3D
             else if (arg == "--fire") _autoFire = true;
             else if (arg == "--dbg-crystal") _autoFire = _dbgCrystal = true;
             else if (arg == "--dbg-bank") _dbgBank = true;
+            // Verification: so many lumens banked already toward the next upgrade (a run without a jelly).
+            else if (arg.StartsWith("--dbg-banked=")) _dbgBanked = float.Parse(arg["--dbg-banked=".Length..], System.Globalization.CultureInfo.InvariantCulture);
             // (Verification: as --fire, with her bubble shots in place of her beam.)
             else if (arg == "--shoot") _autoFire = _dbgShoot = true;
             // (Verification: as --fire, her aim turning slowly round her, so her light's afterimage shows.)
@@ -860,7 +863,7 @@ public partial class TopDownMain : Node3D
                 foreach (string f in Value("--frames=").Split(','))
                     if (int.TryParse(f, out int n)) _captureFrames.Enqueue(n);
         }
-        OctoShoots.Game.Fx.ArtLook.Set();
+        InkDeep.Game.Fx.ArtLook.Set();
         // (The crossover has no levels: its depth's start.)
         _id = Crossover.Normalize(_id);
     }
@@ -920,17 +923,17 @@ public partial class TopDownMain : Node3D
     }
 
     /// <summary>The boss `--boss=` names (a boss level's, or an open level's arena's), or null.</summary>
-    OctoShoots.Core.Bosses.BossSpec? DebugBossSpec()
+    InkDeep.Core.Bosses.BossSpec? DebugBossSpec()
     {
         if (_dbgBoss is null) return null;
         int depth = Math.Max(1, _map.Depth);
-        return _dbgBoss == "queen" ? OctoShoots.Core.Bosses.BossGenerator.QueenClam(_map.Seed, _map.Cycle, depth)
-            : _dbgBoss is "drippus" || _dbgBoss.Equals(nameof(OctoShoots.Core.Bosses.BossConcept.TheBrood), StringComparison.OrdinalIgnoreCase)
-                ? OctoShoots.Core.Bosses.BossGenerator.DrippusPrime(_map.Seed, _map.Cycle, depth)
-            : Enum.TryParse<OctoShoots.Core.Bosses.BossConcept>(_dbgBoss, true, out var concept)
-                ? OctoShoots.Core.Bosses.BossGenerator.ForConcept(_map.Seed, _map.Cycle, depth, concept)
+        return _dbgBoss == "queen" ? InkDeep.Core.Bosses.BossGenerator.QueenClam(_map.Seed, _map.Cycle, depth)
+            : _dbgBoss is "drippus" || _dbgBoss.Equals(nameof(InkDeep.Core.Bosses.BossConcept.TheBrood), StringComparison.OrdinalIgnoreCase)
+                ? InkDeep.Core.Bosses.BossGenerator.DrippusPrime(_map.Seed, _map.Cycle, depth)
+            : Enum.TryParse<InkDeep.Core.Bosses.BossConcept>(_dbgBoss, true, out var concept)
+                ? InkDeep.Core.Bosses.BossGenerator.ForConcept(_map.Seed, _map.Cycle, depth, concept)
             // A neighbour by name (tull, kip, fennel, ottilie, bubbles), as the Leak made her.
-            : Folk.Get(_dbgBoss) is { } folk ? OctoShoots.Core.Bosses.FolkBosses.For(folk.Id, folk.Level, _map.Menace)
+            : Folk.Get(_dbgBoss) is { } folk ? InkDeep.Core.Bosses.FolkBosses.For(folk.Id, folk.Level, _map.Menace)
                 : null;
     }
 
@@ -1063,7 +1066,7 @@ public partial class TopDownMain : Node3D
         return PlaneOptions.Default.Adventure ? AbyssReef.Apply(map) : map;
     }
 
-    readonly OctoShoots.Game.Fx.FlowField _flow = new();
+    readonly InkDeep.Game.Fx.FlowField _flow = new();
 
     Task<LevelShape> Shape(LevelId id, bool background = false) =>
         Shape(_seed, id, Luck, background, id == _id ? _resume?.SeaArrival : null, _finiteReef, _requestedBiomePlan);
@@ -1104,7 +1107,7 @@ public partial class TopDownMain : Node3D
     }
 
     /// <summary>The objects a level made again from its seed shares with this one (Snapshot), found as it was made.</summary>
-    OctoShoots.Core.Saves.Snapshot.Anchors? _anchors;
+    InkDeep.Core.Saves.Snapshot.Anchors? _anchors;
 
     /// <summary>
     /// Saves the level as it stands this very moment, so continuing resumes it exactly (the save's level-start record
@@ -1244,7 +1247,7 @@ public partial class TopDownMain : Node3D
     /// from one depth's to the next through a dive or a slide, so the colours change smoothly as she sinks.</summary>
     static float DepthTone(LevelMap? map) =>
         map is null ? 0f : (Mathf.Clamp(map.LookDepth ?? map.Id.Depth, 1, LevelPlan.Depths) - 1f) / (LevelPlan.Depths - 1f);
-    static void SetDepthTone(float tone) => RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_depth_tone"), tone);
+    static void SetDepthTone(float tone) => RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("reef_depth_tone"), tone);
     void SetDepthToneBetween(float k) => SetDepthTone(Mathf.Lerp(DepthTone(_map), _belowMap is { } below ? DepthTone(below) : DepthTone(_map), k));
 
     void ApplyLook(ReefLook look)
@@ -1283,7 +1286,7 @@ public partial class TopDownMain : Node3D
         };
         look.ApplyTo(env);
         look.Apply();
-        OctoShoots.Game.Fx.ArtLook.Apply(env);
+        InkDeep.Game.Fx.ArtLook.Apply(env);
         ApplyPassageEnvironment(env);
         if (OS.GetCmdlineUserArgs().Contains("--dbg-nossao")) env.SsaoEnabled = false;
         return new WorldEnvironment { Environment = env };
@@ -1298,9 +1301,13 @@ public partial class TopDownMain : Node3D
     async Task BuildUi()
     {
         // The view bent slightly toward its edges, over the whole 3D picture, under everything drawn on the screen.
-        AddChild(_fisheye = new OctoShoots.Game.Fx.Fisheye());
+        AddChild(_fisheye = new InkDeep.Game.Fx.Fisheye());
+        // The light map and its view (F4), over the picture and under the HUD.
+        AddChild(_lightMap = new LightMap { Camera = _camera.Camera });
+        if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--dbg-lightmap=")) is { } lightView)
+            _lightMap.SetShown((LightMap.Show)int.Parse(lightView["--dbg-lightmap=".Length..]));
         // Tiny motes on layers over her plane, slid by their parallax so her movement reads (0.304.0).
-        AddChild(_motes = new OctoShoots.Game.Fx.ParallaxMotes());
+        AddChild(_motes = new InkDeep.Game.Fx.ParallaxMotes());
         await Breathe();
         // The screen's edge lights (a pearl's call, a hit's red), over the reef, under the HUD (no low-health veil since 0.196.0).
         // (Diving in, the screen's overlays wait till she lands: Landed.)
@@ -1351,10 +1358,10 @@ public partial class TopDownMain : Node3D
         MakeSeaChart(layer);
         await Breathe();
         // Her arrow on the map follows her colour.
-        void Arrows() => _fullMap.ArrowColor = OctoShoots.Game.Fx.HerColor.Light.Lerp(OctoShoots.Game.Fx.HerColor.Body, 0.35f);
+        void Arrows() => _fullMap.ArrowColor = InkDeep.Game.Fx.HerColor.Light.Lerp(InkDeep.Game.Fx.HerColor.Body, 0.35f);
         Arrows();
-        OctoShoots.Game.Fx.HerColor.Changed += Arrows;
-        TreeExiting += () => OctoShoots.Game.Fx.HerColor.Changed -= Arrows;
+        InkDeep.Game.Fx.HerColor.Changed += Arrows;
+        TreeExiting += () => InkDeep.Game.Fx.HerColor.Changed -= Arrows;
         // Achievement banners: above the HUD, below the pause menu.
         var bannerLayer = new CanvasLayer { Layer = 3, Visible = !_booting };
         _bootUi.Add(bannerLayer);
@@ -1434,6 +1441,7 @@ public partial class TopDownMain : Node3D
         _debug.GoTo += DebugGoTo;
         _debug.FloorFogToggled += SetFloorFog;
         _debug.ZoomChanged += zoom => _camera.ZoomSetting = zoom;
+        _debug.LightMapShown += _lightMap.SetShown;
         // Her light set by hand (kept for every level after, till it is given back to her pearls).
         _debug.LightChanged += light =>
         {
@@ -1832,13 +1840,14 @@ public partial class TopDownMain : Node3D
         // The look where she arrives (her world is the last place's still).
         ApplyLook(Look);
         _camera.SetDarkArena(map.FinalArena);
+        _lightMap.SetDarkArena(map.FinalArena);
         _darkness.Begin(map, Sea?.Finite, Sea?.Slice ?? Crossover.DepthOf(_id));
         _beam.RevealOnly = _darkness.Active;
         // Where the sun reaches into this level's water (its god rays and caustics end at the rock that shades them).
         ReefLook.SetExtent(map.Size);
         // (An open level's wide map is cast once its chunks are in: EnterSea.)
-        OctoShoots.Game.Fx.SunMap.Wide = null;
-        OctoShoots.Game.Fx.SunMap.Build(map, OctoShoots.Game.Fx.SunLight.Direction);
+        InkDeep.Game.Fx.SunMap.Wide = null;
+        InkDeep.Game.Fx.SunMap.Build(map, InkDeep.Game.Fx.SunLight.Direction);
         await Breathe();
         if (!keepRun || _run is null)
         {
@@ -2106,7 +2115,7 @@ public partial class TopDownMain : Node3D
     void LoadJelly(Jelly jelly)
     {
         // Her look: her bell and arms, her glow (her light, her shots), her tentacle tips, her gonads' shape.
-        OctoShoots.Game.Fx.HerColor.SetLook(jelly.Look);
+        InkDeep.Game.Fx.HerColor.SetLook(jelly.Look);
         bool fresh = jelly.Played.Length == 0 && jelly.Passives.Count == 0;
         foreach (string id in fresh ? PlaneRun.StartingPearls : jelly.Passives.ToArray())
             if (_catalog?.Contains(id) == true) _run.Add(id);
@@ -2364,7 +2373,6 @@ public partial class TopDownMain : Node3D
             _world.Leaks[0].Light = Mathf.Min(_dbgLeakHits, _world.Leaks[0].StapleCount - 1) * AdventureTuning.StapleSeconds + 0.01f;
             _world.Leaks[0].Since = 0f;
         }
-        _springs.Banked = BankProgress;
         CheckUpgrade();
         _springs.Sync(dt, _camera.Camera, Focus(alpha) with { Y = LevelMap.SwimBand }, _world);
         _fullMap.FillSprings(_world);
@@ -2466,6 +2474,8 @@ public partial class TopDownMain : Node3D
             // Beside the level's light spring, if it has one.
             "spring" => _world.Springs.Select(sp => (System.Numerics.Vector2?)(sp.Position + new System.Numerics.Vector2(0f, SpringTuning.Radius + 1.5f))).FirstOrDefault(),
             "spring-in" => _world.Springs.Select(sp => (System.Numerics.Vector2?)sp.Position).FirstOrDefault(),
+            // Outside its cave, before the tunnel's mouth.
+            "spring-out" when Sea is { Finite: { } finite } sea && finite.Well(sea.Slice) is { } cave => cave.Mouth - System.Numerics.Vector2.Normalize(cave.At - cave.Mouth) * 1.5f - _seaW,
             // A few metres south of a tall wall facing her (captures of its face).
             "wall" => Enumerable.Range(0, 70 * 70).Select(i => new System.Numerics.Vector2(i % 70 * 2f, i / 70 * 2f))
                 .Where(v => _world.Clear(v, 1f) && _map.HeightAt(v - new System.Numerics.Vector2(0f, 5f)) > 4f && _map.HeightAt(v - new System.Numerics.Vector2(0f, 3f)) < 0f)
@@ -2669,10 +2679,10 @@ public partial class TopDownMain : Node3D
         var at = _bell.LightPosition;
         float range = _bell.LightRange;
         _lantern.Update(_map, at, range);
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_light_at"), new Vector4(at.X, at.Y, at.Z, range));
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("her_light_at"), new Vector4(at.X, at.Y, at.Z, range));
         // Her aura (the sim's): what is seen only in her light shows within it (her_reveal).
         if (_world is { } seen)
-            RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_aura"), seen.Aura.Shining && _auraShown > 0.01f
+            RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("her_aura"), seen.Aura.Shining && _auraShown > 0.01f
                 ? new Vector4(seen.Aura.Position.X, LevelMap.SwimBand, seen.Aura.Position.Y, seen.Aura.Range * _auraShown) : new Vector4(0f, -1000f, 0f, 0f));
         // Where her shots' light burns the corrupted (her_burn.gdshaderinc): the first few shots burning something, each
         // where it hangs and how far its light reaches.
@@ -2684,7 +2694,7 @@ public partial class TopDownMain : Node3D
                 : new Vector4(light.Position.X, LevelMap.SwimBand + 0.35f, light.Position.Y, PlaneWorld.ShotLightReach(light)));
         }
         float murk = 0.5f + Look.Fog;
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_scatter"), OS.GetCmdlineUserArgs().Contains("--dbg-noscatter") ? 0f : 0.016f * _bell.LightEnergy / Mathf.Pow(_bell.Lantern, 1.3f) * murk * (1f - _bell.DiveTurn));
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("her_scatter"), OS.GetCmdlineUserArgs().Contains("--dbg-noscatter") ? 0f : 0.016f * _bell.LightEnergy / Mathf.Pow(_bell.Lantern, 1.3f) * murk * (1f - _bell.DiveTurn));
     }
 
     /// <summary>How many of her burning shots' lights the shaders sear with (her_burn0…3).</summary>
@@ -2811,7 +2821,7 @@ public partial class TopDownMain : Node3D
             else
             {
                 if (_pause.Visible) _pause.Close();
-                _debug.Open(_run, _catalog, _seed, _id, _floorFog, _world);
+                _debug.Open(_run, _catalog, _seed, _id, _floorFog, _world, _lightMap.Shown);
             }
         }
         if (_world is null)
@@ -2830,6 +2840,7 @@ public partial class TopDownMain : Node3D
             return;
         }
         float dt = (float)delta;
+        StepPearlLook(dt);
         SyncPointer();
         SyncHaptics(dt);
         // Banners run on game time: they wait while paused and under a splash.
@@ -2945,8 +2956,9 @@ public partial class TopDownMain : Node3D
         // The pause menu holds the sea still (and the clock): only the views go on, so she still moves in place.
         StepMenu(dt);
         // (Under the ink overlay the sea slows to a stop: its time shrinks with the flood and is held once it is full.)
-        bool held = _menuBlend >= 1f || _growth.Visible || _debug.Visible || _readingChart;
-        _accumulator += delta * (1f - _menuBlend) * (1f - _menuBlend);
+        float still = Mathf.Max(_menuBlend, _pearlLook);
+        bool held = still >= 1f || _growth.Visible || _debug.Visible || _readingChart;
+        _accumulator += delta * (1f - still) * (1f - still);
         if (held) _accumulator = 0;
         int steps = 0;
         bool dived = false;
@@ -3144,8 +3156,8 @@ public partial class TopDownMain : Node3D
                     var cam = _camera.Camera;
                     var view = GetViewport().GetVisibleRect().Size;
                     var at3 = new Vector3(e.Position.X, LevelMap.SwimBand, e.Position.Y);
-                    var shownAt = OctoShoots.Game.Fx.Fisheye.Shown(cam.UnprojectPosition(at3), view);
-                    float across = (OctoShoots.Game.Fx.Fisheye.Shown(cam.UnprojectPosition(at3 + cam.GlobalBasis.X * CombatView.ShellSize * CombatView.ShellScale(ShellWorth.KindOf((int)e.Size))), view) - shownAt).Length();
+                    var shownAt = InkDeep.Game.Fx.Fisheye.Shown(cam.UnprojectPosition(at3), view);
+                    float across = (InkDeep.Game.Fx.Fisheye.Shown(cam.UnprojectPosition(at3 + cam.GlobalBasis.X * CombatView.ShellSize * CombatView.ShellScale(ShellWorth.KindOf((int)e.Size))), view) - shownAt).Length();
                     Quaternion? lie = _combat.ShellLie(e.Position) is { } basis ? (cam.GlobalBasis.Orthonormalized().Inverse() * basis).GetRotationQuaternion() : null;
                     // (In the HUD's own units: it is scaled with the window.)
                     _hud.CollectShell(shownAt / HudScale, across / HudScale, lie, Math.Max(1, (int)e.Size));
@@ -3155,7 +3167,7 @@ public partial class TopDownMain : Node3D
                     // Bought light bombs fly from the stand to her counter, as shells do.
                     _sfx.PlayGather();
                     var at3 = new Vector3(e.Position.X, LevelMap.SwimBand, e.Position.Y);
-                    var shownAt = OctoShoots.Game.Fx.Fisheye.Shown(_camera.Camera.UnprojectPosition(at3), GetViewport().GetVisibleRect().Size);
+                    var shownAt = InkDeep.Game.Fx.Fisheye.Shown(_camera.Camera.UnprojectPosition(at3), GetViewport().GetVisibleRect().Size);
                     _hud.CollectBombs(shownAt / HudScale, (int)e.Size);
                 }
                 else if (e.Type == PlaneEventType.CannotAfford) Say("Not enough shells");
@@ -3248,10 +3260,9 @@ public partial class TopDownMain : Node3D
                     if (_world.Options.Gun && !_view.ReducedMotion) _camera.Shake(Mathf.Min(0.03f + 0.012f * e.Size, 0.09f));
                 }
                 else if (e.Visible && e.Type is (PlaneEventType.MobHit or PlaneEventType.BossHit or PlaneEventType.LightBurned)) _damage.Show(e);
-                // Lumens banked at a spring: the amount over her as she lets go, and a soft chime.
+                // Lumens banked at a spring: a soft chime as she lets go (0.420.0: no number, the spring's light tells it).
                 else if (e.Type == PlaneEventType.LumensBanked)
                 {
-                    _damage.Show(e);
                     _sfx.PlayPitched("bell_ring", 1.5f, -12f);
                     if (_captureDir is not null) GD.Print($"Banked {e.Size:0.00} at frame {_frame}");
                 }
@@ -3335,13 +3346,16 @@ public partial class TopDownMain : Node3D
                 else if (e.Type == PlaneEventType.ActiveUsed)
                 {
                     // Conch Horn: the sea answers, a ring of moving water out to its reach.
-                    if (_world.Run.SlotActive((int)e.Direction.X)?.Active?.Action == OctoShoots.Core.Items.ActiveAction.ConchHorn)
+                    var used = _world.Run.SlotActive((int)e.Direction.X)?.Active?.Action;
+                    if (used == InkDeep.Core.Items.ActiveAction.Whirl) _sfx.PlayPitched("whoosh", 0.7f, -4f);
+                    if (used == InkDeep.Core.Items.ActiveAction.ConchHorn)
                     {
                         _combat.Shockwave(e.Position, e.Size, 0.5f);
                         _sfx.PlayPitched("spout", 0.6f, -4f);
                         if (_view.CameraShake) _camera.Shake(0.15f);
                     }
                 }
+                else if (e.Type == PlaneEventType.Whirled) _sfx.PlayPitched("whoosh", 1.5f, -4f);
                 else if (e.Type == PlaneEventType.SealRefused)
                 {
                     // The boss's wall takes no light yet: a dull knock, and now and then why.
@@ -3428,7 +3442,7 @@ public partial class TopDownMain : Node3D
             }
         }
         // The soundtrack follows the reef: darker the more of it the corruption holds, the combat layer while a fight is on.
-        if (OctoShoots.Game.Audio.MusicManager.Instance is { } music)
+        if (InkDeep.Game.Audio.MusicManager.Instance is { } music)
         {
             music.SetCorruption(-(1f - _world.Cleansed));
             if (_world.InBattle && !_world.Defeated) music.EnterCombat();
@@ -3471,7 +3485,7 @@ public partial class TopDownMain : Node3D
         _bell.CastsLight = glowOn;
         _bell.Aura = _world.Options.SwitchableLight ? 1f : Mathf.MoveToward(_bell.Aura, _world.AuraPower, dt * 3f);
         float shownGlow = _world.Options.SwitchableLight ? (glowOn ? 1f : 0f) : Mathf.Min(_bell.Aura, 1f);
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_glow_on"), shownGlow);
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("her_glow_on"), shownGlow);
         Guard("bell", () => _bell.Sync(_world, alpha, dt));
         Guard("prism", () =>
         {
@@ -3484,7 +3498,7 @@ public partial class TopDownMain : Node3D
             }
         });
         Guard("lantern", SyncLantern);
-        OctoShoots.Game.Fx.SunMap.Poll(_map);
+        InkDeep.Game.Fx.SunMap.Poll(_map);
         _combat.HerAt = _bell.GlobalPosition;
         Guard("combat", () => _combat.Sync(_world, dt));
         Guard("beam", () => _beam.Sync(_world, _bell.LightPosition, dt));
@@ -3494,6 +3508,7 @@ public partial class TopDownMain : Node3D
         {
             _holes.Sync(_world, dt, Sea, _seaW);
             _camera.SetDiveCurrents(_holes);
+            _camera.SetWhirl(_world, new Vector2(_bell.GlobalPosition.X, _bell.GlobalPosition.Z), Paused ? 0f : dt);
         });
         Guard("charge stones", () => _chargeStones.Sync(_world));
         Guard("shop crystals", () => _shopCrystals.Sync(_world));
@@ -3510,11 +3525,11 @@ public partial class TopDownMain : Node3D
         }
         // Behind a blade or under the kelp, she wears a thin outline.
         float herDepth = (Sea?.Slice ?? 0) * ReefField.Band + (_level.Reef?.Depth ?? 0f);
-        // (0.388.0) Under the overhang the world darkens and the sheets under her fade from the bottom up (reef_palette).
+        // (0.388.0) Under the overhang it fades from over her (passage_frame); its shade lies by place (StepOverhangShade).
         float overhead = _level.Reef is { } overReef && Sea is not null ? overReef.Overhead(_world.Player.Position + _seaW, OverhangReach) : 0f;
         float overhang = Mathf.Abs(overhead - _overhang) < 0.002f ? overhead : Mathf.Lerp(_overhang, overhead, 1f - Mathf.Exp(-dt / OverhangEase));
         if (overhang != _overhang)
-            RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_overhang"), _overhang = overhang);
+            RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("reef_overhang"), _overhang = overhang);
         StepOverhangShade(dt);
         Guard("kelp", () => _kelp.Sync(_world, Sea, _seaW, herDepth, _level.Position.Y + LevelMap.SwimBand, _camera.Camera, dt));
         _bell.Covered = _blight.Covers(_bell.GlobalPosition, _camera.Camera) || _kelp.Covers(_world, _seaW, herDepth);
@@ -3531,14 +3546,14 @@ public partial class TopDownMain : Node3D
         {
             // (0.296.0) Mixed with the colours of every lumen she has gathered: her own light is the mix's white.
             var hue = Mix.Colour(_world.HerSpectrum.Colour);
-            OctoShoots.Game.Fx.HerColor.FollowLight(new Color(hue.X, hue.Y, hue.Z));
+            InkDeep.Game.Fx.HerColor.FollowLight(new Color(hue.X, hue.Y, hue.Z));
             // Her beam and shots: the mix on white light (unless a tint was picked in the F1 menu).
             var mixed = Mix.Colour();
             var tint = new Color(mixed.X, mixed.Y, mixed.Z);
-            if (OctoShoots.Game.Fx.HerColor.WeaponTint == _mixTint && tint != _mixTint)
+            if (InkDeep.Game.Fx.HerColor.WeaponTint == _mixTint && tint != _mixTint)
             {
                 _mixTint = tint;
-                OctoShoots.Game.Fx.HerColor.SetWeaponTint(tint);
+                InkDeep.Game.Fx.HerColor.SetWeaponTint(tint);
             }
         }
         Guard("vaults", () => _vaults.Sync(_world, dt));
@@ -3600,6 +3615,8 @@ public partial class TopDownMain : Node3D
             _dbgSeal = 0;
         }
         SyncPearlGlows();
+        _darkness.SpringLight = _springs.Falling;
+        _darkness.SpringRunner = _springs.Runner;
         Guard("reef darkness", () => _darkness.Sync(_world, _combat, _pearlGlows, _pearlGlowColors, _holes));
         ReefWarmLights.Sync(_world);
         // (No close framing under the menus since 0.282.0: the ink overlay covers the sea instead.)
@@ -3631,13 +3648,12 @@ public partial class TopDownMain : Node3D
         }
         Guard("wakes", SyncMovementWakes);
         // The cutout (inkdeep-cubes' rule, level_frame's lf_see_cut): no wall drawn but one that may be. In a sub-level on
-        // at once while rock hides her and SeeHoldSeconds after, then off at once. (Not while she pushes into the reef's
-        // soft edge: she rises over the rock there, PlaneGoo.cs.) An open level's reef volume dissolves on the camera's side
+        // at once while rock hides her and SeeHoldSeconds after, then off at once. An open level's reef volume dissolves on the camera's side
         // of her instead (reef_volume): no cut. (Our camera keeps its own cut-out ray: none, as before Lantern Passage.)
         Vector3? orthoRay = null;
         if (Sea is null)
         {
-            bool hidden = _world.Player.Goo <= 0.02f && _level.Hides(_bell.GlobalPosition, _camera.Camera.GlobalPosition, orthoRay);
+            bool hidden = _level.Hides(_bell.GlobalPosition, _camera.Camera.GlobalPosition, orthoRay);
             _seeThrough = hidden ? SeeHoldSeconds : Mathf.Max(0f, _seeThrough - dt);
             _level.SeeThrough(_bell.GlobalPosition, SeeThroughRadius, _dbgNoCarve || _seeThrough <= 0f ? 0f : 1f, orthoRay ?? Vector3.Zero);
         }
@@ -3754,18 +3770,18 @@ public partial class TopDownMain : Node3D
         _diveTime += _map.SilentApproach ? dt / RunFinale.DiveBands : dt;
         // The level below whole before she sinks (docs/DIVE.md): made, its corruption laid, its sun's shade cast. Till
         // then she holds at the lip; so it never shows lit and is then covered in shade as she arrives.
-        if (_below is not null && _belowMap is { } belowMap) OctoShoots.Game.Fx.SunMap.Prepare(belowMap, OctoShoots.Game.Fx.SunLight.Direction);
+        if (_below is not null && _belowMap is { } belowMap) InkDeep.Game.Fx.SunMap.Prepare(belowMap, InkDeep.Game.Fx.SunLight.Direction);
         bool ready = _below is not null && _belowHole == _diveHole && _belowCorruption is null
-            && _belowMap is { } made && OctoShoots.Game.Fx.SunMap.Ready(made);
+            && _belowMap is { } made && InkDeep.Game.Fx.SunMap.Ready(made);
         if (!ready && _diveTime > 0.25f) _diveTime = 0.25f;
         // Once the iris has opened most of the view onto the level below, its shade is what is drawn (read where that
         // level lies); the level above, nearly all cut away by then, keeps its own till that moment.
         if (ready && !_belowShaded && _diveTime > BelowShadeAt)
         {
-            _belowShaded = OctoShoots.Game.Fx.SunMap.ShowAhead(_belowMap!, _belowOffset);
+            _belowShaded = InkDeep.Game.Fx.SunMap.ShowAhead(_belowMap!, _belowOffset);
             // (From an open level the iris leads only to a template one: from here its see-cut, not the reef volume's
             // dissolve and mist. Not sooner: the open level's walls, unclipped, would rise through its cap.)
-            if (_belowShaded && Sea is not null) RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_volume"), 0f);
+            if (_belowShaded && Sea is not null) RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("reef_volume"), 0f);
         }
         float t = _diveTime, k = Mathf.Clamp(t / DiveSeconds, 0f, 1f);
         // The descent: in three pulses, each a quick lurch then a glide.
@@ -4626,14 +4642,14 @@ public partial class TopDownMain : Node3D
     {
         _menuBlend = _pause.IsOpen || _growth.IsOpen || _upgrade.IsOpen ? Mathf.Min(1f, _menuBlend + dt / MenuIn) : Mathf.Max(0f, _menuBlend - dt / MenuOut);
         // (0.324.0) The Tab map lies on the same blur, there at once and gone at once (no flood in or out).
-        _fisheye.SetOverlay(_seaFull.Visible && _readingChart ? 1f : _menuBlend);
+        _fisheye.SetOverlay(_seaFull.Visible && _readingChart ? 1f : Mathf.Max(_menuBlend, PearlLookEased));
         _hud.Overlay = _menuBlend;
     }
 
     /// <summary>A new level, a restart or her end: the menu is gone and the camera back at once.</summary>
     void ResetMenu()
     {
-        _menuBlend = 0f;
+        _menuBlend = _pearlLook = 0f;
         _fisheye.SetOverlay(0f);
         _hud.Overlay = 0f;
         _pause.Shut();
@@ -4683,6 +4699,9 @@ public partial class TopDownMain : Node3D
             _debugPanel.Visible = _debugMap.Visible;
         }
         _f3Latched = f3;
+        bool f4 = Input.IsPhysicalKeyPressed(Key.F4);
+        if (f4 && !_f4Latched) _lightMap.Next();
+        _f4Latched = f4;
         // The whole level's map, held on Tab / Select (back in 0.322.0; 0.230.0 had kept it for review, --map, alone).
         bool reviewing = Input.IsActionPressed(InputSetup.Review) && !typing;
         bool debugMap = OS.GetCmdlineUserArgs().Any(arg => arg is "--map" or "--map-below");
@@ -4909,7 +4928,8 @@ public partial class TopDownMain : Node3D
             || _dbgGlowOff && _levelTime > 0.5f && !_world.GlowOff && (_dbgGlowOff = false) is false;
         _glowLatched = glow;
         bool use = Input.IsActionPressed(InputSetup.Active);
-        input.UseActive = use && !_activeLatched || _autoActive && _world.Run.ActiveCharge >= 1f;
+        input.UseActive = _pearlTapped || _autoActive && _world.Run.ActiveCharge >= 1f;
+        _pearlTapped = false;
         // (In a light spring with energy to lay, the action button opens its drawer instead.)
         if (_world.CanGrow && use && !_activeLatched)
         {
@@ -5061,6 +5081,8 @@ public partial class TopDownMain : Node3D
             if (k > 0.05f) _haptics.Hold(0.1f + 0.12f * k, 0.18f * k);
             // Firefly Squid's surge: a faint steady hum while it pours out, firmer as it grows stronger.
             if (_world.LightSurge is { } surge) _haptics.Hold(0.05f + 0.05f * surge.Power, 0.02f * surge.Power);
+            // Whirling: a hum that rises with her speed.
+            if (_world.WhirlPower > 0.05f) _haptics.Hold(0.12f * _world.WhirlPower, 0.18f * _world.WhirlPower);
             // Banking at a spring: a warm hum, swelling and easing like a slow breath.
             if (_world.Banking) _haptics.Hold(0.16f + 0.08f * Mathf.Sin(_world.Time * 5f), 0.06f);
             // The absorbing ritual: a hum that rises as she takes the pearl's look, to a trembling peak while she holds
@@ -5084,7 +5106,7 @@ public partial class TopDownMain : Node3D
         _haptics.Stop();
         // Back to the system's arrow off the reef.
         Input.MouseMode = Input.MouseModeEnum.Visible;
-        OctoShoots.Game.Fx.GonadCursor.Release();
+        InkDeep.Game.Fx.GonadCursor.Release();
     }
     /// <summary>Verification: fire at the boss in her fight, else at the nearest mob.</summary>
     bool AutoFire(ref PlaneInput input)
@@ -5253,7 +5275,7 @@ public partial class TopDownMain : Node3D
     {
         var cam = _camera.Camera;
         // The original renderer corrects for its lens before aiming at the swim band.
-        Vector2 mouse = OctoShoots.Game.Fx.Fisheye.Source(GetViewport().GetMousePosition(), GetViewport().GetVisibleRect().Size);
+        Vector2 mouse = InkDeep.Game.Fx.Fisheye.Source(GetViewport().GetMousePosition(), GetViewport().GetVisibleRect().Size);
         Vector3 origin = cam.ProjectRayOrigin(mouse), dir = cam.ProjectRayNormal(mouse);
         if (Mathf.Abs(dir.Y) < 1e-4f) return _world.Player.Position;
         Vector3 hit = origin + dir * ((LevelMap.SwimBand - origin.Y) / dir.Y);
@@ -5262,7 +5284,7 @@ public partial class TopDownMain : Node3D
 
     /// <summary>Where a point on the swim band is shown on the screen.</summary>
     Vector2 OnScreen(System.Numerics.Vector2 p) =>
-        OctoShoots.Game.Fx.Fisheye.Shown(_camera.Camera.UnprojectPosition(new Vector3(p.X, LevelMap.SwimBand, p.Y)), GetViewport().GetVisibleRect().Size);
+        InkDeep.Game.Fx.Fisheye.Shown(_camera.Camera.UnprojectPosition(new Vector3(p.X, LevelMap.SwimBand, p.Y)), GetViewport().GetVisibleRect().Size);
 
     void ShowHitDirection(PlaneEvent hit)
     {
@@ -5281,7 +5303,7 @@ public partial class TopDownMain : Node3D
         _frame++;
         if (_dbgShatter && _frame % 90 == 30 && _world is not null)
             _shatter.Break(_world.Player.Position + _world.Player.Aim * 3f, 0.7f, _world.Player.Aim);
-        if (_dbgF1 && _frame == 20 && _world is not null && _run is not null) _debug.Open(_run, _catalog, _seed, _id, _floorFog, _world);
+        if (_dbgF1 && _frame == 20 && _world is not null && _run is not null) _debug.Open(_run, _catalog, _seed, _id, _floorFog, _world, _lightMap.Shown);
         if (_dbgGrow > 0f && _frame == 20 && _run is not null)
         {
             _run.Energy = _dbgGrow;

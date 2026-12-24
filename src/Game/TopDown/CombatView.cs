@@ -1,12 +1,12 @@
 using System.Linq;
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// Combat on screen: everyone's shots (her bubbles, Queen Clam's pearls, the pufferlings' needles), pearls and the shop's
@@ -156,12 +156,12 @@ public partial class CombatView : Node3D
         _theirShot = Glow(new Color(1f, 0.25f, 0.3f));
         var orb = GD.Load<Shader>("res://assets/shaders/corruption_orb.gdshader");
         _clamPearl = new ShaderMaterial { Shader = orb };
-        _clamPearl.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("ember_color"), new Color(0.4f, 0.2f, 0.6f));
+        _clamPearl.SetShaderParameter(InkDeep.Game.Fx.SN.Of("ember_color"), new Color(0.4f, 0.2f, 0.6f));
         _royalPearl = new ShaderMaterial { Shader = orb };
-        _royalPearl.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("ember_color"), new Color(0.7f, 0.35f, 1f));
+        _royalPearl.SetShaderParameter(InkDeep.Game.Fx.SN.Of("ember_color"), new Color(0.7f, 0.35f, 1f));
         // Drippus Prime's drops: pieces of its ink, glowing with its magenta ember.
         _inkDrop = new ShaderMaterial { Shader = orb };
-        _inkDrop.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("ember_color"), BlightView.Kin.PrimeCore);
+        _inkDrop.SetShaderParameter(InkDeep.Game.Fx.SN.Of("ember_color"), BlightView.Kin.PrimeCore);
 
     }
 
@@ -185,17 +185,17 @@ public partial class CombatView : Node3D
         var shell = new MeshInstance3D { Scale = Vector3.One * 0.34f * size, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         _bubble.Show(shell, PlanarEffects.PickupsActive(GetViewport().GetCamera3D()));
         _standFilms.Add(shell);
-        shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("lantern"), 0.85f);
-        shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("warmth"), 0.35f);
-        shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("rainbow"), 0.4f);
-        shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("wobble"), 0.35f);
-        shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("seed"), (float)GD.RandRange(0.0, 10.0));
-        shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("hole"), new Vector4(0f, 1f, 0f, 0f));
+        shell.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("lantern"), 0.85f);
+        shell.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("warmth"), 0.35f);
+        shell.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("rainbow"), 0.4f);
+        shell.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("wobble"), 0.35f);
+        shell.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("seed"), (float)GD.RandRange(0.0, 10.0));
+        shell.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("hole"), new Vector4(0f, 1f, 0f, 0f));
         node.AddChild(shell);
         var halo = new MeshInstance3D { Mesh = _haloQuad, MaterialOverride = _halo, Scale = Vector3.One * 0.8f * size, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-        halo.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("strength"), 0.35f);
+        halo.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("strength"), 0.35f);
         var her = HerColor.Light;
-        halo.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("color"), new Vector3(her.R, her.G, her.B));
+        halo.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("color"), new Vector3(her.R, her.G, her.B));
         node.AddChild(halo);
         node.AddChild(new OmniLight3D { LightColor = her, LightEnergy = 0.9f * size, OmniRange = 2.8f * size, ShadowEnabled = false });
         return node;
@@ -430,7 +430,7 @@ public partial class CombatView : Node3D
     /// <summary>Shells and pearls take on a purple outline where her light falls on them (lit_outline, 0.204.0).</summary>
     static ShaderMaterial? _litOutline;
     static ShaderMaterial LitOutline => _litOutline ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/lit_outline.gdshader") };
-    static void Outline(GeometryInstance3D mesh, float light) => mesh.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("lit"), Mathf.Clamp(light, 0f, 1f));
+    static void Outline(GeometryInstance3D mesh, float light) => mesh.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("lit"), Mathf.Clamp(light, 0f, 1f));
 
     /// <summary>Where her bell is now (the absorbing ritual circles it).</summary>
     public Vector3 HerAt;
@@ -530,9 +530,9 @@ public partial class CombatView : Node3D
             }
             var node = new Node3D { Position = new Vector3(pearl.Position.X, LevelMap.SwimBand, pearl.Position.Y) };
             // Its own copy of the pearl's look (colours in its pattern), so its ritual can pale it alone.
-            ShaderMaterial? look_ = catalog is not null && catalog.TryGet(pearl.ItemId, out var def) ? (ShaderMaterial)OctoShoots.Game.Fx.PearlMaterials.Get(def).Duplicate() : null;
+            ShaderMaterial? look_ = catalog is not null && catalog.TryGet(pearl.ItemId, out var def) ? (ShaderMaterial)InkDeep.Game.Fx.PearlMaterials.Get(def).Duplicate() : null;
             // Glowing from within, but not so much that it burns white: its colours in their pattern must read.
-            look_?.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("glow"), WorldPearlGlow);
+            look_?.SetShaderParameter(InkDeep.Game.Fx.SN.Of("glow"), WorldPearlGlow);
             node.AddChild(PaperScenery.Surface(new MeshInstance3D
             {
                 Mesh = new SphereMesh { Radius = PearlRadius, Height = 2f * PearlRadius, RadialSegments = 24, Rings = 12 },
@@ -753,10 +753,10 @@ void fragment() {
         impact = impact.LengthSquared() > 1e-6f ? impact.Normalized() : Vector3.Up;
         var shell = new MeshInstance3D { Scale = Vector3.One * radius, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         _bubble.Show(shell, PlanarEffects.PickupsActive(GetViewport().GetCamera3D()));
-        shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("hole"), new Vector4(impact.X, impact.Y, impact.Z, 0f));
-        shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("wobble"), 0.6f);
-        shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("seed"), (float)GD.RandRange(0.0, 10.0));
-        shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("warmth"), Warmth(Mathf.Max(bubbles, 1)));
+        shell.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("hole"), new Vector4(impact.X, impact.Y, impact.Z, 0f));
+        shell.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("wobble"), 0.6f);
+        shell.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("seed"), (float)GD.RandRange(0.0, 10.0));
+        shell.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("warmth"), Warmth(Mathf.Max(bubbles, 1)));
         node.AddChild(shell);
         var drops = new MeshInstance3D[Droplets];
         var place = new Vector3[Droplets];
@@ -777,7 +777,7 @@ void fragment() {
             vel[i] = (sweep * 1.1f + p * 0.7f) * radius * (6f + 3f * (float)GD.Randf());
             place[i] = p;
             drops[i] = new MeshInstance3D { Mesh = _unitSphere, MaterialOverride = DropletMaterial(), Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-            drops[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("lantern"), bubbles > 0 ? 1f : 0f);
+            drops[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("lantern"), bubbles > 0 ? 1f : 0f);
             node.AddChild(drops[i]);
         }
         _pops.Add(new PopFx { Node = node, Shell = shell, Drops = drops, DropAt = place, DropVel = vel, DropBorn = born, Impact = impact, Radius = radius, Light = bubbles > 0 ? CoreLight(bubbles) : 0f });
@@ -1007,7 +1007,7 @@ void fragment() {
         if (HerColor.WeaponTint is { } weaponTint) return weaponTint;
         if (shot.Hue != PrismHue.None) return LightOf(shot.Hue);
         if (_world is { LightSet: true }) return BeamView.HandTint(_world);
-        if (shot.Light != LightHue.None) return OctoShoots.Game.Fx.LightColour.Beam(shot.Light, TopDownMain.ShowcaseOn);
+        if (shot.Light != LightHue.None) return InkDeep.Game.Fx.LightColour.Beam(shot.Light, TopDownMain.ShowcaseOn);
         tinted = false;
         return HerColor.Light;
     }
@@ -1354,7 +1354,7 @@ void fragment() {
                     _shots[i].Mesh = _needleMesh;
                     _shots[i].MaterialOverride = _needle;
                 }
-                _shots[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("fade"), 1f);
+                _shots[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("fade"), 1f);
                 continue;
             }
             _shots[i].Basis = Basis.Identity;
@@ -1406,23 +1406,23 @@ void fragment() {
                     if (shot.GrenadeArmed)
                         light *= 1.15f + 0.75f * Mathf.Max(0f, 1f - (shot.Age - GrenadeTuning.ArmTime) * 11f);
                 }
-                _shots[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("seed"), seed);
-                _shots[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("ink"), 0f);
+                _shots[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("seed"), seed);
+                _shots[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("ink"), 0f);
                 // (In her light's colour, as her beam is: ShotTint.)
                 var hue = ShotTint(shot, out bool tinted);
-                _shots[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("prism_hue"), !tinted ? new Color(0f, 0f, 0f, 0f) : hue with { A = 1f });
+                _shots[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("prism_hue"), !tinted ? new Color(0f, 0f, 0f, 0f) : hue with { A = 1f });
                 // A full one burns white: a small star.
-                _shots[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("lantern"), Mathf.Max(light, 0.35f * shot.Dim) * (shot.Bubbles >= PlaneCombatTuning.BubbleCap ? 1.25f : 1f));
-                _shots[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("warmth"), warmth);
+                _shots[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("lantern"), Mathf.Max(light, 0.35f * shot.Dim) * (shot.Bubbles >= PlaneCombatTuning.BubbleCap ? 1.25f : 1f));
+                _shots[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("warmth"), warmth);
                 // Its pearls, seen in it: a lance (Swordfish Bill), two cores (Mitosis), a five-point star (Starfish
                 // Arm), a whirl (Boomerang Shrimp), a ring of nacre (Pearl Diver's charge).
                 var heading = new Vector3(shot.Velocity.X, 0f, shot.Velocity.Y);
                 float speed = heading.Length();
-                _shots[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("motion"), new Vector4(speed > 1e-3f ? heading.X / speed : 1f, 0f, speed > 1e-3f ? heading.Z / speed : 0f, shot.Pierce ? 1.6f : 0f));
-                _shots[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("twin"), shot.Split ? 1f : 0f);
-                _shots[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("points"), shot.Grow ? 5f : 4f);
-                _shots[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("spin"), shot.Boomerang ? 9f : 1f);
-                _shots[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("pearl"), shot.IsGrenade ? 1f : Mathf.Clamp((shot.Charged - 0.25f) / 0.75f, 0f, 1f));
+                _shots[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("motion"), new Vector4(speed > 1e-3f ? heading.X / speed : 1f, 0f, speed > 1e-3f ? heading.Z / speed : 0f, shot.Pierce ? 1.6f : 0f));
+                _shots[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("twin"), shot.Split ? 1f : 0f);
+                _shots[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("points"), shot.Grow ? 5f : 4f);
+                _shots[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("spin"), shot.Boomerang ? 9f : 1f);
+                _shots[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("pearl"), shot.IsGrenade ? 1f : Mathf.Clamp((shot.Charged - 0.25f) / 0.75f, 0f, 1f));
                 // Grenade Launcher (0.249.0): the shot itself is one of her light bombs, steady violet (its trail,
                 // halo and lamp stay a grenade's).
                 if (shot.IsGrenade)
@@ -1441,8 +1441,8 @@ void fragment() {
                 halo.Visible = true;
                 halo.Position = _shots[i].Position;
                 halo.Scale = Vector3.One * HaloRadius * drawn;
-                halo.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("strength"), Mathf.Min(Mathf.Lerp(HaloMin, HaloMax, Warmth(shot.Bubbles)) * (0.6f + 0.4f * k), HaloMax) * (shot.Explosive ? 1.3f : 1f));
-                halo.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("color"), hue.Lerp(new Color(1f, 0.95f, 0.84f), !tinted ? warmth : warmth * 0.3f));
+                halo.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("strength"), Mathf.Min(Mathf.Lerp(HaloMin, HaloMax, Warmth(shot.Bubbles)) * (0.6f + 0.4f * k), HaloMax) * (shot.Explosive ? 1.3f : 1f));
+                halo.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("color"), hue.Lerp(new Color(1f, 0.95f, 0.84f), !tinted ? warmth : warmth * 0.3f));
                 // Its lantern: the harder it hits, the farther and stronger it shines, on the water round it (the post
                 // pass) and as a real light on the reef.
                 float share = Mathf.Sqrt(Mathf.Max(shot.Damage, 0f) / PlaneCombatTuning.ShotDamage);
@@ -1460,7 +1460,7 @@ void fragment() {
             {
                 // Queen Clam's pearls: lustrous, the royal one big and golden. Drippus Prime's: drops of its ink.
                 _shots[i].Scale = Vector3.One * shot.Radius * (shot.Royal ? 1f + 0.08f * Mathf.Sin(_time * 9f) : 1f);
-                var orb = shot.Royal ? _royalPearl : world.Boss?.Spec.Form == OctoShoots.Core.Bosses.BodyForm.Murkling ? _inkDrop : _clamPearl;
+                var orb = shot.Royal ? _royalPearl : world.Boss?.Spec.Form == InkDeep.Core.Bosses.BodyForm.Murkling ? _inkDrop : _clamPearl;
                 if (planar)
                 {
                     if (_paperOrb is null)
@@ -1564,9 +1564,9 @@ void fragment() {
             open = open * open * (1.6f - 0.6f * open);
             pop.Shell.Visible = open < 1f;
             if (pop.Shell.Visible) _bubble.Show(pop.Shell, paperPickups);
-            pop.Shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("hole"), new Vector4(pop.Impact.X, pop.Impact.Y, pop.Impact.Z, Mathf.Max(open, 0.001f)));
+            pop.Shell.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("hole"), new Vector4(pop.Impact.X, pop.Impact.Y, pop.Impact.Z, Mathf.Max(open, 0.001f)));
             // The lantern flares as the film gives way, then dies.
-            pop.Shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("lantern"), pop.Light * FlareGain * Mathf.Max(0f, 1f - pop.Age / FlareSeconds));
+            pop.Shell.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("lantern"), pop.Light * FlareGain * Mathf.Max(0f, 1f - pop.Age / FlareSeconds));
             for (int d = 0; d < pop.Drops.Length; d++)
             {
                 float t = pop.Age - pop.DropBorn[d];
@@ -1575,8 +1575,8 @@ void fragment() {
                 float k = t / DropSeconds;
                 pop.Drops[d].Position = pop.DropAt[d] * pop.Radius + pop.DropVel[d] * t * (1f - 0.45f * k);
                 pop.Drops[d].Scale = Vector3.One * pop.Radius * 0.11f * (1f - 0.6f * k);
-                pop.Drops[d].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("fade"), 1f - k * k);
-                if (pop.Light > 0f) pop.Drops[d].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("lantern"), Mathf.Max(0f, 1f - pop.Age / (FlareSeconds * 2f)));
+                pop.Drops[d].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("fade"), 1f - k * k);
+                if (pop.Light > 0f) pop.Drops[d].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("lantern"), Mathf.Max(0f, 1f - pop.Age / (FlareSeconds * 2f)));
             }
         }
         foreach (var shell in _standFilms) _bubble.Show(shell, paperPickups);
@@ -1620,7 +1620,7 @@ void fragment() {
                 // Held, the empty vessel trembles before it breaks.
                 float tremble = pearl.Ritual > PearlRitual.Mimic ? 0.04f * Mathf.Sin(_time * 70f) : 0f;
                 _pearls[i].Scale = Vector3.One * (0.85f + tremble);
-                look?.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("pale"), pale);
+                look?.SetShaderParameter(InkDeep.Game.Fx.SN.Of("pale"), pale);
                 Outline(_pearls[i].GetChild<MeshInstance3D>(0), 0f);
                 light.LightEnergy = WorldPearlLight * (1f - 0.85f * pale);
                 continue;
@@ -1634,7 +1634,7 @@ void fragment() {
             bool resting = world.Clams.Exists(c => c.Pearl == pearl);
             float y = resting ? ClamRoomView.RestHeight + PearlBob(_time, i) * 0.5f : LevelMap.SwimBand - PearlBobHeight * 0.5f + PearlBob(_time, i);
             // In its clam its light is shadowed: the shell keeps it off what lies behind.
-            _pearlLooks[i].Light.ShadowEnabled = resting && OctoShoots.Game.Settings.ViewOptions.Shadows;
+            _pearlLooks[i].Light.ShadowEnabled = resting && InkDeep.Game.Settings.ViewOptions.Shadows;
             _pearls[i].Position = new Vector3(pearl.Position.X, y + drop, pearl.Position.Y);
             _pearls[i].Rotation = new Vector3(0f, _time * 0.7f, 0f);
             Outline(_pearls[i].GetChild<MeshInstance3D>(0), world.HerLightAt(pearl.Position));
@@ -1663,14 +1663,14 @@ void fragment() {
         foreach (var sh in world.Shells)
         {
             if (_shells.ContainsKey(sh)) continue;
-            var m = new MeshInstance3D { Mesh = OctoShoots.Game.Fx.NautilusShell.Mesh, MaterialOverride = OctoShoots.Game.Fx.NautilusShell.Material, CastShadow = GeometryInstance3D.ShadowCastingSetting.On, Scale = Vector3.One * ShellSize * ShellScale(sh.Kind), MaterialOverlay = LitOutline };
+            var m = new MeshInstance3D { Mesh = InkDeep.Game.Fx.NautilusShell.Mesh, MaterialOverride = InkDeep.Game.Fx.NautilusShell.Material, CastShadow = GeometryInstance3D.ShadowCastingSetting.On, Scale = Vector3.One * ShellSize * ShellScale(sh.Kind), MaterialOverlay = LitOutline };
             float phase = GD.Randf() * Mathf.Tau;
             // Lying in the reef it shimmers (a sweep of light over it, a breathing sheen) inside a soft pearly glow.
-            m.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("shimmer"), 1f);
-            m.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("shimmer_seed"), phase / Mathf.Tau);
+            m.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("shimmer"), 1f);
+            m.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("shimmer_seed"), phase / Mathf.Tau);
             AddChild(m);
             var halo = new MeshInstance3D { Mesh = _haloQuad, MaterialOverride = _halo, Scale = Vector3.One * ShellHalo * ShellScale(sh.Kind), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-            halo.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("color"), new Vector3(1f, 0.95f, 0.85f));
+            halo.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("color"), new Vector3(1f, 0.95f, 0.85f));
             AddChild(halo);
             var lie = Basis.FromEuler(new Vector3(GD.Randf(), GD.Randf(), GD.Randf()) * Mathf.Tau);
             _shells[sh] = (m, lie, _fireworks.RandDir(), phase, halo);
@@ -1689,7 +1689,7 @@ void fragment() {
             view.Mesh.Basis = (new Basis(view.Spin, 0.35f * _time + view.Phase) * view.Lie).Scaled(Vector3.One * ShellSize * ShellScale(sh.Kind));
             view.Halo.Position = view.Mesh.Position;
             float illumination = Mathf.Clamp(world.LightAt(sh.Position), 0f, 1f);
-            view.Mesh.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("illumination"), illumination);
+            view.Mesh.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("illumination"), illumination);
             Outline(view.Mesh, world.HerLightAt(sh.Position));
             view.Halo.Visible = illumination > 0f;
             bool inBeam = false;
@@ -1698,7 +1698,7 @@ void fragment() {
             if (!inBeam) _shellsInBeam.Remove(sh);
             else if (_shellsInBeam.Add(sh)) LumenClouds.Spark(sh.Position, ShellFlash);
             float rare = 1f + 0.35f * (int)sh.Kind;
-            view.Halo.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("strength"), (0.27f + 0.12f * Mathf.Sin(_time * 2.6f + view.Phase)) * rare * illumination);
+            view.Halo.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("strength"), (0.27f + 0.12f * Mathf.Sin(_time * 2.6f + view.Phase)) * rare * illumination);
         }
         // (An open level's places come in with their chunks: their stands, and the shops among them.)
         while (_stands.Count < world.Stands.Count) AddStand(world.Stands[_stands.Count]);

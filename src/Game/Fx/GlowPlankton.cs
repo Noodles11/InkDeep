@@ -1,7 +1,7 @@
 using System;
 using Godot;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>
 /// A cave's fluorescent plankton (docs/ADVENTURE.md §8): a few tiny specks of living light, cyan, green, blue and now and

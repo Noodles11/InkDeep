@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// A treasure in the water (docs/proposals/CROSSOVER.md §5.2): one lying hidden on its level (a relic place) until she

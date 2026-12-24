@@ -1,8 +1,8 @@
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Run;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// How a depth looks (THEME-BIBLE §6.2 light budget, §6.3 palette, §7 the depths): its water, seabed and reef colours,
@@ -123,25 +123,25 @@ public sealed record ReefLook
         Sand = C("5a5863"), Rock = C("393a49"), SunEnergy = 0f, AmbientEnergy = 0f, Caustics = 0f,
     };
 
-    static readonly System.Collections.Generic.Dictionary<(OctoShoots.Core.Run.Biome, int), ReefLook> BiomeLooks = new();
+    static readonly System.Collections.Generic.Dictionary<(InkDeep.Core.Run.Biome, int), ReefLook> BiomeLooks = new();
 
-    public static ReefLook ForBiome(OctoShoots.Core.Run.Biome biome, int depth)
+    public static ReefLook ForBiome(InkDeep.Core.Run.Biome biome, int depth)
     {
-        if (biome == OctoShoots.Core.Run.Biome.SunlitReef) return For(depth);
+        if (biome == InkDeep.Core.Run.Biome.SunlitReef) return For(depth);
         lock (BiomeLooks)
         {
             if (BiomeLooks.TryGetValue((biome, depth), out var made)) return made;
             var own = biome switch
             {
-                OctoShoots.Core.Run.Biome.KelpForest => Kelp,
-                OctoShoots.Core.Run.Biome.Shipwreck => Galleon,
-                OctoShoots.Core.Run.Biome.AlienWreckage => AlienWreck,
-                OctoShoots.Core.Run.Biome.DrownedTemple => Temple,
-                OctoShoots.Core.Run.Biome.Atlantis => AtlantisLook,
+                InkDeep.Core.Run.Biome.KelpForest => Kelp,
+                InkDeep.Core.Run.Biome.Shipwreck => Galleon,
+                InkDeep.Core.Run.Biome.AlienWreckage => AlienWreck,
+                InkDeep.Core.Run.Biome.DrownedTemple => Temple,
+                InkDeep.Core.Run.Biome.Atlantis => AtlantisLook,
                 _ => Ruins,
             };
             // (Its hue whole: the biome's own grade, not halfway.)
-            var look = Blend(For(depth), own, BiomeShare) with { Name = OctoShoots.Core.Run.Biomes.Name(biome), Grade = own.Grade };
+            var look = Blend(For(depth), own, BiomeShare) with { Name = InkDeep.Core.Run.Biomes.Name(biome), Grade = own.Grade };
             return BiomeLooks[(biome, depth)] = look;
         }
     }
@@ -380,20 +380,20 @@ public sealed record ReefLook
         V("reef_sponge", Sponge);
         V("reef_butter", Butter);
         V("reef_sun", Sun);
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_caustics"), Caustics);
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_rays"), Rays);
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_menace"), Menace);
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_saturation"), Saturation);
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_vignette"), Vignette);
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_fog"), Fog);
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_dark"), Dark ? 1f : 0f);
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_lantern"), Lantern);
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("reef_caustics"), Caustics);
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("reef_rays"), Rays);
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("reef_menace"), Menace);
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("reef_saturation"), Saturation);
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("reef_vignette"), Vignette);
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("reef_fog"), Fog);
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("reef_dark"), Dark ? 1f : 0f);
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("her_lantern"), Lantern);
         SetDrop(0f);
     }
 
     /// <summary>The level's square (metres a side) for the shaders: its rim, and what its sun map covers.</summary>
     public static void SetExtent(int size) =>
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_extent"), new Vector2(size, size));
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("reef_extent"), new Vector2(size, size));
 
     /// <summary>
     /// The dive: the world's swim plane is <paramref name="drop"/> metres down (sinking toward the level below), and the
@@ -402,7 +402,7 @@ public sealed record ReefLook
     public void SetDrop(float drop)
     {
         // The sea surface a little above the highest reef tops (they reach about 14 m), for the caustics and the rays.
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("sea_surface_y"), 18f - drop);
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("sea_surface_y"), 18f - drop);
     }
 
     /// <summary>The water around her: ambient light, background, and glow, for this depth.</summary>

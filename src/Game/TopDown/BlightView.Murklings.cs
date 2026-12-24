@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// Murklings as liquid (murkling.gdshader): each one's body a soft drop of ink, like mercury in no gravity.
@@ -76,8 +76,6 @@ public partial class BlightView
         }
         foreach (var shell in _murks) shell.Position += by;
         foreach (var core in _rubyCores) core.Position += by;
-        foreach (var pole in _indigoCores)
-            if (pole is not null) pole.Position += by;
         foreach (var division in _divisionViews)
             if (division is { } view)
             {
@@ -225,7 +223,6 @@ public partial class BlightView
         public int RamCorner = -1;
     }
     readonly List<MeshInstance3D> _rubyCores = new();
-    readonly List<MeshInstance3D?> _indigoCores = new();
     /// <summary>Each slot's tube to her while it clings (murk_tube.gdshader, 0.155.0; made when first wanted).</summary>
     readonly List<MeshInstance3D?> _rubyTubes = new();
     ShaderMaterial? _tubeMat;
@@ -237,13 +234,13 @@ public partial class BlightView
     ShaderMaterial? _rippleMat;
     /// <summary>Red outlines thrown out for three beats as the Murkling turns alert (0.242.0; none while her light rouses it).</summary>
     readonly System.Runtime.CompilerServices.ConditionalWeakTable<Murkling, RubyLook> _rubyLooks = new();
-    /// <summary>This frame's faceted shells to outline (where, its shape, how strongly, red as it turns alert or else gold while aware): drawn by DrawWakeLines.</summary>
-    readonly List<(Vector3 At, Basis Shape, float Alpha, bool Alert)> _wakeOutlines = new();
+    /// <summary>This frame's faceted shells to outline (where, its shape, how strongly): drawn by DrawWakeLines.</summary>
+    readonly List<(Vector3 At, Basis Shape, float Alpha)> _wakeOutlines = new();
     MeshInstance3D? _wakeLines;
     /// <summary>The outline's width on the screen (px at 900 tall), as the ripples' own line.</summary>
 
     /// <summary>
-    /// The faceted shells' gold outlines (0.229.0): each one's silhouette, the convex hull of its four tips on the screen,
+    /// The faceted shells' outlines (0.229.0; red since 0.413.0): each one's silhouette, the convex hull of its four tips on the screen,
     /// as a narrow band centred on it, so every edge of it shows whichever way the shell is turned.
     /// </summary>
     void DrawWakeLines()
@@ -271,7 +268,7 @@ public partial class BlightView
         var toView = cam.GlobalTransform.AffineInverse();
         var tips = new Vector2[4];
         im.SurfaceBegin(Mesh.PrimitiveType.Triangles);
-        foreach (var (at, shape, alpha, alert) in _wakeOutlines)
+        foreach (var (at, shape, alpha) in _wakeOutlines)
         {
             float depth = -(toView * at).Z;
             if (depth <= 0.01f) continue;
@@ -283,7 +280,7 @@ public partial class BlightView
             var mid = Vector2.Zero;
             foreach (var p in hull) mid += p;
             mid /= hull.Count;
-            im.SurfaceSetColor(new Color(alert ? 1f : 0f, 1f, 1f, Mathf.Clamp(alpha, 0f, 1f)));
+            im.SurfaceSetColor(new Color(1f, 1f, 1f, Mathf.Clamp(alpha, 0f, 1f)));
             for (int i = 0; i < hull.Count; i++)
             {
                 Vector2 a = hull[i], b = hull[(i + 1) % hull.Count];
@@ -360,13 +357,8 @@ public partial class BlightView
         PullDirections[PullCount++] = new Vector2(direction.X, direction.Z);
     }
 
-    /// <summary>A threat band's colour (0.259.0): easy green, normal red, hard burgundy-purple.</summary>
-    public static Color ThreatColour(MurkThreat threat) => threat switch
-    {
-        MurkThreat.Easy => new Color(0.32f, 0.92f, 0.42f),
-        MurkThreat.Normal => new Color(1f, 0.2f, 0.16f),
-        _ => new Color(0.52f, 0.05f, 0.3f),
-    };
+    /// <summary>(0.413.0) A Murkling's core and outline whenever its shell shows, waking or awake, whatever its threat band.</summary>
+    static readonly Color MurkRed = new(1f, 0.2f, 0.16f);
 
     void DrawRubyMurkling(Murkling m, MeshInstance3D view, MeshInstance3D core, int slot, Vector3 playerAt, long tick, float dt, bool flatView)
     {
@@ -386,11 +378,8 @@ public partial class BlightView
             Swells?.AddRing(new Vector2(m.Position.X, m.Position.Y), 0.9f, Mathf.Max(0.8f, 2.2f * m.ShellRadius), 0.5f, snap: 2.5f);
         look.Waiting = waiting;
         core.Visible = m.Present && !waiting;
-        // (0.259.0) Its threat band, rated as it budded: its core and outline in green, red or burgundy-purple. (0.398.0)
-        // Woken it is red whatever its band: a green one hunting her read as friendly.
-        var rating = m.Activated ? ThreatColour(MurkThreat.Normal) : m.Rated ? ThreatColour(m.Threat) : new Color(0f, 0f, 0f, 0f);
-        view.SetInstanceShaderParameter("rating", rating);
-        core.SetInstanceShaderParameter("rating", rating);
+        view.SetInstanceShaderParameter("rating", MurkRed);
+        core.SetInstanceShaderParameter("rating", MurkRed);
         // (0.398.0) Woken, its shell's brow comes down over its core.
         look.Lid = Mathf.MoveToward(look.Lid, m.Activated ? 1f : 0f, dt * 5f);
         core.SetInstanceShaderParameter("lid", look.Lid);
@@ -411,8 +400,6 @@ public partial class BlightView
         view.Visible = !waiting && (RubyVisible(m) || m.Present && look.Glimpse > 0f);
         var ripples = slot < _rubyRipples.Count ? _rubyRipples[slot] : null;
         HideEliteOutlines(slot);
-        var indigo = slot < _indigoCores.Count ? _indigoCores[slot] : null;
-        if (indigo is not null) indigo.Visible = false;
         DrawBackwakeTrail(slot, view.Visible ? m.Backwake : null, flatView);
         float struck = _flashes.TryGetValue(view, out var fl) ? fl.Flash : 0f;
         look.Hit = Mathf.Max(struck, look.Hit - dt / HitFlash);
@@ -512,8 +499,8 @@ public partial class BlightView
         else if (flat && backwake) view.SetBlendShapeValue(0, Mathf.SmoothStep(0f, 1f, look.Tear));
         Shape(view, m, look, axis, shell);
         if (magnet) view.SetInstanceShaderParameter("swim", new Vector3(fins.X, fins.Y, 0f));
-        // (A faceted shell's bevels miss some of its silhouette's edges: its gold outline is traced on the screen.)
-        if (tetrahedron && !flat && look.Wake > 0.01f) _wakeOutlines.Add((at, basis, look.Wake, false));
+        // (A faceted shell's bevels miss some of its silhouette's edges: its outline is traced on the screen.)
+        if (tetrahedron && !flat && look.Wake > 0.01f) _wakeOutlines.Add((at, basis, look.Wake));
         float blink = (teleporter || tetrahedron && look.RamCorner >= 0) && m.Windup is > 0f and <= BlightTuning.SnapSeconds
             ? Mathf.Sin(Mathf.Pi * m.Windup / BlightTuning.SnapSeconds)
             : 0f;
@@ -525,7 +512,7 @@ public partial class BlightView
         var hook = shell == RubyShell.Comma ? basis * MurklingShell.CommaHook : Vector3.Zero;
         Tube(m, slot, m.Clinging, at + hook + Vector3.Up * 0.05f, playerAt + Vector3.Up * 0.05f);
         look.Smoke = Mathf.MoveToward(look.Smoke, m.Illuminated && !m.Clinging && !m.Budding ? 1f : 0f, dt * 4f);
-        Smoke(m, slot, look.Smoke, at, scale, playerAt, rating.A > 0f ? rating : ThreatColour(MurkThreat.Normal));
+        Smoke(m, slot, look.Smoke, at, scale, playerAt, MurkRed);
         UpdateMurklingRipples(m, look, dt);
         int newest = look.Ripple < 0f ? -1 : Mathf.Min(look.LastRipple, Mathf.FloorToInt(look.Ripple / MurklingWake.Gap));
         if (newest >= 0 && ripples is null)
@@ -553,7 +540,7 @@ public partial class BlightView
                 if (tetrahedron && !flat)
                 {
                     ripple.Visible = false;
-                    _wakeOutlines.Add((at, basis * Basis.FromScale(Vector3.One * scaleOut), alpha, true));
+                    _wakeOutlines.Add((at, basis * Basis.FromScale(Vector3.One * scaleOut), alpha));
                     continue;
                 }
                 ripple.MaterialOverride = flat ? PaperRippleMaterial() : _rippleMat;
@@ -599,19 +586,8 @@ public partial class BlightView
         Vector3 coreSpot = Vector3.Zero, otherSpot = Vector3.Zero;
         if (magnet)
         {
-            if (indigo is null)
-            {
-                while (_indigoCores.Count <= slot) _indigoCores.Add(null);
-                indigo = _indigoCores[slot] = LightMote.Make();
-                indigo.SetInstanceShaderParameter("indigo", 1f);
-                AddChild(indigo);
-            }
-            indigo.Visible = true;
             edge = scale * Mathf.Lerp(0.29f, 0.23f, curl);
-            coreSpot = flat ? MurklingShell.PaperMagnetCore(-1f, curl, fins.X) : MurklingShell.MagnetCore(-1f, curl, fins.X);
-            otherSpot = flat ? MurklingShell.PaperMagnetCore(1f, curl, fins.Y) : MurklingShell.MagnetCore(1f, curl, fins.Y);
-            var otherPole = at + basis * otherSpot + Vector3.Up * LightMote.Lift;
-            LightMote.Set(indigo, otherPole, coreRed, heart, LightMote.Twinkle(_time, m.Seed + 2f) * fade * coreBright, edge);
+            coreSpot = MurklingShell.MagnetCore(curl, fins.X);
         }
         else if (shell == RubyShell.Comma)
         {
@@ -857,7 +833,6 @@ public partial class BlightView
         view.SetInstanceShaderParameter("tear", look.Tear);
         view.SetInstanceShaderParameter("seed", m.Seed);
         view.SetInstanceShaderParameter("red", look.Red);
-        view.SetInstanceShaderParameter("wake", look.Wake);
         view.SetInstanceShaderParameter("suck", look.Suck);
         view.SetInstanceShaderParameter("form", shell is RubyShell.Liquid or RubyShell.Backwake ? 0f : shell == RubyShell.Tetrahedron ? 2f : 1f);
         view.SetInstanceShaderParameter("backwake", m.Kind == MurkKind.Backwake ? 1f : 0f);
@@ -923,8 +898,8 @@ public partial class BlightView
         b.WasWinding = winding;
         var lobes = new float[Lobes];
         for (int i = 0; i < Lobes; i++) lobes[i] = b.R[i];
-        b.Material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("lobes"), lobes);
-        b.Over?.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("lobes"), lobes);
+        b.Material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("lobes"), lobes);
+        b.Over?.SetShaderParameter(InkDeep.Game.Fx.SN.Of("lobes"), lobes);
     }
 
     /// <summary>A liquid body struck (a murkling, a Blightroot's head; from Struck): dented where it struck, ringing back.</summary>
@@ -959,9 +934,9 @@ public partial class BlightView
             _chunks.RemoveAt(0);
         }
         var view = new MeshInstance3D { Mesh = _sphere, MaterialOverride = _orb, CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
-        view.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("ember"), 0.15f);
-        view.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("wobble"), 1.6f);
-        view.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("seed"), seed);
+        view.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("ember"), 0.15f);
+        view.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("wobble"), 1.6f);
+        view.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("seed"), seed);
         AddChild(view);
         _chunks.Add(new Chunk { View = view, Position = at, Velocity = velocity, Size = size, Life = _droplets.RandRange(0.55f, 0.9f), Seed = seed });
     }
@@ -994,7 +969,7 @@ public partial class BlightView
             float s = c.Size * (1f - 0.6f * k01);
             c.View.Position = c.Position;
             c.View.Basis = speed > 1e-3f ? Basis.LookingAt(c.Velocity / speed, Vector3.Up).Scaled(new Vector3(s / Mathf.Sqrt(stretch), s / Mathf.Sqrt(stretch), s * stretch)) : Basis.Identity.Scaled(Vector3.One * s);
-            c.View.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("fade"), 1f - Mathf.SmoothStep(0.7f, 1f, k01));
+            c.View.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("fade"), 1f - Mathf.SmoothStep(0.7f, 1f, k01));
             if (_droplets.RandRange(0f, 1f) < dt * 6f)
                 _droplets.Emit(c.Position, c.Velocity * 0.3f, 0.35f, s * 0.5f, s * 0.15f, InkDrop, InkDropFade, drag: 3f, buoyancy: -2f);
         }

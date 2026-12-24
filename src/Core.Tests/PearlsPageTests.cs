@@ -3,20 +3,20 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>
 /// docs/PEARLS.md's tables are generated from the catalogue and the game's own captions: this test renders them and
-/// fails when the page has fallen behind. Run with OCTO_WRITE_DOCS=1 to write them into the page (between its
+/// fails when the page has fallen behind. Run with INKDEEP_WRITE_DOCS=1 to write them into the page (between its
 /// "generated" markers; the prose round them is the page's own).
 /// </summary>
 public class PearlsPageTests
 {
-    const string Begin = "<!-- generated: PearlsPageTests (OCTO_WRITE_DOCS=1 dotnet test regenerates it) -->";
+    const string Begin = "<!-- generated: PearlsPageTests (INKDEEP_WRITE_DOCS=1 dotnet test regenerates it) -->";
     const string End = "<!-- end of generated -->";
 
     static readonly Lazy<ItemCatalog> Catalog = new(() =>
@@ -55,7 +55,7 @@ public class PearlsPageTests
         (PearlKind.Echo, "Echoes", "What the light a creature had drunk does when her light frees it."),
         (PearlKind.Glow, "Glow", "Her glow's own voice: its reach, and the fireflies round her."),
         (PearlKind.Stat, "Stats and others", "The plain adverbs: her numbers, her pickups, her maps."),
-        (PearlKind.Active, "Active pearls", "Used with their button, then they recharge. She carries three."),
+        (PearlKind.Active, "Active pearls", "Used with a tap of their button, each use for lumens. She carries one."),
     };
 
     /// <summary>The generated part of docs/PEARLS.md.</summary>
@@ -145,7 +145,7 @@ public class PearlsPageTests
         int a = page.IndexOf(Begin, StringComparison.Ordinal), b = page.IndexOf(End, StringComparison.Ordinal);
         Assert.True(a >= 0 && b > a, "docs/PEARLS.md has its generated markers");
         var now = page[..a] + Render() + page[(b + End.Length)..];
-        if (Environment.GetEnvironmentVariable("OCTO_WRITE_DOCS") == "1")
+        if (Environment.GetEnvironmentVariable("INKDEEP_WRITE_DOCS") == "1")
         {
             File.WriteAllText(path, now);
             return;

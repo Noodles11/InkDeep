@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 public partial class BlightView
 {

@@ -7,9 +7,8 @@
 // across its own line on the screen. KELP_UNDER draws the parts under her plane (hidden by rock over them, fading
 // into the depth like the sheets), otherwise the parts over it (over her, fading out high above her).
 #include "res://assets/shaders/paper_actor_occlusion.gdshaderinc"
-#include "res://assets/shaders/reef_beam.gdshaderinc"
 global uniform float reef_menace;
-#include "res://assets/shaders/reef_palette.gdshaderinc"
+#include "res://assets/shaders/light_map.gdshaderinc"
 global uniform float paper_sheet_parallax;
 
 uniform sampler2D kelp_offsets : filter_nearest, repeat_disable;
@@ -19,8 +18,9 @@ uniform float kelp_depth;
 uniform float kelp_time;
 
 // (Linear) the stipe's dark olive brown, the blade's olive gold toward the tip, and both in her light.
-const vec3 KELP_BASE = vec3(0.035, 0.045, 0.018);
-const vec3 KELP_TIP = vec3(0.11, 0.12, 0.035);
+// (0.419.0: evenly bright, as the reef's paint; the light map darkens it.)
+const vec3 KELP_BASE = vec3(0.06, 0.08, 0.03);
+const vec3 KELP_TIP = vec3(0.19, 0.21, 0.06);
 const vec3 KELP_LIT_BASE = vec3(0.16, 0.13, 0.04);
 const vec3 KELP_LIT_TIP = vec3(0.40, 0.36, 0.10);
 
@@ -80,8 +80,8 @@ void vertex() {
 void fragment() {
 	float under = v_depth - kelp_depth;
 #ifdef KELP_UNDER
-	if (under < 0.0 || under > reef_fog_end()) discard;
-	float alpha = 1.0 - smoothstep(reef_fog_end() * 0.75, reef_fog_end(), under);
+	if (under < 0.0 || under > REEF_FOG_END) discard;
+	float alpha = 1.0 - smoothstep(REEF_FOG_END * 0.75, REEF_FOG_END, under);
 #else
 	// (Under the forest's levels she sees none of it: a strand ending over her plane is not over her.)
 	if (under >= 0.0 || v_bottom < kelp_depth + 0.5) discard;
@@ -91,8 +91,9 @@ void fragment() {
 	// Ruffled margins: the blade's edge waves in and out along it.
 	float margin = 0.9 + 0.06 * sin(v_along * 0.9 + v_seed * 40.0) + 0.03 * sin(v_along * 2.3 + v_seed * 17.0);
 	if (abs(v_across) > margin) discard;
-	// Her light (her glow, the lumens', her beam) where it falls, weaker the deeper under her plane.
-	float lit = max(reef_warm_lit(v_world), reef_beam_light(v_world).a) * exp(-max(under, 0.0) / 6.0);
+	// The light where it stands (the light map), her own weaker the deeper under her plane.
+	vec4 light = light_map_at(v_world);
+	float lit = light.a * exp(-max(under, 0.0) / 6.0);
 	float w = reef_warm(lit);
 	float t = smoothstep(0.0, 0.8, v_u);
 	vec3 col = mix(mix(KELP_BASE, KELP_TIP, t), mix(KELP_LIT_BASE, KELP_LIT_TIP, t), w);
@@ -100,7 +101,7 @@ void fragment() {
 	col *= 1.0 + 0.3 * (1.0 - smoothstep(0.0, 0.12, abs(v_across)));
 	col *= 0.92 + 0.1 * sin(v_along * 0.7 + v_seed * 9.0);
 	col *= 1.0 - 0.3 * smoothstep(0.55, 1.0, abs(v_across) / margin);
-	if (under > 0.0) col = mix(col, REEF_OPEN(w), reef_layer_fog(under));
-	col = reef_drained(col);
+	if (under > 0.0) col = reef_sunk(col, under, lit);
+	col = reef_drained(col) * light.rgb;
 	COLOR = vec4(paper_actor_display(col) * alpha, alpha);
 }

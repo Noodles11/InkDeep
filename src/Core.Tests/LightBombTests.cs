@@ -2,12 +2,12 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>Her light bombs (0.247.0): she starts with some, drops one, and it bursts after its fuse; shops sell more.</summary>
 public class LightBombTests

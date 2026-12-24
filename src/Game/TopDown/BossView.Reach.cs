@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// Ottilie's reach and ink blooms (docs/FOLK.md §7.2): a reach's lines lit on the floor through its
@@ -52,8 +52,8 @@ public partial class BossView
         while (_blooms.Count < boss.Blooms.Count)
         {
             var cloud = new MeshInstance3D { Mesh = _bloomMesh, MaterialOverride = _bloomMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-            cloud.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("ember"), 0.02f);
-            cloud.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("wobble"), 0.4f);
+            cloud.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("ember"), 0.02f);
+            cloud.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("wobble"), 0.4f);
             AddChild(cloud);
             _effects.Add(cloud);
             _blooms.Add(cloud);
@@ -69,8 +69,8 @@ public partial class BossView
             float fade = 1f - Mathf.SmoothStep(PlaneBossTuning.BloomLife - 1.2f, PlaneBossTuning.BloomLife, b.Age);
             cloud.Position = new Vector3(b.Position.X, LevelMap.SwimBand, b.Position.Y);
             cloud.Scale = new Vector3(b.Radius, b.Radius * 0.45f, b.Radius) * (0.4f + 0.6f * grow);
-            cloud.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("fade"), 0.85f * fade);
-            cloud.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("seed"), i * 2.1f + b.Age * 0.3f);
+            cloud.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("fade"), 0.85f * fade);
+            cloud.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("seed"), i * 2.1f + b.Age * 0.3f);
         }
     }
 }

@@ -1,7 +1,7 @@
 using System;
-using OctoShoots.Core.Creatures;
+using InkDeep.Core.Creatures;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>
 /// 2D gradient (Perlin) noise and its fractal sums, for terrain that reads as flowing ridges and valleys: value noise

@@ -1,16 +1,16 @@
 using System;
 using Godot;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Plane;
 using SVec = System.Numerics.Vector2;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// (0.349.0) The lights that warm the reef's colour (paper_water_paint's reef_paint_lit): her glow and the lumens' near
 /// her, on every level (the point lights' mask, ReefDarkness, is only kept under a roof). Each a texel of
 /// reef_warm_lights: x, z, reach (m), strength; with her beam they give the rock its warm palette and full colour, the
 /// rest of the reef keeping the cool sea greens. (0.361.0) A lumen's light is plain (strength listed negative): it
-/// brightens the reef round it (reef_plain_lit) and leaves its palette as it is.
+/// lifts the dark round it (reef_plain_lit) and leaves its palette as it is.
 /// </summary>
 static class ReefWarmLights
 {

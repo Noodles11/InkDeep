@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The level's mirror plates and lightglass panes (PlaneOpticWalls.cs, docs/proposals/LIGHT-WORLD.md §4.2): a plate a

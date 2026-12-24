@@ -1,6 +1,6 @@
 using Godot;
 
-namespace OctoShoots.Game.Controls;
+namespace InkDeep.Game.Controls;
 
 /// <summary>
 /// A controller in the menus, the same way the keyboard works them. While a control has focus, the menu actions

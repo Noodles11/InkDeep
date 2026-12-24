@@ -1,6 +1,6 @@
 using System;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>
 /// The reef generator prototype's terrain (reef_generator.html, "Phase-1 map core"), ported exactly: a seeded value-noise

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>One 2D occupancy mask per horizontal paper sheet. Boundary cells retain the exact shader contour.</summary>
 public static class PaperReefMask

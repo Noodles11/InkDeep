@@ -2,11 +2,11 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>Her stats on the beam (docs/proposals/BEAM-PEARLS-PLAN.md, step 2): tick rate, carry and light pressure.</summary>
 public class BeamStatTests

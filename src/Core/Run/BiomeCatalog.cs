@@ -5,9 +5,9 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Core.Run;
+namespace InkDeep.Core.Run;
 
 public enum BiomeDecoration { CoralFans, KelpCanopy, ShipTimbers, RuinPillars, AbyssChimneys, ShellBanks, SporeCaps, Coins }
 public enum BiomeLandmarkKind { CanopyNursery, SalvageHold, DrownedOrrery, BeaconWell, SunkenTreasury, SporeNursery }
@@ -41,7 +41,7 @@ public sealed class BiomeCatalog
 
     static readonly Lazy<BiomeCatalog> Embedded = new(() =>
     {
-        using var resource = typeof(BiomeCatalog).Assembly.GetManifestResourceStream("OctoShoots.Core.biomes.json")
+        using var resource = typeof(BiomeCatalog).Assembly.GetManifestResourceStream("InkDeep.Core.biomes.json")
             ?? throw new InvalidOperationException("The built-in biome catalog is missing.");
         using var reader = new StreamReader(resource);
         return FromJson(reader.ReadToEnd());

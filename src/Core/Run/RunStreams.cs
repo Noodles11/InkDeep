@@ -1,6 +1,6 @@
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Core.Run;
+namespace InkDeep.Core.Run;
 
 /// <summary>
 /// Independent RNG streams derived from the run seed (2D §10). Each is created fresh from its name,

@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// Clementine (THEME-BIBLE §5.1, DESIGN-TOPDOWN §2.1), presentation only: the sim's position, nothing more.
@@ -28,7 +28,7 @@ public partial class BellView : Node3D
     const float Step = 1f / 120f;
     const int MostStrandSteps = 2;
     /// <summary>Her glow in the water (HerColor: derived from her body colour).</summary>
-    static Color Glow => OctoShoots.Game.Fx.HerColor.Glow;
+    static Color Glow => InkDeep.Game.Fx.HerColor.Glow;
 
     sealed class Strand
     {
@@ -76,6 +76,9 @@ public partial class BellView : Node3D
 
     /// <summary>How brightly she shines at this share of her HP: barely dimmer while she is well, fading fast near the end.</summary>
     static float LifeGlow(float life) => life <= 0f ? 0f : 0.3f + 0.7f * Mathf.Sqrt(life);
+    /// <summary>(0.410.0) 1 while her beam is off: only her gonads, a faint line round her bell and her tentacles' tips shine.</summary>
+    float _dark;
+    const float TipBead = 0.05f;
     float _dbgEnergy = 1f;
     bool _dbgFalloff;
     /// <summary>Her light: where it is (world), how far it reaches and how strong it is now.</summary>
@@ -89,7 +92,7 @@ public partial class BellView : Node3D
     /// The corruption a hit knocks out of her (Splatter): dark ink drops, violet-edged motes and a puff of ink mist off
     /// her bell where she was struck, as many as the hit took of her max health (SplatterPerHealth for all of it).
     /// </summary>
-    OctoShoots.Game.Fx.FxParticles _splatter = null!, _splatterGlow = null!;
+    InkDeep.Game.Fx.FxParticles _splatter = null!, _splatterGlow = null!;
     const float SplatterPerHealth = 250f;
     readonly RandomNumberGenerator _splatRng = new();
     readonly List<MeshInstance3D> _ink = new();
@@ -191,7 +194,7 @@ public partial class BellView : Node3D
                 continue;
             }
             float k = life / GhostSeconds;
-            node.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("fade"), k * k);
+            node.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("fade"), k * k);
             _ghosts[i] = (node, life);
         }
         if (!dashing || !Visible)
@@ -267,7 +270,7 @@ public partial class BellView : Node3D
         var ghost = new MeshInstance3D { Mesh = _bellMesh, MaterialOverride = _ghostMaterial, TopLevel = true, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(ghost);
         ghost.GlobalTransform = at;
-        ghost.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("fade"), 1f);
+        ghost.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("fade"), 1f);
         _ghosts.Add((ghost, GhostSeconds));
     }
 
@@ -343,7 +346,7 @@ public partial class BellView : Node3D
         _light = new OmniLight3D
         {
             LightColor = Glow, LightEnergy = BulbEnergy, OmniRange = BulbRange, OmniAttenuation = Falloff, OmniShadowMode = OmniLight3D.ShadowMode.DualParaboloid,
-            ShadowEnabled = OctoShoots.Game.Settings.ViewOptions.Shadows, ShadowBias = 0.06f, ShadowNormalBias = 1.2f,
+            ShadowEnabled = InkDeep.Game.Settings.ViewOptions.Shadows, ShadowBias = 0.06f, ShadowNormalBias = 1.2f,
             LightSize = 0.3f, ShadowBlur = 1f, LightSpecular = 0.1f, Position = new Vector3(0f, LightHeight, 0f),
         };
         _halo = new OmniLight3D { LightColor = Glow, LightEnergy = 0.5f, OmniRange = 3f, OmniAttenuation = 1.6f, ShadowEnabled = false, Position = new Vector3(0f, LightHeight, 0f) };
@@ -363,7 +366,7 @@ public partial class BellView : Node3D
         AddChild(_light);
         var sphere = new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 32, Rings = 16 };
         var shieldMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/plane_bubble.gdshader"), RenderPriority = 3 };
-        shieldMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("tint"), new Color(0.75f, 0.92f, 1f));
+        shieldMaterial.SetShaderParameter(InkDeep.Game.Fx.SN.Of("tint"), new Color(0.75f, 0.92f, 1f));
         _shieldFilm = new BubbleFilm(sphere, shieldMaterial);
         _shield = new MeshInstance3D { Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(_shield);
@@ -372,9 +375,9 @@ public partial class BellView : Node3D
         _chargeOrb = new MeshInstance3D { Mesh = new QuadMesh { Size = Vector2.One }, MaterialOverride = _chargeMaterial, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         AddChild(_chargeOrb);
         PaperActorCanvas.Track(_chargeOrb);
-        _splatter = new OctoShoots.Game.Fx.FxParticles(640, additive: false) { TopLevel = true, CanvasCombat = true };
+        _splatter = new InkDeep.Game.Fx.FxParticles(640, additive: false) { TopLevel = true, CanvasCombat = true };
         AddChild(_splatter);
-        _splatterGlow = new OctoShoots.Game.Fx.FxParticles(256, additive: true) { TopLevel = true, CanvasCombat = true };
+        _splatterGlow = new InkDeep.Game.Fx.FxParticles(256, additive: true) { TopLevel = true, CanvasCombat = true };
         AddChild(_splatterGlow);
         _inkMaterial = new StandardMaterial3D
         {
@@ -467,7 +470,7 @@ public partial class BellView : Node3D
     public void Shift(Vector3 by)
     {
         Position += by;
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_glow"), new Vector4(GlobalPosition.X, GlobalPosition.Y, GlobalPosition.Z, _glowRadius));
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("her_glow"), new Vector4(GlobalPosition.X, GlobalPosition.Y, GlobalPosition.Z, _glowRadius));
         foreach (var s in _strands)
         {
             for (int i = 0; i < s.Pos.Length; i++)
@@ -511,9 +514,6 @@ public partial class BellView : Node3D
     /// </summary>
     public bool Puppet { get; init; }
     public float Lit = 1f;
-    /// <summary>How far she is lifted in the reef's soft edge (eased), and her lift a metre deep in it.</summary>
-    float _gooLift;
-    const float GooLift = 2.2f, GooGrow = 0.35f;
     /// <summary>
     /// Whether her bell casts its light round her (her glow: the bulb, its halo, the warm pool under her). False in the
     /// crossover (PlaneOptions.Glow): her bell still shines, but her beam is her light.
@@ -524,21 +524,21 @@ public partial class BellView : Node3D
     Color? _ownGlow;
 
     /// <summary>A jelly's look on this bell and its strands only (not the shared colours every other view follows).</summary>
-    public void Wear(OctoShoots.Core.Saves.JellyLook look)
+    public void Wear(InkDeep.Core.Saves.JellyLook look)
     {
         // (Its colours its light's, as every jelly's: HerColor.Of; only its gonads' shape is its own.)
-        var (body, light, glow, tips) = OctoShoots.Game.Fx.HerColor.Of(look);
+        var (body, light, glow, tips) = InkDeep.Game.Fx.HerColor.Of(look);
         _ownGlow = glow;
         var b = new Vector4(body.R, body.G, body.B, 1f);
         var l = new Vector4(light.R, light.G, light.B, 1f);
         bool tipsSet = true;
-        int gonads = Mathf.Max(0, System.Array.IndexOf(OctoShoots.Core.Saves.JellyNames.Symbols, look.Gonads));
+        int gonads = Mathf.Max(0, System.Array.IndexOf(InkDeep.Core.Saves.JellyNames.Symbols, look.Gonads));
         PaintBell("own_body", b);
         PaintBell("own_light", l);
         _strandMaterial.SetShaderParameter("own_body", b);
         _strandMaterial.SetShaderParameter("own_light", l);
-        _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("own_tips"), new Vector4(tips.R, tips.G, tips.B, tipsSet ? 1f : 0f));
-        PaintBell(OctoShoots.Game.Fx.SN.Of("own_gonads"), gonads);
+        _strandMaterial.SetShaderParameter(InkDeep.Game.Fx.SN.Of("own_tips"), new Vector4(tips.R, tips.G, tips.B, tipsSet ? 1f : 0f));
+        PaintBell(InkDeep.Game.Fx.SN.Of("own_gonads"), gonads);
     }
 
     Color GlowNow => _ownGlow ?? Glow;
@@ -586,9 +586,7 @@ public partial class BellView : Node3D
         }
         // Split, all three are smaller; the red and the blue come out of her (from nothing to their size).
         float size = Mathf.Lerp(1f, PrismTuning.Size, _prism);
-        // (Risen over the reef's soft edge she is nearer the eye: drawn larger, up to GooGrow × at her deepest, PlaneGoo.cs.)
-        float risen = 1f + GooGrow * Mathf.Clamp(_gooLift / (GooLift * OctoShoots.Core.Plane.GooTuning.Most), 0f, 1f);
-        Scale = Vector3.One * LumenScale * (Part >= 0 ? PrismTuning.Size * Mathf.Clamp(_prism * 1.6f, 0.05f, 1f) : size * risen);
+        Scale = Vector3.One * LumenScale * (Part >= 0 ? PrismTuning.Size * Mathf.Clamp(_prism * 1.6f, 0.05f, 1f) : size);
         var vel = new Vector2(p.Velocity.X, p.Velocity.Y);
         float speed = vel.Length();
         float pace = Mathf.Clamp(speed / Mathf.Max(world.CruiseSpeed, 0.1f), 0f, 1.6f);
@@ -607,7 +605,7 @@ public partial class BellView : Node3D
         float before = _pulse;
         _pulse = Mathf.Lerp(_pulse, Contraction(_phase) * _amp, 1f - Mathf.Exp(-25f * h));
         // Tide Pulse: her bell draws in hard before each of its waves and snaps open as the wave leaves.
-        _pulse = Mathf.Max(_pulse, OctoShoots.Core.Plane.PushTuning.Contraction(p.PushTime, p.PushLength));
+        _pulse = Mathf.Max(_pulse, InkDeep.Core.Plane.PushTuning.Contraction(p.PushTime, p.PushLength));
         float pulseRate = h > 0f ? (_pulse - before) / h : 0f;
         _hurt = hit ? 1f : Mathf.MoveToward(_hurt, 0f, h * 2.2f);
         _inkGhost = Mathf.MoveToward(_inkGhost, p.DashInvulnerableTimer > 0f ? 1f : 0f, h * 10f);
@@ -624,15 +622,14 @@ public partial class BellView : Node3D
         _idle = Mathf.MoveToward(_idle, speed < 0.6f ? 1f : 0f, h * 1.2f);
         float ease = _idle * _idle * (3f - 2f * _idle);
         float bob = 0.5f * Mathf.Sin(_time * 1.1f) * ease + 0.06f * _pulse;
-        // (In the reef's soft edge she swims up against the rock: lifted the deeper she is, PlaneGoo.cs.)
-        _gooLift = Mathf.Lerp(_gooLift, world.Player.Goo * GooLift, 1f - Mathf.Exp(-10f * h));
-        Position = new Vector3(at.X, LevelMap.SwimBand + bob * (1f - DiveTurn) - DiveDepth + _gooLift, at.Y);
+        Position = new Vector3(at.X, LevelMap.SwimBand + bob * (1f - DiveTurn) - DiveDepth, at.Y);
         // She turns to face her aim, her first gonad toward it (a turn about her axis: gonad 0 sits at 45° in the bell's
         // own frame), quickly but not in a snap.
         if (p.Aim.LengthSquared() > 1e-6f)
         {
             float target = Mathf.Pi * 0.25f - Mathf.Atan2(p.Aim.Y, p.Aim.X);
-            _spin = Mathf.LerpAngle(_spin, target, 1f - Mathf.Exp(-AimTurn * h));
+            // (Whirling, she is wherever her turning has her: eased, she would trail behind it.)
+            _spin = p.WhirlPhase != WhirlPhase.None ? target : Mathf.LerpAngle(_spin, target, 1f - Mathf.Exp(-AimTurn * h));
         }
         float lean = _lean.Length();
         var tilt = lean > 1e-4f ? new Basis(new Vector3(_lean.Y, 0f, -_lean.X) / lean, lean) : Basis.Identity;
@@ -655,26 +652,31 @@ public partial class BellView : Node3D
         // as the hurt fades (_hurt 1 → 0 over ~0.45 s).
         if (_hurt > 0f) _body.Basis = _body.Basis.Scaled(Vector3.One * (1f - HurtShrink * Mathf.Sin(Mathf.Pi * Mathf.Sqrt(1f - _hurt))));
 
-        PaintBell(OctoShoots.Game.Fx.SN.Of("pulse"), _pulse);
+        PaintBell(InkDeep.Game.Fx.SN.Of("pulse"), _pulse);
         // Covered, the outline comes quickly; uncovered, it lingers a moment.
         _outline = Mathf.MoveToward(_outline, Covered ? 1f : 0f, h * (Covered ? 8f : 3f));
-        _outlineMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("pulse"), _pulse);
+        _outlineMaterial.SetShaderParameter(InkDeep.Game.Fx.SN.Of("pulse"), _pulse);
         float shown = _outline * _outline * (3f - 2f * _outline);
-        _outlineMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("shown"), shown);
+        _outlineMaterial.SetShaderParameter(InkDeep.Game.Fx.SN.Of("shown"), shown);
         if (_paperBell is not null) _paperBell.Outline = shown;
-        PaintBell(OctoShoots.Game.Fx.SN.Of("wave"), _phase < 0.55f ? _phase / 0.55f : 1.3f);
-        PaintBell(OctoShoots.Game.Fx.SN.Of("hurt"), _hurt);
-        PaintBell(OctoShoots.Game.Fx.SN.Of("ink"), _inkGhost);
+        PaintBell(InkDeep.Game.Fx.SN.Of("wave"), _phase < 0.55f ? _phase / 0.55f : 1.3f);
+        PaintBell(InkDeep.Game.Fx.SN.Of("hurt"), _hurt);
+        PaintBell(InkDeep.Game.Fx.SN.Of("ink"), _inkGhost);
         _reserve = Mathf.Min(1f, _reserve + Rekindle * h);
         // Clinging murklings drink her glow (each a little); never dark.
         float drunk = 1f - 0.1f * world.Clingers - 0.03f * world.LesserClingers;
         _breath = Mathf.Lerp(_breath, (0.85f + 0.15f * _reserve) * Mathf.Max(drunk, 0.65f), 1f - Mathf.Exp(-8f * h));
-        PaintBell(OctoShoots.Game.Fx.SN.Of("breath"), _breath * (0.35f + 0.65f * _life));
+        PaintBell(InkDeep.Game.Fx.SN.Of("breath"), _breath * (0.35f + 0.65f * _life));
         SyncVitals(world, h);
-        _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("hurt"), _hurt);
-        _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("ink"), _inkGhost);
+        // (Going out for good at the end, her light has its own way: _life.)
+        if (!Puppet && !world.Defeated) _dark = Mathf.MoveToward(_dark, world.Options.BeamOnly && !world.BeamOn ? 1f : 0f, h * 5f);
+        PaintBell(InkDeep.Game.Fx.SN.Of("dark"), _dark);
+        PaintBell(InkDeep.Game.Fx.SN.Of("lamp"), world.Options.BeamOnly ? 1f - _dark : 0f);
+        _strandMaterial.SetShaderParameter(InkDeep.Game.Fx.SN.Of("dark"), _dark);
+        _strandMaterial.SetShaderParameter(InkDeep.Game.Fx.SN.Of("hurt"), _hurt);
+        _strandMaterial.SetShaderParameter(InkDeep.Game.Fx.SN.Of("ink"), _inkGhost);
         // Lantern Pearl: her glow reaches farther, no stronger (a wider light is already a brighter one).
-        float glow = world.Run.Loadout.Stats[OctoShoots.Core.Items.Stat.Glow];
+        float glow = world.Run.Loadout.Stats[InkDeep.Core.Items.Stat.Glow];
         // Farther and brighter in the dark depths (the lantern): in the Shallows a supplement to the sun, in the Trench and
         // the Abyss about three times as strong, reaching the floor of the canyons she swims over. It always falls off as a
         // lamp's does, bright round her and dimming steadily with distance, never an even disc: what lies deeper or farther
@@ -723,11 +725,11 @@ public partial class BellView : Node3D
     /// </summary>
     void SyncGlowPool(PlaneWorld world)
     {
-        float glow = world.Run.Loadout.Stats[OctoShoots.Core.Items.Stat.Glow];
+        float glow = world.Run.Loadout.Stats[InkDeep.Core.Items.Stat.Glow];
         var at = GlobalPosition;
         _glowRadius = 3f * Mathf.Sqrt(Mathf.Max(glow, 0.1f));
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_glow"), new Vector4(at.X, at.Y, at.Z, _glowRadius));
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_glow_strength"), CastsLight ? (1f - 0.5f * DiveTurn) * (0.9f + 0.1f * _pulse) : 0f);
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("her_glow"), new Vector4(at.X, at.Y, at.Z, _glowRadius));
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("her_glow_strength"), CastsLight ? (1f - 0.5f * DiveTurn) * (0.9f + 0.1f * _pulse) : 0f);
     }
 
     float _glowRadius = 3f;
@@ -769,7 +771,7 @@ public partial class BellView : Node3D
                     PaintBell(name, c);
                     if (i < 2) _strandMaterial.SetShaderParameter(name, c);
                 }
-                PaintBell(OctoShoots.Game.Fx.SN.Of("mimic_icon"), (int)look.Icon);
+                PaintBell(InkDeep.Game.Fx.SN.Of("mimic_icon"), (int)look.Icon);
             }
             float k = Mathf.Clamp(ritual.Ritual / PearlRitual.Mimic, 0f, 1f);
             _mimic = k * k * (3f - 2f * k);
@@ -796,20 +798,20 @@ public partial class BellView : Node3D
         if (_prism > 0f)
         {
             var c = PrismColour;
-            PaintBell(OctoShoots.Game.Fx.SN.Of("mimic_c0"), c.Darkened(0.35f));
-            PaintBell(OctoShoots.Game.Fx.SN.Of("mimic_c1"), c);
-            PaintBell(OctoShoots.Game.Fx.SN.Of("mimic_c2"), c.Lightened(0.45f));
-            PaintBell(OctoShoots.Game.Fx.SN.Of("mimic_pattern"), 7);
-            _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("mimic_c0"), c.Darkened(0.2f));
-            _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("mimic_c1"), c.Lightened(0.3f));
+            PaintBell(InkDeep.Game.Fx.SN.Of("mimic_c0"), c.Darkened(0.35f));
+            PaintBell(InkDeep.Game.Fx.SN.Of("mimic_c1"), c);
+            PaintBell(InkDeep.Game.Fx.SN.Of("mimic_c2"), c.Lightened(0.45f));
+            PaintBell(InkDeep.Game.Fx.SN.Of("mimic_pattern"), 7);
+            _strandMaterial.SetShaderParameter(InkDeep.Game.Fx.SN.Of("mimic_c0"), c.Darkened(0.2f));
+            _strandMaterial.SetShaderParameter(InkDeep.Game.Fx.SN.Of("mimic_c1"), c.Lightened(0.3f));
             mimic = Mathf.Max(mimic, _prism);
             // The ritual's colours are put back when it next wears a pearl.
             _wearing = null;
         }
-        PaintBell(OctoShoots.Game.Fx.SN.Of("mimic"), mimic);
-        PaintBell(OctoShoots.Game.Fx.SN.Of("burst"), _burst);
-        _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("mimic"), mimic);
-        _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("burst"), _burst);
+        PaintBell(InkDeep.Game.Fx.SN.Of("mimic"), mimic);
+        PaintBell(InkDeep.Game.Fx.SN.Of("burst"), _burst);
+        _strandMaterial.SetShaderParameter(InkDeep.Game.Fx.SN.Of("mimic"), mimic);
+        _strandMaterial.SetShaderParameter(InkDeep.Game.Fx.SN.Of("burst"), _burst);
         // The pulse of light: her glow flares far out and falls back.
         _light.LightEnergy *= (1f + 4f * _burst + 0.4f * _mimic) * Dim;
         _light.OmniRange *= (1f + 0.8f * _burst) * (0.4f + 0.6f * Dim);
@@ -823,13 +825,13 @@ public partial class BellView : Node3D
         _light.OmniRange *= 0.55f + 0.45f * Aura;
         _halo.LightEnergy *= Mathf.Min(Aura, 1f);
         _light.Visible = _halo.Visible = CastsLight || Puppet;
-        PaintBell(OctoShoots.Game.Fx.SN.Of("glow"), Mathf.Lerp(0.28f, on, lit));
-        _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("glow"), Mathf.Lerp(0.2f, on, lit));
+        PaintBell(InkDeep.Game.Fx.SN.Of("glow"), Mathf.Lerp(0.28f, on, lit));
+        _strandMaterial.SetShaderParameter(InkDeep.Game.Fx.SN.Of("glow"), Mathf.Lerp(0.2f, on, lit));
     }
 
     public override void _ExitTree()
     {
-        if (!Puppet) RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_glow_strength"), 0f);
+        if (!Puppet) RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("her_glow_strength"), 0f);
     }
 
     /// <summary>
@@ -839,10 +841,10 @@ public partial class BellView : Node3D
     void SyncVitals(PlaneWorld world, float h)
     {
         _points = Mathf.MoveToward(_points, 0f, h * 3f);
-        PaintBell(OctoShoots.Game.Fx.SN.Of("points"), _points);
-        PaintBell(OctoShoots.Game.Fx.SN.Of("health"), 1f);
-        PaintBell(OctoShoots.Game.Fx.SN.Of("charge"), -1f);
-        PaintBell(OctoShoots.Game.Fx.SN.Of("snuff"), 0f);
+        PaintBell(InkDeep.Game.Fx.SN.Of("points"), _points);
+        PaintBell(InkDeep.Game.Fx.SN.Of("health"), 1f);
+        PaintBell(InkDeep.Game.Fx.SN.Of("charge"), -1f);
+        PaintBell(InkDeep.Game.Fx.SN.Of("snuff"), 0f);
     }
 
     /// <summary>Bubble Shield: it swells round her, shimmers, wobbles when it turns a hit, and flickers before it goes.</summary>
@@ -857,8 +859,8 @@ public partial class BellView : Node3D
         float wobble = 0.1f * _ripple * Mathf.Sin(_time * 30f);
         float r = 1.05f * (0.55f + 0.45f * _shieldShown);
         _shield.Scale = new Vector3(r * (1f + wobble), r * (1f - wobble), r * (1f + wobble)) * (1f + 0.025f * Mathf.Sin(_time * 4f));
-        _shield.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("fade"), _shieldShown * flicker);
-        _shield.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("rainbow"), 0.35f + 0.4f * _ripple);
+        _shield.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("fade"), _shieldShown * flicker);
+        _shield.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("rainbow"), 0.35f + 0.4f * _ripple);
     }
 
     /// <summary>Pearl Diver: the pearl grows in front of her as she charges it, and shimmers once it is full.</summary>
@@ -873,9 +875,9 @@ public partial class BellView : Node3D
         _chargeOrb.Position = aim * (BellRadius + 0.25f + size) + Vector3.Down * 0.1f;
         // The mote's glow reaches well past its core: a quad several times the throw's size.
         _chargeOrb.Scale = Vector3.One * size * 4f;
-        _chargeOrb.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("lantern"), 0.3f + 0.6f * k * k + (full ? 0.15f * Mathf.Sin(_time * 14f) : 0f));
-        _chargeOrb.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("warmth"), full ? 0.6f : 0.3f * k);
-        _chargeOrb.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("seed"), 1.7f);
+        _chargeOrb.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("lantern"), 0.3f + 0.6f * k * k + (full ? 0.15f * Mathf.Sin(_time * 14f) : 0f));
+        _chargeOrb.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("warmth"), full ? 0.6f : 0.3f * k);
+        _chargeOrb.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("seed"), 1.7f);
     }
 
     /// <summary>The contraction over one beat: a quick squeeze, then a slow relax that overshoots into a slight flare.</summary>
@@ -1079,8 +1081,8 @@ public partial class BellView : Node3D
         var bell = _body.GlobalTransform;
         if (!HollowMoon)
         {
-            _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("bell_centre"), bell.Origin);
-            _strandMaterial.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("bell_radius"), BellRadius * bell.Basis.Scale.X);
+            _strandMaterial.SetShaderParameter(InkDeep.Game.Fx.SN.Of("bell_centre"), bell.Origin);
+            _strandMaterial.SetShaderParameter(InkDeep.Game.Fx.SN.Of("bell_radius"), BellRadius * bell.Basis.Scale.X);
         }
         // The Moon reads one colour per ribbon. Share each pair of vertices across its neighbouring segments.
         bool indexed = HollowMoon && _paperRibbons;
@@ -1223,7 +1225,9 @@ public partial class BellView : Node3D
             float angle = along * Mathf.Pi * 4f + drift + _time * 0.6f + strand.Angle * 2f;
             twist = Mathf.Pow(Mathf.Abs(Mathf.Cos(angle)), 0.6f);
         }
-        return Mathf.Lerp(strand.RootWidth, strand.TipWidth, along) * (0.15f + 0.85f * twist);
+        // (Her beam off, a tentacle's tip is all of it that shines: it swells enough to be seen.)
+        float bead = strand.Fiber ? TipBead * _dark * Mathf.SmoothStep(0.88f, 0.97f, along) : 0f;
+        return Mathf.Lerp(strand.RootWidth, strand.TipWidth, along) * (0.15f + 0.85f * twist) + bead;
     }
 
     // ───────────────────────── ink ─────────────────────────

@@ -1,14 +1,14 @@
 using System;
 using System.IO;
 using System.Linq;
-using OctoShoots.Core.Bosses;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Run;
-using OctoShoots.Core.Saves;
+using InkDeep.Core.Bosses;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
+using InkDeep.Core.Run;
+using InkDeep.Core.Saves;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>
 /// The crossover's route (docs/proposals/CROSSOVER.md §8, Run.Biomes): two depths a biome, the dive from Depth 2 forking
@@ -129,7 +129,7 @@ public class BiomeTests
         Assert.Equal(Treasures.ShellUrn, data.InBiome(Biome.Shipwreck)?.Id);
         Assert.Equal(Treasures.OilLamp, data.InBiome(Biome.SunkenRuins)?.Id);
         // (The Oil Lamp's reach is hers for every run once found.)
-        var run = new OctoShoots.Core.Plane.PlaneRun(ItemCatalog.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "items.json"))), new Tuning());
+        var run = new InkDeep.Core.Plane.PlaneRun(ItemCatalog.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "items.json"))), new Tuning());
         run.BeginWithTreasures(new[] { Treasures.OilLamp });
         Assert.Equal(Treasures.LampReach, run.BeamReach);
         Assert.Throws<InvalidOperationException>(() => TreasureCatalog.FromJson(

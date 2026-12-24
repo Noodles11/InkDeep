@@ -1,11 +1,11 @@
 using System;
 using System.IO;
 using System.Numerics;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>
 /// The crossover's light (PlaneOptions.Glow off, BeamBurn): no glow round her, her beam her light to see by (it shows

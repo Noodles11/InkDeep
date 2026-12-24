@@ -1,10 +1,10 @@
 using System;
 using Godot;
-using OctoShoots.Game.Settings;
+using InkDeep.Game.Settings;
 
-using OctoShoots.Game.Ui;
+using InkDeep.Game.Ui;
 
-namespace OctoShoots.Game.Title;
+namespace InkDeep.Game.Title;
 
 /// <summary>Settings (proposal §4.6): the view options that exist today, reduced motion, and the controls (rebindable).</summary>
 public partial class SettingsCard : PanelContainer
@@ -138,7 +138,7 @@ public partial class SettingsCard : PanelContainer
         row.AddThemeConstantOverride("separation", 12);
         var slider = new HSlider
         {
-            MinValue = OctoShoots.Game.TopDown.CameraRig.MinZoom, MaxValue = OctoShoots.Game.TopDown.CameraRig.MaxZoom, Step = 0.05, Value = value,
+            MinValue = InkDeep.Game.TopDown.CameraRig.MinZoom, MaxValue = InkDeep.Game.TopDown.CameraRig.MaxZoom, Step = 0.05, Value = value,
             CustomMinimumSize = new Vector2(200f, 24f), SizeFlagsVertical = SizeFlags.ShrinkCenter,
         };
         var label = new Label { Text = Percent(value), CustomMinimumSize = new Vector2(52f, 0f) };

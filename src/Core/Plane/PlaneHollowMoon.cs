@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Bosses;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Saves;
+using InkDeep.Core.Bosses;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
+using InkDeep.Core.Saves;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 public enum HollowMoonAttack { Volley, Summon, Recall, MirrorVolley, MirrorSnap }
 

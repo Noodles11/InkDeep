@@ -2,13 +2,13 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Run;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>
 /// The crossover (docs/proposals/CROSSOVER.md, Run.Crossover): its levels have no havens, no leak caves or curse dens
@@ -366,7 +366,7 @@ public class CrossoverTests
     [Fact]
     public void The_first_depth_s_boss_is_Queen_Clam()
     {
-        Assert.Equal("Queen Clam", OctoShoots.Core.Bosses.BossRoster.For(TestLevels.Seed.Value, 1, 1).Name);
+        Assert.Equal("Queen Clam", InkDeep.Core.Bosses.BossRoster.For(TestLevels.Seed.Value, 1, 1).Name);
         var w = new PlaneWorld(BossMap.Value, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()));
         if (BossMap.Value.Depth == 1) Assert.Equal("Queen Clam", w.Boss!.Spec.Name);
         Assert.False(w.CanDive);

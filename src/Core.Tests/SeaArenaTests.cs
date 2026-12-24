@@ -2,15 +2,15 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Bosses;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Bosses;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Run;
 using Xunit;
-using ReefPlaces = OctoShoots.Core.Gen.TopDown.ReefPlaces;
+using ReefPlaces = InkDeep.Core.Gen.TopDown.ReefPlaces;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>An open level's boss arena in the sim (PlaneWorld.AddSeaArena): placed with its tile, moved with the window.</summary>
 public class SeaArenaTests

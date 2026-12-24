@@ -1,8 +1,8 @@
 using System;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>
 /// Where the sun reaches into the water (sunlight.gdshaderinc's sun_shadow): for every point of the sea surface, the height

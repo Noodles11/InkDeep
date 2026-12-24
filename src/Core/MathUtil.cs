@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace OctoShoots.Core;
+namespace InkDeep.Core;
 
 /// <summary>Small vector helpers. Coordinates match Godot: Y up, yaw 0 looks along -Z.</summary>
 public static class MathUtil

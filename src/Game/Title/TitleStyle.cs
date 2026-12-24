@@ -1,8 +1,8 @@
 using System;
 using Godot;
-using OctoShoots.Game.Fx;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.Title;
+namespace InkDeep.Game.Title;
 
 /// <summary>
 /// The title screen's look (docs/TITLE-MENU.md §3): pearl-white cards with a coral rim over the live sea, mint
@@ -80,8 +80,8 @@ public static class TitleStyle
 
     /// <summary>A pill button: coral (primary) or outlined (secondary), Nunito ExtraBold.</summary>
     /// <summary>A card's close button: Esc on the keyboard, the back button on a controller (its binding).</summary>
-    public static string CloseText => OctoShoots.Game.Controls.InputSetup.UsingPad
-        ? $"Close  ({OctoShoots.Game.Controls.InputSetup.Hint(OctoShoots.Game.Controls.InputSetup.MenuBack, true)})"
+    public static string CloseText => InkDeep.Game.Controls.InputSetup.UsingPad
+        ? $"Close  ({InkDeep.Game.Controls.InputSetup.Hint(InkDeep.Game.Controls.InputSetup.MenuBack, true)})"
         : "Close  (Esc)";
 
     static StyleBoxFlat Pad(StyleBoxFlat box)

@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Run;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>
 /// One kelp strand of the Kelp Forest (KelpForest.Grow): rooted on the rock under its column, standing straight up

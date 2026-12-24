@@ -1,7 +1,7 @@
 using System;
 using Godot;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>
 /// Clementine's colour, from one place: her light. The player picks no colour; every jelly's colours follow her light's
@@ -52,14 +52,14 @@ public static class HerColor
     /// A jelly's look (docs/GAME.md §9), applied at once: only her gonads' shape now (her colours are her light's: a
     /// look's old colours are not worn).
     /// </summary>
-    public static void SetLook(OctoShoots.Core.Saves.JellyLook look)
+    public static void SetLook(InkDeep.Core.Saves.JellyLook look)
     {
-        Gonads = Math.Max(0, Array.IndexOf(OctoShoots.Core.Saves.JellyNames.Symbols, look.Gonads));
+        Gonads = Math.Max(0, Array.IndexOf(InkDeep.Core.Saves.JellyNames.Symbols, look.Gonads));
         Publish();
     }
 
     /// <summary>A jelly's colours (the body, her light, the glow she casts, her tips), without wearing them: her plain light's, as every jelly's.</summary>
-    public static (Color Body, Color Light, Color Glow, Color Tips) Of(OctoShoots.Core.Saves.JellyLook look)
+    public static (Color Body, Color Light, Color Glow, Color Tips) Of(InkDeep.Core.Saves.JellyLook look)
     {
         var (body, light, tips) = FromLight(PlainLight);
         return (body, light, Shift(light, hue: 0.004f, sat: 0.65f), tips);
@@ -109,12 +109,12 @@ public static class HerColor
 
     static void Publish()
     {
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_body"), AsVector(Body));
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_light"), AsVector(Light));
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_warm"), AsVector(Warm));
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_tips"), AsVector(Tips ?? Colors.White));
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_tips_set"), Tips is null ? 0f : 1f);
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("her_gonads"), Gonads);
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("her_body"), AsVector(Body));
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("her_light"), AsVector(Light));
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("her_warm"), AsVector(Warm));
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("her_tips"), AsVector(Tips ?? Colors.White));
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("her_tips_set"), Tips is null ? 0f : 1f);
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("her_gonads"), Gonads);
         Changed?.Invoke();
     }
 

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>
 /// The level's cave (docs/archive/CAVEGEN.md, ported from tools/cavegen/cavegen.js): a chain of chambers from the start to the

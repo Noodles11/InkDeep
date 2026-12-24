@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// Her light's rhythms (docs/LIGHT-AND-GRAPH.md §12, the light grammar's third words): what happens while she holds her

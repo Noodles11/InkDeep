@@ -1,6 +1,6 @@
 using System.Linq;
 
-namespace OctoShoots.Core.Items;
+namespace InkDeep.Core.Items;
 
 /// <summary>
 /// The kinds of pearl in the light grammar (docs/proposals/LIGHT-GRAMMAR.md §2, docs/PEARLS.md): what part of her

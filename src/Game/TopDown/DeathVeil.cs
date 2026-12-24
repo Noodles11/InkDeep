@@ -1,6 +1,6 @@
 using Godot;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The screen fades to black behind a centred silhouette of Clementine, then the silhouette dissolves.
@@ -52,7 +52,7 @@ public partial class DeathVeil : Control
         _view.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
         _shape.Visible = true;
         _black.Color = Colors.Transparent;
-        _material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("shown"), 0f);
+        _material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("shown"), 0f);
         Modulate = Colors.White;
         Visible = true;
     }
@@ -95,8 +95,8 @@ public partial class DeathVeil : Control
         _eye.Far = main.Far;
         _eye.HOffset = main.HOffset;
         _eye.VOffset = main.VOffset;
-        _material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("shown"), k);
-        _material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("dissolve"), Ease((time - DissolveAt) / DissolveSeconds));
+        _material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("shown"), k);
+        _material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("dissolve"), Ease((time - DissolveAt) / DissolveSeconds));
         return false;
     }
 

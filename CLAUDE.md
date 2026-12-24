@@ -1,4 +1,4 @@
-# OctoShoots / Ink Deep: working rules
+# InkDeep: working rules
 
 Godot 4 .NET (C#). The deterministic sim lives in `src/Core` (tested with xUnit in `src/Core.Tests`), presentation in
 `src/Game`, shaders in `assets/shaders`. Design docs are in `docs/`: **GAME.md is the one current design** and lists
@@ -37,6 +37,6 @@ superseded designs (history only, never rules).
 
 ## Workflow
 
-- Run `dotnet build OctoShoots.csproj` and `dotnet test src/Core.Tests` before committing.
+- Run `dotnet build InkDeep.csproj` and `dotnet test src/Core.Tests` before committing.
 - Bump `src/Game/GameVersion.cs` with each user-visible change and keep the docs in `docs/` in step with the code:
   GAME.md and the system document the change touches. Never write rules into `docs/archive/`.

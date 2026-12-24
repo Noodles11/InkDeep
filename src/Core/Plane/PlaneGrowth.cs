@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using OctoShoots.Core.Items;
+using InkDeep.Core.Items;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// What she can grow with her light's energy (the specks she gathers, PlaneSpecks.cs): her light's characteristics (its

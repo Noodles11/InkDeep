@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 public sealed partial class PlaneWorld
 {
@@ -14,7 +14,7 @@ public sealed partial class PlaneWorld
     {
         if (strength <= 0f || aim.LengthSquared() <= 1e-6f) return aim;
 
-        var from = HerOrigin;
+        var from = Player.Position;
         var unit = Vector2.Normalize(aim);
         float minDot = MathF.Cos(AssistAngle);
         float bestScore = float.MaxValue;

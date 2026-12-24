@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>
 /// The reef walls' strata (DESIGN-TOPDOWN §4.1 stage 2), rolled once per level: the walls rise in 2–4 layers, each

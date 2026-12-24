@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Items;
+using InkDeep.Core.Run;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 public class ItemTests
 {
@@ -17,10 +17,10 @@ public class ItemTests
     [Fact]
     public void CatalogLoadsTheFullSet()
     {
-        Assert.Equal(78, Catalog.Items.Count);
+        Assert.Equal(79, Catalog.Items.Count);
         Assert.Equal(14, Catalog.Synergies.Count);
         Assert.Equal(5, Catalog.Transformations.Count);
-        Assert.Equal(12, Catalog.Items.Count(i => i.Kind == ItemKind.Active));
+        Assert.Equal(13, Catalog.Items.Count(i => i.Kind == ItemKind.Active));
     }
 
     [Fact]

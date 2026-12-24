@@ -1,6 +1,6 @@
 using System;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>How much of a threat a Murkling is to her, rated once as it buds (0.259.0): easy, normal or hard.</summary>
 public enum MurkThreat { Easy, Normal, Hard }

@@ -7,7 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
-namespace OctoShoots.Core.Saves;
+namespace InkDeep.Core.Saves;
 
 public sealed class SaveException : Exception
 {

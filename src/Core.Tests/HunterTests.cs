@@ -1,11 +1,11 @@
 using System;
 using System.IO;
 using System.Numerics;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>(0.359.0) Her light fades, and woken Murklings hunt her (docs/superpowers/specs/2026-12-18-hunters-design.md).</summary>
 public class HunterTests
@@ -83,9 +83,18 @@ public class HunterTests
     {
         var w = World(depth, fades: true);
         float hp = w.Player.Hp;
-        Step(w, PlaneWorld.TickRate);
+        Step(w, PlaneWorld.TickRate, new PlaneInput { Aim = Vector2.UnitX, Beam = true });
         float perSecond = LumenTuning.Start * LumenTuning.Hp / 300f * faster;
         Assert.Equal(perSecond, hp - w.Player.Hp, 2);
+    }
+
+    [Fact]
+    public void With_her_beam_off_her_light_does_not_fade()
+    {
+        var w = World(3, fades: true);
+        float hp = w.Player.Hp;
+        Step(w, PlaneWorld.TickRate);
+        Assert.Equal(hp, w.Player.Hp);
     }
 
     [Fact]

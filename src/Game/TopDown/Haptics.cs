@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// Controller vibration: short pulses (a hit landed or taken, a dash) and a steady hum (a water

@@ -1,8 +1,8 @@
 using System;
 using System.Numerics;
-using OctoShoots.Core.Bosses;
+using InkDeep.Core.Bosses;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 public static class OralArmSnapTuning
 {

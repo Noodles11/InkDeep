@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// Her upgrade at a light spring (0.282.0, docs/GAME.md §8 "The lumen bank"): the moment her banked lumens reach the
@@ -20,10 +20,10 @@ public partial class UpgradePopup : Control
     public bool IsOpen { get; private set; }
 
     const float FadeIn = 0.45f, FadeOut = 0.35f, PickSeconds = 1.1f, CardW = 300f, CardH = 400f, Gap = 44f;
-    static readonly Color Gold = OctoShoots.Game.Ui.DrawerStyle.Gold;
+    static readonly Color Gold = InkDeep.Game.Ui.DrawerStyle.Gold;
     static readonly Color Purple = new(0.74f, 0.58f, 1f);
     static readonly Color Text = new(0.93f, 0.95f, 0.96f);
-    static readonly Color Soft = OctoShoots.Game.Ui.DrawerStyle.Soft;
+    static readonly Color Soft = InkDeep.Game.Ui.DrawerStyle.Soft;
     static readonly Color Ink = new(0.02f, 0.02f, 0.035f);
 
     static readonly Dictionary<string, string> Lines = new()
@@ -67,7 +67,7 @@ public partial class UpgradePopup : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
-        _font = OctoShoots.Game.Title.TitleStyle.Slim;
+        _font = InkDeep.Game.Title.TitleStyle.Slim;
     }
 
     /// <summary>Shows these stats (WellTuning ids) at her levels; her place on the screen is where the chosen light goes.</summary>

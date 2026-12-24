@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 static partial class MurklingShell
 {
@@ -23,13 +23,6 @@ static partial class MurklingShell
     public static ArrayMesh PaperBackwake => _paperBackwake ??= BuildPaperBackwake();
     public static bool IsPaperShell(Mesh mesh) => mesh == _paperCircle || mesh == _paperTriangle || mesh == _paperMagnet ||
         mesh == _paperComma || mesh == _paperDivision || mesh == _paperBackwake;
-
-    public static Vector3 PaperMagnetCore(float side, float curl, float fin)
-    {
-        float s = side * Pole;
-        return (Vector3.Right * (HalfLength * s)).Lerp(MagnetBend(s).Centre, curl)
-            + Vector3.Back * (fin * Mathf.Abs(FinFlex(s).X));
-    }
 
     static ArrayMesh PaperRound(bool triangle)
     {

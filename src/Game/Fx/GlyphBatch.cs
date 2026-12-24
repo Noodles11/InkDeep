@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Game.TopDown;
+using InkDeep.Game.TopDown;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>One upload for a frame of camera-facing light or ink glyphs. The canvas only needs visible glyphs.</summary>
 sealed class GlyphBatch

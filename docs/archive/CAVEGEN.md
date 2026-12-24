@@ -42,7 +42,7 @@ the game yet. The page `tools/cavegen/index.html` (built by `tools/cavegen/build
 
 **Output** mirrors `LevelMap`: `Size`, `Samples`, `Heights`, `Start`, `Exit`, `Pois`, `Plazas` (chambers),
 `Corridors` (tunnels: Main, Side, Pass), `Shaft`, `HasBoss`. **Randomness** is the same xoshiro256** through
-SplitMix64 as `OctoShoots.Core.Rng` (with `Stream(name)`), and the noise is integer-hash value noise, so the
+SplitMix64 as `InkDeep.Core.Rng` (with `Stream(name)`), and the noise is integer-hash value noise, so the
 algorithm ports line for line to C#.
 
 On 60 test seeds (every fifth a boss level): all pass, 5,170–6,244 m² (about 5,850 on average), 90–110 m from start to

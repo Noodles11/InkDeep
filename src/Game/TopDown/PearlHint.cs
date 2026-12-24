@@ -1,7 +1,7 @@
 using Godot;
-using OctoShoots.Core.Items;
+using InkDeep.Core.Items;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// A pearl, told before she takes it, wherever it lies (in a clam room, on a shop's or the crab's stand, or loose on the

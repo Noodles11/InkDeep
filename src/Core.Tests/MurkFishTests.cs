@@ -2,11 +2,11 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>Murklings corrupting the reef's fish (docs/CORRUPTION.md, "Lesser murklings").</summary>
 public class MurkFishTests
@@ -14,7 +14,7 @@ public class MurkFishTests
     static readonly Lazy<ItemCatalog> Catalog = new(() =>
         ItemCatalog.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "items.json"))));
 
-    static readonly PlaneOptions War = new() { Corruption = true, Pufferlings = false, Boss = OctoShoots.Core.Bosses.BossGenerator.QueenClam(1UL, 1, 1) };
+    static readonly PlaneOptions War = new() { Corruption = true, Pufferlings = false, Boss = InkDeep.Core.Bosses.BossGenerator.QueenClam(1UL, 1, 1) };
 
     /// <summary>A Depth 1 reef (internal 2) at war, with a school in it; the murklings and Blotters cleared away.</summary>
     static PlaneWorld World()

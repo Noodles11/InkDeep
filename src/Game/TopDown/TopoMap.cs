@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// A topographic map of the level, drawn once the level is generated: grayscale contours from the heightfield (the
@@ -58,7 +58,7 @@ public partial class TopoMap : Control
     /// <summary>Light springs (docs/CORRUPTION.md), and whether she is bathing in one.</summary>
     public readonly List<(System.Numerics.Vector2 At, bool Bathing)> Springs = new();
     /// <summary>Copies the world's light springs onto the map (it shows no enemies and no corruption).</summary>
-    public void FillSprings(OctoShoots.Core.Plane.PlaneWorld world)
+    public void FillSprings(InkDeep.Core.Plane.PlaneWorld world)
     {
         Springs.Clear();
         // A spent spring is gone from the map too.
@@ -144,12 +144,12 @@ public partial class TopoMap : Control
         }
         // The depth's own water, and its reef rock in a stone tone (never paper white).
         var look = ReefLook.Of(map.Id);
-        _terrain.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("water_col"), look.WaterShallow);
-        _terrain.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("deep_col"), look.Murk);
-        _terrain.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("rock_col"), RockTone(look));
-        _terrain.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("heights"), ImageTexture.CreateFromImage(image));
-        _terrain.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("samples"), (float)map.Samples);
-        _terrain.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("shore"), LevelMap.BlockHeight);
+        _terrain.SetShaderParameter(InkDeep.Game.Fx.SN.Of("water_col"), look.WaterShallow);
+        _terrain.SetShaderParameter(InkDeep.Game.Fx.SN.Of("deep_col"), look.Murk);
+        _terrain.SetShaderParameter(InkDeep.Game.Fx.SN.Of("rock_col"), RockTone(look));
+        _terrain.SetShaderParameter(InkDeep.Game.Fx.SN.Of("heights"), ImageTexture.CreateFromImage(image));
+        _terrain.SetShaderParameter(InkDeep.Game.Fx.SN.Of("samples"), (float)map.Samples);
+        _terrain.SetShaderParameter(InkDeep.Game.Fx.SN.Of("shore"), LevelMap.BlockHeight);
         Extremes(map, _peaks, 8f, 14f, 1f);
         Extremes(map, _soundings, 6f, 18f, -1f);
         QueueRedraw();
@@ -198,19 +198,19 @@ public partial class TopoMap : Control
     {
         if (_map is null || !IsVisibleInTree() || Size.X < 1f) return;
         var o = Origin;
-        _terrain.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("view_origin"), new Vector2(o.X, o.Y));
-        _terrain.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("view_size"), Size / PixelsPerMetre);
-        _terrain.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("interval"), ContourInterval);
-        _terrain.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("edges_only"), EdgesOnly);
+        _terrain.SetShaderParameter(InkDeep.Game.Fx.SN.Of("view_origin"), new Vector2(o.X, o.Y));
+        _terrain.SetShaderParameter(InkDeep.Game.Fx.SN.Of("view_size"), Size / PixelsPerMetre);
+        _terrain.SetShaderParameter(InkDeep.Game.Fx.SN.Of("interval"), ContourInterval);
+        _terrain.SetShaderParameter(InkDeep.Game.Fx.SN.Of("edges_only"), EdgesOnly);
         // The fineliner and the hatching band in screen pixels, a little bolder on the larger Tab map.
         float ppm = PixelsPerMetre;
-        _terrain.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("ppm"), ppm);
-        _terrain.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("line_px"), ppm > 3f ? 2.8f : 2.2f);
-        _terrain.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("band_px"), ppm > 4f ? Mathf.Clamp(ppm * 3.2f, 14f, 26f) : 16f);
-        _terrain.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("use_fog"), Fog is not null);
-        _terrain.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("cutout"), Cutout);
-        _terrain.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("fog_rock"), FogIsRock);
-        if (Fog is not null) _terrain.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("fog"), Fog.Texture);
+        _terrain.SetShaderParameter(InkDeep.Game.Fx.SN.Of("ppm"), ppm);
+        _terrain.SetShaderParameter(InkDeep.Game.Fx.SN.Of("line_px"), ppm > 3f ? 2.8f : 2.2f);
+        _terrain.SetShaderParameter(InkDeep.Game.Fx.SN.Of("band_px"), ppm > 4f ? Mathf.Clamp(ppm * 3.2f, 14f, 26f) : 16f);
+        _terrain.SetShaderParameter(InkDeep.Game.Fx.SN.Of("use_fog"), Fog is not null);
+        _terrain.SetShaderParameter(InkDeep.Game.Fx.SN.Of("cutout"), Cutout);
+        _terrain.SetShaderParameter(InkDeep.Game.Fx.SN.Of("fog_rock"), FogIsRock);
+        if (Fog is not null) _terrain.SetShaderParameter(InkDeep.Game.Fx.SN.Of("fog"), Fog.Texture);
         QueueRedraw();
     }
 

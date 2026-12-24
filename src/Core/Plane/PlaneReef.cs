@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Saves;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Saves;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>The open reef's numbers (docs/archive/RPG-PROPOSAL.md): first guesses, tuned in play.</summary>
 public static class ReefTuning

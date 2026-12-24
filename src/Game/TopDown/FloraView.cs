@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Fx;
-using FloraKind = OctoShoots.Core.Plane.FloraKind;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Fx;
+using FloraKind = InkDeep.Core.Plane.FloraKind;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The plants that answer light (PlaneFlora.cs), drawn as the real things (CLAUDE.md: real, never cartoon):
@@ -44,7 +44,7 @@ public partial class FloraView : Node3D
     readonly List<(LightRoom Room, MeshInstance3D Orb, StandardMaterial3D Glow)> _hearts = new();
     float _time;
 
-    static StandardMaterial3D Body(Color c, float rough = 0.85f) => new() { AlbedoColor = c, Roughness = OctoShoots.Game.Fx.ArtLook.Rough(rough) };
+    static StandardMaterial3D Body(Color c, float rough = 0.85f) => new() { AlbedoColor = c, Roughness = InkDeep.Game.Fx.ArtLook.Rough(rough) };
 
     /// <summary>One halo material a colour, shared (its gradient texture was made afresh for every plant).</summary>
     static readonly Dictionary<Color, StandardMaterial3D> Halos = new();

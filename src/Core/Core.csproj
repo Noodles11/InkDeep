@@ -1,15 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
-    <RootNamespace>OctoShoots.Core</RootNamespace>
-    <AssemblyName>OctoShoots.Core</AssemblyName>
+    <RootNamespace>InkDeep.Core</RootNamespace>
+    <AssemblyName>InkDeep.Core</AssemblyName>
     <Nullable>enable</Nullable>
     <LangVersion>12</LangVersion>
     <ImplicitUsings>disable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
     <!-- The level templates: every level of every build is made by the same ones. -->
-    <EmbeddedResource Include="../../data/level_templates.json" LogicalName="OctoShoots.Core.level_templates.json" />
-    <EmbeddedResource Include="../../data/biomes.json" LogicalName="OctoShoots.Core.biomes.json" />
+    <EmbeddedResource Include="../../data/level_templates.json" LogicalName="InkDeep.Core.level_templates.json" />
+    <EmbeddedResource Include="../../data/biomes.json" LogicalName="InkDeep.Core.biomes.json" />
   </ItemGroup>
 </Project>

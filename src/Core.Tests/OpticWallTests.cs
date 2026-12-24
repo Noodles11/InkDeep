@@ -2,13 +2,13 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Run;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>Phase 2 of the lit world (PlaneOpticWalls.cs): her beam divided at walls, mirror plates, lightglass.</summary>
 public class OpticWallTests
@@ -186,7 +186,8 @@ public class OpticWallTests
             var aim = new Vector2(MathF.Cos(k * MathF.Tau / 32f), MathF.Sin(k * MathF.Tau / 32f));
             float reach = w.LineReach(start, aim, 40f, out bool hit);
             if (!hit || reach < 5f) continue;
-            // (Up against the wall that way, her beam straight into it.)
+            // (Up against the wall that way, her beam straight into it: not along it, where it lands further off.)
+            if (Vector2.Dot(Vector2.Normalize(w.Map.Gradient(start + aim * (reach + 0.2f))), aim) < 0.7f) continue;
             var at = start + aim * (reach - 0.3f);
             Hold(w, at, new PlaneInput { Beam = true, Aim = aim });
             Hold(w, at, new PlaneInput { Beam = true, Aim = aim });

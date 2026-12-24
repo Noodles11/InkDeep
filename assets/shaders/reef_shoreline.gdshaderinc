@@ -20,11 +20,14 @@ uniform vec2 line_alpha = vec2(0.04, 0.1);
 uniform vec2 line_near = vec2(2.0, 7.0);
 uniform float line_lit_px = 2.4;
 uniform float line_lit_alpha = 0.6;
-/// Her body as the line keeps clear of it (metres, her bell and a little room), how far round her the push eases off
-/// (metres), and how much thicker it grows where it is pushed.
+/// Her bell and a little room (metres): the line is not drawn over it (squeezing between rock on two sides).
 uniform float line_her_radius = 0.6;
-uniform float line_bend = 1.8;
-uniform float line_press_px = 3.5;
+/// (0.406.0) Where no light falls, round her out to dark_reach screen heights (eased in from dark_reach.x): a thin violet
+/// line (dark_px wide) and the hatching inside the rock, dark_alpha opaque, so the dark reef still reads round her.
+uniform vec3 dark_colour = vec3(0.30, 0.12, 0.78);
+uniform float dark_alpha = 0.5;
+uniform float dark_px = 1.0;
+uniform vec2 dark_reach = vec2(0.25, 0.375);
 
 // (0.285.0) The elite murklings' pulls (CameraRig.SetPulls; topdown_post's pulls): the inward waves they draw through
 // the water bend the shoreline too, the same shift the post gives what lies under it, in metres on her plane.
@@ -164,26 +167,18 @@ vec4 shoreline(vec3 world, vec3 grid_position, vec3 tile_origin, float view_heig
 	if (dot(bent, bent) > 1e-8) density = section_density(grid_position + vec3(bent.x, 0.0, bent.y) / 2.0, tile_y);
 	float gradient = max(length(slope), 1e-4);
 	float rock = density / gradient;
-	float hatch = hatched > 0.0 && rock > 0.0
-		? hatched * rock_hatch(world.xz, 1.0 / max(length(wx), 1e-6), rock / max(fwidth(rock), 1e-5)) : 0.0;
-	// Pushed back in front of her: by as much as she has come within line_her_radius of it (the field read at her
-	// own place, in this point's metres), full over her body and easing off line_bend past it.
 	float from_her = distance(world.xz, reef_player.xz);
-	float edge = rock, press = 0.0;
-	if (from_her < line_her_radius + line_bend) {
-		vec3 her_grid = vec3((reef_player.x - tile_origin.x) / 2.0, grid_position.y, (reef_player.z - tile_origin.z) / 2.0);
-		float push = max(0.0, line_her_radius + section_density(her_grid, tile_y) / gradient);
-		float reach = 1.0 - smoothstep(line_her_radius, line_her_radius + line_bend, from_her);
-		edge = rock - push * reach;
-		press = smoothstep(0.0, 0.25, push) * reach;
-	}
 	// (Its distance from the edge in pixels: the same weight at any zoom.)
-	float px = abs(edge) / max(fwidth(edge), 1e-5);
+	float px = abs(rock) / max(fwidth(rock), 1e-5);
+	// (In the dark the sheets over her cannot be seen, so there the hatching is drawn under them too: `strokes`.)
+	float strokes = (hatched > 0.0 || reef_darkness_on) && rock > 0.0
+		? rock_hatch(world.xz, 1.0 / max(length(wx), 1e-6), px) : 0.0;
+	float hatch = hatched * strokes;
 	float distance_to_wall = abs(rock);
 	float crack = crack_light(world.xz, density, rock);
 	// Outside the widest outline, reflection and secret slit, no light samples can affect this pixel.
-	float widest = max(line_px.x, line_px.y) + line_lit_px + line_press_px * press;
-	if (px >= widest * 0.5 + 1.0 && distance_to_wall >= 2.15 && crack <= 0.008 && hatch <= 0.0) discard;
+	float widest = max(line_px.x, line_px.y) + line_lit_px;
+	if (px >= widest * 0.5 + 1.0 && distance_to_wall >= 2.15 && crack <= 0.008 && strokes <= 0.0) discard;
 	vec4 point_light = vec4(0.0);
 	vec3 direct_hue = vec3(1.0);
 	float lit;
@@ -199,11 +194,15 @@ vec4 shoreline(vec3 world, vec3 grid_position, vec3 tile_origin, float view_heig
 	}
 	// Thin toward the screen's edge, plainer the closer to her; thicker still in her light.
 	float near = 1.0 - smoothstep(line_near.x, line_near.y, distance(world.xz, reef_player.xz));
-	float width = mix(line_px.x, line_px.y, near) + line_lit_px * lit + line_press_px * press;
+	float width = mix(line_px.x, line_px.y, near) + line_lit_px * lit;
 	float line = 1.0 - smoothstep(width * 0.5, width * 0.5 + 1.0, px);
-	float exposure = mix(reef_sky(world.xz), 1.0, smoothstep(0.0, 0.12, lit));
-	float ambient_line = mix(reef_near_outline(from_her) * 0.05, mix(line_alpha.x, line_alpha.y, near) + press, exposure);
+	float above = reef_from_above(world.xz);
+	float exposure = mix(above, 1.0, smoothstep(0.0, 0.12, lit));
+	float ambient_line = mix(reef_near_outline(from_her) * 0.05, mix(line_alpha.x, line_alpha.y, near), exposure);
 	float outline = max(line, 0.8 * hatch) * min(1.0, ambient_line + line_lit_alpha * lit);
+	float dark = (1.0 - smoothstep(0.0, 0.12, lit)) * (1.0 - smoothstep(0.1, 0.5, above)) * (1.0 - smoothstep(dark_reach.x, dark_reach.y, from_her / max(view_height, 1e-3)))
+		* dark_alpha * max(1.0 - smoothstep(dark_px * 0.5, dark_px * 0.5 + 1.0, px), 0.7 * strokes);
+	outline = max(outline, dark);
 	float beam_light = 0.0, other_light = 0.0, core = 0.0;
 	vec3 beam_tint = vec3(0.0);
 	if (distance_to_wall < 2.15 && gradient > 0.01) {
@@ -244,7 +243,7 @@ vec4 shoreline(vec3 world, vec3 grid_position, vec3 tile_origin, float view_heig
 	if (alpha <= 0.008) discard;
 	vec3 hue = reef_grade / max(max(reef_grade.r, max(reef_grade.g, reef_grade.b)), 1e-3) * line_hue_bright;
 	hue = mix(hue, layer_tint.rgb, layer_tint.a);
-	vec3 line_tint = mix(hue, rim_light, max(max(near * near, lit), press));
+	vec3 line_tint = mix(hue, rim_light, max(near * near, lit));
 	vec3 rim_colour = line_tint;
 	if (reef_darkness_on) {
 		line_tint = mix(line_tint, direct_hue, mix(0.64, 0.2, layer_tint.a) * lit);
@@ -253,6 +252,7 @@ vec4 shoreline(vec3 world, vec3 grid_position, vec3 tile_origin, float view_heig
 		vec3 scatter = mix(line_tint, wall_hue, 0.68 + core * 0.22);
 		rim_colour = mix(line_tint, scatter, reflection / max(outline + reflection, 1e-4));
 	}
+	rim_colour = mix(rim_colour, dark_colour, clamp(dark / max(outline, 1e-4), 0.0, 1.0));
 	vec3 colour = mix(rim_colour, mix(her_show_light, vec3(0.52, 0.76, 0.77), 0.45), crack / max(rim_alpha + crack, 1e-4));
 	return vec4(colour, alpha);
 }

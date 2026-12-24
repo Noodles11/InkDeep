@@ -1,6 +1,6 @@
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>Pearls are absorbed only when their ritual completes: steps a world through one.</summary>
 static class RitualSteps

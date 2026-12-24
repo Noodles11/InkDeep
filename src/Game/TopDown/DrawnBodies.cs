@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Plane;
 using SVec = System.Numerics.Vector2;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The creatures' bodies as drawn, seen from above, for her beam's rays in the view (0.275.0, ReefBeamField): each body's

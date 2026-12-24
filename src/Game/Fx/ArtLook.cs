@@ -1,6 +1,6 @@
 using Godot;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>
 /// The game's one art direction, the minimal reef on paper (0.268.0): the stamp roughness its plants and fish carry,

@@ -2,13 +2,13 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Run;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>Queen Clam and her arena: the battle's start, its blockade, the landing wave, the fight, and freeing her.</summary>
 public class PlaneBossTests
@@ -24,7 +24,7 @@ public class PlaneBossTests
     });
 
     /// <summary>Queen Clam (the reference roll), so these tests pin her fight.</summary>
-    static readonly PlaneOptions Queen = new() { Corruption = false, Pufferlings = true, Vases = true, Boss = OctoShoots.Core.Bosses.BossGenerator.QueenClam(1UL, 1, 1) };
+    static readonly PlaneOptions Queen = new() { Corruption = false, Pufferlings = true, Vases = true, Boss = InkDeep.Core.Bosses.BossGenerator.QueenClam(1UL, 1, 1) };
 
     static PlaneWorld World() => new(Shared.Value, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()), Queen);
 
@@ -70,7 +70,7 @@ public class PlaneBossTests
     [Fact]
     public void WithoutABlockadeSheMayLeaveTheArenaMidFight()
     {
-        var spec = OctoShoots.Core.Bosses.BossGenerator.QueenClam(1UL, 1, 1);
+        var spec = InkDeep.Core.Bosses.BossGenerator.QueenClam(1UL, 1, 1);
         spec.Blockade = false;
         var w = new PlaneWorld(Shared.Value, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()), new PlaneOptions { Corruption = false, Boss = spec });
         // A way out: open water just inside the rim and well beyond it.
@@ -121,7 +121,7 @@ public class PlaneBossTests
     [Fact]
     public void EveryDepthAfterTheFirstMeetsDrippusPrimeTougherTheDeeper()
     {
-        var bosses = Enumerable.Range(2, 5).Select(d => OctoShoots.Core.Bosses.BossRoster.For(7UL, 1, d)).ToList();
+        var bosses = Enumerable.Range(2, 5).Select(d => InkDeep.Core.Bosses.BossRoster.For(7UL, 1, d)).ToList();
         Assert.All(bosses, b => Assert.Equal("Drippus Prime", b.Name));
         Assert.All(bosses, b => Assert.True(b.Blockade));
         Assert.True(bosses[0].Hp >= DrippusTuning.Meter);

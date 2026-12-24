@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// The paths her light takes on rock (docs/LIGHT-AND-GRAPH.md §11, the light grammar's second words). Where a ray of
@@ -110,7 +110,8 @@ public sealed partial class PlaneWorld
             // Her own rays first (as HerBeams gives them), then each born ray in the order it was born.
             var parents = new List<(LightEmitter Beam, float Worth, LightHue Hue, PathWord Taken, int Bounces)>();
             float tick = BeamTick;
-            if (words != PathWord.None || optics)
+            // (Her beam run together as she whirls lands everywhere at once: no rays born of it.)
+            if ((words != PathWord.None || optics) && WhirlBlur <= 0f)
                 foreach (var (beam, shots) in HerBeams)
                     if (beam.Shining && BornOf(beam) is null) parents.Add((beam, shots / tick, RayHue(beam), PathWord.None, 0));
             if (Options.SwitchableLight && Aura.Shining && (words != PathWord.None || optics))

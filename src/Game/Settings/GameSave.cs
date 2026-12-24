@@ -1,6 +1,6 @@
-using OctoShoots.Core.Saves;
+using InkDeep.Core.Saves;
 
-namespace OctoShoots.Game.Settings;
+namespace InkDeep.Game.Settings;
 
 /// <summary>
 /// The one save the title screen and the game share: loaded once from disk, written back after changes. A review run

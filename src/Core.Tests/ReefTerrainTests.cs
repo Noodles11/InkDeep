@@ -1,8 +1,8 @@
 using System.Linq;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>The terrain port reproduces reef_generator.html exactly (reference values taken from the prototype's own code).</summary>
 public class ReefTerrainTests

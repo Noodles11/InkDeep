@@ -1,7 +1,7 @@
 using Godot;
-using OctoShoots.Game.Fx;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The dark she swims into through a cave opening and out of on the far side: the screen goes black, and while the place

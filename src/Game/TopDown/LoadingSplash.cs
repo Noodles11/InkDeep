@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Game.Fx;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// A dark screen between rooms: after the rift (what Clementine did in the room she left, and where she goes next) and

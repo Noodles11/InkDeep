@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// (0.359.0) Woken Murklings hunt her (PlaneOptions.Hunters): they no longer fall back asleep when her light leaves

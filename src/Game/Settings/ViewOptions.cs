@@ -1,8 +1,8 @@
 using System.Text.Json;
 using Godot;
-using OctoShoots.Core;
+using InkDeep.Core;
 
-namespace OctoShoots.Game.Settings;
+namespace InkDeep.Game.Settings;
 
 /// <summary>Presentation and comfort options (DESIGN-TOPDOWN §3). Not part of the simulation.</summary>
 public sealed class ViewOptions

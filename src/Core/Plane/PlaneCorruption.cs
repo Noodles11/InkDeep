@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>What a world runs with. The game uses <see cref="Default"/>; tests may run the older rules.</summary>
 public sealed class PlaneOptions
@@ -25,7 +25,7 @@ public sealed class PlaneOptions
     /// <summary>Bubble vaults rising through the water (PlaneVaults.cs); the game has none since 0.204.0, the tests still build them.</summary>
     public bool Vaults = true;
     /// <summary>The boss to meet on a boss level (null: the boss generator's for its loop and depth). Tests and debug starts name one.</summary>
-    public OctoShoots.Core.Bosses.BossSpec? Boss;
+    public InkDeep.Core.Bosses.BossSpec? Boss;
     /// <summary>
     /// The adventure (docs/ADVENTURE.md): leaks floating in the chambers fill the water with ink, the reef's fish turn
     /// in it, and the way down opens once enough leaks are sealed. The older creatures (Blightroots, Blotters,
@@ -51,7 +51,7 @@ public sealed class PlaneOptions
     public bool Elites;
     /// <summary>(0.399.0) Lesser Murklings cling to her and drink her light; off in the game (they strike and bounce off), on in the tests.</summary>
     public bool Leeches = true;
-    /// <summary>(0.359.0) Her light fades on its own (LumenTuning.FadeAt): on in the game, off in older tests.</summary>
+    /// <summary>(0.359.0) Her light fades while her beam is on (LumenTuning.FadeAt): on in the game, off in older tests.</summary>
     public bool LightFades;
     /// <summary>(0.359.0) Woken Murklings hunt her (PlaneHunters.cs): on in the game, off in older tests.</summary>
     public bool Hunters;

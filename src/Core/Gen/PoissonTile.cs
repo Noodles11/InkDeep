@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace OctoShoots.Core.Gen;
+namespace InkDeep.Core.Gen;
 
 /// <summary>
 /// Poisson disk points (Bridson's algorithm) on a square tile that wraps round on itself, so tiles laid side by side

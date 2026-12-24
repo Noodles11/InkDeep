@@ -1,10 +1,10 @@
 using System;
 using System.Linq;
 using System.Collections.Concurrent;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Run;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>Levels for the sim tests, picked by what their plan holds (plans are cheap; levels are generated once).</summary>
 static class TestLevels

@@ -1,7 +1,7 @@
 using System;
 using Godot;
 
-namespace OctoShoots.Game.Audio;
+namespace InkDeep.Game.Audio;
 
 /// <summary>
 /// The adaptive soundtrack (audio/godot_adaptive_music_setup.md; a C# port of audio/music_manager.gd), an autoload so

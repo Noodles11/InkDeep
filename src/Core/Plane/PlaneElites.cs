@@ -1,9 +1,9 @@
 using System;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Run;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>An elite Murkling's modifiers (docs/GAME.md "Elites"): one violet ring round it for each.</summary>
 [Flags]

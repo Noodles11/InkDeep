@@ -1,7 +1,7 @@
 using Godot;
-using OctoShoots.Game.Fx;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>Shares the visible solid surfaces with canvas actors in rooms whose terrain is still spatial.</summary>
 internal partial class PaperSceneDepth : CompositorEffect

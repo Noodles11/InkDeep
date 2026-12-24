@@ -19,7 +19,7 @@ TopDownMain drives the frame pass (`passage_frame` uniform `overlay`), the sim's
 - Offer: 3 distinct stats not at `WellTuning.MostLevel` (5); the last upgraded weighs 3×; fewer when fewer remain.
 - Card: current value purple, next gold. Bar: gold fill, purple track.
 - Overlay: ~0.6 s in, ~0.4 s out; HUD sharp; no menu panel, soft radial shadow.
-- Version 0.282.0; GAME.md + DESIGN-TOPDOWN.md updated; `dotnet build OctoShoots.csproj` and `dotnet test src/Core.Tests` green.
+- Version 0.282.0; GAME.md + DESIGN-TOPDOWN.md updated; `dotnet build InkDeep.csproj` and `dotnet test src/Core.Tests` green.
 
 ## Review Focus
 

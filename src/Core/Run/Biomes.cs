@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using OctoShoots.Core.Creatures;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Creatures;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Core.Run;
+namespace InkDeep.Core.Run;
 
 /// <summary>The crossover's biomes (docs/proposals/CROSSOVER.md §8): one a depth, two at a branch.</summary>
 public enum Biome { SunlitReef, KelpForest, Shipwreck, SunkenRuins, AlienWreckage, DrownedTemple, Atlantis }

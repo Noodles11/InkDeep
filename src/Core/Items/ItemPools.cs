@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace OctoShoots.Core.Items;
+namespace InkDeep.Core.Items;
 
 /// <summary>
 /// Weighted, seeded draws from an item pool (2D §9.2). Each room draws from its own RNG stream

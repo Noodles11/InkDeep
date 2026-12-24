@@ -1,9 +1,9 @@
 using System;
 using Godot;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Plane;
 using SVec = System.Numerics.Vector2;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>
 /// Bakes the same water velocity strokes that carry nearby bodies into the refraction texture. The stamping runs on a

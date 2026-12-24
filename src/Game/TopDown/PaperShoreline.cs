@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>Native 2D shoreline tiles under the camera's final water frame and HUD.</summary>
 public partial class PaperShoreline : CanvasLayer

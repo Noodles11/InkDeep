@@ -1,8 +1,8 @@
 using System;
 using System.Numerics;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Run;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// Corrupted traits (docs/proposals/LIGHT-WORLD.md §8, phase 5): the Leak's murklings taking on the same physics as

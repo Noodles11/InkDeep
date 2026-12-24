@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// The Inkwarden (docs/CORRUPTION.md): a corrupted sea anemone that shelters its kin as an anemone shelters clownfish.

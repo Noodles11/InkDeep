@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Controls;
-using OctoShoots.Game.Ui;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Controls;
+using InkDeep.Game.Ui;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The upgrade drawer (docs/GAME.md, PlaneGrowth.cs): at a light spring, her light's energy laid on what she would grow.

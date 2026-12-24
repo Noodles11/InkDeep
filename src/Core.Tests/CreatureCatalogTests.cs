@@ -1,9 +1,9 @@
 using System;
 using System.IO;
-using OctoShoots.Core.Creatures;
+using InkDeep.Core.Creatures;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>creatures.json: the Depth 1 creatures' numbers, waiting to be ported onto the plane.</summary>
 public class CreatureCatalogTests

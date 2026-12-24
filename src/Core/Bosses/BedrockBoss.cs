@@ -1,8 +1,8 @@
 using System;
 using System.Numerics;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Run;
 
-namespace OctoShoots.Core.Bosses;
+namespace InkDeep.Core.Bosses;
 
 /// <summary>The final boss and the arm paths shared by its contact tests and its rig.</summary>
 public static class BedrockBoss

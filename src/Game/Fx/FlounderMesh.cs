@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>
 /// The flounder's body (docs/ADVENTURE.md §4), baked once: a flat oval, domed a little on top and flat beneath, its fin

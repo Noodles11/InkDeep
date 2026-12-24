@@ -1,6 +1,6 @@
 using System;
 
-namespace OctoShoots.Core.Items;
+namespace InkDeep.Core.Items;
 
 /// <summary>
 /// What her luck does (docs/PEARLS.md, "Luck"), per point, each capped: an extra clam room on a level,
@@ -29,7 +29,7 @@ public static class LuckTuning
 
     /// <summary>Whether this reef level holds a second pearl clam (its own roll, apart from the level's streams).</summary>
     public static bool SecondClam(ulong seed, int depth, float luck) =>
-        new OctoShoots.Core.Rng(seed ^ 0x5EC0_C1A3UL ^ ((ulong)depth << 40)).NextFloat() < SecondClamChance(luck);
+        new InkDeep.Core.Rng(seed ^ 0x5EC0_C1A3UL ^ ((ulong)depth << 40)).NextFloat() < SecondClamChance(luck);
     public static float ShellChance(float luck) => Math.Clamp(Shell * luck, 0f, ShellMax);
     public static float SpringBonus(float luck) => Math.Clamp(Spring * luck, 0f, SpringMax);
     public static float SpringPool(float luck) => Math.Clamp(Pool * luck, 0f, PoolMax);

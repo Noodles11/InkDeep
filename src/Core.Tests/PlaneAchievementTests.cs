@@ -2,13 +2,13 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Saves;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Saves;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>Achievements: the data, the gating of their pearls, each condition, and the five pearls they unlock.</summary>
 public class PlaneAchievementTests
@@ -32,11 +32,11 @@ public class PlaneAchievementTests
     public void AnAchievementMayBeEarnedWithoutLockingAPearl()
     {
         var all = Catalog.Value.All;
-        Assert.Equal(new[] { Achievements.BigBubbleEnergy, Achievements.BubbleBath, Achievements.ShuckedInFifteen, Achievements.Untouchable, Achievements.HermitHoarder },
+        Assert.Equal(new[] { Achievements.BigBubbleEnergy, Achievements.BubbleBath, Achievements.ShuckedInFifteen, Achievements.Untouchable, Achievements.HermitHoarder, Achievements.SpinCycle },
             all.Select(a => a.Id));
         Assert.Empty(all.Single(a => a.Id == Achievements.BubbleBath).Pearl);
         var rewards = all.Where(a => a.Pearl.Length > 0).ToArray();
-        Assert.Equal(4, rewards.Select(a => a.Pearl).Distinct().Count());
+        Assert.Equal(5, rewards.Select(a => a.Pearl).Distinct().Count());
         foreach (var a in rewards)
         {
             Assert.Contains(a.Pearl, PlaneRun.PortedPearls);

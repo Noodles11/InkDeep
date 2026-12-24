@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// The reef's charge stones (docs/LIGHT-AND-GRAPH.md §2.5): small clusters of coloured crystal shards set in the walls,
@@ -112,7 +112,7 @@ public sealed partial class PlaneWorld
         for (int placed = 0; tries > 0 && placed < want; tries--)
         {
             var p = new Vector2(rng.Range(lo.X, hi.X), rng.Range(lo.Y, hi.Y));
-            if (Map.ReservesSecret(p) || !Map.IsOpen(p) || Map.InShaft(p, 4f) || Vector2.Distance(p, FeatureStart) < ChargeStoneTuning.FromStart) continue;
+            if (Map.Reserved(p) || !Map.IsOpen(p) || Map.InShaft(p, 4f) || Vector2.Distance(p, FeatureStart) < ChargeStoneTuning.FromStart) continue;
             // A wall just beside it, at her plane: the charge stone is set in its face.
             float a = rng.Range(0f, MathF.Tau);
             Vector2? into = null;

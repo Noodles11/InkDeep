@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>
 /// The crossover's template caves (docs/proposals/CROSSOVER.md §2): a grid of cells, a Spelunky-style walk from one
@@ -53,7 +53,7 @@ public sealed partial class CaveLayout
     /// those that live in a cave take a room cell, the rest a POI mark; one that finds no room or mark is left out.
     /// <paramref name="boss"/>: a boss level, whose walk ends in the boss's arena (its exit), a 2 × 2 block of cells.
     /// </summary>
-    public static (CaveLayout? Layout, string? Why) FromTemplates(Rng rng, IReadOnlyList<PoiKind> kinds, Func<PoiKind, float> radius, bool boss = false, OctoShoots.Core.Run.Biome biome = OctoShoots.Core.Run.Biome.SunlitReef)
+    public static (CaveLayout? Layout, string? Why) FromTemplates(Rng rng, IReadOnlyList<PoiKind> kinds, Func<PoiKind, float> radius, bool boss = false, InkDeep.Core.Run.Biome biome = InkDeep.Core.Run.Biome.SunlitReef)
     {
         string why = "no layout";
         for (int t = 0; t < TemplateTries; t++)
@@ -67,7 +67,7 @@ public sealed partial class CaveLayout
 
     enum Use { None, Path, Side, Room, Arena }
 
-    static (CaveLayout? Layout, string? Why) TryTemplates(Rng rng, IReadOnlyList<PoiKind> kinds, Func<PoiKind, float> radius, bool boss, OctoShoots.Core.Run.Biome biome)
+    static (CaveLayout? Layout, string? Why) TryTemplates(Rng rng, IReadOnlyList<PoiKind> kinds, Func<PoiKind, float> radius, bool boss, InkDeep.Core.Run.Biome biome)
     {
         const int C = Cells, CS = CaveTemplates.Cell;
         var use = new Use[C * C];

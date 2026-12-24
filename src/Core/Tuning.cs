@@ -2,7 +2,7 @@ using System;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace OctoShoots.Core;
+namespace InkDeep.Core;
 
 /// <summary>Marks a field as live-tunable in the debug panel.</summary>
 [AttributeUsage(AttributeTargets.Field)]

@@ -1,6 +1,6 @@
 using Godot;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>
 /// Tiny motes on layers over her plane (0.304.0, water_motes.gdshader): the flat view has no parallax of its own, so

@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Run;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Run;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>What a reef of the dive's graph looks like on a hole's rim and the chart (docs/LIGHT-AND-GRAPH.md §6.3).</summary>
 public static class ReefKinds
@@ -192,7 +192,7 @@ public partial class HoleView : Node3D
     {
         Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = 0.0016f, FontSize = 32,
         OutlineSize = 12, OutlineModulate = new Color(0.02f, 0.02f, 0.03f, 0.9f), NoDepthTest = true, Shaded = false,
-        RenderPriority = 4, OutlineRenderPriority = 3, Font = OctoShoots.Game.Title.TitleStyle.Slim,
+        RenderPriority = 4, OutlineRenderPriority = 3, Font = InkDeep.Game.Title.TitleStyle.Slim,
     };
 
     /// <summary>

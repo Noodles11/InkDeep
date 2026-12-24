@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The pufferlings on screen (docs/archive/PUFFERLING-PROPOSAL.md), presentation only: every corrupted one (the plane's mobs) and
@@ -120,7 +120,7 @@ public partial class PufferlingView : Node3D
             pivot.AddChild(new MeshInstance3D { Mesh = _stringMesh, MaterialOverride = _stringMaterial, Position = new Vector3(-0.06f, -0.06f, 0f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
             pivot.AddChild(new MeshInstance3D { Mesh = _tagMesh, MaterialOverride = _tagMaterial, Position = new Vector3(-0.1f, -0.14f, 0f), Name = "Tag" });
         }
-        body.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("pattern"), (fish.Id * 0.137f) % 1f);
+        body.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("pattern"), (fish.Id * 0.137f) % 1f);
         return fish;
     }
 
@@ -188,14 +188,14 @@ public partial class PufferlingView : Node3D
         f.Root.Basis = new Basis(Vector3.Up, f.Yaw) * new Basis(Vector3.Right, f.Roll) * new Basis(Vector3.Back, -0.06f * f.Swim * (1f - f.Inflate));
         float turn = Mathf.Clamp(s.TurnRate / 2.1f, -1f, 1f);
         var body = f.Body;
-        body.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("inflate"), f.Inflate);
-        body.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("spines"), spines);
-        body.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("swim"), f.Swim);
-        body.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("tail_phase"), f.TailPhase);
-        body.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("fin_phase"), f.FinPhase);
-        body.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("turn"), turn);
-        body.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("corrupt"), corrupt);
-        body.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("flash"), flash);
+        body.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("inflate"), f.Inflate);
+        body.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("spines"), spines);
+        body.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("swim"), f.Swim);
+        body.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("tail_phase"), f.TailPhase);
+        body.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("fin_phase"), f.FinPhase);
+        body.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("turn"), turn);
+        body.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("corrupt"), corrupt);
+        body.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("flash"), flash);
         // The tag rides the tail fin as the shader sweeps it (pufferling.gdshader's tail and wiggle), dangling on its string.
         if (f.HasTag)
         {

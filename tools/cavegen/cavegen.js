@@ -4,7 +4,7 @@
 // (6000 m², ±15%). The result mirrors the game's LevelMap: a 1 m height grid (open water ≤ 0, rock above), places
 // (Pois), chambers (Plazas), tunnels (Corridors) and the shaft.
 //
-// Written to be ported line for line to C# (src/Core): the same xoshiro256** generator as OctoShoots.Core.Rng, integer
+// Written to be ported line for line to C# (src/Core): the same xoshiro256** generator as InkDeep.Core.Rng, integer
 // hash noise, and no library calls beyond basic math.
 (function (root) {
   'use strict';
@@ -37,7 +37,7 @@
   const PoiKind = { Start: 'Start', ShellCache: 'ShellCache', Exit: 'Exit', Shop: 'Shop', Secret: 'Secret', CurseDen: 'CurseDen', TreasureCave: 'TreasureCave', Ambush: 'Ambush' };
   const PlaceRadius = { Shop: 6, TreasureCave: 7, Secret: 5, CurseDen: 7, ShellCache: 5, Ambush: 9 };
 
-  // ─────────────────────────── random: xoshiro256** through SplitMix64 (OctoShoots.Core.Rng) ───────────────────────────
+  // ─────────────────────────── random: xoshiro256** through SplitMix64 (InkDeep.Core.Rng) ───────────────────────────
 
   const M64 = (1n << 64n) - 1n;
   function splitMix(state) {

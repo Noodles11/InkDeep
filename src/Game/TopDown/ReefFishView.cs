@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The reef fish on screen (docs/archive/REEF-FISH-PROPOSAL.md §4), presentation only: a MultiMesh per school, per anemone's
@@ -77,12 +77,12 @@ public partial class ReefFishView : Node3D
         {
             var st = Styles[k];
             var material = new ShaderMaterial { Shader = shader };
-            material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("kind"), k);
-            material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("body_length"), st.Spec.Length);
-            material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("waves"), st.Waves);
-            material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("wave_amp"), st.WaveAmp);
-            material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("tail_amp"), st.TailAmp);
-            material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("fin_amp"), st.FinAmp);
+            material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("kind"), k);
+            material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("body_length"), st.Spec.Length);
+            material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("waves"), st.Waves);
+            material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("wave_amp"), st.WaveAmp);
+            material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("tail_amp"), st.TailAmp);
+            material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("fin_amp"), st.FinAmp);
             material.SetShaderParameter(SN.Of("paper_fish"), _planar);
             _materials[k] = material;
             var body = ReefFishMeshes.Build(st.Spec);
@@ -90,7 +90,7 @@ public partial class ReefFishView : Node3D
             if (_planar) body.Dispose();
         }
         _anemone = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/anemone.gdshader") };
-        _anemone.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("tip_color"), new Color(0.97f, 0.9f, 0.72f));
+        _anemone.SetShaderParameter(InkDeep.Game.Fx.SN.Of("tip_color"), new Color(0.97f, 0.9f, 0.72f));
         _anemoneMesh = ReefMeshes.Anemone();
     }
 

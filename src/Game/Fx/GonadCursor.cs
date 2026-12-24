@@ -1,6 +1,6 @@
 using Godot;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>
 /// The title pointer and loading emblem, with its hot spot at the center.

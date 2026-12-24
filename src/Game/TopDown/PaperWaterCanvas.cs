@@ -1,8 +1,8 @@
 using System;
 using Godot;
-using OctoShoots.Game.Fx;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>Composes the paper sheets and their light on a GPU-only 2D target, before legacy actors are composited.</summary>
 public partial class PaperWaterCanvas : SubViewport

@@ -1,9 +1,9 @@
 using System;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Bosses;
+using InkDeep.Core.Bosses;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// Drippus Prime's numbers (docs/CORRUPTION.md, "Drippus Prime"): a murkling prime grown huge, whose every birth costs

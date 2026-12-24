@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace OctoShoots.Core.Creatures;
+namespace InkDeep.Core.Creatures;
 
 /// <summary>The Depth 1 creature kinds (DEPTH1-BESTIARY): the level's spawn table names them; creatures.json tunes them.</summary>
 public enum EnemyKind { Lanternfish, ClownNinja, SpanishDancer, Pufferling, Barracuda, MoonJelly, SeaUrchin, Crabby, Moray }

@@ -3,13 +3,13 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Run;
 using Xunit;
-using ReefPlaces = OctoShoots.Core.Gen.TopDown.ReefPlaces;
+using ReefPlaces = InkDeep.Core.Gen.TopDown.ReefPlaces;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 public class OpenSeaTests
 {
@@ -89,7 +89,7 @@ public class OpenSeaTests
     [Fact]
     public void Only_the_arrival_clam_holds_a_pearl_even_when_traps_stream_in_first()
     {
-        var catalog = OctoShoots.Core.Items.ItemCatalog.FromJson(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "data", "items.json")));
+        var catalog = InkDeep.Core.Items.ItemCatalog.FromJson(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "data", "items.json")));
         var map = new LevelMap { Templated = true, Seed = 7 };
         var origin = new Vector2(-54f, -54f);
         map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = new Vector2(55f), Radius = 6f });
@@ -119,7 +119,7 @@ public class OpenSeaTests
     [Fact]
     public void A_place_comes_into_the_sim_whole_and_keeps_its_place_in_the_sea_as_the_window_moves()
     {
-        var catalog = OctoShoots.Core.Items.ItemCatalog.FromJson(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "data", "items.json")));
+        var catalog = InkDeep.Core.Items.ItemCatalog.FromJson(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "data", "items.json")));
         var map = new LevelMap { Templated = true, Seed = 7 };
         var origin = new Vector2(-54f, -54f);
         map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = new Vector2(55f), Radius = 6f });
@@ -154,7 +154,7 @@ public class OpenSeaTests
     [Fact]
     public void A_tiles_fish_come_with_it_and_go_once_the_window_leaves_them()
     {
-        var catalog = OctoShoots.Core.Items.ItemCatalog.FromJson(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "data", "items.json")));
+        var catalog = InkDeep.Core.Items.ItemCatalog.FromJson(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "data", "items.json")));
         var map = new LevelMap { Templated = true, Seed = 7 };
         var origin = new Vector2(-54f, -54f);
         map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = new Vector2(55f), Radius = 6f });
@@ -207,7 +207,7 @@ public class OpenSeaTests
     [Fact]
     public void Its_murklings_and_specks_keep_to_the_window_and_gathered_specks_never_come_back()
     {
-        var catalog = OctoShoots.Core.Items.ItemCatalog.FromJson(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "data", "items.json")));
+        var catalog = InkDeep.Core.Items.ItemCatalog.FromJson(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "data", "items.json")));
         var map = new LevelMap { Templated = true, Seed = 7, Menace = 0.5f };
         var origin = new Vector2(-54f, -54f);
         map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = new Vector2(55f), Radius = 6f });
@@ -238,7 +238,7 @@ public class OpenSeaTests
     [Fact]
     public void Its_light_features_leave_with_their_tile_and_come_back_as_she_left_them()
     {
-        var catalog = OctoShoots.Core.Items.ItemCatalog.FromJson(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "data", "items.json")));
+        var catalog = InkDeep.Core.Items.ItemCatalog.FromJson(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "data", "items.json")));
         var map = new LevelMap { Templated = true, Seed = 7 };
         var origin = new Vector2(-54f, -54f);
         map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = new Vector2(55f), Radius = 6f });

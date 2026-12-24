@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Bosses;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Bosses;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// The arena every boss shares (DESIGN-TOPDOWN §6.4), and Queen Clam's own hand-tuned numbers — the reference roll of the

@@ -1,6 +1,6 @@
 using Godot;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// Her light going out (docs/LIGHT-AND-GRAPH.md §2.1; the Theme Bible's freed, not killed): when her light is

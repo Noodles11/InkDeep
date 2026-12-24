@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// Blotters on screen (docs/CORRUPTION.md): hermit crabs the corruption took over. A huge round shell of ink like a
@@ -80,13 +80,13 @@ public partial class BlightView
             if (!_bombs.TryGetValue(bomb, out var view))
             {
                 var ball = new MeshInstance3D { Mesh = _sphere, MaterialOverride = _orb, Scale = Vector3.One * 0.32f, CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
-                ball.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("ember"), 0.08f);
-                ball.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("wobble"), 1.4f);
-                ball.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("seed"), bomb.From.X * 0.3f);
-                ball.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("skin"), Kin.Skin(Kin.Blotter, 0.85f));
-                ball.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("ember_tint"), Kin.Tint(Kin.Blotter));
+                ball.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("ember"), 0.08f);
+                ball.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("wobble"), 1.4f);
+                ball.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("seed"), bomb.From.X * 0.3f);
+                ball.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("skin"), Kin.Skin(Kin.Blotter, 0.85f));
+                ball.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("ember_tint"), Kin.Tint(Kin.Blotter));
                 var mark = new MeshInstance3D { Mesh = _quad, MaterialOverride = _ring, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-                mark.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("seed"), bomb.To.Y * 0.2f);
+                mark.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("seed"), bomb.To.Y * 0.2f);
                 AddChild(ball);
                 AddChild(mark);
                 _bombs[bomb] = view = (ball, mark);
@@ -103,8 +103,8 @@ public partial class BlightView
             float r = BlotterTuning.SplashRadius * (1.25f - 0.25f * t);
             view.Mark.Position = new Vector3(bomb.To.X, Floor(bomb.To) + 0.07f, bomb.To.Y);
             view.Mark.Scale = new Vector3(r, 1f, r);
-            view.Mark.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("tint"), new Color(0.45f, 0.18f, 0.02f, 0.35f + 0.5f * t));
-            view.Mark.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("width"), 0.12f + 0.1f * t);
+            view.Mark.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("tint"), new Color(0.45f, 0.18f, 0.02f, 0.35f + 0.5f * t));
+            view.Mark.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("width"), 0.12f + 0.1f * t);
         }
     }
 
@@ -181,10 +181,10 @@ public partial class BlightView
     MeshInstance3D Part(Node3D parent, Mesh mesh, Color skin, float ember = 0f, float seed = 0f, ShaderMaterial? material = null)
     {
         var m = new MeshInstance3D { Mesh = mesh, MaterialOverride = material ?? _orb, CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
-        m.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("ember"), ember);
-        m.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("wobble"), 0f);
-        m.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("seed"), seed);
-        m.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("skin"), skin);
+        m.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("ember"), ember);
+        m.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("wobble"), 0f);
+        m.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("seed"), seed);
+        m.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("skin"), skin);
         parent.AddChild(m);
         return m;
     }
@@ -223,7 +223,7 @@ public partial class BlightView
             crab.Stalks[i] = CrabPart(node, _strut);
             crab.Eyes[i] = Part(node, _sphere, new Color(0f, 0f, 0f, 0f), 1.2f, seed, _sacMat);
             crab.Eyes[i].Scale = Vector3.One * 0.065f;
-            crab.Eyes[i].SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("ember_tint"), Kin.Tint(new Color(1f, 0.75f, 0.2f)));
+            crab.Eyes[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("ember_tint"), Kin.Tint(new Color(1f, 0.75f, 0.2f)));
         }
         // Four legs, two each side, each an upper and a lower strut.
         crab.Legs = new MeshInstance3D[8];
@@ -283,7 +283,7 @@ public partial class BlightView
         node.AddChild(pivot);
         _shellMesh ??= ShellMesh();
         var shell = Part(pivot, _shellMesh, Kin.Skin(Kin.Blotter, 0.75f), 0.12f, b.Seed);
-        shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("wobble"), 0.35f);
+        shell.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("wobble"), 0.35f);
         var crab = MakeCrab(node, b.Seed);
         return new Hermit { Node = node, Pivot = pivot, Shell = shell, Crab = crab, Last = b.Position, LastBomb = b.BombTimer };
     }
@@ -345,8 +345,8 @@ public partial class BlightView
             h.Pivot.Position = new Vector3(0f, (bottom + ShellBelow * sy + bob) * rise + floor * (1f - rise), 0f);
             h.Pivot.Rotation = new Vector3(0.03f * Mathf.Sin(h.Walk * 0.5f), twist, 0.045f * Mathf.Sin(h.Walk * 0.5f + 1.3f));
             h.Pivot.Scale = new Vector3(sx, sy, sx) * Mathf.Max(rise, 0.01f);
-            h.Shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("swell"), swell);
-            h.Shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("ember"), 0.12f + 0.5f * swell);
+            h.Shell.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("swell"), swell);
+            h.Shell.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("ember"), 0.12f + 0.5f * swell);
 
             // The crab, poking out of the shell's mouth at its front.
             h.Crab.Node.Visible = rise > 0.8f;

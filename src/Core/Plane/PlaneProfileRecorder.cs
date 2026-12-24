@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Saves;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Saves;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// Writes a run into the profile: the statistics, each pearl's and creature's record, and what ended the run. It reads
@@ -64,8 +64,8 @@ public sealed class PlaneProfileRecorder
     {
         DamageSource.PufferNeedle or DamageSource.PufferSpines => MobId,
         DamageSource.BossPearl or DamageSource.RoyalPearl or DamageSource.BossSnap or DamageSource.BossContact => QueenClamId,
-        DamageSource.BossTentacle => OctoShoots.Core.Bosses.BedrockBoss.Id,
-        DamageSource.HollowMoon => OctoShoots.Core.Bosses.HollowMoonBoss.Id,
+        DamageSource.BossTentacle => InkDeep.Core.Bosses.BedrockBoss.Id,
+        DamageSource.HollowMoon => InkDeep.Core.Bosses.HollowMoonBoss.Id,
         _ => null,
     };
 
@@ -102,8 +102,8 @@ public sealed class PlaneProfileRecorder
     public void Observe(PlaneWorld world)
     {
         var s = Profile.Stats;
-        string bossId = world.Boss?.HollowMoon is not null ? OctoShoots.Core.Bosses.HollowMoonBoss.Id
-            : world.Map.FinalArena ? OctoShoots.Core.Bosses.BedrockBoss.Id : QueenClamId;
+        string bossId = world.Boss?.HollowMoon is not null ? InkDeep.Core.Bosses.HollowMoonBoss.Id
+            : world.Map.FinalArena ? InkDeep.Core.Bosses.BedrockBoss.Id : QueenClamId;
         if (!world.Defeated) s.PlaySeconds += PlaneWorld.Dt;
         foreach (string id in world.Discoveries)
             if (!Knows(Profile, id) && Profile.Discovered.Add(id)) _newEntries.Add(id);

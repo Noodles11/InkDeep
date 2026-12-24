@@ -1,9 +1,9 @@
 using System;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 public class ReefSurfaceTests
 {

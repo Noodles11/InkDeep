@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The clams (PlaneClams.cs) and every pearl's light. A clam is a giant clam lying shut on the path, three times the
@@ -89,7 +89,13 @@ public partial class ClamRoomView : Node3D
         tint = Gold;
         if (world.Run.Catalog?.TryGet(pearl.ItemId, out var item) != true) return;
         tint = PearlLight.Mean(item);
-        var look = item.Pearl ?? new OctoShoots.Core.Items.PearlLook { Colors = { "#ffffff" } };
+        Colour(item, m);
+    }
+
+    /// <summary>A pearl's colours and its seed on a material that shines its pattern (pearl_glow.gdshaderinc).</summary>
+    internal static void Colour(InkDeep.Core.Items.ItemDef item, ShaderMaterial m)
+    {
+        var look = item.Pearl ?? new InkDeep.Core.Items.PearlLook { Colors = { "#ffffff" } };
         m.SetShaderParameter(SN.Of("glow_c0"), Color.FromHtml(look.Colors[0]));
         m.SetShaderParameter(SN.Of("glow_c1"), Color.FromHtml(look.Colors[System.Math.Min(1, look.Colors.Count - 1)]));
         m.SetShaderParameter(SN.Of("glow_c2"), Color.FromHtml(look.Colors[^1]));
@@ -169,7 +175,7 @@ public partial class ClamRoomView : Node3D
             c.Inner = new SpotLight3D
             {
                 LightColor = c.Tint, LightEnergy = 0f, SpotRange = ClamReach * 0.7f, SpotAngle = 60f, SpotAngleAttenuation = 1.4f, Visible = false,
-                ShadowEnabled = OctoShoots.Game.Settings.ViewOptions.Shadows, ShadowBias = 0.08f, ShadowBlur = 1.5f,
+                ShadowEnabled = InkDeep.Game.Settings.ViewOptions.Shadows, ShadowBias = 0.08f, ShadowBlur = 1.5f,
                 Position = new Vector3(at.X, RestHeight + 0.2f, at.Y),
             };
             root.AddChild(c.Inner);

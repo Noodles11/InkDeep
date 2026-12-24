@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// Lumens, her one resource (0.159.0): she is made of light, so everything she does is paid from one pool, her health,
@@ -31,7 +31,7 @@ public static class LumenTuning
     /// <summary>A light source's charge (four plain shots' worth a second), and a fountain's, and what a fountain holds.</summary>
     public const float Source = 4f * Shot, Fountain = 0.25f, FountainPool = 0.5f;
 
-    /// <summary>(0.359.0) Her light's own fade (PlaneOptions.LightFades): her starting light gone in FadeSeconds on Depth
+    /// <summary>(0.359.0) Her light's own fade while her beam is on (PlaneOptions.LightFades): her starting light gone in FadeSeconds on Depth
     /// 1, FadePerDepth faster each depth below, lumens a second.</summary>
     public const float FadeSeconds = 300f, FadePerDepth = 0.1f;
     public static float FadeAt(int depth) => Start / FadeSeconds * (1f + FadePerDepth * Math.Max(depth - 1, 0));
@@ -117,8 +117,9 @@ public sealed partial class PlaneWorld
         // Her beam drinks only while it lights a creature of the ink (0.204.0); lighting rock or water is free.
         if (BeamOn) { if (BeamOnMob) Spend(LumenTuning.Beam * Dt, Options.BeamOnly ? LumenTuning.BeamReserve * LumenTuning.Hp : 0f); }
         else if (Aura.Shining && !Options.LightFades) Spend(LumenTuning.Glow * Dt);
-        // (0.359.0) Her light fades on its own, beam or no beam: gathering is how she lives (not where the sea is barren).
-        if (Options.LightFades && !Map.Barren) Spend(LumenTuning.FadeAt(Map.Depth) * Dt);
+        // (0.359.0) Her light fades while her beam shines (0.410.0: dark, she keeps it all): gathering is how she lives
+        // (not where the sea is barren).
+        if (Options.LightFades && BeamOn && !Map.Barren) Spend(LumenTuning.FadeAt(Map.Depth) * Dt);
         // (0.263.0: a light source no longer charges her; only loose lumens and the creatures' drops give her light.)
     }
 

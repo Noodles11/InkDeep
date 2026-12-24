@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Items;
-using OctoShoots.Game.Fx;
-using OctoShoots.Game.Title;
+using InkDeep.Core.Items;
+using InkDeep.Game.Fx;
+using InkDeep.Game.Title;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The achievement banner (docs/archive/ACHIEVEMENTS-PROPOSAL.md §4): a ticket at the bottom centre — the main card (eyebrow,

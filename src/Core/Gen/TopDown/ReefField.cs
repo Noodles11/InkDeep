@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>
 /// The Reef Survey prototype's reef field (maps/reef_field.gd), ported as it is: one seeded scalar density over all

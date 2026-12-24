@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using OctoShoots.Core.Items;
+using InkDeep.Core.Items;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// Her stats as the pause menu shows them: what she actually has now (in the plane's own units: damage per shot,

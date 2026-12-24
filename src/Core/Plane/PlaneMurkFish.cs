@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>Murklings corrupting the reef's fish (docs/CORRUPTION.md, "Lesser murklings"): first guesses, tuned in play.</summary>
 public static class MurkFishTuning

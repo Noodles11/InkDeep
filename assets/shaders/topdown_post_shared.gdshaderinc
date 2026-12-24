@@ -470,7 +470,7 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 		if (reef_volume > 0.5) {
 			vec4 far = inv_proj * vec4(uv * 2.0 - 1.0, 1e-6, 1.0);
 			vec3 at = (inv_view * vec4(far.xyz / far.w, 1.0)).xyz;
-			return reef_open(lit);
+			return reef_open(lit) * mix(REEF_DAY_OPEN, 1.0, lit);
 		}
 		return reef_volume > 0.5 ? layer_sea(water_hue) * layer_water * layer_sink : void_color;
 	}
@@ -488,7 +488,7 @@ vec3 study_paint(vec2 uv, mat4 inv_proj, mat4 inv_view, mat4 proj, vec3 cam, vec
 		// (Rock over her plane the 3D pass leaves in its dissolve keeps her plane's colour; the sheets over it are a veil
 		// laid in passage_frame.)
 		// (0.349.0) Its palette by the light at the pixel (lit: reef_paint_lit), warm in her light and a lumen's, cool out of it.
-		vec3 rock_paint = reef_layer_colour(max(under, 0.0), lit);
+		vec3 rock_paint = reef_layer_colour(max(under, 0.0), lit) * reef_day_under(under, lit);
 		float edge = smoothstep(0.22, 0.50, abs(uv.y - 0.5));
 		return mix(rock_paint, void_color * 0.9, 0.53 * edge * smoothstep(4.5, 11.0, h));
 	}
@@ -689,7 +689,7 @@ void fragment() {
 		// the reef is flat colour, and a light brightens and tints it in reveal_paint, the layers still seen through it.)
 		float tag = texture(passage_normals, uv).a;
 		float rock = open_deep || tag > 0.5 / 255.0 && tag < 254.5 / 255.0 ? 0.0 : 1.0;
-		vec3 drawn = mix(reveal_paint(paint, lit_at, beam, beam_hue, rock), vec3(0.84, 0.76, 0.63), edge_flash * 0.30);
+		vec3 drawn = mix(reveal_paint(paint, lit_at, beam, beam_hue, open_deep || rock > 0.5 ? reef_daylight() : 1.0), vec3(0.84, 0.76, 0.63), edge_flash * 0.30);
 		drawn = water_pressure_shade(drawn, water_hue, water_plane_at(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX));
 		// The reef drawn on fine-grained paper (0.244.0; finer in 0.245.0): its floor and walls, lit or not, under a dense
 		// even grain fixed to the world, as fine as sand, a little lighter and darker by turns: soft, never blotched.
@@ -999,7 +999,7 @@ void fragment() {
 		col = mix(col, inked, ink_look);
 	}
 
-	col = reveal_paint(col, lit_at, beam, beam_hue, 0.0);
+	col = reveal_paint(col, lit_at, beam, beam_hue, 1.0);
 
 	// Vignette, oval to the screen, tinted by the deep water; heavier as the depths darken (and for the drawn look's
 	// contrast).

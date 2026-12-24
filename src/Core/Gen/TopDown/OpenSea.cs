@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Run;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>
 /// An open level (docs/GAME.md §5, Open levels): one slice of the run's reef volume (ReefField, the Reef Survey
@@ -37,7 +37,7 @@ public sealed class OpenSea
     const double RockFraction = 0.34;
 
     public readonly ulong Seed;
-    public readonly OctoShoots.Core.Run.Biome Biome;
+    public readonly InkDeep.Core.Run.Biome Biome;
     /// <summary>The reef's seed, and this level's slice of it.</summary>
     public readonly ulong ReefSeed;
     public readonly int Slice;
@@ -132,7 +132,7 @@ public sealed class OpenSea
     public BiomeBlend? BiomeBlendAt(Vector2 p) => Finite?.BiomeBlendAt(p, Slice);
 
     /// <summary>The next slice's arena (whether or not its level has one: a landing keeps out of it all the same).</summary>
-    ReefArena? ArenaBelow => Slice + 1 == OctoShoots.Core.Run.Crossover.ApproachDepth ? null : ReefPlaces.ArenaOf((long)ReefSeed, Slice + 1, _cutoff);
+    ReefArena? ArenaBelow => Slice + 1 == InkDeep.Core.Run.Crossover.ApproachDepth ? null : ReefPlaces.ArenaOf((long)ReefSeed, Slice + 1, _cutoff);
 
     /// <summary>
     /// Which of <paramref name="ways"/> ways down (a fork to the biomes below) a dive from a point (sea metres) takes: the

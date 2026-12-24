@@ -1,7 +1,7 @@
 using System;
 using Godot;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>
 /// Magic particles: tiny fine-tip star drawings (magic_particle.gdshader), a "+" or a "*" in white or ecru, that pops in with a little

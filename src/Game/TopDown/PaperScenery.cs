@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Game.Fx;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>Planar reef props retain their posed height in the existing lighting and depth passes.</summary>
 static class PaperScenery

@@ -2,12 +2,12 @@ using System;
 using System.Globalization;
 using System.Linq;
 using Godot;
-using OctoShoots.Core.Run;
-using OctoShoots.Core.Saves;
-using OctoShoots.Game.Settings;
-using OctoShoots.Game.Ui;
+using InkDeep.Core.Run;
+using InkDeep.Core.Saves;
+using InkDeep.Game.Settings;
+using InkDeep.Game.Ui;
 
-namespace OctoShoots.Game.Title;
+namespace InkDeep.Game.Title;
 
 /// <summary>
 /// The jellies of this machine (docs/GAME.md §9), each a save slot, at most JellyNames.MaxJellies, side by
@@ -64,7 +64,7 @@ public partial class JellyCard : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
         // What the cards stand on: the upgrade popup's radial shadow (no panel).
-        _shade = new TextureRect { Texture = OctoShoots.Game.TopDown.UpgradePopup.Shade, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+        _shade = new TextureRect { Texture = InkDeep.Game.TopDown.UpgradePopup.Shade, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore };
         AddChild(_shade);
         var head = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
@@ -116,8 +116,8 @@ public partial class JellyCard : Control
         Rebuild();
     }
 
-    static string BackText => OctoShoots.Game.Controls.InputSetup.UsingPad
-        ? $"Back  ({OctoShoots.Game.Controls.InputSetup.Hint(OctoShoots.Game.Controls.InputSetup.MenuBack, true)})"
+    static string BackText => InkDeep.Game.Controls.InputSetup.UsingPad
+        ? $"Back  ({InkDeep.Game.Controls.InputSetup.Hint(InkDeep.Game.Controls.InputSetup.MenuBack, true)})"
         : "Back  (Esc)";
 
     Column MakeColumn(int slot)
@@ -376,7 +376,7 @@ public partial class JellyCard : Control
     {
         if (j.Dive is { } dive)
             return $"Depth {dive.Depth} · {TitleStyle.Hours(dive.Elapsed)}";
-        return $"Depth {OctoShoots.Core.Gen.TopDown.LevelId.FirstRun.Depth} · new dive";
+        return $"Depth {InkDeep.Core.Gen.TopDown.LevelId.FirstRun.Depth} · new dive";
     }
 
     static string Played(Jelly j) =>

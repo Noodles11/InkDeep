@@ -1,9 +1,9 @@
 using Godot;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Controls;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Controls;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 public partial class TopDownMain
 {
@@ -35,7 +35,8 @@ public partial class TopDownMain
     {
         bool playing = CrosshairPlaying;
         bool mouseAim = playing && !_pad && GetWindow().HasFocus();
-        var mode = _pad || mouseAim ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
+        // (Looking at her active pearl, the pointer stays away: there is nothing to click.)
+        var mode = _pad || mouseAim || _pearlLook > 0f && !_pause.IsOpen ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
         if (Input.MouseMode != mode) Input.MouseMode = mode;
         if (!playing) _crosshair.Visible = false;
         if (!mouseAim) return;

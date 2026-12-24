@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using Godot;
 
-namespace OctoShoots.Game.Title;
+namespace InkDeep.Game.Title;
 
 /// <summary>One word's ink mask, shared by its drawing, beam shadows, and shot contact.</summary>
 sealed class TitleLettering

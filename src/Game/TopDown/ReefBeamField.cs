@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Godot;
-using OctoShoots.Core;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Fx;
+using InkDeep.Core;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Fx;
 using SVec = System.Numerics.Vector2;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// One row per drawn beam. The renderer uses the same ray stops for the beam, its shadows and reef contact. Her beam split
@@ -20,6 +20,9 @@ sealed class ReefBeamField(float raySpacing = 0.17f, float contactScale = 1f)
 
     const int Header = 4, MaxSegments = 128, Width = Header + MaxSegments + 1;
     const float ShortContact = 0.4f, FullContact = 2.4f;
+    /// <summary>Past this half-angle a row may open right round (her whirl's round light), else it stays in front of her.</summary>
+    const float Wide = 1.5f, RoundThinner = 0.45f;
+    static float HalfAt(LightEmitter beam, float distance) => MathF.Min(beam.HalfAngle > Wide ? MathF.PI : Wide, beam.HalfAt(distance));
     const float NeighbourDistance = 0.54f, MaxContactGap = 2.0f;
     static readonly StringName FieldName = "reef_beam_field", CountName = "reef_beam_count", BoundsName = "reef_beam_bounds";
 
@@ -60,7 +63,7 @@ sealed class ReefBeamField(float raySpacing = 0.17f, float contactScale = 1f)
             var (firstAxis, axisCount) = _fanOf[row];
             var values = data.Slice(row * Width * 4, Width * 4);
             float span = beam.LineRadius > 0f ? MathF.Atan2(beam.LineRadius * 1.3f, 0.28f) : beam.HalfAt(beam.Range) * 1.10f;
-            span = Math.Clamp(span, 0.001f, MathF.PI * 0.5f);
+            span = Math.Clamp(span, 0.001f, beam.HalfAngle > Wide ? MathF.PI : MathF.PI * 0.5f);
             // An even number of segments keeps one ray along the beam axis, including for a narrow lance.
             int segments = Math.Clamp(2 * (int)MathF.Ceiling(span * beam.Range / raySpacing), 12, MaxSegments);
             var tint = axisCount > 0 ? _axes[firstAxis].Tint : Tint(world, beam);
@@ -69,7 +72,9 @@ sealed class ReefBeamField(float raySpacing = 0.17f, float contactScale = 1f)
 
             Put(values, 0, beam.Position.X, beam.Position.Y, beam.Direction.X, beam.Direction.Y);
             Put(values, 1, beam.Range, beam.HalfAngle, beam.Flare, beam.LineRadius);
-            Put(values, 2, tint.R, tint.G, tint.B, Math.Clamp(beam.Intensity / LightTuning.BeamIntensity, 0f, 1f));
+            // (Run together all round her as she whirls, the same light is spread thinner.)
+            float thin = 1f - RoundThinner * MathUtil.Smoothstep((beam.HalfAngle - Wide) / (MathF.PI - Wide));
+            Put(values, 2, tint.R, tint.G, tint.B, Math.Clamp(beam.Intensity / LightTuning.BeamIntensity, 0f, 1f) * thin);
             Put(values, 3, span, segments, _bornRow[row] ? 1f : 0f, 0f);
 
             low = SVec.Min(low, beam.Position);
@@ -84,7 +89,7 @@ sealed class ReefBeamField(float raySpacing = 0.17f, float contactScale = 1f)
                     : world.LineReach(beam.Position, direction, beam.Range, out hit, terrain);
                 var at = beam.Position + direction * reach;
                 float side = beam.LineRadius > 0f ? MathF.Abs(sin) * reach / beam.LineRadius
-                    : MathF.Abs(angle) / MathF.Max(1e-4f, MathF.Min(1.5f, beam.HalfAt(reach)));
+                    : MathF.Abs(angle) / MathF.Max(1e-4f, HalfAt(beam, reach));
                 var ahead = at + direction * 0.07f;
                 // (A creature's body it stopped at takes its contact as the reef does: 0.234.0.)
                 bool wall = side < 1.08f && hit && (trace is not null || (terrain?.Invoke(ahead) ?? world.StopsLight(ahead)) || AtBody(world, at));
@@ -291,9 +296,11 @@ sealed class ReefBeamField(float raySpacing = 0.17f, float contactScale = 1f)
     {
         var delta = at - beam.Position;
         float distance = delta.Length();
+        // (Opened right round her, as high everywhere as her light reaches.)
+        if (beam.HalfAngle > Wide) return MathF.Min(4f, MathF.Sqrt(MathF.Max(0f, beam.Range * beam.Range - distance * distance)));
         float across = SVec.Dot(delta, new SVec(-beam.Direction.Y, beam.Direction.X));
         float radius = beam.LineRadius > 0f ? beam.LineRadius
-            : SVec.Dot(delta, beam.Direction) * MathF.Tan(MathF.Min(1.5f, beam.HalfAt(distance)));
+            : SVec.Dot(delta, beam.Direction) * MathF.Tan(HalfAt(beam, distance));
         float heightSquared = MathF.Min(radius * radius - across * across, beam.Range * beam.Range - distance * distance);
         return MathF.Min(4f, MathF.Sqrt(MathF.Max(0f, heightSquared)));
     }

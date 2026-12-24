@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// Firefly Squid (flag "surge", DESIGN-TOPDOWN §combat): while fire is held she pours out a continuous, narrow surge of
@@ -372,7 +372,7 @@ public sealed partial class PlaneWorld
     /// body lets it over to the pearl).
     /// </summary>
     bool ClamShellAt(Vector2 at) =>
-        Boss is { Stage: BossStage.Fight, Open: false } boss && boss.Spec.Exposure != OctoShoots.Core.Bosses.Exposure.CoaxOut
+        Boss is { Stage: BossStage.Fight, Open: false } boss && boss.Spec.Exposure != InkDeep.Core.Bosses.Exposure.CoaxOut
         && Vector2.Distance(at, boss.Position) < boss.Radius;
 
     /// <summary>Every creature a circle at p (radius r) touches: pufferlings, murklings, Blotters, Blightroot sacs, Queen Clam's open core.</summary>

@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using OctoShoots.Game.Fx;
-using OctoShoots.Game.Title;
+using InkDeep.Game.Fx;
+using InkDeep.Game.Title;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The places round her, shown as small emblems (in place of a minimap): a dark disc ringed in its place's colour with

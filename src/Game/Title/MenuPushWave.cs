@@ -1,6 +1,6 @@
 using Godot;
 
-namespace OctoShoots.Game.Title;
+namespace InkDeep.Game.Title;
 
 /// <summary>The sweep of light that pushes the other menu items off the screen.</summary>
 public partial class MenuPushWave : Control

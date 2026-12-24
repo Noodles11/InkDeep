@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using OctoShoots.Core.Bosses;
+using InkDeep.Core.Bosses;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>The boss generator (docs/BOSS-GENERATOR.md): seeded, valid, varied, and held to Queen Clam.</summary>
 public class BossGeneratorTests

@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Run;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The emblems over a reef's open holes (docs/LIGHT-AND-GRAPH.md §6.3): a faint see-through sign of what lies below,

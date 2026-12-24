@@ -26,12 +26,12 @@ A top-down action roguelite in a darkening ocean.
 The game boots into the **title screen**: play (her jellies' save slots: wake one or make a new one), a seeded run, the
 Sea-pedia, statistics, save & load and settings. **WASD** swims (north is up), **Space** dashes, **Shift** over a hole dives, the mouse aims, the **left
 button** (or the arrow keys, which aim too) shines her beam (her one attack), **Ctrl** puts her glow out or lights it (dark, her beam dark too, she is unseen), **Esc** pauses, **Tab**
-shows the whole level, **F1** the debug menu (jump to any level, switch any pearl on or off; a debug run is not saved), **F3** the debug map, **R** regenerates from the seed field (Enter applies a typed seed).
+shows the whole level, **F1** the debug menu (jump to any level, switch any pearl on or off; a debug run is not saved), **F3** the debug map, **F4** the light map (a heat map, then the light alone), **R** regenerates from the seed field (Enter applies a typed seed).
 
 **Controller** (rebindable with the keyboard and mouse in Settings → Controls, saved to `user://bindings.json`): left
 stick swims, right stick aims (left alone, she aims the way she swims, at full range), **RT** shines her beam, **RB** puts her glow out or lights it, **LT** dashes, **X** dives, **Y** uses the active pearl (in a secret labyrinth, gives it up), **View (Back)**
 holds the level map, **Start** pauses (Start or **B** resumes). In menus the **D-pad** moves, **A** confirms and **B**
-goes back. Typing a seed and the debug keys (F1, F3, R) are keyboard only.
+goes back. Typing a seed and the debug keys (F1, F3, F4, R) are keyboard only.
 
 ## Running
 
@@ -42,7 +42,7 @@ godot
 From this folder, `godot.cmd` opens the editor with the real Godot .NET executable
 (`godot --run` starts the game). It builds the C# first and, in a fresh copy (a new clone), imports the assets once:
 opened straight in Godot without that build, a new copy fails with "MusicManager.cs does not inherit from 'Node'" and
-"the associated class could not be found" (run `dotnet build OctoShoots.csproj`, or press Build in the editor). `dotnet test` runs the Core tests without Godot.
+"the associated class could not be found" (run `dotnet build InkDeep.csproj`, or press Build in the editor). `dotnet test` runs the Core tests without Godot.
 Arguments after `--`:
 - Level and run setup: `--seed=KELP7Q2Z`, `--cycle=`, `--depth=`, `--level=`, `--pearls=a,b`, `--hp=`, `--boss-hp=`,
   `--calm` (no creatures).
@@ -61,7 +61,7 @@ Arguments after `--`:
 ## Layout
 
 ```
-project.godot, OctoShoots.csproj   Godot 4.7 (.NET) project; compiles src/Game
+project.godot, InkDeep.csproj   Godot 4.7 (.NET) project; compiles src/Game
 data/items.json       items, synergies, transformations (validated on load)
 data/creatures.json   the Depth 1 creatures' numbers (to be ported onto the plane)
 src/Core/         pure C# (no Godot types)

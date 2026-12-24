@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Game.Controls;
+using InkDeep.Game.Controls;
 
-using OctoShoots.Game.Ui;
+using InkDeep.Game.Ui;
 
-namespace OctoShoots.Game.Title;
+namespace InkDeep.Game.Title;
 
 /// <summary>
 /// Settings → Controls: every rebindable action with its keyboard/mouse binding and its controller binding. Press a
@@ -56,7 +56,7 @@ public partial class ControlsBinder : VBoxContainer
             Refresh();
         };
         foot.AddChild(reset);
-        var help = TitleStyle.Text("Menus: D-pad moves, A confirms, B goes back. Keyboard only: F1 debug menu, F3 debug map, R regenerate, typing a seed.", 13, DrawerStyle.Soft);
+        var help = TitleStyle.Text("Menus: D-pad moves, A confirms, B goes back. Keyboard only: F1 debug menu, F3 debug map, F4 light map, R regenerate, typing a seed.", 13, DrawerStyle.Soft);
         help.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         help.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         foot.AddChild(help);

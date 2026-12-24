@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Game.Fx;
-using OctoShoots.Game.Title;
+using InkDeep.Game.Fx;
+using InkDeep.Game.Title;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The words while a dive loads (docs/TITLE-MENU.md, "Diving in"): the level she dives to at the bottom left, where the

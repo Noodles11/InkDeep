@@ -1,6 +1,6 @@
 using System;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>The colours of her light (her pearls' and her split light's), each a share of white (red, green, blue) mixed as light mixes.</summary>
 [Flags]

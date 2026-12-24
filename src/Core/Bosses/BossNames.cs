@@ -1,6 +1,6 @@
 using System.Linq;
 
-namespace OctoShoots.Core.Bosses;
+namespace InkDeep.Core.Bosses;
 
 /// <summary>
 /// Boss names for the title card (docs/BOSS-GENERATOR.md §10): storybook, "[Epithet] [Noun]", big and warm early, thin and

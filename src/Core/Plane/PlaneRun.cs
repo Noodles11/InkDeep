@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// What Clementine carries from room to room through the rift: her HP and the pearls she has collected (and the
@@ -27,7 +27,7 @@ public sealed class PlaneRun
         "bubble_shield", "firefly_squid", "prism_pearl", "ink_cloud", "conch_horn", StartingPearl,
         "fire_coral", "glowing_moss", "frost_kelp", "ghost_jelly", "pearl_diver", "glow_burst", "electric_eel_tail", "fire_urchin_spine", "lamprey_mouth", "bubble_gland", "anemone_pump", "sunbeam", "nautilus_spiral", "rear_fin",
         // The light pearls (docs/proposals/LIGHT-WORLD.md §10, phase 5).
-        "abyssal_blue", "ember_coal", "deep_lens", "polariser_lens", "siltwalker", "grenade_launcher",
+        "abyssal_blue", "ember_coal", "deep_lens", "polariser_lens", "siltwalker", "grenade_launcher", "maelstrom",
     };
 
     /// <summary>
@@ -43,8 +43,9 @@ public sealed class PlaneRun
         "cannonball", "deep_lens", "mitosis", "pistol_shrimp", "grenade_launcher",
     };
 
-    /// <summary>The pearls offered anywhere (a place's pool, a boss's, the crab's): the shot pearls.</summary>
-    public static readonly string[] InPlay = ShotPearls;
+    /// <summary>The pearls offered anywhere (a place's pool, a boss's, the crab's): the shot pearls, and Maelstrom once she
+    /// has whirled by her own hand (its achievement).</summary>
+    public static readonly string[] InPlay = [.. ShotPearls, "maelstrom"];
 
     /// <summary>The active pearl every run starts with (Tide Pulse).</summary>
     public const string StartingPearl = "tide_pulse";
@@ -161,7 +162,7 @@ public sealed class PlaneRun
     public float BeamReach { get; set; } = 1f;
 
     /// <summary>The treasures (data/treasures.json), and those she has found (the jelly's, and any found this run).</summary>
-    public OctoShoots.Core.Items.TreasureCatalog? TreasureCatalog { get; set; }
+    public InkDeep.Core.Items.TreasureCatalog? TreasureCatalog { get; set; }
     public HashSet<string> Treasures { get; } = new();
 
     /// <summary>The run's first template level is still to be made: its start holds the treasures she has (PlaneWorld.PlaceStartCave).</summary>
@@ -175,8 +176,8 @@ public sealed class PlaneRun
     {
         Treasures.UnionWith(found);
         StartCave = startCave;
-        ExtraHp = Treasures.Contains(OctoShoots.Core.Items.Treasures.SpareBell) ? OctoShoots.Core.Items.Treasures.BellHalves * LightPips.Half : 0f;
-        BeamReach = Treasures.Contains(OctoShoots.Core.Items.Treasures.OilLamp) ? OctoShoots.Core.Items.Treasures.LampReach : 1f;
+        ExtraHp = Treasures.Contains(InkDeep.Core.Items.Treasures.SpareBell) ? InkDeep.Core.Items.Treasures.BellHalves * LightPips.Half : 0f;
+        BeamReach = Treasures.Contains(InkDeep.Core.Items.Treasures.OilLamp) ? InkDeep.Core.Items.Treasures.LampReach : 1f;
         Hp = System.MathF.Min(MaxHp, LumenTuning.Start * LumenTuning.Hp);
     }
 

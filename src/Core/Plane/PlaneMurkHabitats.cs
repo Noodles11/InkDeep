@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>Where a murkling lives (0.251.0, docs/CORRUPTION.md): each kind has its own place on a level, none random.</summary>
 public enum MurkHabitat { None, Brood, Bed, Chamber, Channel, Dark }

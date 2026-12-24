@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>
 /// Fills the level's unreachable water with mountains (DESIGN-TOPDOWN §4.1): open floor she can never swim to — pockets

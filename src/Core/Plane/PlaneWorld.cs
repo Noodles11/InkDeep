@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>One tick of player intent on the plane. Move is in map axes (x east, y south), length ≤ 1; Dash is a press edge.</summary>
 public struct PlaneInput
@@ -40,12 +40,6 @@ public struct PlaneInput
 public sealed class PlaneBody
 {
     public Vector2 Position;
-    /// <summary>
-    /// How far she is inside the reef's soft edge (GooTuning: 0 in open water, up to GooTuning.Most metres), and the way
-    /// back out to the water. The view lifts her by it, as a jellyfish swims up against the reef.
-    /// </summary>
-    public float Goo;
-    public Vector2 GooOut;
     public Vector2 PrevPosition;
     public Vector2 Velocity;
     /// <summary>What shoved her this step (m/s): her shots' recoil and the knock of hits (PlaneWorld.Push). The camera leans along it.</summary>
@@ -83,6 +77,11 @@ public sealed class PlaneBody
     public float CloakTimer;
     /// <summary>Tide Pulse (PlanePushWave.cs): seconds into its waves (−1: none under way), their whole length and the radius they clear.</summary>
     public float PushTime = -1f, PushLength = 1f, PushRadius;
+    /// <summary>Her whirl (PlaneWhirl.cs): its phase, how far up to speed she is (0..1), its way (+1 or −1), where she faces
+    /// (rad), how long the pearl still holds her at full speed (s), and whether her own hand keeps it up.</summary>
+    public WhirlPhase WhirlPhase;
+    public float WhirlUp, WhirlTurn = 1f, WhirlAngle, WhirlLeft;
+    public bool WhirlByHand;
 
     public bool IsDashing => DashTimer > 0f;
 }
@@ -124,6 +123,8 @@ public enum PlaneEventType { JetStarted, DashStarted, HitWall, Shot, MobHit, Mob
     DotDecayed,
     /// <summary>Tide Pulse: one of its waves leaves her (Size: which, 0–2).</summary>
     PushWave,
+    /// <summary>She whirls at full speed (Size: 1 by her own hand, 0 by the pearl).</summary>
+    Whirled,
     /// <summary>Her light on rock (LIGHT-WORLD.md §5): a shot bounced off a mirror wall (at the wall; Direction: its way on), or came out of a thin wall bent (at its far side; Direction: its way; Size: the wall's depth).</summary>
     ShotBounced, ShotRefracted,
     /// <summary>A lightglass pane shatters, rung by its own colour long enough (at its centre; Direction: its long way; Size: its half length).</summary>
@@ -220,7 +221,7 @@ public sealed partial class PlaneWorld
             if (map.FinalArena)
             {
                 PlaceCorruption(empty: true);
-                SpawnBoss(OctoShoots.Core.Bosses.HollowMoonBoss.Spec(map.Seed, map.Menace, Radius));
+                SpawnBoss(InkDeep.Core.Bosses.HollowMoonBoss.Spec(map.Seed, map.Menace, Radius));
             }
             return;
         }
@@ -311,7 +312,7 @@ public sealed partial class PlaneWorld
         Player.Pushed += by;
     }
 
-    public void Step(in PlaneInput input)
+    public void Step(in PlaneInput given)
     {
         Events.Clear();
         MurklingDefeats.Clear();
@@ -326,6 +327,9 @@ public sealed partial class PlaneWorld
         var p = Player;
         var t = Tuning;
         p.PrevPosition = p.Position;
+        // (Whirling, she aims wherever her turning has her: PlaneWhirl.cs.)
+        var input = given;
+        input.Aim = StepWhirl(given.Aim);
         if (input.Aim.LengthSquared() > 1e-6f) p.Aim = Vector2.Normalize(input.Aim);
 
         Vector2 wish = input.Move;
@@ -358,7 +362,7 @@ public sealed partial class PlaneWorld
             Vector2 dir = hasInput ? wishDir : p.Aim;
             p.DashTimer = t.DashCoast;
             p.DashInvulnerableTimer = t.DashInvulnerable;
-            p.DashCooldownTimer = t.DashCooldown * Run.Loadout.Stats[OctoShoots.Core.Items.Stat.DashCooldown];
+            p.DashCooldownTimer = t.DashCooldown * Run.Loadout.Stats[InkDeep.Core.Items.Stat.DashCooldown];
             p.Velocity = dir * cruise * t.DashMultiplier;
             p.JetTimer = 0f;
             Clouds.Add(new PlaneInk { Position = p.Position, Radius = t.InkCloudRadius, Life = t.InkCloudLife, MaxLife = t.InkCloudLife });
@@ -413,23 +417,7 @@ public sealed partial class PlaneWorld
         }
         p.JetTimer -= Dt;
 
-        if (!MoveSecretDash(dashing))
-        {
-            // The reef's soft edge: inside it the water thickens and pushes her back out.
-            var (goo, gooOut) = GooAt(p.Position);
-            if (goo > 0f)
-            {
-                p.Velocity += gooOut * (GooTuning.Spring * goo * Dt);
-                p.Velocity /= 1f + GooTuning.Drag * goo * Dt;
-            }
-            Move(ref p.Position, ref p.Velocity, Radius, soft: true);
-            (p.Goo, p.GooOut) = GooAt(p.Position);
-            if (p.Goo > 0f)
-            {
-                p.Position += p.GooOut * MathF.Min(p.Goo, p.Goo * GooTuning.Return * Dt + 0.01f);
-                (p.Goo, p.GooOut) = GooAt(p.Position);
-            }
-        }
+        if (!MoveSecretDash(dashing)) Move(ref p.Position, ref p.Velocity, Radius, her: true);
         // The boss level's rising current (PlaneTide.cs).
         StepTide();
 
@@ -478,6 +466,7 @@ public sealed partial class PlaneWorld
         StepVisits();
         StepEconomy();
         StepPushWave();
+        StepWhirlPush();
         // Light specks: gathered, drawn to her, dropped where her light freed something (PlaneSpecks.cs).
         if (!Map.Barren || Boss?.HollowMoon is not null) StepSpecks();
         // The plants answer the light on them (PlaneFlora.cs).
@@ -524,7 +513,7 @@ public sealed partial class PlaneWorld
 
         var p = Player;
         Vector2 flow = Director.FlowAt(p.Position, Time);
-        if (flow != Vector2.Zero) Move(ref p.Position, ref flow, Radius, report: false, soft: true);
+        if (flow != Vector2.Zero) Move(ref p.Position, ref flow, Radius, report: false, her: true);
         foreach (var mob in Mobs)
         {
             if (!mob.Alive) continue;
@@ -569,6 +558,12 @@ public sealed partial class PlaneWorld
             float a = i * MathF.Tau / 8f;
             if (!Map.IsOpen(p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * radius)) return false;
         }
+        return Unblocked(p, radius);
+    }
+
+    /// <summary>True when nothing standing in the water (weak rock, a shut mouth, an optic wall, a vase) is in a circle's way.</summary>
+    bool Unblocked(Vector2 p, float radius)
+    {
         foreach (var rock in _rocks)
             if (rock.Contains(p, radius)) return false;
         if (ShutMouths.Count > 0 && Plug(p, radius) is not null) return false;
@@ -576,9 +571,50 @@ public sealed partial class PlaneWorld
         return VaseAt(p, radius) is null;
     }
 
-    /// <summary>Uphill direction at p: the terrain gradient, or away from weak rock.</summary>
-    Vector2 WallNormal(Vector2 p, float radius)
+    /// <summary>
+    /// (0.408.0) Whether she fits here: her whole bell as drawn clear of the rock. Only between rock on two sides, nearer
+    /// than her bell is wide, does she squeeze (Squeezed): there her body's plain radius is enough, however large she
+    /// has grown, so she is never shut in.
+    /// </summary>
+    public bool HerFits(Vector2 p) =>
+        Unblocked(p, Radius) && (RockRound(p, Bell) == 0 || Squeezed(p) && Map.IsOpen(p) && RockRound(p, Tuning.PlayerRadius) == 0);
+
+    /// <summary>
+    /// Whether she is in a gap no wider than her bell: rock on two sides of her, open water between them both ways round,
+    /// neither way much over half of it. (Looked for as far as the gap's other side can be with her pressed to one.)
+    /// </summary>
+    public bool Squeezed(Vector2 p)
     {
+        int rock = RockRound(p, 2f * Bell - Tuning.PlayerRadius), stretches = 0, open = 0, widest = 0;
+        // (Twice round, so a stretch across the start is whole.)
+        for (int i = 1; i < 2 * RimWays; i++)
+        {
+            bool here = (rock >> i % RimWays & 1) != 0;
+            open = here ? 0 : open + 1;
+            widest = Math.Max(widest, open);
+            if (i >= RimWays && here && (rock >> (i - 1) % RimWays & 1) == 0) stretches++;
+        }
+        return stretches > 1 && widest <= RimWays / 2;
+    }
+
+    const int RimWays = 16;
+
+    /// <summary>The ways (a bit each) in which a circle's rim lies in the rock.</summary>
+    int RockRound(Vector2 p, float radius)
+    {
+        int rock = 0;
+        for (int i = 0; i < RimWays; i++)
+        {
+            float a = i * MathF.Tau / RimWays;
+            if (!Map.IsOpen(p + new Vector2(MathF.Cos(a), MathF.Sin(a)) * radius)) rock |= 1 << i;
+        }
+        return rock;
+    }
+
+    /// <summary>Uphill direction at p: the terrain gradient, or away from weak rock.</summary>
+    Vector2 WallNormal(Vector2 p, float radius, float rim = 0f)
+    {
+        if (rim <= 0f) rim = radius;
         foreach (var rock in _rocks)
             if (rock.Contains(p, radius))
                 return rock.Inward(p);
@@ -590,22 +626,18 @@ public sealed partial class PlaneWorld
         {
             float a = i * MathF.Tau / 16f;
             Vector2 d = new(MathF.Cos(a), MathF.Sin(a));
-            if (!Map.IsOpen(p + d * radius)) blocked += d;
+            if (!Map.IsOpen(p + d * rim)) blocked += d;
         }
         return blocked.LengthSquared() > 1e-6f ? SafeNormalize(blocked) : SafeNormalize(Map.Gradient(p));
     }
 
     /// <summary>Moves a circle along its velocity, blocking against high terrain and sliding along the slope.</summary>
-    public void Move(ref Vector2 position, ref Vector2 velocity, float radius, bool report = true, bool soft = false)
+    public void Move(ref Vector2 position, ref Vector2 velocity, float radius, bool report = true, bool her = false)
     {
-        // (soft: her own way through the water, the reef's edge a goo she may sink a little into, GooTuning.)
-        bool Fits(Vector2 q) => soft ? GooAt(q).Depth <= GooTuning.Most : Clear(q, radius);
-        Vector2 Into(Vector2 q)
-        {
-            if (!soft) return WallNormal(q, radius);
-            var (_, way) = GooAt(q);
-            return way == Vector2.Zero ? WallNormal(q, radius) : -way;
-        }
+        // (her: her own way through the water, held off the rock by her bell.)
+        bool Fits(Vector2 q) => her ? HerFits(q) : Clear(q, radius);
+        Vector2 Into(Vector2 q) => !her ? WallNormal(q, radius)
+            : WallNormal(q, radius, RockRound(q, Tuning.PlayerRadius) != 0 ? Tuning.PlayerRadius : Bell);
         // Pushed out of a wall (a crater or a spawn) first.
         for (int i = 0; i < 20 && !Fits(position); i++) position -= Into(position) * 0.05f;
 

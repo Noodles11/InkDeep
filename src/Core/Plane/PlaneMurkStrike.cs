@@ -1,8 +1,8 @@
 using System;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// How a sized murkling goes for her (0.151.0, docs/CORRUPTION.md, Murklings): no throws, no ring round her. Within

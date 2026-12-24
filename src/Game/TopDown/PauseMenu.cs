@@ -2,11 +2,11 @@ using System.Linq;
 using System;
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Controls;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Controls;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The pause menu (Esc or Start; DESIGN-TOPDOWN §9): over the ink overlay (the sea slowing to a stop, blurred and dark,
@@ -52,13 +52,13 @@ public partial class PauseMenu : Control
     }
 
 
-    const float Width = 640f, SlideSeconds = OctoShoots.Game.Ui.DrawerStyle.SlideSeconds;
+    const float Width = 640f, SlideSeconds = InkDeep.Game.Ui.DrawerStyle.SlideSeconds;
     /// <summary>The right stick scrolls the list (pixels a second, pushed all the way).</summary>
     const float ScrollSpeed = 900f;
     const int StatTab = 0, PearlTab = 1, AchievementTab = 2, Tabs = 3;
 
-    static readonly Color Gold = OctoShoots.Game.Ui.DrawerStyle.Gold;
-    static readonly Color Soft = OctoShoots.Game.Ui.DrawerStyle.Soft;
+    static readonly Color Gold = InkDeep.Game.Ui.DrawerStyle.Gold;
+    static readonly Color Soft = InkDeep.Game.Ui.DrawerStyle.Soft;
 
 
     PanelContainer _panel = null!;
@@ -479,8 +479,8 @@ public partial class PauseMenu : Control
             CustomMinimumSize = new Vector2(44f, 44f);
             MouseFilter = MouseFilterEnum.Ignore;
             SizeFlagsVertical = SizeFlags.ShrinkBegin;
-            var material = OctoShoots.Game.Fx.PearlMaterials.Flat(look);
-            material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("state"), dark ? 2 : 0);
+            var material = InkDeep.Game.Fx.PearlMaterials.Flat(look);
+            material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("state"), dark ? 2 : 0);
             var face = new ColorRect { Material = material, MouseFilter = MouseFilterEnum.Ignore };
             face.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
             AddChild(face);

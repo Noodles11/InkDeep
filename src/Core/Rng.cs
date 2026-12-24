@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace OctoShoots.Core;
+namespace InkDeep.Core;
 
 /// <summary>xoshiro256** seeded through SplitMix64. Named streams keep systems independent.</summary>
 public sealed class Rng

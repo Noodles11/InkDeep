@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Bosses;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.TopDown.Bosses;
+using InkDeep.Core.Bosses;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Game.TopDown.Bosses;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The boss and its arena, drawn from the sim (docs/BOSS-GENERATOR.md §13). The body is a rig built from the boss's
@@ -22,14 +22,14 @@ public partial class BossView : Node3D
     const float DropHeight = 16f;
 
     Node3D _root = null!;
-    OctoShoots.Game.TopDown.Bosses.BossRig? _rig;
+    InkDeep.Game.TopDown.Bosses.BossRig? _rig;
     MeshInstance3D _shadow = null!, _wave = null!, _snapRim = null!, _pearl = null!;
     readonly MeshInstance3D[] _puffs = new MeshInstance3D[10];
     StandardMaterial3D _waveMat = null!, _snapMat = null!, _puffMat = null!, _shadowMat = null!, _whitePearl = null!;
     ShaderMaterial _blackPearl = null!;
     StandardMaterial3D _ringMat = null!;
     OmniLight3D _burstLight = null!;
-    OctoShoots.Game.Fx.FxParticles _motes = null!, _drips = null!;
+    InkDeep.Game.Fx.FxParticles _motes = null!, _drips = null!;
     readonly List<MeshInstance3D> _rings = new();
     readonly BossSurfaces _effects = new();
     BossSurfaces _arenaSurfaces = new();
@@ -45,7 +45,7 @@ public partial class BossView : Node3D
         // The pearl: corruption, glossy and drinking the light, a cold glint deep in it when it can be struck. Her light
         // must strike it. Freed, it is white.
         _blackPearl = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/corruption_orb.gdshader") };
-        _blackPearl.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("ember_color"), new Color(0.55f, 0.3f, 0.85f));
+        _blackPearl.SetShaderParameter(InkDeep.Game.Fx.SN.Of("ember_color"), new Color(0.55f, 0.3f, 0.85f));
         _whitePearl = new StandardMaterial3D
         {
             AlbedoColor = new Color(0.97f, 0.96f, 0.93f), Roughness = 0.08f, Metallic = 0.25f, RimEnabled = true, Rim = 1f,
@@ -58,14 +58,14 @@ public partial class BossView : Node3D
             Scale = Vector3.One * PlaneBossTuning.CoreRadius * 0.55f,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
         };
-        _pearl.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("wobble"), 0.05f);
-        _pearl.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("ember"), 0.1f);
+        _pearl.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("wobble"), 0.05f);
+        _pearl.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("ember"), 0.1f);
         AddChild(_pearl);
         _burstLight = new OmniLight3D { LightColor = new Color(1f, 0.93f, 0.78f), LightEnergy = 0f, OmniRange = 30f, ShadowEnabled = false };
         AddChild(_burstLight);
-        _motes = new OctoShoots.Game.Fx.FxParticles(600, additive: true) { CanvasCombat = true };
+        _motes = new InkDeep.Game.Fx.FxParticles(600, additive: true) { CanvasCombat = true };
         AddChild(_motes);
-        _drips = new OctoShoots.Game.Fx.FxParticles(400, additive: false) { CanvasCombat = true };
+        _drips = new InkDeep.Game.Fx.FxParticles(400, additive: false) { CanvasCombat = true };
         AddChild(_drips);
         // The pulse rings: dark ink rings running out over the floor.
         _ringMat = new StandardMaterial3D
@@ -113,7 +113,7 @@ public partial class BossView : Node3D
     readonly List<(MeshInstance3D Mesh, Vector3 Velocity, float Age)> _falling = new();
     ShaderMaterial? _crustMat;
 
-    void BuildCrust(OctoShoots.Game.TopDown.Bosses.BossRig rig, float radius)
+    void BuildCrust(InkDeep.Game.TopDown.Bosses.BossRig rig, float radius)
     {
         _crustMat ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/corruption_orb.gdshader") };
         var lump = new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 14, Rings = 7 };
@@ -124,7 +124,7 @@ public partial class BossView : Node3D
         // The crust gathers where the ink is thickest — on the mutation sites and over the pearl — two lumps a layer, so
         // it reads as the corruption's own growth, not a scatter; the stain on the skin deepens with it too.
         var spec = rig.SpecOf;
-        var clusters = new List<OctoShoots.Core.Bosses.BodySite>(spec.Sites);
+        var clusters = new List<InkDeep.Core.Bosses.BodySite>(spec.Sites);
         clusters.Add(spec.Pearl with { Out = Mathf.Max(spec.Pearl.Out, 0.2f) });
         for (int i = 0; i < 10; i++)
         {
@@ -140,9 +140,9 @@ public partial class BossView : Node3D
                 Scale = new Vector3(size / Mathf.Max(undo.X, 0.01f), size * 0.55f / Mathf.Max(undo.Y, 0.01f), size / Mathf.Max(undo.Z, 0.01f)),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
             };
-            mesh.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("ember"), 0.06f);
-            mesh.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("wobble"), 0.15f);
-            mesh.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("seed"), i * 1.3f);
+            mesh.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("ember"), 0.06f);
+            mesh.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("wobble"), 0.15f);
+            mesh.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("seed"), i * 1.3f);
             parent.AddChild(mesh);
             _arenaSurfaces.Add(mesh);
             _crust.Add((mesh, i % 5));
@@ -178,7 +178,7 @@ public partial class BossView : Node3D
             v += Vector3.Down * 6f * dt;
             mesh.Position += v * dt;
             mesh.Rotation += new Vector3(3f, 2f, 1f) * dt;
-            mesh.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("fade"), 1f - age / 0.9f);
+            mesh.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("fade"), 1f - age / 0.9f);
             if (age >= 0.9f)
             {
                 _arenaSurfaces.Remove(mesh);
@@ -221,7 +221,7 @@ public partial class BossView : Node3D
         }
         else if (world.Boss is { } boss)
         {
-            _rig = OctoShoots.Game.TopDown.Bosses.Rigs.For(boss.Spec);
+            _rig = InkDeep.Game.TopDown.Bosses.Rigs.For(boss.Spec);
             _root.AddChild(_rig);
             _rig.Build(boss.Spec);
             _rig.Surfaces.SetPlanar(planar);
@@ -298,7 +298,7 @@ public partial class BossView : Node3D
         float sinceLand = _time - _landedAt;
         float squash = !bedrock && sinceLand < 0.35f ? 1f - 0.25f * Mathf.Sin(sinceLand / 0.35f * Mathf.Pi) : 1f;
         // Freed, a clam leaps aside in one arc.
-        if (boss.Stage == BossStage.Freed && boss.Spec.Form == OctoShoots.Core.Bosses.BodyForm.GiantClam && boss.Leap is > 0f and < 1f)
+        if (boss.Stage == BossStage.Freed && boss.Spec.Form == InkDeep.Core.Bosses.BodyForm.GiantClam && boss.Leap is > 0f and < 1f)
             y += 3.5f * Mathf.Sin(boss.Leap * Mathf.Pi);
         // Freed, the mutations melt away and the body settles to its true size.
         float melt = boss.Stage == BossStage.Freed ? Mathf.Clamp((_time - _freedAt - PlaneBossTuning.FreedShudder) / 1.2f, 0f, 1f) : 0f;
@@ -311,8 +311,8 @@ public partial class BossView : Node3D
         _snapSlam = Mathf.MoveToward(_snapSlam, 1f, dt / 0.35f);
         bool fired = world.Events.Exists(e => e.Type == PlaneEventType.BossVolley);
         bool pulsed = world.Events.Exists(e => e.Type == PlaneEventType.BossPulse);
-        float speed = boss.Freed ? (boss.Gone ? 0f : PlaneBossTuning.LeaveSpeed) : boss.Spec.Move == OctoShoots.Core.Bosses.BossMove.Creep ? boss.Spec.MoveRate : 0f;
-        rig.Pose(new OctoShoots.Game.TopDown.Bosses.RigPose
+        float speed = boss.Freed ? (boss.Gone ? 0f : PlaneBossTuning.LeaveSpeed) : boss.Spec.Move == InkDeep.Core.Bosses.BossMove.Creep ? boss.Spec.MoveRate : 0f;
+        rig.Pose(new InkDeep.Game.TopDown.Bosses.RigPose
         {
             Stage = boss.Stage, Act = boss.Act, ActTime = boss.ActTime, Telegraph = boss.TelegraphLength,
             Warn = boss.Act == BossAct.Telegraph ? Mathf.Clamp(boss.ActTime / Mathf.Max(boss.TelegraphLength, 0.01f), 0f, 1f) : 0f,
@@ -324,7 +324,7 @@ public partial class BossView : Node3D
         _surge = Mathf.MoveToward(_surge, 0f, dt / 1.5f);
         // Corrupted colours wash back in once it is freed; it fades as it leaves.
         if (boss.Stage == BossStage.Freed) _drained = Mathf.MoveToward(_drained, 0f, dt / 1.2f);
-        float fade = boss.Freed && boss.Spec.Form != OctoShoots.Core.Bosses.BodyForm.GiantClam ? 1f - Mathf.Clamp((boss.Leap - 0.6f) / 0.4f, 0f, 1f) : 1f;
+        float fade = boss.Freed && boss.Spec.Form != InkDeep.Core.Bosses.BodyForm.GiantClam ? 1f - Mathf.Clamp((boss.Leap - 0.6f) / 0.4f, 0f, 1f) : 1f;
         // (No brightening as her light strikes it, for now.) A hider hidden in its kelp is half seen.
         SyncStands(boss, dt);
         SyncReach(boss);
@@ -338,10 +338,10 @@ public partial class BossView : Node3D
         if (!_burst)
         {
             float glint = boss.Stage == BossStage.Fight && boss.Open ? 0.4f + 0.15f * Mathf.Sin(_time * 5f) : boss.Act == BossAct.Telegraph ? 0.25f : 0.06f;
-            _pearl.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("ember"), glint);
-            _pearl.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("fade"), 1f);
+            _pearl.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("ember"), glint);
+            _pearl.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("fade"), 1f);
             // A Coax-out pearl is buried until its sacs are burst; then it surfaces.
-            float buried = boss.Spec.Exposure == OctoShoots.Core.Bosses.Exposure.CoaxOut && !boss.Open ? 0.35f : 1f;
+            float buried = boss.Spec.Exposure == InkDeep.Core.Bosses.Exposure.CoaxOut && !boss.Open ? 0.35f : 1f;
             _pearl.Scale = Vector3.One * boss.Spec.PearlRadius * 0.55f * buried;
         }
         // Freed: the pearl bursts into white light, washing the arena, and stays white where it sat.

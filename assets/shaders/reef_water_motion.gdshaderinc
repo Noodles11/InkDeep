@@ -33,6 +33,10 @@ uniform vec4 heats[4];
 uniform int dive_current_count = 0;
 uniform vec4 dive_currents[4];
 uniform int heat_count = 0;
+// (0.412.0) Her whirl (PlaneWhirl): where she is (x, z), how far the water she turns reaches (m) and how hard (0..1); and
+// how far its arms have turned (rad) and which way (+1 or -1).
+uniform vec4 her_whirl = vec4(0.0);
+uniform vec2 her_whirl_turn = vec2(0.0, 1.0);
 uniform vec4 oral_arm_heat = vec4(0.0);
 uniform vec2 oral_arm_heading = vec2(0.0, -1.0);
 uniform float wobble = 1.0;
@@ -54,17 +58,33 @@ float funnel_spiral(vec2 p) {
 	return f;
 }
 
+// Her whirl's spiral, the funnels' run the other way: three arms trailing her turn, thrown outward as they go round.
+float whirl_phase(vec2 delta, float r) {
+	return 3.0 * atan(delta.y, delta.x + 0.00001) * her_whirl_turn.y + 14.0 * r - her_whirl_turn.x;
+}
+
+float whirl_mask(float r) {
+	return smoothstep(0.08, 0.22, r) * (1.0 - smoothstep(0.55, 1.0, r)) * her_whirl.w;
+}
+
+float whirl_spiral(vec2 p) {
+	vec2 delta = p - her_whirl.xy;
+	float r = length(delta) / max(her_whirl.z, 0.01);
+	return r >= 1.0 ? 0.0 : (0.5 + 0.5 * cos(whirl_phase(delta, r))) * whirl_mask(r);
+}
+
 // The funnels' shading at a pixel (0.246.0), so they read over the open water's dark too: x its spiral's relief (+ the
 // crest's side facing the north-west light, − the side in its shadow), y how deep into a throat (darker toward it).
 vec2 funnel_shade_at(vec2 p) {
-	if (dive_current_count == 0) return vec2(0.0);
 	const vec2 L = vec2(-0.7071, -0.7071) * 0.14;
+	float relief = her_whirl.w > 0.0 ? whirl_spiral(p + L) - whirl_spiral(p - L) : 0.0;
+	if (dive_current_count == 0) return vec2(relief, 0.0);
 	float depth = 0.0;
 	for (int i = 0; i < dive_current_count; i++) {
 		float r = length(p - dive_currents[i].xy) / dive_currents[i].z;
 		depth = max(depth, (1.0 - smoothstep(0.0, 1.0, r)) * dive_currents[i].w);
 	}
-	return vec2(funnel_spiral(p + L) - funnel_spiral(p - L), depth);
+	return vec2(relief + funnel_spiral(p + L) - funnel_spiral(p - L), depth);
 }
 
 // A blast's pressure ring as a faint blurred band (0.252.0), so it shows on open water where there is nothing for it
@@ -88,10 +108,10 @@ float blast_ring_at(vec2 p) {
 }
 
 vec3 water_pressure_shade(vec3 colour, vec3 water_hue, vec2 at) {
-	if (dive_current_count == 0 && swell_count == 0) return colour;
+	if (dive_current_count == 0 && swell_count == 0 && her_whirl.w <= 0.0) return colour;
 	vec3 tint = mix(vec3(0.3, 0.4, 0.45), water_hue, 0.4);
 	vec2 funnel = funnel_shade_at(at);
-	if (funnel.y > 0.0) {
+	if (funnel.y > 0.0 || her_whirl.w > 0.0) {
 		colour *= max(0.0, 1.0 - 0.8 * funnel.y * funnel.y - 0.6 * max(-funnel.x, 0.0));
 		colour += tint * 0.09 * max(funnel.x, 0.0);
 	}
@@ -114,7 +134,7 @@ vec2 water_bend_at(vec2 at, vec2 vp, float hot_gain, float squash, out float swe
 	wave_shift = vec2(0.0);
 	swell_density = 0.0;
 	wake_glint = 0.0;
-	if (swell_count > 0 || current_count > 0 || leak_count > 0 || pull_count > 0 || heat_count > 0 || dive_current_count > 0 || oral_arm_heat.w > 0.0 || wake_gain > 0.0) {
+	if (swell_count > 0 || current_count > 0 || leak_count > 0 || pull_count > 0 || heat_count > 0 || dive_current_count > 0 || her_whirl.w > 0.0 || oral_arm_heat.w > 0.0 || wake_gain > 0.0) {
 		// Evaluate noise once, only where a local disturbance can use it.
 		bool sampled_eddy = false;
 		float big = 0.0;
@@ -225,6 +245,19 @@ vec2 water_bend_at(vec2 at, vec2 vp, float hot_gain, float squash, out float swe
 			float wave = crest * crest * smoothstep(0.10, 0.30, r);
 			vec2 swirl = 0.32 * radial + 0.65 * tangent + 0.26 * eddy;
 			wave_shift += swirl * 0.46 * wave * gradient * wobble / 25.6 * vec2(vp.y / vp.x, 1.0);
+		}
+		// Her whirl: the same waves thrown outward and round the way she turns.
+		if (her_whirl.w > 0.0) {
+			vec2 delta = at - her_whirl.xy;
+			float distance_to_her = length(delta);
+			float r = distance_to_her / her_whirl.z;
+			if (r < 1.0) {
+				sample_water_eddy(at, sampled_eddy, big, eddy);
+				vec2 radial = delta / max(distance_to_her, 0.001);
+				float crest = 0.5 + 0.5 * cos(whirl_phase(delta, r) + big * 0.6);
+				vec2 swirl = 0.4 * radial + 0.65 * her_whirl_turn.y * vec2(-radial.y, radial.x) + 0.26 * eddy;
+				wave_shift += swirl * 0.46 * crest * crest * whirl_mask(r) * wobble / 25.6 * vec2(vp.y / vp.x, 1.0);
+			}
 		}
 		// The oral arm sheds a thin cone of shimmering water along the strike.
 		if (oral_arm_heat.w > 0.0 && oral_arm_heat.z > 0.05) {

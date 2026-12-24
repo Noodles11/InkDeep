@@ -2,12 +2,12 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>Crab Deals: the fake wall, the held bargain, the cut, and the pearls only the crab has.</summary>
 public class PlaneCrabTests
@@ -107,6 +107,6 @@ public class PlaneCrabTests
     public void MaxOneFountainALevel()
     {
         foreach (var id in TestLevels.All(_ => true).Take(20))
-            Assert.InRange(LightSprings.Of(AbyssReef.Apply(TopDownGenerator.Generate(new OctoShoots.Core.Run.RunStreams(TestLevels.Seed), id, luck: 6f))).Count, 0, 1);
+            Assert.InRange(LightSprings.Of(AbyssReef.Apply(TopDownGenerator.Generate(new InkDeep.Core.Run.RunStreams(TestLevels.Seed), id, luck: 6f))).Count, 0, 1);
     }
 }

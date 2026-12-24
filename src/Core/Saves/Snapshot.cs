@@ -7,7 +7,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
-namespace OctoShoots.Core.Saves;
+namespace InkDeep.Core.Saves;
 
 /// <summary>
 /// The exact state of a level in play, as bytes: every object the world holds, field by field — her, every creature,

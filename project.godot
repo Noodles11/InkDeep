@@ -30,7 +30,7 @@ window/size/window_height_override=900
 
 [dotnet]
 
-project/assembly_name="OctoShoots"
+project/assembly_name="InkDeep"
 
 [rendering]
 
@@ -83,6 +83,22 @@ reef_depth_tone={
 reef_overhang={
 "type": "float",
 "value": 0.0
+}
+light_map={
+"type": "sampler2D",
+"value": ""
+}
+light_map_axes={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+light_map_zero={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+light_map_on={
+"type": "bool",
+"value": false
 }
 reef_warm_lights={
 "type": "sampler2D",
@@ -415,6 +431,14 @@ reef_darkness_on={
 reef_sky_mask={
 "type": "sampler2D",
 "value": ""
+}
+reef_well={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+reef_well_moon={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
 }
 reef_overhang_map={
 "type": "sampler2D",

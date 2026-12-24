@@ -1,307 +1,187 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
-/// The light springs (docs/CORRUPTION.md): a god ray — one cone of sunlight falling slantwise from the surface onto the
-/// seabed (god_ray.gdshader), a spotlight lighting the floor it falls on — and her emblem in white light on the floor
-/// there (the gonads and a circle, still). While it heals her it glows brighter and
-/// warmer, sparkles stream up round it and twirl round her bell (the screen trembles and the controller hums:
-/// TopDownMain); the ray dims a little as its store of healing is used. Once spent, the ray and the emblem fade quickly away (SpentFade).
-/// Before she first swims over it (LightSpring.Found) her beam only shows the faint emblem on the floor.
-/// On discovery the spring lights up over WakeSeconds with a burst of sparkles.
+/// The light springs (docs/CORRUPTION.md, 0.420.0): each lies in a cave under a round hole in the overhang
+/// (FiniteReef.Well), and the light that falls through the hole is the way to her next upgrade. It is an eclipse the
+/// other way round: a disc of light as wide as the spring slides in over it from the north-west as she banks, and only
+/// where the two overlap is lit (light_level's reef_well_light, so the reef there is uncovered as by any light); the lit
+/// share of the spring is the share of the threshold. Whole, it is an upgrade; the upgrade taken, it calmly goes out.
+/// (0.421.0) Her emblem, the four gonads alone, is cut out of that disc and comes in with it: dark openings in the light, that
+/// glow only in her beam (canvas_well_emblem). Round the
+/// spring's rim a streak of light always runs, a shot's tail behind it and three lumens flickering at its head (to look
+/// at, not to gather): once round a second, twice while she banks. Then, too, motes leave her bell and sparkles rise.
 /// </summary>
 public partial class SpringView : Node3D
 {
     sealed class View
     {
         public required LightSpring Spring;
-        public required MeshInstance3D Pool, Ray;
-        public required SpotLight3D Light;
-        public required Label3D Bank;
-        /// <summary>Under it, the way to her next upgrade: a purple track and its gold fill.</summary>
-        public required Sprite3D Track, Fill;
-        /// <summary>(0.319.0) Before the bar, a gold dot for every upgrade she has taken.</summary>
-        public readonly List<Sprite3D> Dots = new();
-        public required float Floor;
-        public float Glow, Spark, Halo, Fade = 1f, Wake, Seen;
-        public bool Planar;
+        public MeshInstance2D? Emblem;
+        public float Glow, Spark, Halo, Turn;
+        public bool Woken;
     }
 
-    const float SpentFade = 0.8f;
-    /// <summary>Dormant: the emblem's strength in her full light (her light on it ≥ FaintLight), and how fast it follows her light; found, how long it takes to light up.</summary>
-    const float Faint = 0.09f, FaintLight = 0.35f, WakeSeconds = 1.4f;
-    /// <summary>The ray: where the surface is above the floor, how far from upright it falls, and from which side (north-west, so it rises up the screen).</summary>
-    const float RayHeight = 17f, RaySlant = 32f;
-    static readonly Vector2 RayFrom = new Vector2(-0.45f, -0.89f).Normalized();
-    /// <summary>The ray's width at the surface, and on the floor (shares of the spring's radius).</summary>
-    const float RayTop = 0.5f, RayFoot = 1.05f;
+    /// <summary>The whole circle's going out once its upgrade is taken, and how long it stands whole before the popup (seconds).</summary>
+    const float WaneSeconds = 2.6f, WholeSeconds = 0.5f;
+    /// <summary>It starts to go out a little after the popup's ink has cleared off it (over 1: whole still).</summary>
+    const float WaneFrom = 1.2f;
+    /// <summary>How fast the shown share follows the bank (a share a second).</summary>
+    const float FillSpeed = 0.6f;
+    /// <summary>Where the disc of light comes in from (the light over the reef falls from the north-west).</summary>
+    static readonly Vector2 MoonFrom = new Vector2(-0.45f, -0.89f).Normalized();
+    /// <summary>The runner: turns a second (twice that while she banks), and its tail's width (a share of a shot's), life
+    /// (s) and strength.</summary>
+    const float Turns = 1f, TailWidth = 0.9f, TailLife = 0.34f, TailStrength = 1.4f;
+    static readonly Color TailInk = new(1f, 0.93f, 0.74f);
 
     readonly List<View> _views = new();
-    readonly QuadMesh _floor = new() { Size = Vector2.One * (2f * SpringTuning.Radius), Orientation = PlaneMesh.OrientationEnum.Y };
-    ArrayMesh? _rayCone, _raySheet;
-    ShaderMaterial _pool = null!, _ray = null!;
+    ShaderMaterial _emblem = null!;
     FxParticles _sparkles = null!;
-    LevelMap? _map;
-    /// <summary>Her jelly's banked lumens as they stand, counting up while she banks (TopDownMain sets it): shown over each found spring.</summary>
-    public float Banked;
-    /// <summary>The share of the way to her next upgrade (0..1), or below 0 when every stat is at its top: the bar hidden.</summary>
+    LightTrails _tail = null!;
+    GlyphBatch _lumens = null!;
+    float _clock;
+    float _shown, _wane, _whole;
+    int _taken = -1;
+
+    /// <summary>The share of the way to her next upgrade (0..1), or below 0 when every stat is at its top: no light then.</summary>
     public float Progress = -1f;
-    /// <summary>The upgrades she has taken: a dot each before the bar, the bar shortened from its left to make room (its
-    /// right end stays; down to BarLeast wide, the dots going on further left past that).</summary>
+    /// <summary>The upgrades she has taken: one more, and the whole circle goes out.</summary>
     public int Upgrades;
-    const int DotSize = 6, DotGap = 3, BarLeast = 48;
-    static Texture2D? _dotTexture;
-    /// <summary>The bar's size in the tag's pixels, and its colours (0.282.0).</summary>
-    const int BarWidth = 120, BarHeight = 6;
-    static readonly Color BarTrack = new(0.36f, 0.2f, 0.55f, 0.85f), BarFill = new(1f, 0.8f, 0.38f);
-    static Texture2D? _barTexture;
+    /// <summary>The upgrade popup is over the sea: the circle waits whole under it, so its going out is seen.</summary>
+    public bool Covered;
+    /// <summary>The circle has stood whole long enough to be seen: the upgrade may open.</summary>
+    public bool Whole => _whole >= WholeSeconds;
+    /// <summary>How much light falls through the hole (0..1), for the glow it throws round it under the overhang (ReefDarkness).</summary>
+    public float Falling { get; private set; }
+    /// <summary>Where the runner on the rim is (a map's point): it lights the reef round it (ReefDarkness).</summary>
+    public System.Numerics.Vector2? Runner { get; private set; }
 
     public override void _Ready()
     {
-        _pool = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/light_spring.gdshader"), RenderPriority = 1 };
-        _ray = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/god_ray.gdshader"), RenderPriority = 2 };
+        _emblem = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/canvas_well_emblem.gdshader") };
         _sparkles = new FxParticles(384, additive: true);
         AddChild(_sparkles);
+        AddChild(_tail = new LightTrails());
+        _lumens = new GlyphBatch(this, 16, lumens: true);
+    }
+
+    /// <summary>An open level's window moved on by <paramref name="by"/> (sea metres): the runner's tail goes with the world.</summary>
+    public void Shift(System.Numerics.Vector2 by) => _tail.Shift(new Vector3(-by.X, 0f, -by.Y));
+
+    /// <summary>The runner on the rim: on by this frame's turn, its tail laid behind it, its three lumens at its head.</summary>
+    void Run(View v, float dt, Basis facing)
+    {
+        const float step = 0.12f;
+        float turn = Mathf.Tau * Turns * (1f + v.Glow) * dt;
+        int steps = Mathf.Clamp(Mathf.CeilToInt(turn / step), 1, 64);
+        Vector3 At(float a, float off) => new(v.Spring.Position.X + Mathf.Cos(a) * (SpringTuning.Radius + off), LevelMap.SwimBand + LightMote.Lift,
+            v.Spring.Position.Y + Mathf.Sin(a) * (SpringTuning.Radius + off));
+        for (int i = 0; i < steps; i++) _tail.Follow(v, At(v.Turn += turn / steps, 0f), TailInk, TailStrength, TailWidth, TailLife);
+        v.Turn = Mathf.PosMod(v.Turn, Mathf.Tau);
+        Runner = new System.Numerics.Vector2(At(v.Turn, 0f).X, At(v.Turn, 0f).Z);
+        // Three lumens in a small huddle, turning slowly, each flickering on its own beat.
+        for (int pass = 0; pass < 2; pass++)
+            for (int i = 0; i < 3; i++)
+            {
+                float a = _clock * 2.1f + i * Mathf.Tau / 3f;
+                float flicker = 0.5f + 0.5f * Mathf.Sin(_clock * (11f + 2.3f * i) + i * 2.1f) * Mathf.Sin(_clock * (4.7f + i));
+                var at = At(v.Turn + 0.11f * Mathf.Cos(a), 0.33f * Mathf.Sin(a));
+                var ink = (i == 1 ? MagicParticles.Ecru : MagicParticles.White) with { A = 0.35f + 0.65f * flicker };
+                if (pass == 0) _lumens.Add(at, facing, 2.8f * (0.85f + 0.15f * flicker), 2, ink);
+                else _lumens.Add(at, facing, 0.72f * (0.7f + 0.4f * flicker), i == 1 ? 0 : 1, ink);
+            }
+    }
+
+    public override void _ExitTree() => Dark();
+
+    static void Dark()
+    {
+        RenderingServer.GlobalShaderParameterSet(SN.Of("reef_well"), Vector4.Zero);
+        RenderingServer.GlobalShaderParameterSet(SN.Of("reef_well_moon"), Vector4.Zero);
     }
 
     /// <summary>A new level: its springs, if any.</summary>
     public void Show(PlaneWorld world)
     {
-        _map = world.Map;
-        foreach (var v in _views)
-        {
-            v.Pool.QueueFree();
-            v.Ray.QueueFree();
-            v.Light.QueueFree();
-            v.Bank.QueueFree();
-            v.Track.QueueFree();
-            v.Fill.QueueFree();
-            foreach (var dot in v.Dots) dot.QueueFree();
-        }
+        foreach (var v in _views) v.Emblem?.QueueFree();
         _views.Clear();
         _sparkles.Clear();
-        foreach (var spring in world.Springs) _views.Add(Make(spring));
+        _tail.Clear();
+        _lumens.Clear();
+        Runner = null;
+        foreach (var spring in world.Springs) _views.Add(new View { Spring = spring, Woken = spring.Found });
+        Falling = 0f;
+        Dark();
     }
 
-    View Make(LightSpring spring)
+    /// <summary>How far apart (in radii) two equal circles stand when they share this much of their area (1 → 0, 0 → 2).</summary>
+    static float Apart(float share)
     {
-        float floor = Mathf.Min(_map!.HeightAt(spring.Position), LevelMap.BlockHeight);
-        float r = SpringTuning.Radius;
-        var at = new Vector3(spring.Position.X, floor, spring.Position.Y);
-        var pool = new MeshInstance3D
+        float near = 0f, far = 1f;
+        for (int i = 0; i < 14; i++)
         {
-            Mesh = _floor,
-            MaterialOverride = _pool,
-            Position = at + Vector3.Up * 0.06f,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        };
-        // The ray: from the surface, up and off to the north-west, down onto the spring.
-        float reach = RayHeight * Mathf.Tan(Mathf.DegToRad(RaySlant));
-        var top = new Vector3(RayFrom.X * reach, RayHeight, RayFrom.Y * reach);
-        var ray = new MeshInstance3D
-        {
-            Mesh = _rayCone ??= RayMesh(top, r * RayTop, r * RayFoot, rings: 16),
-            MaterialOverride = _ray,
-            Position = at,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        };
-        ray.SetInstanceShaderParameter(SN.Of("seed"), spring.Position.X * 0.37f + spring.Position.Y * 0.11f);
-        // Its light on the floor: a spot from high up the ray, its cone just covering the spring. Shadowed like hers,
-        // so the rocks and kelp round it cast long slanting shadows.
-        var down = -top.Normalized();
-        var from = at + top * 0.7f;
-        float dist = from.DistanceTo(at);
-        var light = new SpotLight3D
-        {
-            LightColor = new Color(0.8f, 0.94f, 1f),
-            LightEnergy = 3f,
-            SpotRange = dist * 1.4f,
-            SpotAngle = Mathf.RadToDeg(Mathf.Atan(r * 1.25f / dist)),
-            SpotAngleAttenuation = 0.6f,
-            ShadowEnabled = OctoShoots.Game.Settings.ViewOptions.Shadows,
-            ShadowBias = 0.08f,
-            ShadowBlur = 1.5f,
-        };
-        // Its bank: the lumens banked so far, over the spring's far edge (the top of the screen).
-        var bank = HoleView.WorldTag();
-        bank.Modulate = new Color(1f, 0.88f, 0.55f);
-        bank.Position = at + new Vector3(0f, 0.6f, -r * 0.85f);
-        AddChild(pool);
-        AddChild(ray);
-        AddChild(light);
-        AddChild(bank);
-        Sprite3D Bar(Color colour, int priority)
-        {
-            if (_barTexture is null)
-            {
-                var image = Image.CreateEmpty(BarWidth, BarHeight, false, Image.Format.Rgba8);
-                image.Fill(Colors.White);
-                _barTexture = ImageTexture.CreateFromImage(image);
-            }
-            var bar = new Sprite3D
-            {
-                Texture = _barTexture, Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true,
-                PixelSize = bank.PixelSize, NoDepthTest = true, Shaded = false, RenderPriority = priority, Modulate = colour,
-                Centered = false, Offset = new Vector2(-BarWidth * 0.5f, -30f), Position = bank.Position,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            };
-            AddChild(bar);
-            return bar;
+            float x = (near + far) * 0.5f;
+            if (2f / Mathf.Pi * (Mathf.Acos(x) - x * Mathf.Sqrt(1f - x * x)) > share) near = x;
+            else far = x;
         }
-        var track = Bar(BarTrack, 5);
-        var fill = Bar(BarFill, 6);
-        fill.RegionEnabled = track.RegionEnabled = true;
-        light.LookAtFromPosition(from, at, Mathf.Abs(down.Y) > 0.99f ? Vector3.Forward : Vector3.Up);
-        return new View { Spring = spring, Pool = pool, Ray = ray, Light = light, Bank = bank, Track = track, Fill = fill, Floor = floor };
+        return near + far;
     }
 
-    /// <summary>The bar after its dots: as many dots as her upgrades, the bar from after them to its fixed right end.</summary>
-    void SyncDots(View v)
+    void StepCircle(float dt)
     {
-        int step = DotSize + DotGap;
-        float width = Mathf.Max(BarLeast, BarWidth - Upgrades * step);
-        float left = BarWidth * 0.5f - width;
-        v.Track.Offset = v.Fill.Offset = new Vector2(left, v.Track.Offset.Y);
-        v.Track.RegionRect = new Rect2(0f, 0f, width, BarHeight);
-        v.Fill.RegionRect = new Rect2(0f, 0f, Mathf.Max(width * Mathf.Clamp(Progress, 0f, 1f), 0.01f), BarHeight);
-        if (_dotTexture is null)
+        // (The first frame, or another jelly's levels: nothing was earned here.)
+        if (_taken >= 0 && Upgrades > _taken && _shown > 0.99f) _wane = WaneFrom;
+        _taken = Upgrades;
+        if (_wane > 0f)
         {
-            var image = Image.CreateEmpty(DotSize, DotSize, false, Image.Format.Rgba8);
-            float r = DotSize * 0.5f;
-            for (int y = 0; y < DotSize; y++)
-                for (int x = 0; x < DotSize; x++)
-                {
-                    float d = new Vector2(x + 0.5f - r, y + 0.5f - r).Length();
-                    image.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp(r - d + 0.5f, 0f, 1f)));
-                }
-            _dotTexture = ImageTexture.CreateFromImage(image);
+            if (!Covered) _wane = Mathf.MoveToward(_wane, 0f, dt / WaneSeconds);
+            // (What passed the threshold comes in afresh.)
+            _shown = _wane > 0f ? 1f : 0f;
         }
-        while (v.Dots.Count < Upgrades)
-        {
-            var dot = (Sprite3D)v.Fill.Duplicate();
-            dot.Texture = _dotTexture;
-            dot.RegionEnabled = false;
-            AddChild(dot);
-            v.Dots.Add(dot);
-        }
-        for (int i = 0; i < v.Dots.Count; i++)
-        {
-            var dot = v.Dots[i];
-            dot.Visible = i < Upgrades && v.Track.Visible;
-            // Right to left from the bar: the newest dot next to it.
-            dot.Offset = new Vector2(left - DotGap - DotSize - (Upgrades - 1 - i) * step, v.Track.Offset.Y);
-        }
+        else _shown = Mathf.MoveToward(_shown, Mathf.Max(Progress, 0f), dt * FillSpeed);
+        _whole = _wane <= 0f && _shown >= 1f ? _whole + dt : 0f;
     }
 
-    /// <summary>
-    /// The ray: an oblique cone, open at both ends — a circle of footRadius on the floor (at the origin) up to one of
-    /// topRadius round top. UV x round it, y from the top (0) to the floor (1).
-    /// </summary>
-    static ArrayMesh RayMesh(Vector3 top, float topRadius, float footRadius, int rings)
-    {
-        const int segments = 48;
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-        var axis = top.Normalized();
-        for (int i = 0; i <= rings; i++)
-            for (int j = 0; j <= segments; j++)
-            {
-                float v = i / (float)rings, a = j / (float)segments * Mathf.Tau;
-                var round = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
-                float radius = Mathf.Lerp(topRadius, footRadius, v);
-                var centre = top * (1f - v);
-                // Its normal: outward from the axis.
-                var n = (round - axis * round.Dot(axis)).Normalized();
-                st.SetNormal(n);
-                st.SetUV(new Vector2(j / (float)segments, v));
-                st.AddVertex(centre + round * radius);
-            }
-        for (int i = 0; i < rings; i++)
-            for (int j = 0; j < segments; j++)
-            {
-                int k = i * (segments + 1) + j, k1 = k + 1, n0 = k + segments + 1, n1 = n0 + 1;
-                st.AddIndex(k); st.AddIndex(n0); st.AddIndex(k1);
-                st.AddIndex(k1); st.AddIndex(n0); st.AddIndex(n1);
-            }
-        return st.Commit();
-    }
-
-    void SetSheet(View view, bool planar)
-    {
-        if (view.Planar == planar) return;
-        view.Planar = planar;
-        view.Pool.Mesh = planar ? PlanarEffects.Quad : _floor;
-        view.Pool.Rotation = planar ? Vector3.Left * (Mathf.Pi * 0.5f) : Vector3.Zero;
-        view.Pool.Scale = planar ? Vector3.One * (SpringTuning.Radius * 2f) : Vector3.One;
-        if (planar && _raySheet is null)
-        {
-            float reach = RayHeight * Mathf.Tan(Mathf.DegToRad(RaySlant));
-            using var cone = RayMesh(new Vector3(RayFrom.X * reach, RayHeight, RayFrom.Y * reach),
-                SpringTuning.Radius * RayTop, SpringTuning.Radius * RayFoot, rings: 8);
-            _raySheet = PlanarEffects.Sheet(cone);
-        }
-        view.Ray.Mesh = planar ? _raySheet : _rayCone;
-        view.Ray.SetInstanceShaderParameter(SN.Of("paper_sheet"), planar);
-    }
-
-    /// <summary>A frame: each spring's light, and its sparkles (round her bell, at her, while it heals her).</summary>
+    /// <summary>A frame: each spring's emblem and light, and its sparkles (round her bell, at her, while she banks).</summary>
     public void Sync(float dt, Camera3D? camera, Vector3 her, PlaneWorld world)
     {
-        bool planar = PlanarEffects.LandmarksActive(camera);
+        StepCircle(dt);
+        _clock += dt;
+        _lumens.Begin();
+        var root = PaperActorCanvas.Root(this);
         foreach (var v in _views)
         {
-            if (v.Spring.Spent) v.Fade = Mathf.MoveToward(v.Fade, 0f, dt / SpentFade);
-            bool shown = v.Fade > 0f;
-            v.Pool.Visible = v.Ray.Visible = v.Light.Visible = shown;
-            v.Bank.Visible = shown && v.Spring.Found;
-            v.Track.Visible = v.Fill.Visible = v.Bank.Visible && Progress >= 0f;
-            SyncDots(v);
-            v.Bank.Text = $"{Banked:0.00} {(Mathf.Abs(Banked - 1f) < 0.005f ? "lumen" : "lumens")} banked";
-            if (!shown) continue;
-            SetSheet(v, planar);
-            if (!v.Spring.Found)
+            var at = v.Spring.Position;
+            float r = SpringTuning.Radius;
+            v.Glow = Mathf.MoveToward(v.Glow, v.Spring.Banking ? 1f : 0f, dt * 2.5f);
+            float bright = _wane > 0f ? Mathf.SmoothStep(0f, 1f, Mathf.Min(_wane, 1f)) : 1f;
+            var moon = new Vector2(at.X, at.Y) + MoonFrom * (r * Apart(_shown));
+            Falling = _shown * bright;
+            RenderingServer.GlobalShaderParameterSet(SN.Of("reef_well"), new Vector4(at.X, at.Y, r, 1f));
+            RenderingServer.GlobalShaderParameterSet(SN.Of("reef_well_moon"), new Vector4(moon.X, moon.Y, _shown > 0.001f ? bright * (0.85f + 0.15f * v.Glow) : 0f, 0f));
+            Emblem(v, root, moon);
+            if (camera is not null) Run(v, dt, camera.GlobalBasis);
+            if (v.Spring.Found && !v.Woken)
             {
-                // Dormant: only the emblem, faint, where her light falls on it.
-                float seen = Mathf.Clamp(world.HerLightOn(v.Spring.Position) / FaintLight, 0f, 1f);
-                v.Seen = Mathf.MoveToward(v.Seen, seen, dt * 2f);
-                v.Ray.Visible = v.Light.Visible = false;
-                v.Pool.SetInstanceShaderParameter(SN.Of("glow"), 0f);
-                v.Pool.SetInstanceShaderParameter(SN.Of("fade"), Faint * v.Seen);
-                continue;
-            }
-            if (v.Wake <= 0f)
-            {
-                // Found: a burst of sparkles as it lights up.
-                var c = new Vector3(v.Spring.Position.X, v.Floor + 0.1f, v.Spring.Position.Y);
+                // Found: a burst of sparkles.
+                v.Woken = true;
                 for (int i = 0; i < 60; i++)
                 {
-                    float a = _sparkles.RandRange(0f, Mathf.Tau), d = Mathf.Sqrt(_sparkles.RandRange(0f, 1f)) * SpringTuning.Radius;
-                    var col = _sparkles.RandRange(0f, 1f) < 0.5f ? new Color(1f, 0.88f, 0.55f) : new Color(0.75f, 0.97f, 1f);
-                    _sparkles.Emit(c + new Vector3(Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d), new Vector3(0f, _sparkles.RandRange(1.5f, 3.5f), 0f) + _sparkles.RandDir() * 0.5f,
+                    float a = _sparkles.RandRange(0f, Mathf.Tau), d = Mathf.Sqrt(_sparkles.RandRange(0f, 1f)) * r;
+                    var col = _sparkles.RandRange(0f, 1f) < 0.5f ? new Color(1f, 0.88f, 0.55f) : new Color(1f, 0.97f, 0.88f);
+                    _sparkles.Emit(new Vector3(at.X + Mathf.Cos(a) * d, LevelMap.SwimBand, at.Y + Mathf.Sin(a) * d), new Vector3(0f, _sparkles.RandRange(1.5f, 3.5f), 0f) + _sparkles.RandDir() * 0.5f,
                         _sparkles.RandRange(1f, 2f), _sparkles.RandRange(0.08f, 0.16f), 0.01f, col, col with { A = 0f }, drag: 0.6f, buoyancy: 0.4f);
                 }
             }
-            v.Wake = Mathf.MoveToward(v.Wake, 1f, dt / WakeSeconds);
-            // Fading (spent), it eases out (slow at first, then gone); found, it eases in from its faint emblem.
-            float k = v.Fade * v.Fade * Mathf.Max(v.Wake * v.Wake, Faint * v.Seen);
-            float store = v.Spring.PoolMax > 0f ? v.Spring.Pool / v.Spring.PoolMax : 0f;
-            v.Glow = Mathf.MoveToward(v.Glow, v.Spring.Banking ? 1f : 0f, dt * 2.5f);
-            v.Pool.SetInstanceShaderParameter(SN.Of("glow"), v.Glow);
-            v.Pool.SetInstanceShaderParameter(SN.Of("fade"), k);
-            v.Ray.SetInstanceShaderParameter(SN.Of("glow"), v.Glow);
-            v.Ray.SetInstanceShaderParameter(SN.Of("store"), store);
-            v.Ray.SetInstanceShaderParameter(SN.Of("fade"), k);
-            v.Light.LightEnergy = (3f + 3.5f * v.Glow) * (0.6f + 0.4f * store) * k;
-            v.Light.LightColor = new Color(0.8f, 0.94f, 1f).Lerp(new Color(1f, 0.86f, 0.6f), 0.45f * v.Glow);
-            var at = new Vector3(v.Spring.Position.X, v.Floor, v.Spring.Position.Y);
             // While she banks (0.256.0), her light leaves her bell as a swarm of moths: motes flitting up and away, fading
             // as they go (only while lumens actually pour out, not as the glow eases off).
-            v.Halo += dt * 70f * (v.Spring.Banking ? 1f : 0f) * k;
+            v.Halo += dt * 70f * (v.Spring.Banking ? 1f : 0f);
             while (v.Halo >= 1f)
             {
                 v.Halo -= 1f;
@@ -315,18 +195,35 @@ public partial class SpringView : Node3D
                     spin: _sparkles.RandRange(-9f, 9f));
             }
             // Sparkles rise from the floor while she banks.
-            v.Spark += dt * 34f * v.Glow * k;
+            v.Spark += dt * 34f * v.Glow;
             while (v.Spark >= 1f)
             {
                 v.Spark -= 1f;
-                float a = _sparkles.RandRange(0f, Mathf.Tau), d = Mathf.Sqrt(_sparkles.RandRange(0f, 1f)) * SpringTuning.Radius * 0.85f;
-                var from = at + new Vector3(Mathf.Cos(a) * d, 0.1f, Mathf.Sin(a) * d);
-                bool gold = _sparkles.RandRange(0f, 1f) < 0.35f + 0.4f * v.Glow;
-                var c0 = gold ? new Color(1f, 0.85f, 0.5f) : new Color(0.6f, 0.97f, 1f);
-                _sparkles.Emit(from, new Vector3(0f, _sparkles.RandRange(0.8f, 2.2f), 0f) + _sparkles.RandDir() * 0.25f,
+                float a = _sparkles.RandRange(0f, Mathf.Tau), d = Mathf.Sqrt(_sparkles.RandRange(0f, 1f)) * r * 0.85f;
+                var c0 = _sparkles.RandRange(0f, 1f) < 0.6f ? new Color(1f, 0.85f, 0.5f) : new Color(1f, 0.97f, 0.88f);
+                _sparkles.Emit(new Vector3(at.X + Mathf.Cos(a) * d, LevelMap.SwimBand, at.Y + Mathf.Sin(a) * d), new Vector3(0f, _sparkles.RandRange(0.8f, 2.2f), 0f) + _sparkles.RandDir() * 0.25f,
                     _sparkles.RandRange(1.4f, 2.6f), _sparkles.RandRange(0.06f, 0.14f), 0.01f, c0, c0 with { A = 0f }, drag: 0.4f, buoyancy: 0.5f);
             }
         }
         if (camera is not null) _sparkles.Tick(dt, camera.GlobalBasis);
+        _lumens.Draw();
+        _tail.Step(dt, _clock, camera);
+    }
+
+    /// <summary>The emblem in the disc of light's openings, on the paper canvas under everything that swims (none while the camera is tilted).</summary>
+    void Emblem(View v, Node2D? root, Vector2 moon)
+    {
+        if (root is null)
+        {
+            if (v.Emblem is not null) v.Emblem.Visible = false;
+            return;
+        }
+        if (v.Emblem is null || v.Emblem.GetParent() != root)
+        {
+            v.Emblem?.QueueFree();
+            root.AddChild(v.Emblem = new MeshInstance2D { Mesh = PlanarEffects.Quad, Material = _emblem, ZIndex = -1, Scale = Vector2.One * (2f * SpringTuning.Radius) });
+        }
+        v.Emblem.Visible = true;
+        v.Emblem.Position = moon;
     }
 }

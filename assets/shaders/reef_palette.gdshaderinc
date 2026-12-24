@@ -25,35 +25,31 @@ float reef_warm(float lit) { return reef_palette == 1 ? 0.0 : reef_palette == 2 
 // REEF_TONE_PER_METRE, a depth's step (1/10) over the LevelDrop (8 m) between two depths. Over her plane the same pace
 // runs upward, past the first depths' sand toward a paler one.
 global uniform float reef_depth_tone;
-// (0.388.0) How far she is under the overhang (0..1, TopDownMain: ReefStreamer.Overhead): the water and rock take the
-// deepest depth's colours, and the sheets under her fade from the bottom up (reef_fog_end).
+// (0.388.0) How far she is under the overhang (0..1, TopDownMain: ReefStreamer.Overhead): it fades from over her
+// (passage_frame). (0.416.0) Nothing else follows it: the water past the overhang keeps its colours and its sheets, so
+// it shines in from under it; only the overhang's own shade darkens, where it lies (reef_overhang_at).
 global uniform float reef_overhang;
-float reef_tone() { return mix(reef_depth_tone, 1.0, reef_overhang); }
-// (0.398.0) The overhang's shade by place (TopDownMain.StepOverhangShade: ReefStreamer.OverheadField, a map's point
-// rect): at each point the share of the water round it the overhang covers, blurred over a few metres, so the dark
-// deepens the further in under it a point lies and an opening in it (its mouth, a hole) lets a soft light down, seen
-// from under it or from outside alike.
-global uniform sampler2D reef_overhang_map : filter_linear, repeat_disable;
-global uniform vec4 reef_overhang_rect;
-global uniform bool reef_overhang_on;
-float reef_overhang_at(vec2 at) {
-	if (!reef_overhang_on) return 0.0;
-	vec2 uv = (at - reef_overhang_rect.xy) / reef_overhang_rect.zw;
-	if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 0.0;
-	return texture(reef_overhang_map, uv).r;
-}
 const float REEF_TONE_PER_METRE = 0.1 / 8.0;
 vec3 reef_by_tone(float tone, vec3 shallows, vec3 middle, vec3 bottom) {
 	float t = clamp(tone, -0.6, 1.0);
 	return t < 0.5 ? mix(shallows, middle, t * 2.0) : mix(middle, bottom, t * 2.0 - 1.0);
 }
-vec3 reef_by_depth(vec3 shallows, vec3 middle, vec3 bottom) { return reef_by_tone(reef_tone(), shallows, middle, bottom); }
+vec3 reef_by_depth(vec3 shallows, vec3 middle, vec3 bottom) { return reef_by_tone(reef_depth_tone, shallows, middle, bottom); }
 // The cool rock at a tone (sand, slate sage, dusk indigo), and the gold it turns in her light (w), the same at every depth.
-vec3 reef_cool_rock(float tone) { return clamp(reef_by_tone(tone, vec3(0.30, 0.43, 0.36), vec3(0.13, 0.26, 0.225), vec3(0.06, 0.035, 0.25)), 0.0, 1.0); }
-#define REEF_PLANE_ROCK(w) mix(reef_cool_rock(reef_tone()), vec3(0.50, 0.36, 0.12), w)
+// (0.419.0) Painted evenly bright, as under full light, at every depth: how dark a depth is, a sheet under her or the open
+// deep is the light's to say (reef_daylight, reef_day_under; light_level.gdshaderinc), never the paint's.
+const vec3 REEF_GOLD_ROCK = vec3(0.68, 0.50, 0.19);
+vec3 reef_cool_rock(float tone) { return clamp(reef_by_tone(tone, vec3(0.42, 0.59, 0.50), vec3(0.29, 0.54, 0.47), vec3(0.27, 0.19, 0.78)), 0.0, 1.0); }
 // (0.339.0) The open deep, past the deepest drawn sheet: (0.368.0) its own sea navy, lighter where her light falls,
 // never warm; (0.377.0) a deep turquoise in the first depths, a dark indigo at the bottom.
-#define REEF_OPEN(w) mix(reef_by_depth(vec3(0.006, 0.055, 0.085), vec3(0.011, 0.036, 0.068), vec3(0.008, 0.005, 0.045)), reef_by_depth(vec3(0.016, 0.12, 0.16), vec3(0.026, 0.085, 0.14), vec3(0.022, 0.012, 0.13)), w)
+// (0.419.0: a bright one; in her light as bright, only warmer, so her beam does not turn blue over it.)
+#define REEF_OPEN(w) mix(reef_by_depth(vec3(0.045, 0.34, 0.48), vec3(0.10, 0.33, 0.58), vec3(0.14, 0.09, 0.62)), reef_by_depth(vec3(0.21, 0.27, 0.21), vec3(0.23, 0.25, 0.22), vec3(0.23, 0.18, 0.31)), w)
+
+// (0.419.0) The light from above at her plane by the dive's depth (0..1, 1 the paint as it is): the whole of a depth's
+// darkness. Under her plane the water takes more of it, the lower a sheet lies (reef_day_under), and the open deep keeps
+// only REEF_DAY_OPEN of it.
+float reef_daylight() { return reef_by_depth(vec3(0.72), vec3(0.50), vec3(0.32)).x; }
+const float REEF_DAY_SHEETS = 0.5, REEF_DAY_OPEN = 0.2;
 
 // (0.368.0) The view's named roles (linear), every pass reading them here.
 const vec3 REEF_RIM_GOLD = vec3(0.80, 0.57, 0.25);    // a rim catching her light (her plane's and the sheets' lines)
@@ -74,21 +70,28 @@ vec3 reef_drained(vec3 c) {
 // (0.345.0: back to 0.341.0's 18 m after 0.344.0's 8.75 m hid what lay under the fourth sheet; those are blurred instead.)
 // (0.390.0: 21 m, the twelfth sheet under her; (0.394.0) 10.5 m, the sixth.)
 const float REEF_FOG_END = 10.5;
-// (0.388.0) Under the overhang only two sheets show under her: the fog ends at the third (3 × 1.75 m, REEF_SHEET_STEP),
-// lifted from the bottom up as she swims under it.
-float reef_fog_end() { return mix(REEF_FOG_END, 5.25, reef_overhang); }
 float reef_layer_fog(float under) {
-	float t = clamp(under / reef_fog_end(), 0.0, 1.0);
+	float t = clamp(under / REEF_FOG_END, 0.0, 1.0);
 	// (0.368.0: t^1.1, was t^1.5: each sheet down a clear step nearer the water, aerial perspective.)
 	// (0.376.0: 0.99 × t^0.85, the fog specks gone: the sheets fade on their own, a little faster, the deepest drawn
 	// (18 m and under) 1% seen, so something is still felt there though it no longer shows.)
 	// (0.390.0: 0.75 × t^0.85, the deepest (21 m; (0.394.0) 10.5 m) a quarter seen, a blurred backdrop to the rock over
-	// it; under the overhang still 1%.)
-	return mix(0.75, 0.99, reef_overhang) * pow(t, 0.85);
+	// it.)
+	return 0.75 * pow(t, 0.85);
 }
 
 // (lit: how much light falls there, 0..1: reef_warm.)
 vec3 reef_open(float lit) { return reef_drained(REEF_OPEN(reef_warm(lit))); }
+// (0.419.0) What is left of the light from above `under` metres under her plane (1 at and over it), and a light at her
+// plane (direct, 0..1) lights whole.
+float reef_day_under(float under, float direct) {
+	return mix(mix(1.0, REEF_DAY_SHEETS, pow(clamp(under / REEF_FOG_END, 0.0, 1.0), 0.85)), 1.0, direct);
+}
+// (0.419.0) What hangs in the water (a fish, a strand) `under` metres under her plane, sinking into the open deep behind
+// it as that is lit.
+vec3 reef_sunk(vec3 col, float under, float direct) {
+	return mix(col * reef_day_under(under, direct), REEF_OPEN(reef_warm(direct)) * mix(REEF_DAY_OPEN, 1.0, direct), reef_layer_fog(under));
+}
 
 // (0.367.0) A sheet lies REEF_SHEET_STEP m over the next (ReefField.Band / PaperReefMask.Sheets): a sheet's outline and
 // hatching take the colour of the sheet under it (reef_layer_colour(under + REEF_SHEET_STEP)).
@@ -98,7 +101,7 @@ vec3 reef_layer_colour(float under, float lit) {
 	float w = reef_warm(lit);
 	// (0.378.0) Each sheet the rock of its own depth (the run's pace, REEF_TONE_PER_METRE), gold in her light; under her
 	// plane fading into the open deep the lower it lies.
-	vec3 c = mix(reef_cool_rock(reef_tone() + under * REEF_TONE_PER_METRE), vec3(0.50, 0.36, 0.12), w);
+	vec3 c = mix(reef_cool_rock(reef_depth_tone + under * REEF_TONE_PER_METRE), REEF_GOLD_ROCK, w);
 	if (under <= 0.0) return reef_drained(c);
 	return reef_drained(mix(c, REEF_OPEN(w), reef_layer_fog(under)));
 }

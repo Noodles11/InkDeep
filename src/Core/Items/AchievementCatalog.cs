@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 
-namespace OctoShoots.Core.Items;
+namespace InkDeep.Core.Items;
 
 /// <summary>An achievement (data/achievements.json): what it is called, the line its banner reads, and the pearl it unlocks.</summary>
 public sealed class AchievementDef

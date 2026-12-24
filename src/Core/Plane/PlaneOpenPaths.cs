@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// Her light's paths in the open (docs/LIGHT-AND-GRAPH.md §13, the light grammar's fourth words): what her rays do on

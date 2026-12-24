@@ -1,6 +1,6 @@
 using Godot;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>
 /// The sun as seen from under the water: one direction for the light and its shadows, shared with the shaders'
@@ -43,8 +43,8 @@ public partial class SunLight : Node3D
         };
         light.Transform = new Transform3D(Basis.LookingAt(Direction, Vector3.Forward), Vector3.Zero);
         AddChild(light);
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("sun_dir"), Direction);
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("sun_dir"), Direction);
     }
 
-    public void SetStrength(float strength) => RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("light_strength"), strength);
+    public void SetStrength(float strength) => RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("light_strength"), strength);
 }

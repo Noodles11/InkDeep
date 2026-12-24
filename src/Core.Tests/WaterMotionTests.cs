@@ -1,11 +1,11 @@
 using System;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 public class WaterMotionTests
 {
@@ -170,7 +170,7 @@ public class WaterMotionTests
         w.Murklings.Add(m);
         w.DebugFreeMurkling(m);
         var core = Assert.Single(w.Cores);
-        var pose = new CoreMotePose(new Vector2(0.65f, -0.15f), 0.85f, 1f, 0.22f, 0.9f, 0.46f, 0f);
+        var pose = new CoreMotePose(new Vector2(0.65f, -0.15f), 0.85f, 1f, 0.22f, 0.9f, 0.46f);
         core.MainPose = pose;
         w.Step(default);
         var state = w.SaveState(anchors);

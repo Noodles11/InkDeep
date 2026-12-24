@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>Light springs (docs/CORRUPTION.md): pools of light where she heals, until their store of healing runs dry.</summary>
 public static class SpringTuning
@@ -27,7 +27,7 @@ public static class LightSprings
         var found = new List<Vector2>();
         var rng = new Rng(map.Seed ^ 0x5B21C5UL ^ ((ulong)map.Level << 18) ^ ((ulong)map.Depth << 26) ^ ((ulong)map.Cycle << 34) ^ ((ulong)map.Attempt << 50));
         // At most one: a template's say, else the general chance, likelier with her luck. An adventure's abyss reef always has it.
-        float bonus = OctoShoots.Core.Items.LuckTuning.SpringBonus(map.Luck);
+        float bonus = InkDeep.Core.Items.LuckTuning.SpringBonus(map.Luck);
         // (A crossover level always has one, short of a boss's: it is where she grows with her light's energy, PlaneGrowth.cs.)
         int want = map.Abyss || map.Templated && !map.HasBoss ? 1 : Math.Min(map.Template?.Rules.Springs ?? (rng.NextFloat() < MathF.Min(SpringTuning.Chance + bonus, 0.95f) ? 1 : 0), 1);
         if (want <= 0) return found;
@@ -85,7 +85,7 @@ public sealed class LightSpring
     public float Pool, PoolMax;
     /// <summary>Its healing is all given: it heals no more, and fades away; the creatures of ink may cross it again.</summary>
     public bool Spent;
-    /// <summary>She has swum over it (it lights up from then on; before, it lies faint on the floor, seen only in her light).</summary>
+    /// <summary>She has swum over it: the maps mark it from then on.</summary>
     public bool Found;
 }
 
@@ -99,7 +99,7 @@ public sealed partial class PlaneWorld
     void PlaceSprings()
     {
         if (Map.Labyrinth) return;
-        float pool = SpringTuning.Pool * (1f + OctoShoots.Core.Items.LuckTuning.SpringPool(Map.Luck));
+        float pool = SpringTuning.Pool * (1f + InkDeep.Core.Items.LuckTuning.SpringPool(Map.Luck));
         foreach (var at in LightSprings.Of(Map)) Springs.Add(new LightSpring { Position = at, Pool = pool, PoolMax = pool });
     }
 

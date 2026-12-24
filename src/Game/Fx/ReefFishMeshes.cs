@@ -1,7 +1,7 @@
 using System;
 using Godot;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>
 /// The reef fish's bodies (docs/archive/REEF-FISH-PROPOSAL.md §4), baked once per kind: a body of revolution flattened to the

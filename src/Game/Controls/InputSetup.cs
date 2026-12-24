@@ -4,13 +4,13 @@ using System.Linq;
 using System.Text.Json;
 using Godot;
 
-namespace OctoShoots.Game.Controls;
+namespace InkDeep.Game.Controls;
 
 /// <summary>
 /// The bindings (§5): every action in the InputMap, with one keyboard/mouse binding and one controller binding each.
 /// Both are rebindable in Settings and saved to user://bindings.json. Controller defaults: left stick swims, right stick
 /// aims, RT shoots, B snaps an arm, LT dashes, X dives, Y uses the active pearl, View (Back) holds the level map, Start pauses (Start or
-/// B closes it). Menus: the D-pad moves, A confirms, B goes back (rebindable too). The debug keys (F1, F3, R) and typing
+/// B closes it). Menus: the D-pad moves, A confirms, B goes back (rebindable too). The debug keys (F1, F3, F4, R) and typing
 /// a seed are keyboard only.
 /// </summary>
 public static class InputSetup
@@ -70,7 +70,7 @@ public static class InputSetup
 		// (Her glow's toggle lost its buttons with her glow: the crossover has none, PlaneOptions.Glow. It may be bound by hand.)
 		new(Glow, "Glow on / off (dark, beam off: unseen)", "", ""),
 		new(Dive, "Dive down the shaft", "key:Shift", "button:X"),
-		new(Active, "Use the active pearl (first slot)", "key:F", "button:Y"),
+		new(Active, "Use the active pearl (hold: what it does)", "key:F", "button:Y"),
 		new(Bomb, "Drop a light bomb", "key:G", "button:LeftShoulder"),
 		// (0.322.0) The level map, held (back again: 0.230.0 had taken it away). Select shares the camera's tilt with it.
 		new(Review, "Level map (hold)", "key:Tab", "button:Back"),

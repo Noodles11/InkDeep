@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>
 /// The adventure's abyss reef (docs/ADVENTURE.md §5): the open floor between the walls drops below her plane, the
@@ -62,7 +62,7 @@ public static class AbyssReef
                 foreach (var p in corridor.Points) Mark(keep, p, corridor.HalfWidth + 1f);
         // A light spring keeps the seabed it wells up from.
         map.Abyss = true;
-        foreach (var spring in OctoShoots.Core.Plane.LightSprings.Of(map)) Mark(keep, spring, OctoShoots.Core.Plane.SpringTuning.Radius + 3f);
+        foreach (var spring in InkDeep.Core.Plane.LightSprings.Of(map)) Mark(keep, spring, InkDeep.Core.Plane.SpringTuning.Radius + 3f);
         Dilate(keep, KeepMargin);
 
         // How far each open point is from the nearest rock (above the plane), out to the cliff's foot.

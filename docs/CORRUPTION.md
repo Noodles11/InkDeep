@@ -243,8 +243,8 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
 ## Murklings (`Murkling`)
 
 - **Threat rating and the Menace** (0.259.0, `PlaneMurkThreat.cs`, GAME.md §6 "Threat ratings"): rated once as it buds,
-  T = (H / I) × (M / D) / L, easy (green, under 0.225), normal (red, under 0.675; × 1.5 in 0.354.0 with the hits) or hard (burgundy-purple), on its core
-  (`light_mote` `rating`) and outline (`murkling_ruby` `rating`). Wake time 2 / 1.2 / 0.5 s
+  T = (H / I) × (M / D) / L, easy (under 0.225), normal (under 0.675; × 1.5 in 0.354.0 with the hits) or hard. No colour tells the band since
+  0.413.0 (`BlightView.MurkRed` on every core and outline). Wake time 2 / 1.2 / 0.5 s
   (`MurkThreatTuning.WakeSeconds`), specks × 1 / φ / φ² (`PlaneEvent.Worth`). Hits and meters take
   `MenaceScale` = φ^(2.5 × Menace) in place of the drawn growth; counts take its square root.
 - **Kinds** (`MurkKind`, `BlightTuning.VariantShare`; docs/LIGHT-AND-GRAPH.md §3): a murkling buds
@@ -303,9 +303,12 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
     plane, the nearer the faster.
   - *Its core*: a dim ember; while her light burns it, a small hot heart in her light's exact colour (her pearls' hue),
     as bright as her beam is drawn (`BeamView.BrightOf`), fading over about 0.4 s once she stops.
-  - *Woken* (0.398.0): it is red whatever its threat band (a green one hunting her read as friendly), and a dark lid
-    closes down over its core's top, cut on a slant. While her light is on it, a dithered smoke of its colour streams
-    from it away from her light, the shadowed side, wavering as it goes (`murk_smoke`, 3.4 m long).
+  - *Its colour* (0.413.0): red, its core, smoke and outline all round, whenever its shell shows, waking or awake. The
+    outline is barely there; where her light falls on it it shows, in the same red and a little wider (0.415.0,
+    `murkling_ruby` `rim_faint`, `rim_lit`).
+  - *Woken* (0.398.0): a dark lid
+    closes down over its core's top, cut on a slant. While her light is on it, a faint smoke of its colour streams
+    from it away from her light, the shadowed side: sparse specks, wavering and fading out as they go (0.414.0) (`murk_smoke`, 3.4 m long).
   - *Burnt, it sheds its ink*: flecks of black peel off the side her light comes from (10 a second, and 120 more for each
     whole meter she takes a second, at most 60), drift toward her light at about 1 m/s and burn away within about half
     a second, flaring to embers of her light's colour. They hurt nothing.
@@ -315,7 +318,7 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
     stays where it fell and is dithered away from its middle out to its edge in 0.9 s behind a white-hot front, the
     core's light swelling and pouring out into the lumen cloud it leaves (ShatterView, `shatter.gdshader`). A clear
     pressure wave expands from its outline and pushes nearby swimmers and loose objects. The core
-    keeps its position and shape as a lumen until Clementine collects it. A magnet's two visible poles remain in place.
+    keeps its position and shape as a lumen until Clementine collects it.
     Clementine takes only what fits in her carry, with any remaining light still in the core.
 - **Her hits dent it** (`BlightView.Struck`): the struck side dents deep (the deeper, the more of its meter the hit
   took) and rebounds past round.
@@ -398,7 +401,8 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
   blunt hook that turns toward Clementine as it clings. Since 0.177.0, a regular one is a beveled tetrahedron
   with four corners and four visible facets as it rolls. An elite rests as a rounded
   cylinder. As it pulls, it turns its opening toward Clementine and curls into a horseshoe with a rounded back,
-  long parallel arms and flat poles (0.173.0). Each pole holds a core, one indigo. Clear inward waves bend the
+  long parallel arms and flat poles (0.173.0). Its one core sits in one of its ends, straight or curled (0.415.0; one at
+  each pole, one indigo, until 0.414.0). Clear inward waves bend the
   water and its lighting on the open side of the horseshoe (0.220.0), and the shoreline at her plane with them
   (0.285.0: `reef_plane_line` reads the pulls as the `water_pull_*` globals).
 - **Magnet locomotion** (0.179.0, `PlaneMagnet.cs`): while straight, one end makes a power stroke every
@@ -407,20 +411,14 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
   body and applies yaw through the fin's lever arm. The body adds drag and has inertia, both scaled with size.
   The fins tuck when the shell starts to fold. Folding and straightening each take one second with a small
   overshoot before settling. The horseshoe holds station and the fins resume only once the tube is straight.
-- **Overhead paper silhouettes** (0.293.0). The rammer tumbles as a rounded triangle on each slingshot hop and points a blinking corner along the dash. Round Murklings read as flat discs. A magnet bends from a rounded bar into a horseshoe, with a core at each end and an open gap between them. The beam, shadows, wake ripples and shatter use the visible shell's geometry.
+- **Overhead paper silhouettes** (0.293.0). The rammer tumbles as a rounded triangle on each slingshot hop and points a blinking corner along the dash. Round Murklings read as flat discs. A magnet bends from a rounded bar into a horseshoe, with its core in one end and an open gap between its ends. The beam, shadows, wake ripples and shatter use the visible shell's geometry.
 - **Shell lighting**:
-  Every murkling body wears a faint line about a pixel wide round its silhouette in the reef boundary's hue away from
-  her (`outline` in `murkling_ruby.gdshaderinc` and `murkling.gdshaderinc`); a ruby murkling's turns the red of its
-  core as its core reddens. Expanding gold copies of the outline pulse throughout exposure and for three beats
-  as it wakes (`murkling_ripple.gdshader`, 0.226.0). The copy grows to 1.5× shell size over 0.5 s, 0.18 s apart.
-  In her light (her aura, beams, or lamp's reach) the line kindles as the reef's boundary line does (0.201.0,
-  `lit_rim`, `lit_rim_px`): a ruby murkling's grows 1.2 px wider and up to 2.6× brighter in its own colour (the
-  reef's hue, or its red), a round murkling gains a thin line of its own rim colour (violet, or its kind's), fading in
-  over her light's edge, so its shape reads against the dark water. Since 0.273.0 a ruby murkling's line is drawn only
-  on the side toward her, fading round its flanks (`murkling_ruby.gdshaderinc`): seen from above in perspective a big
-  shell's far flank turns from the eye in a wide band, which glowed as if her light shone out of it from inside.
-  Since 0.278.0, under her traced rays (`ReefBeamField`), the line brightens only where one of them lands just outside
-  the shell and is a faint trace elsewhere: a big shell's flanks past where her beam stopped no longer catch it.
+  A ruby murkling's outline is its core's red all round its silhouette, barely there (`murkling_ruby.gdshaderinc`,
+  `rim_faint`, 0.415.0). Where one of her traced rays (`ReefBeamField`) lands just outside the shell it shows
+  (`rim_lit`), in the same red and 1.2 px wider (`lit_rim_px`): a big shell's flanks past where her beam stopped catch
+  none of it (0.278.0). As it wakes it throws out three red copies of the outline (`murkling_ripple.gdshader`, 0.242.0),
+  each growing to 1.5× shell size over 0.5 s, 0.18 s apart. A round murkling (`murkling.gdshaderinc`) keeps a faint line
+  in the reef boundary's hue, and gains a thin one of its own rim colour in her light (0.201.0).
   Elites show their directional pull during an attack. Every shell is drawn and hittable at 1.5× its original
   radius. Attacks, health, and movement use the original size scale.
 - **Clinging, it circles her** (0.155.0, `MurkStrikeTuning.ClingGap`, `ClingSpin`): a murkling stuck to her draining
@@ -436,14 +434,14 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
 - **Struck** (0.155.0): her light's fill (`hit_flash`) takes only a ruby murkling's shell (`hit` in
   `murkling_ruby.gdshaderinc`, its bend and tear kept). The hit briefly brightens its core.
 - **Its core is caught inside its shell**: the glowing core expands within the silhouette as the murkling takes damage.
-  It follows the comma's thicker end or the magnet's poles as the shell moves. A full-size flash marks defeat.
+  It follows the comma's thicker end or the magnet's end as the shell moves. A full-size flash marks defeat.
 - **Dormant** (0.203.0): it drifts like a lumen and contact alone is harmless. Since 0.359.0 it *is* drawn as a
   small lumen cloud (twelve white and ecru lumen particles, `LumenClouds.DrawDisguises`) and its core is hidden; when
   any light finds it (or it wakes) the particles gather into its core over 0.5 s and the core fades in as they arrive,
   and they scatter again when it sleeps. Her magnet never draws them: the one tell. Only her light (glow, beam, shots, blasts' flashes) reveals the shell and gathers
   the cloud (0.361.0); a lumen's, a plant's or a crystal's light does not.
-- **Aware**: Clementine's beam or shot light makes it hold still. While aware its outline runs gold all round its
-  visible silhouette (a faceted shell's traced on the screen from its tips, so no edge is missed:
+- **Aware**: Clementine's beam or shot light makes it hold still. While aware its outline runs red all round its
+  visible silhouette (gold until 0.413.0; a faceted shell's traced on the screen from its tips, so no edge is missed:
   `BlightView.DrawWakeLines`, 0.229.0). It throws out three red rings of its outline only as it turns alert (0.242.0;
   gold rings pulsed while it was aware before). When her light leaves, the exposure timer resets
   and it returns to dormancy.
@@ -715,37 +713,47 @@ means a full meter. All damage, healing and items work unchanged.
 
 ## Light springs (`LightSpring`)
 
-A pool of light on the seabed where a god ray falls from the surface: the gonad well, where she banks her lumens
-(0.256.0; before, she healed there). Each level has a 50 % chance
-of one (`SpringTuning.Chance`). The level seed places it on open floor in a plaza or corridor, at least 22 m from the
-start, 14 m from the exit, and clear of the shaft and other POIs (`LightSprings.Of`). Its 3 m radius is a safe place:
-the field never seeds there.
+The gonad well, where she banks her lumens (0.256.0; before, she healed there): a 3 m circle under a round hole in the
+overhang. (0.420.0) Each of Depths 1–10 of the reef has one, in a cave of its own (`FiniteReef.Well`): a round chamber
+5–6 m in radius at the dead end of a tunnel, about 38 m from her landing, its rock roofed all over but for the hole. The
+hole goes up only as far as the sheets drawn over her, not to the open sea, so nothing but the spring lights the cave;
+the level's scattered life, crystals and lumens keep out of it and its tunnel (`LevelMap.Reserved`). Where no rock has
+room for the chamber (about one depth in 200), the holed overhang alone hangs over open water. (A template level, off
+the reef, still places it on open floor by `LightSprings.Of`.) Its 3 m radius is a safe place: the field never seeds
+there.
 
 - **It heals no more (0.256.0): it is where she banks her lumens** (GAME.md §8 "The lumen bank", `StepBank`). While
   she is inside and holds the action button, 0.35 lumens a second pour out of her into her jelly's bank, down to half a
   lumen, which she always keeps. It is never spent and never fades. (Before 0.256.0 it gave her a quarter lumen a
-  second out of a half-lumen store, and faded once the store ran dry.) Once found, "2.35 lumens banked" floats over
-  its far edge: her jelly's whole bank, counting up while she banks (0.258.0, `SpringView`).
+  second out of a half-lumen store, and faded once the store ran dry.) (0.420.0: no
+  number and no bar over it any more, the circle of light tells how far she is.)
 - **Too bright for the creatures of ink:** while it shines, no murkling, Inkwarden or pufferling may enter it. One that
   swims in is put back at its edge, and one clinging to her is thrown off as she enters (`WardSprings`). Their throws and spikes still fly through it.
-- **Found by swimming over it** (0.91.0, `LightSpring.Found`, `SpringFound`): until she first swims into it, it lies
-  dormant: no ray, no light, no motes, only its emblem faint on the floor (9% of its strength) where her own light
-  falls on it, and no arrow or map mark points to it. The first time she is inside it, it lights up over 1.4 s with a
-  burst of sparkles, and from then on it shows as below.
+- **Found by swimming over it** (0.91.0, `LightSpring.Found`, `SpringFound`): the first time she is inside it, a burst of
+  sparkles, and the maps mark it. (0.420.0: its light shows from the start.)
 - When she lets go of the button (or reaches half a lumen) it raises `LumensBanked` with the amount of that streak: a
-  soft bell, and "+0.70 banked" floats up over her.
-- Visuals (`SpringView`):
-  - `god_ray.gdshader`: a single cone of sunlight falling slantwise (32° from upright, from the north-west, so it
-    rises up the screen) from the surface 17 m above onto the spring, as light finds its way down through deep water.
-    It is soft as a volume: it melts away at its silhouette, a few broad shafts drift round it, and a shimmer runs down
-    it. It comes faint out of the dark water at the top and is full low down. It is always there.
-  - A spotlight from high up the ray lights the floor it falls on, its cone just covering the spring; it is shadowed,
-    so the rocks and kelp round it cast long slanting shadows.
-  - `light_spring.gdshader`: her emblem on the floor in white light, where the ray lands: the four gonad horseshoes,
-    open toward the middle at the same quarters as on her bell, inside a white circle. Still: nothing moves in it.
-  - **While she banks** (`LightSpring.Banking`), the ray, the spot and the emblem glow brighter and warmer, sparkles
-    stream up from the floor, and her light leaves her bell as a swarm of moths: gold and white motes flitting up and
-    away, fading as they go. The screen trembles softly and the controller hums, swelling and easing like a slow breath.
+  soft bell.
+- Visuals (`SpringView`, 0.420.0; before, a slanting god ray, a ringed emblem, a count and a bar):
+  - **The circle of light** is the way to her next upgrade: an eclipse the other way round. A disc of light as wide as the
+    spring slides in over it from the north-west, and only where it stands over the spring is lit; the lit share of the
+    circle is the share of the threshold. It is a light like any other (`light_level.gdshaderinc`'s `reef_well_light`):
+    warm, her own, it uncovers the bright paint of the floor to 0.8 of what her beam does. Whole for half a second, the
+    upgrade popup opens; the upgrade taken, the circle calmly goes out over 2.6 s, and what passed the threshold comes in
+    afresh. With every stat at its top there is no disc.
+  - Through the hole a little cool daylight always falls (0.4 of the depth's), and a soft glow spills round it under the
+    overhang, warmer and stronger the more she has banked (`ReefDarkness.SpringLight`).
+  - Seen from over the overhang, or from in the spring, the hole has a clean round rim (`passage_frame.gdshader`).
+    (0.421.0) Its rim is soft, over a metre (`WELL_SOFT`).
+  - **The emblem** is her four gonads alone, open toward the middle as on her bell. (0.421.0) They are openings cut out of
+    the disc of light (`reef_well_gonads`) and come in with it, so with nothing banked there are none to see. They are
+    dark, but where her beam falls they glow a little over it (`canvas_well_emblem.gdshader`; 0.422.0: no rainbow in them
+    while she is in the spring).
+  - **The runner** (0.421.0, `SpringView.Run`): a streak of light always runs round the spring's rim, a shot's tail behind
+    it (`LightTrails.Follow`) and three lumens flickering at its head, to look at, not to gather. Once round a second,
+    twice while she banks. It lights the reef a little as it passes. It is what shows the spring from afar.
+  - **While she banks** (`LightSpring.Banking`), sparkles stream up from the floor, and her light leaves her bell as a
+    swarm of moths: gold and white motes flitting up and away, fading as they go. The screen trembles softly and the
+    controller hums, swelling and easing like a slow breath.
 - On both maps, once seen: an aqua dot with a gold heart.
 
 ## Evaporation: corruption clearing

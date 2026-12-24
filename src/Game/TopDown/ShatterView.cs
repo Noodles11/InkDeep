@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Gen;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// A defeated creature's ink shell breaking apart (0.269.0): its own body, as it was posed when it fell (0.273.0: a

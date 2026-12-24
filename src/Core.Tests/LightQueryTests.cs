@@ -1,9 +1,9 @@
 using System;
 using System.Numerics;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Plane;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>How bright an emitter is at a point, and which is brightest (PlaneLight.cs; docs/LIGHT-AND-GRAPH.md §1).</summary>
 public class LightQueryTests

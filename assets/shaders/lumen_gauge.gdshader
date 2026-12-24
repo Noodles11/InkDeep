@@ -7,7 +7,10 @@ uniform vec2 gauge_size = vec2(100.0, 18.0);
 uniform float fill = 1.0;
 uniform float gain_pulse = 0.0;
 uniform vec2 cost_span = vec2(0.0);
-uniform bool cost_on_fill = true;
+// (0.409.0) The hatching: its colour (the active pearl's rim wears it too, ActivePearlView), and whether she can pay (1)
+// or not (0, grey, and shown past her lumens too).
+uniform vec3 hatch_colour = vec3(0.08, 0.06, 0.12);
+uniform float cost_ready = 1.0;
 // (0.315.0) What she just lost to a hit (her lumens before it, as a share of the bar), red past the fill till it drains.
 uniform float loss_fill = 0.0;
 // (0.318.0) Gold, not red, for what she is banking.
@@ -51,11 +54,9 @@ void fragment() {
 		float stripe_aa = fwidth(diagonal) * 0.5;
 		float stripe = abs(mod(diagonal + 4.0, 8.0) - 4.0);
 		float hatch = 1.0 - smoothstep(1.35 - stripe_aa, 1.35 + stripe_aa, stripe);
-		vec3 warning = mix(vec3(1.0, 0.25, 0.2), vec3(0.32, 0.04, 0.05), filled);
-		vec3 hatch_colour = cost_on_fill ? vec3(0.08, 0.06, 0.12) : warning;
-		float opacity = cost_on_fill ? 0.8 * filled : 0.9;
+		float opacity = mix(0.9, 0.8 * filled, cost_ready);
 		paint = mix(paint, hatch_colour, span * hatch * opacity);
-		if (!cost_on_fill) shown = max(shown, span * hatch * opacity);
+		shown = max(shown, span * hatch * opacity * (1.0 - cost_ready));
 	}
 
 	COLOR *= vec4(paint, shown);

@@ -1,13 +1,13 @@
 using System;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Run;
-using OctoShoots.Core.Saves;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Run;
+using InkDeep.Core.Saves;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 public class FiniteOpenSeaTests
 {
@@ -287,7 +287,7 @@ public class FiniteOpenSeaTests
     [Fact]
     public void The_reefs_clam_holds_a_pearl_and_luck_makes_a_second_likelier()
     {
-        var catalog = OctoShoots.Core.Items.ItemCatalog.FromJson(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "data", "items.json")));
+        var catalog = InkDeep.Core.Items.ItemCatalog.FromJson(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "data", "items.json")));
         var finite = FiniteReef.For(Seed);
         var sea = SeaAt(finite, 2);
         var place = finite.Places(2).First(p => p.Kind == PoiKind.TreasureCave);
@@ -317,10 +317,10 @@ public class FiniteOpenSeaTests
         Assert.False(other.Murk);
         Assert.NotNull(other.Pearl);
 
-        static float Share(float luck) => Enumerable.Range(0, 2000).Count(i => OctoShoots.Core.Items.LuckTuning.SecondClam((ulong)i, 3, luck)) / 2000f;
+        static float Share(float luck) => Enumerable.Range(0, 2000).Count(i => InkDeep.Core.Items.LuckTuning.SecondClam((ulong)i, 3, luck)) / 2000f;
         Assert.InRange(Share(0f), 0.04f, 0.12f);
         Assert.True(Share(5f) > Share(0f) + 0.15f);
-        Assert.InRange(Share(50f), 0f, OctoShoots.Core.Items.LuckTuning.SecondClamMax + 0.04f);
+        Assert.InRange(Share(50f), 0f, InkDeep.Core.Items.LuckTuning.SecondClamMax + 0.04f);
     }
 
     [Fact]

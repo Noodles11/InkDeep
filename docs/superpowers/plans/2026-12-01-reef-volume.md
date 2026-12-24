@@ -29,7 +29,7 @@ InkDeep's `topdown_ground` draws tiles and their caps; `level_frame`'s cutout be
 - Streaming: ≤ 3 worker jobs, ≤ 2 tile uploads a frame, look-ahead 116 m, stream margin 28 m, one-tile apron.
 - Places: no two places (any kinds) within 36 m; at most two pearl clams a level (existing `ClamTuning.MostPearls`).
 - No pink: her layer's line on walls is a pale shade of the reef's own paint; nothing out-glows Clementine.
-- CLAUDE.md: `dotnet build OctoShoots.csproj` and `dotnet test src/Core.Tests` pass before every commit; bump
+- CLAUDE.md: `dotnet build InkDeep.csproj` and `dotnet test src/Core.Tests` pass before every commit; bump
   `src/Game/GameVersion.cs` in the switch-over task; keep `docs/GAME.md`, `docs/DIVE.md`, `docs/STREAMING.md` in step.
 - Commit with `git add -A -- ':!*.uid'` (plus `git add -u` for deleted `.uid` files), message ending
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`, then `git push`.
@@ -229,7 +229,7 @@ Tests (`src/Core.Tests/`): `ReefFieldTests.cs` (extend), `ReefMesherTests.cs`, `
   using `fwidth`; discard where density < 0. Wall fragments outside `[reef_plane_y − reef_view.x, reef_plane_y + reef_view.y]`
   discard when `reef_volume > 0.5`. Her layer's line: walls within 1.2 px-widths of `reef_plane_y` mix 60 % toward
   `reef_rock * 1.6` (no hue of its own). Delete `slide`, `cap_morph`, `cap_f`, `cap_s` and the CUSTOM0/CUSTOM1 code.
-- [ ] **Step 1: Implement** the above. **Step 2: Run** `dotnet build OctoShoots.csproj` and a template level capture
+- [ ] **Step 1: Implement** the above. **Step 2: Run** `dotnet build InkDeep.csproj` and a template level capture
   (`--seed=REEF22XY --depth=2 --dbg-closed --capture=DIR --frames=60`) → identical look to before (`reef_volume` 0).
 - [ ] **Step 3: Commit** "Shaders: the reef volume's dissolve, cap and layer line (off until the sea uses them)".
 
@@ -273,7 +273,7 @@ Tests (`src/Core.Tests/`): `ReefFieldTests.cs` (extend), `ReefMesherTests.cs`, `
   named `Build`, `ChunkAt`, `Neighbours`, `Linked`, `SocketsOf`, `UnsealAround` (guards the deletion).
 - [ ] **Step 2: Implement** the switch; delete the old members and their tests (`OpenSeaTests` old cases,
   `LabyrinthTests` sea-seal cases only).
-- [ ] **Step 3: Run** `dotnet build OctoShoots.csproj` and `dotnet test src/Core.Tests` → pass.
+- [ ] **Step 3: Run** `dotnet build InkDeep.csproj` and `dotnet test src/Core.Tests` → pass.
 - [ ] **Step 4: Verify in the game:**
   `... --seed=REEF22XY --depth=2 --dbg-explore --dbg-perf --capture=DIR --frames=60,600,1800` → reef walls rise over
   her with the hatched cap above, rock in front dissolves to a speckle, her layer line visible on walls, no seams;

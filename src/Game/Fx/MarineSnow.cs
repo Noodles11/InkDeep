@@ -1,7 +1,7 @@
 using System;
 using Godot;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>
 /// The water's plankton, in a box that wraps around a point (what the camera looks at): tiny plain dots with no glow, that
@@ -48,7 +48,7 @@ public partial class MarineSnow : Node3D
     public override void _Ready()
     {
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/marine_snow.gdshader") };
-        material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("fade_far"), Mathf.Max(Half.X, Mathf.Max(Half.Y, Half.Z)) * 6f);
+        material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("fade_far"), Mathf.Max(Half.X, Mathf.Max(Half.Y, Half.Z)) * 6f);
         _multimesh = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,

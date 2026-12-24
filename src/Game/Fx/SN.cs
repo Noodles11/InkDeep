@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>
 /// Shader parameter names, made once. Godot's C# API takes them as StringName, and a string passed in its place makes a

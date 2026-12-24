@@ -2,12 +2,12 @@ using System;
 using System.Collections.Concurrent;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Run;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>The top-down level generator (DESIGN-TOPDOWN §4.1): determinism and the generation invariants.</summary>
 public class TopDownGenTests

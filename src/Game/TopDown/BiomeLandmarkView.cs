@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Run;
 using SVec = System.Numerics.Vector2;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>Local habitat fixtures and the warning and active phases of a spore bloom.</summary>
 public partial class BiomeLandmarkView : Node3D

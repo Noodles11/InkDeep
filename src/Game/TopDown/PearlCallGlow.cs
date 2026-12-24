@@ -1,6 +1,6 @@
 using Godot;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// A pearl calling her (0.194.0, in place of the water's ripple): a warm, bright light at the screen's edge on the side

@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Game.Fx;
-using OctoShoots.Game.Util;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Game.Fx;
+using InkDeep.Game.Util;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// Everything about a level's look that takes time to work out — the ground's meshes, the cave roofs, the flora —
@@ -131,8 +131,8 @@ public partial class LevelView : Node3D
     {
         var m = new ShaderMaterial { Shader = _rock };
         Track(m);
-        m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("lumps"), lumps);
-        m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("tint"), tint ?? Colors.White);
+        m.SetShaderParameter(InkDeep.Game.Fx.SN.Of("lumps"), lumps);
+        m.SetShaderParameter(InkDeep.Game.Fx.SN.Of("tint"), tint ?? Colors.White);
         return m;
     }
 
@@ -208,7 +208,7 @@ public partial class LevelView : Node3D
     {
         _ground = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/topdown_ground.gdshader") };
         _rock = GD.Load<Shader>("res://assets/shaders/reef_rock.gdshader");
-        if (OS.GetCmdlineUserArgs().Contains("--dbg-normals")) _ground.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("debug_normals"), true);
+        if (OS.GetCmdlineUserArgs().Contains("--dbg-normals")) _ground.SetShaderParameter(InkDeep.Game.Fx.SN.Of("debug_normals"), true);
     }
 
     /// <summary>Shows a level: the current one, or (<paramref name="below"/>) the one under the hole, without its Crack.</summary>
@@ -331,7 +331,7 @@ public partial class LevelView : Node3D
         _seaRoot = null;
         Reef = null;
         if (shape.Sea is not null) ShowSea(shape, below);
-        if (OS.GetCmdlineUserArgs().Contains("--dbg-nocanopy")) foreach (var c in _canopies) c.Material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("fade"), 0f);
+        if (OS.GetCmdlineUserArgs().Contains("--dbg-nocanopy")) foreach (var c in _canopies) c.Material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("fade"), 0f);
     }
 
     /// <summary>A cave's roof, and its copy under it that only the sun sees.</summary>
@@ -402,8 +402,8 @@ public partial class LevelView : Node3D
         Position = offset;
         foreach (var m in Materials)
         {
-            m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("level_offset"), offset);
-            m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("level_origin"), origin);
+            m.SetShaderParameter(InkDeep.Game.Fx.SN.Of("level_offset"), offset);
+            m.SetShaderParameter(InkDeep.Game.Fx.SN.Of("level_origin"), origin);
         }
     }
 
@@ -412,8 +412,8 @@ public partial class LevelView : Node3D
     {
         foreach (var m in Materials)
         {
-            m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("corruption_map"), texture is null ? default(Variant) : texture);
-            m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("corruption_on"), texture is null ? 0f : 1f);
+            m.SetShaderParameter(InkDeep.Game.Fx.SN.Of("corruption_map"), texture is null ? default(Variant) : texture);
+            m.SetShaderParameter(InkDeep.Game.Fx.SN.Of("corruption_on"), texture is null ? 0f : 1f);
         }
     }
 
@@ -432,10 +432,10 @@ public partial class LevelView : Node3D
         _seeThroughRay = orthoRay;
         foreach (var m in Materials)
         {
-            m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("see_through"), KeptWhole(m) ? v with { W = 0f } : v);
+            m.SetShaderParameter(InkDeep.Game.Fx.SN.Of("see_through"), KeptWhole(m) ? v with { W = 0f } : v);
             // (Cut at the swim plane's own height, never her bobbing: where the caps lie.)
-            m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("see_through_y"), Position.Y + LevelMap.SwimBand);
-            m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("see_through_ray"), orthoRay);
+            m.SetShaderParameter(InkDeep.Game.Fx.SN.Of("see_through_y"), Position.Y + LevelMap.SwimBand);
+            m.SetShaderParameter(InkDeep.Game.Fx.SN.Of("see_through_ray"), orthoRay);
         }
     }
     Vector4 _seeThrough;
@@ -529,8 +529,8 @@ public partial class LevelView : Node3D
         _seeCutBox = new Vector3(x0 - 0.5f + Position.X, y0 - 0.5f + Position.Z, n);
         foreach (var m in Materials)
         {
-            m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("see_cut"), _seeCut);
-            m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("see_cut_box"), _seeCutBox);
+            m.SetShaderParameter(InkDeep.Game.Fx.SN.Of("see_cut"), _seeCut);
+            m.SetShaderParameter(InkDeep.Game.Fx.SN.Of("see_cut_box"), _seeCutBox);
         }
     }
 
@@ -632,7 +632,7 @@ public partial class LevelView : Node3D
     {
         var portal = new Vector4(centre.X, centre.Y, radius, mode);
         foreach (var sheet in _paperSheets) sheet.Portal = portal;
-        foreach (var m in Materials) m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("portal"), portal);
+        foreach (var m in Materials) m.SetShaderParameter(InkDeep.Game.Fx.SN.Of("portal"), portal);
         Reef?.SetDecorPortal(portal);
     }
 
@@ -1133,13 +1133,13 @@ public partial class LevelView : Node3D
             {
                 bool middle = k == 0;
                 var p = centre + Vector3.Up * (crown + (middle ? 1f : 0.8f)) + fwd * (GateDepth * 0.5f + 0.45f) + side * (k * SignSpacing);
-                var shell = new MeshInstance3D { Mesh = OctoShoots.Game.Fx.NautilusShell.Mesh, MaterialOverride = _goldShell, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+                var shell = new MeshInstance3D { Mesh = InkDeep.Game.Fx.NautilusShell.Mesh, MaterialOverride = _goldShell, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
                 var x = side.Rotated(faceOut, k * 0.5f);
                 var look = new Basis(x, faceOut, x.Cross(faceOut).Normalized());
                 shell.Transform = new Transform3D(look.Scaled(Vector3.One * (middle ? 1.15f : 0.95f)), p);
                 // (A gentler shimmer than a loose shell's, so the gold is not washed white.)
-                shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("shimmer"), 0.2f);
-                shell.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("shimmer_seed"), 0.3f * (k + 1));
+                shell.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("shimmer"), 0.2f);
+                shell.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("shimmer_seed"), 0.3f * (k + 1));
                 inlay.AddChild(shell);
             }
             inlay.AddChild(new OmniLight3D { LightColor = new Color(1f, 0.78f, 0.4f), LightEnergy = 0.9f, OmniRange = 4.5f, ShadowEnabled = false, Position = centre + Vector3.Up * (crown + 0.8f) + fwd * 1.2f });
@@ -1322,9 +1322,9 @@ public partial class LevelView : Node3D
     /// <summary>The nautilus coated in gold (its silver and its tarnish warmed): the shells set in a shop's gateway.</summary>
     static ShaderMaterial GoldShell()
     {
-        var m = (ShaderMaterial)OctoShoots.Game.Fx.NautilusShell.Material.Duplicate();
-        m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("silver"), new Color(1f, 0.6f, 0.08f));
-        m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("tarnish"), new Color(0.38f, 0.2f, 0.04f));
+        var m = (ShaderMaterial)InkDeep.Game.Fx.NautilusShell.Material.Duplicate();
+        m.SetShaderParameter(InkDeep.Game.Fx.SN.Of("silver"), new Color(1f, 0.6f, 0.08f));
+        m.SetShaderParameter(InkDeep.Game.Fx.SN.Of("tarnish"), new Color(0.38f, 0.2f, 0.04f));
         return m;
     }
 
@@ -1523,7 +1523,7 @@ public partial class LevelView : Node3D
             if (_noCanopy || CameraRig.Tilt >= 89.5f && !(c.Kind == CanopyKind.CaveRoof && _sealedCaves.Contains(CaveOf(c))))
                 alpha = 0f;
             // A dithered dissolve: the rock stays opaque, so the depth focus still blurs it like other high rock.
-            material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("fade"), alpha);
+            material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("fade"), alpha);
             // A shop's gateway: its golden shells and glow go with it.
             foreach (var (gate, inlay) in _gates)
                 if (gate == c) inlay.Visible = alpha > 0.5f;
@@ -1586,7 +1586,7 @@ public partial class LevelView : Node3D
             OmniRange = 13f,
             OmniAttenuation = 1.6f,
             // Shadowed, so the fissure's lips and whatever stands at the Crack throw shadows up the arena.
-            ShadowEnabled = OctoShoots.Game.Settings.ViewOptions.Shadows,
+            ShadowEnabled = InkDeep.Game.Settings.ViewOptions.Shadows,
             OmniShadowMode = OmniLight3D.ShadowMode.DualParaboloid,
             ShadowBias = 0.08f,
             ShadowBlur = 2f,
@@ -1637,8 +1637,8 @@ public partial class LevelView : Node3D
             }
             var sheet = CoverSheet(map, sh, out float mean);
             var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/crack_cover.gdshader") };
-            material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("cover_center"), new Vector2(sh.Center.X, sh.Center.Y));
-            material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("drop"), mean - LevelMap.ShaftBottom + 1f);
+            material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("cover_center"), new Vector2(sh.Center.X, sh.Center.Y));
+            material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("drop"), mean - LevelMap.ShaftBottom + 1f);
             Track(material);
             var cover = new MeshInstance3D { Mesh = sheet, MaterialOverride = material };
             AddChild(cover);
@@ -1651,7 +1651,7 @@ public partial class LevelView : Node3D
     public void SetHoleOpen(int hole, float t)
     {
         if (hole < 0 || hole >= _holeCovers.Count || _holeCovers[hole] is not { } cover) return;
-        cover.Material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("sink"), Mathf.Clamp(t, 0f, 1f));
+        cover.Material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("sink"), Mathf.Clamp(t, 0f, 1f));
         cover.Sheet.Visible = t < 1f;
     }
     ShaderMaterial? _coverMat, _riftMat;
@@ -1689,15 +1689,15 @@ public partial class LevelView : Node3D
     {
         if (_map is null || !_map.HasBoss) return;
         float k = CrackGlow;
-        _riftMat?.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("open"), k);
+        _riftMat?.SetShaderParameter(InkDeep.Game.Fx.SN.Of("open"), k);
         if (_rift is not null) _rift.Visible = k > 0f;
         if (_crackLight is not null) _crackLight.LightEnergy = CrackLight * k;
         if (_crackBubbles is not null)
         {
-            _crackBubbles.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("fade"), k);
+            _crackBubbles.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("fade"), k);
             _crackBubbles.Emitting = k > 0.01f;
         }
-        _coverMat?.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("sink"), _crackOpen);
+        _coverMat?.SetShaderParameter(InkDeep.Game.Fx.SN.Of("sink"), _crackOpen);
         if (_cover is not null) _cover.Visible = _crackOpen < 1f;
         if (_sandFall is not null) _sandFall.Emitting = _crackOpen > 0f && _crackOpen < 0.85f;
     }
@@ -1766,13 +1766,13 @@ public partial class LevelView : Node3D
         var sh = map.Shaft;
         var sheet = CoverSheet(map, sh, out float mean);
         _coverMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/crack_cover.gdshader") };
-        _coverMat.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("cover_center"), new Vector2(sh.Center.X, sh.Center.Y));
-        _coverMat.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("drop"), mean - LevelMap.ShaftBottom + 1f);
+        _coverMat.SetShaderParameter(InkDeep.Game.Fx.SN.Of("cover_center"), new Vector2(sh.Center.X, sh.Center.Y));
+        _coverMat.SetShaderParameter(InkDeep.Game.Fx.SN.Of("drop"), mean - LevelMap.ShaftBottom + 1f);
         Track(_coverMat);
         AddChild(_cover = new MeshInstance3D { Mesh = sheet, MaterialOverride = _coverMat });
         AddCoverCanvas(_cover, sheet, _coverMat);
         _riftMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/crack_rift.gdshader") };
-        _riftMat.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("water"), ReefLook.For(map.Depth + 1).WaterDeep);
+        _riftMat.SetShaderParameter(InkDeep.Game.Fx.SN.Of("water"), ReefLook.For(map.Depth + 1).WaterDeep);
         Track(_riftMat);
         // A little over the floor, so its soft edge melts over the ground rather than being cut by it.
         AddChild(_rift = new MeshInstance3D { Mesh = sheet, MaterialOverride = _riftMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false, Position = Vector3.Up * RiftLift });
@@ -1831,7 +1831,7 @@ public partial class LevelView : Node3D
     /// <summary>A place's name on this level: a boss level's exit is the Crack; the open reef's exits and starts have their own.</summary>
     public static string PlaceName(LevelMap map, PoiKind kind) => kind switch
     {
-        PoiKind.Exit when map.FinalArena => OctoShoots.Core.Bosses.HollowMoonBoss.Name,
+        PoiKind.Exit when map.FinalArena => InkDeep.Core.Bosses.HollowMoonBoss.Name,
         PoiKind.Exit when map.HasBoss => "The Crack",
         _ => PlaceName(kind),
     };

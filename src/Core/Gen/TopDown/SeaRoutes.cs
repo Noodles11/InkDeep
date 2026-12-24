@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 public enum SeaRouteKind { Spring, GuardedPearl, CrabDeal }
 
@@ -14,7 +14,7 @@ public readonly record struct SeaRoute(SeaRouteKind Kind, Vector2 At, float Floo
 public static class SeaRoutes
 {
     public static SeaRoute[] Choose(LevelMap map, Vector2 origin, Vector2 start, ulong seed,
-        IReadOnlyList<ReefPlace> places, ReefArena? arena, bool crabDeal = false, bool guardedPearl = true)
+        IReadOnlyList<ReefPlace> places, ReefArena? arena, bool crabDeal = false, bool guardedPearl = true, Vector2? spring = null)
     {
         bool InArena(Vector2 at) => arena is { } a && Vector2.DistanceSquared(at + origin, a.At) < (a.Radius + 5f) * (a.Radius + 5f);
         var distances = LevelValidator.Distances(map, start, clearance: 0.65f, blocked: InArena);
@@ -39,9 +39,10 @@ public static class SeaRoutes
             options.Add((at, distance, space));
         }
         var routes = new List<SeaRoute>();
-        // Every level's one spring (0.288.0): a tight arrival still has it, in the reachable water nearest a 39 m swim.
-        var springAt = options.Count > 0 ? options.MinBy(p => Score(p, firstBearing, 39f)).At
-            : Reachable().Where(p => p.Distance > 0f).OrderBy(p => MathF.Abs(p.Distance - 39f)).Select(p => (Vector2?)p.At).FirstOrDefault() ?? start;
+        // Every level's one spring (0.288.0): (0.420.0) a reef level's in its own cave (FiniteReef.Well); else, a tight
+        // arrival still has it, in the reachable water nearest a 39 m swim.
+        var springAt = spring - origin ?? (options.Count > 0 ? options.MinBy(p => Score(p, firstBearing, 39f)).At
+            : Reachable().Where(p => p.Distance > 0f).OrderBy(p => MathF.Abs(p.Distance - 39f)).Select(p => (Vector2?)p.At).FirstOrDefault() ?? start);
         Add(SeaRouteKind.Spring, springAt);
         var opposite = springAt == start ? -firstBearing : -Vector2.Normalize(springAt - start);
         // (A seeded reef keeps its own guarded pearl: then none is laid here.)

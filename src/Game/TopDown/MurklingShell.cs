@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>Unit-sized ruby shells. The open end of a horseshoe points along local +Z.</summary>
 static partial class MurklingShell
@@ -35,9 +35,9 @@ static partial class MurklingShell
     public static Vector3 DivisionTip => CommaCentre(1f);
     public static float DivisionHeading(Vector3 axis) =>
         Mathf.Atan2(axis.X, axis.Z) - Mathf.Atan2(DivisionTip.X, DivisionTip.Z);
-    public static Vector3 MagnetCore(float side, float curl, float fin) =>
-        (Vector3.Right * (side * Pole * HalfLength)).Lerp(MagnetBend(side * Pole / PoleFace).Centre, curl)
-        + Vector3.Back * (fin * FinFlex(Pole).X);
+    /// <summary>Its one core, in one of its ends (0.415.0), on paper too: it moves with the curl and with that end's fin.</summary>
+    public static Vector3 MagnetCore(float curl, float fin) =>
+        (Vector3.Left * (Pole * HalfLength)).Lerp(MagnetBend(-Pole).Centre, curl) + Vector3.Back * (fin * Mathf.Abs(FinFlex(Pole).X));
 
     public static void SetMagnetCurl(MeshInstance3D shell, float curl)
     {

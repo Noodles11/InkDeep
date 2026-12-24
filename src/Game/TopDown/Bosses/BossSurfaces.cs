@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Game.Fx;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown.Bosses;
+namespace InkDeep.Game.TopDown.Bosses;
 
 /// <summary>Planar geometry on the original animated nodes, with depth available to the lights and reef.</summary>
 sealed class BossSurfaces

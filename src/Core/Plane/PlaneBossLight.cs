@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using OctoShoots.Core.Bosses;
+using InkDeep.Core.Bosses;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// Her light on a boss (docs/LIGHT-AND-GRAPH.md §5.2). Her shots burn its pearl while it is open.

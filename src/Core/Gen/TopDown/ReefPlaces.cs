@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>A place in the open sea (sea metres): its kind, its middle and its radius.</summary>
 public sealed record ReefPlace(PoiKind Kind, Vector2 At, float Radius)

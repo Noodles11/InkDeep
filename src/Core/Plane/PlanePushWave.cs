@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// Tide Pulse (docs/PEARLS.md), the active pearl she starts every run with: three quick radial waves of water from her
@@ -74,20 +74,25 @@ public sealed partial class PlaneWorld
             {
                 Events.Add(new PlaneEvent(PlaneEventType.PushWave, p.Position, Vector2.Zero, k));
                 // The first wave shakes off whatever clings to her.
-                if (k == 0)
-                    foreach (var m in Murklings)
-                    {
-                        if (!m.Alive || !m.Clinging) continue;
-                        m.Clinging = false;
-                        var away = SafeNormalize(m.ClingOffset);
-                        m.Velocity = (away == Vector2.Zero ? -p.Aim : away) * BlightTuning.ShakeSpeed;
-                        m.Shaken = BlightTuning.ShakeSeconds;
-                    }
+                if (k == 0) ShakeOff();
             }
             float front = PushTuning.Front(k, p.PushTime, p.PushLength, p.PushRadius);
             if (front > 0f) Sweep(p.Position, front, PushTuning.Kick[k]);
         }
         if (p.PushTime >= p.PushLength) p.PushTime = -1f;
+    }
+
+    /// <summary>Whatever clings to her is thrown off.</summary>
+    void ShakeOff()
+    {
+        foreach (var m in Murklings)
+        {
+            if (!m.Alive || !m.Clinging) continue;
+            m.Clinging = false;
+            var away = SafeNormalize(m.ClingOffset);
+            m.Velocity = (away == Vector2.Zero ? -Player.Aim : away) * BlightTuning.ShakeSpeed;
+            m.Shaken = BlightTuning.ShakeSeconds;
+        }
     }
 
     /// <summary>One wave's front, this far from her: everything loose inside it is carried out to it and thrown on at kick.</summary>

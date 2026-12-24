@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>The lit world's features a level may hold (its biome's: OpticWallTuning, PocketTuning, FloraTuning, FaunaTuning).</summary>
 [Flags]

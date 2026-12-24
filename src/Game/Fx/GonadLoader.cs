@@ -1,6 +1,6 @@
 using Godot;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>
 /// The loader on a loading screen: her crosshair (GonadCursor) turning at the bottom right of the screen (or in its middle,

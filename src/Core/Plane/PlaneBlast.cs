@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// An underwater blast's flash (docs/superpowers/specs/2026-12-10-underwater-blast-design.md): her grenades and her

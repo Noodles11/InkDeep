@@ -2,15 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Godot;
-using OctoShoots.Core;
-using OctoShoots.Core.Bosses;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Fx;
-using PointRay = OctoShoots.Game.TopDown.PaperLightField.Ray;
+using InkDeep.Core;
+using InkDeep.Core.Bosses;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Fx;
+using PointRay = InkDeep.Game.TopDown.PaperLightField.Ray;
 using SVec = System.Numerics.Vector2;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>Sky coverage and light reaching the swimming plane under the rock.</summary>
 sealed class ReefDarkness
@@ -60,6 +60,10 @@ sealed class ReefDarkness
     readonly DrawnBodies _drawnBodies = new();
     /// <summary>A creature's body as drawn (BlightView.BodyOf), so her beam's light runs up to its shell (DrawnBodies).</summary>
     public Func<object, SVec, float, List<MeshInstance3D>?>? Bodies { get; set; }
+    /// <summary>How much banked light falls through the spring's hole (SpringView.Falling).</summary>
+    public float SpringLight { get; set; }
+    /// <summary>Where the streak of light runs on the spring's rim (SpringView.Runner).</summary>
+    public SVec? SpringRunner { get; set; }
     Image? _lightImage;
     ImageTexture? _sky, _light;
     PaperLightField? _gpuLight;
@@ -163,7 +167,6 @@ sealed class ReefDarkness
         RenderingServer.GlobalShaderParameterSet(OutlineScaleName, world.BodyScale);
         bool shifted = world.Map.SeaOrigin != _origin;
         if (shifted) PlaceSky(world.Map);
-        _contour?.Sync();
         // The beam follows every simulation tick. The isolated glows change slowly enough to reuse a frame.
         if (shifted || _lastBeamTick != world.Tick)
         {
@@ -239,9 +242,10 @@ sealed class ReefDarkness
             if (poi.Crystals is { } crystals)
                 foreach (var (offset, rgb) in crystals)
                     Stamp(world, poi.Position + offset, 4.8f, 0.55f, new Color(rgb.X, rgb.Y, rgb.Z));
+        // (0.420.0) The light down the spring's hole spills round it under the overhang: the day's, and what she has banked.
         foreach (var spring in world.Springs)
-            if (spring.Pool > 0f) Stamp(world, spring.Position, 4.5f,
-                0.8f * MathF.Sqrt(spring.Pool / MathF.Max(1f, spring.PoolMax)), new Color(0.68f, 0.89f, 1f));
+            Stamp(world, spring.Position, 6.5f, 0.2f + 0.5f * SpringLight, new Color(0.68f, 0.89f, 1f).Lerp(new Color(1f, 0.86f, 0.6f), SpringLight));
+        if (SpringRunner is { } runner) Stamp(world, runner, 1.9f, 0.7f, LumenTint);
         if (world.Boss is { HollowMoon: not null, Stage: BossStage.Drop or BossStage.Fight } boss)
         {
             float brightness = boss.Stage == BossStage.Drop ? Math.Clamp(boss.StageTime / HollowMoonBoss.WakeSeconds, 0f, 1f) : 1f;

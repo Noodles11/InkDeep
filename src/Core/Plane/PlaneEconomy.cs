@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>Placeholder numbers for shells (the currency) and the shop. Provisional, like the rest of plane combat.</summary>
 public static class PlaneEconomyTuning
@@ -226,7 +226,7 @@ public sealed partial class PlaneWorld
             if (Vector2.Distance(shell.Position, p.Position) > Radius + PlaneEconomyTuning.ShellReach) continue;
             shell.Taken = true;
             // Her luck: now and then a shell counts twice (a second one flies to her counter).
-            float lucky = OctoShoots.Core.Items.LuckTuning.ShellChance(Run.Loadout.Stats.Luck);
+            float lucky = InkDeep.Core.Items.LuckTuning.ShellChance(Run.Loadout.Stats.Luck);
             int value = shell.Value + (lucky > 0f && _drops.NextFloat() < lucky ? 1 : 0);
             Run.Shells += value;
             Stats.ShellsCollected += value;

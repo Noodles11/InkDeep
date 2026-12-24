@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>The reef fish's numbers (docs/archive/REEF-FISH-PROPOSAL.md): first guesses, tuned in play.</summary>
 public static class ReefFishTuning

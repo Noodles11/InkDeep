@@ -4,18 +4,18 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using OctoShoots.Core;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Run;
-using OctoShoots.Core.Saves;
-using OctoShoots.Game.Controls;
-using OctoShoots.Game.Fx;
-using OctoShoots.Game.Settings;
-using OctoShoots.Game.TopDown;
+using InkDeep.Core;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Run;
+using InkDeep.Core.Saves;
+using InkDeep.Game.Controls;
+using InkDeep.Game.Fx;
+using InkDeep.Game.Settings;
+using InkDeep.Game.TopDown;
 
-namespace OctoShoots.Game.Title;
+namespace InkDeep.Game.Title;
 
 /// <summary>
 /// The title screen (docs/TITLE-MENU.md). It opens on black, the gonad loader turning in the middle; once the sea is made
@@ -161,13 +161,13 @@ public partial class TitleMain : Node3D
     public override void _Ready()
     {
         // The game's look: painted (docs/VISUAL-SHOWCASE.md).
-        OctoShoots.Game.Fx.ArtLook.Set();
+        InkDeep.Game.Fx.ArtLook.Set();
         // The bundled fonts: Nunito is every screen's default (THEME-BIBLE §6.8).
         TitleStyle.InstallDefaultFont();
         HerColor.Load();
         HerColor.FollowLight(HerColor.PlainLight);
         // The title's music is the clean theme.
-        if (OctoShoots.Game.Audio.MusicManager.Instance is { } music)
+        if (InkDeep.Game.Audio.MusicManager.Instance is { } music)
         {
             music.SetCorruption(0f);
             music.ExitCombat();
@@ -184,7 +184,7 @@ public partial class TitleMain : Node3D
         AddChild(new PadMenus());
         Input.MouseMode = Input.MouseModeEnum.Visible;
         // Her crosshair, as in the game.
-        OctoShoots.Game.Fx.GonadCursor.Use();
+        InkDeep.Game.Fx.GonadCursor.Use();
         foreach (string arg in args)
         {
             string Value(string prefix) => arg[prefix.Length..];
@@ -256,7 +256,7 @@ public partial class TitleMain : Node3D
     public override void _ExitTree()
     {
         ReleaseMenuLight();
-        OctoShoots.Game.Fx.GonadCursor.Release();
+        InkDeep.Game.Fx.GonadCursor.Release();
         PadMenus.StickFree = false;
     }
 
@@ -509,7 +509,7 @@ public partial class TitleMain : Node3D
         _reveal = new ColorRect { MouseFilter = Control.MouseFilterEnum.Stop };
         _reveal.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var reveal = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/title_reveal.gdshader") };
-        reveal.SetShaderParameter("gonad", OctoShoots.Game.Fx.GonadCursor.Texture());
+        reveal.SetShaderParameter("gonad", InkDeep.Game.Fx.GonadCursor.Texture());
         _reveal.Material = reveal;
         pageLayer.AddChild(_reveal);
         _bootLoader = new GonadLoader { Centered = true };
@@ -519,7 +519,7 @@ public partial class TitleMain : Node3D
         // The left stick's crosshair: her own, standing round her the way the stick is pushed.
         _padCross = new TextureRect
         {
-            Texture = OctoShoots.Game.Fx.GonadCursor.Texture(),
+            Texture = InkDeep.Game.Fx.GonadCursor.Texture(),
             MouseFilter = Control.MouseFilterEnum.Ignore,
             Modulate = new Color(1f, 1f, 1f, 0f),
         };
@@ -707,7 +707,7 @@ public partial class TitleMain : Node3D
         save.Chosen = index;
         GameSave.Write();
         RunLaunch.Jelly = index;
-        OctoShoots.Game.Fx.HerColor.SetLook(save.Jellies[index].Look);
+        InkDeep.Game.Fx.HerColor.SetLook(save.Jellies[index].Look);
         // A new dive first passes the well (WellCard, 0.256.0): her stat levels for good (0.282.0: shown, no longer sold);
         // skipped while she has none.
         if (save.Jellies[index].Dive is null && _card is not WellCard && WellCard.CanBuy(save.Jellies[index]))
@@ -873,7 +873,7 @@ public partial class TitleMain : Node3D
             card.CustomMinimumSize = cardSize;
             card.Size = cardSize;
             card.Position = new Vector2(size.X, 0f);
-            card.CreateTween().TweenProperty(card, "position:x", size.X - cardSize.X, Reduced ? 0.01f : OctoShoots.Game.Ui.DrawerStyle.SlideSeconds)
+            card.CreateTween().TweenProperty(card, "position:x", size.X - cardSize.X, Reduced ? 0.01f : InkDeep.Game.Ui.DrawerStyle.SlideSeconds)
                 .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
         }
         if (which == "creatures" && card is SeaPediaCard pedia) pedia.CallDeferred(SeaPediaCard.MethodName.ShowCreatures);
@@ -922,7 +922,7 @@ public partial class TitleMain : Node3D
         {
             // Back out to the right, as it came.
             var slide = card.CreateTween();
-            slide.TweenProperty(card, "position:x", PageSize.X, Reduced ? 0.01f : OctoShoots.Game.Ui.DrawerStyle.SlideSeconds)
+            slide.TweenProperty(card, "position:x", PageSize.X, Reduced ? 0.01f : InkDeep.Game.Ui.DrawerStyle.SlideSeconds)
                 .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
             slide.TweenCallback(Callable.From(card.QueueFree));
         }

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace OctoShoots.Core.Items;
+namespace InkDeep.Core.Items;
 
 /// <summary>
 /// How a pearl looks follows what it does (docs/PEARLS.md, "Reading a pearl"): every effect it has stands for a colour
@@ -64,6 +64,7 @@ public static class PearlKey
         "mitosis" => PearlIcon.Split,
         "pistol_shrimp" => PearlIcon.Concussion,
         "grenade_launcher" => PearlIcon.Grenade,
+        "maelstrom" => PearlIcon.Whirl,
         _ => null,
     };
 
@@ -138,6 +139,7 @@ public static class PearlKey
             foreach (string c in a.Action switch
             {
                 ActiveAction.Prism => new[] { Damage, Health, ShotSpeed },
+                ActiveAction.Whirl => new[] { Range, Mobility },
                 ActiveAction.PushWave => new[] { Knockback, Defence },
                 ActiveAction.BubbleShield or ActiveAction.InkCloud => new[] { Defence },
                 ActiveAction.ConchHorn => new[] { Knockback, Slow },

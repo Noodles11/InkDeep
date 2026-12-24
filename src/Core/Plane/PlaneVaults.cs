@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>Bubble vaults (docs/proposals/CROSSOVER.md §5.1): first guesses, tuned in play.</summary>
 public static class VaultTuning
@@ -90,9 +90,9 @@ public sealed partial class PlaneWorld
         if (!Options.Vaults) return;
         var rng = _areaRng ?? VaultRng;
         // (In the sea's own coordinates on an open level, so a tile's points meet its neighbours' with no seam.)
-        var (lo, hi) = _area is { } a ? (a.Lo, a.Hi) : (new Vector2(OctoShoots.Core.Gen.TopDown.LevelMap.RimWidth), new Vector2(Map.Size - OctoShoots.Core.Gen.TopDown.LevelMap.RimWidth));
+        var (lo, hi) = _area is { } a ? (a.Lo, a.Hi) : (new Vector2(InkDeep.Core.Gen.TopDown.LevelMap.RimWidth), new Vector2(Map.Size - InkDeep.Core.Gen.TopDown.LevelMap.RimWidth));
         var shift = _area is null ? Vector2.Zero : _shifted;
-        foreach (var point in OctoShoots.Core.Gen.PoissonTile.In(VaultTuning.SpacingFor(Map.Luck), lo + shift, hi + shift))
+        foreach (var point in InkDeep.Core.Gen.PoissonTile.In(VaultTuning.SpacingFor(Map.Luck), lo + shift, hi + shift))
         {
             var at = point - shift;
             float radius = rng.Range(VaultTuning.RadiusMin, VaultTuning.RadiusMax);
@@ -120,18 +120,18 @@ public sealed partial class PlaneWorld
     {
         var sea = at + _shifted;
         uint seed = (uint)(Map.Seed ^ (Map.Seed >> 32)) ^ 0xB0B1Eu;
-        return OctoShoots.Core.Gen.TopDown.TerrainNoise.Fbm(sea.X / VaultTuning.FreeScale, sea.Y / VaultTuning.FreeScale, seed, 2) < VaultTuning.FreeBelow;
+        return InkDeep.Core.Gen.TopDown.TerrainNoise.Fbm(sea.X / VaultTuning.FreeScale, sea.Y / VaultTuning.FreeScale, seed, 2) < VaultTuning.FreeBelow;
     }
 
     /// <summary>Room for a bubble of this size here: open water clear round it, not bubble-free, off the shaft and the quiet water, apart from the others.</summary>
     bool BubbleRoom(Vector2 at, float radius, PlaneVault? self) =>
-        !Map.ReservesSecret(at) && Clear(at, radius) && Clear(at, radius + VaultTuning.Clearance) && !Map.InShaft(at, 2f) && !InQuietWater(at) && !BubbleFree(at)
+        !Map.Reserved(at) && Clear(at, radius) && Clear(at, radius + VaultTuning.Clearance) && !Map.InShaft(at, 2f) && !InQuietWater(at) && !BubbleFree(at)
         && !Vaults.Exists(v => v != self && Vector2.Distance(v.Position, at) < v.Radius + radius + 0.5f);
 
     /// <summary>A bubble starting anew: somewhere else in open water, MoveMin–MoveMax from where it was (false: no room found this time).</summary>
     bool Respot(PlaneVault vault, Rng rng)
     {
-        float lo = OctoShoots.Core.Gen.TopDown.LevelMap.RimWidth, hi = Map.Size - lo;
+        float lo = InkDeep.Core.Gen.TopDown.LevelMap.RimWidth, hi = Map.Size - lo;
         for (int k = 0; k < 24; k++)
         {
             float a = rng.Range(0f, MathF.Tau), d = rng.Range(VaultTuning.MoveMin, VaultTuning.MoveMax);

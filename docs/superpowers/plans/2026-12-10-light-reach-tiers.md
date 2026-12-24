@@ -25,7 +25,7 @@ per tier crossed. The view reads the tier for tail length, the HUD line and the 
   stay unchanged.
 - No text names the tier anywhere (no caption, no stat-sheet line). The burst deals no damage.
 - Art: the burst is her light (warm gold to white, `HerColor.Light` or the weapon tint), never the ink look.
-- Do not commit (the user commits only when they ask). Build `dotnet build OctoShoots.csproj` and test
+- Do not commit (the user commits only when they ask). Build `dotnet build InkDeep.csproj` and test
   `dotnet test src/Core.Tests` at the end of each task.
 - Another session edits this checkout: edit on top of what is there, never revert unrelated changes.
 
@@ -136,7 +136,7 @@ per tier crossed. The view reads the tier for tail length, the HUD line and the 
 - [ ] **Step 3: Implement** the property and the two `TopDownMain` lines. Do not add `Gathered` to the jelly
   (`SaveDive`).
 
-- [ ] **Step 4: Build and run the suite**: `dotnet build OctoShoots.csproj` 0 errors; tests all pass.
+- [ ] **Step 4: Build and run the suite**: `dotnet build InkDeep.csproj` 0 errors; tests all pass.
 
 ### Task 4: How it looks — tails, the burst, the HUD line, a debug flag (Game)
 
@@ -165,7 +165,7 @@ per tier crossed. The view reads the tier for tail length, the HUD line and the 
   No damage, no text.
 - [ ] **Step 3: Implement the HUD line and pips** in `HudView`.
 - [ ] **Step 4: Implement `--light-tier=N`** and the event handling.
-- [ ] **Step 5: Build**: `dotnet build OctoShoots.csproj` — 0 errors.
+- [ ] **Step 5: Build**: `dotnet build InkDeep.csproj` — 0 errors.
 - [ ] **Step 6: Capture and look**: run the Godot console build (`Godot_v4.7.2-stable_mono_win64_console.exe --path .
   -- --seed=ORRERY7B --run-depth=1 --dbg-shadow --calm --shoot --dbg-zoom=10 --capture=<dir> --frames=40,60,80`) twice, `--light-tier=0` and `--light-tier=6`; compare: longer beam and
   glow, longer tails, the HUD line full with six pips at tier 6, empty with none at tier 0. Then a run without the flag
@@ -181,4 +181,4 @@ per tier crossed. The view reads the tier for tail length, the HUD line and the 
 - Modify: `docs/superpowers/specs/2026-12-10-light-reach-tiers-design.md` — Status: built, with the version.
 
 - [ ] **Step 1: Bump the version and write the docs.**
-- [ ] **Step 2: Final check**: `dotnet build OctoShoots.csproj` 0 errors; `dotnet test src/Core.Tests` all pass.
+- [ ] **Step 2: Final check**: `dotnet build InkDeep.csproj` 0 errors; `dotnet test src/Core.Tests` all pass.

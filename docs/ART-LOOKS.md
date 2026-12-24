@@ -85,7 +85,8 @@ her light, 82% in her bubble, all in her beam (0.297.0's extra greying of unlit 
 tints the rock it lights at 0.3 (was 0.9). The extras take roles: shadow and veil of the sheets over her a deep navy
 (`REEF_SHADOW`), their grain a pale cool haze (`REEF_HAZE`), a cave's mouth a cool white (`REEF_CAVE_MOUTH`: an
 opening, not a light); the final pass's shadow tint a cool sea grey (was an indigo push that turned the water violet)
-and its vignette darkening into the water's navy (`REEF_VIGNETTE`), not black. The beam's own cone (her_beam_volume) is
+and its vignette darkening into the water's navy (`REEF_VIGNETTE`), not black. (0.419.0: the darkness of all these colours moved to the light
+map, "The bright board" below; in her light the open water is as bright, only warmer.) The beam's own cone (her_beam_volume) is
 the light system's: its spectrum and the water's absorption, untouched.
 (0.377.0) **By the dive's depth** (`reef_depth_tone`, set in `TopDownMain.ApplyLook`: 0 at Depth 1, 1 at Depth 11):
 the cool run is three keys, mixed by it. In the first depths her plane's rock is a pale, sea-lit underwater sand (the
@@ -125,6 +126,8 @@ is. They never overlap: a higher sheet covers the hatching and outline of every 
 (paper_sea_layer_above writes its hatching in the red below 0; passage_frame strokes it like the line, never as a cave
 mouth), and her plane's hatching (reef_shoreline `hatched`, paper_shoreline) gives way wherever a sheet over her is
 seen there.
+(0.406.0) Where no light falls, her plane's line and hatching are drawn thin and violet round her (3/4 of the screen's
+height across), under the unseen sheets over her too (`reef_shoreline` `dark_*`).
 (0.367.0) A sheet's outline and hatching are in the colour of the sheet under it (`reef_layer_colour` one
 `REEF_SHEET_STEP`, 1.75 m, deeper, warmed by her light there as the rock is): her plane's in the first sheet under her
 plane's colour (paper_shoreline's `layer_tint`, her light's white still taking it over near her), a sheet over her in the
@@ -191,7 +194,11 @@ round her (`reef_overhang_map`, TopDownMain.StepOverhangShade, 14 rows a frame, 
 (`ReefStreamer.OverheadRows`/`OverheadShade`: a box blur twice over; rock with rock over it takes the shade of the water
 beside it, rock open above stays lit). So the dark deepens the further in under the overhang, the water past its mouth
 and under a hole in it is softly lighter seen from under it, and from outside the water under it is as dark as from
-inside. The rest of `reef_overhang` (the palette's tone, the fog, the overhang's fill fading) still follows her.
+inside. Only the overhang's fill fading (`reef_overhang`) still follows her.
+(0.416.0) **The water past the overhang shines in:** the deepest depth's colours and the lifted fog no longer take the whole
+screen when she is under it (0.388.0's `reef_tone` and `reef_fog_end` are gone); from under it the open water, its rock
+and its sheets look as they do from outside, and only the overhang's own shade is dark. The shade is blurred once more
+after its spread over the rock, so no square steps show.
 (0.394.0) **Solid and dotted, six sheets under her:** `OVERHANG_FILL` 1 (was 0.7), so only the highest sheet over her
 shows; its rock texture is taken from the crisp canvas wherever the sheet has rock (the blurred one only past its
 edge), so the dots stay sharp over the blur; the stack's top fade in `paper_sea_layer_above` is gone. Under her
@@ -249,8 +256,8 @@ over the blur toward the screen's edges (`passage_frame`), so the whole sea read
 
 Loose and dropped lumens are clouds of glyphs, each with its own faint, big additive halo pulsing on its own phase (0.348.0); a gathered one blinks out on its own. One her magnet draws to her leaves a short near-white neon line behind it, her shots' afterimage (0.386.0, `LightTrails.Follow`). Murkling cores keep their own light and pulse. Vaults, their bursts, the shop's light orbs, and Bubble Shield use a planar cap with the original film shader.
 
-Dive funnels, light springs and crystals use planar geometry in the overhead view. Depth follows the funnel's slope,
-the spring's ray and the crystal facets so the reef still occludes them. Crystal clusters submit their facets together
+Dive funnels and crystals use planar geometry in the overhead view. Depth follows the funnel's slope
+and the crystal facets so the reef still occludes them. Crystal clusters submit their facets together
 and cast the same shadows. The title's tilted camera uses the spatial surfaces.
 
 Boss rigs and their arena effects use planar vertices in the overhead view while keeping the animated surfaces' depth.
@@ -295,6 +302,29 @@ RenderingDevice, so a headless run draws none of them.
   `PaperWaterResolve` composites it into the HDR scene before the transparent draw; bloom and exposure still run on
   that scene.
 - **Lights** (`PaperLightField`): point lights and crystals mixed on the GPU, from the simulation's shadow rays.
+- **The light map** (0.417.0, `LightMap`, `light_map.gdshader`): the light at every point of her plane in view, from every
+  source at once: 0 pitch dark, 1 the paint as it is, in the light's colour (RGB), and her own light there (alpha), which warms the reef's colours. `light_level.gdshaderinc`
+  (`reef_light_at`) is the one rule: the light from above less the roof's and the overhang's shade (`reef_from_above`),
+  `PaperLightField`'s lights, her beam; a new source is added there. Half the screen's resolution, half-float, 16% wider
+  than the screen (what the sheets' parallax draws in from past its edge), drawn every frame (about 0.1 ms).
+  - *What reads it* (0.418.0, `light_map.gdshaderinc`: `light_map_at`, `light_shade`): fish on every layer,
+    kelp, the colour of the reef's lines and of the sheets' edges over her, thrown orbs and corrupted lumens. In the
+    dark (under a roof or an overhang) fish and kelp are as dark as the water round them.
+  - *What reads the same rule, not the map*: the water and the rock (`reveal_paint`, at full resolution for the beam's
+    edges), and through it all solid scenery and creatures drawn in 3D.
+  - *What still reads her rays themselves*, for the side the light comes from, which a map cannot tell: a Murkling's lit
+    rim, the reef's edge where the beam meets it, the Hollow Moon and older corrupted bodies (`her_reveal`).
+  - *What it never darkens*, shining by itself: Clementine, lumens, cores, plankton blooms, shots, the HUD.
+  - The title screen has no map (`light_map_on` false): the day's light, her own measured in place. The simulation keeps its own light on the CPU (exact and repeatable).
+    F4 or the F1 menu shows the map.
+  - *The bright board* (0.419.0): `reef_palette` paints rock and water evenly bright at every depth; the dark is the
+    light's alone. From above comes `reef_daylight` (0.72 at Depth 1, 0.50 halfway, 0.32 at the deepest), halved down to
+    the fog's end on the sheets under her (`REEF_DAY_SHEETS`) and 0.2 of it in the open deep (`REEF_DAY_OPEN`). Her beam
+    and glow lift it to 1; any other light (`POINT_LIFT`) and a lumen (`LUMEN_LIFT`) to about half, tinting what they
+    light, so nothing out-glows her. (0.420.0: what she has banked, falling through the light spring's hole, is her own
+    light: to 0.8, `WELL_LIFT`.) To make a depth lighter or darker, change these numbers, not the paint. Objects the
+    3D pass draws and corrupted orbs carry their depth's dark in their own paint and are only shaded by roofs and
+    overhangs (`day` 1, `light_shade`).
 - **Enclosed terrain** (`PaperLevelSheet`): ground, hatched cuts, cave lids, tunnel roofs, sealed walls, the rock
   beside their gates, cave-mouth roofs and draining sand covers as height and normal buffers, clipped to the
   visible footprint. The surface receiver writes the scene depth with the reef lighting, ink and portal cut.

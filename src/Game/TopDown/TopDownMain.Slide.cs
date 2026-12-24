@@ -2,9 +2,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The sweep (docs/DIVE.md, as the Reef Survey prototype dives): from an open level onto the next, the cut at her plane
@@ -76,8 +76,8 @@ public partial class TopDownMain
             if (task.IsFaulted) GD.PushError(task.Exception?.ToString());
             else ShowBelow(task.Result, _diveHole, slide: true);
         }
-        if (_below is not null && _belowMap is { } belowMap) OctoShoots.Game.Fx.SunMap.Prepare(belowMap, OctoShoots.Game.Fx.SunLight.Direction);
-        bool ready = _below is not null && _belowCorruption is null && _belowMap is { } made && OctoShoots.Game.Fx.SunMap.Ready(made);
+        if (_below is not null && _belowMap is { } belowMap) InkDeep.Game.Fx.SunMap.Prepare(belowMap, InkDeep.Game.Fx.SunLight.Direction);
+        bool ready = _below is not null && _belowCorruption is null && _belowMap is { } made && InkDeep.Game.Fx.SunMap.Ready(made);
         var reef = _level.Reef!;
         // She gathers at the lip until the band below is in view whole (its tiles uploaded): no hole in the sweep.
         bool held = reef.Depth == 0f && !reef.BandReady(Sea!.Slice + 1);
@@ -93,7 +93,7 @@ public partial class TopDownMain
         SyncBiomeVisuals(reef.Depth);
         _slideSpeed = speed;
         float t = reef.Depth / ReefField.Band, k = Ease(t);
-        if (ready && !_belowShaded && t > 0.5f) _belowShaded = OctoShoots.Game.Fx.SunMap.ShowAhead(_belowMap!, _belowOffset);
+        if (ready && !_belowShaded && t > 0.5f) _belowShaded = InkDeep.Game.Fx.SunMap.ShowAhead(_belowMap!, _belowOffset);
         // She drifts to her landing (the sim is held), dipping as the reef rises past her: head-down from the first fifth
         // of the sweep (0.140.0), righting herself over its last.
         float alignment = Sea?.Finite is not null ? Ease(t * 3f) : k;

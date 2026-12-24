@@ -1,7 +1,7 @@
 using Godot;
-using OctoShoots.Core.Saves;
+using InkDeep.Core.Saves;
 
-namespace OctoShoots.Game.Settings;
+namespace InkDeep.Game.Settings;
 
 /// <summary>Reads and writes the save file in the user directory (format: Core <see cref="SaveCodec"/>).</summary>
 public static class SaveStore

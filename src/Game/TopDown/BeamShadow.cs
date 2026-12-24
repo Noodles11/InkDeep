@@ -1,9 +1,9 @@
 using System;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// Where her beam's light gets to, in three dimensions (docs/VISUAL-SHOWCASE.md): a grid of rays out from her bell over

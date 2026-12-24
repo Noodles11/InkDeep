@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Bosses;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Bosses;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown.Bosses;
+namespace InkDeep.Game.TopDown.Bosses;
 
 /// <summary>
 /// A cnidarian, hanging in the water just over her plane: a moon jelly (a wide translucent bell, its four gonads
@@ -28,8 +28,8 @@ public partial class JellyRig : BossRig
     protected override ShaderMaterial MakeSkin()
     {
         var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/boss_jelly.gdshader") };
-        m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("body_color"), ToColor(Spec.TrueColor));
-        m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("accent_color"), ToColor(Spec.Accent));
+        m.SetShaderParameter(InkDeep.Game.Fx.SN.Of("body_color"), ToColor(Spec.TrueColor));
+        m.SetShaderParameter(InkDeep.Game.Fx.SN.Of("accent_color"), ToColor(Spec.Accent));
         return m;
     }
 

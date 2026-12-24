@@ -2,14 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Run;
-using OctoShoots.Game.Controls;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Run;
+using InkDeep.Game.Controls;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// F1, any time in a run: the debug menu, a drawer sliding in from the right as the pause menu does (DrawerStyle), all of
@@ -28,12 +28,14 @@ public partial class DebugMenu : Control
     public event Action? Closed;
     /// <summary>The floor fog switched on (true) or off.</summary>
     public event Action<bool>? FloorFogToggled;
+    /// <summary>The light map's view chosen (LightMap).</summary>
+    public event Action<LightMap.Show>? LightMapShown;
     /// <summary>The camera-zoom slider moved (for this session only).</summary>
     public event Action<float>? ZoomChanged;
     /// <summary>Her light set by hand (its settings), or given back to her pearls (null).</summary>
     public event Action<LightSettings?>? LightChanged;
 
-    const float Width = 660f, SlideSeconds = OctoShoots.Game.Ui.DrawerStyle.SlideSeconds, ScrollSpeed = 900f;
+    const float Width = 660f, SlideSeconds = InkDeep.Game.Ui.DrawerStyle.SlideSeconds, ScrollSpeed = 900f;
     PanelContainer _panel = null!;
     ColorRect _shade = null!;
     ScrollContainer _scroll = null!;
@@ -63,6 +65,7 @@ public partial class DebugMenu : Control
     SpinBox _cycle = null!, _depth = null!;
     Label _where = null!;
     CheckBox _fullHp = null!, _floorFog = null!;
+    OptionButton _lightMap = null!;
     VBoxContainer _pearlList = null!;
     readonly Dictionary<string, CheckBox> _pearls = new();
 
@@ -76,7 +79,7 @@ public partial class DebugMenu : Control
         _shade = new ColorRect { Color = new Color(0.01f, 0.03f, 0.05f, 0f), MouseFilter = MouseFilterEnum.Ignore, AnchorRight = 1f, AnchorBottom = 1f };
         AddChild(_shade);
         _panel = new PanelContainer { CustomMinimumSize = new Vector2(Width, 0f) };
-        OctoShoots.Game.Ui.DrawerStyle.ApplyPanel(_panel);
+        InkDeep.Game.Ui.DrawerStyle.ApplyPanel(_panel);
         AddChild(_panel);
         var frame = new VBoxContainer();
         frame.AddThemeConstantOverride("separation", 10);
@@ -84,10 +87,10 @@ public partial class DebugMenu : Control
 
         var head = new HBoxContainer();
         frame.AddChild(head);
-        var title = OctoShoots.Game.Ui.DrawerStyle.Title("Debug");
+        var title = InkDeep.Game.Ui.DrawerStyle.Title("Debug");
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(title);
-        var close = OctoShoots.Game.Ui.DrawerStyle.Button("Close  (F1)");
+        var close = InkDeep.Game.Ui.DrawerStyle.Button("Close  (F1)");
         close.Pressed += () => Closed?.Invoke();
         head.AddChild(close);
         frame.AddChild(Caption("The game is paused. Debug runs are not saved or counted in your statistics.", 13, Soft));
@@ -133,7 +136,7 @@ public partial class DebugMenu : Control
         var zoomRow = new HBoxContainer();
         zoomRow.AddThemeConstantOverride("separation", 16);
         zoomRow.AddChild(Inline("Camera zoom", 13, Ink));
-        zoomRow.AddChild(OctoShoots.Game.Title.SettingsCard.ZoomSlider(CameraRig.DefaultZoom, v => ZoomChanged?.Invoke(v), Ink));
+        zoomRow.AddChild(InkDeep.Game.Title.SettingsCard.ZoomSlider(CameraRig.DefaultZoom, v => ZoomChanged?.Invoke(v), Ink));
         box.AddChild(zoomRow);
         // (0.339.0) The reef's palette (paper_water_paint's reef_palette); 0.349.0: by default warm in her light and a
         // lumen's, the cool sea greens of before out of it, or either held.
@@ -148,6 +151,16 @@ public partial class DebugMenu : Control
         palette.ItemSelected += i => RenderingServer.GlobalShaderParameterSet("reef_palette", _reefPalette = (int)i);
         paletteRow.AddChild(palette);
         box.AddChild(paletteRow);
+        var lightRow = new HBoxContainer();
+        lightRow.AddThemeConstantOverride("separation", 16);
+        lightRow.AddChild(Inline("Light map (F4)", 13, Ink));
+        _lightMap = new OptionButton();
+        _lightMap.AddItem("Off");
+        _lightMap.AddItem("Heat map");
+        _lightMap.AddItem("Light alone");
+        _lightMap.ItemSelected += i => LightMapShown?.Invoke((LightMap.Show)i);
+        lightRow.AddChild(_lightMap);
+        box.AddChild(lightRow);
 
         // Clementine's light by hand: each of its physical characteristics a gauge (PlaneOptics' LightSettings).
         BuildLight(box);
@@ -326,7 +339,7 @@ public partial class DebugMenu : Control
     LevelId Selected => new((int)_cycle.Value, (int)_depth.Value, 1);
 
     /// <summary>Fills the menu from the run and slides it in.</summary>
-    public void Open(PlaneRun run, ItemCatalog? catalog, SeedCode seed, LevelId current, bool floorFog, PlaneWorld world)
+    public void Open(PlaneRun run, ItemCatalog? catalog, SeedCode seed, LevelId current, bool floorFog, PlaneWorld world, LightMap.Show lightMap)
     {
         _world = world;
         _manual = world.ManualLight;
@@ -337,6 +350,7 @@ public partial class DebugMenu : Control
         ShowLight();
         ShowWeaponTint();
         _floorFog.SetPressedNoSignal(floorFog);
+        _lightMap.Selected = (int)lightMap;
         _seed = seed;
         if (!ReferenceEquals(catalog, _catalog) || _pearls.Count == 0)
         {

@@ -1,8 +1,8 @@
 ﻿using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>Submerged paper sheets drawn back to front on a 2D canvas. Its texture carries depth
 /// into the main viewport so actors, shadows and the water compositor share one depth test.</summary>

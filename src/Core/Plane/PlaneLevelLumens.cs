@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// A level's loose lumens (0.256.0): the reef is made whole as the dive starts, so as she lands each level lays out a
@@ -25,7 +25,7 @@ public static class LevelLumenTuning
 
     public static int Count(int depth) => Base + Math.Max(1, depth);
     /// <summary>What each loose lumen is worth: the run's RunWorth over all of its levels' (85 of them, ≈0.018 each).</summary>
-    public static readonly float Each = RunWorth / Enumerable.Range(1, OctoShoots.Core.Run.Crossover.ApproachDepth).Sum(Count);
+    public static readonly float Each = RunWorth / Enumerable.Range(1, InkDeep.Core.Run.Crossover.ApproachDepth).Sum(Count);
     public static int Reward(int depth) => RewardBase + RewardPerDepth * Math.Max(1, depth);
 }
 
@@ -69,8 +69,8 @@ public sealed partial class PlaneWorld
     List<Vector2> ReachableReefSpots(float fromStart)
     {
         if (Map.Reef is not { } reef) return new();
-        long y = (long)Map.ReefBand * OctoShoots.Core.Gen.TopDown.ReefField.Steps;
-        const float Cell = OctoShoots.Core.Gen.TopDown.ReefField.Cell;
+        long y = (long)Map.ReefBand * InkDeep.Core.Gen.TopDown.ReefField.Steps;
+        const float Cell = InkDeep.Core.Gen.TopDown.ReefField.Cell;
         bool Water(int x, int z) => reef.Sample(x, z, y) < 0f;
         bool Clear(int x, int z) => Water(x, z) && Water(x + 1, z) && Water(x - 1, z) && Water(x, z + 1) && Water(x, z - 1);
         var start = Map.Start.Position + Map.SeaOrigin;

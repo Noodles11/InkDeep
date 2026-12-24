@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using OctoShoots.Core.Bosses;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Bosses;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Run;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>The Sea-pedia's sections beside the pearls (docs/GAME.md: the codex).</summary>
 public enum CodexSection { Places, Creatures, Bosses, ReefLife, Plants, Waters, Biomes, Keystones }
@@ -43,8 +43,8 @@ public static class Codex
             "Safe water with the folk of the reef: rest, trade, and take their requests."),
         E("place:Relic", CodexSection.Places, "Hidden treasure", "Every depth hides one.",
             "One treasure to each depth, hidden on one of its levels, as far from the way through as the reef allows."),
-        E("place:Spring", CodexSection.Places, "Light spring", "Warm water, rising.",
-            "A spring of light, the well. It heals nothing: there you can bank your light for good, down to half a lumen, to spend before a later dive."),
+        E("place:Spring", CodexSection.Places, "Light spring", "Light through a hole in the rock.",
+            "The well, at the end of a cave. There you can bank your light for good, down to half a lumen. The light falling in covers more of its circle with each lumen; when the circle is whole, you grow."),
         E("place:LightRoom", CodexSection.Places, "Light room", "A ring of plants, waiting.",
             "A ring of one kind of plant round a prize. Wake every plant at once (each answers light its own way) and the room opens."),
         E("place:Vault", CodexSection.Places, "Bubble vault", "Air, and something in it.",
@@ -245,7 +245,7 @@ public static class Codex
     {
         "mob:pufferling" => PlaneProfileRecorder.MobId,
         "boss:TheLid" => PlaneProfileRecorder.QueenClamId,
-        "boss:HollowMoon" => OctoShoots.Core.Bosses.HollowMoonBoss.Id,
+        "boss:HollowMoon" => InkDeep.Core.Bosses.HollowMoonBoss.Id,
         _ => null,
     };
 }

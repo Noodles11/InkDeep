@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Game.Controls;
-using OctoShoots.Game.Fx;
-using OctoShoots.Game.Title;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Game.Controls;
+using InkDeep.Game.Fx;
+using InkDeep.Game.Title;
 using SVec = System.Numerics.Vector2;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The circular crossover HUD map, with the dive chart's landmarks, route and player trail. Full (0.323.0): the same map

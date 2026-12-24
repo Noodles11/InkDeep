@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace OctoShoots.Core.Items;
+namespace InkDeep.Core.Items;
 
 public enum Stat
 {
@@ -175,6 +175,8 @@ public enum ActiveAction
     Prism,
     /// <summary>Tide Pulse: three waves from her bell over its duration push everything loose out past its radius (PlanePushWave.cs).</summary>
     PushWave,
+    /// <summary>Maelstrom: she whirls up to full speed, holds it for its duration and slows again, the water pushing all away (PlaneWhirl.cs).</summary>
+    Whirl,
 }
 
 public sealed class ActiveSpec
@@ -191,7 +193,7 @@ public sealed class ActiveSpec
 public enum PearlIcon
 {
     Arrow, Chevron, Shield, Nautilus, Feather, Swirl, Star,
-    Shotgun, TriShot, Helix, MachineGun, Rifle, Ricochet, Piercing, Heavy, Longshot, Split, Concussion, Grenade,
+    Shotgun, TriShot, Helix, MachineGun, Rifle, Ricochet, Piercing, Heavy, Longshot, Split, Concussion, Grenade, Whirl,
 }
 
 public sealed class PearlLook

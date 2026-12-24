@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Fx;
 using SVec = System.Numerics.Vector2;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 public partial class BellView
 {
@@ -83,12 +83,7 @@ public partial class BellView
         var root = arm.Pos[0];
         var centre = GlobalPosition;
         var tip = centre + forward * reach;
-        if (!world.Prism)
-        {
-            var gooOffset = world.Player.GooOut * world.Player.Goo;
-            tip += new Vector3(gooOffset.X, 0f, gooOffset.Y);
-        }
-        tip.Y = Mathf.Lerp(root.Y - 0.32f, OctoShoots.Core.Gen.TopDown.LevelMap.SwimBand + 0.13f,
+        tip.Y = Mathf.Lerp(root.Y - 0.32f, InkDeep.Core.Gen.TopDown.LevelMap.SwimBand + 0.13f,
             Mathf.SmoothStep(0f, 1f, reach / Mathf.Max(0.8f * arm.Length, 0.01f)));
         _snapPoints[0] = root;
         _snapPoints[^1] = arm.Pos[^1].Lerp(tip, weight);

@@ -1,10 +1,10 @@
 using System.Linq;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The game's look (docs/VISUAL-SHOWCASE.md), first built on the showcase reef: her light shows the reef as it is
@@ -46,7 +46,7 @@ public partial class TopDownMain
         // (The rock and what stands on it dithered, the water clear; --dither-water or --dither-all widen it, for comparison.)
         _camera.SetDither(!args.Contains("--no-dither"), args.Contains("--dither-all") ? 2 : args.Contains("--dither-water") ? 1 : 0);
         // (Its biome's ink: the muted reef's colour and pattern.)
-        _camera.SetInkBiome(_map.Templated ? _map.Biome : OctoShoots.Core.Run.Biome.SunlitReef);
+        _camera.SetInkBiome(_map.Templated ? _map.Biome : InkDeep.Core.Run.Biome.SunlitReef);
         // (How wide a bubble's light shows the reef, its halo's reach squared × 3, and how much of its strength counts: × 4.)
         _camera.SetShotLight(3f, 4f);
         ShowcaseOn = _showcase;
@@ -108,7 +108,7 @@ public partial class TopDownMain
         // Her light on the reef nearly white (a little of her own colour): on blue rock her warm light would turn it magenta.
         var white = HerColor.Light.Lerp(new Color(0.92f, 0.96f, 1f), 0.7f);
         // (In her pearls' colours, mixed, when she has any: docs/LIGHT-AND-GRAPH.md §10.)
-        if (_world is not null && _world.HerHue != OctoShoots.Core.Plane.LightHue.None) white = white.Lerp(LightColour.Of(_world.HerHue), 0.6f);
+        if (_world is not null && _world.HerHue != InkDeep.Core.Plane.LightHue.None) white = white.Lerp(LightColour.Of(_world.HerHue), 0.6f);
         RenderingServer.GlobalShaderParameterSet(SN.Of("her_show_light"), new Vector3(white.R, white.G, white.B));
     }
 }

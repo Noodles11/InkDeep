@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// Her great lights (docs/LIGHT-AND-GRAPH.md §16, the light grammar's seventh words).

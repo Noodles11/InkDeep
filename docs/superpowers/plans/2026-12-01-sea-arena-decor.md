@@ -20,7 +20,7 @@
 - Boss optional: the arena never blocks diving (`ExitOpen` stays true on open levels; `CanDive` unaffected).
 - CLAUDE.md boss rules: corrupted pearl is the only weak spot; on defeat it is cleansed and left at its exact place (`Placed`); no other creature inside the arena during the fight; boss shots are ink.
 - Tutorial rift level: no arena.
-- Before each commit: `dotnet build OctoShoots.csproj` and `dotnet test src/Core.Tests` both pass.
+- Before each commit: `dotnet build InkDeep.csproj` and `dotnet test src/Core.Tests` both pass.
 - Final task bumps `src/Game/GameVersion.cs` to `0.129.0` and updates GAME.md (§ open levels: places, lair, no traps; boss level step), DIVE.md, and any doc describing the lair or the boss level. Never edit `docs/archive/`.
 
 ## Review Focus

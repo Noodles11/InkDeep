@@ -2,12 +2,12 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Run;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Gen;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Run;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The habitats' signature things (data/biomes.json's "decoration"), drawn so each habitat reads from afar by one of

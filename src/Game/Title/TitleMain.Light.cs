@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.TopDown;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Game.TopDown;
 using SVec = System.Numerics.Vector2;
 
-namespace OctoShoots.Game.Title;
+namespace InkDeep.Game.Title;
 
 public partial class TitleMain
 {

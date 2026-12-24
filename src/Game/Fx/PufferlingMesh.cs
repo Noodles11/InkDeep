@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>
 /// The pufferling's body (docs/archive/PUFFERLING-PROPOSAL.md §2), baked once: a plump fish with a blunt head, a small beak,

@@ -6,6 +6,8 @@ uniform float wave = 1.0;       // the light wave's position along the bell, 0 a
 uniform float hurt = 0.0;       // magenta flash, 1 → 0
 uniform float ink = 0.0;        // the ink dash's ghosting, 0..1
 uniform float glow = 1.0;
+uniform float lamp = 0.0;       // (0.411.0) her beam is on: her whole bell shines a little, white and very clear, more toward its margin
+uniform float dark = 0.0;       // (0.410.0) her beam is off (0..1, eased): only her gonads and a faint line round her bell shine
 global uniform bool passage_clear_water;
 uniform float breath = 1.0;     // her light reserve: 0.85 (just spent a volley of light bubbles) → 1 (rekindled)
 uniform float health = 1.0;     // her HP as a share of her max, 0..1 (eased on the CPU)
@@ -86,7 +88,7 @@ vec4 bell_glass(vec2 q, float u, float facing) {
 		float lit = clamp(health * 4.0 - float(k), 0.0, 1.0);
 		if (k == 0) lit *= mix(1.0, dying, critical);
 		gonad = max(gonad, shape * lit);
-		halo = max(halo, line(sd, 0.22 + 0.16 * waiting) * open * lit);
+		halo = max(halo, line(sd, 0.15 + 0.23 * waiting) * open * lit);
 		if (k == 0) lead = shape * lit;
 	}
 	// (No stomach drawn: her middle is clear.)
@@ -142,6 +144,8 @@ vec4 bell_glass(vec2 q, float u, float facing) {
 	vec3 col = mix(heart, mix(body, vec3(1.0), 0.25), smoothstep(0.0, 0.85, r));
 	float a = 0.04 + 0.16 * (1.0 - smoothstep(0.0, 0.6, r)) * (0.85 + 0.3 * pulse) + 0.3 * fres;
 	col = mix(col, mix(body, vec3(1.0, 0.95, 0.9), 0.55), smoothstep(0.2, 0.8, fres) * 0.6);
+	col = mix(col, vec3(1.0), 0.85 * lamp);
+	a = mix(a, 0.012 + 0.075 * smoothstep(0.1, 1.0, r) + 0.04 * fres, lamp);
 	// The contraction's light wave, base → rim.
 	col += gold * swell * 0.35;
 	a += swell * 0.1;
@@ -149,8 +153,8 @@ vec4 bell_glass(vec2 q, float u, float facing) {
 	col = mix(col, vec3(1.0, 0.96, 0.9), specks);
 	a = max(a, specks * 0.7);
 	// The gonads: her health, bioluminescent lines with a soft halo round each.
-	col = mix(col, gonad_col * 1.15, clamp(halo * 0.5 + gonad, 0.0, 1.0));
-	a = max(a, halo * (0.22 + 0.4 * waiting));
+	col = mix(col, gonad_col * 1.15, clamp(halo * 0.25 + gonad, 0.0, 1.0));
+	a = max(a, halo * (0.1 + 0.52 * waiting));
 	col = mix(col, mix(gonad_col, vec3(1.0, 0.98, 0.92), 0.35) * 1.25, gonad * 0.7);
 	a = max(a, gonad * 0.95);
 	col = mix(col, vec3(1.0, 0.98, 0.92), lead * 0.25);
@@ -167,6 +171,17 @@ vec4 bell_glass(vec2 q, float u, float facing) {
 	a = max(a, rim_track * 0.2);
 	col = mix(col, rim_col * 1.15, clamp(rim_lit, 0.0, 1.0));
 	a = max(a, clamp(rim_lit, 0.0, 1.0) * 0.95);
+	// Her beam off: the glass, its specks, organs and gauge go out; her gonads stay, and one faint plain line round her.
+	if (dark > 0.0) {
+		// (As thin at her margin whether she lies flat or tips onto her side: measured in pixels.)
+		float outline = max(1.0 - smoothstep(1.0, 2.0, (1.0 - u) / max(fwidth(u), 1e-4)), smoothstep(0.7, 0.92, 1.0 - clamp(facing, 0.0, 1.0)));
+		float organs = clamp(halo * 0.5 + gonad, 0.0, 1.0);
+		vec3 night = mix(mix(body, vec3(1.0, 0.95, 0.88), 0.3), mix(gonad_col, vec3(1.0, 0.98, 0.92), 0.35 * gonad) * 1.2, organs);
+		float night_a = max(max(0.3 * outline, halo * 0.1), gonad * 0.95);
+		col = mix(col, night, dark);
+		a = mix(a, night_a, dark);
+		rho *= 1.0 - dark;
+	}
 	// Hurt: the whole bell flushes magenta for a beat.
 	col = mix(col, flash * 1.2, hurt * 0.6);
 	a += hurt * 0.35;

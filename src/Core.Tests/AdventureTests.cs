@@ -2,12 +2,12 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>The adventure (docs/ADVENTURE.md): leaks, ink dots, fish that turn, the three murklings, her inner light.</summary>
 public class AdventureTests
@@ -85,7 +85,7 @@ public class AdventureTests
     {
         var id = TestLevels.Find(p => p.Id.Depth == 2 && !p.HasBoss);
         // (Its own copy: the abyss changes the map.)
-        var map = AbyssReef.Apply(OctoShoots.Core.Gen.TopDown.TopDownGenerator.Generate(new OctoShoots.Core.Run.RunStreams(TestLevels.Seed), id));
+        var map = AbyssReef.Apply(InkDeep.Core.Gen.TopDown.TopDownGenerator.Generate(new InkDeep.Core.Run.RunStreams(TestLevels.Seed), id));
         Assert.True(map.Abyss);
         Assert.NotEmpty(map.Shelves);
         Assert.All(map.Shelves, s => Assert.True(map.HeightAt(s) >= AbyssReef.ShelfDepth - 0.05f && map.IsOpen(s)));
@@ -109,7 +109,7 @@ public class AdventureTests
         Assert.Equal(AbyssReef.DeepDepth, AbyssReef.DepthOf(2.4f));
         Assert.True(AbyssReef.DepthOf(0.4f) < AbyssReef.DepthOf(0.2f));
         var id = TestLevels.Find(p => p.Id.Depth == 2 && !p.HasBoss);
-        var map = AbyssReef.Apply(OctoShoots.Core.Gen.TopDown.TopDownGenerator.Generate(new OctoShoots.Core.Run.RunStreams(TestLevels.Seed), id));
+        var map = AbyssReef.Apply(InkDeep.Core.Gen.TopDown.TopDownGenerator.Generate(new InkDeep.Core.Run.RunStreams(TestLevels.Seed), id));
         // The open floor rolls: its heights spread across most of the dunes' height, and never rise to her plane.
         var floor = Enumerable.Range(0, 140 * 140).Select(i => new Vector2(i % 140, i / 140))
             .Where(p => map.IsOpen(p) && map.HeightAt(p) < AbyssReef.ShallowDepth + AbyssReef.DuneHeight).Select(map.HeightAt).ToList();
@@ -134,7 +134,7 @@ public class AdventureTests
         {
             var w = World(boss: true);
             var boss = w.Boss!;
-            Assert.Equal(OctoShoots.Core.Bosses.BossConcept.TheBrood, boss.Spec.Concept);
+            Assert.Equal(InkDeep.Core.Bosses.BossConcept.TheBrood, boss.Spec.Concept);
             if (ventsFirst)
             {
                 foreach (var v in w.Leaks) w.DebugSealLeak(v);
@@ -431,7 +431,7 @@ public class AdventureTests
     public void Flounders_lie_on_their_own_shelves()
     {
         var id = TestLevels.Find(p => p.Id.Depth == 2 && !p.HasBoss);
-        var map = AbyssReef.Apply(OctoShoots.Core.Gen.TopDown.TopDownGenerator.Generate(new OctoShoots.Core.Run.RunStreams(TestLevels.Seed), id));
+        var map = AbyssReef.Apply(InkDeep.Core.Gen.TopDown.TopDownGenerator.Generate(new InkDeep.Core.Run.RunStreams(TestLevels.Seed), id));
         var w = new PlaneWorld(map, new Tuning(), new PlaneRun(Catalog.Value, new Tuning()), Adventure);
         Assert.InRange(w.Flounders.Count, FlounderTuning.Min, FlounderTuning.Max);
         Assert.All(w.Flounders, f =>

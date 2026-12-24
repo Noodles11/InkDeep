@@ -1,7 +1,7 @@
 using Godot;
-using OctoShoots.Game.Fx;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>Rasterizes the animated bell on a small HDR 2D canvas. Its sprite enters the world at the
 /// original draw priority, before bloom and the watercolour frame. The light still comes from BellView.</summary>

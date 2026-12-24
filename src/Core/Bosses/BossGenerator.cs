@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
-namespace OctoShoots.Core.Bosses;
+namespace InkDeep.Core.Bosses;
 
 /// <summary>
 /// An authored fight idea (docs/BOSS-GENERATOR.md §4): which bodies carry it, what the player must work out, and the
@@ -272,14 +272,14 @@ public static class BossGenerator
         {
             Seed = rng.Seed, Cycle = cycle, Depth = depth, Menace = MenaceOf(cycle, depth), Tier = BossTier.Common,
             Plan = BodyPlan.Ink, Form = BodyForm.Murkling, Concept = BossConcept.TheBrood, Blockade = true, Name = "Drippus Prime",
-            Radius = OctoShoots.Core.Plane.DrippusTuning.Radius, Stretch = 1f, Count = 0, Bulk = 0.5f,
+            Radius = InkDeep.Core.Plane.DrippusTuning.Radius, Stretch = 1f, Count = 0, Bulk = 0.5f,
             // Ink, with a prime's magenta ember; it has no true body of its own (the fish it took swim out of it).
             TrueColor = new Vector3(0.16f, 0.07f, 0.24f), Accent = new Vector3(1f, 0.2f, 0.66f), TrueScale = 1f,
             Theme = MutationTheme.ExtraFlaps, Mutation = 0.5f,
             Exposure = Exposure.Whole, Pearl = new BodySite(0f, 0f, 0.5f, false), PearlRadius = 0.9f,
-            Hp = OctoShoots.Core.Plane.DrippusTuning.Meter, Damage = 12f, Telegraph = 0.8f, Rest = 1.6f, Volleys = 1, VolleyInterval = 0.5f,
+            Hp = InkDeep.Core.Plane.DrippusTuning.Meter, Damage = 12f, Telegraph = 0.8f, Rest = 1.6f, Volleys = 1, VolleyInterval = 0.5f,
             PearlSpeed = 7f, RingCount = 18, WallCount = 0, HelixArms = 3,
-            Signature = BossAttack.Brood, Move = BossMove.Creep, MoveRate = OctoShoots.Core.Plane.DrippusTuning.Pace,
+            Signature = BossAttack.Brood, Move = BossMove.Creep, MoveRate = InkDeep.Core.Plane.DrippusTuning.Pace,
             Tempo = BossTempo.Duelist, Sense = BossSense.Water,
         };
         spec.Fillers.Add(BossAttack.Ring);

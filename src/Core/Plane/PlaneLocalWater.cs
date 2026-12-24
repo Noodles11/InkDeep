@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 public sealed partial class PlaneWorld
 {
@@ -33,7 +33,7 @@ public sealed partial class PlaneWorld
         LocalWater.BakeWakes();
         TrackCurrentSources();
 
-        Carry(Player, ref Player.Position, Radius, soft: true);
+        Carry(Player, ref Player.Position, Radius, her: true);
         foreach (var m in Murklings)
             if (Solid(m)) Carry(m, ref m.Position, HullOf(m));
         foreach (var m in Mobs)
@@ -154,13 +154,13 @@ public sealed partial class PlaneWorld
         }
     }
 
-    void Carry(object body, ref Vector2 at, float radius, bool swim = true, bool soft = false)
+    void Carry(object body, ref Vector2 at, float radius, bool swim = true, bool her = false)
     {
         if (Vector2.DistanceSquared(at, Player.Position) > 46f * 46f) return;
         var velocity = LocalWater.Drag(body, LocalFlowAt(at, body), radius, Dt);
         if (velocity.LengthSquared() < 0.000016f) return;
         var before = at;
-        if (swim) Move(ref at, ref velocity, radius, report: false, soft: soft);
+        if (swim) Move(ref at, ref velocity, radius, report: false, her: her);
         else if (Map.IsOpen(at + velocity * Dt)) at += velocity * Dt;
         if (Vector2.DistanceSquared(at, before) < 1e-8f) LocalWater.Stop(body);
     }

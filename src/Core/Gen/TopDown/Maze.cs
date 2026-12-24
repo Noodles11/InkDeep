@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>
 /// A labyrinth's plan (docs/DIVE.md §6.1): a grid of cells, each joined to some of its four neighbours. Laid as a growing

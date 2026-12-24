@@ -1,6 +1,6 @@
-using OctoShoots.Core.Bosses;
+using InkDeep.Core.Bosses;
 
-namespace OctoShoots.Game.TopDown.Bosses;
+namespace InkDeep.Game.TopDown.Bosses;
 
 /// <summary>The rig that draws a boss's body plan (docs/BOSS-GENERATOR.md §13).</summary>
 public static class Rigs

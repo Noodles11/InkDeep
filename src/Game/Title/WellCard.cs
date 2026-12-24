@@ -3,14 +3,14 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Godot;
-using OctoShoots.Core;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Saves;
-using OctoShoots.Game.Settings;
-using OctoShoots.Game.Ui;
+using InkDeep.Core;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Saves;
+using InkDeep.Game.Settings;
+using InkDeep.Game.Ui;
 
-namespace OctoShoots.Game.Title;
+namespace InkDeep.Game.Title;
 
 /// <summary>
 /// The well (0.256.0, docs/GAME.md §8 "The lumen bank"): before a new dive, her stat levels for good, each as pips with

@@ -1,8 +1,8 @@
 using Godot;
-using OctoShoots.Core.Bosses;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Bosses;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Game.TopDown.Bosses;
+namespace InkDeep.Game.TopDown.Bosses;
 
 /// <summary>A mantle rising through the seabed, with arms posed on the same curves used for hits.</summary>
 public partial class BedrockLeviathanRig : BossRig

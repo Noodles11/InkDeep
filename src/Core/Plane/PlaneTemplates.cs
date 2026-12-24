@@ -1,9 +1,9 @@
 using System;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// The level template's say over the world (docs/archive/LEVEL-TEMPLATES-PROPOSAL.md): which corrupted kinds it casts, how many

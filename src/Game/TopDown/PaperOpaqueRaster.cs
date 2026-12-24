@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Godot;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>Rasterizes the nearest opaque surface in screen space, with depth for overlapping limbs and props.</summary>
 sealed class PaperOpaqueRaster

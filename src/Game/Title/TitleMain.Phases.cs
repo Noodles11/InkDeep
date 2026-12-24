@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using OctoShoots.Game.Fx;
+using InkDeep.Game.Fx;
 
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Game.TopDown;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Game.TopDown;
 
-namespace OctoShoots.Game.Title;
+namespace InkDeep.Game.Title;
 
 /// <summary>
 /// The title's phases (docs/TITLE-MENU.md): the opening out of the loader, her beam on the items, an item chosen (its

@@ -1,10 +1,10 @@
 using System;
 using System.IO;
 using System.Linq;
-using OctoShoots.Core.Items;
+using InkDeep.Core.Items;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>A pearl looks like what it does (PearlKey).</summary>
 public class PearlKeyTests

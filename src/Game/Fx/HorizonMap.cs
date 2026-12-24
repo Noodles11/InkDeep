@@ -1,8 +1,8 @@
 using System;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>
 /// Where a point light reaches over the reef (DESIGN-TOPDOWN §5.3): a polar horizon map. The reef is a heightfield, so

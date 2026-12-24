@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// Her shots as a gun (PlaneOptions.Gun), with her light as its ammunition: each shot flies straight and fast to its

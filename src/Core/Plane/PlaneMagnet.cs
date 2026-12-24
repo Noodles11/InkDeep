@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>Planar paddle drag, added mass, and yaw for an elite murkling's two ends.</summary>
 public sealed class MagnetMotion
@@ -181,7 +181,7 @@ public sealed partial class PlaneWorld
                 if (HurtBy(m, BlightTuning.ContactDamage * MurklingDamageScale(m), dir))
                     Push(dir * MurkStrikeTuning.SuckShove);
                 var outward = dir * (MathF.Max(OffHer(m) - distance, 0f) / Dt);
-                Move(ref p.Position, ref outward, Radius, report: false, soft: true);
+                Move(ref p.Position, ref outward, Radius, report: false, her: true);
                 return;
             }
 
@@ -189,7 +189,7 @@ public sealed partial class PlaneWorld
             float near = 1f - MathF.Min(MathF.Max(distance - m.Radius, 0f) / (reach - m.Full), 1f);
             float strength = MathF.Max(MurkStrikeTuning.SuckSpeed, CruiseSpeed * MurkStrikeTuning.SuckOverSwim / MurkStrikeTuning.SuckLeast);
             var pull = -dir * strength * MurkStrikeTuning.PullScale(m.Full) * (MurkStrikeTuning.SuckLeast + (1f - MurkStrikeTuning.SuckLeast) * near);
-            Move(ref p.Position, ref pull, Radius, report: false, soft: true);
+            Move(ref p.Position, ref pull, Radius, report: false, her: true);
             return;
         }
 

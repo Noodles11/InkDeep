@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// A freed murkling's core (docs/LIGHT-AND-GRAPH.md §4.2): when its meter runs out, its ink shell splashes apart
@@ -29,7 +29,7 @@ public sealed class PlaneCore
     public bool Taken;
     /// <summary>A released ruby core stays at its drop point until collected.</summary>
     public bool Settled, Triggered;
-    public CoreMotePose? MainPose, OtherPolePose;
+    public CoreMotePose? MainPose, CopyPose;
     /// <summary>Gather (Lamprey Mouth): flying to her at once, through anything, never fading on the way.</summary>
     public bool Rush;
     /// <summary>How much of its time is gone (0 new, 1 gone).</summary>
@@ -37,7 +37,7 @@ public sealed class PlaneCore
 }
 
 public readonly record struct MurklingDefeat(Murkling Mob, PlaneCore? Core, bool Visible, int Ripple);
-public readonly record struct CoreMotePose(Vector2 Offset, float Y, float Red, float Radius, float Light, float Clip, float Indigo);
+public readonly record struct CoreMotePose(Vector2 Offset, float Y, float Red, float Radius, float Light, float Clip);
 
 public sealed partial class PlaneWorld
 {

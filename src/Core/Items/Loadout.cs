@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace OctoShoots.Core.Items;
+namespace InkDeep.Core.Items;
 
 /// <summary>Final stat values after every modifier.</summary>
 public sealed class StatBlock
@@ -38,8 +38,8 @@ public sealed class StatBlock
         s[Stat.Sink] = 1f;
         s[Stat.DashCooldown] = 1f;
         s[Stat.Glow] = 1f;
-        s[Stat.LumenCarry] = OctoShoots.Core.Plane.LumenCarryTuning.Base;
-        s[Stat.LumenMagnet] = OctoShoots.Core.Plane.SpeckTuning.Magnet;
+        s[Stat.LumenCarry] = InkDeep.Core.Plane.LumenCarryTuning.Base;
+        s[Stat.LumenMagnet] = InkDeep.Core.Plane.SpeckTuning.Magnet;
         s[Stat.EnemyShotSpeed] = 1f;
         s[Stat.Knockback] = 1f;
         s[Stat.Regen] = 0f;

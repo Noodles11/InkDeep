@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>A pocket in the reef and its thin approach, in absolute reef metres.</summary>
 public sealed record ReefSecret(Vector2 Centre, Vector2 Outside, Vector2 Inward)
@@ -27,6 +27,15 @@ public sealed partial class FiniteReef
 
     public bool HasSecretChambers { get; }
     public ReefSecret? SecretAt(int band) => _secrets[Math.Clamp(band, 1, Bands)];
+
+    readonly ReefContour?[] _contours = new ReefContour?[Bands + 1];
+
+    /// <summary>A depth's rock edge as drawn.</summary>
+    public ReefContour Contour(int band)
+    {
+        band = Math.Clamp(band, 1, Bands);
+        return _contours[band] ??= new ReefContour(this, band);
+    }
 
     /// <summary>The swim plane's density as drawn, with a hidden chamber's original rock in place.</summary>
     public float VisiblePlaneSample(int x, int z, int band, bool secretFound)
@@ -205,6 +214,11 @@ public sealed partial class FiniteReef
         if (Arena(band) is { } arena && Vector2.DistanceSquared(secret.Centre, arena.At) < (arena.Radius + 7f) * (arena.Radius + 7f)) return false;
         bool NearShaft(Vector2 shaft) => Vector2.DistanceSquared(secret.Centre, shaft) < shaftGap * shaftGap;
         if (_dives[band].Any(NearShaft) || band > 1 && _dives[band - 1].Any(NearShaft)) return false;
+        if (_wells[band] is { } well)
+        {
+            float apart = well.Chamber + ReefSecret.Radius + 3f;
+            if (Vector2.DistanceSquared(secret.Centre, well.At) < apart * apart || Vector2.DistanceSquared(secret.Outside, well.At) < apart * apart) return false;
+        }
         foreach (var place in _places[band])
         {
             float apart = place.Radius + placeGap;

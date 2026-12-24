@@ -1,6 +1,6 @@
 using Godot;
 
-namespace OctoShoots.Game.Util;
+namespace InkDeep.Game.Util;
 
 public static class Conv
 {

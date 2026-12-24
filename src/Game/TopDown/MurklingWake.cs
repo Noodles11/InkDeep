@@ -1,4 +1,4 @@
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>Timing and shape of the expanding outlines when Clementine wakes a Murkling.</summary>
 static class MurklingWake

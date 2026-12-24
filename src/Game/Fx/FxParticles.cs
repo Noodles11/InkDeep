@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Game.TopDown;
+using InkDeep.Game.TopDown;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>
 /// A small CPU particle system drawn as camera-facing quads in one MultiMesh.

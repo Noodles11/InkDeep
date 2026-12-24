@@ -1,7 +1,7 @@
 using Godot;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>
 /// Her light's colours from her pearls (docs/LIGHT-AND-GRAPH.md §10), as drawn: tints of her light, never neon. Ember a

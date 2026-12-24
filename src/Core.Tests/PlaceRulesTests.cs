@@ -1,9 +1,9 @@
 using System.Linq;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Run;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>One rule for each kind of place in a reef (docs/LIGHT-AND-GRAPH.md §7; PlaceRules).</summary>
 public class PlaceRulesTests

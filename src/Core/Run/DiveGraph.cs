@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Core.Run;
+namespace InkDeep.Core.Run;
 
 /// <summary>What a reef of the dive's graph is (docs/LIGHT-AND-GRAPH.md §6.2): its hole's rim shows it.</summary>
 public enum ReefKind

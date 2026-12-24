@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Run;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>
 /// Which reef of the dive: the loop through the depths, the depth (1 to LevelPlan.Depths, as the player counts them),
@@ -218,7 +218,7 @@ public sealed class LevelPlan
         if (luck > 0f)
         {
             var lucky = streams.Luck(id);
-            if (treasures == 0 && !(template?.Forbids(PoiKind.TreasureCave) ?? false) && lucky.NextFloat() < OctoShoots.Core.Items.LuckTuning.ClamChance(luck))
+            if (treasures == 0 && !(template?.Forbids(PoiKind.TreasureCave) ?? false) && lucky.NextFloat() < InkDeep.Core.Items.LuckTuning.ClamChance(luck))
                 treasures = 1;
         }
 

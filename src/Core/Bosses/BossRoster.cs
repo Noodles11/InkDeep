@@ -1,4 +1,4 @@
-namespace OctoShoots.Core.Bosses;
+namespace InkDeep.Core.Bosses;
 
 /// <summary>
 /// The bosses met, hardcoded one per depth (docs/BOSS-GENERATOR.md §1: the generator is parked until the hand-made
@@ -15,12 +15,12 @@ public static class BossRoster
     /// (docs/proposals/CROSSOVER.md §8): the Sunlit Reef's boss Queen Clam; a deeper biome's its neighbour the Leak made
     /// (Run.Biomes.BossFolk), else Drippus Prime.
     /// </summary>
-    public static BossSpec For(ulong runSeed, int cycle, int depth, OctoShoots.Core.Run.Biome biome = OctoShoots.Core.Run.Biome.SunlitReef)
+    public static BossSpec For(ulong runSeed, int cycle, int depth, InkDeep.Core.Run.Biome biome = InkDeep.Core.Run.Biome.SunlitReef)
     {
         // (The crossover's deeper biomes: the neighbour the Leak made their boss, Run.Biomes.BossFolk, at its depth's
         // Menace as every boss of the roster. Freed, she is the crossover's reward and nobody's neighbour: no home to go to.)
-        float menace = OctoShoots.Core.Gen.TopDown.LevelPlan.MenaceOf(new OctoShoots.Core.Gen.TopDown.LevelId(cycle, depth, 1));
-        var spec = OctoShoots.Core.Run.Biomes.BossFolk(biome) is { } folk && FolkBosses.For(folk, 1, menace) is { } made ? made
+        float menace = InkDeep.Core.Gen.TopDown.LevelPlan.MenaceOf(new InkDeep.Core.Gen.TopDown.LevelId(cycle, depth, 1));
+        var spec = InkDeep.Core.Run.Biomes.BossFolk(biome) is { } folk && FolkBosses.For(folk, 1, menace) is { } made ? made
             : depth == 1 ? BossGenerator.QueenClam(runSeed, cycle, depth) : BossGenerator.DrippusPrime(runSeed, cycle, depth);
         spec.Folk = null;
         spec.Hp *= 1f + HpGrowth * spec.Menace;

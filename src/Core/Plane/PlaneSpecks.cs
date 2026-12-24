@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// A light speck (docs/GAME.md): a mote of light worth some energy (Value), lying on the level or dropped by a creature
@@ -149,7 +149,7 @@ public sealed partial class PlaneWorld
         {
             if (at.X < lo.X || at.Y < lo.Y || at.X >= hi.X || at.Y >= hi.Y
                 || Vector2.DistanceSquared(at, avoid) < SpeckTuning.FromStart * SpeckTuning.FromStart
-                || Map.ReservesSecret(at) || !Clear(at, SpeckTuning.Clearance) || Map.InShaft(at) || InQuietWater(at)
+                || Map.Reserved(at) || !Clear(at, SpeckTuning.Clearance) || Map.InShaft(at) || InQuietWater(at)
                 || Options.OpenSea && NearArena(at, 2f)) return false;
 
             for (int i = 0; i < Specks.Count; i++)

@@ -1,7 +1,7 @@
 using Godot;
-using OctoShoots.Game.Fx;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>A localized flash where an incoming hit meets the screen edge.</summary>
 public partial class DamageEdgeGlow : ColorRect

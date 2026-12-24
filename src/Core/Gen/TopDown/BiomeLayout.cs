@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Run;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>Two neighboring habitats and the contribution of the second, sampled in absolute reef coordinates.</summary>
 public readonly record struct BiomeBlend(BiomeDefinition First, BiomeDefinition Second, float SecondWeight)

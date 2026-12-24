@@ -1,6 +1,6 @@
 using Godot;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>The Lantern Passage palette shared by the HUD, menus and title (the game's one visual style since 0.353.0).</summary>
 public static class VisualStudy

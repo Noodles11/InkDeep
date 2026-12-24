@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// The Lashjaw (docs/CORRUPTION.md): a corrupted moray lodged in a hole in the reef wall, from Depth 3 (the Coral
@@ -276,7 +276,7 @@ public sealed partial class PlaneWorld
         float pull = p.DashTimer > 0f && against > 0.5f ? 0f : MathF.Max(LashTuning.MinPull, LashTuning.Pull - LashTuning.Resist * against);
         p.Position = p.PrevPosition;
         var v = toward * pull + across;
-        Move(ref p.Position, ref v, Radius, report: false, soft: true);
+        Move(ref p.Position, ref v, Radius, report: false, her: true);
         p.Velocity = v;
         l.Tip = p.Position;
         if (Vector2.Distance(p.Position, l.Mouth) <= LashTuning.Jaws + Radius)

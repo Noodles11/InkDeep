@@ -1,10 +1,10 @@
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>Naves and dens (DESIGN-TOPDOWN §4.9): every side chamber holds something, and clearing a den is rewarded.</summary>
 public class DenTests

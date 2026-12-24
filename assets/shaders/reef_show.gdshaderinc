@@ -125,7 +125,7 @@ float rs_height(vec3 p, float plane) {
 float reef_lit(vec3 p, vec3 cam) {
 	if (reef_showcase <= 0.0) return 0.0;
 	float plane = her_show_aura.w > 0.0 ? her_show_aura.y : her_beam_show.y;
-	if (reef_darkness_on) return reef_beam_light(p.xz).a * rs_height(p, plane);
+	if (reef_darkness_on) return reef_beam_strength(p.xz) * rs_height(p, plane);
 	if (passage_clear_water) {
 		float light = her_show_aura.w > 0.0 ? 1.5 * her_reach(p) : rs_beam(p);
 		return light * sqrt(passage_lamp_power) * rs_height(p, plane);

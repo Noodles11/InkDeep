@@ -2,12 +2,12 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>The pearls past the shot modifiers: stats, Pearl Diver, Starfish Arm, Ink Sac, Remora, the hook, the actives.</summary>
 public class PlanePearlEffectTests
@@ -127,7 +127,7 @@ public class PlanePearlEffectTests
             Assert.True(Catalog.Value.Contains(id), id);
             var item = Catalog.Value[id];
             if (item.Kind == ItemKind.Active)
-                Assert.Contains(item.Active!.Action, new[] { ActiveAction.BubbleShield, ActiveAction.Prism, ActiveAction.PushWave, ActiveAction.InkCloud, ActiveAction.ConchHorn, ActiveAction.GlowBurst });
+                Assert.Contains(item.Active!.Action, new[] { ActiveAction.BubbleShield, ActiveAction.Prism, ActiveAction.PushWave, ActiveAction.InkCloud, ActiveAction.ConchHorn, ActiveAction.GlowBurst, ActiveAction.Whirl });
             else
                 Assert.True(item.Shot is not null || item.Stats.Count > 0 || item.Flags.Count > 0 || item.Effects.Count > 0, id);
         }

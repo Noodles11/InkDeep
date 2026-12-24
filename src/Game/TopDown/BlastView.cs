@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Fx;
 using SVec = System.Numerics.Vector2;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// Underwater blasts (docs/superpowers/specs/2026-12-10-underwater-blast-design.md, 0.240.0): a pressure ring running

@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// The level's danger (docs/GAME.md §14, brought over from the cube reef's danger clock): on a crossover level the
@@ -42,7 +42,7 @@ public sealed partial class PlaneWorld
 
     /// <summary>Open water with room for a hostile to appear out of the dark.</summary>
     public bool DarkSpawnAt(Vector2 at) => Map.IsOpen(at)
-        && !Map.ReservesSecret(at)
+        && !Map.Reserved(at)
         && (!Map.RoofLighting || Map.SkyAt(at) < 0.5f && LightAt(at) <= DangerTuning.Dark);
 
     /// <summary>Seeded seas place their first murklings once the starting light sources are in the world.</summary>

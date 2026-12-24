@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using Godot;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>Composites the lit 2D water image into the HDR scene before the transparent draw. The depth
 /// and roughness holdouts leave opaque props and higher surfaces for the compatibility post pass.</summary>

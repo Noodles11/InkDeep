@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace OctoShoots.Core.Bosses;
+namespace InkDeep.Core.Bosses;
 
 /// <summary>
 /// The bay's folk as the Leak made them (docs/FOLK.md §4–8): authored bosses, each the same for every

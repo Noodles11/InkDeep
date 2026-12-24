@@ -1,7 +1,7 @@
 using System.Numerics;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Run;
 
-namespace OctoShoots.Core.Bosses;
+namespace InkDeep.Core.Bosses;
 
 public static class HollowMoonBoss
 {

@@ -1,6 +1,6 @@
 using Godot;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>Maps the flat swim plane to pixels for both the paper layers and native canvas passes.</summary>
 readonly record struct PaperCameraFrame(Transform2D ScreenFromWorld, Vector2 ViewSize, Vector3 Eye)

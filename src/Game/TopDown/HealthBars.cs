@@ -1,10 +1,10 @@
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
 using Vector2 = Godot.Vector2;
 using Vector3 = Godot.Vector3;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// A corruption ring round each corrupted creature (docs/CORRUPTION.md, "Corruption rings"): how much of its corruption is

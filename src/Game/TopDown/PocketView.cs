@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// Local water (PlaneWaterPockets.cs): a brine pool a dark, glossy pool on the floor; a silt cloud soft brown billows,
@@ -141,7 +141,7 @@ public partial class PocketView : Node3D
             for (int j = 0; j < 3; j++)
             {
                 int layer = s.Lowest + j;
-                var copy = new MeshInstance2D { Mesh = OctoShoots.Game.Fx.PlanarEffects.Quad, Material = _flatMaterial, ZIndex = PaperLayers.Order(layer) };
+                var copy = new MeshInstance2D { Mesh = InkDeep.Game.Fx.PlanarEffects.Quad, Material = _flatMaterial, ZIndex = PaperLayers.Order(layer) };
                 copy.SetInstanceShaderParameter(CloudSeed, layer == 0 ? w.Seed : w.Seed + 17.31f * (layer + 3));
                 copy.SetInstanceShaderParameter(CloudRadius, w.Radius);
                 copy.SetInstanceShaderParameter(CloudUnder, PaperLayers.Under(layer));

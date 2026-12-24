@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using OctoShoots.Core.Saves;
+using InkDeep.Core.Saves;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// Earns the plane's achievements (data/achievements.json, DESIGN-TOPDOWN §8) from the world's events and a level's
@@ -42,6 +42,9 @@ public sealed class PlaneAchievements
                     break;
                 case PlaneEventType.Shot when e.Size >= BathBubbles:
                     Award(Achievements.BubbleBath);
+                    break;
+                case PlaneEventType.Whirled when e.Size > 0.5f:
+                    Award(Achievements.SpinCycle);
                     break;
                 case PlaneEventType.BossLanded:
                     _landedTick = world.Tick;

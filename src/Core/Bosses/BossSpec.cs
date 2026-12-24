@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace OctoShoots.Core.Bosses;
+namespace InkDeep.Core.Bosses;
 
 /// <summary>
 /// The body plans a boss can grow from (docs/BOSS-GENERATOR.md §3). Later passes add the rest. Ink is no animal: a

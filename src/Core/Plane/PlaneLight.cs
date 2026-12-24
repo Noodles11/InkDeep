@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Items;
+using InkDeep.Core.Items;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// Light emitters (docs/LIGHT-AND-GRAPH.md §1): everything that shines in the sim, in one registry that every
@@ -764,7 +764,7 @@ public sealed partial class PlaneWorld
     void PlaceAura(bool? beamActive = null)
     {
         var a = _aura!;
-        a.Position = HerOrigin;
+        a.Position = Player.Position;
         // (Her light's tier this dive reaches it further: PlaneLightTiers.cs.)
         a.Range = LightTuning.AuraReach * MathF.Sqrt(MathF.Max(Run.Loadout.Stats[Stat.Glow], 0.1f)) * (1f + LightTierTuning.GlowStep * LightTier);
         if (Options.SwitchableLight) a.Intensity = LightTuning.AuraIntensity * LightTuning.GlowShare * LampPower;
@@ -796,8 +796,7 @@ public sealed partial class PlaneWorld
         SyncFireflies();
         var beam = Beam;
         var shape = Run.Loadout.Shot;
-        // (From the water's edge when she is sunk in the reef's soft edge: PlaneGoo.cs.)
-        beam.Position = HerOrigin;
+        beam.Position = Player.Position;
         var aim = input.Aim.LengthSquared() > 1e-6f ? input.Aim : Player.Aim;
         if (aim.LengthSquared() > 1e-6f) beam.Direction = Vector2.Normalize(aim);
         beam.Range = LightTuning.BeamReach * Run.BeamReach * MathF.Sqrt(MathF.Max(Run.Loadout.Stats[Stat.Glow], 0.1f)) * MathF.Sqrt(MathF.Max(RangeScale, 0.1f))
@@ -857,6 +856,14 @@ public sealed partial class PlaneWorld
         rear.HalfAngle = lance ? LightTuning.BeamHalfAngleDeg * MathF.PI / 180f : beam.HalfAngle;
         rear.Intensity = LightTuning.BeamIntensity * LightTuning.RearIntensity * BeamStrength;
         rear.Active = beam.Active && shape.Rear && !lance;
+        // Whirling near full speed, all her rays run together into one, wider and wider till it shines all round her.
+        if (WhirlBlur is > 0f and var blur && !lance)
+        {
+            beam.HalfAngle = BeamSpread = float.Lerp(MathF.Max(spread, beam.HalfAngle), MathF.PI, blur);
+            beam.Flare = 0f;
+            foreach (var ray in _rays) ray.Active = false;
+            rear.Active = false;
+        }
         // Orbit (Nautilus Spiral): a fainter beam turning slowly round her, always (Lighthouse: a full Lance).
         PlaceOrbit(beam, shape.Spiral && !lance && (!Options.BeamOnly || beam.Active));
         BeamEnd = !beam.Active ? beam.Position : lance

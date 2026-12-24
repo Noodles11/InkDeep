@@ -1,6 +1,6 @@
 using System;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>The shells she collects, by worth (docs/proposals/CROSSOVER.md §5.1): the rarer, the more.</summary>
 public enum ShellKind { Cowrie, Scallop, Conch, Nautilus }

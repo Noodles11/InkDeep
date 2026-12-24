@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// Her light's echoes (docs/LIGHT-AND-GRAPH.md §14, the light grammar's fifth words): what the light a creature had

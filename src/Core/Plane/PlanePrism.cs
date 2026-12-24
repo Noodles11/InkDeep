@@ -1,8 +1,8 @@
 using System;
 using System.Numerics;
-using OctoShoots.Core.Items;
+using InkDeep.Core.Items;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// Prism Pearl (docs/PEARLS.md): its active splits her light into its three colours for a while, as a prism does — three
@@ -44,7 +44,7 @@ public sealed partial class PlaneWorld
     public PrismPart PrismLead { get; } = new() { Hue = PrismHue.Green };
 
     /// <summary>Where her own body is: at the triangle's front corner while her light is split, else where she steers.</summary>
-    public Vector2 HerBody => Prism ? PrismLead.Position : HerOrigin;
+    public Vector2 HerBody => Prism ? PrismLead.Position : Player.Position;
 
     /// <summary>Her light is split now (from the first moment of the split to the last of the rejoining).</summary>
     public bool Prism => Player.PrismTimer > 0f;

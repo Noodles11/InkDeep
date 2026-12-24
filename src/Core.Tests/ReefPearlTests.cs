@@ -1,10 +1,10 @@
 using System;
 using System.IO;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>Selling pearls at the shell shop (a haven's, once Ottilie is home: docs/DIVE.md §4).</summary>
 public class ReefPearlTests

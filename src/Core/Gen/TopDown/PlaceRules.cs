@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>A place's sort (docs/LIGHT-AND-GRAPH.md §7): a spot on the reef, or a way into a sub-level.</summary>
 public enum PlaceSort { Spot, SubLevel }

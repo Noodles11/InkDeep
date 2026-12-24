@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Game.Fx;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>Rasterizes an enclosed reef surface on a 2D canvas. A receiver applies the
 /// scene's lighting and depth at the height sampled from that canvas, while the original mesh casts shadows.</summary>

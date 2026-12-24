@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// Blotters (docs/CORRUPTION.md): hermit crabs the corruption took over, a tiny crab under a huge shell of ink, that

@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Run;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>One finite, seeded cave volume. Each depth is an exact slice of the same lattice used for visible rock and dives.</summary>
 public sealed partial class FiniteReef
@@ -77,7 +77,9 @@ public sealed partial class FiniteReef
             BuildPlane(band, rng.Stream($"chambers {band}"), rng.Stream($"places {band}"), rng.Stream($"arena {band}"));
         BlendPlanes();
         HasPlannedSky = skyOpenings;
+        CarveWells(rng.Stream("light springs"));
         if (skyOpenings) CarveSkyOpenings();
+        OpenWells();
         ReadSky();
         if (catalog is not null)
         {
@@ -636,7 +638,7 @@ public sealed partial class FiniteReef
     /// <summary>The shop's walls (cells of rock round its chamber), and its tunnel's water on its line (its walls a
     /// cell off at 1 − this: about a metre from its middle).</summary>
     const float ShopWall = 1.5f, ShopTunnel = 0.55f;
-    /// <summary>The shops' chambers, tunnels and their walls, on their own planes (absolute indices): kept from the sky.</summary>
+    /// <summary>The shops' and light springs' chambers, tunnels and their walls, on their own planes (absolute indices): kept from the sky.</summary>
     readonly HashSet<int> _shopKeep = new();
 
     (Vector2 At, Vector2 Inward)? FindAlcove(int y, Vector2 mouth, float depth, float radius, bool compact)

@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The corruption's creatures and works on screen (docs/CORRUPTION.md), presentation only: Blightroots (a pole of ink
@@ -39,7 +39,7 @@ public partial class BlightView : Node3D
     readonly List<Ripple> _ripples = new();
     ShaderMaterial _orb = null!, _sacMat = null!, _ring = null!;
     /// <summary>The swells in the water (WaterSwells): a Blightroot's head coming down shoves the water out in rings.</summary>
-    public OctoShoots.Game.Fx.WaterSwells? Swells { get; set; }
+    public InkDeep.Game.Fx.WaterSwells? Swells { get; set; }
     readonly SphereMesh _sphere = new() { Radius = 1f, Height = 2f, RadialSegments = 24, Rings = 12 };
     /// <summary>A finer sphere for a spiked murkling (its spikes need the vertices).</summary>
     readonly SphereMesh _spikySphere = new() { Radius = 1f, Height = 2f, RadialSegments = 64, Rings = 32 };
@@ -58,7 +58,7 @@ public partial class BlightView : Node3D
     {
         _orb = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/corruption_orb.gdshader") };
         _sacMat = new ShaderMaterial { Shader = _orb.Shader };
-        _sacMat.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("ember_color"), new Color(0.9f, 0.25f, 0.55f));
+        _sacMat.SetShaderParameter(InkDeep.Game.Fx.SN.Of("ember_color"), new Color(0.9f, 0.25f, 0.55f));
         _ring = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/ink_ring.gdshader"), RenderPriority = 1 };
         _motes = new FxParticles(768, additive: true) { CanvasCombat = true };
         AddChild(_motes);
@@ -152,7 +152,6 @@ public partial class BlightView : Node3D
             view.Visible = i < world.Murklings.Count;
             _rubyOwners[i] = view.Visible ? world.Murklings[i] : null;
             if (!view.Visible && i < _rubyCores.Count) _rubyCores[i].Visible = false;
-            if (!view.Visible && i < _indigoCores.Count && _indigoCores[i] is { } indigo) indigo.Visible = false;
             if (!view.Visible && i < _rubyRipples.Count && _rubyRipples[i] is { } gone)
                 foreach (var r in gone) r.Visible = false;
             if (!view.Visible) HideEliteOutlines(i);
@@ -210,9 +209,9 @@ public partial class BlightView : Node3D
             // Just thrown, it pinches off from the murkling's body on a neck that thins and snaps, then wobbles into its
             // flying drop.
             float age = s.HollowMoon?.Age ?? Mathf.Max(0f, BlightTuning.ThrowLife - s.Life);
-            view.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("skin"), s.HollowMoon is null
+            view.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("skin"), s.HollowMoon is null
                 ? Vector4.Zero : new Vector4(0.52f, 0.065f, 0.12f, 1f));
-            view.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("drip"), 1f - Mathf.SmoothStep(0f, 0.12f, age));
+            view.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("drip"), 1f - Mathf.SmoothStep(0f, 0.12f, age));
             // Pinched off, it rings as a drop does, and keeps a slow wobble as it flies.
             float jiggle = 1f + 0.3f * Mathf.Exp(-9f * age) * Mathf.Sin(30f * age) + 0.07f * Mathf.Sin(14f * age + i * 1.3f);
             view.Scale = new Vector3(s.Radius * 1.2f / Mathf.Sqrt(jiggle), s.Radius * 1.2f / Mathf.Sqrt(jiggle), s.Radius * 2.2f * jiggle);
@@ -220,7 +219,7 @@ public partial class BlightView : Node3D
             if (s.Spike)
             {
                 view.Scale = new Vector3(s.Radius * 0.7f, s.Radius * 0.7f, s.Radius * 4.5f);
-                view.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("drip"), 0f);
+                view.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("drip"), 0f);
                 continue;
             }
             if (((int)(_time * 60f) + i) % 3 == 0)
@@ -483,8 +482,8 @@ public partial class BlightView : Node3D
             float e = 1f - (1f - k) * (1f - k);
             float radius = Mathf.Lerp(r.From, r.To, e);
             r.Mesh.Scale = Vector3.One * (radius / 0.8f);
-            r.Mesh.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("tint"), new Color(r.Tint.R, r.Tint.G, r.Tint.B, r.Tint.A * (1f - k)));
-            r.Mesh.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("width"), 0.1f + 0.25f / Mathf.Max(radius, 0.2f));
+            r.Mesh.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("tint"), new Color(r.Tint.R, r.Tint.G, r.Tint.B, r.Tint.A * (1f - k)));
+            r.Mesh.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("width"), 0.1f + 0.25f / Mathf.Max(radius, 0.2f));
         }
     }
 

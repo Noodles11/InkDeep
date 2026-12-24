@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 
 public partial class BlightView
@@ -111,7 +111,7 @@ public partial class BlightView
         else if (node is GeometryInstance3D g)
         {
             g.MaterialOverlay = flash > 0f ? _flashMat : null;
-            if (flash > 0f) g.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("hit_flash"), flash);
+            if (flash > 0f) g.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("hit_flash"), flash);
         }
         foreach (var child in node.GetChildren()) LayFlash(child, flash);
     }

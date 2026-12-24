@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using Godot;
 using SVec = System.Numerics.Vector2;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>Accumulates the coloured light and total intensity on the two-dimensional swim plane.
 /// The simulation still supplies every ray stop. Each GPU tile visits only the lights whose bounds touch it.</summary>

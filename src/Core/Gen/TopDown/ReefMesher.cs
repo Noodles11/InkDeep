@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>One meshed tile of the reef volume: its density lattice, wall mesh (the last quad is the cap) and her band plane's map.</summary>
 public sealed class ReefTile

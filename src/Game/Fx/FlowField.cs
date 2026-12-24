@@ -1,7 +1,7 @@
 using System;
 using Godot;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>
 /// The water's motion round her (docs/proposals/REEF-REDO-PROPOSAL.md §5): a 128² grid, 0.5 m a cell, that follows the camera's

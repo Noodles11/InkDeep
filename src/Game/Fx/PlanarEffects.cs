@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Game.TopDown;
+using InkDeep.Game.TopDown;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>Planar effect geometry with height available to the world depth pass.</summary>
 static class PlanarEffects

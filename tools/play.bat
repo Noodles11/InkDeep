@@ -5,7 +5,7 @@ rem it runs, so the game is started here and waited for, not detached. Extra arg
 setlocal
 cd /d "%~dp0.."
 
-dotnet build OctoShoots.csproj -nologo -v q
+dotnet build InkDeep.csproj -nologo -v q
 if errorlevel 1 (
   echo The build failed. See the errors above.
   pause

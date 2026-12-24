@@ -11,6 +11,8 @@ uniform bool paper_ribbon = false;
 uniform float hurt = 0.0;
 uniform float ink = 0.0;
 uniform float glow = 1.0;
+// (0.410.0) Her beam is off (0..1, eased): only the tips of her tentacles shine, her arms not at all.
+uniform float dark = 0.0;
 // Her colours (HerColor.cs, data/clementine_color.cfg): body is the bell and tentacles, gold her light.
 global uniform vec3 her_body;
 global uniform vec3 her_light;
@@ -78,7 +80,7 @@ void fragment() {
 		vec3 shade = hue(hash1(seed * 91.0));
 		shade = own_body.a > 0.5 ? mix(shade, own_tips.rgb, own_tips.a) : mix(shade, her_tips, her_tips_set);
 		col = mix(col, mix(shade, vec3(1.0), 0.25) * 1.7, tip);
-		a *= 0.2 * (1.0 - 0.5 * t) + tip * 0.75;
+		a *= 0.2 * (1.0 - 0.5 * t) * (1.0 - 0.9 * dark) + tip * 0.75;
 	} else if (kind > 0.5) {
 		float twist = COLOR.r;
 		// Thin cloth: ruffled margins (coarse folds and fine crinkles, rippling down it as it swims), see-through.
@@ -97,6 +99,8 @@ void fragment() {
 		col = mix(col, gold * 1.2, core * 0.2);
 		a = max(a, core * 0.12);
 		a *= 1.0 - smoothstep(0.78, 1.0, t);
+		col *= 1.0 - 0.95 * dark;
+		a *= 1.0 - 0.5 * dark;
 	} else {
 		discard;
 	}

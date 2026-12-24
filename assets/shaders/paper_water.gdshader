@@ -51,16 +51,17 @@ const vec2 focus_disk[24] = {
 
 vec2 paper_world_at(vec2 uv) { return world_zero + uv.x * world_right + uv.y * world_down; }
 
-// (lit: the light at the pixel for the reef's palette, reef_paint_lit: 0.349.0.)
-vec3 paper_layer(vec4 sheet, vec2 uv, float lit) {
-	if (sheet.a <= 0.5) return reef_open(lit);
+// (lit: the light at the pixel for the reef's palette, reef_paint_lit: 0.349.0; direct: how much of the light there is not
+// the light from above, which alone fades with the depth: 0.419.0.)
+vec3 paper_layer(vec4 sheet, vec2 uv, float lit, float direct) {
+	if (sheet.a <= 0.5) return reef_open(lit) * mix(REEF_DAY_OPEN, 1.0, direct);
 	// (0.379.0) With its shoreline (the sheet canvas's alpha over 1), so the line blurs with its sheet.
 	float under = max(0.0, paper_surface_depth(sheet)) * reef_view.x;
-	return reef_under_sheet(reef_layer_colour(under, lit), sheet.a - 1.0, under);
+	return reef_under_sheet(reef_layer_colour(under, lit), sheet.a - 1.0, under) * reef_day_under(under, direct);
 }
 
-vec3 paper_focused(vec2 uv, vec2 pixels, float radius, vec4 sheet, vec2 frag, float lit) {
-	vec3 base = paper_layer(sheet, uv, lit);
+vec3 paper_focused(vec2 uv, vec2 pixels, float radius, vec4 sheet, vec2 frag, float lit, float direct) {
+	vec3 base = paper_layer(sheet, uv, lit, direct);
 	float span = study_deep_blur * pixels.y;
 	if (reef_deep_focus(radius) * span <= 0.75) return base;
 	float turn = TAU * fract(sin(dot(frag, vec2(12.9898, 78.233))) * 43758.5453);
@@ -74,7 +75,7 @@ vec3 paper_focused(vec2 uv, vec2 pixels, float radius, vec4 sheet, vec2 frag, fl
 		float depth = tap.a > 0.5 ? paper_surface_depth(tap) : 1.0;
 		// Nearer sheets stay crisp: only take the tap if its own focus reaches this pixel.
 		if (reef_deep_focus(depth) < reef_deep_focus(radius) * sqrt((float(i) + 0.5) / 24.0)) continue;
-		sum += paper_layer(tap, tap_at, lit);
+		sum += paper_layer(tap, tap_at, lit, direct);
 		total += 1.0;
 	}
 	return sum / total;
@@ -106,7 +107,8 @@ void fragment() {
 	vec4 beam = beam_active ? reef_beam_light(at, beam_hue) : vec4(0.0);
 	vec2 lit_at = beam_active ? paper_world_at(uv + wave_shift * study_bend_gain) : at;
 	float paint_lit = reef_paint_lit(lit_at, beam);
-	vec3 paint = paper_focused(sample_at, pixels, focus, sample_sheet, FRAGCOORD.xy, paint_lit);
+	ReefLight light = reef_light_at(lit_at, beam, beam_hue, reef_daylight());
+	vec3 paint = paper_focused(sample_at, pixels, focus, sample_sheet, FRAGCOORD.xy, paint_lit, light.direct);
 	// (0.369.0) The sheets under her drawn whole, not only in her bubble, with their shorelines ((0.379.0) in paper_layer,
 	// before the blur).
 	// (0.376.0) No fog specks under her plane (0.363.0-0.375.0): a sheet there just fades into the open deep the lower it
@@ -116,9 +118,7 @@ void fragment() {
 	// shows the sheet under it there (its colour), dithered too.
 	if (sample_sheet.a > 0.5 && paper_surface_depth(sample_sheet) * reef_view.x < 0.01
 			&& paper_dither(FRAGCOORD.xy) >= rock_blotch_cover(rock_blotch(paper_world_at(sample_at), 0.5)))
-		paint = reef_layer_colour(REEF_SHEET_STEP, paint_lit);
-	// (0.361.0) A lumen's plain light: brighter, its colour kept.
-	paint *= 1.0 + 0.6 * reef_plain_lit(lit_at);
+		paint = reef_layer_colour(REEF_SHEET_STEP, paint_lit) * reef_day_under(REEF_SHEET_STEP, light.direct);
 	paint += vec3(0.54, 0.72, 0.76) * wake_glint * 0.064;
 	if (her_glow_on > 0.5 && her_scatter > 0.0) {
 		vec3 eye = vec3(at.x, eye_height, at.y);
@@ -138,9 +138,9 @@ void fragment() {
 	// greying: 60% out of her light, 82% in her glow (0.371.0: her glow and the lumens', no longer her bubble), all of it
 	// in her beam; the world's own colour only, before the lights are laid on it (her beam's own colour is kept).
 	float in_beam = beam_active ? reef_light_coverage(beam.a) : 0.0;
-	float colour_kept = max(mix(0.6, 0.82, reef_warm_lit(at)), mix(0.6, 1.0, in_beam));
+	float colour_kept = max(mix(0.6, 0.82, max(reef_warm_lit(at), light.direct)), mix(0.6, 1.0, in_beam));
 	paint = mix(vec3(dot(paint, vec3(0.299, 0.587, 0.114))), paint, colour_kept);
-	vec3 drawn = mix(reveal_paint(paint, lit_at, beam, beam_hue, step(0.5, rock.a)), vec3(0.84, 0.76, 0.63), edge_flash * 0.30);
+	vec3 drawn = mix(paint * light.gain + light.haze, vec3(0.84, 0.76, 0.63), edge_flash * 0.30);
 	drawn = water_pressure_shade(drawn, water_hue, at);
 	// (0.398.0) The paper's grain over all the water, as the deep sheets' blur leaves it where they are light: a pixel's
 	// worth lighter or darker by turns, by its share and a little more, so the dark water shows it too.

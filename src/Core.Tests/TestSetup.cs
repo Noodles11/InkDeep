@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>The sim tests written before the corruption run the older rules (pufferlings, no corruption) by default.</summary>
 static class TestSetup

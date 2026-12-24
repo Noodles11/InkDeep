@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Run;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 public readonly record struct BiomeLandmarkSite(Vector2 At, BiomeLandmarkDefinition Definition);
 
@@ -87,6 +87,7 @@ public sealed partial class FiniteReef
             foreach (var shaft in DiveSites(band - 1))
                 if (Vector2.DistanceSquared(at, shaft) < 13f * 13f) return false;
         if (Arena(band) is { } arena && Vector2.DistanceSquared(at, arena.At) < (arena.Radius + 8f) * (arena.Radius + 8f)) return false;
+        if (Well(band) is { } well && Vector2.DistanceSquared(at, well.At) < (well.Chamber + 5f) * (well.Chamber + 5f)) return false;
         foreach (var poi in Places(band))
         {
             float space = poi.Radius + 5f;

@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using OctoShoots.Core.Saves;
+using InkDeep.Core.Saves;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>What a neighbour brings back to life in Lantern Bay once she is home (docs/FOLK.md §3).</summary>
 public enum BayService { TideFan, BroodBed, PearlCollector, DuskDance }

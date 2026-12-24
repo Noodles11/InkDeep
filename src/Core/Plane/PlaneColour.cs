@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// The colours of her light (docs/LIGHT-AND-GRAPH.md §10, the light grammar's first words): three pearls tint it,

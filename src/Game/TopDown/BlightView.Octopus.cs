@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The Blightroot as it is drawn (docs/CORRUPTION.md), all of it painted as the murklings are: a pole of ink standing
@@ -189,7 +189,7 @@ public partial class BlightView
             node.AddChild(pivot);
             var r = new MeshInstance3D { Mesh = ArmMesh(1.8f + 0.9f * (0.5f + 0.5f * Mathf.Sin(seed * 1.3f + i * 1.7f)), i % 2 == 0 ? 1f : -1f), MaterialOverride = _plainMurk, CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
             Paint(r, Kin.Skin(Kin.Blightroot, 0.55f), seed + i);
-            r.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("hollow"), 0f);
+            r.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("hollow"), 0f);
             pivot.AddChild(r);
             view.Rootlets[i] = pivot;
         }
@@ -204,8 +204,8 @@ public partial class BlightView
             Scale = new Vector3(PoleRadius, view.Height, PoleRadius),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
         };
-        view.Pole.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("skin"), Kin.Skin(Kin.Blightroot, 0.5f));
-        view.Pole.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("seed"), seed);
+        view.Pole.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("skin"), Kin.Skin(Kin.Blightroot, 0.5f));
+        view.Pole.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("seed"), seed);
         view.PoleBase.AddChild(view.Pole);
         // Its pole again over her, where it covers her (over_her.gdshaderinc, as kelp is): it follows the pole.
         view.PoleOver = new MeshInstance3D { Mesh = view.Pole.Mesh, MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/ink_stalk_over.gdshader"), RenderPriority = 3 }, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
@@ -215,7 +215,7 @@ public partial class BlightView
         node.AddChild(view.Holder);
         view.Head = new MeshInstance3D { Mesh = _sphere, MaterialOverride = BodyOf(root).Material, CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
         Paint(view.Head, Kin.Skin(Kin.Blightroot, 0.6f), seed);
-        view.Head.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("ember_tint"), Kin.Tint(new Color(0.55f, 0.8f, 1f)));
+        view.Head.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("ember_tint"), Kin.Tint(new Color(0.55f, 0.8f, 1f)));
         view.Holder.AddChild(view.Head);
         // Its head again over her, where it covers her (she is drawn over the scene; this is drawn over her, only there,
         // as kelp is: over_her.gdshaderinc). It follows the head.
@@ -233,7 +233,7 @@ public partial class BlightView
             view.Holder.AddChild(pivot);
             var arm = new MeshInstance3D { Mesh = ArmMesh(2f + 0.5f * (0.5f + 0.5f * Mathf.Sin(seed * 1.7f + i * 1.9f)), i % 2 == 0 ? 1f : -1f), MaterialOverride = _plainMurk, CastShadow = GeometryInstance3D.ShadowCastingSetting.On };
             Paint(arm, HealthySkin, seed + 10 + i);
-            arm.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("hollow"), 0f);
+            arm.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("hollow"), 0f);
             pivot.AddChild(arm);
             view.Arms[i] = pivot;
         }
@@ -244,9 +244,9 @@ public partial class BlightView
 
     static void Paint(MeshInstance3D mesh, Color skin, float seed)
     {
-        mesh.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("ember"), 0f);
-        mesh.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("skin"), skin);
-        mesh.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("seed"), seed);
+        mesh.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("ember"), 0f);
+        mesh.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("skin"), skin);
+        mesh.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("seed"), seed);
     }
 
     void SyncRoots(PlaneWorld world, float dt)
@@ -361,9 +361,9 @@ public partial class BlightView
             view.Holder.Position = top;
             view.Head.Scale = new Vector3(1f + 0.4f * squash + 0.45f * blow, 1f - 0.45f * squash - blow, 1f + 0.4f * squash + 0.45f * blow) * size;
 
-            view.Head.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("swell"), root.Inflate);
-            view.Head.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("ember"), 0.2f + 0.8f * root.Inflate);
-            view.Pole.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("pulse"), root.Inflate);
+            view.Head.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("swell"), root.Inflate);
+            view.Head.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("ember"), 0.2f + 0.8f * root.Inflate);
+            view.Pole.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("pulse"), root.Inflate);
             Mirror(view);
             SoftStep(BodyOf(root), System.Numerics.Vector2.Zero, Vector3.Zero, false, false, view.Seed, dt, 0.08f);
             // Ink running down its pole now and then, sinking into the sand.
@@ -382,9 +382,9 @@ public partial class BlightView
                 float r = Mathf.Max(root.PulseRadius, 0.1f);
                 view.Ring.Scale = Vector3.One * (r / 0.8f);
                 float fadeOut = 1f - Mathf.Clamp(r / BlightTuning.Reach, 0f, 1f);
-                view.Ring.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("tint"), new Color(Kin.Blightroot.R * 0.5f, Kin.Blightroot.G * 0.5f, Kin.Blightroot.B * 0.6f, 0.85f * (0.35f + 0.65f * fadeOut)));
-                view.Ring.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("width"), 0.09f + 0.4f / r);
-                view.Ring.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("seed"), i * 1.7f);
+                view.Ring.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("tint"), new Color(Kin.Blightroot.R * 0.5f, Kin.Blightroot.G * 0.5f, Kin.Blightroot.B * 0.6f, 0.85f * (0.35f + 0.65f * fadeOut)));
+                view.Ring.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("width"), 0.09f + 0.4f / r);
+                view.Ring.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("seed"), i * 1.7f);
             }
         }
     }
@@ -493,7 +493,7 @@ public partial class BlightView
             view.FleeAt = view.Holder.Position;
             view.FleeVelocity = Vector3.Zero;
             // It rounds out: it is whole again.
-            if (_bodies.TryGetValue(root, out var body)) body.Material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("lobes"), new float[Lobes]);
+            if (_bodies.TryGetValue(root, out var body)) body.Material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("lobes"), new float[Lobes]);
         }
         view.Since += dt;
         float t = view.Since;
@@ -504,7 +504,7 @@ public partial class BlightView
         }
         // The pole runs away from the top down into drips; the rootlets draw back into the sand.
         float melt = Mathf.SmoothStep(0f, 0.9f, t);
-        view.Pole.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("melt"), melt);
+        view.Pole.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("melt"), melt);
         view.Pole.Visible = melt < 0.999f;
         if (melt < 1f && _droplets.RandRange(0f, 1f) < 0.8f)
         {
@@ -521,9 +521,9 @@ public partial class BlightView
         // Its own colour coming back, its head drawing out into a mantle.
         float heal = Mathf.SmoothStep(0.15f, 1.1f, t);
         var skin = Kin.Skin(Kin.Blightroot, 0.6f).Lerp(HealthySkin, heal);
-        view.Head.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("skin"), skin);
-        view.Head.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("ember"), 0.2f * (1f - heal));
-        view.Head.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("swell"), 0f);
+        view.Head.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("skin"), skin);
+        view.Head.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("ember"), 0.2f * (1f - heal));
+        view.Head.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("swell"), 0f);
         Mirror(view);
         // Its arms growing out under it.
         float grow = Mathf.SmoothStep(0.35f, ChangeSeconds, t);
@@ -565,7 +565,7 @@ public partial class BlightView
             pivot.Position = new Vector3(0f, -size * 0.35f, 0f);
         }
         float fade = 1f - Mathf.Clamp((t - FleeSeconds + 0.8f) / 0.8f, 0f, 1f);
-        foreach (var mesh in Meshes(view.Holder)) mesh.SetInstanceShaderParameter(OctoShoots.Game.Fx.SN.Of("fade"), fade);
+        foreach (var mesh in Meshes(view.Holder)) mesh.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("fade"), fade);
     }
 
     static IEnumerable<MeshInstance3D> Meshes(Node node)

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using OctoShoots.Core.Saves;
+using InkDeep.Core.Saves;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// Saving a level in play exactly (<see cref="Snapshot"/>): the objects a level regenerated from its seed shares with

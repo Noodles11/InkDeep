@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Fx;
 using SVec = System.Numerics.Vector2;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// Freed Murkling cores. Ruby cores keep the pose and the same light mote material they had inside the shell.
@@ -43,13 +43,13 @@ public partial class CoreView : Node3D
             _paper.Begin(camera!);
         }
         else _paper?.Clear();
-        _material.SetShaderParameter("tint", OctoShoots.Game.Fx.HerColor.Light);
+        _material.SetShaderParameter("tint", InkDeep.Game.Fx.HerColor.Light);
         foreach (var core in cores)
         {
             if (core.Settled)
             {
                 var pose = core.MainPose ?? new CoreMotePose(SVec.Zero, LevelMap.SwimBand + LightMote.Lift,
-                    core.Triggered ? 1f : 0f, core.Triggered ? LightMote.HeartWoken : LightMote.Heart, LightMote.Steady, 0f, 0f);
+                    core.Triggered ? 1f : 0f, core.Triggered ? LightMote.HeartWoken : LightMote.Heart, LightMote.Steady, 0f);
                 var at = core.Position + pose.Offset;
                 float seed = core.GetHashCode() * 0.001f;
                 if (planar)
@@ -104,16 +104,16 @@ public partial class CoreView : Node3D
 
     static Vector3 At(PlaneCore core, CoreMotePose pose) => new(core.Position.X + pose.Offset.X, pose.Y, core.Position.Y + pose.Offset.Y);
 
-    internal static void Preserve(PlaneCore core, MeshInstance3D? main, MeshInstance3D? pole)
+    internal static void Preserve(PlaneCore core, MeshInstance3D? main, MeshInstance3D? copy)
     {
         if (main is not null) core.MainPose = ReadPose(main);
-        if (pole is { Visible: true }) core.OtherPolePose = ReadPose(pole);
+        if (copy is { Visible: true }) core.CopyPose = ReadPose(copy);
 
         CoreMotePose ReadPose(MeshInstance3D source)
         {
             var at = source.Position;
             return new CoreMotePose(new SVec(at.X - core.Position.X, at.Z - core.Position.Y), at.Y,
-                Read("red", 0f), Read("radius", LightMote.Heart), Read("bright", LightMote.Steady), Read("clip", 0f), Read("indigo", 0f));
+                Read("red", 0f), Read("radius", LightMote.Heart), Read("bright", LightMote.Steady), Read("clip", 0f));
 
             float Read(string name, float fallback)
             {

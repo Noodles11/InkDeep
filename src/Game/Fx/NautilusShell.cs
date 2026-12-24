@@ -1,6 +1,6 @@
 using Godot;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>
 /// The collectible shell (the currency, DESIGN-TOPDOWN): a round nautilus, silver-coated — one mesh and one material shared by the

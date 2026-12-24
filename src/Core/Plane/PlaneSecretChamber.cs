@@ -1,8 +1,8 @@
 using System;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 public sealed partial class PlaneWorld
 {
@@ -110,8 +110,6 @@ public sealed partial class PlaneWorld
         var remaining = landing - p.Position;
         p.Velocity = SafeNormalize(remaining) * _secretDashSpeed;
         p.Position = MoveToward(p.Position, landing, _secretDashSpeed * Dt);
-        p.Goo = 0f;
-        p.GooOut = Vector2.Zero;
         p.DashTimer = MathF.Max(p.DashTimer, Dt);
         if (p.Position == landing) _secretDash = 0;
         return true;

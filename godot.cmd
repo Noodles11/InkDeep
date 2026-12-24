@@ -22,7 +22,7 @@ if not defined GODOT_EXE (
 
 rem A fresh copy (a new clone): build the C# first (else Godot finds no classes: "does not inherit from 'Node'",
 rem "the associated class could not be found"), and import the assets once.
-dotnet build "%~dp0OctoShoots.csproj" -nologo -v q
+dotnet build "%~dp0InkDeep.csproj" -nologo -v q
 if errorlevel 1 (
     echo The build failed. See the errors above.
     exit /b 1

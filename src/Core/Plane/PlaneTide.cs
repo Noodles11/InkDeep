@@ -1,8 +1,8 @@
 using System;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>The boss level's rising current (docs/proposals/CROSSOVER.md §4): first guesses, tuned in play.</summary>
 public static class TideTuning
@@ -83,7 +83,7 @@ public sealed partial class PlaneWorld
         if (!Defeated)
         {
             var flow = TideAt(p.Position);
-            if (flow != Vector2.Zero) Move(ref p.Position, ref flow, Radius, report: false, soft: true);
+            if (flow != Vector2.Zero) Move(ref p.Position, ref flow, Radius, report: false, her: true);
         }
         float mouth = ArenaRadius + TideTuning.Mouth;
         bool AtMouth(Vector2 at) => Vector2.Distance(at, ArenaCenter) < mouth;

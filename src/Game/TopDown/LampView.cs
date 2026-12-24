@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.TopDown.Bosses;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Game.TopDown.Bosses;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// Ottilie's lamp-shells (docs/LIGHT-AND-GRAPH.md §5.2; PlaneBoss.Lamps): mother-of-pearl shells in her hoard,
@@ -45,7 +45,7 @@ public partial class LampView : Node3D
             AddChild(light);
             _lamps.Add((shell, light, material));
         }
-        var color = OctoShoots.Game.Fx.HerColor.Light;
+        var color = InkDeep.Game.Fx.HerColor.Light;
         for (int i = 0; i < _lamps.Count; i++)
         {
             var (shell, light, material) = _lamps[i];

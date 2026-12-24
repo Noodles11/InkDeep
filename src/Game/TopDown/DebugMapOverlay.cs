@@ -1,8 +1,8 @@
 using System.Linq;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// F3: the whole <see cref="LevelMap"/> drawn top-down: height bands, corridors, plazas, canopy, POIs in their landmark

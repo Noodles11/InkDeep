@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// Bodies that never pass through each other (0.230.0, docs/CORRUPTION.md): hers and each murkling's shell as it is
@@ -56,7 +56,7 @@ public sealed partial class PlaneWorld
             for (int j = i + 1; j < Murklings.Count; j++)
             {
                 var b = Murklings[j];
-                if (Solid(b)) _ = Part(ref a.Position, ref a.Velocity, ra, ref b.Position, ref b.Velocity, HullOf(b), soft: false);
+                if (Solid(b)) _ = Part(ref a.Position, ref a.Velocity, ra, ref b.Position, ref b.Velocity, HullOf(b), her: false);
             }
         }
         // (The crowd's pushes can press one back onto her: once more, each kept off her bell.)
@@ -69,11 +69,11 @@ public sealed partial class PlaneWorld
 
     /// <summary>A murkling's shell and her bell pushed apart (her own body's radius for the rock).</summary>
     bool OffBell(Murkling m) =>
-        Part(ref Player.Position, ref Player.Velocity, Bell, ref m.Position, ref m.Velocity, m.ShellRadius, soft: true, moveA: Radius);
+        Part(ref Player.Position, ref Player.Velocity, Bell, ref m.Position, ref m.Velocity, m.ShellRadius, her: true, moveA: Radius);
 
     /// <summary>Two round bodies pushed apart along the line between them, the lighter (by area) further; through Move, so neither is pushed into rock.</summary>
     /// <returns>Whether they met (were pushed apart).</returns>
-    bool Part(ref Vector2 pa, ref Vector2 va, float ra, ref Vector2 pb, ref Vector2 vb, float rb, bool soft, float moveA = 0f)
+    bool Part(ref Vector2 pa, ref Vector2 va, float ra, ref Vector2 pb, ref Vector2 vb, float rb, bool her, float moveA = 0f)
     {
         var d = pb - pa;
         float reach = ra + rb, dist = d.Length();
@@ -82,7 +82,7 @@ public sealed partial class PlaneWorld
         float overlap = reach - dist, ma = ra * ra, mb = rb * rb;
         var stepA = -n * overlap * mb / (ma + mb) / Dt;
         var stepB = n * overlap * ma / (ma + mb) / Dt;
-        Move(ref pa, ref stepA, moveA > 0f ? moveA : ra, report: false, soft: soft);
+        Move(ref pa, ref stepA, moveA > 0f ? moveA : ra, report: false, her: her);
         Move(ref pb, ref stepB, rb, report: false);
         // (Their closing speed along that line is gone; moving apart is left.)
         float closing = Vector2.Dot(va - vb, n);

@@ -20,9 +20,7 @@ instance uniform vec3 swim = vec3(0.0, 0.0, 1.0);
 instance uniform float tear = 0.0;
 instance uniform float seed = 0.0;
 instance uniform float red = 0.0;
-// (0.229.0) Being woken by her light (Aware): its outline in the ripples' gold, all round (0..1).
-instance uniform float wake = 0.0;
-// (0.259.0) Its threat band's colour (green, red, burgundy-purple), a its strength: its outline, asleep or woken.
+// (0.259.0) Its core's colour (an elite outline's violet), a its strength: its outline, all round (0.413.0).
 instance uniform vec4 rating = vec4(0.0);
 instance uniform float fade = 1.0;
 // Struck by her light (0.155.0): the shell filled with her light's colour for a beat (1 → 0); the core is not.
@@ -44,15 +42,16 @@ uniform float outline = 0.4;
 uniform float outline_bright = 0.62;
 uniform float dither_cell = 2.0;
 global uniform vec3 reef_grade;
-// (0.201.0) In her light its outline kindles as the reef's line does (reef_plane_line): lit_rim_px wider and lit_rim
-// times brighter, in its own colour, fading in over her light's edge, so its shape reads against the dark water.
-uniform float lit_rim = 1.6;
+// (0.415.0) Its outline is barely there (rim_faint of its colour); where her light lands it shows (rim_lit), in the same
+// colour, and lit_rim_px wider.
+uniform float rim_faint = 0.035;
+uniform float rim_lit = 0.2;
 uniform float lit_rim_px = 1.2;
 // (0.354.0) Its outline drawn this much wider (pixels), so every shell reads clearly.
 uniform float edge_px = 1.4;
 #include "res://assets/shaders/her_burn.gdshaderinc"
 #include "res://assets/shaders/murkling_wake.gdshaderinc"
-#include "res://assets/shaders/reef_beam_contact.gdshaderinc"
+#include "res://assets/shaders/reef_beam.gdshaderinc"
 
 varying float v_tail;
 varying float v_ang;
@@ -186,7 +185,6 @@ void fragment() {
 	vec3 rest = mix(reef_grade / max(max(reef_grade.r, max(reef_grade.g, reef_grade.b)), 1e-3) * outline_bright * outline,
 		rating.rgb * 0.85, rating.a);
 	vec3 hue = mix(rest, mix(vec3(1.0, 0.12, 0.16), rating.rgb, rating.a) * 1.3, red);
-	vec3 line_hue = mix(hue, murkling_wake_gold, wake * (1.0 - red));
 
 #ifdef RIPPLE
 #ifdef PAPER_SHELL
@@ -205,12 +203,10 @@ void fragment() {
 #endif
 #else
 	if (fade < 1.0 && bayer4(floor(FRAGCOORD.xy / dither_cell)) > fade) discard;
-	float lit = clamp(max(her_reveal(world), her_reach(world)), 0.0, 1.0);
 	// Its rim just outside the shell (Murkling.Hull: the unit shell's scale, a faceted one's 0.8), where her rays stop.
 #ifdef PAPER_SHELL
 	vec2 outward = paper_outward / max(length(paper_outward), 1e-4);
 	vec2 edge_at = world.xz + outward * paper_rim;
-	float to_rim = paper_rim;
 #else
 	vec3 centre = MODEL_MATRIX[3].xyz;
 	float hull = length(MODEL_MATRIX[1].xyz) * (tetrahedral > 0.0 ? 0.8 : 1.0);
@@ -218,12 +214,11 @@ void fragment() {
 	float rho = length(from_centre);
 	vec2 outward = from_centre / max(rho, 1e-4);
 	vec2 edge_at = centre.xz + outward * hull;
-	float to_rim = max(hull - rho, 0.0);
 #endif
 	vec2 contact = edge_at + outward * 0.085;
-	// (0.278.0) With her traced rays (ReefBeamField), the rim brightens only where one of them lands: the cone and aura
-	// above ignore what stops her light, so a big shell's flanks past where the beam ended glowed too.
-	float shone = 1.0;
+	// (0.278.0) With her traced rays (ReefBeamField), the rim shows only where one of them lands. (Which side of the
+	// shell faces her is not in the light map: it is read from the rays the map itself is drawn from.)
+	float lit = 0.0;
 	if (reef_beam_count > 0) {
 		float landed = 0.0;
 		if (reef_beam_in_bounds(contact))
@@ -231,15 +226,11 @@ void fragment() {
 				float half_height;
 				landed = max(landed, reef_beam_sample(contact, row, true, half_height).a);
 			}
-		shone = smoothstep(0.005, 0.15, landed);
-		lit = min(lit, shone);
+		lit = smoothstep(0.005, 0.15, landed);
 	}
 	float px = lit_rim_px * lit;
 #ifdef PAPER_SHELL
 	float sil = 1.0 - smoothstep(0.35 + px + edge_px, 1.65 + px + edge_px, rim_pixels);
-	vec2 her_way = her_light_at.xz - edge_at;
-	float toward_light = dot(outward, normalize(her_way + vec2(1e-5)));
-	sil *= mix(0.32, 1.0, max(wake, smoothstep(-0.15, 0.45, toward_light)));
 #else
 	float sil = 1.0 - smoothstep(0.8 + px, 2.0 + px, facing / max(fwidth(facing), 1e-4));
 	// (0.273.0) Its outline on the side toward her only, fading round its flanks: seen from above in perspective, a big
@@ -248,29 +239,27 @@ void fragment() {
 	vec2 her_way = her_light_at.xz - MODEL_MATRIX[3].xz;
 	sil *= smoothstep(-0.15, 0.45, dot(rim_way, her_way) / max(length(rim_way) * length(her_way), 1e-4));
 #endif
-	// (And only a faint trace of it where none of her rays lands.)
-	sil *= mix(0.2, 1.0, shone);
-	vec3 body = line_hue * sil * (1.0 + lit_rim * lit);
+	float rim = mix(rim_faint, rim_lit, lit);
+	vec3 body = hue * sil * rim;
 #ifndef PAPER_SHELL
 	if (tetrahedral > 0.0) {
 		float reflected = pow(1.0 - facing, 2.0);
-		body = hue * (0.035 + 0.19 * reflected + 0.10 * COLOR.r) + line_hue * 0.48 * bevel_rim * (1.0 + lit_rim * lit);
+		body = hue * (0.035 + 0.19 * reflected + 0.10 * COLOR.r) + hue * 0.48 * bevel_rim * rim;
 	}
 #endif
 	float core_fill = core_look.x;
 	if (core_fill > 0.0) {
 		float first = distance(shell_plane, core_spots.xy);
 		float second = distance(shell_plane, core_spots.zw);
-		float distance_to_core = core_look.y > 0.0 ? min(first, second) : first;
+		float distance_to_core = core_look.y == 2.0 ? min(first, second) : first;
 		float core_scale = core_look.z;
 		float radius = mix(0.12, 1.06, pow(core_fill, 1.45)) * core_scale;
 		float glow = 1.0 - smoothstep(radius - 0.10 * core_scale, radius + 0.13 * core_scale, distance_to_core);
 		glow = mix(glow, 1.0, smoothstep(0.92, 1.0, core_fill)) * smoothstep(0.0, 0.18, core_fill);
 		glow = floor(glow * 5.0 + bayer4(floor(FRAGCOORD.xy / dither_cell))) / 5.0;
-		vec3 ruby = mix(vec3(0.64, 0.34, 0.16), vec3(0.64, 0.05, 0.11), red);
-		vec3 light = core_look.y == 1.0 ? mix(ruby, vec3(0.19, 0.12, 0.61), smoothstep(-0.15, 0.15, first - second)) : ruby;
+		vec3 ruby = vec3(0.64, 0.05, 0.11);
 		float heart = 1.0 - smoothstep(0.0, radius, distance_to_core);
-		body = mix(body, light * (0.50 + 0.50 * heart), glow * 0.88);
+		body = mix(body, ruby * (0.50 + 0.50 * heart), glow * 0.88);
 	}
 	if (core_look.y < 0.0) {
 		vec2 way = core_spots.xy - core_spots.zw;
@@ -280,32 +269,6 @@ void fragment() {
 		float pulse = 0.5 + 0.5 * cos(along * 17.0 - TIME * 13.0 + seed);
 		float shine = stream * pulse * pulse * smoothstep(0.0, 0.12, along) * (1.0 - smoothstep(0.78, 1.0, along));
 		body += her_light * floor(shine * 4.0 + bayer4(floor(FRAGCOORD.xy / dither_cell))) * 0.20;
-	}
-	// (0.234.0) Her beam meets the shell as it meets the reef (reef_plane_line, title_lettering): her rays stop at its rim
-	// (ReefBeamField), so the rim facing each beam takes its tapered contact, the spindle, and the side away from her none.
-	if (reef_beam_count > 0) {
-		if (reef_beam_in_bounds(contact)) {
-			vec3 tint = vec3(0.0);
-			float total = 0.0;
-			for (int row = 0; row < reef_beam_count; row++) {
-				vec2 source = texelFetch(reef_beam_field, ivec2(0, row), 0).xy;
-				float toward = smoothstep(0.05, 0.40, dot(outward, normalize(source - edge_at)));
-				float half_height;
-				vec4 beam = reef_beam_sample(contact, row, true, half_height);
-				if (beam.a <= 0.005 || toward <= 0.0) continue;
-				vec2 profile = reef_beam_contact_profile(to_rim, half_height);
-				float face = 1.0 - smoothstep(0.08, 1.0, to_rim / max(0.08, half_height * 0.47));
-				float strength = reef_beam_contact_strength(beam.a, half_height);
-				float light = reef_beam_contact_reflection(profile, face, strength) * toward;
-#ifdef PAPER_SHELL
-				// (0.321.0) Flat on paper: only its rim catches her beam, a few pixels in, never the shell's face (no 3D fill).
-				light *= 1.0 - smoothstep(0.6 + px, 2.0 + px, rim_pixels);
-#endif
-				tint += mix(beam.rgb, vec3(1.0), profile.x * 0.25) * light;
-				total += light;
-			}
-			body = mix(body, tint / max(total, 1e-4), min(total, 1.0));
-		}
 	}
 	if (dash_cue.w > 0.0) {
 		float cue = 1.0 - smoothstep(0.13, 0.36, distance(shell_point, dash_cue.xyz));

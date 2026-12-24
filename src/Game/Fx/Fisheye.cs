@@ -1,6 +1,6 @@
 using Godot;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>
 /// The frame pass over the finished picture, under the HUD (passage_frame.gdshader): radial focus, the sheets over her

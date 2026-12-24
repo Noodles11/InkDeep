@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Godot;
-using OctoShoots.Game.Fx;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>Flattens opaque art with a per-pixel depth test, then presents its paint, height and normals to the reef.</summary>
 internal partial class PaperOpaqueCanvas : Node3D

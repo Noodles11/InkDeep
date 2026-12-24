@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 
-namespace OctoShoots.Core.Bosses;
+namespace InkDeep.Core.Bosses;
 
 /// <summary>
 /// The validator (docs/BOSS-GENERATOR.md §9): a roll that cannot be won, read or recognised as one creature is re-rolled.

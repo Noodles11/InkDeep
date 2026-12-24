@@ -3,13 +3,13 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Run;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>Light specks (PlaneSpecks.cs), growing with their energy (PlaneGrowth.cs), and the pearls left in play (the shot pearls).</summary>
 public class GrowthTests
@@ -31,7 +31,8 @@ public class GrowthTests
     [Fact]
     public void Only_the_shot_pearls_are_offered()
     {
-        Assert.Equal(12, PlaneRun.InPlay.Distinct().Count());
+        Assert.Equal(12, PlaneRun.ShotPearls.Distinct().Count());
+        Assert.Equal(PlaneRun.ShotPearls.Append("maelstrom"), PlaneRun.InPlay);
         Assert.DoesNotContain("fire_coral", PlaneRun.InPlay);
         Assert.DoesNotContain("coral_crown", PlaneRun.InPlay);
         Assert.Contains("grenade_launcher", PlaneRun.InPlay);
@@ -40,7 +41,7 @@ public class GrowthTests
             Assert.All(run.Offer(place, Array.Empty<string>()), id => Assert.Contains(id, PlaneRun.ShotPearls));
         Assert.Contains("triple_tentacle", run.Offer("shop", Array.Empty<string>()));
         Assert.Contains("mitosis", run.Offer("shop", Array.Empty<string>()));
-        Assert.Equal(12, PlaneRun.InPlay.Select(id => Catalog.Value[id].Pearl!.Icon).Distinct().Count());
+        Assert.Equal(13, PlaneRun.InPlay.Select(id => Catalog.Value[id].Pearl!.Icon).Distinct().Count());
     }
 
     [Fact]

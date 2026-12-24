@@ -2,13 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Saves;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Saves;
 
-using OctoShoots.Game.Ui;
+using InkDeep.Game.Ui;
 
-namespace OctoShoots.Game.Title;
+namespace InkDeep.Game.Title;
 
 /// <summary>
 /// The glossary (proposal §4.4): the Pearls tab and a tab for each of the codex's sections (Codex.cs: places,
@@ -104,7 +104,7 @@ public partial class SeaPediaCard : PanelContainer
     public override void _Process(double delta)
     {
         _time += (float)delta;
-        foreach (var m in _spinning) m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("spin"), _time * 0.6f);
+        foreach (var m in _spinning) m.SetShaderParameter(InkDeep.Game.Fx.SN.Of("spin"), _time * 0.6f);
     }
 
     /// <summary>Opens on the Creatures tab.</summary>
@@ -183,8 +183,8 @@ public partial class SeaPediaCard : PanelContainer
 
     ColorRect PearlIcon(ItemDef? item, Known state, float size)
     {
-        var mat = OctoShoots.Game.Fx.PearlMaterials.Flat(item?.Pearl);
-        mat.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("state"), state switch { Known.Absorbed => 0, Known.Seen => 1, _ => 2 });
+        var mat = InkDeep.Game.Fx.PearlMaterials.Flat(item?.Pearl);
+        mat.SetShaderParameter(InkDeep.Game.Fx.SN.Of("state"), state switch { Known.Absorbed => 0, Known.Seen => 1, _ => 2 });
         _spinning.Add(mat);
         return new ColorRect { CustomMinimumSize = new Vector2(size, size), Material = mat, MouseFilter = MouseFilterEnum.Ignore };
     }

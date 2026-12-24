@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Run;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// The biomes' hazards (docs/proposals/CROSSOVER.md §8), one a biome so far: the Kelp Forest's tangles (inside a kelp bed
@@ -108,7 +108,7 @@ public sealed partial class PlaneWorld
     /// <summary>A trap at a spot, if it may stand there: open water away from <paramref name="clear"/> and the others, its back to the rock, a clear run of water before it.</summary>
     bool TryTrap(Vector2 p, Vector2 clear, Rng rng, bool wreck)
     {
-        if (Map.ReservesSecret(p) || !Map.IsOpen(p) || Vector2.Distance(p, clear) < 10f) return false;
+        if (Map.Reserved(p) || !Map.IsOpen(p) || Vector2.Distance(p, clear) < 10f) return false;
         if (Map.Reef?.Layout is not null && (Map.NearDive(p, 8f) || BiomeLandmarks.Exists(m =>
             Vector2.DistanceSquared(m.Position, p) < 8f * 8f))) return false;
         if (NearArena(p, 3f)) return false;

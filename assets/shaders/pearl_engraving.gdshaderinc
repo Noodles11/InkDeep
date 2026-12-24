@@ -168,6 +168,14 @@ float eng_grenade(vec2 p) {
 	return min(d, shot_dot(p, vec2(-0.65, -0.27), 0.052));
 }
 
+// A whirl: three arms curving out from her as she turns (Maelstrom).
+float eng_whirl(vec2 p) {
+	float r = length(p);
+	float turn = mod(atan(p.y, p.x) - 3.4 * r + 0.5236, 2.0943951) - 1.0471976;
+	float arm = abs(turn) * r * 0.75 - mix(0.15, 0.05, smoothstep(0.1, 0.7, r));
+	return min(max(arm, r - 0.72), r - 0.17);
+}
+
 float pearl_engraving(vec2 q, int icon) {
 	if (icon == 0) return eng_arrow(q);
 	if (icon == 1) return eng_chevron(q);
@@ -188,5 +196,6 @@ float pearl_engraving(vec2 q, int icon) {
 	if (icon == 16) return eng_split(p);
 	if (icon == 17) return eng_concussion(p);
 	if (icon == 18) return eng_grenade(p);
+	if (icon == 19) return eng_whirl(p);
 	return eng_star(q);
 }

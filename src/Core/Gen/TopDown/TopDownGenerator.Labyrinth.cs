@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Run;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>Labyrinths (docs/DIVE.md §6.1): a secret room's sub-level, a maze of reef walls with its reward at its heart.</summary>
 public static class LabyrinthTuning

@@ -2,7 +2,7 @@
 shader_type canvas_item;
 #include "res://assets/shaders/ink_flood.gdshaderinc"
 global uniform float reef_menace;
-#include "res://assets/shaders/reef_palette.gdshaderinc"
+#include "res://assets/shaders/light_map.gdshaderinc"
 #include "res://assets/shaders/rock_texture.gdshaderinc"
 
 uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap, repeat_disable;
@@ -27,7 +27,7 @@ const float SHADOW = 0.13, SHADOW_DROP = 0.45, SHADOW_BLUR = 0.5;
 // shows); under it ((0.391.0) reef_overhang, eased in time) only UNDER_FILL, so her plane's
 // edges show through it. (0.350.0's bubble of light, the sheets over her shown only round her, is gone.)
 // (0.375.0: 70% and 5% seen, 5.5 m; were 90%, 50%, 4.5 m.) (0.388.0) Under it none of it: its fill, shadow and lines
-// fade out whole (the world under it darkens instead: reef_overhang).
+// fade out whole (the world under it darkens instead: reef_overhang_at).
 // (0.394.0) OVERHANG_FILL 1 (was 0.7): the highest sheet alone shows, nothing under it through it. (0.396.0) 0.75 again,
 // see-through by a dither (as its blotches are), not by a blend.
 const float OVERHANG_FILL = 0.75, UNDER_FILL = 0.0;
@@ -68,6 +68,9 @@ vec4 sheet_soft(vec2 uv, vec2 reach) {
 	}
 	return sum / 17.0;
 }
+// (0.420.0) The light spring's hole: how much nearer the eye its rim is than her plane, its radius over the spring's, and
+// how far round it the overhang's fill is kept up, easing into its own (metres).
+const float WELL_NEARER = 1.043, WELL_RIM = 1.1, WELL_LIP = 3.2;
 // Her plane's rock (its 1 in the green of the sheets' own canvas).
 float plane_rock(vec2 uv) {
 	ivec2 size = textureSize(paper_sheet_canvas, 0);
@@ -120,6 +123,15 @@ void fragment() {
 		// (0.370.0-0.390.0 eased by how near the rock over her was, on rings out to UNDER_BUFFER m.) (0.391.0) The same
 		// measure as the darkness: rock right over her, eased in time (reef_overhang, TopDownMain).
 		float under = reef_overhang;
+		// (0.420.0) The light spring's hole in the overhang: a clean round edge at the first sheet over her (its parallax
+		// about the screen's middle), where the blurred sheets leave a smudge; the overhang whole up to it.
+		vec2 plane_here = reef_player.xz + (uv - her_at) * across / max(metre, 1e-4);
+		float hole = 1e3;
+		if (reef_well.w > 0.0) {
+			vec2 eye = reef_player.xz + (vec2(0.5) - her_at) * across / max(metre, 1e-4);
+			hole = distance(plane_here, eye + (reef_well.xy - eye) * WELL_NEARER) - reef_well.z * WELL_RIM;
+			if (hole < 0.0) soft = vec4(0.0);
+		}
 		// Its shadow: the sheets' cover a little up the screen, blurred, laid 10-15% dark on what lies under them.
 		vec2 drop = vec2(0.0, SHADOW_DROP * metre), blur = SHADOW_BLUR * metre / across;
 		float cast = 0.0;
@@ -139,9 +151,11 @@ void fragment() {
 		vec4 grain = sheet.a > 0.001 ? sheet : soft;
 		float beyond = clamp(soft.a, 0.0, 1.0) * mix(OVERHANG_FILL, UNDER_FILL, under)
 			* rock_blotch_cover((grain.g / max(grain.a, 1e-4) - 0.02) / 0.98);
+		if (hole < 0.0) beyond = 0.0;
+		else beyond = max(beyond, mix(OVERHANG_FILL, UNDER_FILL, under) * (1.0 - smoothstep(0.3 * WELL_LIP, WELL_LIP, hole)));
 		beyond = step(paper_dither(FRAGCOORD.xy), beyond);
 		if (beyond > 0.0) {
-			vec3 solid = reef_layer_colour(-high * reef_view.x, 0.0);
+			vec3 solid = reef_layer_colour(-high * reef_view.x, 0.0) * reef_daylight();
 			color = mix(color, mix(vec3(dot(solid, vec3(0.299, 0.587, 0.114))), solid, 0.6), beyond);
 		}
 		// (0.363.0-0.388.0 the fog's grain of the sheet over the pixel was laid here: (0.389.0) no specks on rock.)
@@ -150,10 +164,10 @@ void fragment() {
 		// the lumens: reef_paint_lit at her plane's point under the pixel, a metre `metre` screen heights from her).
 		vec3 ink = vec3(0.0);
 		if (stroked > 0.0) {
-			vec2 plane_at = reef_player.xz + (uv - her_at) * across / max(metre, 1e-4);
-			float lit_here = reef_warm_lit(plane_at);
+			vec4 light = light_map_at(plane_here);
+			float lit_here = light.a;
 			// (0.368.0) Its rim catches her light gold.
-			ink = mix(reef_layer_colour(REEF_SHEET_STEP - high * reef_view.x, lit_here), REEF_RIM_GOLD, 0.7 * lit_here);
+			ink = mix(reef_layer_colour(REEF_SHEET_STEP - high * reef_view.x, lit_here) * light.rgb, REEF_RIM_GOLD, 0.7 * lit_here);
 		}
 		// (0.338.0) The sheets' shorelines over her plane (paper_sea_layer_above), half seen: a lighter stroke of what is under them.
 		// (0.350.0) A cave's mouth: a shoreline over her plane's open water (no rock under it within a few pixels) is
@@ -173,6 +187,8 @@ void fragment() {
 		line = mix(clamp(line, 0.0, 0.6), clamp(max(line, wide) * 1.8, 0.0, 0.9), mouth);
 		// (A cave's mouth keeps its bold stroke, (0.368.0) in the palette's cool white: an opening, not a light.)
 		color = mix(color, mix(ink, REEF_CAVE_MOUTH, mouth), clamp(line * mix(1.6, 1.0, mouth), 0.0, 0.9) * (1.0 - under));
+		// (Its rim: a cave's mouth too.)
+		color = mix(color, REEF_CAVE_MOUTH, 0.35 * (1.0 - smoothstep(0.03, 0.03 + 1.5 / (metre * float(textureSize(paper_sheet_canvas, 0).y)), abs(hole))) * (1.0 - under));
 	}
 
 	float luma = dot(color, vec3(0.26, 0.56, 0.18));

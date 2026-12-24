@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Game.Title;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Game.Title;
 using SVec = System.Numerics.Vector2;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 public partial class SeaChartView : Control
 {
@@ -41,7 +41,7 @@ public partial class SeaChartView : Control
 
     public override void _Ready()
     {
-        Material = OctoShoots.Game.Ui.DrawerStyle.Paper;
+        Material = InkDeep.Game.Ui.DrawerStyle.Paper;
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
     }

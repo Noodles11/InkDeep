@@ -1,7 +1,7 @@
 using System;
 using System.Threading.Tasks;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>
 /// The reef prototype (0.194.0, `--reef=crossover`): the rock is the crossover's own (ReefField's warped 3D noise, more of

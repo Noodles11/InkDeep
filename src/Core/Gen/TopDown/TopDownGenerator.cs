@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
-using OctoShoots.Core.Run;
-using OctoShoots.Core.Creatures;
-using static OctoShoots.Core.Gen.SdfMath;
+using InkDeep.Core.Run;
+using InkDeep.Core.Creatures;
+using static InkDeep.Core.Gen.SdfMath;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>
 /// Builds a <see cref="LevelMap"/> through the six stages of DESIGN-TOPDOWN §4.1, each on its own seeded sub-stream:
@@ -670,7 +670,7 @@ public static partial class TopDownGenerator
         }
         int paths = plan.Template?.Rules.PathSeals ?? 0;
         // (The Sunken Ruins' light-locked doors, CROSSOVER.md §8: a sealed way her light opens, on a side passage.)
-        if (map.Templated && map.Biome == OctoShoots.Core.Run.Biome.SunkenRuins) paths = Math.Max(paths, RuinsDoors);
+        if (map.Templated && map.Biome == InkDeep.Core.Run.Biome.SunkenRuins) paths = Math.Max(paths, RuinsDoors);
         var sides = map.Corridors.Where(c => c.Kind == CorridorKind.Side && !c.Roofed && c.Points.Count >= 6).ToList();
         for (int n = 0; n < paths && sides.Count > 0; n++)
         {
@@ -1449,7 +1449,7 @@ public static partial class TopDownGenerator
             {
                 Shaft = new Shaft(c, Vector2.UnitX, DiveRadius, DiveRadius),
                 To = plan.Exits.Count > 0 ? plan.Exits[0] : default,
-                Kind = plan.ExitKinds.Count > 0 ? plan.ExitKinds[0] : OctoShoots.Core.Run.ReefKind.Reef,
+                Kind = plan.ExitKinds.Count > 0 ? plan.ExitKinds[0] : InkDeep.Core.Run.ReefKind.Reef,
             });
         }
         if (map.Holes.Count == 0) return "no hole down";
@@ -1480,7 +1480,7 @@ public static partial class TopDownGenerator
     /// Where each hole leads: the holes left to right across the map take the exits left to right across the rows below
     /// (the order the plan keeps them in).
     /// </summary>
-    public static void LeadHoles(LevelMap map, IReadOnlyList<LevelId> exits, IReadOnlyList<OctoShoots.Core.Run.ReefKind> kinds)
+    public static void LeadHoles(LevelMap map, IReadOnlyList<LevelId> exits, IReadOnlyList<InkDeep.Core.Run.ReefKind> kinds)
     {
         if (map.Holes.Count == 0) map.Holes.Add(new MapHole { Shaft = map.Shaft });
         var order = map.Holes.OrderBy(h => h.Shaft.Center.X).ToList();
@@ -2096,7 +2096,7 @@ public static partial class TopDownGenerator
     {
         float rim = LevelMap.RimWidth + 4f;
         // (The crossover's Kelp Forest is the kelp's own biome; its other biomes have the common few beds.)
-        bool forest = map.Templated ? map.Biome == OctoShoots.Core.Run.Biome.KelpForest : map.Id.Depth == 2;
+        bool forest = map.Templated ? map.Biome == InkDeep.Core.Run.Biome.KelpForest : map.Id.Depth == 2;
         int beds = forest ? KelpDepthMin + rng.Int(KelpDepthMax - KelpDepthMin + 1) : KelpBedsMin + rng.Int(KelpBedsMax - KelpBedsMin + 1);
         var rock = Chamfer(map.Samples, i => map.Heights[i] > LevelMap.BlockHeight - 0.2f);
         PlaceKelpIn(map, rng, rock, (uint)(rng.NextU64() >> 32), new Vector2(rim), new Vector2(map.Size - rim), beds, 600);
@@ -2375,7 +2375,7 @@ public static partial class TopDownGenerator
     static void PlaceMarkedSpawns(LevelMap map, Rng rng, float menace)
     {
         // The biome's roster fills each tag (CROSSOVER.md §9).
-        var roster = OctoShoots.Core.Run.Biomes.Roster(map.Biome);
+        var roster = InkDeep.Core.Run.Biomes.Roster(map.Biome);
         EnemyKind Pick(EnemyKind[] kinds) => kinds.Length == 1 ? kinds[0] : kinds[rng.Int(kinds.Length)];
         float budget = 1f + 0.8f * MathF.Min(menace, 3f);
         int Scaled(int n) => Math.Max(1, (int)MathF.Round(n * budget));

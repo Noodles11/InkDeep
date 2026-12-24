@@ -1,7 +1,7 @@
 using Godot;
-using OctoShoots.Core.Items;
+using InkDeep.Core.Items;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The pearl she is absorbing, on the HUD (docs/PEARLS.md): as the ritual begins a card rises at the bottom centre with

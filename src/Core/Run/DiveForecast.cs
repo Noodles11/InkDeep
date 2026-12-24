@@ -1,8 +1,8 @@
 using System;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
 
-namespace OctoShoots.Core.Run;
+namespace InkDeep.Core.Run;
 
 public static class DiveForecast
 {

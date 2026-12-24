@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Fx;
-using OctoShoots.Game.Title;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Fx;
+using InkDeep.Game.Title;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// Floating numbers for the damage her light deals to creatures and bosses (docs/CORRUPTION.md, "Damage numbers"): each
@@ -63,12 +63,6 @@ public partial class DamageNumbers : Control
     public void Show(in PlaneEvent e)
     {
         if (!e.Visible || e.Size <= 0f) return;
-        // Lumens just banked at a spring (0.256.0): one number as she lets go, over her.
-        if (e.Type == PlaneEventType.LumensBanked)
-        {
-            Add(e.Position, e.Size, Height * 1.4f, $"+{e.Size.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)} banked");
-            return;
-        }
         if (e.Type is not (PlaneEventType.MobHit or PlaneEventType.MobDefeated or PlaneEventType.BossHit or PlaneEventType.LightBurned)) return;
         float lift = e.Type == PlaneEventType.BossHit ? Height * 2f : Height;
         // A sliver (the steady burn, or the last of it as a creature is freed) joins what is gathering there.
@@ -95,10 +89,10 @@ public partial class DamageNumbers : Control
     static string Format(float amount) =>
         amount >= 9.95f ? Mathf.RoundToInt(amount).ToString() : amount.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 
-    void Add(System.Numerics.Vector2 at, float amount, float lift, string? label = null)
+    void Add(System.Numerics.Vector2 at, float amount, float lift)
     {
         // A hit just after another on the same spot (each pellet of a spread) adds to its number.
-        var near = label is not null ? null : _live.Find(o => o.Age < Combine && System.Numerics.Vector2.Distance(new(o.At.X, o.At.Z), at) < GatherReach);
+        var near = _live.Find(o => o.Age < Combine && System.Numerics.Vector2.Distance(new(o.At.X, o.At.Z), at) < GatherReach);
         if (near is not null)
         {
             near.Amount += amount;
@@ -106,7 +100,7 @@ public partial class DamageNumbers : Control
             near.Popped = 0f;
             return;
         }
-        string text = label ?? Format(amount);
+        string text = Format(amount);
         if (text == "0" || !IsInsideTree()) return;
         var n = new Number { At = new Vector3(at.X, LevelMap.SwimBand + lift, at.Y), Text = text, Amount = amount, Drift = _rng.RandfRange(-10f, 10f) };
         // Above any live number it would cover (it rises as fast as they do, so it stays clear).

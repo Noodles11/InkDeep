@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>A moving pressure front, in world metres and seconds. Positive snap expands, negative snap draws in.</summary>
 public readonly record struct WaterRipple(Vector2 Position, Vector2 Heading, float Strength, float Reach, float Life,

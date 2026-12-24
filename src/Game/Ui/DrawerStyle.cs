@@ -1,6 +1,6 @@
 using Godot;
 
-namespace OctoShoots.Game.Ui;
+namespace InkDeep.Game.Ui;
 
 /// <summary>
 /// The look every drawer of the game shares (the pause menu, the bay's mirror, the title's cards): a dark panel the

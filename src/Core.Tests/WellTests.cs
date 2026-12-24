@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
-using OctoShoots.Core;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
+using InkDeep.Core;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 /// <summary>The well's stat levels, bought before a dive with banked lumens (0.256.0).</summary>
 public class WellTests

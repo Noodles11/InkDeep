@@ -1,7 +1,7 @@
 using System;
 using System.Text;
 
-namespace OctoShoots.Core.Run;
+namespace InkDeep.Core.Run;
 
 public enum SpecialSeed { None, Debug, BigJelly, TinyJelly, DarkDeep, PartyFish }
 

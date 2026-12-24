@@ -1,10 +1,10 @@
 using System.Linq;
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// Her light painted on the water (docs/archive/LIGHT-BUBBLES.md, light_stroke.gdshader): the afterlight her shots leave, and
@@ -182,11 +182,11 @@ public partial class LightTrails : Node3D
     public void Feed(PlaneShot shot, Vector3 at, float warmth, float strength, Style style, Color? tint = null)
     {
         if (!_live.TryGetValue(shot, out var trail))
-            _live[shot] = trail = new Trail { Seed = _ids++ * 17, Life = style.Neon ? Mathf.Clamp(LifeOf(shot), NeonLeast, NeonMost) * (1f + OctoShoots.Core.Plane.LightTierTuning.TailStep * Tier) : LifeOf(shot) };
+            _live[shot] = trail = new Trail { Seed = _ids++ * 17, Life = style.Neon ? Mathf.Clamp(LifeOf(shot), NeonLeast, NeonMost) * (1f + InkDeep.Core.Plane.LightTierTuning.TailStep * Tier) : LifeOf(shot) };
         trail.Fed = true;
         // (Prism Pearl: a third of her split light keeps its own colour.)
         // (Her light's colour, as her shot's own: CombatView.ShotTint.)
-        trail.Color = tint ?? CombatView.LightOf(shot.Hue).Lerp(new Color(1f, 0.95f, 0.84f), shot.Hue == OctoShoots.Core.Plane.PrismHue.None ? warmth : warmth * 0.3f);
+        trail.Color = tint ?? CombatView.LightOf(shot.Hue).Lerp(new Color(1f, 0.95f, 0.84f), shot.Hue == InkDeep.Core.Plane.PrismHue.None ? warmth : warmth * 0.3f);
         trail.Strength = strength;
         trail.Style = style;
         Lay(trail, at);
@@ -379,7 +379,7 @@ public partial class LightTrails : Node3D
         }
         if (camera is not null)
         {
-            float distance = (camera.GlobalPosition.Y - OctoShoots.Core.Gen.TopDown.LevelMap.SwimBand) / Mathf.Max(camera.GlobalBasis.Z.Y, 0.1f);
+            float distance = (camera.GlobalPosition.Y - InkDeep.Core.Gen.TopDown.LevelMap.SwimBand) / Mathf.Max(camera.GlobalBasis.Z.Y, 0.1f);
             _pixel = CameraRig.ViewHeight(camera, distance) / Mathf.Max(camera.GetViewport().GetVisibleRect().Size.Y, 1f);
         }
         var gone = new List<object>();

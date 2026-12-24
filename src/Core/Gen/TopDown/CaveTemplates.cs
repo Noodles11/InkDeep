@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 /// <summary>What a mob mark asks for (docs/proposals/CROSSOVER.md §2): the level's roster fills it with a creature.</summary>
 public enum MobTag { Lone, Pack, Thrower, Ambusher, Guard }
@@ -1085,23 +1085,23 @@ public static class CaveTemplates
 
     static List<Variant>? _sunlit, _rooms;
     static List<char[,]>? _chunks;
-    static readonly Dictionary<OctoShoots.Core.Run.Biome, List<Variant>> _byBiome = new();
-    static readonly Dictionary<OctoShoots.Core.Run.Biome, List<char[,]>> _chunksByBiome = new();
+    static readonly Dictionary<InkDeep.Core.Run.Biome, List<Variant>> _byBiome = new();
+    static readonly Dictionary<InkDeep.Core.Run.Biome, List<char[,]>> _chunksByBiome = new();
 
     /// <summary>A biome's cells, every way of each (the Sunlit Reef's own for the Sunlit Reef).</summary>
-    public static IReadOnlyList<Variant> VariantsOf(OctoShoots.Core.Run.Biome biome)
+    public static IReadOnlyList<Variant> VariantsOf(InkDeep.Core.Run.Biome biome)
     {
-        if (biome == OctoShoots.Core.Run.Biome.SunlitReef) return SunlitVariants;
+        if (biome == InkDeep.Core.Run.Biome.SunlitReef) return SunlitVariants;
         lock (_byBiome)
         {
             if (!_byBiome.TryGetValue(biome, out var list))
                 _byBiome[biome] = list = Variants(biome switch
                 {
-                    OctoShoots.Core.Run.Biome.KelpForest => KelpForest,
-                    OctoShoots.Core.Run.Biome.Shipwreck => Shipwreck,
-                    OctoShoots.Core.Run.Biome.AlienWreckage => AlienWreckage,
-                    OctoShoots.Core.Run.Biome.DrownedTemple => DrownedTemple,
-                    OctoShoots.Core.Run.Biome.Atlantis => Atlantis,
+                    InkDeep.Core.Run.Biome.KelpForest => KelpForest,
+                    InkDeep.Core.Run.Biome.Shipwreck => Shipwreck,
+                    InkDeep.Core.Run.Biome.AlienWreckage => AlienWreckage,
+                    InkDeep.Core.Run.Biome.DrownedTemple => DrownedTemple,
+                    InkDeep.Core.Run.Biome.Atlantis => Atlantis,
                     _ => SunkenRuins,
                 }, false);
             return list;
@@ -1109,19 +1109,19 @@ public static class CaveTemplates
     }
 
     /// <summary>A biome's chunks, every way of each (the common ones for the Sunlit Reef).</summary>
-    public static IReadOnlyList<char[,]> ChunksOf(OctoShoots.Core.Run.Biome biome)
+    public static IReadOnlyList<char[,]> ChunksOf(InkDeep.Core.Run.Biome biome)
     {
-        if (biome == OctoShoots.Core.Run.Biome.SunlitReef) return ChunkVariants;
+        if (biome == InkDeep.Core.Run.Biome.SunlitReef) return ChunkVariants;
         lock (_chunksByBiome)
         {
             if (!_chunksByBiome.TryGetValue(biome, out var list))
                 _chunksByBiome[biome] = list = (biome switch
                 {
-                    OctoShoots.Core.Run.Biome.KelpForest => KelpChunks,
-                    OctoShoots.Core.Run.Biome.Shipwreck => WreckChunks,
-                    OctoShoots.Core.Run.Biome.AlienWreckage => AlienChunks,
-                    OctoShoots.Core.Run.Biome.DrownedTemple => TempleChunks,
-                    OctoShoots.Core.Run.Biome.Atlantis => AtlantisChunks,
+                    InkDeep.Core.Run.Biome.KelpForest => KelpChunks,
+                    InkDeep.Core.Run.Biome.Shipwreck => WreckChunks,
+                    InkDeep.Core.Run.Biome.AlienWreckage => AlienChunks,
+                    InkDeep.Core.Run.Biome.DrownedTemple => TempleChunks,
+                    InkDeep.Core.Run.Biome.Atlantis => AtlantisChunks,
                     _ => RuinsChunks,
                 }).SelectMany(c => Enumerable.Range(0, 8).Select(w => Transform(Parse(c, Chunk), w))).ToList();
             return list;

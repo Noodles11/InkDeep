@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The open sea's reef volume streamed round her (docs/STREAMING.md), as the Reef Survey prototype does it
@@ -219,8 +219,12 @@ public partial class ReefStreamer : Node3D
             if (!any) break;
             for (int i = 0; i < n; i++) if (_shadeCover[i] <= -2f) _shadeCover[i] = -2f - _shadeCover[i];
         }
+        // (0.416.0) The spread leaves square steps across the rock: smoothed out.
+        for (int i = 0; i < n; i++) _shadeCover[i] = MathF.Max(_shadeCover[i], 0f);
+        BoxBlur(_shadeCover, w, h, r, _shadeRow);
+        BoxBlur(_shadeCover, w, h, r, _shadeRow);
         for (int i = 0; i < n; i++)
-            shade[i] = (byte)Math.Clamp((int)MathF.Round(255f * MathF.Max(_shadeCover[i], 0f)), 0, 255);
+            shade[i] = (byte)Math.Clamp((int)MathF.Round(255f * _shadeCover[i]), 0, 255);
     }
     const int ShadeSpread = 16;
 
@@ -363,8 +367,8 @@ public partial class ReefStreamer : Node3D
             {
                 var (tile, node, old) = _tiles[key];
                 var m = (ShaderMaterial)value.Duplicate();
-                m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("density_field"), old.GetShaderParameter(OctoShoots.Game.Fx.SN.Of("density_field")));
-                m.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("paper_sheets"), old.GetShaderParameter(OctoShoots.Game.Fx.SN.Of("paper_sheets")));
+                m.SetShaderParameter(InkDeep.Game.Fx.SN.Of("density_field"), old.GetShaderParameter(InkDeep.Game.Fx.SN.Of("density_field")));
+                m.SetShaderParameter(InkDeep.Game.Fx.SN.Of("paper_sheets"), old.GetShaderParameter(InkDeep.Game.Fx.SN.Of("paper_sheets")));
                 node.MaterialOverride = m;
                 _tiles[key] = (tile, node, m);
             }
@@ -698,9 +702,9 @@ public partial class ReefStreamer : Node3D
         var mesh = built.FullSheets ? PaperSheets() : MakeMesh(built.Vertices, built.Normals, built.Colors, built.Indices);
         using var image = Image.CreateFromData(ReefMesher.Row, ReefMesher.Row * (ReefField.Steps + 3), false, built.DensityFormat, built.Density);
         var material = (ShaderMaterial)_material!.Duplicate();
-        material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("paper_sheets"), built.Paper);
+        material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("paper_sheets"), built.Paper);
         var density = ImageTexture.CreateFromImage(image);
-        material.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("density_field"), density);
+        material.SetShaderParameter(InkDeep.Game.Fx.SN.Of("density_field"), density);
         var node = new MeshInstance3D
         {
             Mesh = mesh, MaterialOverride = material, Position = PositionOf(key),
@@ -711,10 +715,10 @@ public partial class ReefStreamer : Node3D
         };
         // The cut at her plane (reef_plane_cap.gdshader): the rock's hatched inside where the rock over her plane is hidden.
         var cap = new ShaderMaterial { Shader = CapShader };
-        cap.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("density_field"), material.GetShaderParameter(OctoShoots.Game.Fx.SN.Of("density_field")));
+        cap.SetShaderParameter(InkDeep.Game.Fx.SN.Of("density_field"), material.GetShaderParameter(InkDeep.Game.Fx.SN.Of("density_field")));
         // Its boundary over everything (reef_plane_line.gdshader): faint in the dark, bold in her light.
         var line = new ShaderMaterial { Shader = LineShader, RenderPriority = 1 };
-        line.SetShaderParameter(OctoShoots.Game.Fx.SN.Of("density_field"), material.GetShaderParameter(OctoShoots.Game.Fx.SN.Of("density_field")));
+        line.SetShaderParameter(InkDeep.Game.Fx.SN.Of("density_field"), material.GetShaderParameter(InkDeep.Game.Fx.SN.Of("density_field")));
         cap.NextPass = line;
         node.AddChild(new MeshInstance3D { Mesh = CapQuad, MaterialOverride = cap, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = node.CustomAabb, Layers = node.Layers });
         var (highest, lowest) = Visible();

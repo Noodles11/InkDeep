@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Game.Fx;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Game.Fx;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// Her beams (docs/LIGHT-AND-GRAPH.md §2.2, §5.1; docs/VISUAL-SHOWCASE.md; PlaneWorld.HerBeams), each easing in and
@@ -173,7 +173,7 @@ public partial class BeamView : Node3D
     public void Sync(PlaneWorld world, Vector3 heart, float dt)
     {
         _time += dt;
-        var color = OctoShoots.Game.Fx.HerColor.Light;
+        var color = InkDeep.Game.Fx.HerColor.Light;
         float life = Mathf.Clamp(world.Player.Hp / Mathf.Max(world.Run.MaxHp, 1f), 0f, 1f);
         float dim = world.Options.SwitchableLight && !world.Defeated ? 1f : 0.45f + 0.55f * Mathf.Sqrt(life);
         // (Faint until she has gathered lumens: PlaneWorld.BeamGlow.)
@@ -269,7 +269,7 @@ public partial class BeamView : Node3D
             float frenzy = world.FrenzyLeft > 0f ? Mathf.Min(1f, world.FrenzyLeft / 0.5f) : 0f;
             float rhythmLook = rhythmic ? (1f + FocusGlow * world.Focus) * (1f + SpinGlow * world.SpinUp) * (1f + BeatGlow * world.PulseBeat) * (1f + FrenzyGlow * frenzy) : 1f;
             // (Her light set by hand: its colour from its spectrum, kept a light's, toward warm white.)
-            var tint = world.LightSet ? HandTint(world) : OctoShoots.Game.Fx.LightColour.Beam(rayHue, TopDownMain.ShowcaseOn);
+            var tint = world.LightSet ? HandTint(world) : InkDeep.Game.Fx.LightColour.Beam(rayHue, TopDownMain.ShowcaseOn);
             if (rayHue == LightHue.None && !world.LightSet) tint = new Color("ffbf6b");
             if (rhythmic) tint = tint.Lerp(Colors.White, FocusWhite * world.Focus + FrenzyWhite * frenzy);
             // Black Sun: the creatures' shadows down her own beam glow dark violet (her_beam_volume).
@@ -337,7 +337,7 @@ public partial class BeamView : Node3D
         // What her beam shows (her_reveal), the whole of its fan: along her aim, as wide as its rays spread.
         var her = new Vector3(world.Beam.Position.X, LevelMap.SwimBand + OriginLift, world.Beam.Position.Y);
         var aim = new Vector3(world.BeamAim.X, 0f, world.BeamAim.Y);
-        RenderingServer.GlobalShaderParameterSet(SlotDir[0], new Vector4(aim.X, 0f, aim.Z, Mathf.Max(world.BeamSpread, world.Beam.HalfAngle)));
+        RenderingServer.GlobalShaderParameterSet(SlotDir[0], new Vector4(aim.X, 0f, aim.Z, Mathf.Max(world.BeamSpread, world.Beam.HalfAngle) * (1f + world.WhirlBlur)));
         RenderingServer.GlobalShaderParameterSet(SlotLit[0], anyOn ? new Vector4(her.X, her.Y, her.Z, reach) : new Vector4(0f, -1000f, 0f, 0f));
         DrawArcs(world, color);
         DrawPools(world, dim);
@@ -377,7 +377,7 @@ public partial class BeamView : Node3D
     /// <summary>Her light's colour as it lights what it burns, and its colours' bits (her_burn.gdshaderinc's hb_tint).</summary>
     static Vector4 BurnTintOf(LightHue hue)
     {
-        var c = OctoShoots.Game.Fx.LightColour.Beam(hue, TopDownMain.ShowcaseOn);
+        var c = InkDeep.Game.Fx.LightColour.Beam(hue, TopDownMain.ShowcaseOn);
         return new Vector4(c.R, c.G, c.B, (float)(int)hue);
     }
 
@@ -409,7 +409,7 @@ public partial class BeamView : Node3D
             AddChild(light);
             _flies.Add((mote, light, 0f));
         }
-        var tint = world.HerHue == LightHue.None ? OctoShoots.Game.Fx.HerColor.Light : OctoShoots.Game.Fx.LightColour.Of(world.HerHue);
+        var tint = world.HerHue == LightHue.None ? InkDeep.Game.Fx.HerColor.Light : InkDeep.Game.Fx.LightColour.Of(world.HerHue);
         _flyMaterial.AlbedoColor = tint.Lerp(Colors.White, 0.35f);
         for (int i = 0; i < _flies.Count; i++)
         {
@@ -483,7 +483,7 @@ void fragment() {
             float r = OpenPathTuning.PoolReach * (0.6f + 0.4f * grow) * (aurora ? 1.25f : 1f);
             var basis = Basis.Identity.Scaled(new Vector3(r, 1f, r));
             multi.SetInstanceTransform(i, new Transform3D(basis, new Vector3(p.At.X, LevelMap.SwimBand + 0.05f + (aurora ? 0.1f : 0f), p.At.Y)));
-            var c = OctoShoots.Game.Fx.LightColour.Beam(p.Hue, TopDownMain.ShowcaseOn);
+            var c = InkDeep.Game.Fx.LightColour.Beam(p.Hue, TopDownMain.ShowcaseOn);
             // (Coral Reef: her afterlight a living coral, brighter where she stands in it and mends.)
             if (reef) c = c.Lerp(ReefPool, 0.6f);
             multi.SetInstanceCustomData(i, new Color(c.R, c.G, c.B, PoolGlow * dim * left * left * (aurora ? 1.4f : 1f)));

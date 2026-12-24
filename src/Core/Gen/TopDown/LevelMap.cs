@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
-using OctoShoots.Core.Creatures;
+using InkDeep.Core.Creatures;
 
-namespace OctoShoots.Core.Gen.TopDown;
+namespace InkDeep.Core.Gen.TopDown;
 
 // Map coordinates: X runs east, Y runs south (world X and world Z). North (−Y) is up on screen.
 
@@ -114,7 +114,7 @@ public sealed class MapHole
 {
     public Shaft Shaft;
     public LevelId To;
-    public OctoShoots.Core.Run.ReefKind Kind;
+    public InkDeep.Core.Run.ReefKind Kind;
 }
 
 /// <summary>
@@ -361,7 +361,8 @@ public sealed class LevelMap
     public ReefSecret? SecretChamber => Reef?.SecretAt(ReefBand);
     public bool SecretFound;
 
-    public bool ReservesSecret(Vector2 at) => SecretChamber is { } room && room.Reserves(at + SeaOrigin);
+    /// <summary>Kept clear of the level's scattered life and lights: the secret chamber, and (0.420.0) the light spring's cave.</summary>
+    public bool Reserved(Vector2 at) => SecretChamber is { } room && room.Reserves(at + SeaOrigin) || Reef?.Well(ReefBand)?.Contains(at + SeaOrigin) == true;
     public bool HidesSecret(Vector2 at) => !SecretFound && SecretChamber is { } room && room.Contains(at + SeaOrigin);
     public float ChartHeightAt(Vector2 at) => HidesSecret(at) ? OpenSea.Top : HeightAt(at);
 
@@ -371,9 +372,9 @@ public sealed class LevelMap
         return Reef?.SkyAt(point + SeaOrigin, ReefBand) ?? 1f;
     }
 
-    public OctoShoots.Core.Run.Biome BiomeAt(Vector2 point) => Reef?.BiomeAt(point + SeaOrigin, ReefBand) ?? Biome;
+    public InkDeep.Core.Run.Biome BiomeAt(Vector2 point) => Reef?.BiomeAt(point + SeaOrigin, ReefBand) ?? Biome;
     public BiomeBlend? BiomeBlendAt(Vector2 point) => Reef?.BiomeBlendAt(point + SeaOrigin, ReefBand);
-    public OctoShoots.Core.Run.BiomeDefinition? HabitatAt(Vector2 point) => BiomeBlendAt(point)?.Dominant;
+    public InkDeep.Core.Run.BiomeDefinition? HabitatAt(Vector2 point) => BiomeBlendAt(point)?.Dominant;
 
     /// <summary>Checks planned shaft approaches in the current window.</summary>
     public bool NearDive(Vector2 point, float radius)
@@ -404,7 +405,7 @@ public sealed class LevelMap
     /// </summary>
     public bool Shown(Poi poi) => !(poi.Kind == PoiKind.Exit && DiveAnywhere);
     /// <summary>The crossover's biome (Run.Biomes, LevelPlan.Biome): its creatures, its kelp, its look.</summary>
-    public OctoShoots.Core.Run.Biome Biome;
+    public InkDeep.Core.Run.Biome Biome;
     /// <summary>A template level's mob marks (where its roster puts a creature), in open water.</summary>
     public List<(Vector2 At, MobTag Tag)> MobMarks = new();
     /// <summary>A template level's cells, by name (CaveLayout.CellNames): its biome's own (CaveTemplates.VariantsOf), and its room cells.</summary>
@@ -526,12 +527,18 @@ public sealed class LevelMap
     {
         const float e = 0.5f;
         return new Vector2(
-            HeightAt(p + new Vector2(e, 0f)) - HeightAt(p - new Vector2(e, 0f)),
-            HeightAt(p + new Vector2(0f, e)) - HeightAt(p - new Vector2(0f, e))) / (2f * e);
+            Rise(p + new Vector2(e, 0f)) - Rise(p - new Vector2(e, 0f)),
+            Rise(p + new Vector2(0f, e)) - Rise(p - new Vector2(0f, e))) / (2f * e);
     }
 
     /// <summary>True when the swim band is open at p (terrain low enough; weak rock not counted).</summary>
-    public bool IsOpen(Vector2 p) => p.X >= 0f && p.Y >= 0f && p.X <= Size && p.Y <= Size && HeightAt(p) <= BlockHeight && !InChamberSeal(p);
+    public bool IsOpen(Vector2 p) => p.X >= 0f && p.Y >= 0f && p.X <= Size && p.Y <= Size && !InRock(p) && !InChamberSeal(p);
+
+    /// <summary>In the terrain: the reef's rock by its line as drawn (0.408.0), elsewhere ground above the swim level.</summary>
+    bool InRock(Vector2 p) => Reef is null ? HeightAt(p) > BlockHeight : Rise(p) >= 0f;
+
+    /// <summary>What walls rise by: the reef's density, elsewhere the ground's height.</summary>
+    float Rise(Vector2 p) => Reef is { } reef ? reef.Contour(ReefBand).At(p + SeaOrigin, SecretFound || HidesSecret(p)) : HeightAt(p);
 
     /// <summary>In a hidden chamber's seal (its carved entry lip, 0.263.0): rock to her till the chamber is opened.</summary>
     public bool InChamberSeal(Vector2 p) => !SecretFound && SecretChamber is { } room && room.InSeal(p + SeaOrigin);

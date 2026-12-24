@@ -1,11 +1,11 @@
 using System;
 using System.IO;
 using System.Numerics;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
 using Xunit;
 
-namespace OctoShoots.Core.Tests;
+namespace InkDeep.Core.Tests;
 
 public class AimAssistTests
 {
@@ -18,7 +18,7 @@ public class AimAssistTests
         var map = TestLevels.Get(TestLevels.Find(p => p.Id.Depth == 2 && !p.HasBoss));
         var world = new PlaneWorld(map, tuning, new PlaneRun(Catalog.Value, tuning),
             new PlaneOptions { Corruption = false, Adventure = false, Pufferlings = false, Vases = false, RubyMurklings = true });
-        var from = world.HerOrigin;
+        var from = world.Player.Position;
         for (int i = 0; i < 32; i++)
         {
             var dir = Turn(Vector2.UnitX, i * 360f / 32f);
@@ -40,7 +40,7 @@ public class AimAssistTests
     public void The_nudge_is_small_and_only_when_already_aimed_close()
     {
         var (world, dir) = OpenLane();
-        world.Mobs.Add(new PlaneMob { Position = world.HerOrigin + dir * 6f });
+        world.Mobs.Add(new PlaneMob { Position = world.Player.Position + dir * 6f });
         var aim = Turn(dir, -4f);
         float stick = Offset(aim, world.AssistAim(aim, 1f));
         Assert.InRange(stick, 1f, 2.501f);
@@ -55,13 +55,13 @@ public class AimAssistTests
     {
         var (world, dir) = OpenLane();
         var aim = Turn(dir, -4f);
-        var at = world.HerOrigin + dir * 6f;
+        var at = world.Player.Position + dir * 6f;
         world.Murklings.Add(new Murkling { Position = at, Bud = 0f });
         Assert.Equal(aim, world.AssistAim(aim, 1f));
 
         world.Mobs.Add(new PlaneMob { Position = at });
         Assert.NotEqual(aim, world.AssistAim(aim, 1f));
-        world.Vases.Add(new PlaneVase { Position = world.HerOrigin + dir * 3f, Radius = 0.5f });
+        world.Vases.Add(new PlaneVase { Position = world.Player.Position + dir * 3f, Radius = 0.5f });
         Assert.Equal(aim, world.AssistAim(aim, 1f));
     }
 
@@ -70,7 +70,7 @@ public class AimAssistTests
     {
         var (world, dir) = OpenLane();
         var aim = Turn(dir, -4f);
-        world.Murklings.Add(new Murkling { Position = world.HerOrigin + dir * 0.75f, Bud = 0f, Clinging = true });
+        world.Murklings.Add(new Murkling { Position = world.Player.Position + dir * 0.75f, Bud = 0f, Clinging = true });
         Assert.Equal(aim, world.AssistAim(aim, 1f));
         Assert.InRange(Offset(aim, world.AssistAim(aim, 1f, includeClinging: true)), 1f, 2.501f);
     }

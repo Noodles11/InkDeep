@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 
-namespace OctoShoots.Game.Fx;
+namespace InkDeep.Game.Fx;
 
 /// <summary>
 /// Mesh builders for the generated bosses' rigs (docs/BOSS-GENERATOR.md §13): lathes (bells, discs, domes, sacs), tubes

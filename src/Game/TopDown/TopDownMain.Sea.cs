@@ -2,12 +2,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Run;
 using SVec = System.Numerics.Vector2;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// An open level (docs/GAME.md §5, Open levels; OpenSea): one slice of the run's reef volume, streamed tile by tile round
@@ -91,7 +91,8 @@ public partial class TopDownMain
             sea.Places.In(w, w + new SVec(map.Size)), sea.Arena,
             PlaceRules.HasCrabDeal(sea.ReefSeed, sea.Slice),
             // (A reef level keeps its own pearl clam; now and then, likelier with luck, a guarded second: 0.263.0.)
-            guardedPearl: sea.Finite is null || !boss.HasValue && OctoShoots.Core.Items.LuckTuning.SecondClam(sea.Seed, sea.Slice, luck));
+            guardedPearl: sea.Finite is null || !boss.HasValue && InkDeep.Core.Items.LuckTuning.SecondClam(sea.Seed, sea.Slice, luck),
+            spring: sea.Finite?.Well(sea.Slice)?.At);
         return new LevelShape { Map = map, Sea = sea, SeaOrigin = w, SeaArrival = new SeaPoint(start), SeaRoutes = routes };
     }
 
@@ -146,10 +147,10 @@ public partial class TopDownMain
         _seaSunStale = false;
         _waitingForReef = false;
         _dbgGoal = null;
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_rim"), Sea is null ? 1f : 0f);
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_volume"), Sea is null ? 0f : 1f);
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_view"), new Vector2(ReefStreamer.ViewBelow, ReefStreamer.ViewAbove));
-        OctoShoots.Game.Fx.SunMap.Wide = Sea is null ? null : WideSea;
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("reef_rim"), Sea is null ? 1f : 0f);
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("reef_volume"), Sea is null ? 0f : 1f);
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("reef_view"), new Vector2(ReefStreamer.ViewBelow, ReefStreamer.ViewAbove));
+        InkDeep.Game.Fx.SunMap.Wide = Sea is null ? null : WideSea;
         if (_levelShape is not { Sea: { } sea } shape || _level.Reef is not { } reef) return;
         _seaW = shape.SeaOrigin;
         _seaBossFreed = false;
@@ -157,8 +158,8 @@ public partial class TopDownMain
         // CanDive does not wait on them. (A level loaded directly makes its own in SeaShape's Start, as part of its load.))
         if (!shape.Map.Barren && sea.Finite is null) _ = Task.Run(() =>
         {
-            OctoShoots.Core.Gen.TopDown.ReefPlaces.ArenaOf((long)sea.ReefSeed, sea.Slice, sea.Cutoff);
-            OctoShoots.Core.Gen.TopDown.ReefPlaces.ArenaOf((long)sea.ReefSeed, sea.Slice + 1, sea.Cutoff);
+            InkDeep.Core.Gen.TopDown.ReefPlaces.ArenaOf((long)sea.ReefSeed, sea.Slice, sea.Cutoff);
+            InkDeep.Core.Gen.TopDown.ReefPlaces.ArenaOf((long)sea.ReefSeed, sea.Slice + 1, sea.Cutoff);
         });
         reef.Perf = _perf;
         // (Its places' nudges on the bands round its plane, the one under it too (they reach the plane it shares with her
@@ -176,7 +177,7 @@ public partial class TopDownMain
             _seaHeard = reef;
         }
         // (Its sun map cast wide at once, past the window.)
-        OctoShoots.Game.Fx.SunMap.Shifted(_map, OctoShoots.Game.Fx.SunLight.Direction, Vector3.Zero);
+        InkDeep.Game.Fx.SunMap.Shifted(_map, InkDeep.Game.Fx.SunLight.Direction, Vector3.Zero);
     }
 
     /// <summary>A tile streamed in: one of her band's fills its part of the window, brings its places (if not yet in), and its decoration is grown.</summary>
@@ -255,7 +256,7 @@ public partial class TopDownMain
         int dx = off.X > OpenSea.Cell ? 1 : off.X < -OpenSea.Cell ? -1 : 0, dy = off.Y > OpenSea.Cell ? 1 : off.Y < -OpenSea.Cell ? -1 : 0;
         bool fighting = _world.BossBattle && System.Numerics.Vector2.Distance(her, _world.ArenaCenter) < _world.ArenaRadius + 6f;
         if ((dx != 0 || dy != 0) && !fighting && !_map.FinalArena) ShiftSea(new System.Numerics.Vector2(dx, dy) * OpenSea.Cell);
-        if (_seaSunStale) Timed("tile SunMap", () => OctoShoots.Game.Fx.SunMap.Shifted(_map, OctoShoots.Game.Fx.SunLight.Direction, Vector3.Zero));
+        if (_seaSunStale) Timed("tile SunMap", () => InkDeep.Game.Fx.SunMap.Shifted(_map, InkDeep.Game.Fx.SunLight.Direction, Vector3.Zero));
         _seaSunStale = false;
     }
 
@@ -286,8 +287,8 @@ public partial class TopDownMain
     {
         SyncBiomeVisuals(_level.Reef?.Depth ?? 0f);
         _camera.SetReefPlane(_level.Position.Y + LevelMap.SwimBand);
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_player"), _bell.GlobalPosition);
-        RenderingServer.GlobalShaderParameterSet(OctoShoots.Game.Fx.SN.Of("reef_camera_back"), _camera.Camera.GlobalBasis.Z);
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("reef_player"), _bell.GlobalPosition);
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("reef_camera_back"), _camera.Camera.GlobalBasis.Z);
         float openedAt = _map.SecretFound ? _level.Position.Y + LevelMap.SwimBand + (_level.Reef?.Depth ?? 0f) : -1000f;
         RenderingServer.GlobalShaderParameterSet(SecretOpenY, openedAt);
         if (_level.Reef is { } reef) reef.SecretCoverY = openedAt;
@@ -387,10 +388,11 @@ public partial class TopDownMain
         _blight.Shift(shift);
         _damage.Shift(by);
         _combat.Shift(by);
+        _springs.Shift(by);
         _specks.Shift(by);
         Timed("shift Place", () => _level.Place(Vector3.Zero, _origin));
         _level.SetSeaOrigin(_seaW);
-        Timed("shift SunMap", () => OctoShoots.Game.Fx.SunMap.Shifted(_map, OctoShoots.Game.Fx.SunLight.Direction, new Vector3(by.X, 0f, by.Y)));
+        Timed("shift SunMap", () => InkDeep.Game.Fx.SunMap.Shifted(_map, InkDeep.Game.Fx.SunLight.Direction, new Vector3(by.X, 0f, by.Y)));
         _seaSunStale = false;
         SyncSeaArena();
         if (Sea is { Finite: not null } finite) AddSeaPlacesIn(finite, _seaW, _seaW + new SVec(LevelMap.Seeded));
@@ -422,11 +424,11 @@ public partial class TopDownMain
         else if (toShaft) _dbgGoal = sea.NearestDive(inSea);
         else if (_dbgGoal is not { } g || System.Numerics.Vector2.Distance(g, inSea) < 12f)
         {
-            var rng = new OctoShoots.Core.Rng((ulong)_frame * 7919UL + 17UL);
+            var rng = new InkDeep.Core.Rng((ulong)_frame * 7919UL + 17UL);
             float a = rng.Range(0f, Mathf.Tau), r = rng.Range(60f, 120f);
             var toward = inSea + new SVec(Mathf.Cos(a), Mathf.Sin(a)) * r;
             _dbgGoal = sea.Finite is not null ? sea.NearestDive(toward) ?? sea.BossCenter
-                : OctoShoots.Core.Gen.TopDown.ReefPlaces.Reachable(toward, (long)sea.ReefSeed, sea.Slice, sea.Cutoff, 24);
+                : InkDeep.Core.Gen.TopDown.ReefPlaces.Reachable(toward, (long)sea.ReefSeed, sea.Slice, sea.Cutoff, 24);
             if (_dbgGoal is null) return;
         }
         if (_dbgGoal is not { } target) return;
@@ -528,7 +530,7 @@ public partial class TopDownMain
         WeakRock? seal = null;
         if (Sea.Finite is null)
         {
-            var inSea = OctoShoots.Core.Gen.TopDown.ReefPlaces.SealOf(arena);
+            var inSea = InkDeep.Core.Gen.TopDown.ReefPlaces.SealOf(arena);
             seal = inSea with { Center = inSea.Center - _seaW };
         }
         if (_world.HasArena)
@@ -544,7 +546,7 @@ public partial class TopDownMain
         if (seal is { } wall && (!InWindow(wall.Center, wall.Radius + wall.Thick + 2f) || wall.Contains(her, 1.5f)
             || System.Numerics.Vector2.Distance(her, at) < System.Numerics.Vector2.Distance(wall.Center, at) + wall.Thick + 1.5f)) return;
         // (Its boss the depth's, as a boss level's, but varied by the level: a depth's levels meet different ones.)
-        var spec = DebugBossSpec() ?? OctoShoots.Core.Bosses.BossRoster.For(_map.Seed ^ ((ulong)_id.Level * 0x9E3779B97F4A7C15UL), _id.Cycle,
+        var spec = DebugBossSpec() ?? InkDeep.Core.Bosses.BossRoster.For(_map.Seed ^ ((ulong)_id.Level * 0x9E3779B97F4A7C15UL), _id.Cycle,
             System.Math.Max(1, _id.Depth), biome: _map.Biome);
         _world.AddSeaArena(at, arena.Radius, seal, arena.At, spec);
         if (!_world.HasArena) return;

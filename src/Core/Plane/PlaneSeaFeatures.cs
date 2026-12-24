@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using OctoShoots.Core.Gen.TopDown;
-using OctoShoots.Core.Run;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Run;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>
 /// An open level's light features (phase 4): each tile brings its own the first time it lies whole in the window, and
@@ -51,7 +51,7 @@ public sealed partial class PlaneWorld
         for (float x = lo.X; x < hi.X; x += step)
         {
             var at = new Vector2(x, y);
-            if (!Map.ReservesSecret(at)) yield return at;
+            if (!Map.Reserved(at)) yield return at;
         }
     }
 

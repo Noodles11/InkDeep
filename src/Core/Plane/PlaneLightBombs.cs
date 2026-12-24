@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace OctoShoots.Core.Plane;
+namespace InkDeep.Core.Plane;
 
 /// <summary>Her light bombs (0.247.0): dropped where she is, each bursts with her light when its fuse runs out (hurting her too if she is in it, 0.248.0).</summary>
 public static class LightBombTuning

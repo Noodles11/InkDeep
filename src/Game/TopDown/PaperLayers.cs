@@ -1,7 +1,7 @@
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// (0.401.0) What the canvas draws on a reef layer of its own rather than at her plane (fish, a plankton bloom's copies):

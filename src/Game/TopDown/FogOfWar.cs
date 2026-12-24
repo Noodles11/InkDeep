@@ -1,8 +1,8 @@
 using System;
 using Godot;
-using OctoShoots.Core.Gen.TopDown;
+using InkDeep.Core.Gen.TopDown;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// What Clementine has seen of the level, per metre of the grid: 0 unseen, 1 seen, soft in between. Revealed around

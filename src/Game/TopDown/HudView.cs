@@ -2,14 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using OctoShoots.Core.Items;
-using OctoShoots.Core.Plane;
-using OctoShoots.Core.Run;
-using OctoShoots.Game.Controls;
-using OctoShoots.Game.Fx;
-using OctoShoots.Game.Title;
+using InkDeep.Core.Items;
+using InkDeep.Core.Plane;
+using InkDeep.Core.Run;
+using InkDeep.Game.Controls;
+using InkDeep.Game.Fx;
+using InkDeep.Game.Title;
 
-namespace OctoShoots.Game.TopDown;
+namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// The plane HUD, bottom left: her shells (the pearls she carries circle her bell: PearlOrbitView), counted beside a
@@ -24,7 +24,7 @@ namespace OctoShoots.Game.TopDown;
 /// floats there (under the title or the boss's bar when one shows) for a while, then eases away up; a queued one
 /// follows. The run's clock shows only with its setting on (ShowClock), small and faint at the top left.
 /// Everything is laid out on a 1080-line screen and scaled with the window (TopDownMain's HUD root).
-/// Her health and her active pearl's charge are not here: they are on her bell (BellView, DESIGN-TOPDOWN §2.5).
+/// Her active pearl hangs from the lumens bar (ActivePearlView). Her health is not here: it is on her bell (BellView).
 /// <para>
 /// The adventure (docs/ADVENTURE.md §6) puts her on it, top left: Clementine seen from above — her bell a disc of glass
 /// with her four gonads and her glowing rim (hud_bell.gdshader), the active pearl's colours and pattern filling it when
@@ -113,12 +113,16 @@ public partial class HudView : Control
     const float GaugeShell = 22f;
     ColorRect _lumenGauge = null!;
     ShaderMaterial _lumenMaterial = null!;
+    readonly ActivePearlView _activePearl = new();
+    /// <summary>The close look at her active pearl, eased (0 on the bar → 1 in full: TopDownMain.StepPearlLook).</summary>
+    public float PearlLook { get; set; }
 
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         BuildLumenGauge();
+        AddChild(_activePearl);
         // The shells' own 3D view, over the HUD's drawing: lit by a bright key from above and a cool fill, so the silver
         // shines the same in every depth.
         var holder = new SubViewportContainer { Stretch = true, MouseFilter = MouseFilterEnum.Ignore };
@@ -145,7 +149,7 @@ public partial class HudView : Control
 
     MeshInstance3D ShellMesh()
     {
-        var m = new MeshInstance3D { Mesh = OctoShoots.Game.Fx.NautilusShell.Mesh, MaterialOverride = OctoShoots.Game.Fx.NautilusShell.Material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        var m = new MeshInstance3D { Mesh = InkDeep.Game.Fx.NautilusShell.Mesh, MaterialOverride = InkDeep.Game.Fx.NautilusShell.Material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         _shellView.AddChild(m);
         return m;
     }
@@ -359,8 +363,12 @@ public partial class HudView : Control
             float e = 1f - (1f - _refuse) * (1f - _refuse);
             _lumenGauge.PivotOffset = _lumenGauge.Size * 0.5f;
             _lumenGauge.Scale = Vector2.One * (1f + RefuseSwell * Mathf.Sin(Mathf.Pi * e));
-            SyncLumenGauge(world.ActiveCost, world.Run.Carry);
+            float cost = world.ActiveCost;
+            // (Looked at closely, it slides clear of the bar: a gap a little wider than the bar's own from the screen's top.)
+            _activePearl.Step(world.Run.Active, _lumens > cost, PearlLook, _lumenGauge.OffsetTop, _lumenGauge.OffsetBottom + 1.2f * LumenBarTop, dt);
+            SyncLumenGauge(cost, world.Run.Carry);
         }
+        else _activePearl.Visible = false;
         _titleAge += dt;
         // (In the Lantern look the level's title shows bottom left for a while after she arrives, then fades, 0.282.0; it
         // comes back under the ink overlay, DrawTitle.)
@@ -565,8 +573,8 @@ public partial class HudView : Control
     const float LumenBarTop = Margin + 4f;
     /// <summary>The lumens bar: top centre, 70% of the screen across, slim (0.193.0); its fill centred on the screen's middle.</summary>
     Rect2 LumenBar => new(Size.X * LumenBarInset, LumenBarTop, Size.X * (1f - 2f * LumenBarInset), LumenBarHeight);
-    /// <summary>How far down what sits at the top (the title, the boss's bar, a banner) goes to clear the bar and its count.</summary>
-    float Top => _adventure ? LumenBarHeight + 34f : 0f;
+    /// <summary>How far down what sits at the top (the title, the boss's bar, a banner) goes to clear the bar and the pearl hanging from it.</summary>
+    float Top => _adventure ? LumenBarHeight + 48f : 0f;
 
     void BuildLumenGauge()
     {
@@ -589,7 +597,6 @@ public partial class HudView : Control
         float range = Mathf.Max(carry, 0.01f);
         float fill = Mathf.Clamp(_lumens / range, 0f, 1f);
         float cost = Mathf.Clamp(activeCost / range, 0f, 1f);
-        bool affordable = _lumens > activeCost;
         // The active pearl's cost hatched in the middle, where the centred fill is (0.193.0).
         var span = new Vector2(0.5f - cost * 0.5f, 0.5f + cost * 0.5f);
         _lumenMaterial.SetShaderParameter(SN.Of("fill"), fill);
@@ -597,7 +604,8 @@ public partial class HudView : Control
         _lumenMaterial.SetShaderParameter(SN.Of("loss_gold"), _lossGold);
         _lumenMaterial.SetShaderParameter(SN.Of("gain_pulse"), 0.45f * _lumenPulse * _lumenPulse);
         _lumenMaterial.SetShaderParameter(SN.Of("cost_span"), span);
-        _lumenMaterial.SetShaderParameter(SN.Of("cost_on_fill"), affordable);
+        _lumenMaterial.SetShaderParameter(SN.Of("hatch_colour"), _activePearl.Hatch);
+        _lumenMaterial.SetShaderParameter(SN.Of("cost_ready"), _activePearl.Colour);
     }
 
     /// <summary>The shell counter (no lumen count under the gauge since 0.204.0: the bar alone shows her lumens).</summary>

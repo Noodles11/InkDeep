@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace OctoShoots.Core.Gen;
+namespace InkDeep.Core.Gen;
 
 /// <summary>Voronoi cells of seeds within a convex outline (the shards a defeated creature breaks into, ShatterView).</summary>
 public static class VoronoiCells
