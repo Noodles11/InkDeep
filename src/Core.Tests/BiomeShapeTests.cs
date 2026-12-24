@@ -65,12 +65,77 @@ public sealed class BiomeShapeTests
             var reached = Reached(map, Cell(footprint.Sites[0]));
             Assert.True(map.Count(d => d < 0f) == reached.Count(r => r), $"{which}: water in more than one piece");
             Assert.All(footprint.Sites, s => Assert.True(reached[Cell(s)], $"{which}: a shaft at {s} is in rock"));
-            // (Half a cell of water to either side all the way, a passage 2 m wide: her bell goes through.)
-            var clear = Reached(map.Select(d => d + 0.5f).ToArray(), Cell(footprint.Sites[0]));
-            Assert.All(footprint.Sites, s => Assert.True(clear[Cell(s)], $"{which}: the way to the shaft at {s} is too narrow"));
             // (A quarter of the footprint at the least: enough to swim in.)
             Assert.True(reached.Count(r => r) > footprint.Area.Count(a => a) / 4, $"{which}: too little water");
         });
+    }
+
+    /// <summary>
+    /// No neck is narrower than 4.6 m, so she fits through at her largest (docs/superpowers/plans/2026-12-24-biome-first.md).
+    /// Measured four times finer than the map: from the first shaft, a disc as wide as that reaches every other shaft, and
+    /// no water lies farther from where it can go than it is wide.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(All))]
+    public void Its_necks_let_her_through_at_her_largest(string biome)
+    {
+        const float neck = 4.6f / 2f / ReefField.Cell;
+        Parallel.For(0, 100, i =>
+        {
+            ulong seed = (ulong)i % 10;
+            int depth = 1 + i / 10;
+            var footprint = Of(seed, depth);
+            var map = Map(biome, seed, depth);
+            var (goes, across) = Disc(map, footprint.Sites[0], neck - 0.05f);
+            string which = $"{biome}, seed {seed}, depth {depth}";
+            Assert.All(footprint.Sites, s => Assert.True(goes[Fine(s, across)], $"{which}: the way to the shaft at {s} is too narrow"));
+            for (int c = 0; c < map.Length; c++)
+            {
+                if (map[c] >= 0f) continue;
+                int cx = c % Width * 4, cz = c / Width * 4, near = 9;
+                bool beside = false;
+                for (int dz = -near; dz <= near && !beside; dz++)
+                for (int dx = -near; dx <= near && !beside; dx++)
+                    beside = dx * dx + dz * dz <= near * near && cx + dx is >= 0 && cx + dx < across && cz + dz >= 0
+                        && (cz + dz) * across + cx + dx is var n && n < goes.Length && goes[n];
+                Assert.True(beside, $"{which}: water at cell {c % Width}, {c / Width} behind a neck she cannot pass");
+            }
+        });
+    }
+
+    static int Fine(Vector2 at, int across) => (int)MathF.Round(at.Y * 4f) * across + (int)MathF.Round(at.X * 4f);
+
+    /// <summary>Where the middle of a disc of this radius (cells) can go from a point, on a grid four times as fine as the map.</summary>
+    static (bool[] Goes, int Across) Disc(float[] map, Vector2 from, float radius)
+    {
+        int across = (Width - 1) * 4 + 1, down = (Height - 1) * 4 + 1, reach = (int)MathF.Ceiling(radius * 4f);
+        float At(int x, int z)
+        {
+            int cx = Math.Min(x / 4, Width - 2), cz = Math.Min(z / 4, Height - 2), c = cz * Width + cx;
+            float fx = x / 4f - cx, fz = z / 4f - cz;
+            return MathUtil.Lerp(MathUtil.Lerp(map[c], map[c + 1], fx), MathUtil.Lerp(map[c + Width], map[c + Width + 1], fx), fz);
+        }
+        var shut = new bool[across * down];
+        for (int z = 0; z < down; z++)
+        for (int x = 0; x < across; x++)
+        {
+            if (At(x, z) < 0f) continue;
+            // (Only rock beside water can touch the disc first.)
+            bool edge = x == 0 || z == 0 || x == across - 1 || z == down - 1 || At(x - 1, z) < 0f || At(x + 1, z) < 0f || At(x, z - 1) < 0f || At(x, z + 1) < 0f;
+            shut[z * across + x] = true;
+            if (!edge) continue;
+            for (int dz = -reach; dz <= reach; dz++)
+            for (int dx = -reach; dx <= reach; dx++)
+                if (dx * dx + dz * dz < radius * radius * 16f && x + dx >= 0 && x + dx < across && z + dz >= 0 && z + dz < down) shut[(z + dz) * across + x + dx] = true;
+        }
+        var goes = new bool[shut.Length];
+        var queue = new Queue<int>();
+        int start = Fine(from, across);
+        if (!shut[start]) { goes[start] = true; queue.Enqueue(start); }
+        while (queue.TryDequeue(out int c))
+            foreach (int n in new[] { c - 1, c + 1, c - across, c + across })
+                if (n >= 0 && n < goes.Length && !goes[n] && !shut[n]) { goes[n] = true; queue.Enqueue(n); }
+        return (goes, across);
     }
 
     [Theory]

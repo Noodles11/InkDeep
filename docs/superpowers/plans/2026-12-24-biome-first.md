@@ -18,7 +18,7 @@ what is accepted on paper is what is built.
 
 ## 3a. The sheet (nothing in the game changes)
 
-*Built 2026-12-24, waiting for the sheet to be accepted.* Besides the plan: the way between shafts is at least 2 m wide
+*Built 2026-12-24, accepted by the user the same day.* Besides the plan: every neck is at least 4.6 m wide, measured finer than the map (2,100 maps)
 (`BiomeStructure.Clear`), and the recognition test learns and is tried on different reefs.
 
 **Task 1. The shapes.** New: `src/Core/Gen/TopDown/BiomeStructure.cs`, `src/Core.Tests/BiomeShapeTests.cs`.

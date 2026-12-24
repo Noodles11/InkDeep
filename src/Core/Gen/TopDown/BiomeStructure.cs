@@ -13,16 +13,18 @@ namespace InkDeep.Core.Gen.TopDown;
 public sealed class BiomeStructure
 {
     const float Solid = 3f, SiteRadius = 3.55f, InView = 8f;
-    /// <summary>Pieces of clear water smaller than this (cells) are not joined; what then hangs on nothing is filled in.</summary>
-    const int Scrap = 14;
-    /// <summary>Water at least so deep into its density is clear: she fits, with half a cell to either side.</summary>
-    const float Clear = 0.5f;
-    /// <summary>Half the width no wall's grain may take from a passage: every cell it crosses is clear.</summary>
-    const float Core = Clear + 0.75f;
+    /// <summary>Half the narrowest neck (4.6 m across): she fits through at her largest. Water with that much room round it is clear.</summary>
+    const float Neck = 4.6f / 2f / ReefField.Cell;
+    /// <summary>Half the width no wall's grain may take from a passage: its clear middle is found on the half-cell grid (Room).</summary>
+    const float Core = Neck + 0.35f;
+    /// <summary>Pieces of clear water with fewer points of that grid are not joined, but filled in.</summary>
+    const int Scrap = 24;
 
     readonly bool[] _area;
     readonly int _width, _height;
     readonly float[] _density, _grain;
+    /// <summary>How far each cell is from the edge of what may be carved.</summary>
+    readonly float[] _edge;
     readonly Rng _rng;
     readonly uint _noise;
     /// <summary>The middle of the area, its longer axis and how far it reaches along and across that.</summary>
@@ -70,6 +72,7 @@ public sealed class BiomeStructure
             _grain[i] = SdfMath.Noise(at / 14f, _noise ^ 0x5ca7) * 0.92f + SdfMath.Noise(at / 4.5f, _noise ^ 0xe820) * 0.67f;
         }
         if (_cells == 0) throw new ArgumentException("A biome needs cells to carve.", nameof(area));
+        _edge = Distances(i => area[i]);
         _centre = sum / _cells;
         float xx = 0f, yy = 0f, xy = 0f;
         for (int i = 0; i < area.Length; i++)
@@ -122,7 +125,6 @@ public sealed class BiomeStructure
             for (float u = -reach + _rng.Range(0f, 30f); u < reach; u += _rng.Range(24f, 44f)) cuts[rib].Add((u, _rng.Range(-1.1f, 1.1f)));
             ends[rib] = (_rng.Range(0f, 9f), _rng.Range(0f, 9f));
         }
-        var edge = Distances(i => _area[i]);
         Carve(p =>
         {
             var d = p - _centre;
@@ -134,7 +136,7 @@ public sealed class BiomeStructure
                 foreach (var (at, slant) in cuts[rib + lanes])
                     cut = MathF.Min(cut, MathF.Max((MathF.Abs(u - at - slant * (v - rib * pitch)) - 1.9f) / MathF.Sqrt(1f + slant * slant), MathF.Abs(v - rib * pitch) - pitch / 2f));
             if (lane + lanes >= 0 && lane + lanes < ends.Length)
-                cut = MathF.Max(cut, (u > 0f ? ends[lane + lanes].Fore : ends[lane + lanes].Aft) - edge[Index(p)]);
+                cut = MathF.Max(cut, (u > 0f ? ends[lane + lanes].Fore : ends[lane + lanes].Aft) - _edge[Index(p)]);
             return cut;
         }, _centre, reach);
         foreach (var clearing in Scatter(2 + _cells / 3500, 24f, 0.62f)) Round(clearing, new Vector2(_rng.Range(8f, 11f), _rng.Range(4.6f, 5.8f)), bearing);
@@ -276,8 +278,8 @@ public sealed class BiomeStructure
         foreach (var (a, b) in Web(hubs, 0.1f))
         {
             var bend = Vector2.Lerp(hubs[a], hubs[b], 0.5f) + Turned(hubs[b] - hubs[a]) * _rng.Range(-0.2f, 0.2f);
-            Passage(hubs[a], bend, 1.5f, 1.3f);
-            Passage(bend, hubs[b], 1.3f, 1.5f);
+            Passage(hubs[a], bend, Core, Core);
+            Passage(bend, hubs[b], Core, Core);
             for (int s = 1; s < 4; s++)
             {
                 caves.Add((Vector2.Lerp(hubs[a], bend, s / 3f), 0.6f));
@@ -434,62 +436,115 @@ public sealed class BiomeStructure
 
     // ---- Making it one reef -------------------------------------------------------------------------------------------
 
-    /// <summary>Joins every piece of clear water to the largest by the shortest way through rock, and fills in what is left hanging.</summary>
+    /// <summary>Joins every piece of clear water by the shortest ways through rock, and fills in what no clear water touches.</summary>
     void Join()
     {
-        // (Each turn joins one piece; there are never near so many.)
-        for (int turn = 0; turn < 200; turn++)
+        // (A turn joins them all; a way squeezed by the reef's edge may want another.)
+        for (int turn = 0; turn < 5 && Pieces() is var (piece, sizes) && sizes.Count(s => s >= Scrap) > 1; turn++)
         {
-            var (piece, sizes) = Pieces(Clear);
-            int main = sizes.IndexOf(sizes.Max());
-            var from = new int[piece.Length];
-            var queue = new Queue<int>();
-            Array.Fill(from, -1);
-            for (int i = 0; i < piece.Length; i++)
-                if (piece[i] == main) { from[i] = i; queue.Enqueue(i); }
-            int met = -1;
-            while (met < 0 && queue.TryDequeue(out int c))
+            // From every piece at once outward, keeping off the reef's edge, until they meet.
+            var owner = new int[_density.Length];
+            var from = new int[owner.Length];
+            var far = new float[owner.Length];
+            var queue = new PriorityQueue<int, float>();
+            Array.Fill(far, float.MaxValue);
+            for (int i = 0; i < owner.Length; i++)
+            {
+                int x = i % _width * 2, z = i / _width * 2, at = z * Fine + x;
+                if (!_area[i] || x == 0 || z == 0 || x == Fine - 1 || at + Fine >= piece.Length) continue;
+                foreach (int n in new[] { at, at - 1, at + 1, at - Fine, at + Fine })
+                    if (piece[n] != 0 && sizes[piece[n]] >= Scrap) owner[i] = piece[n];
+                if (owner[i] == 0) continue;
+                (from[i], far[i]) = (i, 0f);
+                queue.Enqueue(i, 0f);
+            }
+            var meetings = new List<(float Far, int A, int B)>();
+            while (queue.TryDequeue(out int c, out float so))
+            {
+                if (so > far[c]) continue;
                 foreach (int n in Beside(c))
                 {
-                    if (from[n] >= 0 || !_area[n]) continue;
-                    from[n] = c;
-                    if (piece[n] != 0 && sizes[piece[n]] >= Scrap) { met = n; break; }
-                    queue.Enqueue(n);
+                    if (!_area[n]) continue;
+                    if (owner[n] != 0 && owner[n] != owner[c]) meetings.Add((far[c] + far[n], c, n));
+                    float next = so + 1f + 3f * MathF.Max(0f, Core + 0.7f - _edge[n]);
+                    if (next >= far[n]) continue;
+                    (owner[n], from[n], far[n]) = (owner[c], c, next);
+                    queue.Enqueue(n, next);
                 }
-            if (met < 0) break;
-            int back = met;
-            while (from[back] != back) back = from[back];
-            // Straight across where the rock between is all its own, else along the way found.
-            Vector2 a = Point(back), b = Point(met);
-            if (Enumerable.Range(0, 65).All(s => Inside(Vector2.Lerp(a, b, s / 64f)))) Way(a, b);
-            else for (int c = met; from[c] != c; c = from[c]) Way(Point(c), Point(from[c]));
+            }
+            meetings.Sort((a, b) => a.Far.CompareTo(b.Far));
+            var group = Enumerable.Range(0, sizes.Count).ToArray();
+            int Root(int i) => group[i] == i ? i : group[i] = Root(group[i]);
+            foreach (var (_, a, b) in meetings)
+            {
+                if (Root(owner[a]) == Root(owner[b])) continue;
+                group[Root(owner[a])] = Root(owner[b]);
+                int endA = a, endB = b;
+                while (from[endA] != endA) endA = from[endA];
+                while (from[endB] != endB) endB = from[endB];
+                // Straight across where the rock between is all its own, else along the way found.
+                Vector2 start = Point(endA), end = Point(endB);
+                if (Enumerable.Range(0, 65).All(s => Vector2.Lerp(start, end, s / 64f) is var p && Inside(p) && _edge[Index(p)] >= Core)) { Way(start, end); continue; }
+                Way(Point(a), Point(b));
+                foreach (int side in new[] { a, b })
+                    for (int c = side; from[c] != c; c = from[c]) Way(Point(c), Point(from[c]));
+            }
         }
-        // Only the joined clear water stays, with the cells right beside it: no slivers along the rim.
-        var (clear, all) = Pieces(Clear);
+        // Only the water round the joined clear water stays: no slivers along the rim, nothing behind a slit.
+        var (clear, all) = Pieces();
         int reef = all.IndexOf(all.Max());
-        for (int i = 0; i < clear.Length; i++)
-            if (_density[i] < 0f && clear[i] != reef && !Beside(i).Any(n => clear[n] == reef)) _density[i] = 1f;
+        var off = clear.Select(c => c == reef ? 0f : 1e6f).ToArray();
+        Spread(off, Fine, 0.5f);
+        for (int i = 0; i < _density.Length; i++)
+            // (No deeper than rock is: a cliff in the density makes the smooth contour ring, and specks of water beside it.)
+            if (_density[i] < 0f) _density[i] = MathF.Max(_density[i], MathF.Min(off[i / _width * 2 * Fine + i % _width * 2] - Neck - 0.6f, 1f));
 
         void Way(Vector2 a, Vector2 b) => Passage(a, b, 1.7f, 1.7f, MathF.Min(_rough, 0.4f));
     }
 
-    /// <summary>The pieces of water at least so clear: each cell's piece (0 is none) and each piece's cells.</summary>
-    (int[] Piece, List<int> Sizes) Pieces(float clear)
+    /// <summary>The points across a grid twice as fine as the cells'.</summary>
+    int Fine => 2 * _width - 1;
+
+    /// <summary>How far each point of the finer grid is from the nearest rock (cells; 0 in it).</summary>
+    float[] Room()
     {
-        var piece = new int[_density.Length];
+        var depth = new float[Fine * (2 * _height - 1)];
+        for (int i = 0; i < depth.Length; i++)
+        {
+            int x = i % Fine, z = i / Fine, a = z / 2 * _width + x / 2, c = a + z % 2 * _width;
+            depth[i] = (_density[a] + _density[a + x % 2] + _density[c] + _density[c + x % 2]) / 4f;
+        }
+        var far = new float[depth.Length];
+        for (int i = Fine; i < far.Length - Fine; i++)
+        {
+            if (depth[i] >= 0f) continue;
+            far[i] = 1e6f;
+            // (Beside rock: where between the two points the wall runs.)
+            foreach (int n in new[] { i - 1, i + 1, i - Fine, i + Fine })
+                if (depth[n] >= 0f) far[i] = MathF.Min(far[i], 0.5f * depth[i] / (depth[i] - depth[n]));
+        }
+        Spread(far, Fine, 0.5f);
+        return far;
+    }
+
+    /// <summary>The pieces of clear water on the finer grid: each point's piece (0 is none) and each piece's points.</summary>
+    (int[] Piece, List<int> Sizes) Pieces()
+    {
+        var room = Room();
+        var piece = new int[room.Length];
         var sizes = new List<int> { 0 };
         var queue = new Queue<int>();
         for (int i = 0; i < piece.Length; i++)
         {
-            if (piece[i] != 0 || _density[i] >= -clear) continue;
+            if (piece[i] != 0 || room[i] < Neck) continue;
             int size = 0, id = sizes.Count;
             piece[i] = id;
             queue.Enqueue(i);
             while (queue.TryDequeue(out int c))
             {
                 size++;
-                foreach (int n in Beside(c))
-                    if (piece[n] == 0 && _density[n] < -clear) { piece[n] = id; queue.Enqueue(n); }
+                foreach (int n in new[] { c - 1, c + 1, c - Fine, c + Fine })
+                    if (piece[n] == 0 && room[n] >= Neck) { piece[n] = id; queue.Enqueue(n); }
             }
             sizes.Add(size);
         }
@@ -516,17 +571,24 @@ public sealed class BiomeStructure
     {
         var far = new float[_density.Length];
         for (int i = 0; i < far.Length; i++) far[i] = open(i) ? 1e6f : 0f;
-        void Nearer(int i, int n, float step) => far[i] = MathF.Min(far[i], far[n] + step);
-        // (The map's outermost cells are never open: a reef's footprint keeps off them.)
-        for (int i = _width + 1; i < far.Length - _width - 1; i++)
-        {
-            Nearer(i, i - 1, 1f); Nearer(i, i - _width, 1f); Nearer(i, i - _width - 1, 1.4142f); Nearer(i, i - _width + 1, 1.4142f);
-        }
-        for (int i = far.Length - _width - 2; i > _width; i--)
-        {
-            Nearer(i, i + 1, 1f); Nearer(i, i + _width, 1f); Nearer(i, i + _width + 1, 1.4142f); Nearer(i, i + _width - 1, 1.4142f);
-        }
+        Spread(far, _width, 1f);
         return far;
+    }
+
+    /// <summary>Lets distances run on over a grid: across a step and a corner's √2.</summary>
+    static void Spread(float[] far, int across, float step)
+    {
+        float corner = 1.4142f * step;
+        void Nearer(int i, int n, float further) => far[i] = MathF.Min(far[i], far[n] + further);
+        // (The map's outermost cells are never open: a reef's footprint keeps off them.)
+        for (int i = across + 1; i < far.Length - across - 1; i++)
+        {
+            Nearer(i, i - 1, step); Nearer(i, i - across, step); Nearer(i, i - across - 1, corner); Nearer(i, i - across + 1, corner);
+        }
+        for (int i = far.Length - across - 2; i > across; i--)
+        {
+            Nearer(i, i + 1, step); Nearer(i, i + across, step); Nearer(i, i + across + 1, corner); Nearer(i, i + across - 1, corner);
+        }
     }
 
     // ---- Small things -------------------------------------------------------------------------------------------------
