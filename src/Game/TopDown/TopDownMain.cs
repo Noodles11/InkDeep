@@ -2522,6 +2522,10 @@ public partial class TopDownMain : Node3D
             // Out in front of a streamed reef's own clam, eight metres off the rock it stands against.
             "reef-clam" when Sea is { Finite: not null } sea => sea.Places.In(new System.Numerics.Vector2(-1e6f), new System.Numerics.Vector2(1e6f)).Where(q => q.Kind == PoiKind.TreasureCave)
                 .Select(q => (System.Numerics.Vector2?)(q.At + (q.Facing ?? -System.Numerics.Vector2.UnitX) * 8f - _seaW)).FirstOrDefault(),
+            // Near enough to a reef level's clam, shop or crab to be told its pearl's card.
+            "clam-card" or "shop-card" or "crab-card" when Sea is { Finite: { } finite } sea => finite.Places(sea.Slice)
+                .Where(q => q.Kind == (where switch { "clam-card" => PoiKind.TreasureCave, "shop-card" => PoiKind.Shop, _ => PoiKind.CrabDeal }))
+                .Select(q => (System.Numerics.Vector2?)(q.At + (q.Facing ?? -System.Numerics.Vector2.UnitX) * 2.5f - _seaW)).FirstOrDefault(),
             // Among the clues before one of a reef level's own places (FiniteReef.Clues).
             "reef-shop" or "reef-nest" or "reef-crab" when Sea is { Finite: { } finite } sea => ClueStart(finite, sea.Slice, where switch { "reef-shop" => PoiKind.Shop, "reef-nest" => PoiKind.Nest, _ => PoiKind.CrabDeal }),
             // Out in front of a secret room's sealed way in.
@@ -2610,7 +2614,7 @@ public partial class TopDownMain : Node3D
             _ => null,
         };
         if (at is not { } p) return;
-        if ((where?.StartsWith("hole") == true || where is "secret" or "secret-in" or "reef-clam" or "reef-shop" or "reef-nest" or "reef-crab" or "dormant-bomb")
+        if ((where?.StartsWith("hole") == true || where?.EndsWith("-card") == true || where is "secret" or "secret-in" or "reef-clam" or "reef-shop" or "reef-nest" or "reef-crab" or "dormant-bomb")
             && Sea is { Finite: not null } && !InWindow(p, 4f))
         {
             var shift = WindowFor(p + _seaW) - _seaW;
