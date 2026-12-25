@@ -56,8 +56,13 @@ public sealed partial class PlaneWorld
                 ShopAt(poi, facing ?? Vector2.UnitY, rng);
                 break;
             case PoiKind.CrabDeal:
-                CrabAt = at - Vector2.UnitY * CrabTuning.Back;
-                DealAt(poi, Vector2.UnitY, rng);
+                CrabFacing = facing ?? Vector2.UnitY;
+                CrabAt = at - CrabFacing * CrabTuning.Back;
+                DealAt(poi, CrabFacing, rng);
+                break;
+            case PoiKind.Nest when Options.Elites:
+                Nests.Add(new EliteNest { Poi = pi });
+                StepNests();
                 break;
             case PoiKind.Relic:
                 RelicAt(poi, rng);

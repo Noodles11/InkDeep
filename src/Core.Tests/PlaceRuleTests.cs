@@ -1,0 +1,106 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using System.Threading.Tasks;
+using InkDeep.Core.Gen.TopDown;
+using InkDeep.Core.Run;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace InkDeep.Core.Tests;
+
+/// <summary>
+/// Every place of a dive where its rule wants it (stage 4 of docs/superpowers/specs/2026-12-24-ink-deep-v2-plan.md). 32
+/// dives a run; INKDEEP_SEEDS=5000 for the full check. It says how often a looser rule was needed.
+/// </summary>
+public sealed class PlaceRuleTests
+{
+    readonly ITestOutputHelper _output;
+    public PlaceRuleTests(ITestOutputHelper output) => _output = output;
+
+    readonly record struct Site(string Kind, Vector2 At, float Radius, int Loose, Vector2 Way);
+
+    static IEnumerable<Site> SitesOf(FiniteReef reef, int band)
+    {
+        foreach (var p in reef.Places(band))
+            yield return new($"{p.Kind}", p.At, p.Kind is PoiKind.Nest or PoiKind.CrabDeal or PoiKind.Relic or PoiKind.ShellCache ? 3f : p.Radius, p.Loose,
+                p.Kind == PoiKind.Secret ? reef.SecretAt(band)!.Outside : p.At);
+        if (reef.Well(band) is { } well) yield return new("Spring", well.At, well.Chamber, well.Loose, well.At);
+        foreach (var site in reef.BiomeLandmarks(band)) yield return new("Landmark", site.At, 3f, site.Loose, site.At);
+    }
+
+    [Fact]
+    public void Every_place_stands_by_its_rule_apart_from_the_others_and_within_her_reach()
+    {
+        int seeds = int.TryParse(Environment.GetEnvironmentVariable("INKDEEP_SEEDS"), out int asked) ? asked : 32;
+        ulong from = ulong.TryParse(Environment.GetEnvironmentVariable("INKDEEP_SEEDS_FROM"), out ulong first) ? first : 90_000;
+        var wrong = new ConcurrentBag<string>();
+        var loose = new ConcurrentDictionary<(string Kind, int Loose), int>();
+        var where = new ConcurrentDictionary<string, int>();
+        Parallel.For(0, seeds, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(2, Environment.ProcessorCount * 3 / 4) }, i =>
+        {
+            ulong seed = from + (ulong)i;
+            var reef = FiniteReef.For(seed);
+            for (int band = 1; band < Crossover.FinalDepth; band++)
+            {
+                var sites = SitesOf(reef, band).ToList();
+                void Wrong(string what) => wrong.Add($"seed {seed} depth {band}: {what}");
+                foreach (string kind in new[] { "Shop", "TreasureCave", "ShellCache", "Relic", "Secret", "Spring" }
+                    .Concat(band >= FiniteReef.NestFrom ? new[] { "Nest" } : []).Concat(PlaceRules.HasCrabDeal(seed, band) ? new[] { "CrabDeal" } : []))
+                    if (sites.Count(s => s.Kind == kind) != 1) Wrong($"{sites.Count(s => s.Kind == kind)} of {kind}");
+                for (int a = 0; a < sites.Count; a++)
+                for (int b = a + 1; b < sites.Count; b++)
+                    if (Vector2.Distance(sites[a].At, sites[b].At) is var gap && gap < sites[a].Radius + sites[b].Radius)
+                        Wrong($"{sites[a].Kind} {gap:0.0} m from {sites[b].Kind}");
+                foreach (var landing in band == 1 ? new[] { reef.Start(1) } : reef.DiveSites(band - 1))
+                {
+                    var reached = Reached(reef, band, landing);
+                    foreach (var site in sites)
+                        if (!Near(site.Way).Any(reached.Contains)) Wrong($"{site.Kind} at {site.At} not reached from {landing}");
+                    foreach (var shaft in reef.DiveSites(band))
+                        if (!Near(shaft).Any(reached.Contains)) Wrong($"the way down at {shaft} not reached from {landing}");
+                }
+                foreach (var site in sites)
+                {
+                    loose.AddOrUpdate((site.Kind, site.Loose), 1, (_, n) => n + 1);
+                    if (site.Loose > 0) where.AddOrUpdate($"{site.Kind} {site.Loose} {reef.BiomeBlendAt(site.At, band).Dominant.Id}", 1, (_, n) => n + 1);
+                }
+            }
+            if (reef.Layout.Definitions.Count(d => d.Landmarks.Count > 0) is var want
+                && Enumerable.Range(1, 10).Sum(b => reef.BiomeLandmarks(b).Count) is var got && got != want) wrong.Add($"seed {seed}: {got} landmarks of {want}");
+        });
+        foreach (var kind in loose.Keys.Select(k => k.Kind).Distinct().Order())
+        {
+            float all = Enumerable.Range(0, 3).Sum(l => loose.GetValueOrDefault((kind, l)));
+            _output.WriteLine($" = {kind}: {all} by its rule {loose.GetValueOrDefault((kind, 0)) / all:P1}, looser {loose.GetValueOrDefault((kind, 1)) / all:P1}, anywhere {loose.GetValueOrDefault((kind, 2)) / all:P1}");
+        }
+        foreach (var (what, n) in where.OrderByDescending(w => w.Value).Take(24)) _output.WriteLine($" - {what}: {n}");
+        Assert.True(wrong.IsEmpty, $"{wrong.Count} wrong:\n" + string.Join("\n", wrong.Order().Take(20)));
+        foreach (var kind in loose.Keys.Select(k => k.Kind).Distinct())
+        {
+            float all = Enumerable.Range(0, 3).Sum(l => loose.GetValueOrDefault((kind, l)));
+            Assert.True(loose.GetValueOrDefault((kind, 0)) >= all * 0.95f, $"{kind} by its rule {loose.GetValueOrDefault((kind, 0))} times of {all}");
+        }
+    }
+
+    static IEnumerable<(int, int)> Near(Vector2 at)
+    {
+        int x = (int)MathF.Round(at.X / ReefField.Cell), z = (int)MathF.Round(at.Y / ReefField.Cell);
+        for (int dz = -1; dz <= 1; dz++)
+        for (int dx = -1; dx <= 1; dx++) yield return (x + dx, z + dz);
+    }
+
+    static HashSet<(int, int)> Reached(FiniteReef reef, int band, Vector2 from)
+    {
+        var start = ((int)MathF.Round(from.X / ReefField.Cell), (int)MathF.Round(from.Y / ReefField.Cell));
+        var reached = new HashSet<(int, int)> { start };
+        var queue = new Queue<(int X, int Z)>();
+        queue.Enqueue(start);
+        while (queue.TryDequeue(out var c))
+            foreach (var n in new[] { (c.X + 1, c.Z), (c.X - 1, c.Z), (c.X, c.Z + 1), (c.X, c.Z - 1) })
+                if (reef.Sample(n.Item1, n.Item2, band * ReefField.Steps) < 0f && reached.Add(n)) queue.Enqueue(n);
+        return reached;
+    }
+}

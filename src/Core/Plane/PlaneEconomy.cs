@@ -271,5 +271,6 @@ public sealed partial class PlaneWorld
         }
         if (near < 0) _denied = -1;
         StepDeals();
+        StepNests();
     }
 }

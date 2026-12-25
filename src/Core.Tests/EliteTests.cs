@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using InkDeep.Core.Gen.TopDown;
 using InkDeep.Core.Items;
 using InkDeep.Core.Plane;
 using Xunit;
@@ -42,10 +43,10 @@ public class EliteTests
     }
 
     [Theory]
-    [InlineData(1, 0, 0.03f)]
-    [InlineData(2, 0, 0.12f)]
-    [InlineData(10, 0, 0.40f)]
-    [InlineData(10, 4, 0.6f)]
+    [InlineData(1, 0, 0.015f)]
+    [InlineData(2, 0, 0.06f)]
+    [InlineData(10, 0, 0.20f)]
+    [InlineData(10, 4, 0.4f)]
     [InlineData(11, 0, 0f)]
     public void The_chance_of_an_elite_grows_with_depth_and_danger(int depth, int danger, float chance) =>
         Assert.Equal(chance, EliteTuning.Chance(depth, danger), 3);
@@ -58,15 +59,50 @@ public class EliteTests
     }
 
     [Fact]
-    public void At_depth_ten_about_two_in_five_come_out_elite_with_at_most_four_modifiers()
+    public void At_depth_ten_about_one_in_five_comes_out_elite_with_at_most_four_modifiers()
     {
         var w = World(10);
         var at = Plain(w).Position;
         var buds = Enumerable.Range(0, 600).Select(_ => w.DebugBud(at, prime: false)).ToList();
         float share = buds.Count(m => m.Elite != EliteMod.None) / (float)buds.Count;
-        Assert.InRange(share, 0.32f, 0.48f);
+        Assert.InRange(share, 0.14f, 0.26f);
         Assert.All(buds, m => Assert.InRange(m.EliteTier, 0, EliteTuning.MaxTiers));
         Assert.Contains(buds, m => m.EliteTier >= 2);
+    }
+
+    [Fact]
+    public void A_nest_holds_an_elite_that_waits_there_until_she_breaks_it()
+    {
+        var w = World(3);
+        // (The test levels are shared: its place goes again.)
+        int places = w.Map.Pois.Count;
+        var at = Plain(w).Position;
+        w.Murklings.Clear();
+        Assert.True(w.AddSeaPlace(PoiKind.Nest, at, at) >= 0);
+        try
+        {
+            var guard = Assert.Single(w.Murklings);
+            Assert.NotEqual(EliteMod.None, guard.Elite);
+            Assert.False(guard.Lesser);
+            Assert.True(Vector2.Distance(guard.Position, at) < 1f);
+            // She swims so far that it leaves the sim: it is there again when she is back.
+            var away = new Vector2(200f, 0f);
+            w.ShiftWindow(away);
+            Assert.DoesNotContain(guard, w.Murklings);
+            w.ShiftWindow(-away);
+            w.Step(default);
+            guard = Assert.Single(w.Murklings, m => m.Elite != EliteMod.None);
+            Assert.False(w.PoiDone(places));
+            // Broken, it is gone for good.
+            guard.Alive = false;
+            w.Step(default);
+            w.ShiftWindow(away);
+            w.ShiftWindow(-away);
+            w.Step(default);
+            Assert.DoesNotContain(w.Murklings, m => m.Elite != EliteMod.None);
+            Assert.True(w.PoiDone(places));
+        }
+        finally { w.Map.Pois.RemoveRange(places, w.Map.Pois.Count - places); }
     }
 
     [Fact]

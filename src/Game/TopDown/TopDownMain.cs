@@ -140,6 +140,7 @@ public partial class TopDownMain : Node3D
     OpticWallView _opticWalls = null!;
     SpeckView _specks = null!;
     WayDownView _wayDown = null!;
+    PlaceClueView _clues = null!;
     LostSwarmView _swarm = null!;
     /// <summary>The dive won: how long its end has played (s; the summary waits for it).</summary>
     float _ending;
@@ -637,6 +638,7 @@ public partial class TopDownMain : Node3D
         _specks = new SpeckView();
         AddChild(_specks);
         AddChild(_wayDown = new WayDownView());
+        AddChild(_clues = new PlaceClueView());
         AddChild(_swarm = new LostSwarmView());
         await Breathe();
         _flora = new FloraView();
@@ -2519,6 +2521,8 @@ public partial class TopDownMain : Node3D
             // Out in front of a streamed reef's own clam, eight metres off the rock it stands against.
             "reef-clam" when Sea is { Finite: not null } sea => sea.Places.In(new System.Numerics.Vector2(-1e6f), new System.Numerics.Vector2(1e6f)).Where(q => q.Kind == PoiKind.TreasureCave)
                 .Select(q => (System.Numerics.Vector2?)(q.At + (q.Facing ?? -System.Numerics.Vector2.UnitX) * 8f - _seaW)).FirstOrDefault(),
+            // Among the clues before one of a reef level's own places (FiniteReef.Clues).
+            "reef-shop" or "reef-nest" or "reef-crab" when Sea is { Finite: { } finite } sea => ClueStart(finite, sea.Slice, where switch { "reef-shop" => PoiKind.Shop, "reef-nest" => PoiKind.Nest, _ => PoiKind.CrabDeal }),
             // Out in front of a secret room's sealed way in.
             "secret" => _map.WeakRocks.Where(r => r.Kind == SealKind.Secret).Select(r => (System.Numerics.Vector2?)(r.Center + LevelView.SealFacing(_map, r) * (r.Thick + 5f))).FirstOrDefault(q => q is { } v && _world.Clear(v, 0.6f)),
             // Outside the boss arena's first way in, that wall already down; she swims in through it (so a barred arena shuts
@@ -2605,7 +2609,7 @@ public partial class TopDownMain : Node3D
             _ => null,
         };
         if (at is not { } p) return;
-        if ((where?.StartsWith("hole") == true || where is "secret" or "secret-in" or "reef-clam" or "dormant-bomb")
+        if ((where?.StartsWith("hole") == true || where is "secret" or "secret-in" or "reef-clam" or "reef-shop" or "reef-nest" or "reef-crab" or "dormant-bomb")
             && Sea is { Finite: not null } && !InWindow(p, 4f))
         {
             var shift = WindowFor(p + _seaW) - _seaW;
@@ -2628,6 +2632,13 @@ public partial class TopDownMain : Node3D
             _dbgSteer = new Vector2(toward.X, toward.Y).Normalized();
             _dbgGate = true;
         }
+    }
+
+    System.Numerics.Vector2? ClueStart(FiniteReef reef, int band, PoiKind kind)
+    {
+        var place = reef.Places(band).FirstOrDefault(p => p.Kind == kind);
+        return place is null ? null : reef.Clues(band).Where(c => c.Place == kind).OrderBy(c => MathF.Abs(System.Numerics.Vector2.Distance(c.At, place.At) - 8f))
+            .Select(c => (System.Numerics.Vector2?)(c.At - _seaW)).FirstOrDefault();
     }
 
     System.Numerics.Vector2? OpticCaptureStart(string target)
@@ -3563,6 +3574,7 @@ public partial class TopDownMain : Node3D
         Guard("optic walls", () => _opticWalls.Sync());
         Guard("specks", () => _specks.Sync(_world));
         Guard("way down", () => _wayDown.Sync(_world, Sea, _seaW, _camera.Camera, dt));
+        Guard("place clues", () => _clues.Sync(_world, Sea, _seaW, _swells, dt));
         Guard("lost swarm", () => _swarm.Sync(_world, Sea, _seaW, _camera.Camera, _seed.Value, Crossover.DepthOf(_id), _bell.Beats, dt));
         Guard("flora", () => _flora.Sync(_world, dt));
         Guard("pockets", () => _pockets.Sync(_world, dt));

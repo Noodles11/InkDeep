@@ -45,7 +45,8 @@ public sealed class KelpForestTests
             Assert.True(s.Bottom < (last + 1) * ReefField.Band, $"{s} stays out of the level under the forest.");
             Assert.False(KelpForest.Rock(Reef, s.Root, s.Top + 0.05f), $"{s}: its tip is in open water.");
             Assert.False(KelpForest.Rock(Reef, s.Root, (s.Top + s.Bottom) / 2f), $"{s}: its middle is in open water.");
-            bool rooted = KelpForest.Rock(Reef, s.Root, s.Bottom + 0.3f);
+            // (A ledge there may be a thin one.)
+            bool rooted = new[] { 0.1f, 0.2f, 0.3f }.Any(under => KelpForest.Rock(Reef, s.Root, s.Bottom + under));
             Assert.True(rooted || s.Bottom - s.Top >= KelpForest.Longest - 0.01f || s.Bottom > (last + 1) * ReefField.Band - 0.1f,
                 $"{s} reaches rock, its longest or the level under the forest.");
         }

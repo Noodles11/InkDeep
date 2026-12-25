@@ -576,7 +576,7 @@ public sealed partial class PlaneWorld
 
     /// <summary>
     /// Whether she is in a gap no wider than her bell: rock on two sides of her, open water between them both ways round,
-    /// neither way much over half of it. (Looked for as far as the gap's other side can be with her pressed to one.)
+    /// neither way much over half of it (at a tunnel's mouth the water behind her is). (Looked for as far as the gap's other side can be with her pressed to one.)
     /// </summary>
     public bool Squeezed(Vector2 p)
     {
@@ -589,7 +589,7 @@ public sealed partial class PlaneWorld
             widest = Math.Max(widest, open);
             if (i >= RimWays && here && (rock >> (i - 1) % RimWays & 1) == 0) stretches++;
         }
-        return stretches > 1 && widest <= RimWays / 2;
+        return stretches > 1 && widest <= RimWays * 5 / 8;
     }
 
     const int RimWays = 16;

@@ -25,6 +25,7 @@ public sealed partial class PlaneWorld
         return poi.Kind switch
         {
             PoiKind.TreasureCave => ClamDone(index),
+            PoiKind.Nest => Nests.TrueForAll(n => n.Poi != index || n.Cleared),
             PoiKind.Shop or PoiKind.Shrine or PoiKind.CrabDeal => !Stands.Exists(s => !s.Sold && Within(s.Position)),
             _ => false,
         };

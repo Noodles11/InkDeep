@@ -33,12 +33,13 @@ public static class EliteTuning
     public const int ShellsMin = 2, ShellsMax = 4;
     public const float PearlPer = 0.03f, PearlLuck = 0.15f, PearlMax = 0.2f;
 
-    /// <summary>The chance a Murkling comes out elite: 3% at depth 1, 12% at 2, +3.5% a depth (40% at 10), × (1 + ¼ danger), at most 60%.</summary>
+    /// <summary>The chance a Murkling out of the nests comes out elite (0.432.0: half of what it was): 1.5% at depth 1, 6% at 2,
+    /// +1.75% a depth (20% at 10), × (1 + ¼ danger).</summary>
     public static float Chance(int depth, int danger)
     {
         if (depth < 1 || depth >= Crossover.FinalDepth) return 0f;
-        float at = depth == 1 ? 0.03f : 0.12f + 0.035f * (depth - 2);
-        return MathF.Min(0.6f, at * (1f + 0.25f * danger));
+        float at = depth == 1 ? 0.015f : 0.06f + 0.0175f * (depth - 2);
+        return at * (1f + 0.25f * danger);
     }
 
     /// <summary>The chance of a second modifier: 25% at depth 1 to 45% at 10, × (1 + ¼ danger), at most 70% (each further one half the last).</summary>
@@ -63,7 +64,7 @@ public sealed partial class PlaneWorld
     {
         if (!Options.Elites || _plainBuds || m.Prime || m.Lesser || m.Kind == MurkKind.Shoal) return;
         var rng = EliteRng;
-        if (rng.NextFloat() >= EliteTuning.Chance(Map.Depth, Danger)) return;
+        if (!_nestling && rng.NextFloat() >= EliteTuning.Chance(Map.Depth, Danger)) return;
         int tiers = 1;
         float next = EliteTuning.NextTier(Map.Depth, Danger);
         while (tiers < EliteTuning.MaxTiers && rng.NextFloat() < next)

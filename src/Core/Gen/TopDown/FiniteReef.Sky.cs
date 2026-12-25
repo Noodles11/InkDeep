@@ -10,8 +10,6 @@ public sealed partial class FiniteReef
     static readonly float[] SkyTargets = [0f, 0.70f, 0.62f, 0.54f, 0.47f, 0.39f, 0.31f, 0.23f, 0.16f, 0.08f, 0f, 0f];
     readonly byte[][] _sky = new byte[Bands + 1][];
     readonly float[] _skyShares = new float[Bands + 1];
-    /// <summary>Columns the sky is not cut through: the rock a clam stands against (0.267.0, SetPlaces).</summary>
-    readonly bool[] _skyKeep = new bool[Plane];
 
     public const int SkyWidth = Width, SkyHeight = Height;
     public static Vector2 SkyOrigin => new Vector2(MinCellX - 0.5f, MinCellZ - 0.5f) * ReefField.Cell;
@@ -54,10 +52,10 @@ public sealed partial class FiniteReef
             foreach (var (cell, _) in rank)
             {
                 if (_density[offset + cell] >= 0f) continue;
-                bool open = left > 0 && !_skyKeep[cell];
-                // (Nor through the walls and floor of a shop or a spring on the depth above.)
+                bool open = left > 0;
+                // (Not through the walls and floor of a shop, a spring or a clam's shelf, here or on the depth above.)
                 for (int upper = Math.Max(MinSampleDepth, y - Steps); upper <= y && open; upper++)
-                    open = CanCarve(Layer(upper) + cell) && !_shopKeep.Contains(Layer(upper) + cell);
+                    open = CanCarve(Layer(upper) + cell) && !_keep[Layer(upper) + cell];
                 if (!open)
                 {
                     ReserveCeiling(cell, y, roof);

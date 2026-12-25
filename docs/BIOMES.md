@@ -25,6 +25,27 @@ is known from its black-and-white map alone:
   pillars stand in the first's wide water: a wreck in kelp, courts broken off into the void.
 - The rock over a depth is opened to the sky only as far as the depth above: that one's own shape stays whole.
 
+## Where its places are (0.432.0)
+
+`ReefTopology` reads each finished depth as rooms (stretches of water between necks) and what joins them: a dead end has
+one way in, a junction three or more. Every place has a rule in those words, and something in the water that tells her it
+is near (`FiniteReef.Clues`, `PlaceClueView`; within 14 m by water, thicker toward it, never through a wall):
+
+| Place | Where | Its clue |
+|---|---|---|
+| Light spring | the end of a quiet branch beside a junction, in the reef's middle | bright plankton, no Murklings |
+| Pearl clam | in one of the three dead ends farthest from her landing, in open view against its wall | flecks of nacre |
+| Shell shop | a chamber in the rock off a junction | scattered shells |
+| Secret chamber | rock between two or three rooms | a thin crack in her light |
+| Elite's nest (depths 2–10) | a large room with three ways in at most | ink stains, water bending in slow rings |
+| Crab Deal | a bay with two ways in at most, toward the rim | scratches, empty shells |
+| Biome landmark | the biome's own feature: the keel's end, the central court, the largest grotto, a clearing in the kelp | its own piece of architecture |
+| Dive shafts | rooms open on both depths; where two biomes lie below, a shaft leads to each | the funnel |
+
+A depth is shaped anew, up to eight times, until all of them stand by their rules, and the best try is kept. A place that
+still finds no room takes a looser rule, then any place that holds it (`ReefPlace.Loose`). `PlaceRuleTests` counts how
+often on 32 seeds (`INKDEEP_SEEDS=5000` for the long run) and fails where a place is missing, cut off or overlaps another.
+
 ## What Clementine finds
 
 | Habitat | What it looks and feels like | Its silhouette | Landmark |

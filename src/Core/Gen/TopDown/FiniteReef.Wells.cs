@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using InkDeep.Core.Plane;
@@ -10,6 +11,9 @@ namespace InkDeep.Core.Gen.TopDown;
 /// <paramref name="DeadEnd"/> false: no rock had room for the chamber, only the holed overhang hangs over open water.</summary>
 public sealed record ReefWell(Vector2 At, float Chamber, Vector2 Mouth, bool DeadEnd)
 {
+    /// <summary>As ReefPlace.Loose.</summary>
+    public int Loose { get; init; }
+
     /// <summary>In its chamber or its tunnel, a metre into their walls: kept dark, so its own light leads her in.</summary>
     public bool Contains(Vector2 at)
     {
@@ -34,23 +38,50 @@ public sealed partial class FiniteReef
     /// <summary>The depth's light spring (none on the last).</summary>
     public ReefWell? Well(int band) => _wells[Math.Clamp(band, 1, Bands)];
 
-    /// <summary>Before the sky is cut: the chamber and its tunnel, roofed and kept from the sky.</summary>
-    void CarveWells(Rng rng)
+    /// <summary>The rock a spring's chamber and its walls take (cells round its middle).</summary>
+    const float WellRock = 6f;
+
+    /// <summary>Where a depth's spring is: a chamber at the end of a tunnel, or the holed overhang where no rock takes one.</summary>
+    void PlanWell(int band, Rng dice)
     {
-        for (int band = 1; band < Bands; band++)
-        {
-            var dice = rng.Stream($"depth {band}");
+        for (int loose = 0; loose < 3; loose++)
             foreach (var (radius, space) in new[] { (3f, 1f), (2.5f, 1f), (3f, 0f), (2.5f, 0f) })
-                if (FindWell(band, radius, space, dice) is { } site)
+                if (FindWell(band, radius, space, dice, loose) is { } site)
                 {
-                    CarveWell(band, site.Mouth, site.Centre, radius);
-                    break;
+                    _wells[band] = new ReefWell(Meters(site.Centre), radius * ReefField.Cell, Meters(site.Mouth), DeadEnd: true) { Loose = loose };
+                    return;
                 }
-            if (_wells[band] is null) HangWell(band);
-        }
+        _wells[band] = HungWell(band);
     }
 
-    (Vector2 Mouth, Vector2 Centre)? FindWell(int band, float radius, float space, Rng dice)
+    /// <summary>A spot for a place's rock: within a share of the reef's reach, off the shafts and what is kept already, about
+    /// `away` from her landing (0: wherever there is room).</summary>
+    Vector2? KeptSpot(int band, float share, float radius, float away, IReadOnlyList<(Vector2 At, float Radius)> kept, Rng dice)
+    {
+        Vector2? best = null;
+        float least = float.PositiveInfinity;
+        for (int i = 0; i < 80; i++)
+        {
+            var at = Spot(_shapes[band], share, dice);
+            float off = away > 0f ? MathF.Abs(Vector2.Distance(at, Cell(_starts[band])) - away) : i;
+            if (off >= least || Shafts(band).Any(s => Vector2.Distance(s, at) < radius + ShaftRadius + 2.5f)
+                || kept.Any(k => Vector2.Distance(k.At, at) < k.Radius + radius + 3f)) continue;
+            (best, least) = (at, off);
+        }
+        return best;
+    }
+
+    /// <summary>A quiet branch off a junction, in the reef's middle (loose 1: either of the two; 2: anywhere).</summary>
+    bool WellRoom(int band, Vector2 mouth, int loose)
+    {
+        if (loose == 2) return true;
+        if (_topology[band] is not { } reef || RoomOf(reef, mouth) is not { } room) return false;
+        bool central = ((mouth - _shapes[band].Center) / _shapes[band].Radii).Length() <= Central;
+        bool quiet = !room.Junction && room.Exits.Any(e => reef.Rooms[e].Junction);
+        return loose == 0 ? central && quiet : central || quiet;
+    }
+
+    (Vector2 Mouth, Vector2 Centre)? FindWell(int band, float radius, float space, Rng dice, int loose)
     {
         int y = band * Steps, offset = Layer(y);
         var start = Cell(_starts[band]);
@@ -60,8 +91,9 @@ public sealed partial class FiniteReef
         {
             float roll = dice.NextFloat() * WellAwayDice / ReefField.Cell;
             // (Not out of a shop.)
-            if (_density[offset + cell] >= 0f || _shopKeep.Contains(offset + cell)) continue;
+            if (_density[offset + cell] >= 0f || _keep[offset + cell]) continue;
             var mouth = Point(cell);
+            if (!WellRoom(band, mouth, loose)) continue;
             foreach (var (dx, dz) in Directions)
             {
                 var inward = new Vector2(dx, dz);
@@ -86,7 +118,8 @@ public sealed partial class FiniteReef
         bool Near(Vector2 at, float room) => Vector2.DistanceSquared(Cell(at), centre) < (reach + room) * (reach + room);
         if (Near(_starts[band], ShaftRadius + 1f) || _dives[band].Any(d => Near(d, ShaftRadius + 1f))
             || band > 1 && _dives[band - 1].Any(d => Near(d, ShaftRadius + 1f))) return false;
-        return !_places[band].Any(p => Near(p.At, p.Radius / ReefField.Cell + 0.5f));
+        // (No Murkling's nest in its clear water.)
+        return !_places[band].Any(p => Near(p.At, p.Kind == PoiKind.Nest ? MurkHabitatTuning.ClearRadius / ReefField.Cell + 1f - reach : p.Radius / ReefField.Cell + 0.5f));
     }
 
     static float Along(Vector2 p, Vector2 a, Vector2 b, out float t)
@@ -111,42 +144,51 @@ public sealed partial class FiniteReef
             float off = Along(p, mouth, centre, out float t);
             if (!chamber && (off > WellTunnel + WellWall || t * length < 1.5f)) continue;
             int i = Index(x, z, y);
-            if (!CanCarve(i) || !CanCarve(i - Plane) || !CanCarve(i + Plane) || _density[i] <= 0.1f || _shopKeep.Contains(i)) return false;
+            if (!CanCarve(i) || !CanCarve(i - Plane) || !CanCarve(i + Plane) || _density[i] <= 0.1f || _keep[i]) return false;
         }
         return true;
     }
 
-    void CarveWell(int band, Vector2 mouth, Vector2 centre, float radius)
+    /// <summary>Before the sky is cut: the chamber and its tunnel (or the overhang alone), roofed and kept from the sky.</summary>
+    void CarveWell(int band)
     {
         int y = band * Steps;
+        var well = _wells[band]!;
+        Vector2 mouth = Cell(well.Mouth), centre = Cell(well.At);
+        float radius = well.Chamber / ReefField.Cell;
         var reach = new Vector2(radius + WellRoof + 1f);
         (int left, int right, int top, int bottom) = TileBounds(Vector2.Min(mouth, centre) - reach, Vector2.Max(mouth, centre) + reach);
         for (int z = top; z <= bottom; z++)
         for (int x = left; x <= right; x++)
         {
             var p = new Vector2(x, z);
-            float round = Vector2.Distance(p, centre) - radius, off = Along(p, mouth, centre, out float t) - WellTunnel;
             int i = Index(x, z, y);
+            float round = Vector2.Distance(p, centre) - radius;
+            if (!well.DeadEnd)
+            {
+                if (round < WellRoof) Roof(i);
+                continue;
+            }
+            float off = Along(p, mouth, centre, out float t) - WellTunnel;
             // (No deeper than a passage: its floor then lies level under her, not in a pit under the middle.)
             float cut = MathF.Max(MathF.Min(round, off), -1.1f) + 0.18f * SdfMath.Noise(new Vector3(x, y, z) / 2.6f, _noiseSeed ^ 0x3e11);
             if (CanCarve(i)) _density[i] = MathF.Min(_density[i], cut);
             // (The mouth's end opens on the reef's own water: roofed from a little way in.)
             if (round < WellRoof || off < WellRoof && t > 0.15f) Roof(i);
         }
-        _wells[band] = new ReefWell(Meters(centre), radius * ReefField.Cell, Meters(mouth), DeadEnd: true);
     }
 
     /// <summary>Rock a step over her plane and under it, and no sky cut down through it.</summary>
     void Roof(int i)
     {
-        _shopKeep.Add(i);
+        _keep[i] = true;
         if (CanCarve(i - Plane)) _density[i - Plane] = MathF.Max(_density[i - Plane], 1.6f);
         // (Thick, so its floor lies on the first sheet under her and her light has something to fall on.)
         if (CanCarve(i + Plane)) _density[i + Plane] = MathF.Max(_density[i + Plane], 4.2f);
     }
 
     /// <summary>No rock takes the chamber: the holed overhang alone, over the water clear of everything else.</summary>
-    void HangWell(int band)
+    ReefWell HungWell(int band)
     {
         const float radius = 2.5f;
         int y = band * Steps, offset = Layer(y);
@@ -170,11 +212,7 @@ public sealed partial class FiniteReef
             if (best is not null) break;
         }
         if (best is not { } centre) throw new InvalidOperationException($"No water for the light spring on depth {band}.");
-        (int left, int right, int top, int bottom) = TileBounds(centre - new Vector2(radius + WellRoof), centre + new Vector2(radius + WellRoof));
-        for (int z = top; z <= bottom; z++)
-        for (int x = left; x <= right; x++)
-            if (Vector2.Distance(new Vector2(x, z), centre) < radius + WellRoof) Roof(Index(x, z, y));
-        _wells[band] = new ReefWell(Meters(centre), radius * ReefField.Cell, Meters(centre), DeadEnd: false);
+        return new ReefWell(Meters(centre), radius * ReefField.Cell, Meters(centre), DeadEnd: false) { Loose = 2 };
     }
 
     /// <summary>After the sky is cut: the round hole through the roof over each spring, shut again a step higher.</summary>

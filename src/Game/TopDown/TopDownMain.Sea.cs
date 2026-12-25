@@ -89,7 +89,8 @@ public partial class TopDownMain
         sea.Fill(map, w);
         var routes = map.Barren ? System.Array.Empty<SeaRoute>() : SeaRoutes.Choose(map, w, start - w, sea.Seed,
             sea.Places.In(w, w + new SVec(map.Size)), sea.Arena,
-            PlaceRules.HasCrabDeal(sea.ReefSeed, sea.Slice),
+            // (A reef level's lies in its own bay: FiniteReef.SetPlaces, 0.432.0.)
+            sea.Finite is null && PlaceRules.HasCrabDeal(sea.ReefSeed, sea.Slice),
             // (A reef level keeps its own pearl clam; now and then, likelier with luck, a guarded second: 0.263.0.)
             guardedPearl: sea.Finite is null || !boss.HasValue && InkDeep.Core.Items.LuckTuning.SecondClam(sea.Seed, sea.Slice, luck),
             spring: sea.Finite?.Well(sea.Slice)?.At);

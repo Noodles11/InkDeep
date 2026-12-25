@@ -399,7 +399,9 @@ public class FiniteOpenSeaTests
         world.Lights.Remove(lamp);
         // (Its crystals, lit now, light it from inside: 0.263.0.)
         Assert.True(world.SecretCrackLight() > 0f);
-        Assert.True(world.Shells.Count >= PlaneWorld.SecretShellMin && world.Shells.Count <= PlaneWorld.SecretShellMax, $"{world.Shells.Count} shells: {string.Join(",", world.Shells.Select(s => s.Kind))}");
+        // (Her dash in may already have swept some up, each a Cowrie.)
+        int shells = world.Shells.Count + world.Stats.ShellsCollected;
+        Assert.True(shells >= PlaneWorld.SecretShellMin && shells <= PlaneWorld.SecretShellMax, $"{shells} shells ({world.Stats.ShellsCollected} taken): {string.Join(",", world.Shells.Select(s => s.Kind))}");
         Assert.True(PlaneWorld.SecretShellMax <= 8);
         Assert.All(world.Shells, s => Assert.True(room.Contains(s.Position + origin)));
         Assert.Empty(world.Pearls);

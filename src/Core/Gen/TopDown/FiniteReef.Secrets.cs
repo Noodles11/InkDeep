@@ -56,11 +56,24 @@ public sealed partial class FiniteReef
             // over a pocket whose own layer is rock enough, and a last raises a small round outcrop of rock in open water
             // to hold it.
             var candidates = SecretCandidates(y);
-            if (TryPlaceSecret(band, y, candidates, rolls, relaxed: false) || TryPlaceSecret(band, y, candidates, rolls, relaxed: true)
-                || TryPlaceSecret(band, y, candidates, rolls, relaxed: true, thicken: true)) continue;
-            RaiseSecretRock(band, y, rolls);
+            // (0.432.0) First of all in the rock between two or three rooms.
+            var between = candidates.Where(c => Between(band, c.Outside + 4f * c.Inward)).ToList();
+            int loose = 0;
+            foreach (var here in new[] { between, candidates })
+            {
+                if (TryPlaceSecret(band, y, here, rolls, relaxed: false) || TryPlaceSecret(band, y, here, rolls, relaxed: true)
+                    || TryPlaceSecret(band, y, here, rolls, relaxed: true, thicken: true)) break;
+                loose++;
+            }
+            if (loose == 2) RaiseSecretRock(band, y, rolls);
+            if (loose > 0 && _secrets[band] is not null) _places[band] = _places[band].SkipLast(1).Append(_places[band][^1] with { Loose = loose }).ToArray();
         }
     }
+
+    /// <summary>Whether the rock round a chamber's middle parts two rooms or more (all of the last depth is one).</summary>
+    bool Between(int band, Vector2 centre) =>
+        _topology[band] is not { } reef || reef.RoomsNear(centre - new Vector2(MinCellX, MinCellZ), SecretReach).Count >= 2;
+    const float SecretReach = 6.5f;
 
     List<(Vector2 Outside, Vector2 Inward)> SecretCandidates(int y)
     {
@@ -205,10 +218,10 @@ public sealed partial class FiniteReef
         return true;
     }
 
-    /// <summary>Room for it: away from her start, the shafts, the band's places and landmarks (relaxed: nearer, 0.262.0).</summary>
+    /// <summary>Room for it: away from her start, the shafts and the band's places (relaxed: nearer, 0.262.0).</summary>
     bool SecretSpace(ReefSecret secret, int band, bool relaxed = false)
     {
-        float start = relaxed ? 10f : 14f, shaftGap = relaxed ? 9f : 13f, placeGap = relaxed ? 8f : 9f, siteGap = relaxed ? 9f : 15f;
+        float start = relaxed ? 10f : 14f, shaftGap = relaxed ? 9f : 13f, placeGap = relaxed ? 8f : 9f;
         if (Vector2.DistanceSquared(secret.Outside, Start(band)) < start * start) return false;
         if (band == Bands && Vector2.DistanceSquared(secret.Centre, Boss) < (RunFinale.Radius + 7f) * (RunFinale.Radius + 7f)) return false;
         bool NearShaft(Vector2 shaft) => Vector2.DistanceSquared(secret.Centre, shaft) < shaftGap * shaftGap;
@@ -223,8 +236,6 @@ public sealed partial class FiniteReef
             float apart = place.Radius + placeGap;
             if (Vector2.DistanceSquared(secret.Centre, place.At) < apart * apart) return false;
         }
-        foreach (var site in BiomeLandmarks(band))
-            if (Vector2.DistanceSquared(secret.Centre, site.At) < siteGap * siteGap) return false;
         return true;
     }
 

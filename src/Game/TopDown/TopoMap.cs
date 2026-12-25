@@ -280,7 +280,7 @@ public partial class TopoMap : Control
             var poi = map.Pois[i];
             // (A dive-anywhere level's exit is no place to show: LevelMap.Shown.)
             if (!map.Shown(poi)) continue;
-            bool shown = Visited.Contains(i) || Landmarks && poi.Kind is not (PoiKind.Secret or PoiKind.CrabDeal or PoiKind.Relic);
+            bool shown = Visited.Contains(i) || Landmarks && poi.Kind is not (PoiKind.Secret or PoiKind.CrabDeal or PoiKind.Relic or PoiKind.Nest);
             if (!shown) continue;
             Vector2 p = P(poi.Position);
             if (poi.Kind is PoiKind.Exit or PoiKind.Hole && ShowDetail)

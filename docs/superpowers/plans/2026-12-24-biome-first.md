@@ -51,10 +51,10 @@ in place of `CarveGraph`. `KeepRockInView` leaves the Abyss alone.
 
 **Task 6. Where two meet.** The first biome keeps its channels, the second brings its walls, pillars and growth.
 
-**Task 7. Everything standing on it.** Springs, shops, clams, secrets, kelp, sky openings and streaming still find their
+**Task 7. Everything standing on it.** (Done 2026-12-25; stage 4 replaced its place rules.) Springs, shops, clams, secrets, kelp, sky openings and streaming still find their
 places. The full suite, 32 seeds; generation under 600 ms (315 ms today).
 
-**Task 8. In the game.** Captures of all seven, frame time in the Abyss, version, GAME.md §4, BIOMES part of the documents.
+**Task 8. In the game.** (Done 2026-12-25.) Captures of all seven, frame time in the Abyss, version, GAME.md §4, BIOMES part of the documents.
 
 ## What is most likely to go wrong
 

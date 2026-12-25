@@ -37,6 +37,8 @@ public static class Codex
             "One clam at each reef depth holds a pearl. Other clams may open to let a Murkling out."),
         E("place:CrabDeal", CodexSection.Places, "Crab Deal", "The crab always wins. Usually.",
             "A crab that trades its own pearls, found nowhere else, for a cut of you."),
+        E("place:Nest", CodexSection.Places, "Elite's nest", "The water bends round it.",
+            "A large room with few ways in, stained with ink. An elite Murkling sleeps there: one on every depth from the second to the tenth."),
         E("place:LeakCave", CodexSection.Places, "Leak cave", "Where the ink comes in.",
             "A cave around a leak of the corruption. Seal the leak with your light."),
         E("place:Haven", CodexSection.Places, "Haven", "Nothing harms you here.",

@@ -32,14 +32,19 @@ public sealed class BiomeStructure
     /// <summary>The middle of the area, its longer axis and how far it reaches along and across that.</summary>
     readonly Vector2 _centre, _long, _half;
     readonly int _cells;
+    /// <summary>The spots its biome is known by: a clearing, the keel's ends, the middle court, the largest grottos, a cluster's last
+    /// caves, the void's hollows. Its landmark stands at one.</summary>
+    readonly List<Vector2> _features = new();
     /// <summary>How rough the biome's walls are (a share of the rock's grain).</summary>
     float _rough = 1f;
 
-    /// <summary>A biome's map: `area` row by row, `width` cells to the row; `sites` in the map's own cells.</summary>
-    public static float[] Plan(string biome, bool[] area, int width, IReadOnlyList<Vector2> sites, ulong seed)
+    /// <summary>A biome's map: `area` row by row, `width` cells to the row; `sites` in the map's own cells. `features` takes
+    /// each biome's own spots.</summary>
+    public static float[] Plan(string biome, bool[] area, int width, IReadOnlyList<Vector2> sites, ulong seed, List<(string Biome, Vector2 At)>? features = null)
     {
         var plan = new BiomeStructure(area, width, new Rng(seed).Stream(biome));
         plan.Shape(biome);
+        features?.AddRange(plan._features.Select(f => (biome, f)));
         return plan.Finish(sites, _ => biome != "abyss");
     }
 
@@ -48,13 +53,15 @@ public sealed class BiomeStructure
     /// in the first). Round the border the first's channels run on into the second, and the second's walls and pillars
     /// stand in the first's wide water, the fewer the farther out: a wreck in kelp, courts broken off into the void.
     /// </summary>
-    public static float[] Plan(string first, string second, float[] past, bool[] area, int width, IReadOnlyList<Vector2> sites, ulong seed)
+    public static float[] Plan(string first, string second, float[] past, bool[] area, int width, IReadOnlyList<Vector2> sites, ulong seed,
+        List<(string Biome, Vector2 At)>? features = null)
     {
         var rng = new Rng(seed);
         BiomeStructure Part(string biome, float side)
         {
             var part = new BiomeStructure(area.Select((a, i) => a && past[i] * side < Meeting).ToArray(), width, rng.Stream(biome));
             part.Shape(biome);
+            features?.AddRange(part._features.Select(f => (biome, f)));
             return part;
         }
         BiomeStructure one = Part(first, 1f), two = Part(second, -1f), both = new(area, width, rng.Stream("border"));
@@ -182,7 +189,11 @@ public sealed class BiomeStructure
                 cut = MathF.Max(cut, (u > 0f ? ends[lane + lanes].Fore : ends[lane + lanes].Aft) - _edge[Index(p)]);
             return cut;
         }, _centre, reach);
-        foreach (var clearing in Scatter(2 + _cells / 3500, 24f, 0.62f)) Round(clearing, new Vector2(_rng.Range(8f, 11f), _rng.Range(4.6f, 5.8f)), bearing);
+        foreach (var clearing in Scatter(2 + _cells / 3500, 24f, 0.62f))
+        {
+            Round(clearing, new Vector2(_rng.Range(8f, 11f), _rng.Range(4.6f, 5.8f)), bearing);
+            _features.Add(clearing);
+        }
     }
 
     /// <summary>Shipwreck Graveyard: one long straight keel, ribs off both sides like a hull's, square holds.</summary>
@@ -194,6 +205,7 @@ public sealed class BiomeStructure
         float length = _half.X * 0.93f, beam = _half.Y * 0.86f, pitch = _rng.Range(8f, 9.2f);
         Vector2 At(float u, float v) => _centre + keel * u + side * v;
         Passage(At(-length, 0f), At(length, 0f), 2.9f, 2.9f);
+        _features.AddRange([At(-length, 0f), At(length, 0f)]);
         for (float u = -length + _rng.Range(5f, 8f); u < length - 4f; u += pitch)
             foreach (int hand in new[] { -1, 1 })
             {
@@ -291,6 +303,7 @@ public sealed class BiomeStructure
             }
         }
         Hollow(_centre, court);
+        _features.Add(_centre);
         Pillar(_centre, 2f);
         Mirrored(court * 0.55f, court * 0.55f, at => Pillar(at, 0.8f));
     }
@@ -307,6 +320,7 @@ public sealed class BiomeStructure
                 if (rooms.Any(o => Vector2.Distance(o.At, at) < o.Radius + radius + 1.7f) || !Fits(at, radius)) continue;
                 rooms.Add((at, radius));
             }
+        _features.AddRange(rooms.Take(3).Select(o => o.At));
         foreach (var (at, radius) in rooms) Round(at, new Vector2(radius), k: 0.25f);
         foreach (var (a, b) in Web(rooms.Select(o => o.At).ToList(), 0.3f, (a, b) => rooms[a].Radius + rooms[b].Radius))
             Passage(rooms[a].At, rooms[b].At, Core, Core, k: 0.25f);
@@ -344,6 +358,7 @@ public sealed class BiomeStructure
             caves.Add((at, radius));
             Passage(from, at, Core, Core, k: 0.4f);
             Round(at, new Vector2(radius, radius * 0.86f), angle, k: 0.4f);
+            if (left <= 1) _features.Add(at);
             if (left == 0) return;
             Branch(at, angle + _rng.Range(0.3f, 0.9f), left - 1);
             if (_rng.NextFloat() < 0.7f) Branch(at, angle - _rng.Range(0.3f, 0.9f), left - 1);
@@ -358,8 +373,11 @@ public sealed class BiomeStructure
         Vector2 At(Vector2 unit) => _centre + _long * (unit.X * _half.X) + Turned(_long) * (unit.Y * _half.Y);
         // The void: three great hollows run together, off its middle.
         for (int i = 0; i < 3; i++)
-            Round(At(Unit(turn + i * MathF.Tau / 3f) * _rng.Range(0.18f, 0.34f)), _half * new Vector2(_rng.Range(0.46f, 0.6f), _rng.Range(0.48f, 0.62f)),
-                bearing + _rng.Range(-0.4f, 0.4f), k: 3f);
+        {
+            var hollow = At(Unit(turn + i * MathF.Tau / 3f) * _rng.Range(0.18f, 0.34f));
+            Round(hollow, _half * new Vector2(_rng.Range(0.46f, 0.6f), _rng.Range(0.48f, 0.62f)), bearing + _rng.Range(-0.4f, 0.4f), k: 3f);
+            _features.Add(hollow);
+        }
         int clefts = 5 + _cells / 1500;
         for (int i = 0; i < clefts; i++)
         {
@@ -619,7 +637,7 @@ public sealed class BiomeStructure
     }
 
     /// <summary>Lets distances run on over a grid: across a step and a corner's √2.</summary>
-    static void Spread(float[] far, int across, float step)
+    internal static void Spread(float[] far, int across, float step)
     {
         float corner = 1.4142f * step;
         void Nearer(int i, int n, float further) => far[i] = MathF.Min(far[i], far[n] + further);

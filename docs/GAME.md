@@ -205,7 +205,8 @@ The seeded openings form patches. The generator preserves existing dive shafts a
   through the water, and murklings bud out of it (ADVENTURE §4). Sealing it with her light opens every hole of the reef, sends
   a wave of light out that dissolves the ink and briefly shows the corrupted it touches. (The game's levels place no
   leaks: its murklings come out of the dark, §14. The sim keeps the leak for its tests.)
-- **Its places** include shops, shell caches, Crab Deals, clams, dive shafts and secret chambers.
+- **Its places** include shops, shell caches, Crab Deals, clams, elites' nests, dive shafts and secret chambers. Each stands where
+  the reef's own rooms and passages call for it, and has a clue in the water near it (0.432.0, BIOMES.md "Where its places are").
 - **Secret chambers** (0.211.0) are seeded pockets carved after the reef, shafts and other landmarks are set.
   A depth can hold one wherever solid rock backs onto a swimmable wall; since 0.262.0 every depth holds one (where none
   fits it may stand nearer the depth's places, under a thickened roof and floor, or in a small outcrop of rock raised
@@ -489,8 +490,9 @@ emptied, it is freed, leaving a core of light.
   another teleport (0.221.0).
 - **Elites** (0.358.0, `PlaneElites.cs`, in place of the bosses of Depths 1–10): any Murkling may come out elite as it
   is made (not primes, their pieces, a split one's pieces, turned fish or division daughters; never on Depth 11), on
-  its own random stream so the levels stay the same. The chance is 3% on Depth 1, 12% on Depth 2 and 3.5% more a depth
-  to 40% on Depth 10, × (1 + ¼ the danger step), at most 60%. An elite has one modifier; a second with 25% (Depth 1)
+  its own random stream so the levels stay the same. The chance is 1.5% on Depth 1, 6% on Depth 2 and 1.75% more a
+  depth to 20% on Depth 10, × (1 + ¼ the danger step) (0.432.0, half of what it was). Every depth from the second to the
+  tenth has one **nest**, a large room where an elite sleeps for certain; broken, it does not come back. An elite has one modifier; a second with 25% (Depth 1)
   to 45% (Depth 10) × the same danger factor (at most 70%), each further one half as likely, four at most. They are
   drawn without repeats from ten: **Armoured** (meter × 3), **Cruel** (hits × 3), **Swift** (swims × 1.6, winds up and
   throws ÷ 1.6), **Tiny** (body × 0.6, same meter and hit), **Vengeful** (a ring of 6 ink drops on each hit of hers,
@@ -856,6 +858,11 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.432.0, places by topology.** Each place stands where the reef's rooms and passages call for it: the clam at a far
+  dead end, the shop off a busy junction, the spring on a quiet branch in the middle, the crab in a bay by the rim, a secret
+  chamber in the rock between rooms, a landmark at its biome's own feature. Every depth from 2 to 10 has an elite's nest;
+  elites elsewhere are half as common. Near a place its clue lies in the water: nacre, shells, ink stains, scratches. Where
+  two biomes lie below, a depth's funnels lead to both. (BIOMES.md "Where its places are", §6 Elites.)
 - **0.431.0, every biome has a shape.** The reef's generator is turned round: footprint, then biomes, then shafts, then the
   water of each depth cut in its biome's own shape, then rock and places. A biome is known from the minimap alone
   (BIOMES.md): bays, kelp channels, a wreck's keel and ribs, mirrored courts, round grottos, branching caves, one great void.

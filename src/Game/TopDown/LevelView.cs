@@ -95,6 +95,7 @@ public partial class LevelView : Node3D
         PoiKind.CurseDen => new Color(1f, 0.25f, 0.25f),       // red
         PoiKind.Secret => new Color(0.7f, 0.4f, 1f),           // violet (no beacon)
         PoiKind.CrabDeal => new Color(0.95f, 0.4f, 0.3f),      // crab red (no beacon)
+        PoiKind.Nest => new Color(0.6f, 0.42f, 0.9f),          // the elites' violet (no beacon)
         PoiKind.Exit => new Color(1f, 0.55f, 0.15f),           // orange (the Crack, the way down)
         PoiKind.ShellCache => new Color(0.3f, 0.9f, 0.85f),    // teal (the treasure pool's colour)
         PoiKind.Shrine => new Color(1f, 0.92f, 0.72f),         // her warm light
@@ -1823,6 +1824,7 @@ public partial class LevelView : Node3D
         PoiKind.TreasureCave => "Clam",
         PoiKind.CurseDen => "Curse den",
         PoiKind.CrabDeal => "Crab's Deal",
+        PoiKind.Nest => "Elite's nest",
         PoiKind.Shrine => "Light shrine",
         PoiKind.Exit or PoiKind.Hole => "Blue hole",
         _ => kind.ToString(),

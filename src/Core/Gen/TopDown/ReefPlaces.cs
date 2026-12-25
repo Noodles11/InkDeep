@@ -10,6 +10,8 @@ public sealed record ReefPlace(PoiKind Kind, Vector2 At, float Radius)
 {
     /// <summary>A carved chamber's outward direction toward its entrance.</summary>
     public Vector2? Facing { get; init; }
+    /// <summary>Where its rule let it stand (0.432.0): 0 as the rule says, 1 by the looser rule, 2 wherever there was room.</summary>
+    public int Loose { get; init; }
 }
 
 /// <summary>

@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using InkDeep.Core.Run;
 
 namespace InkDeep.Core.Gen.TopDown;
 
-public readonly record struct BiomeLandmarkSite(Vector2 At, BiomeLandmarkDefinition Definition);
+/// <summary>A biome's landmark; Loose as ReefPlace.Loose.</summary>
+public readonly record struct BiomeLandmarkSite(Vector2 At, BiomeLandmarkDefinition Definition, int Loose = 0);
 
 public sealed partial class FiniteReef
 {
@@ -14,7 +16,13 @@ public sealed partial class FiniteReef
     public IReadOnlyList<BiomeLandmarkSite> BiomeLandmarks(int band) =>
         _habitatLandmarks[band] ?? Array.Empty<BiomeLandmarkSite>();
 
-    readonly record struct LandmarkCandidate(Vector2 At, int Band, float Score);
+    readonly record struct LandmarkCandidate(Vector2 At, int Band, float Score, int Loose);
+
+    /// <summary>A landmark stands this near its biome's own feature (metres): the keel's end, the middle court, the largest grotto
+    /// (BiomeStructure). Twice as far by the looser rule.</summary>
+    const float ByFeature = 14f;
+    /// <summary>How near the depth's other places it may stand where there is no other room (a share of the usual distance).</summary>
+    const float Crowded = 0.65f;
 
     void PlanBiomeLandmarks(BiomeLayout layout, ulong seed)
     {
@@ -33,16 +41,18 @@ public sealed partial class FiniteReef
                 var at = new Vector2(x, z) * ReefField.Cell;
                 var blend = layout.At(at, band);
                 var biome = blend.Dominant;
-                if (!candidates.TryGetValue(biome.Id, out var sites) || !LandmarkApart(at, band)) continue;
+                if (!candidates.TryGetValue(biome.Id, out var sites) || !LandmarkApart(at, band, Crowded)) continue;
+                bool apart = LandmarkApart(at, band);
 
                 // Favor a sheltered wall in a wide passage and a site well inside its own habitat.
                 bool sheltered = Sample(x - 4, z, y) >= 0f || Sample(x + 4, z, y) >= 0f
                     || Sample(x, z - 4, y) >= 0f || Sample(x, z + 4, y) >= 0f;
                 float core = MathF.Max(1f - blend.SecondWeight, blend.SecondWeight);
+                float feature = _features[band].Where(f => f.Biome == biome.Id).Select(f => Vector2.Distance(f.At, at)).DefaultIfEmpty(4f * ByFeature).Min();
                 uint roll = LandmarkRoll(seed, x, z, band);
-                float score = 2f * core + (sheltered ? 1f : 0f)
-                    - MathF.Abs(band - biome.PreferredDepth) * 0.1f + (roll >> 8) * (1f / (1 << 24));
-                sites.Add(new LandmarkCandidate(at, band, score));
+                float score = -MathF.Max(feature, 6f) / 4f + 2f * core + (sheltered ? 1f : 0f)
+                    - MathF.Abs(band - biome.PreferredDepth) * 0.1f + (roll >> 8) * (1f / (1 << 24)) - (apart ? 0f : 100f);
+                sites.Add(new LandmarkCandidate(at, band, score, !apart ? 2 : feature <= ByFeature ? 0 : feature <= 2f * ByFeature ? 1 : 2));
             }
         }
 
@@ -58,7 +68,7 @@ public sealed partial class FiniteReef
                     if (placed[candidate.Band] is { } existing &&
                         existing.Exists(o => Vector2.Distance(o.At, candidate.At)
                             < (o.Definition.Kind == definition.Kind ? PlaceRules.SameKindApart : 18f))) continue;
-                    (placed[candidate.Band] ??= new List<BiomeLandmarkSite>()).Add(new(candidate.At, definition));
+                    (placed[candidate.Band] ??= new List<BiomeLandmarkSite>()).Add(new(candidate.At, definition, candidate.Loose));
                     break;
                 }
             }
@@ -78,19 +88,18 @@ public sealed partial class FiniteReef
             && Sample(x, z - 2, y) < 0f && Sample(x, z + 2, y) < 0f;
     }
 
-    bool LandmarkApart(Vector2 at, int band)
+    bool LandmarkApart(Vector2 at, int band, float share = 1f)
     {
-        if (Vector2.DistanceSquared(at, Start(band)) < 14f * 14f) return false;
+        if (Vector2.Distance(at, Start(band)) < 14f * share) return false;
         foreach (var shaft in DiveSites(band))
-            if (Vector2.DistanceSquared(at, shaft) < 13f * 13f) return false;
+            if (Vector2.Distance(at, shaft) < 13f * share) return false;
         if (band > 1)
             foreach (var shaft in DiveSites(band - 1))
-                if (Vector2.DistanceSquared(at, shaft) < 13f * 13f) return false;
-        if (Well(band) is { } well && Vector2.DistanceSquared(at, well.At) < (well.Chamber + 5f) * (well.Chamber + 5f)) return false;
+                if (Vector2.Distance(at, shaft) < 13f * share) return false;
+        if (Well(band) is { } well && Vector2.Distance(at, well.At) < well.Chamber + 5f * share) return false;
         foreach (var poi in Places(band))
         {
-            float space = poi.Radius + 5f;
-            if (Vector2.DistanceSquared(at, poi.At) < space * space) return false;
+            if (Vector2.Distance(at, poi.At) < poi.Radius + 5f * share) return false;
         }
         return true;
     }
