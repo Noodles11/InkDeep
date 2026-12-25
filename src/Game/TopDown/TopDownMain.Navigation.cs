@@ -139,7 +139,7 @@ public partial class TopDownMain
         mini.BiomeTitle = region;
         // (Where she is stays bottom left: her habitat, her depth.)
         if (region.Length != 0) _hud.KeepTitle(region, here);
-        if (!_hud.Diving && !_map.FinalArena && _map.BiomeAt(_world.Player.Position) is var biome && _biomesTold.Add(biome)) _hud.Tell(BiomeRuleView.Hint(biome));
+        if (!_hud.Diving && _map.BiomeAt(_world.Player.Position) is var biome && _biomesTold.Add(biome)) _hud.Tell(_map.FinalArena ? null : BiomeRuleView.Hint(biome));
         _seaReview.HereTitle = $"{here} · {region}";
         Track(mini);
         Track(_seaFull.ChartView);

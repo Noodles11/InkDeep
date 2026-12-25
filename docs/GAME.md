@@ -876,7 +876,8 @@ and the tests that only tested the dive's rules with them. See **0.156.0** below
 
 - **0.435.0, solid things on the page.** Clams, crabs, wrecks' holds and receivers have a form out of her light, in the
   greys of the e-ink, and their own colour in it; they were black blots. A rare dive that could not be built (no room for a
-  depth's light spring in one of its tries) now is. (ART-LOOKS.md, "E-ink".)
+  depth's light spring in one of its tries) now is. Depth 11 no longer keeps the last biome's rule under its name.
+  (ART-LOOKS.md, "E-ink".)
 - **0.434.0, the funnel is a window down.** A way down is 9 m wide and shows the depth it leads to: the rock round her
   landing, and in her light, by the side she shines from, the biome's shape, the tracks of its creatures, how dangerous it
   is, or something rare near the landing. All of it is true of that depth. Nothing loose drifts over a funnel any more, and
