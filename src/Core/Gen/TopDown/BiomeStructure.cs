@@ -39,12 +39,12 @@ public sealed class BiomeStructure
     float _rough = 1f;
 
     /// <summary>A biome's map: `area` row by row, `width` cells to the row; `sites` in the map's own cells. `features` takes
-    /// each biome's own spots.</summary>
-    public static float[] Plan(string biome, bool[] area, int width, IReadOnlyList<Vector2> sites, ulong seed, List<(string Biome, Vector2 At)>? features = null)
+    /// each biome's own spots, with the way its area is longest (an Atlantis is mirrored along and across it).</summary>
+    public static float[] Plan(string biome, bool[] area, int width, IReadOnlyList<Vector2> sites, ulong seed, List<(string Biome, Vector2 At, Vector2 Along)>? features = null)
     {
         var plan = new BiomeStructure(area, width, new Rng(seed).Stream(biome));
         plan.Shape(biome);
-        features?.AddRange(plan._features.Select(f => (biome, f)));
+        features?.AddRange(plan._features.Select(f => (biome, f, plan._long)));
         return plan.Finish(sites, _ => biome != "abyss");
     }
 
@@ -54,14 +54,14 @@ public sealed class BiomeStructure
     /// stand in the first's wide water, the fewer the farther out: a wreck in kelp, courts broken off into the void.
     /// </summary>
     public static float[] Plan(string first, string second, float[] past, bool[] area, int width, IReadOnlyList<Vector2> sites, ulong seed,
-        List<(string Biome, Vector2 At)>? features = null)
+        List<(string Biome, Vector2 At, Vector2 Along)>? features = null)
     {
         var rng = new Rng(seed);
         BiomeStructure Part(string biome, float side)
         {
             var part = new BiomeStructure(area.Select((a, i) => a && past[i] * side < Meeting).ToArray(), width, rng.Stream(biome));
             part.Shape(biome);
-            features?.AddRange(part._features.Select(f => (biome, f)));
+            features?.AddRange(part._features.Select(f => (biome, f, part._long)));
             return part;
         }
         BiomeStructure one = Part(first, 1f), two = Part(second, -1f), both = new(area, width, rng.Stream("border"));

@@ -354,6 +354,8 @@ public sealed class LevelMap
     public bool Barren => SilentApproach || FinalArena;
     internal FiniteReef? Reef { get; set; }
     internal int ReefBand { get; set; }
+    /// <summary>The reef's own seed (its kelp's groves grow by it).</summary>
+    public ulong ReefSeed { get; internal set; }
     /// <summary>The simulation window's corner in reef metres, used to read local biomes.</summary>
     public Vector2 SeaOrigin { get; set; }
     public bool FiniteReef => Reef is not null;

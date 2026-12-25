@@ -56,7 +56,7 @@ public sealed class KelpForestTests
     public void The_forest_grows_in_groves_with_clearings_between_them()
     {
         int forest = 0, grove = 0;
-        uint seed = (uint)(Seed ^ 0x6B31F00Du);
+        uint seed = KelpForest.Groves(Seed);
         for (float x = -140f; x < 140f; x += 3f)
         for (float z = -110f; z < 110f; z += 3f)
         {

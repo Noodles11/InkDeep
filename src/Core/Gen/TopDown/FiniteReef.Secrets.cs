@@ -58,8 +58,11 @@ public sealed partial class FiniteReef
             var candidates = SecretCandidates(y);
             // (0.432.0) First of all in the rock between two or three rooms.
             var between = candidates.Where(c => Between(band, c.Outside + 4f * c.Inward)).ToList();
-            int loose = 0;
-            foreach (var here in new[] { between, candidates })
+            // (0.433.0) In Lost Atlantis, of those, where the court's symmetry wants a room.
+            var twins = Twins(band).ToList();
+            var twin = between.Where(c => twins.Any(t => Vector2.Distance(t, c.Outside + 4f * c.Inward) <= TwinReach)).ToList();
+            int loose = -1;
+            foreach (var here in new[] { twin, between, candidates })
             {
                 if (TryPlaceSecret(band, y, here, rolls, relaxed: false) || TryPlaceSecret(band, y, here, rolls, relaxed: true)
                     || TryPlaceSecret(band, y, here, rolls, relaxed: true, thicken: true)) break;

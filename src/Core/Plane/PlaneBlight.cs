@@ -878,7 +878,7 @@ public sealed partial class PlaneWorld
     LightEmitter? SeekLight(Vector2 at, float scan = LightTuning.Scan, bool blind = false) =>
         LightQuery.Brightest(Lights.All, at, scan, LightTuning.Threshold, LineOfSight, Unseen || blind || Run.Loadout.Flags.Contains("infrared") ? e => e.Owner == Her : null, seen: true);
 
-    float MurkSwimSpeed(Murkling m) => (BlightTuning.MurkSpeed + BlightTuning.MurkSpeedPerMenace * Menace) * PaceOf(m);
+    public float MurkSwimSpeed(Murkling m) => (BlightTuning.MurkSpeed + BlightTuning.MurkSpeedPerMenace * Menace) * PaceOf(m) * SporeDrag(m.Position);
 
     /// <summary>
     /// A basic murkling (docs/LIGHT-AND-GRAPH.md §3.1): it holds still and scans the lights every ScanEvery;

@@ -260,6 +260,23 @@ public partial class HudView : Control
         _subtitle = subtitle;
     }
 
+    /// <summary>(0.433.0) A line under her biome's name as she first comes into it: what it asks of her (null: nothing).</summary>
+    public void Tell(string? line)
+    {
+        _told = line ?? "";
+        _toldAge = 0f;
+    }
+
+    const float ToldStay = 8f, ToldOut = 1.2f;
+    string _told = "";
+    float _toldAge = 99f;
+
+    void DrawTold(Font font)
+    {
+        float a = Mathf.Min(_toldAge / TitleIn, 1f) * Mathf.Clamp(1f - (_toldAge - ToldStay) / ToldOut, 0f, 1f);
+        if (a > 0.01f && _told.Length != 0) Outlined(font, new Vector2(30f, Size.Y - 10f), _told, 17, VisualStudy.Paper with { A = 0.92f * a }, a);
+    }
+
     /// <summary>The title card, top centre: the name large, where it is small above it, both outlined; no box.</summary>
     void DrawTitle(Font font)
     {
@@ -370,6 +387,7 @@ public partial class HudView : Control
         }
         else _activePearl.Visible = false;
         _titleAge += dt;
+        _toldAge += dt;
         // (In the Lantern look the level's title shows bottom left for a while after she arrives, then fades, 0.282.0; it
         // comes back under the ink overlay, DrawTitle.)
         _titleShown = _titleAge < TitleIn ? _titleAge / TitleIn : _titleAge < TitleIn + TitleStay ? 1f : Mathf.Max(0f, 1f - (_titleAge - TitleIn - TitleStay) / TitleOut);
@@ -678,6 +696,7 @@ public partial class HudView : Control
         var at = new Vector2(Margin, Size.Y - Margin - 4f);
 
         DrawTitle(font);
+        DrawTold(font);
         // (What sits at the top comes in from above as the HUD arrives.)
         DrawSetTransform(Arriving(LumenBar.GetCenter(), Size, _arrive));
         // The run's clock, with its setting on: small and faint, top left.

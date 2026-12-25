@@ -204,6 +204,8 @@ public sealed partial class PlaneWorld
             if (s.PendingObstacle is { } hit) s.PendingObstacle = (hit.From - by, hit.At - by);
         }
         foreach (var c in Clouds) c.Position -= by;
+        foreach (var s in Spores) s.Position -= by;
+        foreach (var p in Posts) p.At -= by;
         foreach (var poi in Map.Pois) poi.Position -= by;
         foreach (var c in Clams) c.Position -= by;
         foreach (var q in Pearls) q.Position -= by;

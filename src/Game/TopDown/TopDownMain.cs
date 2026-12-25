@@ -141,6 +141,7 @@ public partial class TopDownMain : Node3D
     SpeckView _specks = null!;
     WayDownView _wayDown = null!;
     PlaceClueView _clues = null!;
+    BiomeRuleView _biomeRules = null!;
     LostSwarmView _swarm = null!;
     /// <summary>The dive won: how long its end has played (s; the summary waits for it).</summary>
     float _ending;
@@ -639,6 +640,7 @@ public partial class TopDownMain : Node3D
         AddChild(_specks);
         AddChild(_wayDown = new WayDownView());
         AddChild(_clues = new PlaceClueView());
+        AddChild(_biomeRules = new BiomeRuleView());
         AddChild(_swarm = new LostSwarmView());
         await Breathe();
         _flora = new FloraView();
@@ -2444,6 +2446,8 @@ public partial class TopDownMain : Node3D
             "biome-site" => BiomeSiteArrival(),
             // By a habitat's landmark of that kind (biome-site=SunkenTreasury: captures of its habitat).
             _ when where is { } w2 && w2.StartsWith("biome-site=") => BiomeSiteArrival(w2["biome-site=".Length..]),
+            // By the Spore Grottos' nearest cap.
+            "spore" => _world.Spores.OrderBy(s => System.Numerics.Vector2.Distance(s.Position, _map.Start.Position)).Select(s => (System.Numerics.Vector2?)(s.Position - new System.Numerics.Vector2(0f, 3f))).FirstOrDefault(),
             // Before the charge stone nearest her start, a few metres out from its wall.
             "charge" => _world.ChargeStones.OrderBy(c => System.Numerics.Vector2.Distance(c.Position, _map.Start.Position)).Select(c => (System.Numerics.Vector2?)(c.Position + c.Out * 3f)).FirstOrDefault(),
             // Over a reef's holes left to right (hole0 the leftmost), or a few metres south of one (rim0…).
@@ -3575,6 +3579,7 @@ public partial class TopDownMain : Node3D
         Guard("specks", () => _specks.Sync(_world));
         Guard("way down", () => _wayDown.Sync(_world, Sea, _seaW, _camera.Camera, dt));
         Guard("place clues", () => _clues.Sync(_world, Sea, _seaW, _swells, dt));
+        Guard("biome rules", () => _biomeRules.Sync(_world, _seaW, dt));
         Guard("lost swarm", () => _swarm.Sync(_world, Sea, _seaW, _camera.Camera, _seed.Value, Crossover.DepthOf(_id), _bell.Beats, dt));
         Guard("flora", () => _flora.Sync(_world, dt));
         Guard("pockets", () => _pockets.Sync(_world, dt));

@@ -202,6 +202,7 @@ public sealed class OpenSea
     {
         map.Reef = Finite;
         map.ReefBand = Slice;
+        map.ReefSeed = ReefSeed;
         map.SeaOrigin = origin;
         if (!keepKelp) map.Kelp.Clear();
         // The simulation's template shafts stay off the map. The sea handles dives in world coordinates.

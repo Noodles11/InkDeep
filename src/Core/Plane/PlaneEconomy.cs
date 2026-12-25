@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using InkDeep.Core.Gen.TopDown;
 using InkDeep.Core.Items;
+using InkDeep.Core.Run;
 
 namespace InkDeep.Core.Plane;
 
@@ -133,6 +134,7 @@ public sealed partial class PlaneWorld
             _ => (0, 0),
         });
         int count = min + (max > min ? rng.Int(max - min + 1) : 0);
+        if (poi.Kind == PoiKind.ShellCache && Map.BiomeAt(poi.Position) == Biome.SunkenRuins) count = (int)MathF.Round(count * HabitatTuning.ShoalCache);
         // Pirate's Doubloon: shell caches hold half as many again.
         if (poi.Kind == PoiKind.ShellCache && Run.Loadout.Flags.Contains("richCaches")) count = (int)MathF.Round(count * PlaneEconomyTuning.RichCaches);
         for (int i = 0; i < count; i++)

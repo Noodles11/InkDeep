@@ -65,7 +65,15 @@ public partial class TopDownMain
         SetSeaReview(false);
         if (!UsesSeaChart) return;
         _chart.Mark(_map.Start.Position + ChartOrigin, ChartPlace.Arrival);
+        // (0.433.0) The Abyss's pillars are her bearings: charted from her arrival, the open dark round them not.
+        _biomesTold.Clear();
+        if (Sea is not { Finite: { } abyss } depth || _map.FinalArena) return;
+        var rock = abyss.Contour(depth.Slice);
+        foreach (var (at, radius) in abyss.Pillars(depth.Slice)) _chart.Observe(at, p => rock.At(p, opened: false) < 0f, radius + 2f);
     }
+
+    /// <summary>The biomes of this depth whose rule she has been told (BiomeRuleView.Hint).</summary>
+    readonly HashSet<Biome> _biomesTold = new();
 
     void SetSeaReview(bool open, bool chart = true)
     {
@@ -131,6 +139,7 @@ public partial class TopDownMain
         mini.BiomeTitle = region;
         // (Where she is stays bottom left: her habitat, her depth.)
         if (region.Length != 0) _hud.KeepTitle(region, here);
+        if (!_hud.Diving && !_map.FinalArena && _map.BiomeAt(_world.Player.Position) is var biome && _biomesTold.Add(biome)) _hud.Tell(BiomeRuleView.Hint(biome));
         _seaReview.HereTitle = $"{here} · {region}";
         Track(mini);
         Track(_seaFull.ChartView);

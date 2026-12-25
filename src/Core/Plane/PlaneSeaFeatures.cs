@@ -110,6 +110,13 @@ public sealed partial class PlaneWorld
                 has.Remove(LightFeature.Plants);
                 has.Remove(LightFeature.Animals);
             }
+            // (0.433.0) Lost Atlantis has its mirrors everywhere: they are how her beam gets round its walls.
+            if (Options.Optics && biome == Biome.Atlantis)
+            {
+                Features = LightFeature.Mirrors;
+                PlaceOpticWalls();
+                has.Remove(LightFeature.Mirrors);
+            }
             for (int i = Rolled(SeaFeature * PerTile, rng); i > 0; i--)
             {
                 Features = has[rng.Int(has.Count)];

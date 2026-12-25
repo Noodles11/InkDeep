@@ -501,7 +501,8 @@ public sealed partial class PlaneWorld
         var rock = RockAt(wallAt);
         var meet = Optics.Meet(HerLightPhysics.Spectrum, rock, Vector2.Dot(dir, face), Water.Index);
         float roll = _bubbleRng.NextFloat();
-        if (roll < meet.Mirrored)
+        // (0.433.0) A wreck's iron throws a shot back for certain the first time.
+        if (roll < meet.Mirrored || shot.Bounced == 0 && Map.BiomeAt(wallAt) == Biome.Shipwreck)
         {
             var out1 = Optics.Reflect(dir, face);
             if (Vector2.Dot(out1, face) <= 0f) out1 = -dir;

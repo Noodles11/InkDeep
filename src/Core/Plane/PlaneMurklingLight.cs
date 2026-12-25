@@ -15,6 +15,9 @@ public sealed partial class PlaneWorld
         // (0.289.0) Touched, it wakes, lit or not: her body against its shell.
         if (!murk.Activated && Vector2.Distance(murk.Position, Player.Position) <= Radius + HullOf(murk) + MurklingTouch)
             WakeOnPlayer(murk);
+        // (0.433.0) One lying in the kelp wakes as she comes by with her light on, lit or not.
+        if (!murk.Activated && BeamOn && Vector2.Distance(murk.Position, Player.Position) < HabitatTuning.KelpAmbush && InKelp(murk.Position))
+            WakeOnPlayer(murk);
         if (Options.BeamOnly && murk.Activated && !murk.Provoked && murk.LockedLight?.Owner != Her)
             CalmMurkling(murk);
         var source = IlluminatingMurkling(murk);
@@ -26,8 +29,11 @@ public sealed partial class PlaneWorld
         bool losing = hunts
             ? murk.Activated && Vector2.Distance(murk.Position, Player.Position) > murk.Sense * HunterTuning.LoseAt
             : murk.Activated && !murk.Provoked && !staysAlert;
-        murk.UnlitTicks = losing ? murk.UnlitTicks + 1 : 0;
-        if (murk.UnlitTicks >= (hunts ? (int)(HunterTuning.LoseSeconds * TickRate) : MurklingCalmTicks)) CalmMurkling(murk);
+        // (0.433.0) Dark among the kelp, she is lost to it soon, however it hunts her, unless it is right beside her.
+        bool lost = murk.Activated && DarkInKelp && Vector2.Distance(murk.Position, Player.Position) > HabitatTuning.KelpNear;
+        murk.UnlitTicks = losing || lost ? murk.UnlitTicks + 1 : 0;
+        int calm = hunts ? (int)(HunterTuning.LoseSeconds * TickRate) : MurklingCalmTicks;
+        if (murk.UnlitTicks >= (lost ? Math.Min(calm, (int)(HabitatTuning.KelpLose * TickRate)) : calm)) CalmMurkling(murk);
         if (!murk.Activated)
         {
             murk.LockedLight = murk.Light = murk.Feeding = null;

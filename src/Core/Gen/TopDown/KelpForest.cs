@@ -16,7 +16,8 @@ public readonly record struct KelpStrand(Vector2 Root, float Top, float Bottom, 
 /// (0.385.0) The Kelp Forest's groves: wherever a level's biome is the Kelp Forest, kelp stands in clumps with clearings
 /// between them (a noise field over the sea, the same on every level), each strand rooted on the rock under its column
 /// as deep as it reaches (at most <see cref="Longest"/>) and rising past the forest's highest plane by
-/// <see cref="Canopy"/>, never through rock. Cosmetic: the sim never reads it (KelpView draws and sways it).
+/// <see cref="Canopy"/>, never through rock. The strands are cosmetic (KelpView draws
+/// and sways them); where the groves lie the sim reads too: she hides among them (PlaneBiomeRules.cs).
 /// </summary>
 public static class KelpForest
 {
@@ -34,7 +35,7 @@ public static class KelpForest
     {
         var strands = new List<KelpStrand>();
         int per = (int)(ReefField.Tile / Spacing);
-        uint grove = (uint)(seed ^ 0x6B31F00Du);
+        uint grove = Groves(seed);
         for (int j = 0; j < per; j++)
         for (int i = 0; i < per; i++)
         {
@@ -48,6 +49,9 @@ public static class KelpForest
         }
         return strands;
     }
+
+    /// <summary>The groves' own seed on a reef.</summary>
+    public static uint Groves(ulong seed) => (uint)(seed ^ 0x6B31F00Du);
 
     /// <summary>Whether a point is in a grove: the noise over GroveFrom, thinned at the grove's edge by the point's own roll.</summary>
     public static bool InGrove(Vector2 at, uint seed, float roll)

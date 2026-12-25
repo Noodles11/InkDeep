@@ -858,6 +858,11 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.433.0, every biome has a rule.** Dark among the kelp nothing finds her, but Murklings lie there too; a wreck's iron
+  throws her shots back once; Atlantis is full of mirrors and hides its secret room where symmetry says; lit spore caps open
+  into a cloud that slows whatever is in it; the shoals' far branches end in guarded hoards; in the Abyss the water stirs
+  toward her from what moves out in the dark, and the pillars are on her chart. A line under the biome's name tells the rule
+  as she comes in. (BIOMES.md "How each one plays".)
 - **0.432.0, places by topology.** Each place stands where the reef's rooms and passages call for it: the clam at a far
   dead end, the shop off a busy junction, the spring on a quiet branch in the middle, the crab in a bay by the rim, a secret
   chamber in the rock between rooms, a landmark at its biome's own feature. Every depth from 2 to 10 has an elite's nest;

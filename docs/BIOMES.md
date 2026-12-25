@@ -46,6 +46,23 @@ A depth is shaped anew, up to eight times, until all of them stand by their rule
 still finds no room takes a looser rule, then any place that holds it (`ReefPlace.Loose`). `PlaceRuleTests` counts how
 often on 32 seeds (`INKDEEP_SEEDS=5000` for the long run) and fails where a place is missing, cut off or overlaps another.
 
+## How each one plays (0.433.0)
+
+Each biome but the first has one rule of its own (`PlaneBiomeRules`, `HabitatTuning`; what she sees of it: `BiomeRuleView`).
+A line under the biome's name tells it as she first comes into the biome on a depth.
+
+| Habitat | Its rule |
+|---|---|
+| Sunlit Reef | none: the reef as it is |
+| Kelp Forest | Her light off among the kelp, whatever hunts her from more than 3 m loses her in 1.5 s. Murklings lie in the thick groves too, and wake when she comes within 4 m with her light on. |
+| Shipwreck Graveyard | The hull's iron throws each of her shots back once. |
+| Lost Atlantis | Mirrors stand all over it and turn her beam. The courts are mirrored: where one side has the shop or the spring, the hidden room is most often in its twin's place. |
+| Spore Grottos | A cap held 0.6 s in her light opens. Its cloud (3.2 m, 5 s) slows whatever swims in it to 45%, her too. It fills again in 6 s. |
+| Treasure Shoals | Shell caches hold half as much again. Up to four of the farthest side branches end in a hoard of shells, each with a Murkling on guard. |
+| Abyss | A Murkling 9 to 36 m off, in open water and out of her light, sends a pale swell toward her: its bend tells where from. The lone pillars are on her chart from the start, as bearings. |
+
+`BiomeRuleTests` holds each of them.
+
 ## What Clementine finds
 
 | Habitat | What it looks and feels like | Its silhouette | Landmark |

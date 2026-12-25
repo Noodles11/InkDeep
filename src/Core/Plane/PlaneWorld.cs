@@ -237,6 +237,8 @@ public sealed partial class PlaneWorld
             }
             // Its dormant bombs, waiting for light (PlaneLightBombs.cs).
             PlaceDormantBombs();
+            PlaceSpores();
+            PlacePosts();
             return;
         }
         if (Options.Pufferlings) PlaceMobs();
@@ -441,6 +443,7 @@ public sealed partial class PlaneWorld
         SyncLights(input);
         StepHerLight();
         StepBiomeLandmarks();
+        StepSpores();
         // Pistol Shrimp Claw's snaps where her beam ends on a creature (PlaneRhythm.cs).
         StepSnap();
         // Murkling corruption recovers in the dark while their shells stay full-sized.

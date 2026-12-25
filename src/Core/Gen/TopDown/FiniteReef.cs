@@ -27,7 +27,7 @@ public sealed partial class FiniteReef
     readonly IReadOnlyList<Vector2>[] _dives = new IReadOnlyList<Vector2>[Bands + 1];
     readonly IReadOnlyList<ReefPlace>[] _places = new IReadOnlyList<ReefPlace>[Bands + 1];
     readonly List<Relief>[] _relief = new List<Relief>[Bands + 1];
-    readonly IReadOnlyList<(string Biome, Vector2 At)>[] _features = new IReadOnlyList<(string, Vector2)>[Bands + 1];
+    readonly IReadOnlyList<(string Biome, Vector2 At, Vector2 Along)>[] _features = new IReadOnlyList<(string, Vector2, Vector2)>[Bands + 1];
     readonly uint _noiseSeed;
     readonly ulong _seed;
 
@@ -283,7 +283,7 @@ public sealed partial class FiniteReef
         var here = BiomesOn(band);
         var corner = new Vector2(MinCellX, MinCellZ);
         var sites = Shafts(band).Select(s => s - corner).ToArray();
-        var features = new List<(string Biome, Vector2 At)>();
+        var features = new List<(string Biome, Vector2 At, Vector2 Along)>();
         float[] density;
         if (here.Length == 1) density = BiomeStructure.Plan(Layout.OrderedIds[here[0]], area, Width, sites, seed, features);
         else
@@ -291,7 +291,7 @@ public sealed partial class FiniteReef
             var past = Enumerable.Range(0, Plane).Select(i => Layout.Past(here[0], Meters(Point(i)), band) / ReefField.Cell).ToArray();
             density = BiomeStructure.Plan(Layout.OrderedIds[here[0]], Layout.OrderedIds[here[1]], past, area, Width, sites, seed, features);
         }
-        _features[band] = features.Select(f => (f.Biome, Meters(f.At + corner))).ToArray();
+        _features[band] = features.Select(f => (f.Biome, Meters(f.At + corner), f.Along)).ToArray();
         return density;
     }
 
