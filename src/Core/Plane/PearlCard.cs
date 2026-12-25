@@ -39,7 +39,7 @@ public sealed record PearlCard(IReadOnlyList<CardLine> Lines, string Price, IRea
         var builds = (run.Catalog?.Synergies ?? Enumerable.Empty<SynergyDef>()).Where(s => s.Requires.Contains(pearl.Id))
             .Select(s => (Synergy: s, Missing: s.Requires.Where(id => !held.Contains(id)).ToList()))
             .OrderBy(s => s.Missing.Count).Take(MostBuilds)
-            .Select(s => s.Missing.Count == 0 ? $"{s.Synergy.Name}: complete"
+            .Select(s => s.Missing.Count == 0 ? $"{s.Synergy.Name}: complete. {s.Synergy.Description}."
                 : $"{s.Synergy.Name}: {s.Synergy.Requires.Count - s.Missing.Count} of {s.Synergy.Requires.Count} (needs {string.Join(", ", s.Missing.Select(id => run.Catalog![id].Name))})");
         // (An active pearl takes the place of the one she carries: said with its price.)
         string price = ItemCaption.Price(pearl);

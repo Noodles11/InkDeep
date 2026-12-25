@@ -205,6 +205,7 @@ public sealed partial class PlaneWorld
     float Touch(object kin, Vector2 at, float height, float radius, bool dazzles = true, bool beams = true, bool auraDazzles = true)
     {
         float n = 0f, auraBurn = 0f;
+        bool beamed = false;
         Vector2 from = default;
         float nearest = float.MaxValue;
         if (!Defeated)
@@ -227,7 +228,7 @@ public sealed partial class PlaneWorld
                 // As much as her beam's light reaches it: more near her, none past a body in the way.
                 float light = CreatureBeamLight(beam, at, height, radius, kin);
                 if (light <= 0f) continue;
-                if (beam != _aura) BeamOnMob = true;
+                if (beam != _aura) BeamOnMob = beamed = true;
                 float rayBurn = worth * light * Options.BeamBurn;
                 if (rayBurn <= 0f) continue;
                 if (beam == _aura) auraBurn = rayBurn;
@@ -252,6 +253,7 @@ public sealed partial class PlaneWorld
         }
         if (!_glare.TryGetValue(kin, out var g)) _glare[kin] = g = new Glare();
         g.Seen = Tick;
+        if (beamed && Player.Lighthouse > 0f) g.Held = Math.Max(g.Held, Tick + (long)(WhirlTuning.LighthouseHold * TickRate));
         bool lightCanDazzle = auraDazzles || n > auraBurn;
         if (from == default && n > 0) from = at;
         g.Lit = n > 0;

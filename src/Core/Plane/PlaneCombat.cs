@@ -73,6 +73,8 @@ public static class PlaneCombatTuning
     public const float TriShotCost = 2f, SplitCost = 1.5f;
     /// <summary>Ricochet Rounds: the share of its damage each of its bounces leaves a shot.</summary>
     public const float BounceKeep = 0.75f;
+    /// <summary>The Sniper build: a full charge's damage on a creature still asleep, against what it does to one awake.</summary>
+    public const float SniperAsleep = 2f;
     /// <summary>A volley's whole power, and each of its shots' share of a plain shot.</summary>
     public static float VolleyPower(int count) => MathF.Pow(Math.Max(count, 1), VolleyGrowth);
     public static float VolleyShot(int count) => VolleyPower(count) / Math.Max(count, 1);
@@ -901,7 +903,9 @@ public sealed partial class PlaneWorld
     float HitDamage(PlaneShot shot, object? on = null, Vector2 at = default)
     {
         if (on is not null) ShotImpact(shot, on);
-        return shot.Damage * Run.Loadout.Growth(Boost.PassDamage, shot.Passed++) * CritRoll();
+        // (The Sniper build: a full charge on one still asleep.)
+        float asleep = on is Murkling { Activated: false } && shot.Charged >= 0.99f && Run.Loadout.Has("sniper") ? PlaneCombatTuning.SniperAsleep : 1f;
+        return shot.Damage * asleep * Run.Loadout.Growth(Boost.PassDamage, shot.Passed++) * CritRoll();
     }
 
     /// <summary>A hit's own chance at a critical one (Weak Spot, Heartseeker): what it multiplies its damage by.</summary>
@@ -987,6 +991,8 @@ public sealed partial class PlaneWorld
                 Volley = volley,
                 Cavitation = !shot.IsGrenade && shot.Cavitation,
                 Hover = Hover(),
+                // (The Light Storm build: the halves bounce as the whole did.)
+                BouncesLeft = Run.Loadout.Has("light_storm") ? Run.Loadout.Shot.Bounces + (int)Boosted(Boost.Bounces) : 0,
             };
             if (spare is PlaneMob mob) half.Hit = new HashSet<PlaneMob> { mob };
             else half.Struck = spare;

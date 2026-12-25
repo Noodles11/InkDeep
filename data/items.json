@@ -283,6 +283,14 @@
     { "id": "string_of_pearls", "name": "String of Pearls", "requires": ["sardine_run", "pearl_diver"],
       "description": "Holding fire builds a stream of increasingly charged rounds" },
     { "id": "depth_charge", "name": "Depth Charge", "requires": ["pistol_shrimp", "pearl_diver"],
-      "description": "A fully charged rifle round ends in a wider, stronger pressure burst" }
+      "description": "A fully charged rifle round ends in a wider, stronger pressure burst" },
+    { "id": "sniper", "name": "Sniper", "requires": ["pearl_diver", "deep_lens", "swordfish_bill"],
+      "description": "A full charge hits a creature still asleep twice as hard" },
+    { "id": "light_storm", "name": "Light Storm", "requires": ["triple_tentacle", "mirror_scale", "mitosis"],
+      "description": "The halves her shots split into bounce off rock too" },
+    { "id": "pacifist", "name": "Pacifist", "requires": ["slipstream", "lumen_magnet", "tide_pulse"],
+      "description": "Each Murkling her wave pushes drops 0.03 lumens, once" },
+    { "id": "lighthouse", "name": "Lighthouse", "requires": ["split_beam", "mirror_light", "maelstrom"],
+      "description": "After her whirl her beams keep turning for 5 s, and what they light stands still" }
   ]
 }

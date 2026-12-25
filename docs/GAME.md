@@ -550,7 +550,7 @@ emptied, it is freed, leaving a core of light.
 
 ## 8. Pearls and builds
 
-- **A closed list of 32 pearls in four families** (0.436.0; being built, [PEARLS.md](PEARLS.md)): twelve Shots (Tri-Shot,
+- **A closed list of 32 pearls in four families** (0.436.0, whole since 0.441.0, [PEARLS.md](PEARLS.md)): twelve Shots (Tri-Shot,
   Scatter Shotgun, Helix Shot, Spin-Up Machine Gun, Charge Rifle, Ricochet, Piercing, Split, Heavy and Concussion Rounds,
   Longshot Lens, Grenade Launcher), eight Optics (0.438.0: Deep Lens, Split Beam, Mirror Light, Stern Light, Ghost Light,
   Afterglow, Burning Glass, Ember Glass), six Biology (0.439.0: Lumen Magnet, Slipstream, Regrowth, Slow Pulse, Thick
@@ -563,6 +563,14 @@ emptied, it is freed, leaving a core of light.
   pearl's card tells what she has now and what she would have, its price and its synergies. She takes it by staying at it
   for 0.6 s. Each pearl is held once. Clams, shops, elites and the crab offer the same list (`PlaneRun.InPlay`).
   Tide Pulse is hers from the start, and so is the minimap.
+- **Four builds of three** (0.441.0, `items.json` "synergies"). **Sniper** (Charge Rifle, Deep Lens, Piercing Rounds): a full
+  charge hits a creature still asleep twice as hard. **Light Storm** (Tri-Shot, Ricochet Rounds, Split Rounds): the halves
+  bounce too. **Pacifist** (Slipstream, Lumen Magnet, Tide Pulse): each Murkling her wave pushes drops 0.03 lumens, once.
+  **Lighthouse** (Split Beam, Mirror Light, Maelstrom): after the whirl her beams keep turning for 5 s, wake what sleeps
+  and hold what they light. Four pairs stay: Cathedral, Pearl Necklace, String of Pearls, Depth Charge. A pearl that goes on
+  a begun build of three is offered twice as often.
+- **Supply** (0.441.0): about 25 pearls to a dive that visits every place, 15 of them free. A relic place without a treasure
+  holds a pearl half the time and shells otherwise.
 - **Grenade Launcher.** A fast light round slows, arms with a flash and detonates on armed contact or at the end of
   its fuse. The damage falls off from the center, the pressure wave pushes creatures away, and solid walls block the
   blast. Scatter Shotgun spreads three smaller grenades. A full Charge Rifle round travels farther and has a wider,
@@ -865,6 +873,10 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.441.0, four builds, and the pearls' list closed.** Sniper, Light Storm, Pacifist and Lighthouse: three pearls each,
+  a bonus each (§8). A pearl that goes on one she has begun is offered twice as often. Relic places without a treasure hold
+  a pearl half the time, and 6 to 9 shells otherwise. The card of a pearl that completes a synergy says what it does. The
+  list stands at 32 pearls and eight synergies (`PearlBuildTests`).
 - **0.440.0, the six active pearls.** Each has its own price in lumens: Tide Pulse 0.08, Sounding 0.1, Bubble Shield 0.15,
   Maelstrom 0.2, Daybreak and Prism Pearl 0.25 (all were 0.15). New are Daybreak (a burst of light holds everything of the
   ink within 12 m still for 3 s, and the sleepers it reached wake after) and Sounding (a ping charts the reef within 50 m, its

@@ -19,6 +19,8 @@ public static class PushTuning
     public static readonly float[] At = { 0.22f, 0.52f, 0.82f }, Reach = { 0.6f, 0.8f, 1f }, Kick = { 5f, 7f, 10f };
     /// <summary>How long a wave's front takes to reach its full width, and the bell's contraction before each (shares of the duration).</summary>
     public const float FrontShare = 0.16f, WindupShare = 0.18f;
+    /// <summary>The Pacifist build: the light a wave shakes out of a Murkling, once (lumens).</summary>
+    public const float PacifistLumens = 0.03f;
 
     /// <summary>Wave k's front now (m from her; −1 before it leaves or once it is spent), with its time, the duration and the radius.</summary>
     public static float Front(int k, float t, float duration, float radius)
@@ -106,7 +108,14 @@ public sealed partial class PlaneWorld
         foreach (var mob in Mobs)
             if (mob.Alive && Swept(her, front, PufferlingTuning.CalmRadius, ref mob.Position) is { } d) mob.Knock = Throw(mob.Knock, d, kick);
         foreach (var m in Murklings)
-            if (m.Present && !m.Clinging && m.Bud <= 0f && Swept(her, front, m.Body, ref m.Position) is { } d) m.Knock = Throw(m.Knock, d, kick);
+            if (m.Present && !m.Clinging && m.Bud <= 0f && Swept(her, front, m.Body, ref m.Position) is { } d)
+            {
+                m.Knock = Throw(m.Knock, d, kick);
+                // (The Pacifist build: it lets go of a little light, once.)
+                if (m.ShakenOut || !Run.Loadout.Has("pacifist")) continue;
+                m.ShakenOut = true;
+                DropSpecks(m.Position, PushTuning.PacifistLumens);
+            }
         foreach (var b in Blotters)
             if (b.Alive && b.Rise <= 0f && Swept(her, front, BlotterTuning.Radius, ref b.Position) is { } d) b.Knock = Throw(b.Knock, d, kick);
         foreach (var w in Inkwardens)

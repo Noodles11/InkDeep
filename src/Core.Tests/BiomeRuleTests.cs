@@ -191,7 +191,7 @@ public class BiomeRuleTests
         Assert.True(seen > 50, $"only {seen} seen");
     }
 
-    static PlaneWorld On(FiniteReef reef, int band, ulong seed = 40)
+    internal static PlaneWorld On(FiniteReef reef, int band, ulong seed = 40, PlaneRun? run = null)
     {
         const int size = 300;
         var origin = new Vector2(-size / 2f);
@@ -199,7 +199,7 @@ public class BiomeRuleTests
         map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = reef.Start(band) - origin, Radius = 2f });
         map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = reef.Start(band) - origin, Radius = 2f });
         new OpenSea(seed, reef.BiomeAt(reef.Start(band), band), reef: seed, slice: band, finite: reef).Fill(map, origin);
-        return new PlaneWorld(map, new Tuning(), options: new PlaneOptions
+        return new PlaneWorld(map, new Tuning(), run, new PlaneOptions
         {
             OpenSea = true, Adventure = true, InkMurklings = true, BeamOnly = true, Glow = false, RubyMurklings = true, Hunters = true, Leeches = false, Optics = true, Pockets = true, Fauna = true, Tidy = true,
         });

@@ -79,7 +79,7 @@ public class PearlsPageTests
         sb.AppendLine();
         sb.AppendLine("### Synergies");
         sb.AppendLine();
-        sb.AppendLine("What pearls make together, named (each announces itself: \"Synergy!\" with its name, a chime and a ring of her light).");
+        sb.AppendLine("What pearls make together, named. The card of the pearl that completes one says so; made, it rings with a chime and a ring of her light.");
         sb.AppendLine();
         sb.AppendLine("| Synergy | Needs | What happens |");
         sb.AppendLine("|---|---|---|");

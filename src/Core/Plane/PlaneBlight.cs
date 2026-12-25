@@ -317,6 +317,8 @@ public sealed class Murkling
     public float ThrowTimer, Seed;
     /// <summary>How long it still shows on her map (Sounding's Marked).</summary>
     public float Marked;
+    /// <summary>The Pacifist build: her wave has had its light out of it.</summary>
+    public bool ShakenOut;
     /// <summary>The Blotter it guards (it budded round one), if any.</summary>
     public Blotter? Guarding;
     /// <summary>A den's murkling: its nave (centre and radius), where it drifts back to while she is away.</summary>

@@ -84,7 +84,8 @@ public sealed partial class PlaneWorld
     bool ReadyToTrigger(Murkling murk, bool lit, float wakes = 1f)
     {
         // (0.259.0) A harder one wakes sooner (its threat band's wake time).
-        int wake = WakeTicksFor(murk);
+        // (The Lighthouse build: a beam that turns by itself wakes at once whatever it passes over.)
+        int wake = Player.Lighthouse > 0f ? 1 : WakeTicksFor(murk);
         int counts = (int)((double)Tick * wakes) - (int)((double)(Tick - 1) * wakes);
         murk.IlluminationTicks = lit && wakes > 0f ? Math.Min(murk.IlluminationTicks + counts, wake) : 0;
         return murk.IlluminationTicks >= wake;

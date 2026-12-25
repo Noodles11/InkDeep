@@ -18,7 +18,7 @@ public class ItemTests
     public void CatalogLoadsTheFullSet()
     {
         Assert.Equal(12, Catalog.Items.Count(i => i.Family == PearlFamily.Shots));
-        Assert.Equal(4, Catalog.Synergies.Count);
+        Assert.Equal(8, Catalog.Synergies.Count);
     }
 
     [Fact]

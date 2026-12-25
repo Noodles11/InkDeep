@@ -27,6 +27,8 @@ public static class RelicTuning
     public const float StartRing = 4.2f, AltarRing = 1.6f;
     /// <summary>How near she must come to take a hidden treasure.</summary>
     public const float Reach = 0.9f;
+    /// <summary>How many of the relic places without a treasure hold a pearl (the others shells).</summary>
+    public const float PearlShare = 0.5f;
 }
 
 public sealed partial class PlaneWorld
@@ -47,7 +49,7 @@ public sealed partial class PlaneWorld
             RelicAt(poi, new Rng(Map.Seed ^ 0x2E11C5UL ^ ((ulong)Map.Level << 24) ^ ((ulong)Map.Depth << 32) ^ ((ulong)Map.Attempt << 48)));
     }
 
-    /// <summary>A relic place: its depth's treasure, or (found already, or on its level once) a pearl.</summary>
+    /// <summary>A relic place: its depth's treasure, or (found already, or on its level once) a pearl half the time, else shells.</summary>
     void RelicAt(Poi poi, Rng rng)
     {
         int depth = Map.Depth;
@@ -57,7 +59,8 @@ public sealed partial class PlaneWorld
             Relics.Add(new PlaneRelic { Id = id, Position = poi.Position });
             return;
         }
-        if (Run.Draw(rng, c => Run.Offer("secret", Pearls.Select(q => q.ItemId), c)) is { } found) Pearls.Add(new PlanePearl { ItemId = found, Position = poi.Position });
+        if (rng.NextFloat() >= RelicTuning.PearlShare) PlaceCache(poi, rng, (PlaneEconomyTuning.CacheMin, PlaneEconomyTuning.CacheMax));
+        else if (Run.Draw(rng, c => Run.Offer("secret", Pearls.Select(q => q.ItemId), c)) is { } found) Pearls.Add(new PlanePearl { ItemId = found, Position = poi.Position });
     }
 
     /// <summary>

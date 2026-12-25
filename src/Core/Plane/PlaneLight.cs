@@ -685,13 +685,16 @@ public sealed partial class PlaneWorld
     void SyncLights(in PlaneInput input)
     {
         bool lance = Options.SwitchableLight && !Options.BeamOnly && input.Lance;
-        bool beamActive = (input.Beam || lance) && !Defeated && Player.LampOut <= 0f;
+        // (The Lighthouse build: her beams turn by themselves for a while, her lamp held or not.)
+        bool turning = Player.Lighthouse > 0f;
+        bool beamActive = (input.Beam || lance || turning) && !Defeated && Player.LampOut <= 0f;
         _ = Aura;
         PlaceAura(beamActive);
         var beam = Beam;
         Beams = BeamSheet.Of(Run.Loadout);
         beam.Position = Player.Position;
         var aim = input.Aim.LengthSquared() > 1e-6f ? input.Aim : Player.Aim;
+        if (turning) aim = new Vector2(MathF.Cos(Player.LighthouseAngle), MathF.Sin(Player.LighthouseAngle));
         if (aim.LengthSquared() > 1e-6f) beam.Direction = Vector2.Normalize(aim);
         beam.Range = LightTuning.BeamReach * Run.BeamReach * MathF.Sqrt(MathF.Max(RangeScale, 0.1f))
             * (lance ? LightTuning.LanceReach : 1f) * HerLightPhysics.Reach * (1f + LightTierTuning.BeamStep * LightTier);

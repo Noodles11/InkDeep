@@ -22,15 +22,15 @@ later stage then changes less code. Cost if wrong: none for the player, a harder
 
 ## Stages
 
-- [ ] **1. The rest goes, the families part (0.436.0).** Delete the pearls that are not in play and do not become one of
+- [x] **1. The rest goes, the families part (0.436.0).** Delete the pearls that are not in play and do not become one of
   the 32, ten constellations, five transformations, and the code, tests and pages only they use. Her beam no longer reads
   the shot pearls. The minimap is hers. Luck tops at 5. Tests: `Shot_pearls_leave_her_beam_alone`, `The_minimap_is_hers`.
-- [ ] **2. Prices and the card (0.437.0).** `ItemDef.Family`, `ItemDef.Price`; the six new shot prices; Ricochet and Heavy
+- [x] **2. Prices and the card (0.437.0).** `ItemDef.Family`, `ItemDef.Price`; the six new shot prices; Ricochet and Heavy
   Rounds held once; `GunSheet`; the card; 0.6 s at a pearl. Tests: one per price, `The_card_says_what_the_gun_does` for all 12.
-- [ ] **3. Optics (0.438.0).** `Lamp.Of(Loadout)`; eight pearls and their 40 modifiers; a weaker beam wakes slower.
-- [ ] **4. Biology (0.439.0).** `Body.Of(Loadout)`; six pearls and their 30 modifiers.
-- [ ] **5. Active (0.440.0).** A price per pearl; Bubble Shield, Daybreak, Prism Pearl, Sounding and their 20 modifiers.
-- [ ] **6. Builds and supply (0.441.0).** Four synergies, twice the odds for a begun one, relic places half pearls, a count over
+- [x] **3. Optics (0.438.0).** `Lamp.Of(Loadout)`; eight pearls and their 40 modifiers; a weaker beam wakes slower.
+- [x] **4. Biology (0.439.0).** `Body.Of(Loadout)`; six pearls and their 30 modifiers.
+- [x] **5. Active (0.440.0).** A price per pearl; Bubble Shield, Daybreak, Prism Pearl, Sounding and their 20 modifiers.
+- [x] **6. Builds and supply (0.441.0).** Four synergies, twice the odds for a begun one, relic places half pearls, a count over
   simulated dives, and the test that closes the list at 12, 8, 6 and 6.
 
 ## Review focus

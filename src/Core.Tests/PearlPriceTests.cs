@@ -206,7 +206,9 @@ public class PearlPriceTests
     public void The_card_names_the_synergies_it_leads_to()
     {
         Assert.Contains("Cathedral: 1 of 2 (needs Split Rounds)", PearlCard.Of(Run(), Catalog.Value["mirror_scale"]).Builds);
-        Assert.Contains("Cathedral: complete", PearlCard.Of(Run("mitosis"), Catalog.Value["mirror_scale"]).Builds);
+        // One it makes says what it does.
+        Assert.Contains("Cathedral: complete. A shot's first guaranteed ricochet forks into two weaker rounds.", PearlCard.Of(Run("mitosis"), Catalog.Value["mirror_scale"]).Builds);
+        Assert.Contains("Light Storm: 2 of 3 (needs Split Rounds)", PearlCard.Of(Run("mirror_scale"), Catalog.Value["triple_tentacle"]).Builds);
     }
 
     [Fact]

@@ -84,6 +84,8 @@ public sealed class PlaneBody
     public WhirlPhase WhirlPhase;
     public float WhirlUp, WhirlTurn = 1f, WhirlAngle, WhirlLeft;
     public bool WhirlByHand;
+    /// <summary>The Lighthouse build: how long her beams still turn by themselves (s), and which way they face now (rad).</summary>
+    public float Lighthouse, LighthouseAngle;
 
     public bool IsDashing => DashTimer > 0f;
 }

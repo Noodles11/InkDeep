@@ -274,11 +274,20 @@ public sealed class PlaneRun
     }
 
     /// <summary>
-    /// How likely a pearl is to be offered in a class: its weight, lower if she holds one of a lower class, 0 if it may
-    /// not be.
+    /// How likely a pearl is to be offered in a class: its weight, lower if she holds one of a lower class, doubled if it
+    /// goes on a build of three she has begun, 0 if it may not be.
     /// </summary>
     public float OfferWeight(string itemId, PearlClass cls = PearlClass.Common) =>
         itemId != StartingPearl && Catalog is not null && Catalog.TryGet(itemId, out var item) && ItemPools.IsUnlocked(item, Unlocked)
-            ? ItemPools.WeightFor(item, Items.Exists(id => ItemDef.PearlOf(id) == itemId), Items.All(id => ItemDef.PearlOf(id) != itemId || ClassOf(id) < cls)) : 0f;
+            ? ItemPools.WeightFor(item, Holds(itemId), Items.All(id => ItemDef.PearlOf(id) != itemId || ClassOf(id) < cls)) * (GoesOn(itemId) ? ItemPools.BuildWeight : 1f) : 0f;
+
+    bool Holds(string pearl) => Items.Exists(id => ItemDef.PearlOf(id) == pearl);
+
+    /// <summary>
+    /// She has not this pearl, but has another of a build of three it belongs to, and may still make it (the starting pearl
+    /// is never offered: given up, its build is out of reach).
+    /// </summary>
+    bool GoesOn(string pearl) => !Holds(pearl) && Catalog!.Synergies.Any(s => s.Requires.Count == 3 && s.Requires.Contains(pearl)
+        && s.Requires.Any(Holds) && (!s.Requires.Contains(StartingPearl) || Holds(StartingPearl)));
 
 }

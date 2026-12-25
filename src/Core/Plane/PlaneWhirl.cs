@@ -28,6 +28,9 @@ public static class WhirlTuning
     public const float Light = 0f, Creature = 0.15f, Strong = 0.4f, Heavy = 0.55f;
     /// <summary>The share of full speed from which her beam begins to run together (whole at full speed).</summary>
     public const float BlurFrom = 0.8f;
+    /// <summary>The Lighthouse build: how long her beams keep turning once the pearl's whirl is over (s), how fast (rad/s: a
+    /// turn in two seconds), and how long what a beam falls on stands still (s: till the next one comes round to it).</summary>
+    public const float Lighthouse = 5f, LighthouseTurn = MathF.PI, LighthouseHold = 1.25f;
 
     public static float Ease(float u) => u * u * (3f - 2f * u);
     /// <summary>Ease undone: how far along she is at this share of full speed.</summary>
@@ -70,6 +73,7 @@ public sealed partial class PlaneWorld
         _whirlReach = WhirlTuning.Reach + Boosted(Items.Boost.UseReach);
         if (p.WhirlPhase == WhirlPhase.None) StartWhirl(_handRate < 0f ? -1f : 1f, WhirlTuning.TopSpeed * WhirlPower);
         else p.WhirlPhase = WhirlPhase.Up;
+        p.Lighthouse = 0f;
         p.WhirlByHand = false;
         p.WhirlLeft = seconds;
     }
@@ -88,6 +92,12 @@ public sealed partial class PlaneWorld
     {
         var p = Player;
         FollowHand(hand);
+        if (p.Lighthouse > 0f)
+        {
+            // (Its time runs once her light has come apart into beams again.)
+            if (WhirlBlur <= 0f) p.Lighthouse = MathF.Max(0f, p.Lighthouse - Dt);
+            p.LighthouseAngle = Wrap(p.LighthouseAngle + p.WhirlTurn * WhirlTuning.LighthouseTurn * Dt);
+        }
         bool caught = MathF.Abs(_handRate) >= WhirlTuning.Catch && MathF.Abs(_handTurned) >= WhirlTuning.CatchTurns * MathF.Tau;
         if (p.WhirlPhase == WhirlPhase.None)
         {
@@ -114,6 +124,7 @@ public sealed partial class PlaneWorld
             case WhirlPhase.Full:
                 if (!p.WhirlByHand && (p.WhirlLeft -= Dt) > 0f) break;
                 // (The pearl's time up, the hand may carry it on.)
+                if (!p.WhirlByHand && Run.Loadout.Has("lighthouse")) (p.Lighthouse, p.LighthouseAngle) = (WhirlTuning.Lighthouse, p.WhirlAngle);
                 p.WhirlByHand = true;
                 if (!kept) p.WhirlPhase = WhirlPhase.Down;
                 break;
