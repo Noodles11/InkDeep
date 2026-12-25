@@ -92,10 +92,10 @@ public sealed class Loadout
         _ => float.PositiveInfinity,
     }) : 0f;
 
-    /// <summary>The most a shot grows by its bounces, and by the creatures it has passed (each on its own).</summary>
+    /// <summary>The most a shot grows by the creatures it has passed.</summary>
     public const float GrowthMost = 3f;
 
-    /// <summary>A shot's damage after so many bounces, or creatures passed (×).</summary>
+    /// <summary>A shot's damage after so many creatures passed (×).</summary>
     public float Growth(Boost each, int times) => MathF.Min(GrowthMost, 1f + Boosted(each) * times);
 
     public bool Has(string synergy) => Synergies.Contains(synergy);

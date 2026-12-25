@@ -78,7 +78,8 @@ public sealed partial class PlaneWorld
             s.Speed0 = speed;
             s.Range = range;
             s.Velocity = dir * speed;
-            s.Knock = GunTuning.Knock * (1f + GunTuning.RifleKnock * charge);
+            // (Piercing Rounds' price: they push nothing.)
+            s.Knock = Run.Loadout.Shot.Pierce ? 0f : GunTuning.Knock * (1f + GunTuning.RifleKnock * charge);
             s.Hover = 0f;
         }
         float kick = GunTuning.Recoil * (shotgun ? GunTuning.ShotgunKick : 1f) * (1f + GunTuning.RifleKick * charge) * (machine ? GunTuning.MachineKick : 1f);

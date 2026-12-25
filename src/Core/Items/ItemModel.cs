@@ -99,7 +99,7 @@ public enum Boost
     ChargeTime, PierceCharge, SpinTime, TopRate,
     /// <summary>Metres: the helix's weave, a grenade's blast.</summary>
     Weave, Blast,
-    /// <summary>Bounces, the damage each adds (a share), and the range the first adds (a share).</summary>
+    /// <summary>Bounces, the share of its damage each leaves on top of its own, and the range the first adds (a share).</summary>
     Bounces, BounceDamage, BounceRange,
     /// <summary>Damage for each creature passed (a share), and a critical hit's chance and extra damage (shares).</summary>
     PassDamage, CritChance, CritDamage,

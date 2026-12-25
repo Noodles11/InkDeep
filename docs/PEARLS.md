@@ -124,8 +124,14 @@ Taking a pearl is a moment of its own. It plays round Clementine while she swims
 - **Seen before it is taken:** the clam's mouth faces the room's entrance as far as it can with the pearl in sight: never
   past side-on to the camera, where its upper valve would stand in front of it, so the pearl's icon always shows. Within 6
   m of any pearl (in a clam room, on a shop's or the crab's stand, or loose on the reef), the absorbing banner's card,
-  72% of its size, floats up over the nearest with what the pearl does (`PearlHint`), and fades as she leaves or begins
-  to absorb it.
+  72% of its size, floats up over the nearest (`PearlHint`), and fades as she leaves or begins to absorb it.
+- **What it would change (0.437.0, `PearlCard`):** under what the pearl does, the card lists her numbers now and with it, the
+  most changed first, five at most and always both what gets better and what gets worse; then its price in words, and up to
+  two synergies it leads to ("Cathedral: 1 of 2 (needs Split Rounds)"). The numbers come from her real loadout with and
+  without the pearl (`GunSheet`), against the copy it would replace; a test fires every shot pearl alone, with each modifier
+  and with each other one, and holds the card to it. Better is her gold and worse a cool grey, and each says so in words.
+- **She takes it by staying (0.437.0):** a ring of her gold fills round the nearest pearl in her reach over 0.6 s
+  (`PearlRitual.Stay`), then the ritual begins. Leaving, it runs back as slowly as it filled. A shop and the crab work as before.
 - **Floating and glowing:** every pearl floats slowly up and down (0.3 m, about every 7 s; a clam room's half as far,
   just over its valve, `CombatView.PearlBob`) and sheds its own light round it (an omni light, 8 m), with a haze of its
   colour on the water (4.5 m, `TopDownMain.SyncPearlGlows`). Round it the reef keeps its colour as in her light, so a
@@ -157,31 +163,31 @@ Taking a pearl is a moment of its own. It plays round Clementine while she swims
 
 They change her shots and nothing else.
 
-| Pearl | What it does | Found in |
-|---|---|---|
-| **Tri-Shot** | Fire three shots in a narrow fan. With a shotgun, split the spread into three lanes. | clam rooms, shops, elites |
-| **Scatter Shotgun** | Fire 10–16 short-range pellets in a wide spread with heavy recoil. | clam rooms, elites |
-| **Helix Shot** | Fire two shots that weave around your aim. | clam rooms |
-| **Spin-Up Machine Gun** | Hold fire to accelerate a stream of light rounds. | clam rooms, elites |
-| **Charge Rifle** | Hold fire to charge, then release a fast long-range round. Full charge pierces. | clam rooms, elites |
-| **Ricochet Rounds** | Shots gain a guaranteed ricochet off a wall. | clam rooms, shops |
-| **Piercing Rounds** | Shots pierce creatures and can hit targets behind them. | clam rooms, shops |
-| **Heavy Rounds** | Fire heavier rounds. The first hit of a volley sends out a shove wave. | clam rooms, shops, elites |
-| **Longshot Lens** | Shots gain 6% damage per metre traveled, up to ×1.6. | clam rooms, elites |
-| **Split Rounds** | On impact, a round splits into two weaker shots. | clam rooms, shops |
-| **Concussion Rounds** | Rounds give a small pressure burst when they pop. | clam rooms, elites |
-| **Grenade Launcher** | Fire light grenades that slow, flash, and burst with heavy damage and a knockback ripple. | clam rooms, elites, Crab Deals |
+| Pearl | What it does | Price | Found in |
+|---|---|---|---|
+| **Tri-Shot** | Fire three shots in a narrow fan. With a shotgun, split the spread into three lanes. | Twice the light a volley, and 18 m range, not 33. | clam rooms, shops, elites |
+| **Scatter Shotgun** | Fire 10–16 short-range pellets in a wide spread with heavy recoil. | 13 m range, a hard kick back, a longer wait. | clam rooms, elites |
+| **Helix Shot** | Fire two shots that weave around your aim. | 13 m range, slower shots. | clam rooms |
+| **Spin-Up Machine Gun** | Hold fire to accelerate a stream of light rounds. | 1.2 s to spin up, strays 6°, burns light as fast as it fires. | clam rooms, elites |
+| **Charge Rifle** | Hold fire to charge, then release a fast long-range round. Full charge pierces. | 1 s of charging for a full shot. | clam rooms, elites |
+| **Ricochet Rounds** | Shots gain a guaranteed ricochet off a wall. | Each bounce leaves 75% of its force. | clam rooms, shops |
+| **Piercing Rounds** | Shots pierce creatures and can hit targets behind them. | Shots no longer push creatures away. | clam rooms, shops |
+| **Heavy Rounds** | Fire heavier rounds. The first hit of a volley sends out a shove wave. | Slower shots, a longer wait. | clam rooms, shops, elites |
+| **Longshot Lens** | Shots hit harder the farther they fly, up to ×1.6. | Starts at ×0.7: weak up close. | clam rooms, elites |
+| **Split Rounds** | On impact, a round splits into two weaker shots. | A shot costs 1.5× the light. | clam rooms, shops |
+| **Concussion Rounds** | Rounds give a small pressure burst when they pop. | The bang wakes sleepers within 6 m. | clam rooms, elites |
+| **Grenade Launcher** | Fire light grenades that slow, flash, and burst with heavy damage and a knockback ripple. | Slow, with a 0.7 s fuse: it misses what moves. | clam rooms, elites, Crab Deals |
 
 ### Active (4)
 
 Used with a tap of their button, each use for lumens. She carries one.
 
-| Pearl | What it does | Found in |
-|---|---|---|
-| **Maelstrom** | She whirls ever faster, 2 s at full speed: her beam shines all round and the water throws everything away from her. | clam rooms, shops |
-| **Tide Pulse** | Three waves push everything loose 6.6 m away from her. | every run's start |
-| **Bubble Shield** | An untouchable bubble round her for 3 s. | clam rooms, shops |
-| **Prism Pearl** | Splits her into three smaller Clementines for 6 s, each of them shooting. | clam rooms, elites |
+| Pearl | What it does | Price | Found in |
+|---|---|---|---|
+| **Maelstrom** | She whirls ever faster, 2 s at full speed: her beam shines all round and the water throws everything away from her. |  | clam rooms, shops |
+| **Tide Pulse** | Three waves push everything loose 6.6 m away from her. |  | every run's start |
+| **Bubble Shield** | An untouchable bubble round her for 3 s. |  | clam rooms, shops |
+| **Prism Pearl** | Splits her into three smaller Clementines for 6 s, each of them shooting. |  | clam rooms, elites |
 
 ### Modifiers
 
@@ -194,10 +200,10 @@ What a Rare or a Legendary pearl has besides the pearl itself: one of these, equ
 | **Helix Shot** | **Wide Weave:** weaves 0.55 m to each side, not 0.35<br>**Swift Coil:** +30% shot speed<br>**Bright Strands:** +25% damage | **Twin Suns:** +80% damage<br>**Long Coil:** ×2 range |
 | **Spin-Up Machine Gun** | **Quick Start:** spins up in 0.8 s, not 1.2<br>**Steady Mount:** strays ±3°, not 6<br>**Thrifty Belt:** costs 30% fewer lumens | **Overdrive:** top rate ×6, not ×4, for the same lumens a second<br>**Endless Belt:** costs 85% fewer lumens |
 | **Charge Rifle** | **Quick Draw:** full charge in 0.8 s, not 1<br>**Heavy Slug:** +25% damage<br>**Fine Needle:** pierces from half charge | **Half a Breath:** full charge in 0.4 s, not 1<br>**Sea Splitter:** ×2 damage |
-| **Ricochet Rounds** | **Extra Bounce:** 2 bounces, not 1<br>**Lively Bounce:** +25% damage after each bounce<br>**Second Wind:** +30% range once it has bounced | **Pinball:** 4 bounces, not 1<br>**Gathering Force:** +75% damage after each bounce |
+| **Ricochet Rounds** | **Extra Bounce:** 2 bounces, not 1<br>**Lively Bounce:** each bounce leaves 100% of its force, not 75%<br>**Second Wind:** +30% range once it has bounced | **Pinball:** 4 bounces, not 1<br>**Gathering Force:** each bounce leaves 150% of its force, not 75% |
 | **Piercing Rounds** | **Sharp Point:** +20% damage<br>**Hot Passage:** +15% damage for each creature passed<br>**Weak Spot:** 10% chance of ×2 damage | **Gathering Lance:** +50% damage for each creature passed<br>**Heartseeker:** 25% chance of ×3 damage |
 | **Heavy Rounds** | **Dense Core:** +20% damage<br>**Hard Landing:** +50% shove of its wave<br>**Wide Wave:** shove wave 2.4 m, not 1.7 | **Leviathan's Weight:** +90% damage<br>**Tidal Impact:** shove wave 3.4 m, not 1.7; its wave ×2 as hard |
-| **Longshot Lens** | **Steep Lens:** +9% damage a metre, not 6%<br>**Spyglass:** up to ×1.9 damage, not ×1.6<br>**Near Lens:** starts at ×1.2 damage | **Far Sight:** up to ×2.6 damage, not ×1.6<br>**Instant Focus:** the full ×1.6 damage from the start |
+| **Longshot Lens** | **Steep Lens:** +9% damage a metre, not 6%<br>**Spyglass:** up to ×1.9 damage, not ×1.6<br>**Near Lens:** starts at ×1.2 damage, not ×0.7 | **Far Sight:** up to ×2.6 damage, not ×1.6<br>**Instant Focus:** starts at ×1.6 damage, not ×0.7 |
 | **Split Rounds** | **Strong Halves:** each half 65% of the shot, not 50%<br>**Long Splinters:** halves fly 6.5 m, not 4<br>**Narrow Split:** halves leave at 25°, not 40 | **Four Shards:** splits into 4, not 2<br>**Whole Halves:** each half 100% of the shot, not 50% |
 | **Concussion Rounds** | **Wide Bang:** burst 2.7 m, not 2.2<br>**Hard Bang:** burst does 55% of the shot's damage, not 40%<br>**Hard Shove:** +50% shove of its burst | **Collapse:** burst does 100% of the shot's damage, not 40%<br>**Great Bang:** burst 4 m, not 2.2 |
 | **Grenade Launcher** | **Wide Flash:** blast 3.1 m, not 2.6<br>**Hard Core:** +25% damage<br>**Far Throw:** +30% range | **Great Bloom:** blast 4.2 m, not 2.6<br>**White Heart:** ×2 damage |

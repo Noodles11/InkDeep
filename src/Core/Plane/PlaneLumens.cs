@@ -109,7 +109,7 @@ public sealed partial class PlaneWorld
         for (int i = first; i < Shots.Count; i++)
             if (Shots[i].FromPlayer) cost += LumenTuning.Shot * Shots[i].Damage / PlaneCombatTuning.ShotDamage;
         // (Overdrive's extra shots are free too: the same lumens a second.)
-        Spend(cost / (1f + Boosted(Items.Boost.Damage)) * (1f - Boosted(Items.Boost.Cost)) * SpinWait, LightUse.Shots);
+        Spend(cost / (1f + Boosted(Items.Boost.Damage)) * (1f - Boosted(Items.Boost.Cost)) * SpinWait * GunSheet.Dearer(Run.Loadout), LightUse.Shots);
     }
 
     /// <summary>The lamp draws from her lumens, and the light sources she is in charge her.</summary>

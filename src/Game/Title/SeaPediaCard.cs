@@ -240,6 +240,7 @@ public partial class SeaPediaCard : PanelContainer
         names.AddChild(Chip(item.Family.ToString().ToUpperInvariant(), DrawerStyle.Gold, DrawerStyle.OnGold));
         if (state == Known.Seen) names.AddChild(Chip("SEEN, NOT TAKEN", DrawerStyle.TileHover, DrawerStyle.Soft));
         _detail.AddChild(Wrapped(ItemCaption.Describe(item), 16, DrawerStyle.Text, TitleStyle.BodyBold));
+        if (ItemCaption.Price(item) is { Length: > 0 } price) _detail.AddChild(Wrapped($"Price: {price}", 15, DrawerStyle.Text));
         // The modifiers a Rare or a Legendary one may be found with.
         foreach (var m in item.Modifiers)
             _detail.AddChild(Wrapped($"{m.Class} · {m.Name}: {ItemCaption.Modifier(m)}", 14, m.Class == PearlClass.Legendary ? DrawerStyle.Gold : DrawerStyle.Text));

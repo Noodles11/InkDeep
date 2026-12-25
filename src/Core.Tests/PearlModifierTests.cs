@@ -353,7 +353,7 @@ public class PearlModifierTests
     }
 
     [Fact]
-    public void A_ricochet_gains_from_its_bounces()
+    public void A_ricochet_loses_force_or_gains_it_at_its_bounces()
     {
         // Straight at the left wall and back: how often it turned, and its damage and range after the first turn.
         (int Bounces, float Damage, float Range) Off(string pearl)
@@ -368,11 +368,11 @@ public class PearlModifierTests
             Assert.Equal(left - 1, shot.BouncesLeft);
             return (left, shot.Damage / damage, shot.Range / range);
         }
-        Assert.Equal((1, 1f, 1f), Off("mirror_scale"));
+        Assert.Equal((1, 0.75f, 1f), Off("mirror_scale"));
         Assert.Equal(2, Off("mirror_scale:extra_bounce").Bounces);
         Assert.Equal(4, Off("mirror_scale:pinball").Bounces);
-        Assert.Equal(1.25f, Off("mirror_scale:lively_bounce").Damage, 3);
-        Assert.Equal(1.75f, Off("mirror_scale:gathering_force").Damage, 3);
+        Assert.Equal(1f, Off("mirror_scale:lively_bounce").Damage, 3);
+        Assert.Equal(1.5f, Off("mirror_scale:gathering_force").Damage, 3);
         Assert.Equal(1.3f, Off("mirror_scale:second_wind").Range, 3);
     }
 
@@ -474,9 +474,9 @@ public class PearlModifierTests
     }
 
     [Theory]
-    [InlineData("longshot_lens", 1f, 1.6f)]
-    [InlineData("longshot_lens:spyglass", 1f, 1.9f)]
-    [InlineData("longshot_lens:far_sight", 1f, 2.6f)]
+    [InlineData("longshot_lens", 0.7f, 1.6f)]
+    [InlineData("longshot_lens:spyglass", 0.7f, 1.9f)]
+    [InlineData("longshot_lens:far_sight", 0.7f, 2.6f)]
     [InlineData("longshot_lens:near_lens", 1.2f, 1.6f)]
     [InlineData("longshot_lens:instant_focus", 1.6f, 1.6f)]
     public void The_lens(string pearl, float start, float most)
@@ -554,7 +554,7 @@ public class PearlModifierTests
     [Theory]
     [InlineData("pistol_shrimp", "pistol_shrimp:collapse")]
     [InlineData("swordfish_bill", "swordfish_bill:heartseeker")]
-    [InlineData("longshot_lens", "longshot_lens:far_sight")]
+    [InlineData("longshot_lens", "longshot_lens:instant_focus")]
     [InlineData("hammerhead", "hammerhead:double_load")]
     public void A_grenade_takes_the_modifiers_of_her_other_pearls(string plain, string better)
     {
@@ -564,8 +564,8 @@ public class PearlModifierTests
             for (int i = 0; i < k; i++) w.Step(new PlaneInput { Aim = Vector2.UnitX, Fire = i == 0 });
             // (One nearer for a piercing grenade to pass.)
             if (pearl.StartsWith("swordfish")) Target(w, 10f);
-            // (A scatter of three falls short.)
-            return Dealt(w, pearl.StartsWith("hammerhead") ? 10f : 17f);
+            // (A scatter of three falls short; the lens is weak nearer by.)
+            return Dealt(w, pearl.StartsWith("hammerhead") ? 10f : pearl.StartsWith("longshot") ? 8f : 17f);
         });
         Assert.True(Best(better) > 1.2f * Best(plain), $"{Best(better)} against {Best(plain)}");
     }

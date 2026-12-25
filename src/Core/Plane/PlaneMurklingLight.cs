@@ -134,6 +134,14 @@ public sealed partial class PlaneWorld
         glare.Seen = Tick;
     }
 
+    /// <summary>A bang wakes every sleeper this near it, rock between or not.</summary>
+    void WakeWithin(Vector2 at, float reach)
+    {
+        if (!Options.RubyMurklings) return;
+        foreach (var m in Murklings)
+            if (m.Present && !m.Activated && Vector2.Distance(m.Position, at) <= reach + m.ShellRadius) WakeOnPlayer(m);
+    }
+
     /// <summary>A dormant Murkling drifts like the lumen its core resembles.</summary>
     void StepDormant(Murkling murk)
     {

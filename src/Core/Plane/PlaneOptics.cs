@@ -119,10 +119,10 @@ public static class OpticsTuning
 /// <summary>Longshot Lens: a shot's damage by the metres it has flown.</summary>
 public static class LensTuning
 {
-    /// <summary>It grows by this share a metre, up to Most.</summary>
-    public const float PerMetre = 0.06f, Most = 1.6f;
+    /// <summary>It starts at Start (weak up close: its price) and grows by PerMetre of a plain shot's, up to Most.</summary>
+    public const float Start = 0.7f, PerMetre = 0.06f, Most = 1.6f;
     public static float Of(float metres, float steeper = 0f, float more = 0f, float start = 0f) =>
-        MathF.Min(Most + more, 1f + start + (PerMetre + steeper) * metres);
+        MathF.Min(Most + more, Start + start + (PerMetre + steeper) * metres);
 }
 
 /// <summary>Each biome's water and rock (LIGHT-WORLD.md §3.1, §4.1).</summary>

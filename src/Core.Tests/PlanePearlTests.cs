@@ -41,8 +41,8 @@ public class PlanePearlTests
         Assert.True(clam.Open);
         Assert.Contains(w.Events, e => e.Type == PlaneEventType.ClamOpened);
         Assert.DoesNotContain(w.Events, e => e.Type == PlaneEventType.PearlTouched);
-        w.Step(default);
-        // Touched: the ritual begins; it is hers only when it ends.
+        // She stays at it: the ritual begins; it is hers only when that ends.
+        for (int i = 0; i < PlaneWorld.TickRate && !pearl.Absorbing; i++) w.Step(default);
         Assert.Contains(w.Events, e => e.Type == PlaneEventType.PearlTouched);
         Assert.False(pearl.Taken);
         Assert.DoesNotContain(pearl.ItemId, w.Run.Items);

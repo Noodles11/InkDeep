@@ -55,6 +55,7 @@ public partial class CrabView : Node3D
                 Code = @"shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 uniform float fill = 0.0;
+uniform vec3 tint = vec3(1.0, 0.55, 0.45);
 instance uniform bool paper_scenery = false;
 void vertex() {
 	if (paper_scenery) VERTEX = vec3(VERTEX.x, CUSTOM0.x, VERTEX.y);
@@ -65,7 +66,7 @@ void fragment() {
 	float r = length(p);
 	float a = fract(atan(p.x, -p.y) / 6.28318 + 1.0);
 	float band = smoothstep(0.76, 0.8, r) * (1.0 - smoothstep(0.92, 0.96, r));
-	ALBEDO = vec3(1.0, 0.55, 0.45);
+	ALBEDO = tint;
 	ALPHA = band * (a < fill ? 0.95 : 0.18);
 }",
             },
@@ -163,13 +164,17 @@ void fragment() {
         _crab.Scale = Vector3.One * Size * (1f - 0.6f * back);
     }
 
+    /// <summary>The ring that fills as she stays: at the crab's stand, red as its claw, and at any pearl, her gold.</summary>
     void SyncRing(PlaneWorld world)
     {
-        var held = world.Stands.Find(s => s.Kind == StandKind.Deal && s.Hold > 0f && !s.Sold);
-        _ring.Visible = held is not null;
-        if (held is null) return;
-        _ring.Position = new Vector3(held.Position.X, LevelMap.SwimBand + 0.1f, held.Position.Y);
-        _ringMat.SetShaderParameter(SN.Of("fill"), held.Hold / CrabTuning.HoldSeconds);
+        var deal = world.Stands.Find(s => s.Kind == StandKind.Deal && s.Hold > 0f && !s.Sold);
+        var pearl = deal is null ? world.Pearls.Find(q => q.Hold > 0f && !q.Taken && !q.Absorbing) : null;
+        _ring.Visible = deal is not null || pearl is not null;
+        if (!_ring.Visible) return;
+        var at = deal?.Position ?? pearl!.Position;
+        _ring.Position = new Vector3(at.X, LevelMap.SwimBand + 0.1f, at.Y);
+        _ringMat.SetShaderParameter(SN.Of("fill"), deal is not null ? deal.Hold / CrabTuning.HoldSeconds : pearl!.Hold / PearlRitual.Stay);
+        _ringMat.SetShaderParameter(SN.Of("tint"), deal is not null ? new Color(1f, 0.55f, 0.45f) : new Color(1f, 0.86f, 0.55f));
     }
 
     /// <summary>The fake wall gives itself away only to those who look: a thread of bubbles, a faint click.</summary>

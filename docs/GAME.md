@@ -552,7 +552,11 @@ emptied, it is freed, leaving a core of light.
 - **A closed list of 32 pearls in four families** (0.436.0; being built, [PEARLS.md](PEARLS.md)): twelve Shots (Tri-Shot,
   Scatter Shotgun, Helix Shot, Spin-Up Machine Gun, Charge Rifle, Ricochet, Piercing, Split, Heavy and Concussion Rounds,
   Longshot Lens, Grenade Launcher), eight Optics, six Biology and six Active. The families do not overlap: shot pearls
-  leave her beam alone. Each pearl is held once. Clams, shops, elites and the crab offer the same list (`PlaneRun.InPlay`).
+  leave her beam alone. Every one has a price: Tri-Shot's volley costs twice the light, each of Ricochet's bounces leaves
+  75% of its force, Piercing Rounds push nothing away, Split Rounds cost 1.5×, the Longshot Lens starts at ×0.7, a
+  Concussion Round's bang wakes sleepers within 6 m, and the others pay in range, wait, charge, stray, speed or fuse. A
+  pearl's card tells what she has now and what she would have, its price and its synergies. She takes it by staying at it
+  for 0.6 s. Each pearl is held once. Clams, shops, elites and the crab offer the same list (`PlaneRun.InPlay`).
   Tide Pulse is hers from the start, and so is the minimap.
 - **Grenade Launcher.** A fast light round slows, arms with a flash and detonates on armed contact or at the end of
   its fuse. The damage falls off from the center, the pressure wave pushes creatures away, and solid walls block the
@@ -854,6 +858,12 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.437.0, every shot pearl has its price, and the card tells it.** The six that had none: Tri-Shot costs twice a plain
+  shot's light a volley, Ricochet's bounces leave 75% of the force (Lively Bounce all of it, Gathering Force 150%), Piercing
+  Rounds push nothing away, Split Rounds cost 1.5×, the Longshot Lens starts at ×0.7 and reaches ×1.6 at 15 m (Near Lens
+  starts it at ×1.2, Instant Focus at ×1.6), and a Concussion Round's bang wakes sleepers within 6 m, rock between or not.
+  Near a pearl the card now lists her numbers before and after, better or worse, with the price and the synergies it leads
+  to. A pearl is taken by staying at it for 0.6 s (a gold ring fills), not by brushing past.
 - **0.436.0, the pearls' four families.** The first step of the closed list of 32 (§8). Shot pearls change her shots and
   leave her beam as it is: Tri-Shot no longer splits it, Ricochet no longer reflects it, Helix no longer weaves it, and the
   Charge Rifle and the Machine Gun give it no rhythm. The 63 pearls that could not be found any more are gone, with ten

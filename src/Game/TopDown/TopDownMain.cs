@@ -26,7 +26,7 @@ namespace InkDeep.Game.TopDown;
 /// level, any pearls), F3 toggles the debug map, R regenerates from the seed field.
 /// Verification flags: --seed=, --cycle=, --depth=, --level=, --at=start|brood|arch|arch-near|cave|exit|hole|kelp|shop|shop-out|cache|cache-near|secret|secret-in|clam|clam-pearl|mob|boss|spring|spring-out|spring-in,
 /// --autopilot, --dive (dives whenever it can), --dbg-pad (on the controller from the start), --calm (no creatures), --fire, --pearls=, --light-tier=N, --hp=, --luck=, --boss-hp=, --paused, --map, --f3, --no-focus, --dbg-nofog (no floor fog),
-/// --at=optic (facing the first mirror plate or lightglass pane), --at=room (beside the first light room), --dbg-f1 (the F1 menu open), --dbg-light=r,g,b,power,coherence,width,pulse (her light set by hand), --capture=dir --frames=a,b, --dbg-say=text (a message banner, a second in), --dbg-loose=id (that pearl loose near her), --dbg-clam=id (a shut clam keeping that pearl 8 m off her), --at=reef-clam (6 m west of a reef level's own clam), --at=dormant-bomb (4 m south of a dormant light bomb), --at=trio|charge (a charge stones' trio's
+/// --at=optic (facing the first mirror plate or lightglass pane), --at=room (beside the first light room), --dbg-f1 (the F1 menu open), --dbg-light=r,g,b,power,coherence,width,pulse (her light set by hand), --capture=dir --frames=a,b, --dbg-say=text (a message banner, a second in), --dbg-loose=id[@metres] (that pearl loose near her), --dbg-clam=id (a shut clam keeping that pearl 8 m off her), --at=reef-clam (6 m west of a reef level's own clam), --at=dormant-bomb (4 m south of a dormant light bomb), --at=trio|charge (a charge stones' trio's
 /// nook, before a charge stone), --dbg-shadow (her beam held
 /// along the most open way, two murklings held still in it), --dbg-sense (the same with her beam dark and the murklings
 /// held past her glow: unseen, sensed),
@@ -1765,12 +1765,15 @@ public partial class TopDownMain : Node3D
         if (_dbgLoose is { } loose)
         {
             _dbgLoose = null;
+            // (id@metres: this far from her, 0 for right at her.)
+            var part = loose.Split('@');
+            float off = part.Length > 1 ? float.Parse(part[1], System.Globalization.CultureInfo.InvariantCulture) : 3.5f;
             for (int k = 0; k < 16; k++)
             {
                 float a = Mathf.Tau * k / 16f;
-                var at = _world.Player.Position + new System.Numerics.Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 3.5f;
+                var at = _world.Player.Position + new System.Numerics.Vector2(Mathf.Cos(a), Mathf.Sin(a)) * off;
                 if (!_world.Clear(at, 1f)) continue;
-                _world.Pearls.Add(new PlanePearl { ItemId = loose, Position = at, Placed = true });
+                _world.Pearls.Add(new PlanePearl { ItemId = part[0], Position = at, Placed = true });
                 break;
             }
         }
@@ -2886,7 +2889,7 @@ public partial class TopDownMain : Node3D
             var waiting = NearPearl();
             ItemDef? told = null;
             if (waiting is { } near) _catalog?.TryGet(near.Id, out told);
-            _pearlHint.Step(dt, told, waiting is { } over ? _camera.Camera.UnprojectPosition(over.Over) : default);
+            _pearlHint.Step(dt, told, waiting is { } over ? _camera.Camera.UnprojectPosition(over.Over) : default, _world.Run);
         }
         if (_debugSay is { } said && _levelTime > 1f)
         {

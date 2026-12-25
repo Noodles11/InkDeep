@@ -164,20 +164,30 @@ public sealed class PlaneRun
 
     public void Add(string itemId)
     {
+        var after = Taking(itemId);
+        Items.Clear();
+        Items.AddRange(after);
+        Rebuild();
+    }
+
+    /// <summary>
+    /// The pearls she would hold with this one taken: another copy takes the place of hers, unless hers is the better one,
+    /// and a new active pearl the old one's (she carries one at a time).
+    /// </summary>
+    public List<string> Taking(string itemId)
+    {
+        var held = Items.ToList();
         ItemDef? item = null;
         Catalog?.TryGet(itemId, out item);
         if (item is not null)
         {
-            // Another copy takes the place of hers, unless hers is the better one.
-            if (Items.Exists(id => ItemDef.PearlOf(id) == item.Id && ClassOf(id) > item.Class)) return;
-            Items.RemoveAll(id => ItemDef.PearlOf(id) == item.Id);
+            if (held.Exists(id => ItemDef.PearlOf(id) == item.Id && ClassOf(id) > item.Class)) return held;
+            held.RemoveAll(id => ItemDef.PearlOf(id) == item.Id);
+            if (item.Kind == ItemKind.Active)
+                held.RemoveAll(id => Catalog!.TryGet(id, out var other) && other.Kind == ItemKind.Active);
         }
-        bool active = item?.Kind == ItemKind.Active;
-        // She carries one active pearl at a time: a new one takes the old one's place.
-        if (active)
-            Items.RemoveAll(id => Catalog!.TryGet(id, out var held) && held.Kind == ItemKind.Active);
-        Items.Add(itemId);
-        Rebuild();
+        held.Add(itemId);
+        return held;
     }
 
     /// <summary>A pearl's class (Common if unknown).</summary>
@@ -195,7 +205,10 @@ public sealed class PlaneRun
     /// <summary>Rebuilds the loadout after what she grew was set from outside (a resumed save).</summary>
     public void Refresh() => Rebuild();
 
-    void Rebuild() => Loadout = Loadout.Build(Catalog, Items, Tuning,
+    void Rebuild() => Loadout = LoadoutOf(Items);
+
+    /// <summary>The loadout these pearls would make, with what she has grown.</summary>
+    public Loadout LoadoutOf(IReadOnlyList<string> pearls) => Loadout.Build(Catalog, pearls, Tuning,
         // (What she has grown with her light's energy: her health, her swim and her dash, PlaneGrowth.cs.)
         GrowthTuning.Mods(this).Concat(WellTuning.Mods(Levels)));
 

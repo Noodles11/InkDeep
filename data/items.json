@@ -83,9 +83,9 @@
       "modifiers": [
         { "id": "steep_lens", "name": "Steep Lens", "class": "rare", "boosts": { "lensPerMetre": 0.03 } },
         { "id": "spyglass", "name": "Spyglass", "class": "rare", "boosts": { "lensMost": 0.3 } },
-        { "id": "near_lens", "name": "Near Lens", "class": "rare", "boosts": { "lensStart": 0.2 } },
+        { "id": "near_lens", "name": "Near Lens", "class": "rare", "boosts": { "lensStart": 0.5 } },
         { "id": "far_sight", "name": "Far Sight", "class": "legendary", "boosts": { "lensMost": 1 } },
-        { "id": "instant_focus", "name": "Instant Focus", "class": "legendary", "boosts": { "lensStart": 0.6 } } ] },
+        { "id": "instant_focus", "name": "Instant Focus", "class": "legendary", "boosts": { "lensStart": 0.9 } } ] },
     { "id": "mitosis", "name": "Split Rounds", "tagline": "One becomes two",
       "family": "shots", "quality": 2, "pools": ["treasure", "shop"],
       "shot": { "split": true },

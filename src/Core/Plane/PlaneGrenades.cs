@@ -7,6 +7,8 @@ namespace InkDeep.Core.Plane;
 
 public static class GrenadeTuning
 {
+    /// <summary>The least wait after a volley of grenades (s).</summary>
+    public const float Wait = 0.42f;
     public const float Fuse = 0.7f, ArmTime = 0.18f, Range = 18f, Radius = 2.6f;
     public const float Damage = 2.5f, Knock = 7f, EdgeDamage = 0.25f;
     public const float SmallRange = 0.65f, SmallRadius = 0.65f, SmallDamage = 0.45f;
@@ -60,7 +62,7 @@ public sealed partial class PlaneWorld
         return true;
     }
 
-    static int GrenadeVolleySize(float charge, bool triShot, bool shotgun, bool weave) =>
+    internal static int GrenadeVolleySize(float charge, bool triShot, bool shotgun, bool weave) =>
         charge >= 0.999f ? 1 : shotgun || triShot ? 3 : weave ? 2 : 1;
 
     int GrenadeVolleyAt(Vector2 aim, Vector2 from, float charge, PrismHue hue, bool triShot, bool shotgun, bool weave, bool heavy)
@@ -144,7 +146,7 @@ public sealed partial class PlaneWorld
                 if (shot.BouncesLeft > 0)
                 {
                     shot.BouncesLeft--;
-                    Bounced(shot);
+                    Bounced(shot, own: true);
                     var normal = OpticCrossed(wall.From, wall.At, out _)?.Normal ?? SafeNormalize(Map.Gradient(wall.At));
                     flight.Heading = normal == Vector2.Zero || MathF.Abs(Vector2.Dot(dir, normal)) < 0.01f
                         ? -dir : Vector2.Reflect(dir, normal);
@@ -255,6 +257,7 @@ public sealed partial class PlaneWorld
             BlastVases(at, flight.Radius, blocked: true);
             Events.Add(new PlaneEvent(PlaneEventType.GrenadeBurst, at, Vector2.Zero, pushReach));
             FlashBlast(at, flight.Radius);
+            if (shot.Cavitation) WakeWithin(at, PlaneCombatTuning.BangWakes);
             shot.Damage = own;
             SplitBubble(shot, flight.Heading);
         }

@@ -157,8 +157,9 @@ public sealed partial class PlaneWorld
             SplitBubble(shot, off);
             return;
         }
-        if (shot.BouncesLeft > 0) shot.BouncesLeft--;
-        Bounced(shot);
+        bool own = shot.BouncesLeft > 0;
+        if (own) shot.BouncesLeft--;
+        Bounced(shot, own);
         if (Vector2.Dot(shot.Velocity, n) < 0f) shot.Velocity -= 2f * Vector2.Dot(shot.Velocity, n) * n;
     }
 

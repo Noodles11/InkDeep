@@ -69,6 +69,10 @@ public static class PlaneCombatTuning
     /// 5 ×1.62, 7 ×1.79), however the shots came, so a spread of shots is wider and surer, not several times stronger.
     /// </summary>
     public const float VolleyGrowth = 0.3f;
+    /// <summary>What a volley costs with Tri-Shot, in plain shots' lumens, and a shot with Split Rounds (× each other).</summary>
+    public const float TriShotCost = 2f, SplitCost = 1.5f;
+    /// <summary>Ricochet Rounds: the share of its damage each of its bounces leaves a shot.</summary>
+    public const float BounceKeep = 0.75f;
     /// <summary>A volley's whole power, and each of its shots' share of a plain shot.</summary>
     public static float VolleyPower(int count) => MathF.Pow(Math.Max(count, 1), VolleyGrowth);
     public static float VolleyShot(int count) => VolleyPower(count) / Math.Max(count, 1);
@@ -121,7 +125,7 @@ public static class PlaneCombatTuning
     /// CavitationRadius (plus its own size) for CavitationDamage of its damage. Depth Charge (with Pearl Diver): a
     /// full-charge pearl's blast reaches DepthChargeReach times as far and hits DepthChargeDamage times as hard.
     /// </summary>
-    public const float CavitationRadius = 2.2f, CavitationDamage = 0.4f, DepthChargeReach = 2f, DepthChargeDamage = 1.5f;
+    public const float CavitationRadius = 2.2f, CavitationDamage = 0.4f, BangWakes = 6f, DepthChargeReach = 2f, DepthChargeDamage = 1.5f;
 }
 
 /// <summary>
@@ -232,6 +236,8 @@ public sealed class PlanePearl
     /// <summary>Set where it lies (a boss's cleansed pearl): it does not float down into place.</summary>
     public bool Placed;
     public bool Absorbing => Ritual >= 0f && !Taken;
+    /// <summary>How long she has stayed at it (s): full (PearlRitual.Stay), the ritual begins; away, it runs back.</summary>
+    public float Hold;
     /// <summary>Bought from the crab: the claw takes its price when it is absorbed.</summary>
     public bool Deal;
     /// <summary>One of a choice (the Pearl Altar's, CROSSOVER.md §5.2): touching one fades the others of the same choice; 0 none.</summary>
@@ -246,6 +252,8 @@ public sealed class PlanePearl
 public static class PearlRitual
 {
     public const float Mimic = 1.2f, Hold = 0.45f, Shatter = 0.3f;
+    /// <summary>She takes a pearl by staying at it this long (0.437.0), not by brushing past.</summary>
+    public const float Stay = 0.6f;
     public const float ShatterAt = Mimic + Hold, Total = Mimic + Hold + Shatter;
 }
 
@@ -457,16 +465,10 @@ public sealed partial class PlaneWorld
         // Prism Pearl: the red and the blue beside her fire on their own beats.
         StepPrism(fire && aimed);
 
-        // Pearls: touching one begins the absorbing ritual (one at a time); it plays round her as she swims on, and
+        // Pearls: staying at one begins the absorbing ritual (one at a time); it plays round her as she swims on, and
         // the pearl is hers when its light bursts.
         StepRituals();
-        if (!Pearls.Exists(q => q.Absorbing))
-            foreach (var pearl in Pearls)
-            {
-                if (pearl.Taken || pearl.Absorbing || Shut(pearl) || Vector2.Distance(pearl.Position, p.Position) > Radius + PlaneCombatTuning.PearlReach) continue;
-                BeginRitual(pearl);
-                break;
-            }
+        StepPearlHold();
 
         foreach (var mob in Mobs)
         {
@@ -532,7 +534,7 @@ public sealed partial class PlaneWorld
                 {
                     if (!mob.Alive || !Reaches(shot, mob.Position, mob.Radius)) continue;
                     if (shot.Hit is not null && !shot.Hit.Add(mob)) continue;
-                    DamageMob(mob, HitDamage(shot, mob, mob.Position), shot.Velocity);
+                    DamageMob(mob, HitDamage(shot, mob, mob.Position), shot.Velocity, shot.Knock > 0f ? 1f : 0f);
                     if (!shot.Pierce)
                     {
                         Pop(shot, mob.Position - shot.Position);
@@ -596,6 +598,21 @@ public sealed partial class PlaneWorld
         if (mob.Alive) return;
         Stats.MobsDefeated++;
         Free(mob);
+    }
+
+    /// <summary>The nearest pearl in her reach fills as she stays at it, and is taken once full; every other runs back.</summary>
+    void StepPearlHold()
+    {
+        PlanePearl? at = null;
+        float nearest = Radius + PlaneCombatTuning.PearlReach;
+        bool busy = Pearls.Exists(q => q.Absorbing);
+        foreach (var pearl in Pearls)
+            if (!busy && !pearl.Taken && Vector2.Distance(pearl.Position, Player.Position) is var d && d <= nearest && !Shut(pearl)) (at, nearest) = (pearl, d);
+        foreach (var pearl in Pearls)
+            pearl.Hold = pearl == at ? pearl.Hold + Dt : MathF.Max(0f, pearl.Hold - Dt);
+        if (at is null || at.Hold < PearlRitual.Stay) return;
+        at.Hold = 0f;
+        BeginRitual(at);
     }
 
     void BeginRitual(PlanePearl pearl)
@@ -752,7 +769,7 @@ public sealed partial class PlaneWorld
     void Wait(int count)
     {
         float delay = ShotInterval * PlaneCombatTuning.ShotDelay(count, Run.Loadout.Stats[Stat.ShotSize]);
-        if (_lastVolleyGrenades) delay = MathF.Max(delay, 0.42f);
+        if (_lastVolleyGrenades) delay = MathF.Max(delay, GrenadeTuning.Wait);
         float quick = SpinWait * (1f - Boosted(Boost.Wait));
         // (A modified wait is a share of the whole steps the plain one takes, and what a step overshoots counts toward the
         // next shot: else the steps would swallow part of it.)
@@ -914,10 +931,13 @@ public sealed partial class PlaneWorld
     /// <summary>A hit's own chance at a critical one (Weak Spot, Heartseeker): what it multiplies its damage by.</summary>
     float CritRoll() => Boosted(Boost.CritChance) is > 0f and var chance && _bubbleRng.NextFloat() < chance ? 1f + Boosted(Boost.CritDamage) : 1f;
 
-    /// <summary>One of her shots has turned off something: Ricochet's modifiers raise its damage each time, its range the first.</summary>
-    void Bounced(PlaneShot shot)
+    /// <summary>
+    /// One of her shots has turned off something. A bounce of Ricochet's own (<paramref name="own"/>; not a mirror's or a
+    /// bubble's) leaves it BounceKeep of its damage (its modifiers: more), and its first turn may add range.
+    /// </summary>
+    void Bounced(PlaneShot shot, bool own = false)
     {
-        shot.Damage *= Run.Loadout.Growth(Boost.BounceDamage, shot.Bounced + 1) / Run.Loadout.Growth(Boost.BounceDamage, shot.Bounced);
+        if (own) shot.Damage *= PlaneCombatTuning.BounceKeep + Boosted(Boost.BounceDamage);
         if (++shot.Bounced > 1) return;
         shot.Range *= 1f + Boosted(Boost.BounceRange);
         // (A grenade's fuse sets how far it goes: it flies on faster.)
@@ -1201,7 +1221,7 @@ public sealed partial class PlaneWorld
             n = n.LengthSquared() > 1e-6f ? Vector2.Normalize(n) : dir;
             if (Vector2.Dot(shot.Velocity, n) > 0f) shot.Velocity -= 2f * Vector2.Dot(shot.Velocity, n) * n;
             else shot.Velocity = -shot.Velocity;
-            Bounced(shot);
+            Bounced(shot, own: guaranteed);
             if (guaranteed && Run.Loadout.Has("cathedral"))
                 SplitBubble(shot, SafeNormalize(shot.Velocity), ricochet: true);
             return true;
@@ -1252,6 +1272,7 @@ public sealed partial class PlaneWorld
         var at = shot.Position;
         Events.Add(new PlaneEvent(PlaneEventType.Cavitation, at, Vector2.Zero, reach));
         FlashBlast(at, reach);
+        WakeWithin(at, PlaneCombatTuning.BangWakes);
         if (Options.Gun) ShoveWave(at, reach, (depth ? 3f : 1.5f) * (1f + Boosted(Boost.BangShove)));
         BurstOnCorruption(at, reach, damage, cleanse: false);
         foreach (var mob in Mobs)

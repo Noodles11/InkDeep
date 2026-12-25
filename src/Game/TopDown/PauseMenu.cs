@@ -442,7 +442,8 @@ public partial class PauseMenu : Control
     }
 
     /// <summary>A pearl as the menu lists it: the pearl in its colours, its name, its tagline, its effects (the HUD's PearlBanner shows the same).</summary>
-    internal static Control Row(ItemDef item)
+    /// <param name="price">With what it costs her under what it does (PearlHint tells it under its numbers).</param>
+    internal static Control Row(ItemDef item, bool price = true)
     {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 14);
@@ -481,7 +482,16 @@ public partial class PauseMenu : Control
         var effect = new Label { Text = ItemCaption.Describe(item), AutowrapMode = TextServer.AutowrapMode.WordSmart };
         effect.AddThemeColorOverride("font_color", new Color(0.82f, 0.95f, 0.88f));
         text.AddChild(effect);
+        if (price && ItemCaption.Price(item) is { Length: > 0 } cost) text.AddChild(Price(cost));
         return row;
+    }
+
+    /// <summary>A pearl's price, in the cool grey of what is worse.</summary>
+    internal static Label Price(string cost)
+    {
+        var label = new Label { Text = $"Price: {cost}", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        label.AddThemeColorOverride("font_color", PearlHint.Worse);
+        return label;
     }
 
     /// <summary>The pearl in its own colours with its engraving, as in the world.</summary>

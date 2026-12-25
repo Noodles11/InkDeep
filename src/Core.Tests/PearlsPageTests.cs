@@ -59,10 +59,10 @@ public class PearlsPageTests
             sb.AppendLine();
             sb.AppendLine(line);
             sb.AppendLine();
-            sb.AppendLine("| Pearl | What it does | Found in |");
-            sb.AppendLine("|---|---|---|");
+            sb.AppendLine("| Pearl | What it does | Price | Found in |");
+            sb.AppendLine("|---|---|---|---|");
             foreach (var i in these)
-                sb.AppendLine($"| **{i.Name}** | {Cell(ItemCaption.Describe(i))} | {string.Join(", ", i.Pools.Select(PearlWords.Pool))} |");
+                sb.AppendLine($"| **{i.Name}** | {Cell(ItemCaption.Describe(i))} | {Cell(ItemCaption.Price(i))} | {string.Join(", ", i.Pools.Select(PearlWords.Pool))} |");
         }
         sb.AppendLine();
         sb.AppendLine("### Modifiers");
