@@ -107,7 +107,6 @@ public partial class StatsCard : PanelContainer
         groups.AddChild(Group("Combat", new()
         {
             ("Bubbles thrown", s.BubblesThrown.ToString("N0"), false),
-            ("Full bubbles made (15 merged)", s.FullBubbles.ToString("N0"), false),
             ("Biggest volley", s.BiggestVolley > 0 ? $"{s.BiggestVolley} bubbles" : "—", s.BiggestVolley > 0),
             ("Damage dealt", s.DamageDealt.ToString("N0"), false),
             ("Damage taken", s.DamageTaken.ToString("N0"), false),

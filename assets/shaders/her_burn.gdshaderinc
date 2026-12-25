@@ -12,7 +12,7 @@
 //   her_burn_tint the colour of her light burning (rgb; BeamView: her beam's) and its colours' bits (w: 1 ember, 2 bloom, 4 frost)
 //   her_aura     her aura (world xyz) and its reach (w): what is seen only in her light shows within it (her_reveal)
 //   her_beam_lit her beam's origin and its reach to the rock while it shines (w; 0 off), its cone as her_beam_dir's;
-//                her_beam2_lit/_dir and her_beam3_lit/_dir: Rear Fin's and Lighthouse's beams, the same
+//                her_beam2_lit/_dir and her_beam3_lit/_dir: her second and third beams, the same
 
 #include "res://assets/shaders/light_field.gdshaderinc"
 #include "res://assets/shaders/beam_reach.gdshaderinc"

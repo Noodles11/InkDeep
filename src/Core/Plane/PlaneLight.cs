@@ -17,7 +17,7 @@ public static class LightTuning
     public const float Falloff = 1.6f, ConeSoft = 0.7f;
     /// <summary>A cone's shaft as seen from the side, against its own strength (LightQuery.Seen).</summary>
     public const float SideSeen = 0.6f;
-    /// <summary>Her aura: a point on her, always on (reach × √ her glow stat).</summary>
+    /// <summary>Her aura: a point on her, always on.</summary>
     public const float AuraReach = 5.5f, AuraIntensity = 1f;
     /// <summary>Her glow while her beam shines (her light channelled into it), against its strength.</summary>
     public const float AuraBeam = 0.25f;
@@ -37,33 +37,10 @@ public static class LightTuning
     /// bell, falling to FarLight at the end of its reach (by (1 − d / reach)^1.4).
     /// </summary>
     public const float NearLight = 2f, FarLight = 0.25f;
-    /// <summary>
-    /// Her stats on the beam (docs/proposals/BEAM-PEARLS-PLAN.md, step 2): her fire rate is its tick rate (every beam's worth × her
-    /// fire rate against her base); her shot speed its carry (FarLight × her shot speed against her base, between
-    /// LeastCarry and MostCarry); her knockback its light pressure (creatures in it pushed away from her at Pressure m/s
-    /// for each × of knockback past her own, at full light, less as it falls off).
-    /// </summary>
-    public const float LeastCarry = 0.05f, MostCarry = 1.5f, Pressure = 1.2f;
-    /// <summary>
-    /// Her pearls on the beam (docs/LIGHT-AND-GRAPH.md §5.1): her range stat lengthens it and her shot size
-    /// widens it (each × its square root; at most MaxHalfAngleDeg); Sunbeam makes it a Lance and Nautilus Spiral adds a
-    /// beam turning round her (GreatLightTuning). Rear Fin adds a beam behind her (RearIntensity, RearReach × as long),
-    /// burning as one shot. The Anglerfish Lure makes a shot of hers left hanging LureBright × as bright.
-    /// </summary>
+    /// <summary>The Lance (the older switchable lamp's narrow beam): its reach against her beam's, the light it keeps at its end.</summary>
+    public const float LanceReach = 1.6f, MostCarry = 1.5f;
+    /// <summary>The widest her beam gets with its tiers (degrees either side).</summary>
     public const float MaxHalfAngleDeg = 35f;
-    public const float RearIntensity = 0.6f, RearReach = 0.75f;
-    public const float LureBright = 2.5f;
-    /// <summary>
-    /// Her beam split into rays (docs/proposals/BEAM-PEARLS-PLAN.md, step 1), by her merged shot shape: Multishot rays fanned
-    /// across her aim, FanStep × the shape's spread apart (a cone, Hammerhead's, ConeStep° apart and ConeReach × as
-    /// long), each as narrow as 1/√ of their count (no narrower than RayNarrowest) and worth a volley's share of her burn
-    /// (PlaneCombatTuning.VolleyShot × the shape's damage); a wave (Double Helix) weaves them across her aim, ±WaveDeg
-    /// at WaveTurn rad/s, out of step. Kraken Form adds KrakenRays − 1 short rays all round her (KrakenReach × as long,
-    /// KrakenNarrow × as wide), each worth KrakenWorth of her beam.
-    /// </summary>
-    public const float FanStep = 1.5f, ConeStep = 15f, ConeReach = 0.85f, RayNarrowest = 0.4f, WaveDeg = 8f, WaveTurn = 3f;
-    public const int KrakenRays = 8;
-    public const float KrakenReach = 0.45f, KrakenNarrow = 0.5f, KrakenWorth = 0.15f;
     /// <summary>A light-seeker's scan: emitters within Scan metres, every ScanEvery seconds, none dimmer than Threshold where it is.</summary>
     public const float Scan = 20f, ScanEvery = 0.2f, Threshold = 0.04f;
 }
@@ -109,15 +86,11 @@ public sealed class LightEmitter
     /// <summary>A cone's unit direction (unused by a point).</summary>
     public Vector2 Direction = Vector2.UnitX;
     public float HalfAngle = LightTuning.BeamHalfAngleDeg * MathF.PI / 180f;
-    /// <summary>Flare (Starfish Arm): a cone widening along its length, this much as wide again at its reach (0: a plain cone).</summary>
-    public float Flare;
     /// <summary>Fixed radius for collimated light. Zero gives a cone.</summary>
     public float LineRadius;
 
-    /// <summary>A cone's half-angle this far along it (wider toward its reach when it flares).</summary>
-    public float HalfAt(float distance) => Flare <= 0f ? HalfAngle : HalfAngle * (1f + Flare * Math.Clamp(distance / MathF.Max(Range, 0.1f), 0f, 1f));
     public float Intensity = 1f, Range = 1f;
-    /// <summary>A beam's own carry, the light it keeps at its reach (0: hers, PlaneWorld.BeamCarry; a Lance's is full).</summary>
+    /// <summary>A beam's own carry, the light it keeps at its reach (0: FarLight; a Lance's is full).</summary>
     public float Carry;
     /// <summary>Warm gold for hers; others by owner (for the view).</summary>
     public Vector3 Colour = new(1f, 0.82f, 0.45f);
@@ -182,7 +155,7 @@ public static class LightQuery
         if (e.Shape == LightShape.Cone && d > 1e-4f)
         {
             float angle = MathF.Acos(Math.Clamp(Vector2.Dot(to / d, e.Direction), -1f, 1f));
-            float half = e.HalfAt(d);
+            float half = e.HalfAngle;
             if (angle >= half) return 0f;
             float soft = half * LightTuning.ConeSoft;
             if (angle > soft)
@@ -287,13 +260,11 @@ public sealed partial class PlaneWorld
 
     readonly Dictionary<PlaneShot, LightEmitter> _shotLights = new();
     ILightOwner? _her;
-    LightEmitter? _aura, _beam, _rear, _sweep;
-    float _sweepAngle;
-    /// <summary>Her beam's other rays (a split beam's, Kraken Form's), made as they are first needed, and what each is worth.</summary>
+    LightEmitter? _aura, _beam;
+    /// <summary>Her beam's other rays (Split Beam's, Stern Light's), made as they are first needed, and what each is worth.</summary>
     readonly List<LightEmitter> _rays = new();
     readonly List<float> _rayWorth = new();
     float _beamWorth = HerLightTuning.BeamShots;
-    float _wavePhase;
 
     /// <summary>Every light emitter in the world (docs/LIGHT-AND-GRAPH.md §1).</summary>
     public LightRegistry Lights { get; } = new();
@@ -358,38 +329,25 @@ public sealed partial class PlaneWorld
         }
     }
 
-    /// <summary>Rear Fin's beam behind her, and the one turning round her (Orbit, Lighthouse: registered, dark until their pearls shine them).</summary>
-    public LightEmitter RearBeam => _rear ??= Lights.Add(new LightEmitter
-    {
-        Owner = Her, Shape = LightShape.Cone, Intensity = LightTuning.BeamIntensity * LightTuning.RearIntensity, Active = false,
-    });
-    public LightEmitter SweepBeam => _sweep ??= Lights.Add(new LightEmitter
-    {
-        Owner = Her, Shape = LightShape.Cone, Intensity = LightTuning.BeamIntensity * GreatLightTuning.OrbitIntensity, Active = false,
-    });
+    /// <summary>What her optics pearls make of her beam.</summary>
+    public BeamSheet Beams { get; private set; } = new();
 
-    /// <summary>
-    /// Her beams and how many plain shots' burn each is worth: her own (BeamShots, or its share of them when it is split),
-    /// its other rays, Rear Fin's (one), the turning beam's (Orbit one, Lighthouse her whole beam's).
-    /// </summary>
+    /// <summary>Her beams and how many plain shots' light each is worth: her own, the others beside it, and those born on rock.</summary>
     public IEnumerable<(LightEmitter Beam, float Shots)> HerBeams
     {
         get
         {
-            // (Her fire rate is its tick rate: each burns, seals and charges the faster.)
-            float tick = BeamTick;
-            float strength = BeamStrength;
-            // (Her own beam's rays by her rhythms: focus, spin-up, pulse (PlaneRhythm.cs); and Shark Mode's heat and Frenzy.)
-            // (And her punch in this water: PlaneOptics.cs.)
-            float rhythm = RhythmBurn * GreatBurn * HerLightPhysics.Punch * LampReserveBoost;
-            yield return (Beam, _beamWorth * tick * rhythm * strength);
-            for (int i = 0; i < _rays.Count; i++) yield return (_rays[i], _rayWorth[i] * tick * rhythm * strength);
-            yield return (RearBeam, tick * strength);
-            yield return (SweepBeam, OrbitWorth * tick * strength);
+            // (Her punch in this water: PlaneOptics.cs.)
+            float strength = HerLightPhysics.Punch * LampReserveBoost * BeamStrength;
+            yield return (Beam, _beamWorth * strength);
+            for (int i = 0; i < _rays.Count; i++) yield return (_rays[i], _rayWorth[i] * strength);
             // These rays already inherit their parent ray's strength (PlanePaths.cs).
-            for (int i = 0; i < _bornCount; i++) yield return (_born[i].Emitter, _born[i].Worth * tick);
+            for (int i = 0; i < _bornCount; i++) yield return (_born[i].Emitter, _born[i].Worth);
         }
     }
+
+    /// <summary>The colour a born ray took from the wall that divided it (none: her own light).</summary>
+    public LightHue RayHue(LightEmitter beam) => BornOf(beam)?.Hue ?? LightHue.None;
 
     /// <summary>Her active lamp and any secondary rays, with their shared gameplay strength.</summary>
     IEnumerable<(LightEmitter Light, float Shots)> HerLights
@@ -397,13 +355,13 @@ public sealed partial class PlaneWorld
         get
         {
             if (Options.SwitchableLight && Aura.Shining)
-                yield return (Aura, HerLightTuning.BeamShots * BeamTick * RhythmBurn * GreatBurn * HerLightPhysics.Punch * LightTuning.GlowShare * LampReserveBoost);
+                yield return (Aura, HerLightTuning.BeamShots * HerLightPhysics.Punch * LightTuning.GlowShare * LampReserveBoost);
             foreach (var ray in HerBeams)
                 if (ray.Beam.Shining) yield return ray;
         }
     }
 
-    /// <summary>Her beam and its other rays (the ones along her aim and round her, not Rear Fin's nor Lighthouse's).</summary>
+    /// <summary>Her beam and those beside it (not the ones born on rock).</summary>
     public IEnumerable<LightEmitter> BeamRays
     {
         get
@@ -416,42 +374,6 @@ public sealed partial class PlaneWorld
     /// <summary>The way she aims her beam (its rays fan round it), and how far either side of it the fan reaches (radians).</summary>
     public Vector2 BeamAim { get; private set; } = Vector2.UnitX;
     public float BeamSpread { get; private set; }
-
-    /// <summary>
-    /// The rays her beam splits into by her shot shape (BeamSplit's numbers): each one's angle off her aim, its width and
-    /// reach against the beam's, and its worth against BeamShots. One ray at 0 unsplit; its first is her own beam (the
-    /// middle one, or the first of an even fan).
-    /// </summary>
-    public static List<(float Offset, float Width, float Reach, float Worth)> RayLayout(ShotSpec shape, float time)
-    {
-        var rays = new List<(float, float, float, float)>();
-        int n = Math.Max(1, shape.Multishot);
-        bool cone = shape.Pattern == ShotPattern.Cone;
-        float step = (cone ? LightTuning.ConeStep : shape.SpreadDeg * LightTuning.FanStep) * MathF.PI / 180f;
-        float width = n == 1 ? 1f : MathF.Max(LightTuning.RayNarrowest, 1f / MathF.Sqrt(n));
-        float reach = cone && n > 1 ? LightTuning.ConeReach : 1f;
-        float worth = n == 1 ? shape.DamageMult : PlaneCombatTuning.VolleyShot(n) * shape.DamageMult;
-        float wave = shape.Wave ? LightTuning.WaveDeg * MathF.PI / 180f * MathF.Sin(time * LightTuning.WaveTurn) : 0f;
-        // Her own first: the middle (or the first of an even fan), then the rest out from it.
-        var order = Enumerable.Range(0, n).OrderBy(i => MathF.Abs(i - (n - 1) / 2f)).ThenBy(i => i).ToList();
-        foreach (int i in order)
-        {
-            float offset = (i - (n - 1) / 2f) * step;
-            // A wave weaves them across her aim, each the other way from the last.
-            if (shape.Wave) offset += i % 2 == 0 ? wave : -wave;
-            rays.Add((offset, width, reach, worth));
-        }
-        if (n == 2 && shape.Wave)
-        {
-            // Two strands crossing: one at +wave, one at −wave (not side by side).
-            rays[0] = (wave, width, reach, worth);
-            rays[1] = (-wave, width, reach, worth);
-        }
-        if (shape.Pattern == ShotPattern.Kraken8)
-            for (int k = 1; k < LightTuning.KrakenRays; k++)
-                rays.Add((k * MathF.Tau / LightTuning.KrakenRays, LightTuning.KrakenNarrow, LightTuning.KrakenReach, LightTuning.KrakenWorth));
-        return rays;
-    }
 
     /// <summary>Where her beam's axis first meets rock (or its full reach): what it strikes, and where the view ends it.</summary>
     public Vector2 BeamEnd { get; private set; }
@@ -481,7 +403,7 @@ public sealed partial class PlaneWorld
         {
             float angle = MathF.Acos(Math.Clamp(Vector2.Dot(to / flat, b.Direction), -1f, 1f));
             float widen = MathF.Asin(MathF.Min(radius / flat, 1f));
-            if (angle - widen > b.HalfAt(flat)) return false;
+            if (angle - widen > b.HalfAngle) return false;
         }
         return LineOfSight(b.Position, at);
     }
@@ -489,7 +411,7 @@ public sealed partial class PlaneWorld
     /// <summary>
     /// How much of a beam's light reaches a point (docs/LIGHT-AND-GRAPH.md §2.3), as shots' worth for one
     /// shot's: nothing outside its cone or past rock, nor past a creature's body in the way (bodies block it as rock
-    /// does, unless her shots pierce: Swordfish Bill); else FarLight at the end of its reach rising to NearLight at her
+    /// does); else FarLight at the end of its reach rising to NearLight at her
     /// bell, a little less toward the cone's edge. Damage, sealing and seals' wear all go by it.
     /// </summary>
     public float BeamLight(LightEmitter b, Vector2 at, float height, float radius, object? self = null)
@@ -515,7 +437,7 @@ public sealed partial class PlaneWorld
         float across2 = (to - beam.Direction * along).LengthSquared();
         if (beam.LineRadius > 0f) across2 += height * height;
         float width = beam.LineRadius > 0f ? beam.LineRadius * LightTuning.BeamRevealCentre
-            : along * MathF.Tan(beam.HalfAt(to.Length()) * LightTuning.BeamRevealCentre);
+            : along * MathF.Tan(beam.HalfAngle * LightTuning.BeamRevealCentre);
         return across2 <= width * width;
     }
 
@@ -540,7 +462,7 @@ public sealed partial class PlaneWorld
         if (flat > radius + 0.5f)
         {
             float angle = MathF.Acos(Math.Clamp(Vector2.Dot(to / flat, b.Direction), -1f, 1f));
-            cone = 1f - 0.4f * Math.Clamp((angle / MathF.Max(b.HalfAt(flat), 1e-3f) - 0.6f) / 0.4f, 0f, 1f);
+            cone = 1f - 0.4f * Math.Clamp((angle / MathF.Max(b.HalfAngle, 1e-3f) - 0.6f) / 0.4f, 0f, 1f);
         }
         return BeamFalloff(b, MathF.Max(0f, flat - radius)) * cone;
     }
@@ -553,48 +475,22 @@ public sealed partial class PlaneWorld
     }
 
     /// <summary>
-    /// The beam's light at a distance from her along it: NearLight at her bell to its carry at its reach (FarLight, raised
-    /// or lowered by her shot speed).
+    /// The beam's light at a distance from her along it: NearLight at her bell to its carry at its reach (FarLight).
     /// </summary>
     public float BeamFalloff(LightEmitter b, float distance)
     {
         float k = 1f - Math.Clamp(distance / MathF.Max(b.Range, 0.1f), 0f, 1f);
-        float far = b.Carry > 0f ? b.Carry : BeamCarry;
+        float far = b.Carry > 0f ? b.Carry : LightTuning.FarLight;
         return far + (LightTuning.NearLight - far) * MathF.Pow(k, 1.4f);
-    }
-
-    /// <summary>Her beam's tick rate: her fire rate against her base (1 with no pearls).</summary>
-    public float BeamTick => MathF.Max(FireScale, 0.05f);
-
-    /// <summary>Her beam's carry: the light it keeps at the end of its reach (FarLight × her shot speed against her base).</summary>
-    public float BeamCarry => Math.Clamp(LightTuning.FarLight * ShotSpeedScale, LightTuning.LeastCarry, LightTuning.MostCarry);
-
-    /// <summary>
-    /// Her beam's light pressure on a creature (m/s, away from her): Pressure for each × of her knockback past her own,
-    /// as much as her beams' light reaches it (a share of NearLight). None with no knockback pearl.
-    /// </summary>
-    public Vector2 LightPressure(object kin, Vector2 at, float radius)
-    {
-        float past = Run.Loadout.Stats[Stat.Knockback] - 1f;
-        if (past <= 0f || Defeated) return Vector2.Zero;
-        var push = Vector2.Zero;
-        foreach (var (beam, _) in HerLights)
-        {
-            float light = BeamLight(beam, at, 0f, radius, kin);
-            if (light <= 0f) continue;
-            push += SafeNormalize(at - beam.Position) * (LightTuning.Pressure * past * MathF.Min(light / LightTuning.NearLight, 1f));
-        }
-        return push;
     }
 
     /// <summary>The creatures' bodies that stand in her light's way this step (where they are, how big).</summary>
     readonly List<(object Kin, Vector2 At, float R)> _bodies = new();
 
-    /// <summary>The bodies in her light's way, gathered once a step (none while her shots pierce).</summary>
+    /// <summary>The bodies in her light's way, gathered once a step.</summary>
     void GatherBodies()
     {
         _bodies.Clear();
-        if (Run.Loadout.Shot.Pierce || Molten) return;
         foreach (var m in Murklings)
             // (Its shell as seen is what stops her light: the stops below take 0.85 of a body, so that is its edge. 0.234.0)
             if (m.Present && !m.Budding && !m.Clinging) _bodies.Add((m, m.Position, HullOf(m) / 0.85f));
@@ -634,13 +530,12 @@ public sealed partial class PlaneWorld
     {
         foreach (var (beam, _) in HerBeams)
             if (CreatureBeamLight(beam, at, 0f, radius, kin) > 0f) return true;
-        // (Her pools of light too: Linger; and her fireflies.)
-        return (Pools.Count > 0 && PoolSees(at, radius)) || (Fireflies.Count > 0 && FireflySees(at, radius));
+        return Pools.Count > 0 && PoolSees(at, radius);
     }
 
     /// <summary>
     /// Where a beam of hers stops along its axis: at rock, or short of the first creature's body across it (the near side
-    /// of its middle), unless her light pierces. Its fan is drawn to here.
+    /// of its middle). Its fan is drawn to here.
     /// </summary>
     public Vector2 BeamStop(LightEmitter b)
     {
@@ -666,8 +561,7 @@ public sealed partial class PlaneWorld
 
     /// <summary>
     /// How far one line of her light gets from a point along a way before something stops it (its full reach if nothing):
-    /// rock, a sealed wall or a pot (found to a few centimetres), or a creature's body across it (unless her light
-    /// pierces). Her beam is drawn as a fan of such lines, so its end follows the edge of whatever it falls on, and what
+    /// rock, a sealed wall or a pot (found to a few centimetres), or a creature's body across it. Her beam is drawn as a fan of such lines, so its end follows the edge of whatever it falls on, and what
     /// is not in the way of a line lets it on past (BeamView). The renderer can trace its own smooth terrain contour.
     /// </summary>
     public float LineReach(Vector2 from, Vector2 dir, float range, out bool hit, Func<Vector2, bool>? terrainBlocks = null, bool bodies = true)
@@ -766,7 +660,7 @@ public sealed partial class PlaneWorld
         var a = _aura!;
         a.Position = Player.Position;
         // (Her light's tier this dive reaches it further: PlaneLightTiers.cs.)
-        a.Range = LightTuning.AuraReach * MathF.Sqrt(MathF.Max(Run.Loadout.Stats[Stat.Glow], 0.1f)) * (1f + LightTierTuning.GlowStep * LightTier);
+        a.Range = LightTuning.AuraReach * (1f + LightTierTuning.GlowStep * LightTier);
         if (Options.SwitchableLight) a.Intensity = LightTuning.AuraIntensity * LightTuning.GlowShare * LampPower;
         a.Active = !Defeated && !Options.BeamOnly
             && (Options.SwitchableLight ? !(beamActive ?? _beam?.Active ?? false) : !GlowOff && Options.Glow);
@@ -774,7 +668,7 @@ public sealed partial class PlaneWorld
 
     /// <summary>
     /// Her glow put out (docs/LIGHT-AND-GRAPH.md §2.4): no aura round her. Dark, and her beam not shining, she
-    /// is hidden (Hidden): the Leak's creatures lose her, as in her Ink Cloud. But she sees little more than they do, and
+    /// is hidden (Hidden): the Leak's creatures lose her. But she sees little more than they do, and
     /// her inner light seals no leak.
     /// </summary>
     public bool GlowOff;
@@ -792,87 +686,57 @@ public sealed partial class PlaneWorld
         bool beamActive = (input.Beam || lance) && !Defeated;
         _ = Aura;
         PlaceAura(beamActive);
-        // Her fireflies round her (PlaneFireflies.cs).
-        SyncFireflies();
         var beam = Beam;
-        var shape = Run.Loadout.Shot;
+        Beams = BeamSheet.Of(Run.Loadout);
         beam.Position = Player.Position;
         var aim = input.Aim.LengthSquared() > 1e-6f ? input.Aim : Player.Aim;
         if (aim.LengthSquared() > 1e-6f) beam.Direction = Vector2.Normalize(aim);
-        beam.Range = LightTuning.BeamReach * Run.BeamReach * MathF.Sqrt(MathF.Max(Run.Loadout.Stats[Stat.Glow], 0.1f)) * MathF.Sqrt(MathF.Max(RangeScale, 0.1f))
-            * (lance || shape.Laser ? GreatLightTuning.LanceReach : 1f) * HerLightPhysics.Reach * (1f + LightTierTuning.BeamStep * LightTier);
+        beam.Range = LightTuning.BeamReach * Run.BeamReach * MathF.Sqrt(MathF.Max(RangeScale, 0.1f))
+            * (lance ? LightTuning.LanceReach : 1f) * HerLightPhysics.Reach * (1f + LightTierTuning.BeamStep * LightTier);
         beam.Intensity = LightTuning.BeamIntensity * (Options.SwitchableLight ? LampPower : 1f) * BeamStrength
             * (lance ? LightTuning.LanceConcentration : 1f);
-        // Her rhythms (PlaneRhythm.cs): focus narrows her beam. Her great lights (PlaneGreatLights.cs).
-        bool radial = Options.SwitchableLight && Aura.Shining;
-        StepRhythm(beamActive || radial, radial ? Vector2.UnitX : beam.Direction);
-        StepGreatLights();
-        float halfDeg = MathF.Min(LightTuning.BeamHalfAngleDeg * MathF.Sqrt(MathF.Max(Run.Loadout.Stats[Stat.ShotSize], 0.1f))
-            + LightTierTuning.AngleStepDeg * LightTier, LightTuning.MaxHalfAngleDeg);
-        // (The Lance: long and narrow, its light carried to its end; Shark Mode narrower.)
-        float half = halfDeg * MathF.PI / 180f * MathF.Sqrt(MathF.Max(shape.SizeMult, 0.1f)) * FocusWidth * HerLightPhysics.Width
-            * (shape.Laser ? GreatLightTuning.LanceWidth : 1f) * (Run.Loadout.Has("shark_mode") ? GreatLightTuning.SharkNarrow : 1f);
-        float carry = lance || shape.Laser ? LightTuning.MostCarry : 0f;
+        float half = MathF.Min(LightTuning.BeamHalfAngleDeg + LightTierTuning.AngleStepDeg * LightTier, LightTuning.MaxHalfAngleDeg)
+            * MathF.PI / 180f * HerLightPhysics.Width;
+        float carry = lance ? LightTuning.MostCarry : 0f;
         beam.LineRadius = lance ? LightTuning.LanceRadius * Math.Clamp(HerLightPhysics.Width, 0.8f, 1.4f) : 0f;
         if (lance) half = MathF.Atan2(beam.LineRadius, beam.Range);
         float range = beam.Range;
         beam.Active = beamActive;
-        // Split into its rays (her shot shape: Triple Tentacle, Hammerhead, Double Helix, Plankton Swarm, Kraken Form).
+        // Her beams by her optics pearls (BeamSheet).
         BeamAim = beam.Direction;
-        if (shape.Wave) _wavePhase += Dt;
-        var layout = lance ? new List<(float Offset, float Width, float Reach, float Worth)> { (0f, 1f, 1f, LightTuning.LanceConcentration) }
-            : RayLayout(shape, _wavePhase);
+        var layout = lance ? new[] { new BeamRay(0f, 1f, 1f, LightTuning.LanceConcentration) } : Beams.Rays;
         float spread = 0f;
         for (int i = 0; i < layout.Count; i++)
         {
-            var (offset, width, reach, worth) = layout[i];
+            var (offset, reach, width, bright) = layout[i];
             var ray = i == 0 ? beam : Ray(i - 1);
             ray.Position = beam.Position;
             ray.Direction = Rotate(BeamAim, offset);
             ray.HalfAngle = half * width;
             ray.Range = range * reach;
             ray.Carry = carry;
-            if (i == 0) _beamWorth = HerLightTuning.BeamShots * worth;
+            if (i == 0) _beamWorth = HerLightTuning.BeamShots * bright;
             else
             {
                 ray.Active = beam.Active;
-                if (Options.SwitchableLight || Options.BeamOnly) ray.Intensity = beam.Intensity;
-                _rayWorth[i - 1] = HerLightTuning.BeamShots * worth;
+                ray.Intensity = beam.Intensity * bright;
+                _rayWorth[i - 1] = HerLightTuning.BeamShots * bright;
             }
-            if (reach >= 1f) spread = MathF.Max(spread, MathF.Abs(offset) + half * width);
+            if (MathF.Abs(offset) < MathF.PI / 2f) spread = MathF.Max(spread, MathF.Abs(offset) + half * width);
         }
         for (int k = layout.Count - 1; k < _rays.Count; k++) _rays[k].Active = false;
-        // Lean and Flare (PlaneOpenPaths.cs): her rays turned toward the nearest creature, widening along their length.
-        if (lance) beam.Flare = 0f;
-        else LeanRays(layout.Count);
         BeamSpread = spread;
-        // Her colours dealt across the rays (the fan first, the Kraken's rays round her after it).
-        DealHues(layout, shape.Pattern == ShotPattern.Kraken8 ? layout.Count - (LightTuning.KrakenRays - 1) : layout.Count);
-        // Rear Fin: a fainter beam out of her back while her beam shines.
-        var rear = RearBeam;
-        rear.Position = beam.Position;
-        rear.Direction = -beam.Direction;
-        rear.Range = beam.Range * LightTuning.RearReach;
-        rear.HalfAngle = lance ? LightTuning.BeamHalfAngleDeg * MathF.PI / 180f : beam.HalfAngle;
-        rear.Intensity = LightTuning.BeamIntensity * LightTuning.RearIntensity * BeamStrength;
-        rear.Active = beam.Active && shape.Rear && !lance;
         // Whirling near full speed, all her rays run together into one, wider and wider till it shines all round her.
         if (WhirlBlur is > 0f and var blur && !lance)
         {
             beam.HalfAngle = BeamSpread = float.Lerp(MathF.Max(spread, beam.HalfAngle), MathF.PI, blur);
-            beam.Flare = 0f;
             foreach (var ray in _rays) ray.Active = false;
-            rear.Active = false;
         }
-        // Orbit (Nautilus Spiral): a fainter beam turning slowly round her, always (Lighthouse: a full Lance).
-        PlaceOrbit(beam, shape.Spiral && !lance && (!Options.BeamOnly || beam.Active));
         BeamEnd = !beam.Active ? beam.Position : lance
             ? beam.Position + beam.Direction * RockReach(beam.Position, beam.Direction, beam.Range, out _)
             : FirstBlocked(beam.Position, beam.Position + beam.Direction * beam.Range, 0.1f);
-        // Her rays born where her light lands on rock (Bounce, Fork, Return, Ghost).
+        // Her rays born where her light lands on rock.
         SyncPaths();
-        // The Anglerfish Lure: a shot of hers left hanging is a decoy, brighter than her.
-        bool lure = Run.Loadout.Count("anglerfish_lure") > 0;
         foreach (var s in Shots)
         {
             if (!s.FromPlayer || s.BossPearl || s.Life <= 0f) continue;
@@ -880,7 +744,7 @@ public sealed partial class PlaneWorld
                 _shotLights[s] = e = Lights.Add(new LightEmitter { Owner = new ShotLightOwner(s) });
             e.Position = s.Position;
             e.Range = ShotLightReach(s);
-            e.Intensity = MathF.Min(0.4f + 0.06f * s.Bubbles, 1.3f) * s.Dim * (lure && s.Rest > 0f ? LightTuning.LureBright : 1f);
+            e.Intensity = 0.46f * s.Dim;
         }
         if (_shotLights.Count == 0) return;
         List<PlaneShot>? gone = null;

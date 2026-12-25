@@ -161,7 +161,6 @@ public sealed class ProfileStats
     public int RoomsCleared { get; set; }
     public int BossesFreed { get; set; }
     public long BubblesThrown { get; set; }
-    public int FullBubbles { get; set; }
     public int BiggestVolley { get; set; }
     public double DamageDealt { get; set; }
     public double DamageTaken { get; set; }
@@ -256,8 +255,6 @@ public sealed class SuspendedRun
     public int Shells { get; set; }
     /// <summary>Her light bombs (older saves: a dive's three).</summary>
     public int LightBombs { get; set; } = InkDeep.Core.Plane.LightBombTuning.Start;
-    /// <summary>How charged her active pearl was (0–1).</summary>
-    public float ActiveCharge { get; set; } = 1f;
     /// <summary>Her light's energy not yet laid, and what she has grown with it (by GrowthStat name): PlaneGrowth.cs.</summary>
     public float Energy { get; set; }
     public Dictionary<string, float> Growth { get; set; } = new();
@@ -311,7 +308,6 @@ public sealed class LevelState
 /// </summary>
 public static class Achievements
 {
-    public const string BigBubbleEnergy = "big_bubble_energy";
     public const string BubbleBath = "bubble_bath";
     public const string ShuckedInFifteen = "shucked_in_fifteen";
     public const string Untouchable = "untouchable";

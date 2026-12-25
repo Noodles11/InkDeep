@@ -17,7 +17,7 @@ namespace InkDeep.Game.TopDown;
 /// shadows keep it off what lies behind the walls and behind the creatures), and its shadow grid goes to the reef's own
 /// light (her_beam_shadow; reef_show's rs_beam). A split beam's other rays (docs/proposals/BEAM-PEARLS-PLAN.md) are cones of their
 /// own; Rear Fin's and Lighthouse's are fainter. The corrupted show where any of them falls (her_beam_lit: the whole of
-/// her beam's fan, every ray of it within it; her_beam2_lit, her_beam3_lit Rear Fin's and Lighthouse's, with their _dir)
+/// her beam's fan, every ray of it within it; her_beam2_lit, her_beam3_lit her second and third beams', with their _dir)
 /// and sear where her own burns (her_beam_at). Electric Eel Tail's arcs flicker between what her beam burns and what it
 /// arcs on to. A coloured beam (her pearls') lays a light of its colour where its axis lands.
 /// </summary>
@@ -60,8 +60,6 @@ public partial class BeamView : Node3D
     Shader _volumeShader = null!;
     /// <summary>The hull's segments round its axis.</summary>
     const int Around = 32;
-    MeshInstance3D _arcs = null!;
-    ImmediateMesh _arcMesh = null!;
     /// <summary>How much thicker a coloured ray's haze is drawn (docs/LIGHT-AND-GRAPH.md §10).</summary>
     const float ColouredHaze = 1.7f;
     float _time;
@@ -71,11 +69,6 @@ public partial class BeamView : Node3D
     /// </summary>
     ImageTexture _unshadowed = null!;
     ImageTexture? _shadowSet;
-    /// <summary>How much her rhythms brighten her own beam's haze: at full focus, spun right up, on a pulse's beat; and how white focus turns it.</summary>
-    const float FocusGlow = 0.9f, SpinGlow = 0.6f, BeatGlow = 1.2f, FocusWhite = 0.7f;
-    /// <summary>Shark Mode's Frenzy: her beam flushed bright and hot-white; Coral Reef's pools a living coral.</summary>
-    const float FrenzyGlow = 0.8f, FrenzyWhite = 0.35f;
-    static readonly Color ReefPool = new(1f, 0.5f, 0.45f);
     const float BornHaze = 2f, BornLeast = 0.55f;
 
     static readonly StringName BeamAt = "her_beam_at", BeamShadowTex = "her_beam_shadow", BeamFrame = "her_beam_frame", BeamAxis = "her_beam_axis";
@@ -83,17 +76,6 @@ public partial class BeamView : Node3D
     public override void _Ready()
     {
         _volumeShader = GD.Load<Shader>("res://assets/shaders/her_beam_volume.gdshader");
-        _arcMesh = new ImmediateMesh();
-        _arcs = new MeshInstance3D
-        {
-            Mesh = _arcMesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            MaterialOverride = new StandardMaterial3D
-            {
-                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true,
-                Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add,
-            },
-        };
-        AddChild(_arcs);
         var white = Image.CreateEmpty(1, 1, false, Image.Format.Rgba8);
         white.Fill(Colors.White);
         _unshadowed = ImageTexture.CreateFromImage(white);
@@ -173,7 +155,6 @@ public partial class BeamView : Node3D
     public void Sync(PlaneWorld world, Vector3 heart, float dt)
     {
         _time += dt;
-        var color = InkDeep.Game.Fx.HerColor.Light;
         float life = Mathf.Clamp(world.Player.Hp / Mathf.Max(world.Run.MaxHp, 1f), 0f, 1f);
         float dim = world.Options.SwitchableLight && !world.Defeated ? 1f : 0.45f + 0.55f * Mathf.Sqrt(life);
         // (Faint until she has gathered lumens: PlaneWorld.BeamGlow.)
@@ -189,9 +170,9 @@ public partial class BeamView : Node3D
         {
             var fan = FanAt(i);
             bool main = beam == world.Beam;
-            int slot = main ? 0 : beam == world.RearBeam ? 1 : beam == world.SweepBeam ? 2 : -1;
-            var born = slot < 0 ? world.BornOf(beam) : null;
-            bool ofHers = slot == 0 || (slot < 0 && born is null);
+            var born = world.BornOf(beam);
+            int slot = born is null && i < SlotLit.Length ? i : -1;
+            bool ofHers = born is null;
             fan.Lit = slot >= 0 ? SlotLit[slot] : null!;
             fan.Dir = slot >= 0 ? SlotDir[slot] : null!;
             i++;
@@ -246,8 +227,7 @@ public partial class BeamView : Node3D
                 range = Mathf.Max(range * got, 0.1f);
                 stop = Mathf.Clamp(Mathf.Min(stopAt, range) / range, 0.02f, 1f);
             }
-            // (Its widest, at its reach: a flaring beam's trumpet mouth. PlaneOpenPaths.cs.)
-            float widest = beam.HalfAngle * (1f + beam.Flare);
+            float widest = beam.HalfAngle;
             // (Cast every other frame, each fan on its own turn: a creature's shadow a frame late does not show; and at once
             // as a beam comes on.)
             bool castShadows = !RevealOnly && (born is null || born.Word != PathWord.Ghost);
@@ -261,19 +241,10 @@ public partial class BeamView : Node3D
             }
             fan.Volume.GlobalTransform = new Transform3D(new Basis(Vector3.Up, Mathf.Atan2(-dir.Z, dir.X)).Scaled(new Vector3(range, range, range)), origin);
             var m = fan.VolumeMaterial;
-            // In the colour her pearls give this ray (PlaneColour.cs).
             var rayHue = world.RayHue(beam);
-            // Her rhythms on her own beam's rays (PlaneRhythm.cs): focus a white-hot thread, spin-up a thicker haze, the
-            // pulse a flash on each beat.
-            bool rhythmic = born is null && slot <= 0;
-            float frenzy = world.FrenzyLeft > 0f ? Mathf.Min(1f, world.FrenzyLeft / 0.5f) : 0f;
-            float rhythmLook = rhythmic ? (1f + FocusGlow * world.Focus) * (1f + SpinGlow * world.SpinUp) * (1f + BeatGlow * world.PulseBeat) * (1f + FrenzyGlow * frenzy) : 1f;
             // (Her light set by hand: its colour from its spectrum, kept a light's, toward warm white.)
             var tint = world.LightSet ? HandTint(world) : InkDeep.Game.Fx.LightColour.Beam(rayHue, TopDownMain.ShowcaseOn);
             if (rayHue == LightHue.None && !world.LightSet) tint = new Color("ffbf6b");
-            if (rhythmic) tint = tint.Lerp(Colors.White, FocusWhite * world.Focus + FrenzyWhite * frenzy);
-            // Black Sun: the creatures' shadows down her own beam glow dark violet (her_beam_volume).
-            m.SetShaderParameter("black_sun", born is null && world.Run.Loadout.Flags.Contains("blackSun") ? 1f : 0f);
             m.SetShaderParameter("tint", tint);
             // (A coloured ray's haze a little thicker, so its colour shows.)
             // (A born ray drawn by the square root of its worth, so even a faint one shows: BornHaze.)
@@ -295,12 +266,11 @@ public partial class BeamView : Node3D
                 m.SetShaderParameter("water_scatter", water.Scatter);
                 m.SetShaderParameter("surface_eta", rock.Index / water.Index);
             }
-            float visualStrength = fan.On * dim * bright * rhythmLook * (rayHue is LightHue.None or LightHue.White ? 1f : ColouredHaze);
+            float visualStrength = fan.On * dim * bright * (rayHue is LightHue.None or LightHue.White ? 1f : ColouredHaze);
             m.SetShaderParameter("strength", visualStrength);
             m.SetShaderParameter("origin", origin);
             m.SetShaderParameter("axis", dir);
             m.SetShaderParameter("half_angle", beam.HalfAngle);
-            m.SetShaderParameter("flare", beam.Flare);
             m.SetShaderParameter("span", widest * BeamShadow.Margin);
             m.SetShaderParameter("reach", range);
             if (main)
@@ -339,9 +309,7 @@ public partial class BeamView : Node3D
         var aim = new Vector3(world.BeamAim.X, 0f, world.BeamAim.Y);
         RenderingServer.GlobalShaderParameterSet(SlotDir[0], new Vector4(aim.X, 0f, aim.Z, Mathf.Max(world.BeamSpread, world.Beam.HalfAngle) * (1f + world.WhirlBlur)));
         RenderingServer.GlobalShaderParameterSet(SlotLit[0], anyOn ? new Vector4(her.X, her.Y, her.Z, reach) : new Vector4(0f, -1000f, 0f, 0f));
-        DrawArcs(world, color);
         DrawPools(world, dim);
-        DrawFireflies(world, dim);
     }
 
     float DrawLance(PlaneWorld world, LightEmitter beam, Fan fan)
@@ -382,57 +350,8 @@ public partial class BeamView : Node3D
     }
 
     /// <summary>
-    /// Her fireflies (PlaneFireflies.cs): each a bright mote of her light in her colours, with a little light of its own on
-    /// the reef, twinkling; one a murkling drank fades out and back in when it returns.
-    /// </summary>
-    readonly List<(MeshInstance3D Mote, OmniLight3D Light, float Shown)> _flies = new();
-    StandardMaterial3D? _flyMaterial;
-    const float FlyEnergy = 2f, FlyRange = 2.4f, FlySize = 0.17f;
-
-    void DrawFireflies(PlaneWorld world, float dim)
-    {
-        _flyMaterial ??= new StandardMaterial3D
-        {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = false,
-            Transparency = BaseMaterial3D.TransparencyEnum.Alpha, BlendMode = BaseMaterial3D.BlendModeEnum.Add,
-        };
-        var flies = world.Fireflies;
-        while (_flies.Count < flies.Count)
-        {
-            var mote = new MeshInstance3D
-            {
-                Mesh = new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 10, Rings = 5 }, MaterialOverride = _flyMaterial,
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            };
-            var light = new OmniLight3D { OmniRange = FlyRange, OmniAttenuation = 1.3f, ShadowEnabled = false, LightSpecular = 0.3f };
-            AddChild(mote);
-            AddChild(light);
-            _flies.Add((mote, light, 0f));
-        }
-        var tint = world.HerHue == LightHue.None ? InkDeep.Game.Fx.HerColor.Light : InkDeep.Game.Fx.LightColour.Of(world.HerHue);
-        _flyMaterial.AlbedoColor = tint.Lerp(Colors.White, 0.35f);
-        for (int i = 0; i < _flies.Count; i++)
-        {
-            var (mote, light, shown) = _flies[i];
-            bool on = i < flies.Count && flies[i].Lit && !world.Defeated;
-            shown = Mathf.MoveToward(shown, on ? 1f : 0f, (float)GetProcessDeltaTime() * (on ? 2.5f : 6f));
-            _flies[i] = (mote, light, shown);
-            mote.Visible = light.Visible = shown > 0.01f && i < flies.Count;
-            if (!mote.Visible) continue;
-            var p = flies[i].Emitter.Position;
-            float twinkle = 0.75f + 0.25f * Mathf.Sin(_time * 7.3f + i * 2.1f);
-            var at = new Vector3(p.X, LevelMap.SwimBand + 0.35f + 0.12f * Mathf.Sin(_time * 2.4f + i), p.Y);
-            mote.Position = at;
-            mote.Scale = Vector3.One * FlySize * (0.6f + 0.4f * shown) * twinkle;
-            light.Position = at;
-            light.LightColor = tint;
-            light.LightEnergy = FlyEnergy * dim * shown * twinkle;
-        }
-    }
-
-    /// <summary>
-    /// Her pools of light (Linger, PlaneOpenPaths.cs): soft discs of her light on the water where her beam ended, in their
-    /// colours, fading as they go; under Aurora, taller and brighter.
+    /// Her pools of light (Afterglow, PlaneOpenPaths.cs): soft discs of her light on the water where her beam ended, fading
+    /// as they go.
     /// </summary>
     MultiMeshInstance3D? _pools;
     const float PoolGlow = 0.55f;
@@ -470,60 +389,20 @@ void fragment() {
         }
         var pools = world.Pools;
         var multi = _pools.Multimesh;
-        if (multi.InstanceCount < pools.Count) multi.InstanceCount = Mathf.Max(pools.Count, OpenPathTuning.MostPools + 8);
+        if (multi.InstanceCount < pools.Count) multi.InstanceCount = Mathf.Max(pools.Count, PoolTuning.Most + 8);
         multi.VisibleInstanceCount = pools.Count;
-        bool aurora = world.Run.Loadout.Has("aurora");
-        bool reef = world.Run.Loadout.Has("coral_reef");
         for (int i = 0; i < pools.Count; i++)
         {
             var p = pools[i];
             float left = p.Left;
             // Swelling a little as it is laid down, then fading out.
             float grow = Mathf.Min(1f, p.Age / 0.15f);
-            float r = OpenPathTuning.PoolReach * (0.6f + 0.4f * grow) * (aurora ? 1.25f : 1f);
+            float r = p.Reach * (0.6f + 0.4f * grow);
             var basis = Basis.Identity.Scaled(new Vector3(r, 1f, r));
-            multi.SetInstanceTransform(i, new Transform3D(basis, new Vector3(p.At.X, LevelMap.SwimBand + 0.05f + (aurora ? 0.1f : 0f), p.At.Y)));
-            var c = InkDeep.Game.Fx.LightColour.Beam(p.Hue, TopDownMain.ShowcaseOn);
-            // (Coral Reef: her afterlight a living coral, brighter where she stands in it and mends.)
-            if (reef) c = c.Lerp(ReefPool, 0.6f);
-            multi.SetInstanceCustomData(i, new Color(c.R, c.G, c.B, PoolGlow * dim * left * left * (aurora ? 1.4f : 1f)));
+            multi.SetInstanceTransform(i, new Transform3D(basis, new Vector3(p.At.X, LevelMap.SwimBand + 0.05f, p.At.Y)));
+            var c = InkDeep.Game.Fx.LightColour.Beam(LightHue.None, TopDownMain.ShowcaseOn);
+            multi.SetInstanceCustomData(i, new Color(c.R, c.G, c.B, PoolGlow * dim * left * left));
         }
-    }
-
-    /// <summary>Electric Eel Tail's arcs: a jagged line of her light, flickering, from each burned creature to the next.</summary>
-    void DrawArcs(PlaneWorld world, Color color)
-    {
-        _arcMesh.ClearSurfaces();
-        if (world.Arcs.Count == 0) return;
-        _arcMesh.SurfaceBegin(Mesh.PrimitiveType.Lines);
-        float y = LevelMap.SwimBand + 0.35f;
-        int flick = (int)(_time * 24f);
-        foreach (var (from, to) in world.Arcs)
-        {
-            var a = new Vector3(from.X, y, from.Y);
-            var b = new Vector3(to.X, y, to.Y);
-            var across = new Vector3(-(b.Z - a.Z), 0f, b.X - a.X).Normalized();
-            const int bits = 7;
-            var prev = a;
-            for (int k = 1; k <= bits; k++)
-            {
-                float t = k / (float)bits;
-                float jag = k == bits ? 0f : (Hash(flick * 31 + k * 7 + (int)(from.X * 13f)) - 0.5f) * 0.7f;
-                var next = a.Lerp(b, t) + across * jag;
-                _arcMesh.SurfaceSetColor(new Color(color, 0.9f));
-                _arcMesh.SurfaceAddVertex(prev);
-                _arcMesh.SurfaceSetColor(new Color(color.Lerp(Colors.White, 0.5f), 0.9f));
-                _arcMesh.SurfaceAddVertex(next);
-                prev = next;
-            }
-        }
-        _arcMesh.SurfaceEnd();
-    }
-
-    static float Hash(int n)
-    {
-        n = (n << 13) ^ n;
-        return ((n * (n * n * 15731 + 789221) + 1376312589) & 0x7fffffff) / (float)0x7fffffff;
     }
 
     /// <summary>Her light set by hand: the colour its spectrum makes, a quarter of the way to warm white (it stays a light's).</summary>

@@ -69,7 +69,8 @@ public class SurveyTests
         Assert.True(Surveys(w, at, new PlaneInput { Aim = aim }, Survey.Mark(id, "dark")), "not seen in the dark");
         Assert.True(Surveys(w, at, new PlaneInput { Beam = true, Aim = aim }, Survey.Mark(id, "white")), "not lit white");
 
-        var frost = World(Biome.SunlitReef, "frost_kelp", "frost_kelp");
+        var frost = World(Biome.SunlitReef);
+        frost.ManualLight = new LightSettings { Spectrum = new(0.3f, 0.4f, 1f) };
         var p2 = frost.Flora.First();
         var (at2, aim2) = Near(frost, p2.Position, 3f);
         Assert.True(Surveys(frost, at2, new PlaneInput { Beam = true, Aim = aim2 }, Survey.Mark("flora:" + p2.Kind, "frost")), "not lit frost");

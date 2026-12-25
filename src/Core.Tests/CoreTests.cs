@@ -104,25 +104,11 @@ public class CoreTests
     }
 
     [Fact]
-    public void Only_the_magnet_draws_a_core_to_her()
+    public void A_core_waits_where_it_lies()
     {
         var plain = World();
         Freed(plain, Beside(plain, 3f));
         Hold(plain, 0.5f, 50f);
         Assert.Equal(50f, plain.Player.Hp, 0.01f);
-
-        var drawn = World("remora_sucker");
-        Freed(drawn, Beside(drawn, 3f));
-        float hp = 0f;
-        var her = drawn.Player.Position;
-        for (int i = 0; i < 0.9f * PlaneWorld.TickRate && drawn.Cores.Count > 0; i++)
-        {
-            drawn.Player.Position = drawn.Player.PrevPosition = her;
-            drawn.Player.Hp = 50f;
-            drawn.Step(default);
-            hp = drawn.Player.Hp;
-        }
-        Assert.Empty(drawn.Cores);
-        Assert.Equal(50f + CoreTuning.Light, hp, 3);
     }
 }

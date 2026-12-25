@@ -69,7 +69,7 @@ public sealed partial class PlaneWorld
                 }
             }
             s.Gun = true;
-            s.Fast = Options.FastShots && !s.Homing && !s.Wave && !s.Boomerang && !s.Lingers;
+            s.Fast = Options.FastShots && !s.Wave;
             if (s.Fast)
             {
                 speed *= GunTuning.FastSpeed;
@@ -80,7 +80,6 @@ public sealed partial class PlaneWorld
             s.Velocity = dir * speed;
             s.Knock = GunTuning.Knock * (1f + GunTuning.RifleKnock * charge);
             s.Hover = 0f;
-            s.Lingers = false;
         }
         float kick = GunTuning.Recoil * (shotgun ? GunTuning.ShotgunKick : 1f) * (1f + GunTuning.RifleKick * charge) * (machine ? GunTuning.MachineKick : 1f);
         // (A pellet shotgun kicks like one: PelletKick, past the cap the others keep to.)

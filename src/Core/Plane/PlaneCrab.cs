@@ -18,14 +18,6 @@ public static class CrabTuning
     public const float Slot = 1.6f, Back = 2.4f;
     /// <summary>How near she must swim for the fake wall to give way.</summary>
     public const float WallTouch = 0.4f;
-    /// <summary>Each cut she has taken adds this much to her damage (Claw Tithe).</summary>
-    public const float Tithe = 0.25f;
-    /// <summary>Under this share of her health, Molten Carapace's shots pierce and do Molten more.</summary>
-    public const float MoltenBelow = 0.5f, Molten = 1.6f;
-    /// <summary>Severed Nerve's strand circles her this far out, this fast (radians a second), and stings what comes within NerveWidth of it for NerveShare of a shot, once every NerveEvery (s).</summary>
-    public const float NerveOut = 1.6f, NerveSpin = 2.4f, NerveWidth = 0.14f, NerveShare = 0.3f, NerveEvery = 0.4f;
-    /// <summary>Last Light's flood of light, and how long she cannot be hurt after it.</summary>
-    public const float LastLightReach = 12f, LastLightShield = 1.5f;
 }
 
 public sealed partial class PlaneWorld
@@ -106,29 +98,4 @@ public sealed partial class PlaneWorld
     }
 
     bool Has(string flag) => Run.Loadout.Flags.Contains(flag);
-
-    /// <summary>Severed Nerve's strand: where it is now (null: she has none).</summary>
-    public Vector2? NerveAt => Has("severedNerve")
-        ? Player.Position + new Vector2(MathF.Cos(Time * CrabTuning.NerveSpin), MathF.Sin(Time * CrabTuning.NerveSpin)) * CrabTuning.NerveOut
-        : null;
-
-    /// <summary>Claw Tithe: the damage her cuts have earned her.</summary>
-    float TitheScale => Has("clawTithe") ? 1f + CrabTuning.Tithe * Run.ArmCuts : 1f;
-
-    /// <summary>Molten Carapace is burning: she is low enough.</summary>
-    bool Molten => Has("moltenCarapace") && Player.Hp < Run.MaxHp * CrabTuning.MoltenBelow;
-
-    bool _lastLightSpent;
-
-    /// <summary>Last Light: once a level, what would have ended her leaves her at 1 HP in a flood of light.</summary>
-    void SpendLastLight()
-    {
-        var p = Player;
-        if (p.Hp > 0f || _lastLightSpent || !Has("lastLight")) return;
-        _lastLightSpent = true;
-        SetLight(1f, LightUse.Healed);
-        p.ShieldTimer = CrabTuning.LastLightShield;
-        LightDots(p.Position, CrabTuning.LastLightReach, 3f);
-        Events.Add(new PlaneEvent(PlaneEventType.LastLight, p.Position, Vector2.Zero));
-    }
 }

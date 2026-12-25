@@ -56,7 +56,7 @@ public sealed partial class PlaneWorld
         // off, it sees her only by a light of hers.)
         float sense = m.Sense;
         bool sees = (m.LockedLight is not null
-            || !Unseen && !Charmed(m) && d < sense && (Options.Glow || SeekLight(m.Position, sense) is { } l && l.Owner == Her));
+            || !Unseen && d < sense && (Options.Glow || SeekLight(m.Position, sense) is { } l && l.Owner == Her));
         if (m.Windup > 0f)
         {
             // Bending back: it hangs in the water, its aim on her till the snap.
@@ -102,8 +102,8 @@ public sealed partial class PlaneWorld
         }
 
         m.ThrowTimer -= Dt;
-        var light = m.LockedLight ?? SeekLight(m.Position, m.Sense, blind: Unseen || Charmed(m));
-        bool her = light is null ? Options.Glow && !Unseen && !Charmed(m) : light.Owner == Her;
+        var light = m.LockedLight ?? SeekLight(m.Position, m.Sense, blind: Unseen);
+        bool her = light is null ? Options.Glow && !Unseen : light.Owner == Her;
         var target = her ? Player.Position : light?.Position ?? m.Position;
         var to = target - m.Position;
         float distance = to.Length();

@@ -16,7 +16,7 @@ namespace InkDeep.Core.Plane;
 /// <item>a cuttlefish (Reef, Ruins): grey and hidden in the dark; lit, its skin takes the colour of the light on it and
 /// glows it back, a light of its own the murklings go to;</item>
 /// <item>a mantis shrimp (Reef, Temple): hidden in its burrow in the dark; lit, it comes out and strikes whatever comes
-/// within reach, her (unless her Polariser Lens hides her light from it) or a murkling;</item>
+/// within reach, her or a murkling;</item>
 /// <item>a firefly squid (Kelp, Temple): glows blue in the dark, flashing at its own beat; her light on it pulsing at that
 /// beat (within FlashMatch), it leads her toward the level's secret (or a shut light room).</item>
 /// </list>
@@ -226,8 +226,8 @@ public sealed partial class PlaneWorld
         f.Cooldown = MathF.Max(0f, f.Cooldown - Dt);
         f.Struck += Dt;
         if (f.Out < 0.9f || f.Cooldown > 0f) return;
-        // Her, if her light is what brought it out and nothing hides it from her (the Polariser Lens).
-        if (f.HerLit >= FaunaTuning.MantisSense * 0.5f && !Run.Loadout.Flags.Contains("polariser")
+        // Her, if her light is what brought it out.
+        if (f.HerLit >= FaunaTuning.MantisSense * 0.5f
             && Vector2.Distance(f.Position, Player.Position) <= FaunaTuning.MantisReach + Radius)
         {
             HurtPlayer(FaunaTuning.MantisBlow, SafeNormalize(Player.Position - f.Position), DamageSource.Mantis);

@@ -88,7 +88,6 @@ public sealed class PlaneFlounder
     /// <summary>Whether this stab has struck her.</summary>
     public bool Struck;
     /// <summary>Until Severed Nerve's strand may sting it again.</summary>
-    public float NerveCooldown;
     public CorruptionMeter Corruption = new(FlounderTuning.Meter);
 
     /// <summary>The sting's tip.</summary>
@@ -149,7 +148,6 @@ public sealed partial class PlaneWorld
         foreach (var f in Flounders)
         {
             if (f.Gone) continue;
-            f.NerveCooldown -= Dt;
             if (f.Freed)
             {
                 SwimOff(f);

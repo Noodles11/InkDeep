@@ -43,8 +43,6 @@ public partial class TopoMap : Control
     public bool ShowDetail = true;
     /// <summary>Places Clementine has been to (indices into the level's POIs): only these show.</summary>
     public IReadOnlySet<int> Visited = new HashSet<int>();
-    /// <summary>Brass Compass: every place shows, visited or not, except secret rooms (found, never advertised).</summary>
-    public bool Landmarks;
     /// <summary>Metres between contour lines (every fifth is an index contour).</summary>
     public float ContourInterval = 2f;
     /// <summary>Only the wall edges (the swim-level coastline), no contours or shading — the minimap.</summary>
@@ -272,16 +270,14 @@ public partial class TopoMap : Control
         foreach (var (at, depth) in ShowDetail ? _soundings : Enumerable.Empty<(System.Numerics.Vector2, float)>())
             DrawString(font, P(at) + new Vector2(-6f, 4f), $"{depth:0}", HorizontalAlignment.Left, -1, 10, Pebble);
 
-        // Places: nothing until Clementine has been there (no hints), then its emblem — never a bare coloured dot. With
-        // the Brass Compass every place shows from the start, except secret rooms. The map tells nothing of enemies (nor
+        // Places: nothing until Clementine has been there (no hints), then its emblem — never a bare coloured dot. The map tells nothing of enemies (nor
         // of the corruption).
         for (int i = 0; i < map.Pois.Count; i++)
         {
             var poi = map.Pois[i];
             // (A dive-anywhere level's exit is no place to show: LevelMap.Shown.)
             if (!map.Shown(poi)) continue;
-            bool shown = Visited.Contains(i) || Landmarks && poi.Kind is not (PoiKind.Secret or PoiKind.CrabDeal or PoiKind.Relic or PoiKind.Nest);
-            if (!shown) continue;
+            if (!Visited.Contains(i)) continue;
             Vector2 p = P(poi.Position);
             if (poi.Kind is PoiKind.Exit or PoiKind.Hole && ShowDetail)
             {

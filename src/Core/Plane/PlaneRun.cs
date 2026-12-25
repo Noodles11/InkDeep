@@ -11,50 +11,16 @@ namespace InkDeep.Core.Plane;
 /// </summary>
 public sealed class PlaneRun
 {
-    /// <summary>
-    /// The pearls ported to the plane so far (docs/PEARLS.md marks them): treasure rooms, shops and Queen Clam offer
-    /// only these, and only once unlocked (a pearl with an `unlock` waits for its achievement). Passive ones first,
-    /// then the active ones.
-    /// </summary>
-    public static readonly string[] PortedPearls =
-    {
-        "triple_tentacle", "hammerhead", "anglerfish_lure", "swordfish_bill", "mirror_scale", "boomerang_shrimp", "double_helix",
-        "coral_crown", "moon_jelly_heart", "shark_tooth", "starfish_arm", "ink_sac", "remora_sucker",
-        "captains_hook", "lantern_pearl", "bubble_coral", "plankton_swarm", "mitosis", "giant_squid_eye",
-        "lucky_sea_glass", "pirates_doubloon",
-        "squid_ink_espresso", "whale_lung", "pufferfish_pout", "cuttlebone", "cannonball", "dolphin_fin", "coral_polyp",
-        "abyssal_glow", "glass_squid", "sea_cucumber", "sardine_run", "pistol_shrimp", "brass_compass", "sea_chart_nautilus",
-        "bubble_shield", "firefly_squid", "prism_pearl", "ink_cloud", "conch_horn", StartingPearl,
-        "fire_coral", "glowing_moss", "frost_kelp", "ghost_jelly", "pearl_diver", "glow_burst", "electric_eel_tail", "fire_urchin_spine", "lamprey_mouth", "bubble_gland", "anemone_pump", "sunbeam", "nautilus_spiral", "rear_fin",
-        // The light pearls (docs/proposals/LIGHT-WORLD.md §10, phase 5).
-        "abyssal_blue", "ember_coal", "deep_lens", "polariser_lens", "siltwalker", "grenade_launcher", "maelstrom",
-    };
-
-    /// <summary>
-    /// The pearls in play (docs/GAME.md: the shot pearls): only those that change her shots, how many fly at once, their
-    /// size, their spread, their damage, their speed, their range, their shove, how they fire (a shotgun's, a rifle's, a
-    /// machine gun's), how many they pass through or bounce off. Every other pearl stays in the code, dormant: never
-    /// offered, found or dealt (the debug menu can still switch one on). Her light's own characteristics grow from the
-    /// light specks she gathers instead (PlaneGrowth.cs).
-    /// </summary>
-    public static readonly string[] ShotPearls =
-    {
+    /// <summary>The pearls offered anywhere (a place's pool, a boss's, the crab's), by family.</summary>
+    public static readonly string[] InPlay =
+    [
         "triple_tentacle", "hammerhead", "double_helix", "sardine_run", "pearl_diver", "mirror_scale", "swordfish_bill",
-        "cannonball", "deep_lens", "mitosis", "pistol_shrimp", "grenade_launcher",
-    };
+        "cannonball", "longshot_lens", "mitosis", "pistol_shrimp", "grenade_launcher",
+        "maelstrom",
+    ];
 
-    /// <summary>The pearls offered anywhere (a place's pool, a boss's, the crab's): the shot pearls, and Maelstrom once she
-    /// has whirled by her own hand (its achievement).</summary>
-    public static readonly string[] InPlay = [.. ShotPearls, "maelstrom"];
-
-    /// <summary>The active pearl every run starts with (Tide Pulse).</summary>
+    /// <summary>The active pearl every run starts with (Tide Pulse); never offered.</summary>
     public const string StartingPearl = "tide_pulse";
-
-    /// <summary>What every run starts with; never offered, since she always has it.</summary>
-    public static readonly string[] StartingPearls = { StartingPearl, "sea_chart_nautilus" };
-
-    /// <summary>The open reef's active slots (docs/archive/RPG-PROPOSAL.md §5.2): three, each its own button.</summary>
-    public const int SlotCount = 3;
 
     /// <summary>Her health counts in light pips (LightPips, docs/proposals/CROSSOVER.md §6): the crossover's runs.</summary>
     public bool Pips { get; set; }
@@ -193,59 +159,16 @@ public sealed class PlaneRun
     /// <summary>A deal's price, taken.</summary>
     public void TakeCut() => ArmCuts++;
 
-    readonly float[] _charges = { 1f, 1f, 1f };
-
-    /// <summary>The active pearl in a slot: on the open reef, the slot's; on a run, the one she holds is the first slot's.</summary>
-    public ItemDef? SlotActive(int slot)
-    {
-        return slot == 0 ? Loadout.Active : null;
-    }
-
-    /// <summary>How charged a slot's pearl is, 0 → 1 (ready).</summary>
-    public float Charge(int slot) => _charges[slot];
-    public void SetCharge(int slot, float charge) => _charges[slot] = charge;
-
-    /// <summary>The active pearl she holds in her first slot (on a run, the last one taken; one at a time), used with F.</summary>
-    public ItemDef? Active => SlotActive(0);
-
-    /// <summary>How charged the first slot's pearl is, 0 → 1 (ready). A new one comes charged.</summary>
-    public float ActiveCharge
-    {
-        get => _charges[0];
-        set => _charges[0] = value;
-    }
-
-    /// <summary>What a pearl fetches at the shell shop: an active its worth, an absorbed passive half (ReefTuning.PearlWorth).</summary>
-    public int SellPrice(string itemId) =>
-        Catalog is not null && Catalog.TryGet(itemId, out var item)
-            ? item.Kind == ItemKind.Active ? ReefTuning.PearlWorth(item.Quality) : ReefTuning.PearlWorth(item.Quality) / 2
-            : 0;
-
-    /// <summary>
-    /// Sells a pearl at the shell shop for silver shells: an active she owns (out of its slot too), or one copy of a
-    /// passive drawn back out of her bell. False if she has no such pearl.
-    /// </summary>
-    public bool Sell(string itemId)
-    {
-        int price = SellPrice(itemId);
-        if (Items.Remove(itemId))
-        {
-            Rebuild();
-            Hp = System.MathF.Min(Hp, MaxHp);
-        }
-        else return false;
-        Shells += price;
-        return true;
-    }
-
+    /// <summary>The active pearl she carries (the last one taken; one at a time), used with F.</summary>
+    public ItemDef? Active => Loadout.Active;
 
     public void Add(string itemId)
     {
         ItemDef? item = null;
         Catalog?.TryGet(itemId, out item);
-        if (item is { Unique: true })
+        if (item is not null)
         {
-            // Another copy of a unique pearl takes the place of hers, unless hers is the better one.
+            // Another copy takes the place of hers, unless hers is the better one.
             if (Items.Exists(id => ItemDef.PearlOf(id) == item.Id && ClassOf(id) > item.Class)) return;
             Items.RemoveAll(id => ItemDef.PearlOf(id) == item.Id);
         }
@@ -255,7 +178,6 @@ public sealed class PlaneRun
             Items.RemoveAll(id => Catalog!.TryGet(id, out var held) && held.Kind == ItemKind.Active);
         Items.Add(itemId);
         Rebuild();
-        if (Active?.Key == itemId) ActiveCharge = 1f;
     }
 
     /// <summary>A pearl's class (Common if unknown).</summary>
@@ -275,7 +197,7 @@ public sealed class PlaneRun
 
     void Rebuild() => Loadout = Loadout.Build(Catalog, Items, Tuning,
         // (What she has grown with her light's energy: her health, her swim and her dash, PlaneGrowth.cs.)
-        GrowthTuning.Mods(this).Concat(WellTuning.Mods(Levels)), pearlStats: true);
+        GrowthTuning.Mods(this).Concat(WellTuning.Mods(Levels)));
 
     /// <summary>
     /// The achievements earned (the profile's, shared: one earned mid-run unlocks its pearl from then on). Locked pearls
@@ -284,7 +206,7 @@ public sealed class PlaneRun
     public ISet<string> Unlocked { get; set; } = new HashSet<string>();
 
     /// <summary>
-    /// A pearl a room may hold: a ported one the catalog knows, unlocked, and either not held yet or not unique
+    /// A pearl a room may hold: one the catalog knows, unlocked, and not held yet in this class or a higher one
     /// (docs/PEARLS.md).
     /// </summary>
     public bool CanOffer(string itemId, PearlClass cls = PearlClass.Common) => OfferWeight(itemId, cls) > 0f;
@@ -307,7 +229,7 @@ public sealed class PlaneRun
     }
 
     /// <summary>
-    /// Picks one pearl to offer from a list, by offer weight: a pearl she holds a copy of is less likely. (With every
+    /// Picks one pearl to offer from a list, by offer weight: a better one of a pearl she holds is less likely. (With every
     /// weight equal it is a plain uniform pick, as before.)
     /// </summary>
     public string Pick(IReadOnlyList<string> offer, Rng rng, PearlClass cls = PearlClass.Common)
@@ -324,11 +246,11 @@ public sealed class PlaneRun
     }
 
     /// <summary>
-    /// How likely a pearl is to be offered in a class: its weight, lower for each copy of a non-unique one she holds (and
-    /// for a unique one of a lower class than this), 0 if it may not be.
+    /// How likely a pearl is to be offered in a class: its weight, lower if she holds one of a lower class, 0 if it may
+    /// not be.
     /// </summary>
     public float OfferWeight(string itemId, PearlClass cls = PearlClass.Common) =>
-        !StartingPearls.Contains(itemId) && Catalog is not null && Catalog.TryGet(itemId, out var item) && ItemPools.IsUnlocked(item, Unlocked)
-            ? ItemPools.WeightFor(item, Items.Count(id => ItemDef.PearlOf(id) == itemId), Items.All(id => ItemDef.PearlOf(id) != itemId || ClassOf(id) < cls)) : 0f;
+        itemId != StartingPearl && Catalog is not null && Catalog.TryGet(itemId, out var item) && ItemPools.IsUnlocked(item, Unlocked)
+            ? ItemPools.WeightFor(item, Items.Exists(id => ItemDef.PearlOf(id) == itemId), Items.All(id => ItemDef.PearlOf(id) != itemId || ClassOf(id) < cls)) : 0f;
 
 }

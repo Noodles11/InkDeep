@@ -6,8 +6,6 @@ instance uniform float ink = 0.0;
 instance uniform float seed = 0.0;
 instance uniform vec4 motion = vec4(1.0, 0.0, 0.0, 0.0);
 instance uniform float twin = 0.0;
-instance uniform float points = 4.0;
-instance uniform float spin = 1.0;
 instance uniform float pearl = 0.0;
 // Her light (HerColor.cs, data/clementine_color.cfg).
 global uniform vec3 her_light;
@@ -45,14 +43,6 @@ void vertex() {
 #endif
 }
 
-// A star of n rays at angle a: sharp along each ray, soft across it.
-float star(vec2 p, float n, float a) {
-	float ang = atan(p.y, p.x) - a;
-	float r = length(p);
-	float ray = pow(abs(cos(ang * n * 0.5)), n > 4.5 ? 14.0 : 48.0);
-	return ray * exp(-r * 2.2) * smoothstep(0.0, 0.08, r);
-}
-
 void fragment() {
 	vec2 p = (UV - 0.5) * 2.0;
 	// Back to true distances (the quad is drawn out along its heading), so its glow stays round and a lance has room.
@@ -81,15 +71,11 @@ void fragment() {
 	if (lance > 0.0) core += exp(-ac * ac * 260.0) * (al > 0.0 ? exp(-al * 7.0) : exp(al * 1.4 / (0.4 + lance))) * 1.1;
 	// Its halo, in its own colour: a tight glow (light dies fast in water) and a faint wider breath.
 	float glow = exp(-r * r * 7.0) * 0.75 + exp(-r * 3.2) * 0.22;
-	// The twinkle, turning (whirling for a boomerang).
-	float a = TIME * 1.3 * spin + seed * 6.28;
-	// Starfish Arm's star (a plain shot shows no rays).
-	float tw = points > 4.5 ? star(lp, points, a) * 1.35 : 0.0;
 	vec3 hue = weapon_light_colour(mix(gold, vec3(1.0, 0.95, 0.84), clamp(warmth, 0.0, 1.0)));
 	// Neon: its colour pushed past itself in the halo.
 	hue = max(mix(vec3(dot(hue, vec3(0.299, 0.587, 0.114))), hue, 1.45), vec3(0.0));
-	vec3 col = weapon_light_core(vec3(1.0, 0.98, 0.93)) * core * 2.4 + hue * (glow + tw) * 1.4;
-	float alpha = core + glow + tw;
+	vec3 col = weapon_light_core(vec3(1.0, 0.98, 0.93)) * core * 2.4 + hue * glow * 1.4;
+	float alpha = core + glow;
 	// A charged pearl: a ring of nacre round the light, its lustre turning pink to gold.
 	if (pearl > 0.0) {
 		float ring = exp(-pow((r - 0.42) / 0.07, 2.0));

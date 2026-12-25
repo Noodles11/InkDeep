@@ -215,7 +215,7 @@ public class PlaneBossTests
         Assert.False(w.BossBattle);
         Assert.True(w.ExitOpen);
         Assert.Equal(pearlsBefore + 1, w.Pearls.Count);
-        Assert.Contains(w.Pearls[^1].ItemId, PlaneRun.PortedPearls);
+        Assert.Contains(w.Pearls[^1].ItemId, PlaneRun.InPlay);
         // Her own pearl, cleansed, is the reward: left exactly where it sat in her, as she leaps away.
         Assert.Equal(w.ArenaCenter, w.Pearls[^1].Position);
         Assert.True(w.Pearls[^1].Placed);

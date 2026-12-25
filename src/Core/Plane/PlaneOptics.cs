@@ -100,12 +100,10 @@ public sealed class LightSettings
 /// <summary>Phase 1's values (LIGHT-WORLD.md §14). (tune)</summary>
 public static class OpticsTuning
 {
-    /// <summary>How much of her power one copy of a colour word moves into its band.</summary>
-    public const float ColourShift = 0.6f;
     /// <summary>The share of her light left where her reach ends; her reach in a water against the reference's, clamped.</summary>
     public const float ReachThreshold = 0.35f, ReachLeast = 0.55f, ReachMost = 1.5f;
-    /// <summary>A plain beam's coherence, the Lance's, and what her focus rhythm adds at its full.</summary>
-    public const float Coherence = 0.15f, LanceCoherence = 0.9f, FocusCoherence = 0.4f;
+    /// <summary>Her beam's coherence.</summary>
+    public const float Coherence = 0.15f;
     /// <summary>Her punch (damage at mid reach) against the reference's, clamped.</summary>
     public const float PunchLeast = 0.6f, PunchMost = 1.4f;
     /// <summary>The least share of its power a shot keeps after the water (against the reference water's).</summary>
@@ -118,17 +116,13 @@ public static class OpticsTuning
     public const float InsideDrink = 0.15f;
 }
 
-/// <summary>The light pearls' numbers (LIGHT-WORLD.md §10, phase 5). (tune)</summary>
-public static class PearlOpticsTuning
+/// <summary>Longshot Lens: a shot's damage by the metres it has flown.</summary>
+public static class LensTuning
 {
-    /// <summary>How much of her light Abyssal Blue or the Ember Coal pushes into its band (× her total), and what each does to her punch and reach.</summary>
-    public const float Shift = 1.2f, UvPunch = 1.25f, InfraReach = 0.7f, InfraPunch = 0.75f;
-    /// <summary>Siltwalker: the water it works in (its scatter per metre at least), her reach and halo there.</summary>
-    public const float Silty = 0.015f, SiltReach = 1.2f, SiltHalo = 0.5f;
-    /// <summary>Lens of the Deep: a shot's damage grows by this share a metre it flies, up to LensMost.</summary>
-    public const float LensPerMetre = 0.06f, LensMost = 1.6f;
-    public static float Lens(float metres, float steeper = 0f, float more = 0f, float start = 0f) =>
-        MathF.Min(LensMost + more, 1f + start + (LensPerMetre + steeper) * metres);
+    /// <summary>It grows by this share a metre, up to Most.</summary>
+    public const float PerMetre = 0.06f, Most = 1.6f;
+    public static float Of(float metres, float steeper = 0f, float more = 0f, float start = 0f) =>
+        MathF.Min(Most + more, 1f + start + (PerMetre + steeper) * metres);
 }
 
 /// <summary>Each biome's water and rock (LIGHT-WORLD.md §3.1, §4.1).</summary>
@@ -301,12 +295,8 @@ public sealed partial class PlaneWorld
     /// <summary>Her light's physics this step (LIGHT-WORLD.md §2): neutral without optics.</summary>
     public LightPhysics HerLightPhysics { get; private set; } = LightPhysics.Neutral;
 
-    /// <summary>
-    /// Her light's spectrum now, with or without optics: set by hand, or her colour words' (SpectrumOf). Every jelly's
-    /// colours follow it (the view's HerColor.FollowLight), as her beam and her shots do.
-    /// </summary>
-    public Spectrum HerSpectrum => Options.Optics || LightSet ? HerLightPhysics.Spectrum
-        : SpectrumOf(Run.Loadout.Shot.Ember, Run.Loadout.Shot.Bloom, Run.Loadout.Shot.Frost);
+    /// <summary>Her light's spectrum now, with or without optics (her gold, unless set by hand). Every jelly's colours follow it (the view's HerColor.FollowLight).</summary>
+    public Spectrum HerSpectrum => Options.Optics || LightSet ? HerLightPhysics.Spectrum : Spectrum.Hers;
 
     /// <summary>Her light set (by hand in the F1 menu, or grown with her energy: PlaneGrowth.cs), not only her pearls'.</summary>
     public bool LightSet => ManualLight is not null || GrowthTuning.LightGrown(Run);
@@ -321,30 +311,11 @@ public sealed partial class PlaneWorld
     /// <summary>Her light set by hand (the F1 menu's gauges), or null: her pearls make it.</summary>
     public LightSettings? ManualLight { get; set; }
 
-    /// <summary>A spectrum with a band pushed in, its total kept (light is conserved).</summary>
-    static Spectrum Shifted(Spectrum s, Spectrum push)
-    {
-        var t = s + push.Scale(s.Total);
-        return t.Scale(s.Total / t.Total);
-    }
-
     /// <summary>A manual light's spectrum with her light's total (its mix only: light is conserved).</summary>
     static Spectrum Conserved(Spectrum s) => s.Total <= 1e-4f ? Spectrum.Hers : s.Scale(Spectrum.Hers.Total / s.Total);
 
     /// <summary>Walls glowing with light they stored.</summary>
     public List<WallGlow> WallGlows { get; } = new();
-
-    /// <summary>
-    /// Her spectrum: her warm gold, each copy of a colour word moving ColourShift of her power into its band, the total kept
-    /// (light is conserved: a colour is not more light).
-    /// </summary>
-    public static Spectrum SpectrumOf(int ember, int bloom, int frost)
-    {
-        var s = Spectrum.Hers;
-        float total = s.Total;
-        var shifted = s + new Spectrum(ember, bloom, frost).Scale(OpticsTuning.ColourShift);
-        return shifted.Scale(total / shifted.Total);
-    }
 
     /// <summary>Her light's properties, and what this water does to them: reach, punch at mid reach, halo.</summary>
     void StepOptics()
@@ -357,14 +328,8 @@ public sealed partial class PlaneWorld
             HerLightPhysics = LightPhysics.Neutral;
             return;
         }
-        var shot = Run.Loadout.Shot;
-        var flags = Run.Loadout.Flags;
-        var spectrum = manual is not null ? Conserved(manual.Spectrum) : SpectrumOf(shot.Ember, shot.Bloom, shot.Frost);
-        // The light pearls (LIGHT-WORLD.md §10): Abyssal Blue pushes her light toward near-UV, the Ember Coal toward infrared.
-        if (flags.Contains("nearUv")) spectrum = Shifted(spectrum, new Spectrum(0f, 0f, PearlOpticsTuning.Shift));
-        if (flags.Contains("infrared")) spectrum = Shifted(spectrum, new Spectrum(PearlOpticsTuning.Shift, 0f, 0f));
-        float coherence = Math.Clamp((manual is not null ? manual.Coherence : shot.Laser ? OpticsTuning.LanceCoherence : OpticsTuning.Coherence)
-            + OpticsTuning.FocusCoherence * Focus, 0f, 1f);
+        var spectrum = manual is not null ? Conserved(manual.Spectrum) : Spectrum.Hers;
+        float coherence = Math.Clamp((manual is not null ? manual.Coherence : OpticsTuning.Coherence), 0f, 1f);
         float reach = Optics.ReachScale(spectrum, Water, coherence);
         float punch = Math.Clamp(Optics.PunchAt(spectrum, Water, coherence, LightTuning.BeamReach * 0.5f), OpticsTuning.PunchLeast, OpticsTuning.PunchMost);
         float power = 1f, width = 1f, pulse = 1f;
@@ -375,18 +340,6 @@ public sealed partial class PlaneWorld
             if (manual.PulseHz > 0f) pulse = 1f + LightSettings.PulseDepth * MathF.Sin(Time * manual.PulseHz * MathF.Tau);
         }
         float halo = Optics.Halo(Water, coherence);
-        if (flags.Contains("nearUv")) punch *= PearlOpticsTuning.UvPunch;
-        if (flags.Contains("infrared"))
-        {
-            reach *= PearlOpticsTuning.InfraReach;
-            punch *= PearlOpticsTuning.InfraPunch;
-        }
-        // Siltwalker: in scattering water her light keeps itself together.
-        if (flags.Contains("siltwalker") && Water.Scatter >= PearlOpticsTuning.Silty)
-        {
-            reach *= PearlOpticsTuning.SiltReach;
-            halo *= PearlOpticsTuning.SiltHalo;
-        }
         HerLightPhysics = new LightPhysics(spectrum, coherence, reach, punch * power * pulse, halo, power, width, pulse);
         StepWallGlows();
     }
@@ -417,12 +370,12 @@ public sealed partial class PlaneWorld
     {
         if (after <= before) return;
         if (Options.Optics) shot.Damage *= ShotKept(after) / ShotKept(before);
-        // Lens of the Deep: her shots focus as they fly, harder the farther they go.
-        if (Run.Loadout.Flags.Contains("deepLens")) shot.Damage *= Lens(after) / (before <= 0f ? 1f : Lens(before));
+        // Longshot Lens: her shots hit harder the farther they fly.
+        if (Run.Loadout.Flags.Contains("longshot")) shot.Damage *= Lens(after) / (before <= 0f ? 1f : Lens(before));
     }
 
     /// <summary>The lens's factor at this many metres (its modifiers: steeper, more at most, or some from the start).</summary>
-    float Lens(float metres) => PearlOpticsTuning.Lens(metres, Boosted(Items.Boost.LensPerMetre), Boosted(Items.Boost.LensMost), Boosted(Items.Boost.LensStart));
+    float Lens(float metres) => LensTuning.Of(metres, Boosted(Items.Boost.LensPerMetre), Boosted(Items.Boost.LensMost), Boosted(Items.Boost.LensStart));
 
     /// <summary>
     /// One of her gun's shots meets the level's rock (LIGHT-WORLD.md §5): by the material's shares it bounces on (a mirror),
@@ -430,18 +383,12 @@ public sealed partial class PlaneWorld
     /// was dealt with (it carries on, or it is gone).
     /// </summary>
     /// <summary>
-    /// A volley's shots take her light as her beam has it: her colours (drawn in them, acting on what they hit), and, with
-    /// optics or her light set by hand, its potency (blue burns harder, red less), its power and pulse (their damage and
-    /// light), its width (their size, as her beam's width) and its reach in this water (their range), and the water's
-    /// density (slower in brine).
+    /// A volley's shots take her light as it is, with optics or her light set by hand: its potency (blue burns harder, red
+    /// less), its power and pulse (their damage and light), its width (their size) and its reach in this water (their
+    /// range), and the water's density (slower in brine).
     /// </summary>
     void ShapeOpticsVolley(int first)
     {
-        // (Her colours as her beam has them now: her colour words mixed, or Neon Rave's one at a time.)
-        var all = LightHue.None;
-        foreach (var h in Primaries()) all |= h;
-        if (NeonHue != LightHue.None) all = NeonHue;
-        for (int i = first; i < Shots.Count; i++) Shots[i].Light = all;
         if (!Options.Optics && !LightSet) return;
         var l = HerLightPhysics;
         float potency = Optics.Potency(l.Spectrum) * l.Power * l.Pulse, slow = 1f / MathF.Sqrt(MathF.Max(Water.Density, 0.5f));
@@ -454,41 +401,6 @@ public sealed partial class PlaneWorld
             s.Radius *= l.Width;
             s.BaseRadius *= l.Width;
             if (s.Range > 0f) s.Range *= l.Reach;
-        }
-    }
-
-    /// <summary>The share of a shot's colour that marks what it hits: frost's chill a hit adds (of a full standstill).</summary>
-    public const float ShotChill = 0.35f;
-
-    /// <summary>
-    /// Her shot's colours on what it hits (as her beam's act, PlaneColour.ApplyColour, but at once): ember leaves it burning
-    /// on, frost chills it a step toward a standstill, bloom and sunfire mark it for when it is freed, lull makes it lose
-    /// her, and ember on what frost has stilled shatters it.
-    /// </summary>
-    void ShotColour(object on, LightHue hue, Vector2 at)
-    {
-        if (hue == LightHue.None) return;
-        if (!_glare.TryGetValue(on, out var g)) _glare[on] = g = new Glare();
-        var s = Run.Loadout.Shot;
-        bool red = (hue & LightHue.Red) != 0, green = (hue & LightHue.Green) != 0, blue = (hue & LightHue.Blue) != 0;
-        if (red)
-        {
-            g.Afterglow = MathF.Max(g.Afterglow, ColourTuning.Ember(s.Ember));
-            g.Ember = true;
-        }
-        if (blue)
-        {
-            g.Chill = MathF.Min(1f, g.Chill + ShotChill / MathF.Max(ColourTuning.Frost(s.Frost) / ColourTuning.FrostTime, 0.2f));
-            if (g.Chill >= 1f) g.Frozen = MathF.Max(g.Frozen, ColourTuning.Mark);
-        }
-        if (green) g.Bloom = ColourTuning.Mark;
-        if (red && green) g.Sun = ColourTuning.Mark;
-        if (green && blue) g.Charm = MathF.Max(g.Charm, ColourTuning.LullTime);
-        if (red && blue && g.Chill >= 1f)
-        {
-            g.Chill = 0f;
-            g.Frozen = 0f;
-            _colourBursts.Add((at, true));
         }
     }
 
@@ -558,15 +470,10 @@ public sealed partial class PlaneWorld
 
 public sealed partial class PlaneWorld
 {
-    /// <summary>Her light as her pearls make it, as a manual light's settings (the F1 menu's gauges start from it).</summary>
+    /// <summary>Her light as it is, as a manual light's settings (the F1 menu's gauges start from it).</summary>
     public LightSettings PearlLight()
     {
-        var shot = Run.Loadout.Shot;
-        return new LightSettings
-        {
-            Spectrum = SpectrumOf(shot.Ember, shot.Bloom, shot.Frost),
-            Coherence = shot.Laser ? OpticsTuning.LanceCoherence : OpticsTuning.Coherence,
-        };
+        return new LightSettings { Spectrum = Spectrum.Hers, Coherence = OpticsTuning.Coherence };
     }
 
     /// <summary>What a light would be in this water (its pulse steady, no focus): for the F1 menu's read-out while the game stands still.</summary>

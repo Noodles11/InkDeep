@@ -107,7 +107,7 @@ public partial class ActivePearlView : Control
             Line(item.Class.ToString().ToUpperInvariant(), 16, PearlMaterials.ClassColour(item.Class));
             Line($"{m.Name}: {ItemCaption.Modifier(m)}", 22, PearlMaterials.ClassColour(item.Class));
         }
-        foreach (string line in ItemCaption.Describe(item)) Line(line, 20, new Color(0.9f, 0.98f, 0.94f));
+        Line(ItemCaption.Describe(item), 20, new Color(0.9f, 0.98f, 0.94f));
     }
 
     void Line(string text, int size, Color colour)

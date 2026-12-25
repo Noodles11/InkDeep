@@ -17,34 +17,22 @@ public class ItemTests
     [Fact]
     public void CatalogLoadsTheFullSet()
     {
-        Assert.Equal(79, Catalog.Items.Count);
-        Assert.Equal(14, Catalog.Synergies.Count);
-        Assert.Equal(5, Catalog.Transformations.Count);
-        Assert.Equal(13, Catalog.Items.Count(i => i.Kind == ItemKind.Active));
+        Assert.Equal(12, Catalog.Items.Count(i => i.Family == PearlFamily.Shots));
+        Assert.Equal(4, Catalog.Synergies.Count);
     }
 
     [Fact]
     public void EveryItemDescribesItsEffects()
     {
         foreach (var item in Catalog.Items)
-            Assert.True(ItemCaption.Describe(item).Count > 0, $"{item.Id} has no caption lines");
-    }
-
-    [Fact]
-    public void EveryTransformationCanBeReached()
-    {
-        foreach (var t in Catalog.Transformations)
-            Assert.True(Catalog.Items.Count(i => i.Tags.Contains(t.Tag)) >= t.Count, t.Id);
+            Assert.NotEqual(item.Tagline, ItemCaption.Describe(item));
     }
 
     [Theory]
     [InlineData("""{ "items": [ { "id": "a", "name": "A", "pools": ["treasure"] }, { "id": "a", "name": "A2", "pools": ["treasure"] } ] }""", "defined twice")]
     [InlineData("""{ "items": [ { "id": "a", "name": "A", "pools": ["moon"] } ] }""", "unknown pool")]
-    [InlineData("""{ "items": [ { "id": "a", "name": "A", "pools": ["treasure"], "tags": ["laser"] } ] }""", "unknown tag")]
     [InlineData("""{ "items": [ { "id": "a", "name": "A", "pools": ["treasure"] } ], "synergies": [ { "id": "s", "requires": ["a", "ghost"] } ] }""", "unknown item 'ghost'")]
-    [InlineData("""{ "items": [ { "id": "a", "name": "A", "kind": "active", "pools": ["treasure"] } ] }""", "no recharge time")]
-    [InlineData("""{ "items": [ { "id": "a", "name": "A", "pools": ["treasure"] } ] }""", "colour key knows")]
-    [InlineData("""{ "items": [ { "id": "a", "name": "A", "pools": ["treasure"] } ], "transformations": [ { "id": "t", "tag": "coral", "count": 3 } ] }""", "only 0 exist")]
+    [InlineData("""{ "items": [ { "id": "a", "name": "A", "pools": ["treasure"] } ] }""", "has no look")]
     public void ValidationReportsBrokenData(string json, string expected)
     {
         var e = Assert.Throws<InvalidOperationException>(() => ItemCatalog.FromJson(json));
@@ -52,126 +40,26 @@ public class ItemTests
     }
 
     [Fact]
-    public void AddsApplyBeforeMultipliers()
-    {
-        var tuning = new Tuning();
-        var loadout = Loadout.Build(Catalog, new[] { "pufferfish_pout", "shark_tooth" }, tuning);
-        Assert.Equal((3.5f + 0.5f) * 1.35f, loadout.Stats.Damage, 4);
-        // Order of pickup doesn't matter.
-        var reversed = Loadout.Build(Catalog, new[] { "shark_tooth", "pufferfish_pout" }, tuning);
-        Assert.Equal(loadout.Stats.Damage, reversed.Stats.Damage);
-    }
-
-    [Fact]
-    public void StatsAreClamped()
-    {
-        var tuning = new Tuning();
-        var slow = Loadout.Build(Catalog, Enumerable.Repeat("barnacle_armor", 20).ToList(), tuning);
-        Assert.Equal(0.4f, slow.Stats.Speed);
-    }
-
-    [Fact]
     public void ShotModifiersCompose()
     {
-        var loadout = Loadout.Build(Catalog, new[] { "triple_tentacle", "double_helix", "anglerfish_lure", "swordfish_bill" }, new Tuning());
+        var loadout = Loadout.Build(Catalog, new[] { "triple_tentacle", "double_helix", "swordfish_bill" }, new Tuning());
         Assert.Equal(4, loadout.Shot.Multishot);
-        Assert.True(loadout.Shot.Wave && loadout.Shot.Homing && loadout.Shot.Pierce);
-        Assert.Equal(1f, loadout.Shot.DamageMult, 4);
-    }
-
-    [Fact]
-    public void ChancesCombineInsteadOfAdding()
-    {
-        var a = new ShotSpec { CritChance = 0.5f };
-        a.MergeFrom(new ShotSpec { CritChance = 0.5f });
-        Assert.Equal(0.75f, a.CritChance, 4);
+        Assert.True(loadout.Shot.Wave && loadout.Shot.Pierce);
     }
 
     [Fact]
     public void SynergyNeedsBothItems()
     {
         var tuning = new Tuning();
-        Assert.DoesNotContain("pinball_storm", Loadout.Build(Catalog, new[] { "electric_eel_tail" }, tuning).Synergies);
-        Assert.Contains("pinball_storm", Loadout.Build(Catalog, new[] { "electric_eel_tail", "mirror_scale" }, tuning).Synergies);
-    }
-
-    [Fact]
-    public void ThreeTaggedItemsTransform()
-    {
-        var tuning = new Tuning();
-        var two = Loadout.Build(Catalog, new[] { "shark_tooth", "swordfish_bill" }, tuning);
-        Assert.Empty(two.Transformations);
-        var three = Loadout.Build(Catalog, new[] { "shark_tooth", "swordfish_bill", "lamprey_mouth" }, tuning);
-        Assert.Contains("shark_mode", three.Transformations);
-        Assert.Equal(1f + 0.2f, three.Stats.Speed, 4);
+        Assert.DoesNotContain("cathedral", Loadout.Build(Catalog, new[] { "mitosis" }, tuning).Synergies);
+        Assert.Contains("cathedral", Loadout.Build(Catalog, new[] { "mitosis", "mirror_scale" }, tuning).Synergies);
     }
 
     [Fact]
     public void LastActivePickedIsHeld()
     {
-        var loadout = Loadout.Build(Catalog, new[] { "conch_horn", "shark_tooth", "glow_burst" }, new Tuning());
-        Assert.Equal("glow_burst", loadout.Active?.Id);
+        var loadout = Loadout.Build(Catalog, new[] { "bubble_shield", "mitosis", "prism_pearl" }, new Tuning());
+        Assert.Equal("prism_pearl", loadout.Active?.Id);
     }
 
-    [Theory]
-    [InlineData("pufferfish_pout", "+35% damage")]
-    [InlineData("pufferfish_pout", "−20% beam carry")]
-    [InlineData("shark_tooth", "+14% damage")]
-    [InlineData("squid_ink_espresso", "+30% swim speed")]
-    [InlineData("coral_crown", "+20 max HP")]
-    [InlineData("frost_kelp", "Her light turns to frost: what it lights slows, and stands still after 2 s")]
-    [InlineData("lamprey_mouth", "What her light frees sends its core of light flying to her, worth 3 more")]
-    [InlineData("whale_lung", "+14% beam width")]
-    [InlineData("hammerhead", "Fire 10–16 short-range pellets in a wide spread with heavy recoil.")]
-    [InlineData("triple_tentacle", "Fire three shots in a narrow fan. With a shotgun, split the spread into three lanes.")]
-    [InlineData("barnacle_armor", "+30 foam HP")]
-    public void CaptionsListRealNumbers(string item, string line)
-    {
-        Assert.Contains(line, ItemCaption.Describe(Catalog[item]));
-    }
-
-    [Fact]
-    public void PoolDrawsAreSeededAndRespectExclusions()
-    {
-        var unlocked = new HashSet<string>();
-        var streams = new RunStreams(SeedCode.Parse("KELP 7Q2Z"));
-        var first = ItemPools.Draw(Catalog, "treasure", streams.Items(1, 1, 4), unlocked, new HashSet<string>());
-        var again = ItemPools.Draw(Catalog, "treasure", new RunStreams(SeedCode.Parse("KELP 7Q2Z")).Items(1, 1, 4), unlocked, new HashSet<string>());
-        Assert.NotNull(first);
-        Assert.Equal(first!.Id, again!.Id);
-
-        var excluded = new HashSet<string> { first.Id };
-        var other = ItemPools.Draw(Catalog, "treasure", streams.Items(1, 1, 4), unlocked, excluded);
-        Assert.NotEqual(first.Id, other!.Id);
-    }
-
-    [Fact]
-    public void LockedItemsStayOutUntilUnlocked()
-    {
-        var rng = new Rng(1);
-        var none = new HashSet<string>();
-        for (int i = 0; i < 500; i++)
-        {
-            var item = ItemPools.Draw(Catalog, "treasure", rng, none, none)!;
-            Assert.Null(item.Unlock);
-        }
-
-        var everythingButEye = Catalog.Items.Where(i => i.Id != "giant_squid_eye").Select(i => i.Id).ToHashSet();
-        Assert.Null(ItemPools.Draw(Catalog, "treasure", new Rng(2), none, everythingButEye));
-        var drawn = ItemPools.Draw(Catalog, "treasure", new Rng(2), new HashSet<string> { "shucked_in_fifteen" }, everythingButEye);
-        Assert.Equal("giant_squid_eye", drawn?.Id);
-    }
-
-    [Fact]
-    public void ExhaustedPoolFallsBackToTreasureThenNull()
-    {
-        var unlocked = new HashSet<string>();
-        var allShop = Catalog.Items.Where(i => i.Pools.Contains("shop")).Select(i => i.Id).ToHashSet();
-        var fallback = ItemPools.Draw(Catalog, "shop", new Rng(3), unlocked, allShop);
-        Assert.NotNull(fallback);
-        Assert.Contains("treasure", fallback!.Pools);
-
-        var everything = Catalog.Items.Select(i => i.Id).ToHashSet();
-        Assert.Null(ItemPools.Draw(Catalog, "shop", new Rng(3), unlocked, everything));
-    }
 }

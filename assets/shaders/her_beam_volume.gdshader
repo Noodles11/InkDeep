@@ -35,12 +35,7 @@ uniform vec3 axis = vec3(1.0, 0.0, 0.0);
 uniform float half_angle = 0.38;
 uniform float span = 0.41;
 uniform float reach = 16.0;
-// Flare (Starfish Arm): the cone widens along its length, this much as wide again at its reach (a trumpet).
-uniform float flare = 0.0;
 uniform sampler2D shadow : filter_linear, repeat_disable, hint_default_white;
-// Black Sun: the shadows the creatures cast down it glow a dark violet (0: plain shadows).
-uniform float black_sun = 0.0;
-const vec3 BLACK_SUN = vec3(0.42, 0.08, 0.78);
 // How thick the water's glow is per metre of lit water, how much of the light the water takes up per metre, and how
 // forward it scatters (Henyey–Greenstein g).
 uniform float density = 0.09;
@@ -60,13 +55,12 @@ void vertex() {
 
 
 // How much of her light gets to a point (v: from her bell), 0..1: inside the cone, softly to its rim, and not shaded.
-float light_at(vec3 v, vec3 across, out float dist, out float dark) {
-	dark = 0.0;
+float light_at(vec3 v, vec3 across, out float dist) {
 	dist = length(v);
 	if (dist <= 1e-3 || dist >= reach) return 0.0;
 	float x = dot(v, axis), z = dot(v, across);
 	float angle = acos(clamp(x / dist, -1.0, 1.0));
-	float ha = half_angle * (1.0 + flare * clamp(dist / reach, 0.0, 1.0));
+	float ha = half_angle;
 	if (angle >= ha) return 0.0;
 	// A flashlight's spot: a hot middle, falling away softly to nothing at its rim.
 	float menace = clear_below ? clamp(reef_menace * 1.2, 0.0, 1.0) : 0.0;
@@ -87,8 +81,6 @@ float light_at(vec3 v, vec3 across, out float dist, out float dark) {
 	// (And it runs out at its reach, fading over the far half of it, so no edge shows where it ends.)
 	float out_ = 1.0 - smoothstep(reach * 0.5, reach, dist);
 	out_ *= out_;
-	// (Black Sun: where a creature, not rock, stopped this ray, the shadow behind it burns.)
-	if (black_sun > 0.0) dark = spot * (1.0 - lit) * step(sh.g - sh.r, 0.02) * fall * near * out_;
 	return spot * lit * fall * near * (passage_lighting ? 1.0 : out_);
 }
 
@@ -145,7 +137,7 @@ void fragment() {
 	float t_end = min(t_back, t_scene);
 	// Where the line of sight comes into the cone (its side; else into its reach, through its far end).
 	vec3 co = cam - origin;
-	float k = cos(half_angle * (1.0 + flare));
+	float k = cos(half_angle);
 	k *= k;
 	float da = dot(d, axis), ca = dot(co, axis);
 	float a = da * da - k, b = 2.0 * (da * ca - k * dot(d, co)), c = ca * ca - k * dot(co, co);
@@ -169,16 +161,15 @@ void fragment() {
 	// Each pixel starts a little differently along its line (no banding).
 	float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))) + TIME * 0.618);
 	float g = forward, g2 = g * g;
-	float glow = 0.0, gloom = 0.0, spine = 0.0;
+	float glow = 0.0, spine = 0.0;
 	vec3 scattered = vec3(0.0);
 	for (int i = 0; i < STEPS; i++) {
 		float t = t_in + (float(i) + jitter) * step_len;
 		vec3 p = cam + d * t;
 		if (clear_below && p.y <= swim_plane) continue;
 		vec3 v = p - origin;
-		float dist, dark;
-		float l = light_at(v, across, dist, dark);
-		gloom += dark * step_len;
+		float dist;
+		float l = light_at(v, across, dist);
 		if (l <= 0.0) continue;
 		// Seen against the way the light goes, the water scatters more of it to the eye.
 		float cos_t = dot(v / dist, -d);
@@ -200,8 +191,8 @@ void fragment() {
 		if (scene > 0.000001 && t_scene <= t_back + 0.05) {
 			vec3 surface = cam + d * t_scene;
 			vec3 incident = surface - origin;
-			float metres, blocked;
-			float irradiance = light_at(incident, across, metres, blocked);
+			float metres;
+			float irradiance = light_at(incident, across, metres);
 			vec4 packed_normal = texture(passage_normals, SCREEN_UV);
 			vec3 normal = normalize(mat3(INV_VIEW_MATRIX) * (packed_normal.xyz * 2.0 - 1.0));
 			if (irradiance > 0.0 && (!clear_below || surface.y >= swim_plane)) {
@@ -211,15 +202,13 @@ void fragment() {
 			}
 		}
 		// Calibrate the scene lamp's exposure once. Biome and path data determine hue and reach.
-		ALBEDO = (beam_rgb * (scattered + direct * 0.34) * 560.0 + BLACK_SUN * black_sun * gloom * 0.10) * strength;
+		ALBEDO = beam_rgb * (scattered + direct * 0.34) * 560.0 * strength;
 		ALPHA = 1.0;
 	} else {
 		float haze = 1.0 - exp(-density * glow * (clear_below ? 1.24 : 1.0));
-		float dusk = black_sun * (1.0 - exp(-density * 2.5 * gloom));
 		vec3 core = weapon_light_core(clear_below ? vec3(1.0, 0.93, 0.74) * 1.22 : vec3(1.0));
-		vec3 haze_color = mix(beam_rgb, core, clear_below ? 0.44 * haze : 0.0);
-		ALBEDO = mix(haze_color, BLACK_SUN, dusk / max(haze + dusk, 1e-4));
+		ALBEDO = mix(beam_rgb, core, clear_below ? 0.44 * haze : 0.0);
 		ALBEDO += core * (1.0 - exp(-0.42 * spine)) * 0.85;
-		ALPHA = clamp(strength * (haze + dusk), 0.0, 1.0);
+		ALPHA = clamp(strength * haze, 0.0, 1.0);
 	}
 }

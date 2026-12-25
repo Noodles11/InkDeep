@@ -24,10 +24,9 @@ public static class VaseTuning
 
     /// <summary>
     /// A hit breaks a pot when its impact (a bubble's damage, grown with distance) reaches this: a plain bubble (10)
-    /// only rocks it. Captain's Hook's knockback (×2 or more) breaks it with any bubble; so does a Pearl Diver throw
-    /// charged half way or more, an Ink Sac blast reaching it, or her ink dash into it.
+    /// only rocks it. A Charge Rifle shot charged half way or more breaks it, a blast reaching it, or her ink dash into it.
     /// </summary>
-    public const float BreakImpact = 18f, BreakKnockback = 2f, BreakCharge = 0.5f;
+    public const float BreakImpact = 18f, BreakCharge = 0.5f;
     /// <summary>In a surging canyon a pot may topple: this often a second at full flow (SurgeSpeedMax), less in a gentler one.</summary>
     public const float CurrentBreakPerSecond = 0.04f, FullFlow = 4.5f;
     /// <summary>What a broken pot leaves: shells (2–3) or an orb's worth of lumens (specks), else nothing.</summary>
@@ -134,16 +133,15 @@ public sealed partial class PlaneWorld
     }
 
     /// <summary>
-    /// One of her bubbles meets a pot. Strong enough (big, charged, or with the hook's knockback), the pot breaks and the
+    /// One of her bubbles meets a pot. Strong enough (heavy, or charged), the pot breaks and the
     /// bubble pops on it; otherwise the pot rocks, and the bubble pops on the bump or bounces off (like on rock).
     /// </summary>
     void BubbleMeetsVase(PlaneShot shot, PlaneVase vase, Vector2 dir)
     {
         Vector2 n = SafeNormalize(shot.Line - vase.Position);
         if (n == Vector2.Zero) n = -dir;
-        bool strong = shot.Damage * GrowFactor(shot) >= VaseTuning.BreakImpact
-            || shot.Charged >= VaseTuning.BreakCharge
-            || Run.Loadout.Stats[Stat.Knockback] >= VaseTuning.BreakKnockback;
+        bool strong = shot.Damage >= VaseTuning.BreakImpact
+            || shot.Charged >= VaseTuning.BreakCharge;
         Vector2 off = SafeNormalize(dir - 2f * Vector2.Dot(dir, -n) * -n);
         if (strong)
         {
@@ -181,7 +179,7 @@ public sealed partial class PlaneWorld
         for (int i = 0; i < count; i++) Shells.Add(FoundShell(vase.Position, ShellWorth.Pot, Fling(2f, 4f)));
     }
 
-    /// <summary>Ink Sac: a blast breaks every pot it reaches.</summary>
+    /// <summary>A blast breaks every pot it reaches.</summary>
     void BlastVases(Vector2 at, float reach, bool blocked = false)
     {
         // Every blast passes here, so it is also where a blast sets off her light bombs.

@@ -70,7 +70,6 @@ public sealed class Inkwarden
     };
     public float Grown => Stage == WardenStage.Settling ? Math.Clamp(StageTime / WardenTuning.SettleSeconds, 0f, 1f) : 1f;
     /// <summary>Until Severed Nerve's strand may sting it again (the adventure).</summary>
-    public float NerveCooldown;
     public float Seed, LookTimer;
     public CorruptionMeter Corruption = new(WardenTuning.Meter);
 }

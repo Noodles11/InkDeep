@@ -270,13 +270,13 @@ public partial class PauseMenu : Control
     {
         Empty(_stats);
         FillLightCard();
-        // Her light in words first (the sentence: PlaneStatSheet.Words), then her stats.
-        foreach (var (kind, words) in PlaneStatSheet.Words(run))
+        // The synergies she has, then her stats.
+        if (PlaneStatSheet.Builds(run) is { Count: > 0 } builds)
         {
-            var k = new Label { Text = kind, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            var k = new Label { Text = "Synergies", SizeFlagsHorizontal = SizeFlags.ExpandFill };
             k.AddThemeColorOverride("font_color", Gold);
             _stats.AddChild(k);
-            var w = new Label { Text = words, SizeFlagsHorizontal = SizeFlags.ExpandFill, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            var w = new Label { Text = string.Join(", ", builds), SizeFlagsHorizontal = SizeFlags.ExpandFill, AutowrapMode = TextServer.AutowrapMode.WordSmart };
             w.AddThemeColorOverride("font_color", new Color(1f, 0.95f, 0.88f));
             _stats.AddChild(w);
         }
@@ -289,10 +289,10 @@ public partial class PauseMenu : Control
             _stats.AddChild(name);
             bool better = line.LowerIsBetter ? line.Change < 0f : line.Change > 0f;
             string change = MathF.Abs(line.Change) < 0.005f ? "" : $"  ({(line.Change > 0f ? "+" : "−")}{MathF.Abs(line.Change) * 100f:0}%)";
-            // Counts (luck, shots per throw, mending) change by a number, not a share.
-            if (line.Name is "Luck" or "Mending" or "Critical hits") change = "";
+            // Luck changes by a number, not a share.
+            if (line.Name == "Luck") change = "";
             var value = new Label { Text = line.Value + change, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            value.AddThemeColorOverride("font_color", MathF.Abs(line.Change) < 0.005f || line.Neutral ? new Color(1f, 0.95f, 0.88f) : better ? new Color(0.55f, 0.95f, 0.65f) : new Color(1f, 0.55f, 0.5f));
+            value.AddThemeColorOverride("font_color", MathF.Abs(line.Change) < 0.005f ? new Color(1f, 0.95f, 0.88f) : better ? new Color(0.55f, 0.95f, 0.65f) : new Color(1f, 0.55f, 0.5f));
             _stats.AddChild(value);
         }
     }
@@ -478,12 +478,9 @@ public partial class PauseMenu : Control
             modifier.AddThemeColorOverride("font_color", InkDeep.Game.Fx.PearlMaterials.ClassColour(item.Class));
             text.AddChild(modifier);
         }
-        foreach (string line in ItemCaption.Describe(item))
-        {
-            var effect = new Label { Text = "• " + line, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            effect.AddThemeColorOverride("font_color", new Color(0.82f, 0.95f, 0.88f));
-            text.AddChild(effect);
-        }
+        var effect = new Label { Text = ItemCaption.Describe(item), AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        effect.AddThemeColorOverride("font_color", new Color(0.82f, 0.95f, 0.88f));
+        text.AddChild(effect);
         return row;
     }
 

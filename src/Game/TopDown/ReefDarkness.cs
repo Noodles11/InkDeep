@@ -206,7 +206,6 @@ sealed class ReefDarkness
                 float intensity = GlowStrength(light.Intensity);
                 var colour = new Color(light.Colour.X, light.Colour.Y, light.Colour.Z);
                 if (PlaneWorld.EmittingShot(light) is { } shot) colour = combat.ShotTint(shot, out _).SrgbToLinear();
-                else if (light.Owner is LingerPool { Hue: not LightHue.None } pool) colour = LightColour.Of(pool.Hue).SrgbToLinear();
                 Stamp(world, light.Position, light.Range * MathUtil.Lerp(0.45f, 1f, MathF.Min(1f, intensity)), intensity, colour);
             }
         }

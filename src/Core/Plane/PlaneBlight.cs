@@ -105,8 +105,6 @@ public static class BlightTuning
     public const float WindupSeconds = 0.42f, SnapSeconds = 0.12f, WindupPerMenace = 0.3f, WindupSlow = 0.25f;
     /// <summary>Deeper, its throws come faster and more often (per point of Menace).</summary>
     public const float ThrowSpeedPerMenace = 1.5f, ThrowRatePerMenace = 0.25f;
-    /// <summary>A bubble that bursts a murkling or meets its throw keeps this much of its light.</summary>
-    public const float BubbleDim = 0.5f;
     /// <summary>A dash throws a clinging murkling off: one default shot's worth of light, flung this fast, dazed this long.</summary>
     public const float ShakeLight = 10f, ShakeSpeed = 9f, ShakeSeconds = 0.7f;
     /// <summary>
@@ -282,7 +280,7 @@ public sealed class Murkling
     public InkDraw? Draw;
     public float Matter;
     /// <summary>Metres swum since it last left a dot of ink behind (the adventure's trails); until Severed Nerve's strand may sting it again.</summary>
-    public float Trail, NerveCooldown;
+    public float Trail;
     /// <summary>How far it senses her (and fish), and how far it throws.</summary>
     public float Sense => Prime ? BlightTuning.Sense * BlightTuning.PrimeReach : BlightTuning.Sense;
     public float ThrowRange => Prime ? BlightTuning.ThrowRange * BlightTuning.PrimeReach : BlightTuning.ThrowRange;
@@ -420,8 +418,8 @@ public sealed partial class PlaneWorld
     public int LesserClingers => Murklings.Count(m => m.Alive && m.Clinging && m.Lesser);
 
     Rng _blightRng = null!;
-    readonly List<(Vector2 At, int Bubbles, float Dim)> _pops = new();
-    float _linger, _drained, _drainedBefore, _drainClock, _drainIdle;
+    readonly List<(Vector2 At, float Dim)> _pops = new();
+    float _drained, _drainedBefore, _drainClock, _drainIdle;
     DamageSource _drainSource;
 
     IEnumerable<(Vector2 Centre, float Radius)> SafePlaces() => CorruptionField.SafeOf(Map);
@@ -521,16 +519,14 @@ public sealed partial class PlaneWorld
         if (field is null) return;
         var p = Player;
 
-        // Her light cleanses the ground beneath her (Lantern Pearl's glow reaches farther).
-        float glow = Run.Loadout.Stats[Stat.Glow];
-        field.Cleanse(p.Position, CorruptionTuning.HerRadius * (0.8f + 0.2f * glow), CorruptionTuning.HerRate * Dt);
-        LightDots(p.Position, CorruptionTuning.HerRadius * (0.8f + 0.2f * glow), CorruptionTuning.HerRate * Dt);
-        // Her bubbles cleanse a burst where they pop, wider for a bigger bubble.
-        foreach (var (at, bubbles, dim) in _pops)
+        // Her light cleanses the ground beneath her.
+        field.Cleanse(p.Position, CorruptionTuning.HerRadius, CorruptionTuning.HerRate * Dt);
+        LightDots(p.Position, CorruptionTuning.HerRadius, CorruptionTuning.HerRate * Dt);
+        // Her shots cleanse a burst where they pop.
+        foreach (var (at, dim) in _pops)
         {
-            float popReach = MathF.Min(CorruptionTuning.PopRadius + CorruptionTuning.PopPerBubble * bubbles, CorruptionTuning.PopMax);
-            field.Cleanse(at, popReach, CorruptionTuning.PopStrength * dim);
-            LightDots(at, popReach, CorruptionTuning.PopStrength * dim * AdventureTuning.PopBite);
+            field.Cleanse(at, CorruptionTuning.PopRadius, CorruptionTuning.PopStrength * dim);
+            LightDots(at, CorruptionTuning.PopRadius, CorruptionTuning.PopStrength * dim * AdventureTuning.PopBite);
         }
 
         StepBlightroots(field);
@@ -679,7 +675,7 @@ public sealed partial class PlaneWorld
     void LightReleased(PlaneShot shot)
     {
         if (Corruption is null || !shot.FromPlayer) return;
-        _pops.Add((shot.Position, shot.Bubbles, shot.Dim));
+        _pops.Add((shot.Position, shot.Dim));
     }
 
     /// <summary>
@@ -853,14 +849,6 @@ public sealed partial class PlaneWorld
 
     int _pulses, _pulseHit;
 
-    /// <summary>A bubble loses some of its light (and with it, damage); one too dim pops.</summary>
-    void DimBubble(PlaneShot shot, float keep)
-    {
-        shot.Dim *= keep;
-        shot.Damage *= keep;
-        if (shot.Dim < 0.12f) Pop(shot);
-    }
-
     // ───────────────────────── murklings ─────────────────────────
 
     /// <summary>A budding murkling's kind on this level (by depth: BlightTuning.VariantShare), from its own seed.</summary>
@@ -874,11 +862,11 @@ public sealed partial class PlaneWorld
     /// <summary>Tests: the light a murkling here would seek.</summary>
     public LightEmitter? DebugSeekLight(Vector2 at) => SeekLight(at);
 
-    /// <summary>The brightest light a murkling at <paramref name="at"/> can see within <paramref name="scan"/> (her own not while her Ink Cloud hides her).</summary>
+    /// <summary>The brightest light a murkling at <paramref name="at"/> can see within <paramref name="scan"/> (her own not while she is hidden).</summary>
     LightEmitter? SeekLight(Vector2 at, float scan = LightTuning.Scan, bool blind = false) =>
-        LightQuery.Brightest(Lights.All, at, scan, LightTuning.Threshold, LineOfSight, Unseen || blind || Run.Loadout.Flags.Contains("infrared") ? e => e.Owner == Her : null, seen: true);
+        LightQuery.Brightest(Lights.All, at, scan, LightTuning.Threshold, LineOfSight, Unseen || blind ? e => e.Owner == Her : null, seen: true);
 
-    public float MurkSwimSpeed(Murkling m) => (BlightTuning.MurkSpeed + BlightTuning.MurkSpeedPerMenace * Menace) * PaceOf(m) * SporeDrag(m.Position);
+    public float MurkSwimSpeed(Murkling m) => (BlightTuning.MurkSpeed + BlightTuning.MurkSpeedPerMenace * Menace) * SporeDrag(m.Position);
 
     /// <summary>
     /// A basic murkling (docs/LIGHT-AND-GRAPH.md §3.1): it holds still and scans the lights every ScanEvery;
@@ -893,7 +881,7 @@ public sealed partial class PlaneWorld
         if (locked is null)
         {
             m.ScanTimer -= Dt;
-            bool blind = Unseen || Charmed(m);
+            bool blind = Unseen;
             if (light is not null && (!light.Shining || light.Id == 0 || blind && light.Owner == Her))
             {
                 light = m.Light = null;
@@ -1149,15 +1137,15 @@ public sealed partial class PlaneWorld
             // or another (a bubble of hers, a lure). Where she has a glow it senses her within its Sense lit or not (as the
             // murklings always have); where she has none (PlaneOptions.Glow off) it sees only light: with her beam off and
             // no shot in the water she is all but invisible to it.
-            var seen = m.LockedLight ?? SeekLight(m.Position, m.Sense, blind: Charmed(m));
+            var seen = m.LockedLight ?? SeekLight(m.Position, m.Sense);
             bool lost = seen is null && !Options.Glow;
             bool her = !lost && (seen is null || seen.Owner == Her);
             Vector2 target = lost ? m.Position : her ? p.Position : seen!.Position;
             m.Target = target;
             var to = target - m.Position;
             float dist = to.Length();
-            // In her Ink Cloud (or charmed by Siren Song) it has lost her: it goes about its own business.
-            if (her && m.LockedLight is null && (Unseen || Charmed(m)) || lost) dist = float.MaxValue;
+            // Hidden, it has lost her: it goes about its own business.
+            if (her && m.LockedLight is null && Unseen || lost) dist = float.MaxValue;
             // After her, round the rock rather than into it (a bait bubble it goes straight at).
             Vector2 wish = m.LockedLight is not null || dist < m.Sense ? her ? WayToHer(m.Position) : SafeNormalize(to) : Vector2.Zero;
             // She is away: a den's murkling drifts home into its nave (DenTuning.Leash).
@@ -1263,26 +1251,9 @@ public sealed partial class PlaneWorld
                     break;
                 }
             }
-            if (shot.Life <= 0f) continue;
-            // Her light passes other shots by, unless a pearl lets it strike them.
-            if (!Has("breaksShots")) continue;
-            foreach (var s in MurkShots)
-            {
-                if (s.Life <= 0f || !s.Airborne || s.HollowMoon is not null || !Reaches(shot, s.Position, s.Radius)) continue;
-                SplatterThrow(s);
-                DimBubble(shot, BlightTuning.BubbleDim);
-                if (shot.Life <= 0f) break;
-            }
         }
         MurkShots.RemoveAll(s => s.Life <= 0f);
         Murklings.RemoveAll(m => !m.Alive);
-    }
-
-    /// <summary>Her light strikes a throw in the air: it bursts in a splatter, like a water balloon, staining nothing.</summary>
-    void SplatterThrow(MurkShot s)
-    {
-        s.Life = 0f;
-        Events.Add(new PlaneEvent(PlaneEventType.MurkShotBurst, s.Position, SafeNormalize(s.Velocity)));
     }
 
     /// <summary>A throw (or a sized one's dash) begins: it bends back away from her, the telegraph.</summary>

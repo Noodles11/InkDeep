@@ -353,14 +353,6 @@ public class PlaneCombatTests
     static readonly Lazy<ItemCatalog> Catalog = new(() =>
         ItemCatalog.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "items.json"))));
 
-    /// <summary>A world where she carries Bubble Coral: her bubbles merge.</summary>
-    static PlaneWorld MergingWorld()
-    {
-        var run = new PlaneRun(Catalog.Value, new Tuning());
-        run.Add("bubble_coral");
-        return new PlaneWorld(Shared.Value, new Tuning(), run);
-    }
-
     [Fact]
     public void TouchingBubblesBounceApartWithoutMerging()
     {
@@ -383,77 +375,10 @@ public class PlaneCombatTests
         w.Step(default);
         // (Each may pop on the bump, PlaneCombatTuning.BubblePopChance; what is left never merged.)
         Assert.InRange(w.Shots.Count, 0, 2);
-        Assert.All(w.Shots, s => Assert.Equal(1, s.Bubbles));
         Assert.All(w.Shots, s => Assert.Equal(10f, s.Damage));
         // Pushed apart, and turned back from each other.
         Assert.True(Vector2.Distance(a.Position, b.Position) >= a.Radius + b.Radius - 1e-3f);
         Assert.True(a.Velocity.X < 0f && b.Velocity.X > 0f, $"{a.Velocity} {b.Velocity}");
-    }
-
-    [Fact]
-    public void TouchingBubblesMergeOneByOneGrowingAndAddingDamage()
-    {
-        var w = MergingWorld();
-        foreach (var m in w.Mobs) m.Hp = 0f;
-        var at = w.Player.Position;
-        w.Shots.Add(Bubble(at, 1, life: 2f));
-        w.Shots.Add(Bubble(at + new Vector2(0.2f, 0f), 2, life: 2.5f));
-        w.Step(default);
-        var one = Assert.Single(w.Shots);
-        Assert.Equal(20f, one.Damage);
-        Assert.Equal(2, one.Bubbles);
-        Assert.Equal(PlaneCombatTuning.ShotRadius * 1.5f, one.Radius, 4);
-        Assert.True(one.Life > 2.4f, "it keeps the longer life");
-        Assert.DoesNotContain(w.Events, e => e.Type == PlaneEventType.ShotPopped);
-
-        w.Shots.Add(Bubble(one.Position, 3));
-        w.Step(default);
-        one = Assert.Single(w.Shots);
-        Assert.Equal(30f, one.Damage);
-        Assert.Equal(PlaneCombatTuning.ShotRadius * 2f, one.Radius, 4);
-    }
-
-    [Fact]
-    public void AFullBubbleStillMergesButStopsGrowing()
-    {
-        var w = MergingWorld();
-        foreach (var m in w.Mobs) m.Hp = 0f;
-        var at = w.Player.Position;
-        var full = Bubble(at, 1, life: 1f);
-        full.Bubbles = PlaneCombatTuning.BubbleCap - 1;
-        full.Damage = 10f * full.Bubbles;
-        w.Shots.Add(full);
-        var fast = Bubble(at + new Vector2(0.1f, 0f), 2, life: 2.5f);
-        fast.Bubbles = 3;
-        fast.Damage = 30f;
-        fast.Velocity = Vector2.UnitY * 2f;
-        fast.Speed0 = 2f;
-        w.Shots.Add(fast);
-        w.Step(default);
-        var one = Assert.Single(w.Shots);
-        Assert.Equal(PlaneCombatTuning.BubbleCap, one.Bubbles);
-        Assert.Equal(10f * PlaneCombatTuning.BubbleCap, one.Damage, 3);
-        float radius = one.Radius;
-        Assert.True(one.Life > 2.4f, "it takes the longer life");
-
-        w.Shots.Add(Bubble(one.Position, 3));
-        w.Step(default);
-        one = Assert.Single(w.Shots);
-        Assert.Equal(PlaneCombatTuning.BubbleCap, one.Bubbles);
-        Assert.Equal(10f * PlaneCombatTuning.BubbleCap, one.Damage, 3);
-        Assert.Equal(radius, one.Radius, 4);
-    }
-
-    [Fact]
-    public void BubblesOfOneVolleyDoNotMerge()
-    {
-        var w = MergingWorld();
-        foreach (var m in w.Mobs) m.Hp = 0f;
-        var at = w.Player.Position;
-        w.Shots.Add(Bubble(at, 1));
-        w.Shots.Add(Bubble(at + new Vector2(0f, 0.1f), 1));
-        w.Step(default);
-        Assert.Equal(2, w.Shots.Count);
     }
 
     [Fact]
@@ -472,27 +397,19 @@ public class PlaneCombatTests
     }
 
     [Fact]
-    public void EachBubbleRollsItsOwnHoverScaledByTheStat()
+    public void EachShotRollsItsOwnHover()
     {
         var plain = World();
-        var run = new PlaneRun(Catalog.Value, new Tuning());
-        run.Add("bubble_coral");
-        var coral = new PlaneWorld(Shared.Value, new Tuning(), run);
         var hovers = new System.Collections.Generic.List<float>();
-        var longer = new System.Collections.Generic.List<float>();
         for (int i = 0; i < 12; i++)
         {
-            foreach (var (w, into) in new[] { (plain, hovers), (coral, longer) })
-            {
-                w.Shots.Clear();
-                w.Player.ShotTimer = 0f;
-                w.Step(new PlaneInput { Aim = Vector2.UnitX, Fire = true });
-                into.Add(w.Shots.Single(s => s.FromPlayer).Hover);
-            }
+            plain.Shots.Clear();
+            plain.Player.ShotTimer = 0f;
+            plain.Step(new PlaneInput { Aim = Vector2.UnitX, Fire = true });
+            hovers.Add(plain.Shots.Single(s => s.FromPlayer).Hover);
         }
         Assert.All(hovers, h => Assert.InRange(h, PlaneCombatTuning.PopHoverMin, PlaneCombatTuning.PopHoverMax));
         Assert.True(hovers.Distinct().Count() > 6, "each bubble its own");
-        Assert.All(longer, h => Assert.InRange(h, PlaneCombatTuning.BubbleHoverMin * 1.5f, PlaneCombatTuning.BubbleHoverMax * 1.5f));
     }
 
     [Fact]
@@ -580,59 +497,4 @@ public class PlaneCombatTests
         return best;
     }
 
-    [Fact]
-    public void WithBubbleCoralHerLightSlowsHoversAndThenGoesOut()
-    {
-        var w = MergingWorld();
-        foreach (var m in w.Mobs) m.Hp = 0f;
-        var aim = OpenAim(w);
-        w.Step(new PlaneInput { Aim = aim, Fire = true });
-        var shot = w.Shots.Single(s => s.FromPlayer);
-        Assert.True(shot.Lingers);
-        float last = shot.Velocity.Length(), slowest = last, hovered = 0f;
-        bool gone = false;
-        for (int i = 0; i < 400 && !gone; i++)
-        {
-            w.Step(new PlaneInput { Aim = aim });
-            gone = !w.Shots.Contains(shot);
-            if (gone) break;
-            float v = shot.Velocity.Length();
-            Assert.True(v <= last + 1e-3f, "it only slows");
-            last = v;
-            slowest = MathF.Min(slowest, v);
-            if (v < PlaneCombatTuning.BubbleStop) hovered += PlaneWorld.Dt;
-        }
-        Assert.True(gone, "it goes out in the end");
-        Assert.True(slowest < PlaneCombatTuning.BubbleStop, $"it slowed to {slowest}");
-        Assert.True(hovered >= PlaneCombatTuning.BubbleHoverMin * 1.5f - 0.05f, $"it hovered {hovered:0.00} s");
-    }
-
-    [Fact]
-    public void WithBubbleCoralVolleysCatchUpAndMergeAndWithoutItTheyDoNot()
-    {
-        foreach (bool coral in new[] { true, false })
-        {
-            var w = coral ? MergingWorld() : World();
-            foreach (var m in w.Mobs) m.Hp = 0f;
-            var aim = OpenAim(w);
-            int most = 0;
-            float slowest = float.MaxValue;
-            for (int i = 0; i < 180; i++)
-            {
-                w.Player.Hp = 100f;
-                w.Step(new PlaneInput { Aim = aim, Fire = true });
-                foreach (var s in w.Shots.Where(s => s.FromPlayer))
-                {
-                    most = Math.Max(most, s.Bubbles);
-                    slowest = MathF.Min(slowest, s.Velocity.Length());
-                }
-            }
-            if (coral) Assert.True(most >= 3, $"merged up to {most}");
-            else
-            {
-                Assert.Equal(1, most);
-                Assert.True(slowest < PlaneCombatTuning.BubbleStop, "plain light eases out too");
-            }
-        }
-    }
 }

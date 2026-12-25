@@ -33,9 +33,6 @@ public static class ReefTuning
     public const float MenacePerDanger = 0.1f;
     public static int LeakXp(int caveLevel) => (int)MathF.Round(LeakXpBase * MathF.Pow(Math.Max(caveLevel, 1), LeakXpPower));
 
-    /// <summary>A pearl's worth in silver shells at the shell shop: PearlWorthBase + PearlWorthPerQuality × its quality.</summary>
-    public const int PearlWorthBase = 20, PearlWorthPerQuality = 20;
-    public static int PearlWorth(int quality) => PearlWorthBase + PearlWorthPerQuality * Math.Max(quality, 0);
 
 }
 
@@ -74,12 +71,8 @@ public sealed partial class PlaneWorld
 
     /// <summary>
 
-    /// <summary>In her Ink Cloud (the active): the Leak's creatures have lost her.</summary>
-    public bool Unseen => Player.CloakTimer > 0f || Hidden;
-
-
-
-
+    /// <summary>Hidden from the Leak's creatures: they have lost her.</summary>
+    public bool Unseen => Hidden;
 
     /// <summary>The depth whose life fills the water: the open reef's places have their region's fish whatever its depth.</summary>
     int LifeDepth => Map.Depth;

@@ -109,20 +109,13 @@ public class FaunaTests
     }
 
     [Fact]
-    public void A_lit_mantis_shrimp_strikes_her_up_close_unless_her_light_is_polarised()
+    public void A_lit_mantis_shrimp_strikes_her_up_close()
     {
         var w = Bare(Biome.SunlitReef, out var her, out var aim);
         var m = w.AddFauna(FaunaKind.MantisShrimp, her + aim * 1.8f);
         bool struck = false;
         Hold(w, her, new PlaneInput { Beam = true, Aim = aim }, 60, () => struck |= w.Events.Any(e => e.Type == PlaneEventType.MantisStruck));
         Assert.True(struck, $"out {m.Out}, her light on it {m.HerLit}");
-
-        var p = Bare(Biome.SunlitReef, out her, out aim);
-        p.Run.Loadout.Flags.Add("polariser");
-        p.AddFauna(FaunaKind.MantisShrimp, her + aim * 1.8f);
-        struck = false;
-        Hold(p, her, new PlaneInput { Beam = true, Aim = aim }, 60, () => struck |= p.Events.Any(e => e.Type == PlaneEventType.MantisStruck));
-        Assert.False(struck);
     }
 
     [Fact]
@@ -199,43 +192,4 @@ public class FaunaTests
         Assert.True(strong > 0f, $"a strong light did not burn it {strong}");
     }
 
-    [Fact]
-    public void Murklings_cannot_see_her_infrared_light()
-    {
-        foreach (bool infrared in new[] { false, true })
-        {
-            var w = Bare(Biome.SunlitReef, out var her, out var aim);
-            if (infrared) w.Run.Loadout.Flags.Add("infrared");
-            bool sawHer = false;
-            Hold(w, her, new PlaneInput { Beam = true, Aim = aim }, 5, () => sawHer |= w.DebugSeekLight(her + aim * 5f)?.Owner == w.Her);
-            Assert.Equal(!infrared, sawHer);
-        }
-    }
-
-    [Fact]
-    public void Abyssal_blue_turns_her_light_blue_and_the_lens_of_the_deep_focuses_her_shots()
-    {
-        var w = Bare(Biome.SunlitReef, out var her, out var aim);
-        Hold(w, her, default, 1);
-        float plain = w.HerLightPhysics.Spectrum.B / w.HerLightPhysics.Spectrum.Total;
-        w.Run.Loadout.Flags.Add("nearUv");
-        Hold(w, her, default, 1);
-        Assert.True(w.HerLightPhysics.Spectrum.B / w.HerLightPhysics.Spectrum.Total > plain * 1.5f);
-
-        float Flown(bool lens)
-        {
-            var q = Bare(Biome.SunlitReef, out var h, out var a);
-            if (lens) q.Run.Loadout.Flags.Add("deepLens");
-            q.OpticWalls.Clear();
-            PlaneShot? shot = null;
-            for (int i = 0; i < 12; i++)
-            {
-                q.Player.Position = q.Player.PrevPosition = h;
-                q.Step(new PlaneInput { Fire = i == 0, Aim = a });
-                shot ??= q.Shots.FirstOrDefault(s => s.FromPlayer);
-            }
-            return shot!.Damage;
-        }
-        Assert.True(Flown(true) > Flown(false) * 1.1f);
-    }
 }

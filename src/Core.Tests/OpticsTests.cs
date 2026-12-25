@@ -44,23 +44,12 @@ public class OpticsTests
     }
 
     [Fact]
-    public void Her_colour_words_shift_her_light_along_the_spectrum_and_keep_its_power()
-    {
-        var plain = PlaneWorld.SpectrumOf(0, 0, 0);
-        var ember = PlaneWorld.SpectrumOf(2, 0, 0);
-        var frost = PlaneWorld.SpectrumOf(0, 0, 2);
-        Assert.Equal(plain.Total, ember.Total, 3);
-        Assert.Equal(plain.Total, frost.Total, 3);
-        Assert.True(ember.Wavelength > plain.Wavelength && plain.Wavelength > frost.Wavelength);
-    }
-
-    [Fact]
     public void Each_water_drinks_its_own_colours()
     {
         float Reach(Spectrum s, Biome b, float coherence = OpticsTuning.Coherence) => Optics.ReachScale(s, BiomeOptics.Water(b), coherence);
-        var red = PlaneWorld.SpectrumOf(3, 0, 0);
-        var green = PlaneWorld.SpectrumOf(0, 3, 0);
-        var blue = PlaneWorld.SpectrumOf(0, 0, 3);
+        var red = new Spectrum(1f, 0.12f, 0.06f);
+        var green = new Spectrum(0.1f, 1f, 0.12f);
+        var blue = new Spectrum(0.08f, 0.2f, 1f);
         Assert.Equal(1f, Reach(Spectrum.Hers, Biome.SunlitReef), 2);
         // The Alien Wreckage's cold clear water carries blue, drinks red; the Ruins' yellow dust the other way round.
         Assert.True(Reach(blue, Biome.AlienWreckage) > Reach(red, Biome.AlienWreckage) * 1.3f);
@@ -69,7 +58,7 @@ public class OpticsTests
         Assert.True(Reach(green, Biome.KelpForest) > Reach(red, Biome.KelpForest));
         // The wreck's silt shortens everything, a coherent light (the Lance) least.
         Assert.True(Reach(Spectrum.Hers, Biome.Shipwreck) < 0.8f);
-        Assert.True(Reach(Spectrum.Hers, Biome.Shipwreck, OpticsTuning.LanceCoherence) > Reach(Spectrum.Hers, Biome.Shipwreck) * 1.15f);
+        Assert.True(Reach(Spectrum.Hers, Biome.Shipwreck, 0.9f) > Reach(Spectrum.Hers, Biome.Shipwreck) * 1.15f);
         Assert.True(Optics.Halo(BiomeOptics.Water(Biome.Shipwreck), OpticsTuning.Coherence) > 2.5f);
     }
 
@@ -226,13 +215,5 @@ public class OpticsTests
         var hand = Throw(w);
         Assert.True(hand.Damage > plain.Damage * 1.8f, $"damage {hand.Damage} against {plain.Damage}");
         Assert.True(hand.Radius > plain.Radius * 1.7f, $"size {hand.Radius} against {plain.Radius}");
-        // Her colour words: her shots carry them, as her beam does.
-        var map = World(Biome.SunlitReef).Map;
-        var run = new PlaneRun(Catalog.Value, new Tuning());
-        run.Add("frost_kelp");
-        var cold = new PlaneWorld(map, new Tuning(), run, new PlaneOptions { Adventure = true, Glow = false, Gun = true, Optics = true });
-        cold.Murklings.Clear();
-        Assert.Equal(LightHue.Blue, Throw(cold).Light);
-        Assert.Equal(LightHue.None, plain.Light);
     }
 }

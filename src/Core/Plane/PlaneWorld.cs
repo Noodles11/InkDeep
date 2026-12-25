@@ -68,8 +68,6 @@ public sealed class PlaneBody
     public bool WasFiring;
     /// <summary>Bubble Shield: untouchable inside it while this counts down.</summary>
     public float ShieldTimer;
-    /// <summary>Ink Cloud: the Leak's creatures lose her while this counts down (PlaneWorld.Unseen).</summary>
-    public float CloakTimer;
     /// <summary>Tide Pulse (PlanePushWave.cs): seconds into its waves (−1: none under way), their whole length and the radius they clear.</summary>
     public float PushTime = -1f, PushLength = 1f, PushRadius;
     /// <summary>Her whirl (PlaneWhirl.cs): its phase, how far up to speed she is (0..1), its way (+1 or −1), where she faces
@@ -90,22 +88,22 @@ public sealed class PlaneInk
     public float MaxLife;
 }
 
-public enum PlaneEventType { JetStarted, DashStarted, HitWall, Shot, MobHit, MobDefeated, MobNoticed, PlayerHit, PlayerDefeated, Dived, VaultBurst, TideRose, TideDissolved, ShrineGiven, ShrineDenied, TreasureFound, PearlFaded, DebrisWarned, DebrisLanded, DartArmed, DartFired, CurtainParted, CurtainClosed, PufferSwells, NeedlesFired, PearlCollected, ShellCollected, Purchased, CannotAfford, ShotPopped, BubbleFull,
+public enum PlaneEventType { JetStarted, DashStarted, HitWall, Shot, MobHit, MobDefeated, MobNoticed, PlayerHit, PlayerDefeated, Dived, VaultBurst, TideRose, TideDissolved, ShrineGiven, ShrineDenied, TreasureFound, PearlFaded, DebrisWarned, DebrisLanded, DartArmed, DartFired, CurtainParted, CurtainClosed, PufferSwells, NeedlesFired, PearlCollected, ShellCollected, Purchased, CannotAfford, ShotPopped,
     ChargeFull, LightBurst, ShieldBlocked, ActiveUsed, ActiveNotReady, ActiveDenied,
-    GeyserFizz, GeyserSpray, GeyserEnded, VaseHit, VaseBroken, FullBubbleFreed,
+    GeyserFizz, GeyserSpray, GeyserEnded, VaseHit, VaseBroken,
     BlightrootDrank, BlightrootInflate, GuardiansWoke, BlightrootPulse, BlightrootBurst, MurklingBud, MurklingEmerged, MurklingBurst, MurklingThrow, MurklingWindup, MurklingDash, ThumpWindup, ThumpLeap, ThumpLand, ThumpRoll, ThumpBurst, Warded, WardenFreed, LashWindup, LashOut, LashCatch, LashSwallow, LashBite, LashStun, LashFreed, SealLit, SealOpened, SealClosed, FishStruck, FishTurned, FishFreed,
-    MurklingCling, BlightrootSwing, BlightrootSlam, CrackOpened, CrustBroken, PlayerDrained, SpringEntered, SpringCleansed, SpringSpent, BlotterBorn, BlotterBurst, DenCleared, ShotOut, BombThrown, BombSplash, MurkShotLanded, MurkShotBurst, BossLeap, PearlTouched, PearlShattered,
-    Cavitation, Necklace, SchoolPoints, EchoFlare, FireflyDrunk, Frenzy, GrenadeBurst, HeavyImpact,
+    MurklingCling, BlightrootSwing, BlightrootSlam, CrackOpened, CrustBroken, PlayerDrained, SpringEntered, SpringCleansed, SpringSpent, BlotterBorn, BlotterBurst, DenCleared, ShotOut, BombThrown, BombSplash, MurkShotLanded, BossLeap, PearlTouched, PearlShattered,
+    Cavitation, Necklace, SchoolPoints, GrenadeBurst, HeavyImpact,
     BattleBegan, BossLanded, BossVolley, BossTelegraph, BossPulse, BossSacBurst, BossExposed, BossMutates, BossClosed, BossHit, BossStagger, BossSnapWarning, BossSnap, BossDefeated, BossFreed, BossReach, BossBloom,
     /// <summary>Her colours (PlaneColour.cs): a frost-stilled creature shattered by ember, a creature freed in sunfire bursting (Size: the reach).</summary>
-    ColourShatter, ColourSunfire,
+   
     /// <summary>
     /// The adventure: an ink dot cleared by her light or eaten by a fish; a leak's staple in or snapped out (at it; Size:
     /// the staples in now) or the leak sealed (Size: leaks still open); a shot meeting a leak's arm (Direction: the shot's
     /// way; Size: 1 where the arm was free to bend, 0 stapled); a murkling prime freed (Size: the school it let out); the
     /// way down opened; an anemone turned (Size: its scale).
     /// </summary>
-    DotCleared, DotEaten, DotGathered, LeakTied, LeakUntied, LeakSealed, LeakDrunk, LeakArmStruck, PrimeFreed, MainCurrentWoke, DealRefused, DealStruck, ClawCut, LastLight, ExitOpened, AnemoneTurned,
+    DotCleared, DotEaten, DotGathered, LeakTied, LeakUntied, LeakSealed, LeakDrunk, LeakArmStruck, PrimeFreed, MainCurrentWoke, DealRefused, DealStruck, ClawCut, ExitOpened, AnemoneTurned,
     /// <summary>The adventure's Inkwarden: struck, it rouses (rolls its spikes out); it fires a spike (Direction: its way).</summary>
     WardenRoused, WardenSpike,
     /// <summary>Drippus Prime: a murkling born out of it (Direction: its way out); its near side dimpling to bounce her (Direction: toward her); the bounce (at its skin; Direction: the way she is flung).</summary>
@@ -299,7 +297,7 @@ public sealed partial class PlaneWorld
     public IReadOnlyList<WeakRock> WeakRocks => _rocks;
 
     public float Radius => Tuning.PlayerRadius * BodyScale;
-    /// <summary>Her cruising speed: the tuning's, times her speed stat (Squid Ink Espresso, Dolphin Fin, Sea Cucumber…).</summary>
+    /// <summary>Her cruising speed: the tuning's, times her speed stat.</summary>
     public float CruiseSpeed => Tuning.PlaneCruiseSpeed * Run.Loadout.Stats.Speed;
 
     /// <summary>Shoves her (her recoil, a hit's knock), noted in Player.Pushed for the camera.</summary>
@@ -444,8 +442,6 @@ public sealed partial class PlaneWorld
         StepHerLight();
         StepBiomeLandmarks();
         StepSpores();
-        // Pistol Shrimp Claw's snaps where her beam ends on a creature (PlaneRhythm.cs).
-        StepSnap();
         // Murkling corruption recovers in the dark while their shells stay full-sized.
         StepMurkSizes();
         StepElites();

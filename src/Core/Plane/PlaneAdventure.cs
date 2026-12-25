@@ -485,7 +485,6 @@ public sealed partial class PlaneWorld
     /// <summary>The adventure's turn, after the war's: leaks pour, the ink spreads and trails, fish and anemones fill.</summary>
     void StepAdventure()
     {
-        StepNerve();
         if (Dots is not { } dots) return;
         dots.Now = Tick;
         StepLeaks(dots);
@@ -1011,37 +1010,4 @@ public sealed partial class PlaneWorld
     /// <summary>Her oral arms' length now (drawn only): her max HP, as a length.</summary>
     public float ArmLength => AdventureTuning.ArmLength(Run.MaxHp);
 
-    /// <summary>Severed Nerve's strand stings a corrupted creature it brushes (CrabTuning.NerveShare of a shot, once every NerveEvery).</summary>
-    void StepNerve()
-    {
-        if (NerveAt is not { } nerve || Defeated) return;
-        var p = Player;
-        float light = PlaneCombatTuning.ShotDamage * DamageScale * CrabTuning.NerveShare;
-        foreach (var m in Murklings)
-        {
-            m.NerveCooldown -= Dt;
-            if (!m.Present || m.Budding || m.Clinging || m.NerveCooldown > 0f
-                || Options.RubyMurklings && !m.Activated || Vector2.Distance(m.Position, nerve) > m.Radius + CrabTuning.NerveWidth) continue;
-            m.NerveCooldown = CrabTuning.NerveEvery;
-            float dealt = Ward(m, m.Position, light);
-            bool emptied = HitMurkling(m, dealt);
-            ReportMurklingHit(m, emptied, SafeNormalize(m.Position - p.Position), dealt);
-            if (emptied) BurstMurkling(m, ember: true);
-        }
-        foreach (var w in Inkwardens)
-        {
-            w.NerveCooldown -= Dt;
-            if (!w.Alive || w.NerveCooldown > 0f || Vector2.Distance(w.Position, nerve) > WardenTuning.Radius + CrabTuning.NerveWidth) continue;
-            w.NerveCooldown = CrabTuning.NerveEvery;
-            bool emptied = w.Corruption.Hit(light);
-            Events.Add(new PlaneEvent(emptied ? PlaneEventType.MobDefeated : PlaneEventType.MobHit, w.Position, SafeNormalize(w.Position - p.Position), light, Health: w.Corruption.Max));
-            if (emptied) FreeWarden(w);
-        }
-        foreach (var f in Flounders)
-        {
-            if (!f.Corrupted || f.NerveCooldown > 0f || Vector2.Distance(f.Position, nerve) > FlounderTuning.Radius + CrabTuning.NerveWidth) continue;
-            f.NerveCooldown = CrabTuning.NerveEvery;
-            HitFlounder(f, Ward(f, f.Position, light), SafeNormalize(f.Position - p.Position));
-        }
-    }
 }

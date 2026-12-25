@@ -19,7 +19,7 @@ public partial class CrabView : Node3D
 
     Node3D? _crab;
     Node3D _jaw = null!;
-    MeshInstance3D _ring = null!, _nerve = null!;
+    MeshInstance3D _ring = null!;
     ShaderMaterial _ringMat = null!;
     FxParticles _bubbles = null!;
     Mesh _bodyMesh = null!, _tipMesh = null!;
@@ -72,13 +72,6 @@ void fragment() {
         };
         _ring = PaperScenery.Surface(new MeshInstance3D { Mesh = new QuadMesh { Size = Vector2.One * 1.5f }, MaterialOverride = _ringMat, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         AddChild(_ring);
-        _nerve = PaperScenery.Surface(new MeshInstance3D
-        {
-            Mesh = new SphereMesh { Radius = 0.11f, Height = 0.22f, RadialSegments = 10, Rings = 6 },
-            MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(1f, 0.82f, 0.62f) },
-            Visible = false,
-        });
-        AddChild(_nerve);
     }
 
     void Lump(Node3D parent, Color c, Vector3 at, Vector3 scale, Vector3 turn = default)
@@ -140,12 +133,6 @@ void fragment() {
         }
         Clues(world, dt);
         SyncRing(world);
-        if (world.NerveAt is { } nerve)
-        {
-            _nerve.Visible = true;
-            _nerve.Position = new Vector3(nerve.X, LevelMap.SwimBand, nerve.Y);
-        }
-        else _nerve.Visible = false;
         for (int i = _tips.Count - 1; i >= 0; i--)
         {
             var t = _tips[i];

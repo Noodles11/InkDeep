@@ -25,7 +25,7 @@ murklings; 0.152.0: no murkling hunts them).
 - **Safe places** (the start, shops and clam rooms) are clean out to their radius + 3 m, feathered over 4 m.
   Blightroots never stand within 18 m of their edge.
 - The **boss arena** is the condensation zone: density 1 everywhere inside.
-- **Her light** cleanses a 2.4 m disc under her at 3.2 density/s. Lantern Pearl's glow widens it. The corruption
+- **Her light** cleanses a 2.4 m disc under her at 3.2 density/s. The corruption
   never harms her.
 - **A popping bubble** cleanses a burst of 1.4 m + 0.22 m per merged bubble (at most 4.2 m), scaled by the bubble's
   remaining light.
@@ -272,8 +272,7 @@ bubble vault) it is an orb's worth of lumens, `SpeckTuning.OrbWorth` = 0.12, spi
   (Activated) ruby murkling is the exception: it stays drawn out of her light too (`BlightView.RubyVisible`).
 - **Freed, it leaves its core** (`PlaneCores.cs`, `CoreTuning`; `CoreView`, `light_core.gdshader`; `CoreTests`):
   the light it had drunk hangs where it was, a soft ball of her light swelling and thinning out over 1 s. Touching it
-  (within 0.9 m) gives her 4 HP (a prime's 20, a turned fish's 2), never past her max. Her Remora Sucker draws cores
-  to her as it draws shells. Drippus Prime's brood leaves none.
+  (within 0.9 m) gives her 4 HP (a prime's 20, a turned fish's 2), never past her max. Drippus Prime's brood leaves none.
 - **The rest of this section is the variants and primes**, which sense her within 14 m, lit or not, and go for another
   light only when that is the brightest they see.
 - **After her, round the rock, never into it** (`PlaneNav.cs`, `WayToHer`; murklings and primes, lesser murklings and

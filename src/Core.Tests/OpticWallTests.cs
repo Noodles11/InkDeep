@@ -108,9 +108,10 @@ public class OpticWallTests
     [Fact]
     public void Lightglass_passes_only_its_colour_and_shatters_under_it_faster_for_a_light_of_its_colour()
     {
-        int Steps(params string[] pearls)
+        int Steps(LightSettings? light = null)
         {
-            var w = World(Biome.AlienWreckage, pearls);
+            var w = World(Biome.AlienWreckage);
+            w.ManualLight = light;
             var pane = w.OpticWalls.First(o => o.Kind == OpticKind.Lightglass);
             pane.Band = LightHue.Blue;
             var (at, aim) = Facing(w, pane);
@@ -131,7 +132,7 @@ public class OpticWallTests
             }
             return int.MaxValue;
         }
-        int plain = Steps(), frost = Steps("frost_kelp", "frost_kelp");
+        int plain = Steps(), frost = Steps(new LightSettings { Spectrum = new(0.3f, 0.4f, 1f) });
         Assert.True(plain < int.MaxValue, "her plain light never shattered a blue pane");
         Assert.True(frost < plain * 0.8f, $"frost {frost} steps, plain {plain}");
     }

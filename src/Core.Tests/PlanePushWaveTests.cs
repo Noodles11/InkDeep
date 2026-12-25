@@ -90,13 +90,13 @@ public class PlanePushWaveTests
     {
         var run = new PlaneRun(Catalog.Value, new Tuning());
         run.Add(PlaneRun.StartingPearl);
-        run.Add("shark_tooth");
+        run.Add("mitosis");
         run.Add("bubble_shield");
         Assert.Equal("bubble_shield", run.Active!.Id);
         Assert.DoesNotContain(PlaneRun.StartingPearl, run.Items);
-        Assert.Contains("shark_tooth", run.Items);
-        run.Add("glow_burst");
-        Assert.Equal(new[] { "shark_tooth", "glow_burst" }, run.Items);
+        Assert.Contains("mitosis", run.Items);
+        run.Add("prism_pearl");
+        Assert.Equal(new[] { "mitosis", "prism_pearl" }, run.Items);
     }
 
     [Fact]
@@ -104,7 +104,6 @@ public class PlanePushWaveTests
     {
         var run = new PlaneRun(Catalog.Value, new Tuning());
         Assert.False(run.CanOffer(PlaneRun.StartingPearl));
-        Assert.False(run.CanOffer("sea_chart_nautilus"));
-        Assert.Contains(PlaneRun.StartingPearl, PlaneRun.PortedPearls);
+        Assert.DoesNotContain(PlaneRun.StartingPearl, PlaneRun.InPlay);
     }
 }

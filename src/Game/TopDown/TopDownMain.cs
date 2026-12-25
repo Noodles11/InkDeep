@@ -199,7 +199,6 @@ public partial class TopDownMain : Node3D
     ReefFishView _reefFish = null!;
     ClamRoomView _clamRooms = null!;
     SealView _seals = null!;
-    SurgeView _surgeView = null!;
     GeyserView _geysers = null!;
     /// <summary>
     /// The level-up (DESIGN-TOPDOWN §2.6): once a skill point waits and she is out of the fight, the game stops (she
@@ -286,7 +285,6 @@ public partial class TopDownMain : Node3D
     ViewOptions _view = null!;
     DamageNumbers _damage = null!;
     Sfx _sfx = null!;
-    float _lastChime = -1f;
     PanelContainer _debugPanel = null!;
 
     // On death: fade to the death splash, wait for the player, generate a new run's first level, fade back in.
@@ -685,8 +683,6 @@ public partial class TopDownMain : Node3D
         _seals = new SealView();
         AddChild(_seals);
         await Breathe();
-        _surgeView = new SurgeView();
-        AddChild(_surgeView);
         await Breathe();
         _geysers = new GeyserView();
         AddChild(_geysers);
@@ -721,13 +717,6 @@ public partial class TopDownMain : Node3D
         AddChild(_sfx);
         await Breathe();
         if (_achievementBanner is not null) _achievementBanner.Sound = _sfx;
-        // Light bubbles: a merge chimes, a semitone higher for every bubble it holds (at most one chime per 60 ms).
-        _combat.Merged += (_, bubbles) =>
-        {
-            if (_elapsed - _lastChime < 0.06f) return;
-            _lastChime = _elapsed;
-            _sfx.PlayPitched("merge", Mathf.Pow(2f, (bubbles - 2) / 12f), -8f);
-        };
         _camera.SetReducedMotion(view.ReducedMotion);
         await BuildUi();
         // From the title: the first level is shaped off the main thread behind the splash.
@@ -992,7 +981,6 @@ public partial class TopDownMain : Node3D
             ArmCuts = _run.ArmCuts,
             Shells = _run.Shells,
             LightBombs = _run.LightBombs,
-            ActiveCharge = _run.ActiveCharge,
             Energy = _run.Energy,
             Growth = _run.Growth.ToDictionary(k => k.Key.ToString(), k => k.Value),
             Gathered = _run.Gathered,
@@ -1489,8 +1477,7 @@ public partial class TopDownMain : Node3D
             MarkDebugRun();
             foreach (string id in _run!.Items.ToList()) _run.Remove(id);
             if (on)
-                foreach (string id in PlaneRun.PortedPearls)
-                    if (_catalog?.Contains(id) == true) _run.Add(id);
+                foreach (var item in _catalog!.Items) _run.Add(item.Id);
             DebugPearlsChanged();
         };
         // The level is saved as it stands (SaveMoment): she resumes right there.
@@ -1898,10 +1885,9 @@ public partial class TopDownMain : Node3D
             // The open reef: she is her jelly, with all she keeps.
             // A dive's first level: she is her jelly, with all she has banked (a resumed dive brings back what it carried).
             if (_jelly is { } jelly && _resume is null) LoadJelly(jelly);
-            // Every run starts with these (a resumed one brings back what it carried).
+            // Every run starts with this one (a resumed one brings back what it carried).
             else if (_resume is null)
-                foreach (string id in PlaneRun.StartingPearls)
-                    if (_catalog?.Contains(id) == true) _run.Add(id);
+                _run.Add(PlaneRun.StartingPearl);
             foreach (string id in _startPearls)
                 if (_catalog?.Contains(id) == true) _run.Add(id);
             if (_startTier > 0) _run.Gathered = LightTierTuning.Thresholds[Math.Min(_startTier, LightTierTuning.Top) - 1];
@@ -1926,7 +1912,6 @@ public partial class TopDownMain : Node3D
                 _run.Hp = Mathf.Max(0f, saved.Hp);
                 _run.Shells = saved.Shells;
                 _run.LightBombs = saved.LightBombs;
-                _run.ActiveCharge = saved.ActiveCharge;
                 _elapsed = _runTime = (float)saved.Elapsed;
                 _runMobs = saved.Foes;
                 _runShells = saved.ShellsCollected;
@@ -2149,7 +2134,7 @@ public partial class TopDownMain : Node3D
         // Her look: her bell and arms, her glow (her light, her shots), her tentacle tips, her gonads' shape.
         InkDeep.Game.Fx.HerColor.SetLook(jelly.Look);
         bool fresh = jelly.Played.Length == 0 && jelly.Passives.Count == 0;
-        foreach (string id in fresh ? PlaneRun.StartingPearls : jelly.Passives.ToArray())
+        foreach (string id in fresh ? new[] { PlaneRun.StartingPearl } : jelly.Passives.ToArray())
             if (_catalog?.Contains(id) == true) _run.Add(id);
         // The starter pearls she bought at the well for this dive.
         foreach (string id in jelly.Starters)
@@ -3290,11 +3275,7 @@ public partial class TopDownMain : Node3D
                         _shatter.Break(e.Position, Outline(e), Through(e) ?? default, _blight.BodyAt(e.Position, 1.5f * Outline(e)));
                     // Freed by light: the flash grows with the bubble that did it; a big one rings her bell and lifts
                     // the screen's edges (not with reduced motion).
-                    if (e.Visible && _combat.Kill(e.Position) >= CombatView.BigKill)
-                    {
-                        if (!_view.ReducedMotion) _camera.EdgeFlash();
-                        _sfx.PlayPitched("bell_ring", 1f, -10f);
-                    }
+                    if (e.Visible) _combat.Kill(e.Position);
                 }
                 else if (e.Type == PlaneEventType.Shot)
                 {
@@ -3355,35 +3336,6 @@ public partial class TopDownMain : Node3D
                     _combat.Pop(e.Position, e.Size, e.Direction);
                     _sfx.PlayPitched("bell_ring", 1.6f, -6f);
                 }
-                else if (e.Type == PlaneEventType.ColourShatter)
-                {
-                    // Ember on what frost stilled: it shatters in a burst of steam (docs/LIGHT-AND-GRAPH.md §10).
-                    var at3 = new Vector3(e.Position.X, LevelMap.SwimBand, e.Position.Y);
-                    _combat.Steam(at3, Vector3.Up, 1f);
-                    _combat.Steam(at3, Vector3.Down, 0.7f);
-                    _combat.Shockwave(e.Position, e.Size, 0.32f);
-                    _sfx.PlayAt("snap", at3, -4f);
-                    _sfx.PlayAt("hiss", at3, -3f);
-                    if (_view.CameraShake && !_view.ReducedMotion) _camera.Shake(0.25f);
-                }
-                else if (e.Type == PlaneEventType.ColourSunfire)
-                {
-                    // Freed in sunfire: a ring of her light out from it.
-                    _combat.Shockwave(e.Position, e.Size, 0.5f);
-                    _sfx.PlayAt("chime", new Vector3(e.Position.X, LevelMap.SwimBand, e.Position.Y), -6f, 0.1f);
-                }
-                else if (e.Type == PlaneEventType.Frenzy)
-                {
-                    // Shark Mode's Frenzy: her beam flushes bright (BeamView); a rush and a jolt.
-                    _sfx.PlayAt("active", new Vector3(e.Position.X, LevelMap.SwimBand, e.Position.Y), -6f, 0.1f);
-                    if (_view.CameraShake && !_view.ReducedMotion) _camera.Shake(0.08f);
-                }
-                else if (e.Type == PlaneEventType.EchoFlare)
-                {
-                    // An echo's flare (Starburst Gland; Supernova's small ones at its spines' tips): a gold ring racing out.
-                    _combat.Shockwave(e.Position, e.Size, e.Size > 2f ? 0.55f : 0.35f);
-                    if (e.Size > 2f) _sfx.PlayAt("chime", new Vector3(e.Position.X, LevelMap.SwimBand, e.Position.Y), -8f, 0.15f);
-                }
                 else if (e.Type == PlaneEventType.LightBurst)
                 {
                     _combat.LightBurst(e.Position, e.Size);
@@ -3393,15 +3345,7 @@ public partial class TopDownMain : Node3D
                 }
                 else if (e.Type == PlaneEventType.ActiveUsed)
                 {
-                    // Conch Horn: the sea answers, a ring of moving water out to its reach.
-                    var used = _world.Run.SlotActive((int)e.Direction.X)?.Active?.Action;
-                    if (used == InkDeep.Core.Items.ActiveAction.Whirl) _sfx.PlayPitched("whoosh", 0.7f, -4f);
-                    if (used == InkDeep.Core.Items.ActiveAction.ConchHorn)
-                    {
-                        _combat.Shockwave(e.Position, e.Size, 0.5f);
-                        _sfx.PlayPitched("spout", 0.6f, -4f);
-                        if (_view.CameraShake) _camera.Shake(0.15f);
-                    }
+                    if (_world.Run.Active?.Active?.Action == InkDeep.Core.Items.ActiveAction.Whirl) _sfx.PlayPitched("whoosh", 0.7f, -4f);
                 }
                 else if (e.Type == PlaneEventType.Whirled) _sfx.PlayPitched("whoosh", 1.5f, -4f);
                 else if (e.Type == PlaneEventType.SealRefused)
@@ -3562,7 +3506,6 @@ public partial class TopDownMain : Node3D
         Guard("showcase", () => StepShowcase(dt));
         // Her glow out: her bell all but dark (her light going out at the end has its own).
         if (!_dying) _bell.Lit = Mathf.MoveToward(_bell.Lit, !_world.Options.SwitchableLight && _world.GlowOff ? GlowOffLit : 1f, dt * 5f);
-        Guard("surge", () => _surgeView.Sync(_world, dt));
         Guard("geysers", () => _geysers.Sync(_world, dt));
         _camera.SetBubbleLights(_combat.Lights, _combat.LightCount);
         // The water she pushes against as she sets off, turns or dashes.
@@ -3742,11 +3685,7 @@ public partial class TopDownMain : Node3D
         }
         var p = _world.Player;
         _debugMap.SetPlayer(_world.Player.Position);
-        // Lantern Pearl: a brighter glow shows more of the level around her.
-        float glow = _world.Run.Loadout.Stats[Stat.Glow];
-        _fog.Reveal(p.Position, RevealRadius * (1f + 0.5f * (glow - 1f)), RevealSoft);
-        // Brass Compass: every place on the map (secret rooms stay hidden).
-        _fullMap.Landmarks = _world.Run.Loadout.Flags.Contains("landmarks");
+        _fog.Reveal(p.Position, RevealRadius, RevealSoft);
         SyncArrows(dt);
         DrawCrosshair();
         // The places she has been to.
@@ -3936,7 +3875,7 @@ public partial class TopDownMain : Node3D
     IEnumerable<Node> LevelLife => new Node[]
     {
         _crab, _combat, _puffers, _reefFish, _clamRooms, _geysers, _boss, _damage, _currents, _vases, _vaults, _relics, _abyss,
-        _chargeStones, _shopCrystals, _cores, _lamps, _seals, _surgeView, _blight, _adventure, _springs, _portals,
+        _chargeStones, _shopCrystals, _cores, _lamps, _seals, _blight, _adventure, _springs, _portals,
         _vapour,
     };
 
@@ -4318,10 +4257,6 @@ public partial class TopDownMain : Node3D
                 _sfx.PlayPitched("pop", 0.4f, -2f);
                 Say("The crab takes its due");
                 break;
-            case PlaneEventType.LastLight:
-                _camera.Shake(0.8f);
-                _sfx.PlayPitched("bell_ring", 0.7f, -3f);
-                break;
             case PlaneEventType.MainCurrentWoke:
                 // The water remembers its way: a long swell, felt, as the healthy current starts up again.
                 _haptics.Pulse(0.3f, 0.2f, 0.8f);
@@ -4431,10 +4366,6 @@ public partial class TopDownMain : Node3D
                 // A geyser bursts: a deep bubbling pop, and a jolt when she is close.
                 _sfx.PlayPitched("pop", 0.45f, -8f);
                 if (System.Numerics.Vector2.Distance(e.Position, _world.Player.Position) < 10f) _camera.Shake(0.12f);
-                break;
-            case PlaneEventType.MurkShotBurst:
-                // A wet little pop, higher than a bomb's splash.
-                _sfx.PlayPitched("merge", 1.6f, -12f);
                 break;
             case PlaneEventType.FishFreed:
                 // A fish again: a bright little chime.
@@ -4847,7 +4778,6 @@ public partial class TopDownMain : Node3D
         PlaneEventType.BlightrootSlam => 0.6f,
         PlaneEventType.ThumpBurst => 0.6f,
         PlaneEventType.BossSacBurst => 0.6f,
-        PlaneEventType.MurkShotBurst => 0.2f,
         // The reef's: a geyser bursting.
         PlaneEventType.GeyserSpray => 0.45f,
         _ => null,
@@ -4989,7 +4919,7 @@ public partial class TopDownMain : Node3D
             || _dbgGlowOff && _levelTime > 0.5f && !_world.GlowOff && (_dbgGlowOff = false) is false;
         _glowLatched = glow;
         bool use = Input.IsActionPressed(InputSetup.Active);
-        input.UseActive = _pearlTapped || _autoActive && _world.Run.ActiveCharge >= 1f;
+        input.UseActive = _pearlTapped || _autoActive;
         _pearlTapped = false;
         // (In a light spring with energy to lay, the action button opens its drawer instead.)
         if (_world.CanGrow && use && !_activeLatched)
@@ -5138,8 +5068,6 @@ public partial class TopDownMain : Node3D
             var flow = _world!.Director.FlowAt(_world.Player.Position, _world.Time);
             float k = Mathf.Clamp(flow.Length() / VaseTuning.FullFlow, 0f, 1f);
             if (k > 0.05f) _haptics.Hold(0.1f + 0.12f * k, 0.18f * k);
-            // Firefly Squid's surge: a faint steady hum while it pours out, firmer as it grows stronger.
-            if (_world.LightSurge is { } surge) _haptics.Hold(0.05f + 0.05f * surge.Power, 0.02f * surge.Power);
             // Whirling: a hum that rises with her speed.
             if (_world.WhirlPower > 0.05f) _haptics.Hold(0.12f * _world.WhirlPower, 0.18f * _world.WhirlPower);
             // Banking at a spring: a warm hum, swelling and easing like a slow breath.

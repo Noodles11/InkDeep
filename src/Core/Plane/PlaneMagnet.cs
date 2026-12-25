@@ -161,7 +161,7 @@ public sealed partial class PlaneWorld
         var dir = SafeNormalize(to);
         float reach = MurkStrikeTuning.PullReach(m.Full);
         float sense = MathF.Max(m.Sense, reach + MurkStrikeTuning.SuckSense);
-        bool blind = Unseen || Charmed(m);
+        bool blind = Unseen;
         var light = m.LockedLight ?? SeekLight(m.Position, sense, blind: blind);
         bool seesHer = m.LockedLight is not null ? light?.Owner == Her
             : !blind && distance < sense && (Options.Glow || light?.Owner == Her);

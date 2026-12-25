@@ -135,16 +135,6 @@ public class GunTests
     }
 
     [Fact]
-    public void A_steered_pearl_keeps_its_existing_flight()
-    {
-        var w = World(gun: true, "boomerang_shrimp");
-        w.Options.FastShots = true;
-        var shot = FireOne(w, OpenWay(w));
-        Assert.True(shot.Boomerang);
-        Assert.False(shot.Fast);
-    }
-
-    [Fact]
     public void Her_shots_stir_no_water_behind_them()
     {
         var map = TopDownGenerator.Generate(new RunStreams(TestLevels.Seed), new LevelId(1, 1, 2));
@@ -272,12 +262,11 @@ public class GunTests
     [Fact]
     public void A_heavier_shot_shape_fires_slower_and_her_next_shot_loads_from_nothing()
     {
-        var spec = new ShotSpec();
-        Assert.Equal(1f, PlaneCombatTuning.ShotDelay(spec, 1));
-        Assert.True(PlaneCombatTuning.ShotDelay(spec, 3) > 1f);
-        Assert.True(PlaneCombatTuning.ShotDelay(new ShotSpec { SizeMult = 1.5f }, 1) > 1f);
-        Assert.True(PlaneCombatTuning.ShotDelay(spec, 13) > PlaneCombatTuning.ShotDelay(spec, 3));
-        Assert.True(PlaneCombatTuning.ShotDelay(spec, 99) <= PlaneCombatTuning.DelayMost);
+        Assert.Equal(1f, PlaneCombatTuning.ShotDelay(1));
+        Assert.True(PlaneCombatTuning.ShotDelay(3) > 1f);
+        Assert.True(PlaneCombatTuning.ShotDelay(1, 1.5f) > 1f);
+        Assert.True(PlaneCombatTuning.ShotDelay(13) > PlaneCombatTuning.ShotDelay(3));
+        Assert.True(PlaneCombatTuning.ShotDelay(99) <= PlaneCombatTuning.DelayMost);
 
         var w = World(true, "hammerhead");
         Assert.Equal(1f, w.ShotLoad);

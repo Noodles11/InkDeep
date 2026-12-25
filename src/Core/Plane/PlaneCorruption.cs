@@ -132,7 +132,7 @@ public static class CorruptionTuning
     /// <summary>Her light cleanses the ground under her: this far, this fast (density per second at her centre).</summary>
     public const float HerRadius = 2.4f, HerRate = 3.2f;
     /// <summary>A popping bubble cleanses a burst round it, wider for a bigger (merged) bubble.</summary>
-    public const float PopRadius = 1.4f, PopPerBubble = 0.22f, PopMax = 4.2f, PopStrength = 0.85f;
+    public const float PopRadius = 1.62f, PopStrength = 0.85f;
     /// <summary>A murkling's ember, burst over cleansed ground, blooms a patch of colour this wide.</summary>
     public const float EmberRadius = 2.6f;
     /// <summary>Start, shops and treasure caves are clean this far past their own radius (soft edge beyond).</summary>

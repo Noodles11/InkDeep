@@ -32,7 +32,7 @@ public partial class BlightView
             if (!w.Alive) continue;
             var at = view.Node.GlobalPosition + (w.Puffer ? Vector3.Zero : Vector3.Up * 0.5f);
             var from = world.LitFrom(w);
-            if (from is { } light) Sizzle(at, WardenTuning.Radius, light, world.ColourOn(w), dt);
+            if (from is { } light) Sizzle(at, WardenTuning.Radius, light, dt);
             Bleed(w, w.Corruption, at, WardenTuning.Radius, from, dt);
         }
         foreach (var (f, view) in _flounders)
@@ -40,7 +40,7 @@ public partial class BlightView
             if (!f.Corrupted) continue;
             var at = view.Node.GlobalPosition + Vector3.Up * 0.1f;
             var from = world.LitFrom(f);
-            if (from is { } light) Sizzle(at, FlounderTuning.Radius, light, world.ColourOn(f), dt);
+            if (from is { } light) Sizzle(at, FlounderTuning.Radius, light, dt);
             Bleed(f, f.Corruption, at, FlounderTuning.Radius, from, dt);
         }
     }
@@ -130,9 +130,9 @@ public partial class BlightView
     }
 
     /// <summary>A burning body (its middle and radius), lit from a light there (on her plane) in a colour of hers: what her light's current throws off it this frame.</summary>
-    void Sizzle(Vector3 at, float radius, System.Numerics.Vector2 light, LightHue hue, float dt)
+    void Sizzle(Vector3 at, float radius, System.Numerics.Vector2 light, float dt)
     {
-        var c = LightColour.Beam(hue, TopDownMain.ShowcaseOn);
+        var c = LightColour.Beam(LightHue.None, TopDownMain.ShowcaseOn);
         float rate = SizzleRate * Mathf.Clamp(radius / BlightTuning.MurkRadius, 0.5f, 3f);
         int n = (int)(rate * dt) + (_motes.RandRange(0f, 1f) < rate * dt % 1f ? 1 : 0);
         var flow = new Vector3(at.X - light.X, 0f, at.Z - light.Y);

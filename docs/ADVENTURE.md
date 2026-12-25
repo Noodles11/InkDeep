@@ -189,7 +189,7 @@ the seabed, a store of healing she may come back to, too bright for any murkling
   3. **experience** (amber; her level at its foot) — growing toward the next level, pulsing full with a point to
      spend.
   Beside the bell **her shells** (the shell and its count — shown only once she has collected at least one).
-- **Maps:** the minimap (held Tab / Select opens the whole level's map, again since 0.322.0) hidden unless she has absorbed **Sea Chart Nautilus** ("Remembers every current"), which she starts every run with for now.
+- **Maps:** the minimap (held Tab / Select opens the whole level's map, again since 0.322.0) is hers from the start.
   Never an experience ring or health bezel round it: a thin outline and the north mark only. The cleansing meter is
   gone.
   The whole level's map is cut out of its square along the level's outline — all its water and a few metres of rock

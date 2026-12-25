@@ -49,7 +49,7 @@ public class LuckTests
         int Collected(bool lucky)
         {
             var run = new PlaneRun(Catalog.Value, new Tuning());
-            if (lucky) run.Add("lucky_sea_glass");
+            if (lucky) run.Loadout.Stats[Stat.Luck] = 2f;
             var map = TestLevels.Get(TestLevels.Find(p => p.Id.Depth == 2 && !p.HasBoss));
             var w = new PlaneWorld(map, new Tuning(), run, new PlaneOptions { Corruption = false });
             w.Shells.Clear();

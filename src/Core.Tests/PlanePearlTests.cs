@@ -23,26 +23,11 @@ public class PlanePearlTests
     static PlaneRun NewRun() => new(Catalog.Value, new Tuning());
 
     [Fact]
-    public void RemovingAPearlTakesItsStatsAwayAndKeepsHpWithinTheMax()
-    {
-        var run = NewRun();
-        float baseMax = run.MaxHp;
-        run.Add("moon_jelly_heart");
-        Assert.True(run.MaxHp > baseMax);
-        run.Hp = run.MaxHp;
-        Assert.True(run.Remove("moon_jelly_heart"));
-        Assert.DoesNotContain("moon_jelly_heart", run.Items);
-        Assert.Equal(baseMax, run.MaxHp);
-        Assert.Equal(baseMax, run.Hp);
-        Assert.False(run.Remove("moon_jelly_heart"));
-    }
-
-    [Fact]
     public void TheTreasureRoomHoldsAPearlSheCanTake()
     {
         var w = new PlaneWorld(Room1.Value, new Tuning(), NewRun());
         var pearl = Assert.Single(w.Pearls);
-        Assert.Contains(pearl.ItemId, PlaneRun.PortedPearls);
+        Assert.Contains(pearl.ItemId, PlaneRun.InPlay);
         var treasure = w.Map.Pois.Single(p => p.Kind == PoiKind.TreasureCave);
         Assert.Equal(treasure.Position, pearl.Position);
 
@@ -113,7 +98,6 @@ public class PlanePearlTests
         w1.Step(default);
 
         var w2 = new PlaneWorld(Room2.Value, new Tuning(), run);
-        // (A pearl that mends her may have healed her a little in that step.)
         Assert.Equal(w1.Player.Hp, w2.Player.Hp);
         Assert.Contains(pearl.ItemId, w2.Run.Items);
         // The next treasure room never offers what she already has.

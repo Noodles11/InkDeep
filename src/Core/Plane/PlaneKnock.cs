@@ -25,9 +25,9 @@ public static class KnockTuning
 
 public sealed partial class PlaneWorld
 {
-    /// <summary>The shove (m/s) a shot of her light gives a creature of this radius (her knockback stat included).</summary>
+    /// <summary>The shove (m/s) a shot of her light gives a creature of this radius.</summary>
     public float KnockFor(float radius) =>
-        KnockTuning.Speed * Math.Clamp(KnockTuning.Reference / MathF.Max(radius, 0.05f), KnockTuning.Least, KnockTuning.Most) * Run.Loadout.Stats[Stat.Knockback];
+        KnockTuning.Speed * Math.Clamp(KnockTuning.Reference / MathF.Max(radius, 0.05f), KnockTuning.Least, KnockTuning.Most);
 
     /// <summary>A shot along <paramref name="dir"/> shoves a creature of this radius (its knock velocity, capped).</summary>
     void Shove(ref Vector2 knock, Vector2 dir, float radius, float scale = 1f, bool blast = false)

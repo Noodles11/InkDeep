@@ -32,7 +32,7 @@ public static class HerLightTuning
     /// share of its corruption meter. Her shots striking it (CorruptionMeter.Hit) are what free it.
     /// </summary>
     public const float LightShare = 0.3f;
-    /// <summary>Her light's reach on a cave's walls (× √ her glow stat): the ash within it, in sight of her, clears (AshTuning).</summary>
+    /// <summary>Her light's reach on a cave's walls: the ash within it, in sight of her, clears (AshTuning).</summary>
     public const float Reach = 6f;
 }
 
@@ -45,32 +45,7 @@ public sealed partial class PlaneWorld
         public Vector2 From;
         public float Frozen, Dark = HerLightTuning.Rearm;
         public long Seen;
-        /// <summary>
-        /// Her beam's pearls on it (§5.1): how long a beam has burned it without a break (each whole second rolls her
-        /// chance effects), and what they left: an afterglow burning on (Fire Coral, Sea Nettle), slowed, charmed (it
-        /// does not see her), a crit (her burn × CritMult).
-        /// </summary>
-        public float BeamTime, Afterglow, Charm, Crit;
-        /// <summary>
-        /// Her light's colours on it (PlaneColour.cs): the mix on it this step, frost's chill (1: stilled), how lately bloom
-        /// and sunfire lit it, and whether its afterglow is the ember's.
-        /// </summary>
-        public LightHue Hue;
-        public float Chill, Bloom, Sun;
-        public bool Ember;
     }
-
-    /// <summary>What her beam burned last step (for Electric Eel Tail's arcs), the arcs this step, and her beam's dice.</summary>
-    readonly List<(object Kin, Vector2 At)> _beamLit = new(), _beamLitBefore = new();
-    readonly HashSet<object> _arced = new();
-    readonly List<(Vector2 From, Vector2 To)> _arcs = new();
-    Rng? _beamRng;
-
-    /// <summary>Electric Eel Tail's arcs this step: from what her beam burns to what it arcs on to.</summary>
-    public IReadOnlyList<(Vector2 From, Vector2 To)> Arcs => _arcs;
-
-    /// <summary>Whether a creature is slowed (Stingray Barb) or charmed (Siren Song: it does not see her) by her beam.</summary>
-    public bool Charmed(object creature) => _glare.TryGetValue(creature, out var g) && g.Charm > 0f;
 
     readonly Dictionary<object, Glare> _glare = new();
     readonly List<PlaneShot> _burners = new();
@@ -80,9 +55,6 @@ public sealed partial class PlaneWorld
     public bool LightBurns { get; set; } = true;
     /// <summary>How much of a creature's meter her light may take (HerLightTuning.LightShare; 1: all of it, freeing it).</summary>
     public float LightShare { get; set; } = HerLightTuning.LightShare;
-
-    /// <summary>How far her own light reaches on a cave's walls now (Lantern Pearl: farther).</summary>
-    public float LightReach => HerLightTuning.Reach * MathF.Sqrt(MathF.Max(Run.Loadout.Stats[Stat.Glow], 0.1f));
 
     /// <summary>How far a shot of hers lights (and burns): a plain shot's ShotReach, × √ its share of one's damage.</summary>
     public static float ShotLightReach(PlaneShot shot) =>
@@ -106,14 +78,6 @@ public sealed partial class PlaneWorld
     /// <summary>Whether this creature is dazzled now (it holds still).</summary>
     public bool Dazzled(object creature) => _glare.TryGetValue(creature, out var g) && g.Frozen > 0f;
 
-    /// <summary>A creature's knock held at least at the light pressure on it (the knock eases off; the pressure is steady).</summary>
-    static void Press(ref Vector2 knock, Vector2 pressure)
-    {
-        if (pressure == Vector2.Zero) return;
-        float along = Vector2.Dot(knock, Vector2.Normalize(pressure));
-        if (along < pressure.Length()) knock += Vector2.Normalize(pressure) * (pressure.Length() - MathF.Max(along, 0f));
-    }
-
     /// <summary>Her shots' light on the corrupted in it: each one burns and, coming into it, is dazzled.</summary>
     void StepHerLight()
     {
@@ -124,9 +88,6 @@ public sealed partial class PlaneWorld
         GatherBodies();
         StepBeam();
         if (Boss is { HollowMoon: { } moon } hollow) LightHollowMoon(hollow, moon);
-        StepArcs();
-        // Pinball Storm's arcs off her glints, and her pools of light (PlaneOpenPaths.cs).
-        GlintArcs();
         StepPools();
         if (!LightBurns)
         {
@@ -135,8 +96,7 @@ public sealed partial class PlaneWorld
         }
         foreach (var s in Shots)
             if (s.FromPlayer && !s.BossPearl && s.Life > 0f) _lights.Add(s);
-        // (Molten Carapace: under half health her light burns the hotter, and runs on through bodies: GatherBodies.)
-        float burn = HerLightTuning.Burn * DamageScale * (Molten ? CrabTuning.Molten : 1f) * Dt;
+        float burn = HerLightTuning.Burn * DamageScale * Dt;
         for (int i = 0; i < Murklings.Count; i++)
         {
             var m = Murklings[i];
@@ -146,13 +106,9 @@ public sealed partial class PlaneWorld
             if (Options.RubyMurklings && m.LockedLight is null) continue;
             // A Backwake can return through her glow. Aimed light can still interrupt the strike.
             float n = Touch(m, m.Position, 0f, m.Radius, auraDazzles: m.Backwake?.Phase != BackwakePhase.Return);
-            // Her knockback is her beam's light pressure: it is pushed away from her while it is in it (held steady
-            // against the knock's easing off).
-            Press(ref m.Knock, LightPressure(m, m.Position, m.Radius));
             if (n == 0 || Guarded(m.Position) || !SearShown(m.Corruption, (m.Trait == MurkTrait.None ? burn * n : TraitBurn(m, burn * n)) * BurnMul(m), m.Position, MurklingShellLit(m))) continue;
             ReportMurklingHit(m, true, Vector2.Zero, burn);
             BurstMurkling(m, ember: true);
-            FreedInColour(m, m.Position);
         }
         for (int i = 0; i < Inkwardens.Count; i++)
         {
@@ -162,7 +118,6 @@ public sealed partial class PlaneWorld
             if (n == 0 || !SearShown(w.Corruption, burn * n, w.Position)) continue;
             Events.Add(new PlaneEvent(PlaneEventType.MobDefeated, w.Position, Vector2.Zero, burn, Health: w.Corruption.Max));
             FreeWarden(w);
-            FreedInColour(w, w.Position);
         }
         foreach (var f in Flounders)
         {
@@ -172,7 +127,6 @@ public sealed partial class PlaneWorld
             if (n == 0 || Guarded(f.Position) || !SearShown(f.Corruption, burn * n, FlounderSeen(f))) continue;
             Events.Add(new PlaneEvent(PlaneEventType.MobDefeated, FlounderSeen(f), Vector2.Zero, burn, Health: f.Corruption.Max));
             FreeFlounder(f);
-            FreedInColour(f, f.Position);
         }
         if (Corruption is { } field)
         {
@@ -181,11 +135,9 @@ public sealed partial class PlaneWorld
                 var b = Blotters[i];
                 if (!b.Alive || b.Rise > 0f) continue;
                 float n = Touch(b, b.Position, 0f, BlotterTuning.Radius, dazzles: false);
-                Press(ref b.Knock, LightPressure(b, b.Position, BlotterTuning.Radius));
                 if (n == 0 || Guarded(b.Position) || !SearShown(b.Corruption, burn * n, b.Position)) continue;
                 Events.Add(new PlaneEvent(PlaneEventType.MobDefeated, b.Position, Vector2.Zero, burn, Health: b.Corruption.Max));
                 BurstBlotter(b, field);
-                FreedInColour(b, b.Position);
             }
             for (int i = 0; i < Thumpsquirts.Count; i++)
             {
@@ -195,7 +147,6 @@ public sealed partial class PlaneWorld
                 if (n == 0 || Guarded(t.Position) || !SearShown(t.Corruption, burn * n, t.Position)) continue;
                 Events.Add(new PlaneEvent(PlaneEventType.MobDefeated, t.Position, Vector2.Zero, burn, Health: t.Corruption.Max));
                 BurstThump(t);
-                FreedInColour(t, t.Position);
             }
             foreach (var l in Lashjaws)
             {
@@ -214,10 +165,6 @@ public sealed partial class PlaneWorld
         // her beam (PlaneBossLight.cs), and is never dazzled.
         if (Boss is { Stage: BossStage.Fight } boss) StepBossLight(boss, burn);
         else if (Boss is { } after) StepLamps(after);
-        // Her colours' bursts (sunfire, shatter), once every creature has had its turn.
-        StepColourBursts();
-        // The echoes of what her light freed (flares, spines).
-        StepEchoes();
         // Creatures gone (freed, or the level left) are forgotten.
         if (Tick % 60 == 0)
         {
@@ -269,32 +216,17 @@ public sealed partial class PlaneWorld
                     from = s.Position;
                 }
             }
-        bool beamed = false;
-        var hue = LightHue.None;
         if (!Defeated && beams)
             foreach (var (beam, worth) in HerLights)
             {
                 // As much as her beam's light reaches it: more near her, none past a body in the way.
                 float light = CreatureBeamLight(beam, at, height, radius, kin);
-                if (light <= 0f)
-                {
-                    // Black Sun: the shadow of a body in its way burns it as hard (unseen, colourless).
-                    float shade = Options.BeamBurn > 0f ? ShadeLight(beam, at, height, radius, kin) : 0f;
-                    if (shade > 0f)
-                    {
-                        n += worth * shade;
-                        if (from == default) from = beam.Position;
-                    }
-                    continue;
-                }
+                if (light <= 0f) continue;
                 if (beam != _aura) BeamOnMob = true;
                 float rayBurn = worth * light * Options.BeamBurn;
                 if (rayBurn <= 0f) continue;
                 if (beam == _aura) auraBurn = rayBurn;
                 n += rayBurn;
-                // In the colour her pearls give that ray (mixed on it with the others').
-                hue |= RayHue(beam);
-                beamed = true;
                 BeamBurns = true;
                 float d = Vector2.Distance(beam.Position, at);
                 if (d < nearest)
@@ -303,54 +235,19 @@ public sealed partial class PlaneWorld
                     from = beam.Position;
                 }
             }
-        // Her pools of light burn on what stands in them, in their colours (Linger).
+        // Her pools of light burn on what stands in them.
         if (!Defeated && beams && Options.BeamBurn > 0f && Pools.Count > 0)
         {
-            float pooled = PoolsOn(at, radius, ref hue);
+            float pooled = PoolsOn(at, radius);
             if (pooled > 0f)
             {
                 n += pooled;
                 if (from == default) from = at;
             }
         }
-        // Her fireflies burn a little, in her colours; her glow lends her colours to what is near her (PlaneFireflies.cs).
-        if (!Defeated && beams)
-        {
-            if (Fireflies.Count > 0)
-            {
-                float lit = FirefliesOn(at, radius, ref hue);
-                if (lit > 0f)
-                {
-                    n += lit;
-                    if (from == default) from = at;
-                }
-            }
-            if (!Options.SwitchableLight) hue |= GlowHueAt(at, radius);
-        }
         if (!_glare.TryGetValue(kin, out var g)) _glare[kin] = g = new Glare();
         g.Seen = Tick;
-        if (beamed)
-        {
-            _beamLit.Add((kin, at));
-            // Each whole second her beam keeps burning it, her chance pearls roll on it.
-            int was = (int)g.BeamTime;
-            g.BeamTime += Dt;
-            if ((int)g.BeamTime > was) RollBeamPearls(g);
-        }
-        else g.BeamTime = 0f;
-        // Electric Eel Tail: burned by an arc off what her beam burns, at half the beam's rate.
-        if (!beamed && _arced.Contains(kin)) n += HerLightTuning.BeamShots / 2f * BeamTick * Options.BeamBurn;
-        // Fire Coral, Sea Nettle: it burns on a while out of her light.
-        if (n == 0 && g.Afterglow > 0f && !Defeated) n = 1;
         bool lightCanDazzle = auraDazzles || n > auraBurn;
-        if (n > 0f && g.Crit > 0f) n *= MathF.Max(Run.Loadout.Shot.CritMult, 1f);
-        g.Afterglow = MathF.Max(0f, g.Afterglow - Dt);
-        g.Charm = MathF.Max(0f, g.Charm - Dt);
-        g.Crit = MathF.Max(0f, g.Crit - Dt);
-        // Her colours on it (a charge stone lit in colour lends its colour to what is in its light).
-        if (!Defeated && Options.BeamBurn > 0f && ChargeStones.Count > 0) hue |= LentAt(at);
-        ApplyColour(g, hue, at);
-        if (hue == LightHue.White && n > 0f) n *= ColourTuning.WhiteBurn;
         if (from == default && n > 0) from = at;
         g.Lit = n > 0;
         g.From = from;
@@ -370,8 +267,8 @@ public sealed partial class PlaneWorld
     }
 
     /// <summary>
-    /// Her beam on what is not a creature: the seal its axis falls on gains BeamShots shots' light a second, and the ink dots along its axis clear (bloom:
-    /// a wider swath; the ash it lights clears in StepAsh).
+    /// Her beam on what is not a creature: the seal its axis falls on gains BeamShots shots' light a second, and the ink dots along its axis clear (the ash it
+    /// lights clears in StepAsh).
     /// </summary>
     void StepBeam()
     {
@@ -380,17 +277,13 @@ public sealed partial class PlaneWorld
         // Along each ray of it (a split beam's each strikes and clears where it falls), at its worth.
         foreach (var (ray, worth) in HerBeams)
         {
-            if (!ray.Shining || ray == RearBeam || ray == SweepBeam) continue;
+            if (!ray.Shining) continue;
             var from = ray.Position;
             var end = ray.LineRadius > 0f ? BeamStop(ray) : ray == Beam ? BeamEnd : StopOf(ray);
-            // (In its pearls' colour.)
-            var hue = RayHue(ray);
             var contact = ray.LineRadius > 0f ? end + ray.Direction * 0.04f : end;
             if (_rocks.Exists(r => r.Contains(contact))) StrikeSeal(contact, worth * Dt * BeamFalloff(ray, Vector2.Distance(from, end)) * (Options.SwitchableLight ? HerLightPhysics.Power : 1f), quiet: true);
-            // (Bloom clears a wider swath of ink.)
-            float bloom = (hue & LightHue.Green) != 0 ? ColourTuning.Bloom(ColourTuning.BloomClear, Run.Loadout.Shot.Bloom) : 1f;
             float width = ray.LineRadius > 0f ? ray.LineRadius : HerLightTuning.BeamDots;
-            if (Dots is not null) ClearAlong(from, end, width * bloom);
+            if (Dots is not null) ClearAlong(from, end, width);
         }
     }
 
@@ -404,7 +297,7 @@ public sealed partial class PlaneWorld
             var face = FirstBlocked(glow.Position, seal.Emblem, 0.1f);
             if (!seal.Rock.Contains(face, 0.3f)) continue;
             float light = GlowFalloff(glow, Vector2.Distance(glow.Position, face));
-            StrikeSeal(face, light * BeamTick * HerLightTuning.BeamShots * LightTuning.GlowShare * LampPower * Dt, quiet: true);
+            StrikeSeal(face, light * HerLightTuning.BeamShots * LightTuning.GlowShare * LampPower * Dt, quiet: true);
         }
 
         if (Dots is not { } dots) return;
@@ -418,50 +311,6 @@ public sealed partial class PlaneWorld
             if (Vector2.DistanceSquared(at, glow.Position) > glow.Range * glow.Range || !LineOfSight(glow.Position, at)) continue;
             dots.Remove(i);
             Events.Add(new PlaneEvent(PlaneEventType.DotCleared, at, Vector2.Zero));
-        }
-    }
-
-    /// <summary>
-    /// Her chance pearl on a creature her beam has burned another whole second (§5.1): Giant Squid Eye doubles down
-    /// (her burn × CritMult for a second). Rolled from the level's own dice.
-    /// </summary>
-    void RollBeamPearls(Glare g)
-    {
-        var s = Run.Loadout.Shot;
-        if (s.CritChance <= 0f) return;
-        var rng = _beamRng ??= new Rng(Map.Seed ^ 0xBEA3C0DEUL ^ ((ulong)Map.Level << 24) ^ ((ulong)Map.Depth << 32) ^ ((ulong)Map.Attempt << 48));
-        if (s.CritChance > 0f && rng.NextFloat() < s.CritChance) g.Crit = 1f;
-    }
-
-    /// <summary>
-    /// Electric Eel Tail (§5.1): from each creature her beam burned last step, an arc to the ChainTargets nearest other
-    /// corrupted creatures within ChainRange (in sight of it), which burn at half the beam's rate this step.
-    /// </summary>
-    void StepArcs()
-    {
-        _arced.Clear();
-        _arcs.Clear();
-        _beamLitBefore.Clear();
-        _beamLitBefore.AddRange(_beamLit);
-        _beamLit.Clear();
-        var s = Run.Loadout.Shot;
-        if (s.ChainTargets <= 0 || _beamLitBefore.Count == 0) return;
-        var near = new List<(object Kin, Vector2 At, float D)>();
-        foreach (var (src, at) in _beamLitBefore)
-        {
-            near.Clear();
-            foreach (var (kin, pos) in CorruptedNow())
-            {
-                if (ReferenceEquals(kin, src) || _beamLitBefore.Exists(x => ReferenceEquals(x.Kin, kin))) continue;
-                float d = Vector2.Distance(pos, at);
-                if (d <= s.ChainRange && LineOfSight(at, pos)) near.Add((kin, pos, d));
-            }
-            near.Sort((a, b) => a.D.CompareTo(b.D));
-            for (int i = 0; i < near.Count && i < s.ChainTargets; i++)
-            {
-                _arced.Add(near[i].Kin);
-                _arcs.Add((at, near[i].At));
-            }
         }
     }
 

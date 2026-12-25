@@ -332,7 +332,7 @@ public class BeamTests
     }
 
     [Fact]
-    public void A_body_in_the_way_stops_the_beam_as_rock_does_unless_her_light_pierces()
+    public void A_body_in_the_way_stops_the_beam_as_rock_does_piercing_shots_or_not()
     {
         foreach (bool pierce in new[] { false, true })
         {
@@ -357,14 +357,12 @@ public class BeamTests
             var back = Pinned(backAt);
             for (int i = 0; i < PlaneWorld.TickRate / 2; i++) Step(w, way, true, (front, frontAt), (back, backAt));
             Assert.True(front.Corruption.Value < 10000f);
-            if (pierce) Assert.True(back.Corruption.Value < 10000f, "her light pierces");
-            else Assert.Equal(10000f, back.Corruption.Value);
+            Assert.Equal(10000f, back.Corruption.Value);
             // It shows in the beam only where the beam reaches it; the beam is drawn to the first body across it.
             Assert.True(w.BeamSees(front, frontAt, front.Radius));
-            Assert.Equal(pierce, w.BeamSees(back, backAt, back.Radius));
+            Assert.False(w.BeamSees(back, backAt, back.Radius));
             float stop = Vector2.Distance(her, w.BeamStop(w.Beam));
-            if (pierce) Assert.True(stop > 8f);
-            else Assert.InRange(stop, 3f, 4f);
+            Assert.InRange(stop, 3f, 4f);
         }
     }
 

@@ -4,37 +4,18 @@ using System.Numerics;
 
 namespace InkDeep.Core.Plane;
 
-/// <summary>
-/// Her light's paths in the open (docs/LIGHT-AND-GRAPH.md §13, the light grammar's fourth words): what her rays do on
-/// their way, and where they end.
-/// <list type="bullet">
-/// <item>Lean (Anglerfish Lure): each ray of her own beam turns toward the nearest corrupted creature near its cone, up
-///   to LeanDeg off her aim (easing, LeanTurn degrees a second).</item>
-/// <item>Flare (Starfish Arm): each ray of her own widens along its length, FlareWide as wide again at its tip (a
-///   trumpet).</item>
-/// <item>Linger (Bubble Coral): where each ray of her own ends (rock, a body, its reach) a pool of her light stays
-///   PoolLife seconds, PoolReach wide, burning on at PoolBurn of what her light burned there, in its colours, fading;
-///   swept, they paint a trail.</item>
-/// <item>Arc (Electric Eel Tail): arcs off what any light of hers burns, the rays born of it too (PlaneHerLight).</item>
-/// </list>
-/// Named when they meet: Will-o'-Wisp (Ghost Jelly + Anglerfish Lure: it leans twice as far, toward creatures behind
-/// rock too), Pinball Storm (Mirror Scale + Electric Eel Tail: each glint where her light bounced arcs to the nearest
-/// creature), Aurora (Bubble Coral and two colour pearls: her pools hang AuroraLife × as long, mixing their colours).
-/// </summary>
-public static class OpenPathTuning
+/// <summary>Light left where a beam of hers ended (BeamSheet.PoolLife): how close together, and how many at most.</summary>
+public static class PoolTuning
 {
-    public const float LeanDeg = 10f, LeanTurn = 90f, WispLean = 2f;
-    public const float FlareWide = 0.5f;
-    public const float PoolLife = 2.5f, PoolReach = 0.8f, PoolSpacing = 0.55f, PoolBurn = 0.35f, AuroraLife = 2f;
-    public const int MostPools = 90;
+    public const float Spacing = 0.55f, Share = 0.35f;
+    public const int Most = 90;
 }
 
-/// <summary>A pool of her light left where a ray of hers ended (Linger): where, how old, what it burns at first, its colours.</summary>
+/// <summary>A pool of her light left where a beam of hers ended: where, how old, how strong at first.</summary>
 public sealed class LingerPool : ILightOwner
 {
     public Vector2 At;
-    public float Age, Life, Worth;
-    public LightHue Hue;
+    public float Age, Life, Reach, Worth;
     internal LightEmitter? Emitter;
     /// <summary>0..1: how much of its light is left.</summary>
     public float Left => Life <= 0f ? 0f : Math.Clamp(1f - Age / Life, 0f, 1f);
@@ -50,53 +31,12 @@ public sealed class LingerPool : ILightOwner
 
 public sealed partial class PlaneWorld
 {
-    /// <summary>Her pools of light (Linger), oldest first.</summary>
+    /// <summary>Her pools of light, oldest first.</summary>
     public List<LingerPool> Pools { get; } = new();
-    readonly List<float> _lean = new();
 
     /// <summary>
-    /// Lean (SyncLights, her rays laid out): each ray of her own turned toward the nearest corrupted creature near it,
-    /// easing; and Flare's widening set on them.
-    /// </summary>
-    void LeanRays(int count)
-    {
-        var s = Run.Loadout;
-        float flare = s.Shot.Grow ? OpenPathTuning.FlareWide : 0f;
-        bool wisp = s.Has("will_o_wisp");
-        float most = OpenPathTuning.LeanDeg * (wisp ? OpenPathTuning.WispLean : 1f) * MathF.PI / 180f;
-        while (_lean.Count < count) _lean.Add(0f);
-        for (int i = 0; i < count; i++)
-        {
-            var ray = i == 0 ? Beam : _rays[i - 1];
-            ray.Flare = flare;
-            if (!s.Shot.Homing || !ray.Active)
-            {
-                _lean[i] = 0f;
-                continue;
-            }
-            // The nearest creature within its reach and near its cone (in sight, unless it is a wisp).
-            float want = 0f, nearest = float.MaxValue;
-            foreach (var (_, at) in CorruptedNow())
-            {
-                var to = at - ray.Position;
-                float d = to.Length();
-                if (d < 0.5f || d > ray.Range || d >= nearest) continue;
-                float off = MathF.Atan2(Cross(ray.Direction, to), Vector2.Dot(ray.Direction, to));
-                if (MathF.Abs(off) > ray.HalfAngle * (1f + flare) + most) continue;
-                if (!wisp && !LineOfSight(ray.Position, at)) continue;
-                nearest = d;
-                want = Math.Clamp(off, -most, most);
-            }
-            float step = OpenPathTuning.LeanTurn * MathF.PI / 180f * Dt;
-            _lean[i] = want > _lean[i] ? MathF.Min(want, _lean[i] + step) : MathF.Max(want, _lean[i] - step);
-            ray.Direction = Rotate(ray.Direction, _lean[i]);
-        }
-    }
-
-
-    /// <summary>
-    /// Linger (her light's step, the bodies gathered): a pool where each ray of her own ends, spaced along what she sweeps;
-    /// the pools age and go.
+    /// Her light's step, the bodies gathered: a pool where each of her own beams ends, spaced along what she sweeps; the
+    /// pools age and go.
     /// </summary>
     void StepPools()
     {
@@ -111,31 +51,28 @@ public sealed partial class PlaneWorld
                 emitter.Intensity = pool.Worth * pool.Left;
             }
         }
-        if (!Run.Loadout.Flags.Contains("linger") || !BeamOn || Defeated) return;
-        float life = OpenPathTuning.PoolLife * (Run.Loadout.Has("aurora") ? OpenPathTuning.AuroraLife : 1f);
+        var sheet = Beams;
+        if (sheet.PoolLife <= 0f || !BeamOn || Defeated) return;
         foreach (var (ray, worth) in HerBeams)
         {
-            if (!ray.Shining || ray == RearBeam || ray == SweepBeam || BornOf(ray) is not null) continue;
+            if (!ray.Shining || BornOf(ray) is not null) continue;
             var end = BeamStop(ray);
             // (Just short of the rock it lands on.)
             var at = end - ray.Direction * 0.2f;
             bool near = false;
             foreach (var p in Pools)
-                if (p.Age < life * 0.5f && Vector2.DistanceSquared(p.At, at) < OpenPathTuning.PoolSpacing * OpenPathTuning.PoolSpacing)
+                if (p.Age < sheet.PoolLife * 0.5f && Vector2.DistanceSquared(p.At, at) < PoolTuning.Spacing * PoolTuning.Spacing)
                 {
                     near = true;
                     break;
                 }
             if (near) continue;
             float light = BeamFalloff(ray, Vector2.Distance(ray.Position, end));
-            var pool = new LingerPool
-            {
-                At = at, Life = life, Worth = worth * light * OpenPathTuning.PoolBurn, Hue = RayHue(ray),
-            };
+            var pool = new LingerPool { At = at, Life = sheet.PoolLife, Reach = sheet.PoolReach, Worth = worth * light * PoolTuning.Share };
             if (Options.RubyMurklings)
-                pool.Emitter = Lights.Add(new LightEmitter { Owner = pool, Position = at, Range = OpenPathTuning.PoolReach, Intensity = pool.Worth });
+                pool.Emitter = Lights.Add(new LightEmitter { Owner = pool, Position = at, Range = pool.Reach, Intensity = pool.Worth });
             Pools.Add(pool);
-            if (Pools.Count > OpenPathTuning.MostPools) RemovePool(0);
+            if (Pools.Count > PoolTuning.Most) RemovePool(0);
         }
     }
 
@@ -145,16 +82,12 @@ public sealed partial class PlaneWorld
         Pools.RemoveAt(index);
     }
 
-    /// <summary>What her pools burn on a creature here (shots' worth), and the colours they lend it.</summary>
-    float PoolsOn(Vector2 at, float radius, ref LightHue hue)
+    /// <summary>What her pools burn on a creature here (shots' worth).</summary>
+    float PoolsOn(Vector2 at, float radius)
     {
         float n = 0f;
         foreach (var p in Pools)
-        {
-            if (Vector2.DistanceSquared(p.At, at) > (OpenPathTuning.PoolReach + radius) * (OpenPathTuning.PoolReach + radius)) continue;
-            n += p.Worth * p.Left;
-            hue |= p.Hue;
-        }
+            if (Vector2.DistanceSquared(p.At, at) <= (p.Reach + radius) * (p.Reach + radius)) n += p.Worth * p.Left;
         return n;
     }
 
@@ -162,33 +95,7 @@ public sealed partial class PlaneWorld
     public bool PoolSees(Vector2 at, float radius)
     {
         foreach (var p in Pools)
-            if (Vector2.DistanceSquared(p.At, at) <= (OpenPathTuning.PoolReach + radius) * (OpenPathTuning.PoolReach + radius)) return true;
+            if (Vector2.DistanceSquared(p.At, at) <= (p.Reach + radius) * (p.Reach + radius)) return true;
         return false;
-    }
-
-    /// <summary>Pinball Storm: from each glint where her light bounced, an arc to the nearest corrupted creature in reach.</summary>
-    void GlintArcs()
-    {
-        if (Options.BeamBurn <= 0f || !Run.Loadout.Has("pinball_storm")) return;
-        float reach = Run.Loadout.Shot.ChainRange;
-        for (int i = 0; i < _bornCount; i++)
-        {
-            var b = _born[i];
-            if (b.Word != PathWord.Bounce || !b.Emitter.Shining) continue;
-            object? best = null;
-            Vector2 bestAt = default;
-            float nearest = reach;
-            foreach (var (kin, at) in CorruptedNow())
-            {
-                float d = Vector2.Distance(at, b.Emitter.Position);
-                if (d >= nearest || !LineOfSight(b.Emitter.Position, at)) continue;
-                nearest = d;
-                best = kin;
-                bestAt = at;
-            }
-            if (best is null) continue;
-            _arced.Add(best);
-            _arcs.Add((b.Emitter.Position, bestAt));
-        }
     }
 }

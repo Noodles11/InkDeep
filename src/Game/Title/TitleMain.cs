@@ -1033,7 +1033,7 @@ public partial class TitleMain : Node3D
             Stats = new ProfileStats
             {
                 Runs = 37, SeededRuns = 6, Deaths = 33, Abandoned = 3, Kills = 1284, RoomsCleared = 112, BossesFreed = 18,
-                BubblesThrown = 48210, FullBubbles = 31, BiggestVolley = 8, DamageDealt = 412880, DamageTaken = 9940,
+                BubblesThrown = 48210, BiggestVolley = 8, DamageDealt = 412880, DamageTaken = 9940,
                 ShellsCollected = 3904, ShellsSpent = 2610, PearlsAbsorbed = 166, UntouchableRooms = 4, PlaySeconds = 33120,
                 LongestRunSeconds = 2467, FastestRoomSeconds = 112, MostShellsInRoom = 74, BestDepth = 6,
                 DeathsByCause = new Dictionary<string, int> { ["mob_shot"] = 21, ["boss_pearl"] = 7, ["boss_snap"] = 3, ["royal_pearl"] = 2 },

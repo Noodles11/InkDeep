@@ -8,8 +8,6 @@ namespace InkDeep.Core.Plane;
 /// A freed murkling's core (docs/LIGHT-AND-GRAPH.md §4.2): when its meter runs out, its ink shell splashes apart
 /// and the light it had drunk hangs where it was, fading over Life seconds. Touching it (within Reach of her) gives her
 /// Light HP (PrimeLight for a prime's, LesserLight for a turned fish's), even above her refill limit in a dive.
-/// Her Remora Sucker (the
-/// magnet) draws cores to her from as far as it draws shells.
 /// </summary>
 public static class CoreTuning
 {
@@ -30,8 +28,6 @@ public sealed class PlaneCore
     /// <summary>A released ruby core stays at its drop point until collected.</summary>
     public bool Settled, Triggered;
     public CoreMotePose? MainPose, CopyPose;
-    /// <summary>Gather (Lamprey Mouth): flying to her at once, through anything, never fading on the way.</summary>
-    public bool Rush;
     /// <summary>How much of its time is gone (0 new, 1 gone).</summary>
     public float Fade => Math.Clamp(Age / CoreTuning.Life, 0f, 1f);
 }
@@ -65,8 +61,8 @@ public sealed partial class PlaneWorld
         return core;
     }
 
-    /// <summary>Her cores: drawn in by the magnet, taken on touch (healing her), gone once faded.</summary>
-    void StepCores(float magnet)
+    /// <summary>Her cores: taken on touch (healing her), gone once faded.</summary>
+    void StepCores()
     {
         if (Cores.Count == 0) return;
         var p = Player;
@@ -92,15 +88,7 @@ public sealed partial class PlaneWorld
             }
             else
             {
-                Vector2 to = p.Position - core.Position;
-                float d = to.Length();
-                if (core.Rush && d > 1e-4f)
-                {
-                    core.Age = 0f;
-                    core.Position += to / d * MathF.Min(EchoTuning.GatherSpeed * Dt, d);
-                }
-                else if (magnet > 0f && d < Radius + magnet && d > 1e-4f) core.Velocity = to / d * PlaneEconomyTuning.ShellMagnetSpeed;
-                else core.Velocity *= MathF.Exp(-4f * Dt);
+                core.Velocity *= MathF.Exp(-4f * Dt);
                 var next = core.Position + core.Velocity * Dt;
                 if (Map.IsOpen(next)) core.Position = next;
                 else core.Velocity = Vector2.Zero;

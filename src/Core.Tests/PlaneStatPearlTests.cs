@@ -53,44 +53,6 @@ public class PlaneStatPearlTests
     }
 
     [Fact]
-    public void FireRateShotSpeedRangeSizeAndSwimSpeedAllCount()
-    {
-        Assert.True(ShotsIn(World("squid_ink_espresso"), 3f) > ShotsIn(World(), 3f));
-        var plain = World();
-        var cuttle = World("cuttlebone");
-        plain.Step(new PlaneInput { Aim = Vector2.UnitX, Fire = true });
-        cuttle.Step(new PlaneInput { Aim = Vector2.UnitX, Fire = true });
-        var a = plain.Shots.Single(s => s.FromPlayer);
-        var b = cuttle.Shots.Single(s => s.FromPlayer);
-        Assert.True(b.Velocity.Length() > a.Velocity.Length() * 1.2f);
-        Assert.True(b.Range > a.Range * 1.1f);
-        var lung = World("whale_lung");
-        lung.Step(new PlaneInput { Aim = Vector2.UnitX, Fire = true });
-        Assert.Equal(a.Radius * 1.3f, lung.Shots.Single(s => s.FromPlayer).Radius, 3);
-        Assert.True(World("dolphin_fin").CruiseSpeed > World().CruiseSpeed);
-        Assert.True(World("sea_cucumber").CruiseSpeed < World().CruiseSpeed);
-    }
-
-    [Fact]
-    public void StatPearlsStackAndTradeOffs()
-    {
-        Assert.True(World("glass_squid", "glass_squid").Run.Loadout.Stats.Damage > World("glass_squid").Run.Loadout.Stats.Damage);
-        Assert.Equal(110f, World("glass_squid", "glass_squid").Run.MaxHp);
-        Assert.Equal(180f, World("sea_cucumber").Run.MaxHp);
-        Assert.True(Catalog.Value.Items.Where(i => PlaneRun.PortedPearls.Contains(i.Id) && i.Kind == ItemKind.Passive && i.Shot is null && i.Flags.Count == 0 && i.Effects.All(e => e.Action is EffectAction.Heal or EffectAction.Coins))
-            .All(i => !i.Unique), "pure stat pearls can be absorbed again");
-    }
-
-    [Fact]
-    public void CoralPolypMendsHerSlowly()
-    {
-        var w = World("coral_polyp");
-        w.Player.Hp = 50f;
-        for (int i = 0; i < 4 * PlaneWorld.TickRate; i++) w.Step(default);
-        Assert.InRange(w.Player.Hp, 50.9f, 51.1f);
-    }
-
-    [Fact]
     public void SardineRunSpinsUpIntoAStream()
     {
         var w = World("sardine_run");
@@ -159,13 +121,12 @@ public class PlaneStatPearlTests
     {
         var bare = PlaneStatSheet.Of(World().Run);
         Assert.All(bare, l => Assert.Equal(0f, l.Change, 3));
-        var w = World("shark_tooth", "squid_ink_espresso", "dolphin_fin");
+        var w = World();
+        w.Run.Loadout.Stats[Stat.Speed] = 1.5f;
         var sheet = PlaneStatSheet.Of(w.Run).ToDictionary(l => l.Name);
-        Assert.True(sheet["Damage"].Change > 0.1f);
-        Assert.True(sheet["Beam tick rate"].Change > 0.1f);
-        Assert.True(sheet["Swim speed"].Change > 0.5f);
-        Assert.True(sheet["Dash cooldown"].Change < 0f && sheet["Dash cooldown"].LowerIsBetter);
+        Assert.True(sheet["Swim speed"].Change > 0.4f);
         Assert.Equal($"{w.CruiseSpeed:0.#} m/s", sheet["Swim speed"].Value);
+        Assert.True(sheet["Dash cooldown"].LowerIsBetter);
     }
 
     [Fact]

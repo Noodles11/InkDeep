@@ -77,15 +77,12 @@ public partial class CombatView : Node3D
     float _time;
 
     // Light bubbles (docs/archive/LIGHT-BUBBLES.md): every bubble of hers carries a lantern, glows in the water and lights the
-    // swim layer round it; where one pops it leaves a bloom of light; merges pulse and chime; kills flare by merge count.
-    /// <summary>A bubble's core brightness: dim and warm alone, ×1.35 per bubble merged in, capped below her bell's.</summary>
-    public static float CoreLight(int bubbles) => Mathf.Min(BaseLight * Mathf.Pow(MergeGain, bubbles - 1), MaxLight);
-    /// <summary>From her gold (one bubble) to white-gold (a full one).</summary>
-    public static float Warmth(int bubbles) => Mathf.Clamp((bubbles - 1) / (float)(PlaneCombatTuning.BubbleCap - 1), 0f, 1f);
-    const float BaseLight = 0.32f, MergeGain = 1.35f, MaxLight = 1f;
-    /// <summary>The glow round a bubble: a fixed 0.8 m disc whose strength grows with merging, ≤ 0.4 of her halo.</summary>
+    // swim layer round it; where one pops it leaves a bloom of light.
+    /// <summary>A shot's core brightness: dim and warm (a charged one's brighter), and the most any has.</summary>
+    const float BaseLight = 0.32f, MaxLight = 1f;
+    /// <summary>The glow round a bubble: a fixed 0.8 m disc, at most 0.4 of her halo.</summary>
     const float HaloRadius = 0.8f, HaloMin = 0.16f, HaloMax = 0.4f;
-    /// <summary>Their light on the swim layer: radius in metres (never past 3, merged or not), strength as a share of hers.</summary>
+    /// <summary>Their light on the swim layer: radius in metres (never past 3), strength as a share of hers.</summary>
     const float GroundRadius = 2.1f, GroundStrength = 0.45f;
     /// <summary>A light's strongest on the water (its share of her halo): high enough that a harder shot shines more.</summary>
     const float LightMax = 0.7f;
@@ -96,13 +93,6 @@ public partial class CombatView : Node3D
     public const int MaxLights = 16;
     /// <summary>The pop: the lantern flares (×1.5) for 150 ms; the bloom it leaves fades over a second.</summary>
     const float FlareSeconds = 0.15f, FlareGain = 1.5f, BloomSeconds = 1f, BloomRadius = 1.5f;
-    /// <summary>A merge pulses for 200 ms; a kill by a bubble of at least BigKill flashes the screen's edges.</summary>
-    const float MergePulseSeconds = 0.2f;
-    public const int BigKill = 6;
-
-    /// <summary>A bubble merged here, into one of this many: the view pulses; the listener chimes (pitch climbing).</summary>
-    public event System.Action<Vector3, int>? Merged;
-
     /// <summary>The swim-layer lights this frame, brightest first, for the post pass.</summary>
     public Vector4[] Lights { get; } = new Vector4[MaxLights];
     public int LightCount { get; private set; }
@@ -123,8 +113,8 @@ public partial class CombatView : Node3D
     const float LampReach = 3.4f, LampEnergy = 1.1f, LampAbove = 0.35f;
     ShaderMaterial _halo = null!;
     readonly QuadMesh _haloQuad = new() { Size = new Vector2(2f, 2f) };
-    /// <summary>Her bubbles as last drawn: where each was and how many it held (pops and kills look the bubble up).</summary>
-    Dictionary<PlaneShot, (System.Numerics.Vector2 At, int Bubbles)> _seen = new(), _seenNext = new();
+    /// <summary>Where each of her shots was last drawn (pops look it up).</summary>
+    Dictionary<PlaneShot, System.Numerics.Vector2> _seen = new(), _seenNext = new();
     readonly List<(System.Numerics.Vector2 At, float Strength, float Radius, Color? Colour)> _candidates = new();
     internal IReadOnlyList<(System.Numerics.Vector2 At, float Strength, float Radius, Color? Colour)> SurfaceLights => _candidates;
 
@@ -382,7 +372,6 @@ public partial class CombatView : Node3D
         _shots.Clear();
         _halos.Clear();
         _lamps.Clear();
-        _merges.Clear();
         ClearLights();
         _pearls.Clear();
         _catalog = catalog;
@@ -702,7 +691,6 @@ void fragment() {
         _shocks.Add(shock);
     }
 
-    readonly Dictionary<PlaneShot, float> _merges = new();
     // The creatures' throws as corrupted lumens (0.254.0), and where each was last seen (for its impact when it goes).
     readonly List<MeshInstance3D> _corrupt = new();
     Dictionary<MurkShot, (System.Numerics.Vector2 At, System.Numerics.Vector2 Velocity, float Radius, bool Airborne)> _thrown = new(), _thrownNext = new();
@@ -747,11 +735,10 @@ void fragment() {
         if (toward.LengthSquared() > 1e-6f)
             _trails.Reach(new Vector3(at.X, LevelMap.SwimBand, at.Y), new Vector3(toward.X, 0f, toward.Y).Normalized(), null, HerColor.Light, 0f);
         // Her light, spent: the lantern flares and goes out, and leaves a bloom of light on the water for a second.
-        int bubbles = BubblesNear(at, radius + 1.5f);
-        if (bubbles > 0)
+        if (ShotNear(at, radius + 1.5f))
         {
-            AddBloom(at, CoreLight(bubbles), BloomSeconds, BloomRadius);
-            Firework(at, bubbles, toward);
+            AddBloom(at, BaseLight, BloomSeconds, BloomRadius);
+            Firework(at, toward);
             return;
         }
         var node = new Node3D { Position = new Vector3(at.X, LevelMap.SwimBand, at.Y) };
@@ -763,7 +750,7 @@ void fragment() {
         shell.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("hole"), new Vector4(impact.X, impact.Y, impact.Z, 0f));
         shell.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("wobble"), 0.6f);
         shell.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("seed"), (float)GD.RandRange(0.0, 10.0));
-        shell.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("warmth"), Warmth(Mathf.Max(bubbles, 1)));
+        shell.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("warmth"), 0f);
         node.AddChild(shell);
         var drops = new MeshInstance3D[Droplets];
         var place = new Vector3[Droplets];
@@ -784,10 +771,10 @@ void fragment() {
             vel[i] = (sweep * 1.1f + p * 0.7f) * radius * (6f + 3f * (float)GD.Randf());
             place[i] = p;
             drops[i] = new MeshInstance3D { Mesh = _unitSphere, MaterialOverride = DropletMaterial(), Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-            drops[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("lantern"), bubbles > 0 ? 1f : 0f);
+            drops[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("lantern"), 0f);
             node.AddChild(drops[i]);
         }
-        _pops.Add(new PopFx { Node = node, Shell = shell, Drops = drops, DropAt = place, DropVel = vel, DropBorn = born, Impact = impact, Radius = radius, Light = bubbles > 0 ? CoreLight(bubbles) : 0f });
+        _pops.Add(new PopFx { Node = node, Shell = shell, Drops = drops, DropAt = place, DropVel = vel, DropBorn = born, Impact = impact, Radius = radius, Light = 0f });
     }
 
     internal void EndShot(PlaneEvent e, System.Numerics.Vector2 from)
@@ -979,14 +966,9 @@ void fragment() {
     {
         // Light painting (0.219.0): a neon line, straight as the shot flew, its afterimage gone within a fifth of a second.
         float jag = 0f, life = 1f, width = 0.5f;
-        // A lance: straight, long, thin. A lure's wisp: softer and lingering. A fuse: crackling wide.
+        // A lance: straight, long, thin.
         if (shot.Pierce) { jag *= 0.35f; life *= 1.7f; width *= 0.75f; }
-        if (shot.Homing) { jag *= 0.8f; life *= 1.25f; width *= 0.9f; }
-        if (shot.Explosive) { jag *= 1.6f; width *= 1.15f; }
-        if (shot.Boomerang) life *= 1.3f;
         if (shot.Charged > 0.25f) { width *= 1.4f; life *= 1.2f; }
-        // Starfish Arm: as wide as it has grown.
-        if (shot.Grow) width *= Mathf.Clamp(shot.Radius / Mathf.Max(shot.BaseRadius, 0.01f), 1f, 2.5f);
         // Her shot size: at this speed the afterlight is most of what is seen of a shot.
         width *= DrawnSize(shot);
         return new LightTrails.Style(jag, life, width, twin: shot.Wave, neon: true);
@@ -1006,7 +988,7 @@ void fragment() {
     PlaneWorld? _world;
 
     /// <summary>
-    /// Her shot's colour follows the visual override, then the prism, manual spectrum or pearl colours.
+    /// Her shot's colour follows the visual override, then the prism or a spectrum set by hand.
     /// </summary>
     internal Color ShotTint(PlaneShot shot, out bool tinted)
     {
@@ -1014,7 +996,6 @@ void fragment() {
         if (HerColor.WeaponTint is { } weaponTint) return weaponTint;
         if (shot.Hue != PrismHue.None) return LightOf(shot.Hue);
         if (_world is { LightSet: true }) return BeamView.HandTint(_world);
-        if (shot.Light != LightHue.None) return InkDeep.Game.Fx.LightColour.Beam(shot.Light, TopDownMain.ShowcaseOn);
         tinted = false;
         return HerColor.Light;
     }
@@ -1048,12 +1029,6 @@ void fragment() {
         float k = Mathf.Clamp(light, 0.3f, 1.3f);
         bool first = !_shed.TryGetValue(shot, out var was);
         float next = first ? _time + _rng.RandfRange(0f, 0.05f) : was.Next;
-        // A lure's wisp: a slow curl of warm motes rising off it.
-        if (shot.Homing && _rng.Randf() < 0.35f)
-            _afterimages.Emit(at, back * 0.4f + Vector3.Up * 0.6f + side * _rng.RandfRange(-0.4f, 0.4f), _rng.RandfRange(0.4f, 0.7f), 0.07f, 0.02f, gold, ember, drag: 1.5f, buoyancy: 0.8f);
-        // A fuse: sparks fizzing out to its sides.
-        if (shot.Explosive && _rng.Randf() < 0.6f)
-            _afterimages.Emit(at, side * (_rng.Randf() < 0.5f ? -1f : 1f) * _rng.RandfRange(2f, 3.5f) + back + Vector3.Up * _rng.RandfRange(0.2f, 1f), _rng.RandfRange(0.12f, 0.22f), 0.05f, 0.01f, hot, ember, drag: 5f);
         // Cavitation: a string of small bubbles torn open behind it.
         if (shot.Cavitation && _rng.Randf() < 0.5f)
             BubbleFx.Rise(_wake, at + back * mote * 0.5f + new Vector3(_rng.RandfRange(-0.1f, 0.1f), 0f, _rng.RandfRange(-0.1f, 0.1f)),
@@ -1076,8 +1051,8 @@ void fragment() {
     /// <summary>A dash: a small burst of her light where she pushed off (a small firework and a bloom on the water).</summary>
     public void DashBurst(System.Numerics.Vector2 at)
     {
-        AddBloom(at, CoreLight(2), BloomSeconds * 0.6f, BloomRadius);
-        Firework(at, 2, System.Numerics.Vector2.Zero);
+        AddBloom(at, BaseLight * 1.35f, BloomSeconds * 0.6f, BloomRadius);
+        Firework(at, System.Numerics.Vector2.Zero);
     }
 
     /// <summary>
@@ -1172,19 +1147,18 @@ void fragment() {
     }
 
     /// <summary>
-    /// Her light bursts like a small firework: sparks flung out (more and faster for a bigger, merged shot) that drag to a
+    /// Her light bursts like a small firework: sparks flung out that drag to a
     /// stop and cool from white-gold to ember orange, a few slower ones drifting up, and a ring of glints flung back the way
     /// it came.
     /// </summary>
-    void Firework(System.Numerics.Vector2 at, int bubbles, System.Numerics.Vector2 toward)
+    void Firework(System.Numerics.Vector2 at, System.Numerics.Vector2 toward)
     {
         var p = new Vector3(at.X, LevelMap.SwimBand, at.Y);
-        float k = Warmth(bubbles);
         var hot = new Color(1.6f, 1.45f, 1.1f);
         var gold = new Color(1.3f, 0.82f, 0.32f);
         var ember = new Color(1f, 0.35f, 0.08f, 0f);
-        int sparks = Mathf.Min(16 + 3 * bubbles, 60);
-        float speed = 4.5f + 4f * k;
+        const int sparks = 19;
+        const float speed = 4.5f;
         var back = new Vector3(-toward.X, 0f, -toward.Y);
         for (int i = 0; i < sparks; i++)
         {
@@ -1192,41 +1166,19 @@ void fragment() {
             dir.Y = dir.Y * 0.45f + 0.15f;
             // Thrown a little back from what it struck.
             dir = (dir + back * 0.35f).Normalized();
-            float life = _fireworks.RandRange(0.35f, 0.7f) * (1f + 0.4f * k);
-            _fireworks.Emit(p, dir * speed * _fireworks.RandRange(0.6f, 1.15f), life, _fireworks.RandRange(0.08f, 0.15f) * (1f + 0.5f * k), 0.015f, i % 3 == 0 ? hot : gold, ember, drag: 3.2f);
+            float life = _fireworks.RandRange(0.35f, 0.7f);
+            _fireworks.Emit(p, dir * speed * _fireworks.RandRange(0.6f, 1.15f), life, _fireworks.RandRange(0.08f, 0.15f), 0.015f, i % 3 == 0 ? hot : gold, ember, drag: 3.2f);
         }
-        for (int i = 0; i < 4 + bubbles / 2; i++)
+        for (int i = 0; i < 4; i++)
             _fireworks.Emit(p, new Vector3(_fireworks.RandRange(-0.6f, 0.6f), _fireworks.RandRange(0.8f, 1.8f), _fireworks.RandRange(-0.6f, 0.6f)), _fireworks.RandRange(0.8f, 1.3f), 0.07f, 0.01f, gold, ember, drag: 1.2f, buoyancy: 0.6f);
     }
 
-    /// <summary>
-    /// A mob freed (defeated) here: the light that washed it flares, brighter for a bigger bubble. Returns how many
-    /// bubbles the one that freed it held (1 when no bubble of hers was near: a dash, an ink cloud).
-    /// </summary>
-    public int Kill(System.Numerics.Vector2 at)
-    {
-        int bubbles = Mathf.Max(BubblesNear(at, 3f), 1);
-        float k = Warmth(bubbles);
-        AddBloom(at, Mathf.Min(0.8f + 1.4f * k, 2.2f), 0.6f + 0.5f * k, Mathf.Min(1.8f + 1.2f * k, 3f));
-        return bubbles;
-    }
+    /// <summary>A mob freed (defeated) here: the light that washed it flares.</summary>
+    public void Kill(System.Numerics.Vector2 at) => AddBloom(at, 0.8f, 0.6f, 1.8f);
 
-    /// <summary>How many bubbles the bubble of hers last seen nearest this point held (0: none within reach).</summary>
-    int BubblesNear(System.Numerics.Vector2 at, float reach)
-    {
-        int best = 0;
-        float nearest = reach * reach;
-        foreach (var (_, (pos, bubbles)) in _seen)
-        {
-            float d = System.Numerics.Vector2.DistanceSquared(pos, at);
-            if (d <= nearest)
-            {
-                nearest = d;
-                best = bubbles;
-            }
-        }
-        return best;
-    }
+    /// <summary>Whether a shot of hers was last seen within reach of this point.</summary>
+    bool ShotNear(System.Numerics.Vector2 at, float reach) =>
+        _seen.Values.Any(pos => System.Numerics.Vector2.DistanceSquared(pos, at) <= reach * reach);
 
     void AddBloom(System.Numerics.Vector2 at, float strength, float life, float radius) =>
         _blooms.Add(new Bloom { At = at, Strength = strength, Life = life, Radius = Mathf.Min(radius, 3f) });
@@ -1236,7 +1188,7 @@ void fragment() {
     {
         _trails.Shift(new Vector3(-by.X, 0f, -by.Y));
         foreach (var b in _blooms) b.At -= by;
-        foreach (var shot in _seen.Keys.ToList()) _seen[shot] = _seen[shot] with { At = _seen[shot].At - by };
+        foreach (var shot in _seen.Keys.ToList()) _seen[shot] -= by;
     }
 
     /// <summary>A new room: no light carries over.</summary>
@@ -1276,7 +1228,7 @@ void fragment() {
             visual.SetInstanceShaderParameter("tracer_width", width);
             visual.SetInstanceShaderParameter("tracer_tint", tint with { A = shot.Dim });
         }
-        _seenNext[shot] = (shot.Position, shot.Bubbles);
+        _seenNext[shot] = shot.Position;
         // (0.149.0) Its afterimage: a near-straight line of its light behind it, fading fast (the trails' afterlight).
         _trails.Feed(shot, position, 0.4f, 1f * shot.Dim, new LightTrails.Style(jag: 0.12f, life: 2.5f, width: 0.8f), tint.Lerp(new Color(1f, 0.95f, 0.84f), 0.35f));
 
@@ -1360,15 +1312,15 @@ void fragment() {
             if (shot.FromPlayer)
             {
                 // A shot of light: a small hot mote, no bubble (it hits where the sim says, with the sim's radius). It
-                // grows a little and brightens as it merges, and is drawn as big as her shot size makes it; an Ink Sac one
-                // has a violet heart; a Pearl Diver throw is the gathered light, bigger and brighter. Its lightning
+                // is drawn as big as her shot size makes it; a
+                // Charge Rifle's is the gathered light, bigger and brighter. Its lightning
                 // afterlight is drawn by the trails.
                 bool charged = shot.Charged > 0.25f;
                 float seed = (System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(shot) & 1023) * 0.0137f;
                 float drawn = DrawnSize(shot);
-                float mote = Mathf.Min(0.58f * (1f + 0.1f * (shot.Bubbles - 1)), 1.5f) * (charged ? 1.5f : 1f) * drawn
-                    // Room for its pearls' marks: the dividing cell (Mitosis), the star (Starfish Arm).
-                    * (shot.Split || shot.Grow ? 1.6f : 1f);
+                float mote = 0.58f * (charged ? 1.5f : 1f) * drawn
+                    // Room for its pearl's mark: the dividing cell (Split Rounds).
+                    * (shot.Split ? 1.6f : 1f);
                 if (shot.IsGrenade) mote = 1.25f * drawn;
                 _shots[i].Mesh = planar ? PlanarEffects.Quad : _spark;
                 _shots[i].Scale = Vector3.One * mote;
@@ -1376,29 +1328,11 @@ void fragment() {
                 // thin trail behind it the length.)
                 _shots[i].MaterialOverride = _sparkMat;
 
-                // Merged since the last frame: a pulse of light and a chime.
-                if (_seen.TryGetValue(shot, out var was) && shot.Bubbles > was.Bubbles)
-                {
-                    _merges[shot] = 0f;
-                    AddBloom(shot.Position, CoreLight(shot.Bubbles) * 1.2f, MergePulseSeconds, GroundRadius);
-                    Merged?.Invoke(_shots[i].Position, shot.Bubbles);
-                }
-                _seenNext[shot] = (shot.Position, shot.Bubbles);
-                float pulse = 0f;
-                if (_merges.TryGetValue(shot, out float since))
-                {
-                    since += dt;
-                    if (since >= MergePulseSeconds) _merges.Remove(shot);
-                    else
-                    {
-                        _merges[shot] = since;
-                        pulse = Mathf.Sin(Mathf.Pi * since / MergePulseSeconds);
-                    }
-                }
-                // Hanging at the end of its range: it breathes slowly like an ember, live for a merge or a dash.
+                _seenNext[shot] = shot.Position;
+                // Hanging at the end of its range: it breathes slowly like an ember, live till it pops.
                 float ember = shot.Rest > 0f ? 0.78f + 0.22f * Mathf.Sin(_time * 2.4f + seed * 9f) : 1f;
-                float light = (charged ? Mathf.Max(CoreLight(shot.Bubbles), 0.75f) : CoreLight(shot.Bubbles)) * ember * (1f + 0.5f * pulse) * shot.Dim;
-                float warmth = charged ? Mathf.Max(Warmth(shot.Bubbles), 0.5f) : Warmth(shot.Bubbles);
+                float light = (charged ? 0.75f : BaseLight) * ember * shot.Dim;
+                float warmth = charged ? 0.5f : 0f;
                 if (shot.IsGrenade)
                 {
                     warmth = 0.8f;
@@ -1410,17 +1344,13 @@ void fragment() {
                 // (In her light's colour, as her beam is: ShotTint.)
                 var hue = ShotTint(shot, out bool tinted);
                 _shots[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("prism_hue"), !tinted ? new Color(0f, 0f, 0f, 0f) : hue with { A = 1f });
-                // A full one burns white: a small star.
-                _shots[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("lantern"), Mathf.Max(light, 0.35f * shot.Dim) * (shot.Bubbles >= PlaneCombatTuning.BubbleCap ? 1.25f : 1f));
+                _shots[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("lantern"), Mathf.Max(light, 0.35f * shot.Dim));
                 _shots[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("warmth"), warmth);
-                // Its pearls, seen in it: a lance (Swordfish Bill), two cores (Mitosis), a five-point star (Starfish
-                // Arm), a whirl (Boomerang Shrimp), a ring of nacre (Pearl Diver's charge).
+                // Its pearls, seen in it: a lance (Piercing), two cores (Split), a ring of nacre (the Charge Rifle's charge).
                 var heading = new Vector3(shot.Velocity.X, 0f, shot.Velocity.Y);
                 float speed = heading.Length();
                 _shots[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("motion"), new Vector4(speed > 1e-3f ? heading.X / speed : 1f, 0f, speed > 1e-3f ? heading.Z / speed : 0f, shot.Pierce ? 1.6f : 0f));
                 _shots[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("twin"), shot.Split ? 1f : 0f);
-                _shots[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("points"), shot.Grow ? 5f : 4f);
-                _shots[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("spin"), shot.Boomerang ? 9f : 1f);
                 _shots[i].SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("pearl"), shot.IsGrenade ? 1f : Mathf.Clamp((shot.Charged - 0.25f) / 0.75f, 0f, 1f));
                 // Grenade Launcher (0.249.0): the shot itself is one of her light bombs, steady violet (its trail,
                 // halo and lamp stay a grenade's).
@@ -1430,29 +1360,29 @@ void fragment() {
                     _shots[i].Scale = Vector3.One;
                     LightMote.SetBomb(_shots[i], _shots[i].Position, 0f);
                 }
-                float strength = Mathf.Clamp(light * 1.4f, 0.35f, 1.2f) * (shot.Explosive ? 1.25f : 1f);
+                float strength = Mathf.Clamp(light * 1.4f, 0.35f, 1.2f);
                 _trails.Feed(shot, _shots[i].Position, warmth, strength, TrailStyle(shot), hue.Lerp(new Color(1f, 0.95f, 0.84f), !tinted ? warmth : warmth * 0.3f));
                 Shed(shot, _shots[i].Position, heading, speed, mote, warmth, light);
 
-                // Its glow in the water: a disc as wide as her shot size, stronger (never wider) as it merges.
+                // Its glow in the water: a disc as wide as her shot size, as strong as its light.
                 float k = Mathf.Clamp(light / MaxLight, 0f, 1.5f);
                 var halo = _halos[i];
                 halo.Visible = true;
                 halo.Position = _shots[i].Position;
                 halo.Scale = Vector3.One * HaloRadius * drawn;
-                halo.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("strength"), Mathf.Min(Mathf.Lerp(HaloMin, HaloMax, Warmth(shot.Bubbles)) * (0.6f + 0.4f * k), HaloMax) * (shot.Explosive ? 1.3f : 1f));
+                halo.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("strength"), Mathf.Min(HaloMin * (0.6f + 0.4f * k), HaloMax));
                 halo.SetInstanceShaderParameter(InkDeep.Game.Fx.SN.Of("color"), hue.Lerp(new Color(1f, 0.95f, 0.84f), !tinted ? warmth : warmth * 0.3f));
                 // Its lantern: the harder it hits, the farther and stronger it shines, on the water round it (the post
                 // pass) and as a real light on the reef.
                 float share = Mathf.Sqrt(Mathf.Max(shot.Damage, 0f) / PlaneCombatTuning.ShotDamage);
                 var lampColour = hue.Lerp(new Color(1f, 0.95f, 0.84f), !tinted ? warmth * 0.6f : warmth * 0.2f);
-                _candidates.Add((shot.Position, GroundStrength * Mathf.Min(k, 1f) * Mathf.Clamp(share, 0.6f, 1.8f) * (shot.Explosive ? 1.3f : 1f),
+                _candidates.Add((shot.Position, GroundStrength * Mathf.Min(k, 1f) * Mathf.Clamp(share, 0.6f, 1.8f),
                     GroundRadius * Mathf.Clamp(share, 0.55f, 2.6f), null));
                 var lamp = _lamps[i];
                 lamp.Visible = true;
                 lamp.Position = _shots[i].Position + Vector3.Up * LampAbove;
                 lamp.OmniRange = LampReach * Mathf.Clamp(share, 0.55f, 2.6f);
-                lamp.LightEnergy = LampEnergy * Mathf.Clamp(share, 0.6f, 1.8f) * ember * shot.Dim * (1f + 0.5f * pulse);
+                lamp.LightEnergy = LampEnergy * Mathf.Clamp(share, 0.6f, 1.8f) * ember * shot.Dim;
                 lamp.LightColor = lampColour;
             }
             else if (shot.BossPearl)
@@ -1491,22 +1421,6 @@ void fragment() {
         else _tracerBatch?.Draw(_paperTracers);
         DrawThrows(world, planar);
         (_seen, _seenNext) = (_seenNext, _seen);
-        foreach (var gone in _merges.Keys.Where(key => !_seen.ContainsKey(key)).ToList()) _merges.Remove(gone);
-        // Firefly Squid's surge lights the swim layer along its way and brightest at its tip.
-        if (world.LightSurge is { } surge)
-            for (int r = 0; r < surge.Rays.Count; r += Mathf.Max(1, surge.Rays.Count / 5))
-            {
-                var ray = surge.Rays[r];
-                for (int k = 1; k < ray.Points.Count; k++)
-                {
-                    var a = ray.Points[k - 1];
-                    var b = ray.Points[k];
-                    float len = System.Numerics.Vector2.Distance(a, b);
-                    for (float d = 2f; d < len; d += 2.5f)
-                        _candidates.Add((a + (b - a) * (d / len), GroundStrength * 0.6f * surge.Power, GroundRadius, HerColor.WeaponTint ?? HerColor.Light));
-                }
-                _candidates.Add((ray.End, GroundStrength * 1.4f * surge.Power, GroundRadius * 1.6f, HerColor.WeaponTint ?? HerColor.Light));
-            }
         // Glowing plants' light round them: a sponge's gold, a lily's violet, a coral's green (PlaneFlora.cs).
         foreach (var f in world.Flora)
             if (f.Light is { Shining: true } l)

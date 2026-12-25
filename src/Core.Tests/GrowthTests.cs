@@ -29,22 +29,6 @@ public class GrowthTests
     }
 
     [Fact]
-    public void Only_the_shot_pearls_are_offered()
-    {
-        Assert.Equal(12, PlaneRun.ShotPearls.Distinct().Count());
-        Assert.Equal(PlaneRun.ShotPearls.Append("maelstrom"), PlaneRun.InPlay);
-        Assert.DoesNotContain("fire_coral", PlaneRun.InPlay);
-        Assert.DoesNotContain("coral_crown", PlaneRun.InPlay);
-        Assert.Contains("grenade_launcher", PlaneRun.InPlay);
-        var run = new PlaneRun(Catalog.Value, new Tuning());
-        foreach (var place in new[] { "treasure", "shop", "secret", "shrine", "boss" })
-            Assert.All(run.Offer(place, Array.Empty<string>()), id => Assert.Contains(id, PlaneRun.ShotPearls));
-        Assert.Contains("triple_tentacle", run.Offer("shop", Array.Empty<string>()));
-        Assert.Contains("mitosis", run.Offer("shop", Array.Empty<string>()));
-        Assert.Equal(13, PlaneRun.InPlay.Select(id => Catalog.Value[id].Pearl!.Icon).Distinct().Count());
-    }
-
-    [Fact]
     public void Specks_lie_on_a_level_and_she_gathers_their_energy()
     {
         var w = World();

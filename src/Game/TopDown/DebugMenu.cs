@@ -404,10 +404,7 @@ public partial class DebugMenu : Control
             _pearlList.AddChild(Caption("No item catalog loaded.", 14, Soft));
             return;
         }
-        var ported = PlaneRun.PortedPearls.Where(_catalog.Contains).Select(id => _catalog[id]).ToList();
-        var rest = _catalog.Items.Where(i => !PlaneRun.PortedPearls.Contains(i.Id)).OrderBy(i => i.Name).ToList();
-        AddSection("On the plane", ported);
-        if (rest.Count > 0) AddSection("Not on the plane yet (may have no effect)", rest);
+        foreach (var family in _catalog.Items.GroupBy(i => i.Family)) AddSection(family.Key.ToString(), family.ToList());
     }
 
     void AddSection(string name, List<ItemDef> items)

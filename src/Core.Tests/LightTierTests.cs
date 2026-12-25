@@ -99,11 +99,10 @@ public class LightTierTests
     }
 
     /// <summary>Her aura's reach and her beam's reach and half-angle after a step with her beam on, at this many lumens gathered.</summary>
-    static (float Aura, float Beam, float Half) Light(float gathered, float shotSize = 1f)
+    static (float Aura, float Beam, float Half) Light(float gathered)
     {
         var w = World();
         w.Run.Gathered = gathered;
-        if (shotSize != 1f) w.Run.Loadout.Stats[Stat.ShotSize] = shotSize;
         w.Step(new PlaneInput { Beam = true, Aim = Vector2.UnitX });
         return (w.Aura.Range, w.Beam.Range, w.Beam.HalfAngle);
     }
@@ -118,15 +117,6 @@ public class LightTierTests
         Assert.True(half1 > half0, $"wider ({half0} -> {half1})");
         var (_, _, half6) = Light(14f);
         Assert.True(half6 > half1, $"wider still at the top ({half1} -> {half6})");
-    }
-
-    [Fact]
-    public void The_tier_never_widens_the_beam_past_its_cap()
-    {
-        // (A shot size that already sets her beam at its widest.)
-        var (_, _, capped0) = Light(0f, shotSize: 4f);
-        var (_, _, capped6) = Light(14f, shotSize: 4f);
-        Assert.Equal(capped0, capped6, 5);
     }
 
     [Fact]

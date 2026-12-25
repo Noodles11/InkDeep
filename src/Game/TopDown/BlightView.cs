@@ -319,7 +319,6 @@ public partial class BlightView : Node3D
                 break;
             }
             case PlaneEventType.FishStruck:
-            case PlaneEventType.MurkShotBurst:
             {
                 // Struck in the air, it bursts like a water balloon: a quick spray of ink droplets flung out all round
                 // (mostly on along its flight), a puff of violet mist, and nothing left behind.

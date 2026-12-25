@@ -88,16 +88,16 @@ public class PearlModifierTests
     [Fact]
     public void The_odds_follow_her_luck_and_more_of_it_never_makes_a_find_worse()
     {
-        for (int luck = 0; luck <= 7; luck++)
+        for (int luck = 0; luck <= 5; luck++)
         {
             var rolls = Enumerable.Range(0, 20000).Select(i => LuckTuning.ClassOf(new Rng((ulong)i).NextFloat(), luck)).ToList();
             Assert.Equal(LuckTuning.Rare[luck], rolls.Count(c => c == PearlClass.Rare) / 20000f, 0.02f);
             Assert.Equal(LuckTuning.Legendary[luck], rolls.Count(c => c == PearlClass.Legendary) / 20000f, 0.02f);
         }
         for (float roll = 0f; roll < 1f; roll += 0.001f)
-            for (int luck = 0; luck < 7; luck++)
+            for (int luck = 0; luck < 5; luck++)
                 Assert.True(LuckTuning.ClassOf(roll, luck + 1) >= LuckTuning.ClassOf(roll, luck));
-        Assert.Equal(LuckTuning.ClassOf(0.5f, 7), LuckTuning.ClassOf(0.5f, 40));
+        Assert.Equal(LuckTuning.ClassOf(0.5f, 5), LuckTuning.ClassOf(0.5f, 40));
     }
 
     [Fact]
@@ -133,16 +133,7 @@ public class PearlModifierTests
         run.Add("hammerhead");
         Assert.Equal(new[] { "hammerhead:double_load" }, run.Items);
         // No other lies beside one that lies about.
-        Assert.DoesNotContain("deep_lens", run.Offer("treasure", new[] { "deep_lens:far_sight" }));
-    }
-
-    [Fact]
-    public void Each_copy_of_a_stacking_pearl_has_its_own_modifier()
-    {
-        var run = Run("cannonball:dense_core", "cannonball:leviathans_weight", "cannonball");
-        Assert.Equal(3, run.Loadout.Count("cannonball"));
-        Assert.Equal(1.1f, run.Loadout.Boosted(Boost.Damage), 4);
-        Assert.Equal(4f, World("mirror_scale:pinball").Run.Loadout.Boosted(Boost.Bounces) + 1f);
+        Assert.DoesNotContain("longshot_lens", run.Offer("treasure", new[] { "longshot_lens:far_sight" }));
     }
 
     [Fact]
@@ -156,6 +147,22 @@ public class PearlModifierTests
     }
 
     [Fact]
+    public void Shot_pearls_leave_her_beam_alone()
+    {
+        (float Range, float Half, int Rays, float Behind) Lit(params string[] pearls)
+        {
+            var w = World(pearls);
+            Target(w, 4f);
+            var behind = Target(w, 7f);
+            for (int i = 0; i < 20; i++) w.Step(new PlaneInput { Aim = Vector2.UnitX, Beam = true });
+            return (w.Beam.Range, w.Beam.HalfAngle, w.HerBeams.Count(b => b.Beam.Shining), Vector2.Distance(w.Player.Position, w.BeamStop(w.Beam)));
+        }
+        var plain = Lit();
+        foreach (var item in Catalog.Value.Items.Where(i => i.Family == PearlFamily.Shots))
+            Assert.Equal(plain, Lit(item.Id));
+    }
+
+    [Fact]
     public void Named_combinations_take_a_pearl_of_any_class()
     {
         Assert.True(Run("pearl_diver:half_a_breath", "pistol_shrimp:great_bang").Loadout.Has("depth_charge"));
@@ -165,7 +172,7 @@ public class PearlModifierTests
     [Fact]
     public void A_modifier_leaves_her_beam_and_her_stats_alone()
     {
-        foreach (string id in PlaneRun.ShotPearls)
+        foreach (string id in PlaneRun.InPlay)
         {
             var plain = Run(id).Loadout;
             foreach (var m in Catalog.Value[id].Modifiers)
@@ -467,11 +474,11 @@ public class PearlModifierTests
     }
 
     [Theory]
-    [InlineData("deep_lens", 1f, 1.6f)]
-    [InlineData("deep_lens:deep_lens", 1f, 1.9f)]
-    [InlineData("deep_lens:far_sight", 1f, 2.6f)]
-    [InlineData("deep_lens:near_lens", 1.2f, 1.6f)]
-    [InlineData("deep_lens:instant_focus", 1.6f, 1.6f)]
+    [InlineData("longshot_lens", 1f, 1.6f)]
+    [InlineData("longshot_lens:spyglass", 1f, 1.9f)]
+    [InlineData("longshot_lens:far_sight", 1f, 2.6f)]
+    [InlineData("longshot_lens:near_lens", 1.2f, 1.6f)]
+    [InlineData("longshot_lens:instant_focus", 1.6f, 1.6f)]
     public void The_lens(string pearl, float start, float most)
     {
         var (shots, cost) = Volley(World(pearl));
@@ -547,7 +554,7 @@ public class PearlModifierTests
     [Theory]
     [InlineData("pistol_shrimp", "pistol_shrimp:collapse")]
     [InlineData("swordfish_bill", "swordfish_bill:heartseeker")]
-    [InlineData("deep_lens", "deep_lens:far_sight")]
+    [InlineData("longshot_lens", "longshot_lens:far_sight")]
     [InlineData("hammerhead", "hammerhead:double_load")]
     public void A_grenade_takes_the_modifiers_of_her_other_pearls(string plain, string better)
     {

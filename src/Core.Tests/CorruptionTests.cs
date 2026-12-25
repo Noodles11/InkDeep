@@ -117,11 +117,10 @@ public class CorruptionTests
     {
         var w = Level(p => TestLevels.General(p) && !p.HasBoss && p.Id.Level > 1);
         Quiet(w);
-        w.Run.Loadout.Stats[Stat.Knockback] = 6f;
         var m = new Murkling { Position = w.Player.Position + new Vector2(0f, -3f), Bud = 0f };
         m.Corruption.Max = m.Corruption.Value = 1e6f;
         w.Murklings.Add(m);
-        for (int i = 0; i < 3; i++) { var s = Light(m.Position, 400f); s.Knock = 12f; w.Shots.Add(s); }
+        for (int i = 0; i < 3; i++) { var s = Light(m.Position, 400f); s.Knock = 72f; w.Shots.Add(s); }
         w.Step(default);
         Assert.True(m.Knock.Length() > 1f);
         Assert.True(m.Knock.Length() <= KnockTuning.Fastest + 1e-3f, $"knock {m.Knock.Length()}");
@@ -480,45 +479,6 @@ public class CorruptionTests
     }
 
     [Fact]
-    public void AStarburstShotBurstsIntoLightThatCleansesAndStrikesTheCorrupted()
-    {
-        var w = Level(p => TestLevels.General(p) && !p.HasBoss && p.Id.Level > 1);
-        Quiet(w);
-        var field = w.Corruption!;
-        int cell = Enumerable.Range(0, field.Density.Length).First(i => field.Density[i] > 0.8f && w.Clear(CellAt(i), 1.5f)
-            && Vector2.Distance(CellAt(i), w.Player.Position) > 6f);
-        var at = CellAt(cell);
-        var near = new Murkling { Position = at + new Vector2(1.2f, 0f), Bud = 0f };
-        w.Murklings.Add(near);
-        // A burst where the shot goes out: no direct hit, but its light floods round it.
-        w.Shots.Add(new PlaneShot { Position = at, Line = at, Velocity = Vector2.UnitX * 0.01f, Life = 1f, FromPlayer = true, Damage = 10f, Explosive = true, Range = 1f, Traveled = 2f, Hover = 0.1f, Rest = 0.1f });
-        w.Step(default);
-        Assert.Contains(w.Events, e => e.Type == PlaneEventType.LightBurst);
-        Assert.True(near.Corruption.Value < near.Corruption.Max);
-        Assert.True(field.At(at) < 0.3f);
-    }
-
-    [Fact]
-    public void NonUniquePearlsStackAndStayOfferedUniqueOnesDoNot()
-    {
-        var run = new PlaneRun(Catalog.Value, new Tuning());
-        run.Add("mirror_scale");
-        run.Add("swordfish_bill");
-        // Mirror Scale may come again, less likely; Swordfish Bill (unique) may not.
-        Assert.True(run.CanOffer("mirror_scale"));
-        Assert.False(run.CanOffer("swordfish_bill"));
-        Assert.True(run.OfferWeight("mirror_scale") < run.OfferWeight("anglerfish_lure"));
-        // A second Mirror Scale adds its stack: one more bounce, not two.
-        run.Add("mirror_scale");
-        Assert.Equal(2, run.Loadout.Shot.Bounces);
-        Assert.Equal(2, run.Loadout.Count("mirror_scale"));
-        // A whole extra Shark Tooth stacks its damage.
-        float one = Loadout.Build(Catalog.Value, new[] { "shark_tooth" }, new Tuning()).Stats.Damage;
-        float two = Loadout.Build(Catalog.Value, new[] { "shark_tooth", "shark_tooth" }, new Tuning()).Stats.Damage;
-        Assert.Equal(one + 0.5f, two, 3);
-    }
-
-    [Fact]
     public void TheClamIsHurtOnlyThroughHerOpenPearlAndItsBurstWashesTheArenaClean()
     {
         var w = World(TestLevels.Get(new LevelId(1, 2, LevelPlan.BossLevel(TestLevels.Seed, 1, 2))));
@@ -741,13 +701,8 @@ public class CorruptionTests
         // Her light passes a throw by.
         var shot = new MurkShot { Position = w.Player.Position + dir * 4f, Velocity = -dir * BlightTuning.ThrowSpeed };
         w.MurkShots.Add(shot);
-        bool burst = false;
-        for (int i = 0; i < 30 && !burst; i++)
-        {
-            w.Step(new PlaneInput { Aim = dir, Fire = true });
-            burst = w.Events.Any(e => e.Type == PlaneEventType.MurkShotBurst);
-        }
-        Assert.False(burst);
+        for (int i = 0; i < 8; i++) w.Step(new PlaneInput { Aim = dir, Fire = true });
+        Assert.Contains(shot, w.MurkShots);
     }
 
     [Fact]
@@ -890,22 +845,6 @@ public class CorruptionTests
         Assert.Equal(0f, m.Matter);
         Assert.Equal(0f, w.Corruption.Held);
         Assert.True(w.Corruption.Total <= total + 1e-3f);
-    }
-
-    [Fact]
-    public void ALightBurstFreeingAPrimeLetsItBreakApartWithoutUpsettingTheStep()
-    {
-        var w = Level(p => TestLevels.General(p) && !p.HasBoss && p.Id.Level > 1);
-        Quiet(w);
-        var m = BudAt(w, PrimeSpot(w, 12f), prime: true)!;
-        for (int i = 0; i < (int)(BlightTuning.PrimeBud * 60f) + 2; i++) w.Step(default);
-        // A Starburst bubble popping on it with more than its whole meter of light.
-        var shot = Light(m.Position, m.Corruption.Max * 4f);
-        shot.Explosive = true;
-        w.Shots.Add(shot);
-        w.Step(default);
-        Assert.False(m.Alive);
-        Assert.Equal(3, w.Murklings.Count(x => x.Alive && !x.Prime));
     }
 
     [Fact]

@@ -6,11 +6,10 @@ using System.Text.Json.Serialization;
 
 namespace InkDeep.Core.Items;
 
-/// <summary>All items, synergies and transformations, loaded from data/items.json.</summary>
+/// <summary>All pearls and synergies, loaded from data/items.json.</summary>
 public sealed class ItemCatalog
 {
-    public static readonly string[] KnownPools = { "treasure", "shop", "boss", "secret", "siren", "whale", "crab", "curse", "goldenClam", "start" };
-    public static readonly string[] KnownTags = { "tentacle", "glow", "predator", "coral", "galleon" };
+    public static readonly string[] KnownPools = { "treasure", "shop", "boss", "crab", "start" };
 
     public static readonly JsonSerializerOptions Json = new()
     {
@@ -28,7 +27,6 @@ public sealed class ItemCatalog
         public int Version { get; set; }
         public List<ItemDef> Items { get; set; } = new();
         public List<SynergyDef> Synergies { get; set; } = new();
-        public List<TransformationDef> Transformations { get; set; } = new();
     }
 
     readonly Dictionary<string, ItemDef> _byId;
@@ -38,8 +36,6 @@ public sealed class ItemCatalog
         Version = model.Version;
         Items = model.Items;
         Synergies = model.Synergies;
-        Transformations = model.Transformations;
-        // Every pearl looks like what it does.
         foreach (var item in Items) item.Pearl = PearlKey.Look(item);
         _byId = Items.ToDictionary(i => i.Id);
         // (Each pearl with each of its modifiers too, by its key: "hammerhead:double_load".)
@@ -50,7 +46,6 @@ public sealed class ItemCatalog
     public int Version { get; }
     public IReadOnlyList<ItemDef> Items { get; }
     public IReadOnlyList<SynergyDef> Synergies { get; }
-    public IReadOnlyList<TransformationDef> Transformations { get; }
 
     public ItemDef this[string id] => _byId.TryGetValue(id, out var item) ? item : throw new KeyNotFoundException($"Unknown item '{id}'");
 
@@ -82,10 +77,7 @@ public sealed class ItemCatalog
             if (item.Pools.Count == 0) problems.Add($"{who} is in no pool");
             foreach (var pool in item.Pools)
                 if (!KnownPools.Contains(pool)) problems.Add($"{who} uses unknown pool '{pool}'");
-            foreach (var tag in item.Tags)
-                if (!KnownTags.Contains(tag)) problems.Add($"{who} uses unknown tag '{tag}'");
-            if (item.Kind == ItemKind.Active && (item.Active is null || item.Active.Recharge <= 0f))
-                problems.Add($"{who} is active but has no recharge time");
+            if (item.Kind == ItemKind.Active && item.Active is null) problems.Add($"{who} is active but does nothing");
             if (item.Kind == ItemKind.Passive && item.Active is not null)
                 problems.Add($"{who} is passive but defines an active effect");
             if (item.Id.Contains(':')) problems.Add($"{who} has a ':' in its id");
@@ -93,21 +85,13 @@ public sealed class ItemCatalog
             foreach (var modifier in item.Modifiers)
                 if (modifier.Id == "" || modifier.Name == "" || modifier.Class == PearlClass.Common || modifier.Boosts.Count == 0)
                     problems.Add($"{who} modifier '{modifier.Id}' needs an id, a name, a class above common and a boost");
-            // Its look follows what it does (PearlKey): it must do something the key has a colour for.
-            if (PearlKey.Parts(item).Count == 0) problems.Add($"{who} does nothing the pearl colour key knows (PearlKey)");
+            if (!PearlKey.Knows(item.Id)) problems.Add($"{who} has no look (PearlKey)");
         }
         foreach (var s in m.Synergies)
         {
-            if (s.Requires.Count + s.AnyCount < 2) problems.Add($"synergy '{s.Id}' needs at least two items");
-            if (s.AnyCount > s.RequiresAny.Count) problems.Add($"synergy '{s.Id}' needs more of its any-list than it lists");
+            if (s.Requires.Count < 2) problems.Add($"synergy '{s.Id}' needs at least two items");
             foreach (var r in s.Requires)
                 if (!ids.Contains(r)) problems.Add($"synergy '{s.Id}' requires unknown item '{r}'");
-        }
-        foreach (var t in m.Transformations)
-        {
-            if (!KnownTags.Contains(t.Tag)) problems.Add($"transformation '{t.Id}' uses unknown tag '{t.Tag}'");
-            int carriers = m.Items.Count(i => i.Tags.Contains(t.Tag));
-            if (carriers < t.Count) problems.Add($"transformation '{t.Id}' needs {t.Count} '{t.Tag}' items but only {carriers} exist");
         }
         return problems;
     }

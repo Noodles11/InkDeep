@@ -36,14 +36,14 @@ public partial class SeaPediaCard : PanelContainer
     }
 
     /// <summary>
-    /// Every collectible shot pearl, grouped by the kind of shot effect it has.
+    /// Every collectible pearl, by family.
     /// </summary>
     public static IReadOnlyList<string> PearlsInPlay(ItemCatalog? catalog)
     {
         var all = PlaneRun.InPlay;
         if (catalog is null) return all;
-        return all.Select((id, i) => (id, i, kind: catalog.TryGet(id, out var item) ? PearlWords.Kind(item) : PearlKind.Stat))
-            .OrderBy(x => x.kind).ThenBy(x => x.i).Select(x => x.id).ToList();
+        return all.Select((id, i) => (id, i, family: catalog.TryGet(id, out var item) ? item.Family : default))
+            .OrderBy(x => x.family).ThenBy(x => x.i).Select(x => x.id).ToList();
     }
 
     public static int PearlsFound(Profile p) => PlaneRun.InPlay.Count(id => p.SeenItems.Contains(id));
@@ -237,14 +237,13 @@ public partial class SeaPediaCard : PanelContainer
         }
         names.AddChild(TitleStyle.Text(item.Name, 30, DrawerStyle.Text, TitleStyle.Display));
         names.AddChild(Wrapped(item.Tagline, 16, DrawerStyle.Soft, width: 230f));
-        // Its kind in her light's grammar (PearlWords).
-        names.AddChild(Chip(PearlWords.Name(PearlWords.Kind(item)).ToUpperInvariant(), DrawerStyle.Gold, DrawerStyle.OnGold));
+        names.AddChild(Chip(item.Family.ToString().ToUpperInvariant(), DrawerStyle.Gold, DrawerStyle.OnGold));
         if (state == Known.Seen) names.AddChild(Chip("SEEN, NOT TAKEN", DrawerStyle.TileHover, DrawerStyle.Soft));
-        foreach (string line in ItemCaption.Describe(item)) _detail.AddChild(Wrapped(line, 16, DrawerStyle.Text, TitleStyle.BodyBold));
+        _detail.AddChild(Wrapped(ItemCaption.Describe(item), 16, DrawerStyle.Text, TitleStyle.BodyBold));
         // The modifiers a Rare or a Legendary one may be found with.
         foreach (var m in item.Modifiers)
             _detail.AddChild(Wrapped($"{m.Class} · {m.Name}: {ItemCaption.Modifier(m)}", 14, m.Class == PearlClass.Legendary ? DrawerStyle.Gold : DrawerStyle.Text));
-        _detail.AddChild(Wrapped("Found in: " + (PlaneRun.StartingPearls.Contains(id) ? "every run's start" : string.Join(", ", item.Pools.Select(PearlWords.Pool))), 14, DrawerStyle.Soft));
+        _detail.AddChild(Wrapped("Found in: " + string.Join(", ", item.Pools.Select(PearlWords.Pool)), 14, DrawerStyle.Soft));
         _detail.AddChild(new HSeparator());
         var r = _profile.Pearls.GetValueOrDefault(id) ?? new PearlRecord();
         _detail.AddChild(Record(("Absorbed", r.Absorbed.ToString("N0")), ("Runs it was in", r.Runs.ToString("N0")),

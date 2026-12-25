@@ -83,28 +83,4 @@ public class NoGlowTests
         else Assert.Equal(hp, m.Corruption.Value);
     }
 
-    [Fact]
-    public void The_lamps_coloured_afterlight_stays_visible_without_burning()
-    {
-        var w = World(glow: false, beamBurn: 0f);
-        w.Run.Add("fire_coral");
-        w.Run.Add("bubble_coral");
-        var at = w.Map.Start.Position;
-        var m = w.DebugBud(at + Vector2.UnitX * 3f, prime: false);
-        m.Bud = 0f;
-        float hp = m.Corruption.Value;
-        for (int i = 0; i < 20; i++) Hold(w, at, new PlaneInput { Beam = true, Aim = Vector2.UnitX });
-        Assert.True(w.BeamOnMob);
-        Assert.Equal(hp, m.Corruption.Value);
-
-        var pool = w.Pools[^1];
-        Assert.Equal(LightHue.Red, pool.Hue);
-        for (int i = 0; i < 20; i++)
-        {
-            m.Position = pool.At;
-            Hold(w, at, default);
-        }
-        Assert.True(w.PoolSees(m.Position, m.Radius));
-        Assert.Equal(hp, m.Corruption.Value);
-    }
 }

@@ -819,7 +819,7 @@ public sealed partial class PlaneWorld
     {
         var target = boss.Spec.Sense switch
         {
-            // (In her Ink Cloud it aims where it last felt her.)
+            // (While she is hidden, where it last felt her.)
             BossSense.Water => Unseen ? boss.Heard : Player.Position,
             BossSense.Vibration => boss.Heard,
             _ => from + boss.Facing,

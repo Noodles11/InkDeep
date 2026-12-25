@@ -242,7 +242,6 @@ it was:
 
 - It fades over 1 s *(tune)*.
 - Touching it gives her `CoreLight` HP *(tune: 4 for a murkling, 20 for a prime)*, never past her max.
-- The Remora Sucker (magnet) widens how far she gathers cores from, and shells too.
 - It looks like every other lumen (0.237.0): one dormant murkling's gold core, never red, whatever the murkling was.
 - A ruby murkling's core settles and stays till taken, and is gathered as a loose lumen is (0.291.0): within 2.6 m it
   drifts to her while she has room to carry it, and taking it flashes and shines as a lumen does. In her beam it beats
@@ -252,43 +251,8 @@ This is freeing, not killing: the light was hers or the reef's, and it comes bac
 
 ## 5. Pearls
 
-The catalog stays (`data/items.json`, `ItemCatalog`, `Loadout`). 43 pearls change her shots (by a stat or by the
-shape of a shot), and 20 synergies are built on them.
-
-**Her beam is her one attack.** Her shots are off in the game (`PlaneOptions.Shots`; the sim still has them, for its
-tests and for what may yet be built on them), and there is no shoot button. So a pearl that works only on her shots
-(marked **Shot** below) does nothing for now, till it is carried over to the beam or taken out of the pools; the ones
-marked **Beam** or **Beam too** work as written.
-
-### 5.1 Each shot pearl (built)
-
-| Pearl | What it does now | Proposed |
-|---|---|---|
-| Coral Crown, Glass Squid, Shark Tooth, Abyssal Glow, Pufferfish Pout, Cannonball; Neon Rave, Shark Mode, Pirate | + damage | **Beam too**: the beam burns faster by the same stat (it already does). |
-| Whale Lung, Cuttlebone | + range | **Beam too**: the beam reaches farther (× √ of the range stat). |
-| Whale Lung, Cannonball | + shot size | **Beam too**: the beam's cone widens (× √ of the size stat, at most 35°). |
-| Sunbeam | her shot is a laser | **Beam**: the Lance (§16). Its shot laser goes. |
-| Nautilus Spiral; Lighthouse (Sunbeam + Nautilus Spiral) | shots spiral; the laser sweeps a spiral | **Beam**: Orbit, a fainter beam turning round her; Lighthouse makes it a full Lance (§16). |
-| Electric Eel Tail | shots chain to 2 more foes | **Beam too**: what the beam burns arcs its burn to the 2 nearest corrupted within 4 m, at half the rate. |
-| Rear Fin | a shot out of her back too | **Beam too**: a second beam behind her at half its strength (a murkling sees it too). |
-| Giant Squid Eye | a chance per hit (crit) | **Beam too**: rolled once a second for each creature the beam keeps burning. (Frost Kelp and Fire Coral are her colours, §10.) |
-| Anglerfish Lure | shots home | **Shot, and the decoy**: her shots still home, and a shot of hers left hanging shines 2.5 × as bright and can be drunk: murklings go for it instead of her. (Will-o'-Wisp keeps working.) |
-| Plankton Swarm, Triple Tentacle, Double Helix, Hammerhead, Kraken Form | more shots, patterns | **Beam**: her beam splits into rays (docs/proposals/BEAM-PEARLS-PLAN.md) |
-| Squid Ink Espresso, Plankton Swarm | fire rate | **Beam**: its tick rate (docs/proposals/BEAM-PEARLS-PLAN.md) |
-| Cuttlebone; Pufferfish Pout, Cannonball (drawbacks) | shot speed | **Beam**: its carry, the light kept far out |
-| Nautilus Spiral, Mirror Scale, Swordfish Bill, Ghost Jelly, Mitosis, Boomerang Shrimp, Starfish Arm, Sardine Run | the shot's path or body | **Shot** |
-| Pearl Diver, Starburst Gland | a charged pearl; a burst where it pops | **Shot** |
-| Cannonball, Captain's Hook | knockback | **Beam**: light pressure, pushing what is in it away |
-| Bubble Gland, Anemone Pump, Bubble Coral | the shots' reserve and hover | **Shot**; on her light, fireflies (§15) and Linger (§13) |
-| Diver's Watch | enemy throws slower | unchanged (not hers) |
-| The constellations (Pinball Storm, Pearl Necklace, Will-o'-Wisp, String of Pearls, Depth Charge, Supernova, Cathedral, Hall of Mirrors, Aurora, Lighthouse) | words meeting | **Beam**: §11–§16 |
-
-The new effects go on existing pearls:
-
-- The Anglerfish Lure is the **decoy** (above).
-- The Remora Sucker is the **magnet** for cores (built).
-- The Brass Compass and the Sea Chart Nautilus between them are the **cartographer**, showing the graph (§6.3).
-- The Coral Polyp stays the slow mend of her light.
+Her pearls come in four families that do not overlap (0.436.0, [PEARLS.md](PEARLS.md)): Shots change her shots and
+never her beam, Optics her beam, Biology her body, and Active ones are used by hand.
 
 ### 5.2 One light rule per folk boss (built)
 
@@ -359,8 +323,7 @@ inside a reef (a secret, a shop, a shell cache, a Crab Deal on one reef of a dep
   nearest shows through it, and she dives into whichever she is over.
 - **The chart**: the pause menu's Chart tab (`ChartView`) shows the depth she is in and the next depth's first row: the
   reefs she has been on, filled; the one she is on, ringed in gold; the reefs she can see (every hole's reef of a reef
-  she has been on, and down to one row below her, two more for each cartographer pearl: Sea Chart Nautilus, Brass
-  Compass), in their kind's colour; the rest unknown.
+  she has been on, and down to one row below her), in their kind's colour; the rest unknown.
 
 ### 6.4 In the code
 
@@ -436,188 +399,15 @@ below it (`Stamp`, the stamp seeds), which the levels no longer shared. The rest
 
 Each stage ends with the build, the tests and a play check in the game, and is committed on its own.
 
-## 10. Her light's colours (built)
+## 10. Her light's colours
 
-The first words of the light grammar (docs/proposals/LIGHT-GRAMMAR.md §5). Three pearls tint her light
-(`ShotSpec.Ember`, `Bloom`, `Frost`; `PlaneColour.cs`, `ColourTuning`), each copy deepening its tint:
+Her light is her own gold, tinted by the lumens she has gathered (GAME.md §8, "Lumen colours"). The pearls that gave her
+beam colours, rhythms, echoes and fireflies, and the lantern forms (§10 and §12–§16 until 0.435.0), are gone since 0.436.0.
 
-| Pearl | Colour | What it does to the corrupted it lights |
-|---|---|---|
-| Fire Coral | **ember** (red) | keeps burning 2.5 s after the light has left it (+1.5 s a copy) |
-| Glowing Moss | **bloom** (green) | ink and ash clear ×2 as fast in it (+0.5 a copy); a murkling it frees leaves ×1.5 the light (+0.5 a copy) |
-| Frost Kelp | **frost** (blue) | slows the longer it is lit (up to 85%), standing still after 2 s (sooner with copies); thaws over 1.5 s out of it |
+## 11. Her light's paths
 
-- **Dealt across her rays** (`PlaneWorld.DealHues`): one ray takes all her colours mixed; a split beam deals them in
-  turn from its left (Triple Tentacle with ember and frost: ember, frost, ember), Kraken Form's rays round her after
-  it. Rear Fin's and the turning beam (Orbit, Lighthouse) take them all.
-- **Mixed on the creature, as light mixes** (`ApplyColour`): the colours of every ray lighting it, of the prism
-  stones each passed through, and of a charge stone lit in colour near it. A mix does what its colours do, and more:
-
-  | Mix | Also |
-  |---|---|
-  | **sunfire** (ember + bloom, gold) | what it frees bursts in a ring of her light 3 m wide (a light burst of one shot's damage) |
-  | **shatter** (ember + frost, magenta) | a creature frost has stilled takes the ember all at once: a burst of steam 2.5 m wide (two shots' damage), its chill gone |
-  | **lull** (bloom + frost, cyan) | it forgets her (it does not see her) while lit and 1.5 s after |
-  | **daybreak** (all three, white) | all of the above, and her burn × 1.5 |
-
-- **Charge stones**: charged by coloured light, a stone glows in that colour and lends it to what is in its light
-  (`ChargeStone.Lent`): a lamp of ember, a pool of frost.
-- **Named when they meet** (synergies, with the banner): Shatter, Sunfire, Lull, Daybreak.
-- **Not on bosses**: a boss takes no colours. Frost stills the creatures a dazzle holds (murklings, Inkwardens,
-  Hearthguards) and slows murklings; the rooted and leaping creatures it only marks.
-- **Drawn** (`LightColour`): each ray's haze, its spotlight and her light on the reef in its colour (thicker, so it
-  shows); what it burns lit on its side facing the light in the ray's colours (docs/ADVENTURE.md §8), a murkling
-  faintly kindled at its rim in the colour on it, frosted and glinting as frost stills it; shatter a burst of steam
-  and a snap, sunfire a ring of light and a chime; a charge stone lit in colour glows in it.
-- **No motes** (since 0.286.0): a coloured ray no longer carries its colour's motes (ember sparks, frost snowflakes and
-  mist, bloom spores and leaves). They drifted on in the water for 1-2 s after the beam had swept on, an afterimage of
-  it, and cost particles every frame; the ray's colour shows in its haze and on what it lights.
-- Tests: `ColourTests`.
-
-## 11. Her light's paths on rock (built)
-
-The light grammar's second words (docs/proposals/LIGHT-GRAMMAR.md §4). Where a ray of hers lands on rock, a path pearl
-gives it new rays born there (`PlanePaths.cs`, `PathTuning`): real rays of hers (in `HerBeams`) that burn, reveal,
-carry her colours (the ray's), charge stones and strike seals. **Light is
-conserved**: a born ray's worth is a share of the light its ray had left where it landed (its falloff there against
-her bell's), so a lattice is wider and cleverer, never simply more.
-
-| Pearl | Word | Where her light lands on rock |
-|---|---|---|
-| Mirror Scale | **Bounce** | it reflects off the rock as a mirror would (off a seal or a pot, straight back), 60% of its light, 60% of its reach; each copy one more bounce |
-| Mitosis | **Fork** | two short rays fork off it, 70° apart either side of the way a mirror would send it, 30% of its light each, 40% of its reach, narrower |
-| Boomerang Shrimp | **Return** | it comes back along its own way to where it left, 50% of its light: what stands in it is lit from both sides (×1.5 between her and the wall) |
-| Ghost Jelly | **Ghost** | through a wall of the reef up to 3 m thick (not a seal, not a pot) it goes on beyond, 50% as strong; a wall it passes through is not landed on |
-
-- **One line, each word once**: a born ray takes the other words where it lands, never its own again; Bounce as many
-  times as she has Mirror Scales; a Return's ray takes none. At most 24 born rays at once.
-- **Met by rule**: Ghost decides first whether the rock counts; Bounce, Fork and Return then all act at once.
-- **Named when they meet** (synergies, with the banner): **Cathedral** (Mirror Scale + Mitosis: every bounce forks, a
-  lattice of light) and **Hall of Mirrors** (Boomerang Shrimp + Mirror Scale: light caught between walls).
-- **Drawn** (`BeamView`): each born ray a soft cone of her light's haze in its colour, without the shadow grid her own
-  beams cast, ending at the rock its axis meets, drawn by the square root of its worth so even a faint one shows; a
-  glint of light where it was born (a ghost's where it went into the rock). `--dbg-paths` aims her at a wall to see it.
-  In the water (`reef_beam_light`, 0.300.0) born rays are lit apart from hers: fainter (a soft-summed glow, about half
-  of her beam's), their edges crisp as hers (0.301.0: only the last fifth of their width fades), crossing rays summed
-  softly (a little brighter, no hard step), and none shows where her own beam lights the water: hers covers them.
-  In the Lantern Passage look it is shaded as her own beam is (its colour, falloff and fade from where it starts), never
-  with the passage lighting her other rays use (0.228.0).
-- Her shots (a charged pearl, the surge) keep their own older paths (bounces, splits, the boomerang loop).
-- Tests: `PathTests`.
-
-## 12. Her light's rhythms (built)
-
-The light grammar's third words (docs/proposals/LIGHT-GRAMMAR.md §6): what happens while she holds her beam
-(`PlaneRhythm.cs`, `RhythmTuning`). They scale what her own beam and its rays burn (`RhythmBurn`, in `HerBeams`), and
-so what the rays born of them carry; Rear Fin's and the turning beam keep their own.
-
-| Pearl | Word | While her beam is held |
-|---|---|---|
-| Pearl Diver | **Focus** | Held steady (turning under 30° a second), it builds over 1.5 s to burn ×3, its cone narrowing to 45% of its width. Swung faster, it loses it four times as fast; let go, it is gone. A chime at full focus. |
-| Sardine Run | **Spin-up** | Held without a break, it builds to burn ×1.8 after 3 s; let go, it spins down over 0.6 s. (It no longer narrows nor weakens her beam.) |
-| Pistol Shrimp Claw | **Snap** | While her beam's axis ends on a creature's body, every 0.8 s a snap of light bursts there: 2.5 m wide, 1.5 shots' burn, pushing what it catches back from her. |
-| Glow Burst *(active)* | **Pulse** | For 5 s her beam beats twice a second, each beat ×2 at its peak, fading to its next; recharges in 10 s. |
-
-- **Named when they meet** (synergies, with the banner): **Pearl Necklace** (Pearl Diver + Mitosis: at full focus her
-  beam's tip opens into a ring of 8 short rays, 12% of the light left there each), **Depth Charge** (Pistol Shrimp +
-  Pearl Diver: at full focus the snap is twice as wide and half again as strong), **String of Pearls** (Sardine Run +
-  Pearl Diver: spun right up, a swing does not break her focus).
-- **Drawn** (`BeamView`): focus turns her own beam's haze and spotlight toward a white-hot thread as it narrows (×1.9
-  bright at full focus); spin-up thickens the haze (×1.6 spun up); the pulse flashes it on each beat (×2.2); a snap is
-  the bang's shockwave, snap and shake (as Depth Charge's, bigger).
-- Her shots (when on) keep the old charged pearl, stream and bang.
-- Tests: `RhythmTests`.
-
-## 13. Her light's paths in the open (built)
-
-The light grammar's fourth words (docs/proposals/LIGHT-GRAMMAR.md §4, step 4): what her rays do on their way and
-where they end (`PlaneOpenPaths.cs`, `OpenPathTuning`). They act on her own beam's rays (not Rear Fin's, the turning beam's,
-nor the rays born on rock).
-
-| Pearl | Word | What her light does |
-|---|---|---|
-| Anglerfish Lure | **Lean** | Each ray turns toward the nearest corrupted creature within its reach and near its cone (in sight), up to 10° off her aim, easing at 90° a second. |
-| Starfish Arm | **Flare** | Each ray widens along its length, half as wide again at its reach: a trumpet (`LightEmitter.Flare`, `HalfAt`). |
-| Bubble Coral | **Linger** | Where each ray ends (rock, a body, its reach), a pool of her light 0.8 m wide stays 2.5 s, burning on at 35% of what her light burned there, in its colours, fading; laid at least 0.55 m apart, so a sweep paints a trail. A creature in a pool shows, burns and takes its colours. At most 90 pools. |
-| Electric Eel Tail | **Arc** | Arcs off what any light of hers burns (§5.1), the rays born on rock too; now offered. |
-
-- **Named when they meet** (synergies, with the banner): **Will-o'-Wisp** (Ghost Jelly + Anglerfish Lure: it leans
-  twice as far, toward creatures behind rock too), **Pinball Storm** (Mirror Scale + Electric Eel Tail: each glint
-  where her light bounced arcs to the nearest creature within the arcs' reach), **Aurora** (Bubble Coral and any two
-  colour pearls, the first synergy to need "any two of": her pools hang twice as long, overlapping in their colours).
-- **Drawn** (`BeamView`): a leaning ray simply points where it turned (the cone stays straight); a flaring one's haze,
-  hull and shadow grid open into a trumpet (her_beam_volume's `flare`); pools are soft discs of her light on the water
-  in their colours, swelling as they are laid, fading out (larger and brighter under Aurora); arcs as before.
-- Bubble Coral's old shot effects (hover, merging) stay on it for her shots (off in the game) and are not captioned.
-- Tests: `OpenPathTests`.
-
-## 14. Her light's echoes (built)
-
-The light grammar's fifth words (docs/proposals/LIGHT-GRAMMAR.md §7): what the light a creature had drunk does when
-her light frees it (`PlaneEcho.cs`, `EchoTuning`). Any light of hers that frees it counts (her beam, its born rays,
-its pools); a creature freed by an echo (a flare, a light burst) does not echo again: one generation deep. **An echo
-carries her colours**: the mix on the creature and hers, lent to what it catches (ember left burning, frost's chill
-half-way, bloom and sunfire marked, lull); and **its rays take her path words**.
-
-| Pearl | Word | When her light frees a creature |
-|---|---|---|
-| Starburst Gland | **Flare** | A ring of her light 3 m wide races out from it: one shot's burn, clearing ink as a light burst does; a chime. |
-| Fire Urchin Spine | **Spines** | 6 short rays of hers (3.2 m) shine out from where it was for 0.5 s, half a shot's light each, turned by where it was; they bounce, fork, return and ghost as her light does (rays born on rock, `PathWord.Spine`). |
-| Lamprey Mouth | **Gather** | A murkling's core flies to her at once (16 m/s, through anything, never fading on the way), worth 3 more (+1 a copy). |
-
-- **Named when they meet** (synergies, with the banner): **Supernova** (Starburst Gland + Fire Urchin Spine: each
-  spine ends in a small flare, 1.4 m wide, half a shot's burn).
-- **Drawn**: a flare a gold shockwave ring (smaller and silent at a spine's tip); spines as born rays, with a glint
-  where they start; a gathered core streaking home.
-- Fire Urchin Spine and Lamprey Mouth are open from the first run (their old unlocks were never earnable on the plane).
-  `--dbg-murks --dbg-weak` buds a worn-down row to see it.
-- Tests: `EchoTests`.
-
-## 15. Her glow's second voice (built)
-
-The light grammar's sixth words (docs/proposals/LIGHT-GRAMMAR.md §8). Her glow burns nothing by itself; these change
-that (`PlaneFireflies.cs`, `FireflyTuning`).
-
-- **Fireflies** (`Stat.Fireflies`: Firefly Squid 4, Bubble Gland 3, Anemone Pump 1, each stacking): motes of her light
-  orbiting her at 85% of her glow's reach (at least 1.2 m; at a rock's face where rock is nearer), turning 1.3 radians
-  a second. Each is a tiny lantern, an emitter of hers: what is within 1.6 m of it (in sight) shows, burns at 0.3 of a
-  shot (× her tick rate) and takes her colours. A murkling may drink one as it drinks any light (they are lures): drunk,
-  it goes out for 4 s (`Stat.FireflyReturn`: Anemone Pump halves it). They shine with her beam off and her glow out:
-  dark, they are all the light she has.
-- **Her glow's colour**: what is within 45% of her glow's reach (about 2.5 m, in sight) takes her colours as her beam
-  gives them: an ember glow leaves what brushes it burning, a frost glow chills what lingers by her, bloom and sunfire
-  mark it, lull makes it forget her. Her glow's light is tinted by her colours (her body stays her own gold).
-- **Drawn** (`BeamView`): each firefly a bright twinkling mote of her light in her colours with a little light of its
-  own on the reef; drunk, it fades out, and fades back in when it returns.
-- Firefly Squid's old surge, and Bubble Gland's and Anemone Pump's bubble stats, stay on them for her shots (off in the
-  game) and are not captioned.
-- Tests: `GlowVoiceTests`.
-
-## 16. Her great lights (built)
-
-The light grammar's seventh words (docs/proposals/LIGHT-GRAMMAR.md §9; `PlaneGreatLights.cs`, `GreatLightTuning`).
-
-- **Lance** (Sunbeam): her beam 1.6× as long and half as wide, its carry full (`LightTuning.MostCarry` at its reach:
-  `LightEmitter.Carry`). Its split rays are lances too.
-- **Orbit** (Nautilus Spiral): a fainter beam turning round her at 0.6 rad/s, always, beam on or off (50% as bright,
-  70% of her beam's reach, as wide), burning as three shots (half her beam).
-- **Lighthouse** (Lance + Orbit): the turning beam is a full Lance: her beam's reach, width, carry and brightness,
-  burning as her whole beam (`HerLightTuning.BeamShots`).
-- **Lantern forms** (three pearls of a tag; the banner names them):
-  - Kraken Form (tentacle): the Crown, 7 short rays round her (§5.1).
-  - Neon Rave (glow): her light is each of the seven colours in turn, 0.8 s each (ember, sunfire, bloom, lull, frost,
-    shatter, daybreak): every ray, her glow and her fireflies, with every colour's effect; her glow ×1.3.
-  - Coral Reef (coral): her light lingers (Linger, §13) and standing in a pool of it mends her 3 HP a second; the
-    pools are drawn a living coral.
-  - Shark Mode (predator): her beam 75% as wide and burning ×1.3; what her light frees sends her into the Frenzy, her
-    beam burning ×1.5 for 3 s (each freeing starts it again), flushed bright and white; +20% speed.
-  - Pirate (galleon): gilded light: a shell any beam of hers reaches flies to her; what her light frees drops 2 shells
-    more; +2 luck.
-- **Black Sun** (a Crab Deal pearl, the only dark word): where a creature's body stands in a beam of hers, its
-  shadow burns what stands in it as hard as the light would have (unseen: it reveals nothing, and carries no colour).
-  Drawn as a dark violet glow down her beam behind the creature (`her_beam_volume`'s `black_sun`). Pierce leaves no
-  shadows to burn.
-- Tests: `GreatLightTests`.
+A ray of hers may give birth to others where it lands (`PlanePaths.cs`, `PathTuning`): real rays of hers that light, wake
+and open as her beam does, with a share of the light left where they were born. At most 24 at once.
 
 ## 17. Her light as physics (built: phase 1 of proposals/LIGHT-WORLD.md)
 

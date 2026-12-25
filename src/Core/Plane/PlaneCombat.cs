@@ -23,55 +23,46 @@ public static class PlaneCombatTuning
     /// Her shots are light (docs/archive/LIGHT-BUBBLES.md; the rules still call them bubbles), each a small lantern lighting the
     /// water round it (docs/ADVENTURE.md §8). Thrown at ShotSpeed the way she aims, it eases out: it slows steadily, as
     /// if to stop at the end of her range (how near the pointer is to her does not matter: what is in the way is hit
-    /// anyway), then gentler in the water's drag (LingerDrag), floats a moment (PopHoverMin–Max seconds × her bubble
-    /// hover stat) and pops, its light going with it, clearing a little of the ground's corruption where it does.
+    /// anyway), then gentler in the water's drag (LingerDrag), floats a moment (PopHoverMin–Max seconds)
+    /// and pops, its light going with it, clearing a little of the ground's corruption where it does.
     /// BubbleRange is her range with no pearls: about a third of the screen's height at the 100% camera zoom (the framing
-    /// shows 25.6 m of the swim band top to bottom). ShotLife is only a safety net. With Bubble Coral her light lingers
-    /// longer (BubbleHoverMin–Max) and settles nearer (LingerRange), so later shots catch up and merge with it.
+    /// shows 25.6 m of the swim band top to bottom). ShotLife is only a safety net.
     /// </summary>
     public const float ShotSpeed = 20f;
     public const float BubbleRange = 8.3f, LightSettle = 8f;
     /// <summary>
-    /// Below this speed a bubble hovers: still drifting and slowing, each bubble for its own time (PopHoverMin–Max, or
-    /// with Bubble Coral BubbleHoverMin–Max, seconds times her bubble hover stat), then it pops.
+    /// Below this speed a bubble hovers: still drifting and slowing, each for its own time (PopHoverMin–Max), then it pops.
     /// </summary>
     public const float BubbleStop = 0.9f;
     public const float PopHoverMin = 0.12f, PopHoverMax = 0.22f;
-    public const float BubbleHoverMin = 0.8f, BubbleHoverMax = 1.2f;
     /// <summary>
-    /// The ease out: thrown at ShotSpeed, a shot slows steadily (the deceleration that would stop it at its range, or with
-    /// Bubble Coral at LingerRange), then — once the water's drag (LingerDrag × its speed, per second) is the gentler —
+    /// The ease out: thrown at ShotSpeed, a shot slows steadily (the deceleration that would stop it at its range), then — once the water's drag (LingerDrag × its speed, per second) is the gentler —
     /// eases off. Slower than BubbleStop it hovers (still drifting, still slowing) for its own hover time, then pops.
     /// </summary>
-    public const float LingerDrag = 6f, LingerRange = 5.5f;
+    public const float LingerDrag = 6f;
     /// <summary>
-    /// A bubble that bumps into rock or another bubble pops this often; otherwise it bounces off (Mirror Scale's bounces
-    /// are sure; with Bubble Coral, bubbles that meet merge instead). A bubble that hits a mob always pops.
+    /// A bubble that bumps into rock or another bubble pops this often; otherwise it bounces off (Ricochet's bounces are
+    /// sure). A bubble that hits a mob always pops.
     /// </summary>
     public const float BubblePopChance = 0.4f;
     /// <summary>
     /// Two of her bubbles that touch (never two of the same volley) bounce off each other: pushed apart, each turned off
-    /// the other with BubbleBounce of the meeting speed kept. With Bubble Coral they merge into one instead: it keeps the
-    /// faster one's speed, the longer life, and the summed damage; its radius grows by BubbleGrowth of the base for every
-    /// bubble merged in, so three bubbles make one twice the size. Size and damage stop growing at BubbleCap bubbles (it
-    /// still merges, taking speed, heading and life); a full bubble shines like a rainbow.
+    /// the other with BubbleBounce of the meeting speed kept.
     /// </summary>
     public const float BubbleBounce = 0.8f;
-    public const float BubbleGrowth = 0.5f;
-    public const int BubbleCap = 15;
     public const float ShotLife = 3f;
     /// <summary>How long a mob flashes when a shot hits it.</summary>
     public const float HitFlash = 0.12f;
     public const float ShotInterval = 0.22f;
     /// <summary>
-    /// What her shots' shape costs in rate (ShotDelay): each shot of a volley past the first, each 100 % more size, and an
-    /// explosive shot add this much of the plain wait; at most DelayMost times it.
+    /// What her shots' shape costs in rate (ShotDelay): each shot of a volley past the first, and each 100 % more size, add
+    /// this much of the plain wait; at most DelayMost times it.
     /// </summary>
-    public const float DelayPerShot = 0.1f, DelayPerSize = 0.5f, DelayExplosive = 0.3f, DelayMost = 2.6f;
+    public const float DelayPerShot = 0.1f, DelayPerSize = 0.5f, DelayMost = 2.6f;
 
-    /// <summary>How many times the plain wait a volley of <paramref name="count"/> shots of this shape leaves before the next.</summary>
-    public static float ShotDelay(ShotSpec spec, int count, float size = 1f) => MathF.Min(DelayMost,
-        1f + DelayPerShot * Math.Max(0, count - 1) + DelayPerSize * MathF.Max(0f, spec.SizeMult * size - 1f) + (spec.Explosive ? DelayExplosive : 0f));
+    /// <summary>How many times the plain wait a volley of <paramref name="count"/> shots of this size leaves before the next.</summary>
+    public static float ShotDelay(int count, float size = 1f) => MathF.Min(DelayMost,
+        1f + DelayPerShot * Math.Max(0, count - 1) + DelayPerSize * MathF.Max(0f, size - 1f));
     public const float ShotDamage = 10f;
     /// <summary>
     /// A volley shares her light: its whole power grows only as its count to the power VolleyGrowth (2 shots ×1.23, 3 ×1.39,
@@ -99,15 +90,6 @@ public static class PlaneCombatTuning
 
     /// <summary>A pearl is picked up within this distance of her edge.</summary>
     public const float PearlReach = 0.8f;
-    /// <summary>
-    /// Homing shots lock onto the one creature nearest the shot (within reach, ahead of it) and turn this many degrees a
-    /// metre flown toward it (the same arc however fast it flies), keeping it until it is freed, struck by a piercing
-    /// shot, out of reach or passed; then they pick the next. Since 0.223.0 a shot never turns more than HomingMaxDeg
-    /// off the heading it was fired on (its path at most a 60° arc), and locks only onto what lies within that; shots of
-    /// one volley share out the creatures (a creature another of them is locked on counts HomingShare metres further).
-    /// </summary>
-    public const float HomingDegPerM = 20f, HomingMaxDeg = 60f, HomingShare = 4f;
-    public const float HomingReach = 12f;
     /// <summary>Wave shots weave this far either side of their line, this many times a second.</summary>
     public const float WaveAmplitude = 0.35f;
     public const float WaveTurns = 3f;
@@ -119,14 +101,7 @@ public static class PlaneCombatTuning
     public const float ChargeSeconds = 1f, ChargeDamage = 3f, ChargeSize = 2.2f;
     /// <summary>String of Pearls: the stream's shots are charged this far at full spin.</summary>
     public const float StreamCharge = 0.98f;
-    /// <summary>Starfish Arm: a bubble grows as it flies, reaching GrowMax× its size and damage at the end of its range.</summary>
-    public const float GrowMax = 1.6f;
-    /// <summary>
-    /// Starburst Gland (item id ink_sac): wherever a shot pops it bursts into light, cleansing everything within
-    /// BurstRadius of its edge for BurstDamage of its own damage (on top of the hit itself), and the ground under it.
-    /// </summary>
-    public const float BurstRadius = 1.8f, BurstDamage = 0.35f;
-    /// <summary>A hit shoves a mob along the shot at Tuning.ShotKnockback × her knockback stat (m/s), easing off at this rate.</summary>
+    /// <summary>A hit shoves a mob along the shot at Tuning.ShotKnockback (m/s), easing off at this rate.</summary>
     public const float KnockDecay = 6f;
     /// <summary>
     /// Mitosis: a bubble that pops on a foe, rock or a pot splits into two, SplitAngle either side of its way on, each
@@ -187,17 +162,11 @@ public sealed class PlaneShot
     public float Radius = PlaneCombatTuning.ShotRadius;
     public float Age;
     public float Traveled;
-    public bool Homing, Pierce, Boomerang, Returning, Wave;
-    /// <summary>A homing shot's locked target (a pufferling or a murkling).</summary>
-    public object? Quarry;
-    /// <summary>A homing shot's heading when fired (zero until it first homes): it never turns more than HomingMaxDeg off it.</summary>
-    public Vector2 Aimed;
-    /// <summary>Starfish Arm: it grows as it flies. Starburst Gland: it bursts into light where it pops. Mitosis: it splits on a pop.</summary>
-    public bool Grow, Explosive, Split;
+    public bool Pierce, Wave;
+    /// <summary>Split Rounds: it splits on a pop.</summary>
+    public bool Split;
     /// <summary>Pistol Shrimp Claw: it collapses with a bang where it pops or goes out.</summary>
     public bool Cavitation;
-    /// <summary>Bubble Coral: the light slows to a hover near the end of its range instead of going out there at speed.</summary>
-    public bool Lingers;
     /// <summary>Pearl Diver: how charged it was when thrown, 0–1 (the view draws a charged one as a pearl).</summary>
     public float Charged;
     /// <summary>Bubbles: thrown at Speed0, slowing as if to stop at Range, then easing off with drag (0: a plain shot at constant speed).</summary>
@@ -217,10 +186,9 @@ public sealed class PlaneShot
     public float Knock = 1f;
     /// <summary>How long a bubble has hovered (drifting below BubbleStop), and how long it will before it pops.</summary>
     public float Rest, Hover = 1f;
-    /// <summary>Merging: the volley it came from, its unmerged radius, and how many bubbles it is made of.</summary>
+    /// <summary>The volley it came from, and its radius when fired.</summary>
     public int Volley;
     public float BaseRadius = PlaneCombatTuning.ShotRadius;
-    public int Bubbles = 1;
     public int BouncesLeft;
     public float WavePhase;
     /// <summary>Wave shots: the point on their line (Position weaves around it).</summary>
@@ -232,8 +200,6 @@ public sealed class PlaneShot
     public Vector2 From = new(float.NaN);
     /// <summary>Prism Pearl: the colour of her split light it is (none: her own).</summary>
     public PrismHue Hue;
-    /// <summary>Her light's colours when it was thrown (her colour words, as her beam has them): drawn in them, and they act on what it hits.</summary>
-    public LightHue Light;
     /// <summary>Queen Clam's pearls: corruption, which her light cannot clear; the royal one homes. (PearlHp is no longer used.)</summary>
     public bool BossPearl, Royal;
     /// <summary>Her bubbles' light, 1 → dimmer (a murkling, its throw, a Blightroot's ring); damage dims with it.</summary>
@@ -248,7 +214,7 @@ public sealed class PlaneShot
     /// <summary>A pufferling's needle: fast, and it pops any bubble it meets (flying on).</summary>
     public bool Needle;
     public int PearlHp;
-    /// <summary>Piercing and boomerang shots hit each mob once (per pass).</summary>
+    /// <summary>A piercing shot hits each mob once.</summary>
     public HashSet<PlaneMob>? Hit;
 }
 
@@ -301,7 +267,7 @@ public sealed partial class PlaneWorld
     /// <summary>The last pearl she picked up (for the HUD), with the event that announces it.</summary>
     public string? LastPearl { get; private set; }
 
-    /// <summary>A treasure room holds one pearl she may take: one she lacks, or another copy of a non-unique one (from the room's own seed).</summary>
+    /// <summary>A treasure room holds one pearl she may take: one she lacks, or a better one than hers (from the room's own seed).</summary>
     void PlacePearls()
     {
         var rng = new Rng(Map.Seed * 0x9E3779B97F4A7C15UL ^ (ulong)(Map.Cycle * 100000 + Map.Depth * 1000 + Map.Level) ^ ((ulong)Map.Attempt << 40));
@@ -436,24 +402,16 @@ public sealed partial class PlaneWorld
         p.ShotTimer -= Dt;
         p.HurtTimer -= Dt;
         _shieldPing -= Dt;
-        // Coral Polyp: her corruption slowly ebbs on its own.
-        float regen = Run.Loadout.Stats[Stat.Regen];
-        if (regen > 0f && p.Hp < Run.MaxHp)
-            SetLight(MathF.Min(Run.MaxHp, p.Hp + regen * Dt), LightUse.Healed);
-
         StepActive(input);
 
-        // Clementine's shots, toward her aim while fire is held, shaped by her pearls. Firefly Squid pours them out as
-        // one continuous surge instead (PlaneSurge.cs).
+        // Clementine's shots, toward her aim while fire is held, shaped by her pearls.
         bool aimed = p.Aim.LengthSquared() > 0.5f;
         // (Her bubble shots, PlaneOptions.Shots: on in the game again since 0.57.0, her attack while her beam lights the way.)
         bool fire = input.Fire && Options.Shots;
         // String of Pearls (Sardine Run + Pearl Diver): no holding to charge — the stream fires as Sardine Run's does,
         // and each shot is a pearl charged as far as the stream has spun up.
         bool pearlStream = Run.Loadout.Has("string_of_pearls");
-        if (GrenadeMode && LightSurge is not null) StepSurge(false);
-        if (Run.Loadout.Flags.Contains("surge") && !GrenadeMode) StepSurge(fire && aimed);
-        else if (Run.Loadout.Shot.Charge && !pearlStream)
+        if (Run.Loadout.Shot.Charge && !pearlStream)
         {
             // Pearl Diver: held, the next throw charges; let go, it flies.
             if (fire && aimed)
@@ -563,7 +521,7 @@ public sealed partial class PlaneWorld
             if (SetOffLightBombHitBy(shot) || ShatterChargeStoneHitBy(shot))
             {
                 if (!shot.FromPlayer) shot.Life = 0f;
-                else if (!shot.Pierce && !shot.Boomerang) Pop(shot);
+                else if (!shot.Pierce) Pop(shot);
                 if (shot.Life <= 0f) continue;
             }
             if (shot.FromPlayer)
@@ -574,12 +532,8 @@ public sealed partial class PlaneWorld
                 {
                     if (!mob.Alive || !Reaches(shot, mob.Position, mob.Radius)) continue;
                     if (shot.Hit is not null && !shot.Hit.Add(mob)) continue;
-                    bool fresh = mob.Hp >= PlaneCombatTuning.MobHp - 0.01f;
                     DamageMob(mob, HitDamage(shot, mob, mob.Position), shot.Velocity);
-                    // A full bubble freeing a foe at full health in one hit (Big Bubble Energy).
-                    if (!mob.Alive && fresh && shot.Bubbles >= PlaneCombatTuning.BubbleCap)
-                        Events.Add(new PlaneEvent(PlaneEventType.FullBubbleFreed, mob.Position, shot.Velocity, shot.Bubbles));
-                    if (!shot.Pierce && !shot.Boomerang)
+                    if (!shot.Pierce)
                     {
                         Pop(shot, mob.Position - shot.Position);
                     }
@@ -597,7 +551,7 @@ public sealed partial class PlaneWorld
         // Halves split off during the step join now (the shots were being walked).
         Shots.AddRange(_spawned);
         _spawned.Clear();
-        TouchBubbles();
+        BounceBubbles();
         Shots.RemoveAll(s => s.Life <= 0f);
 
         // Out of HP: the run is over (the world stops; the game shows the death splash and starts a new run).
@@ -631,37 +585,17 @@ public sealed partial class PlaneWorld
     }
 
     /// <summary>A mob takes a hit: it notices her, flashes, is shoved along dir, and is freed when its health runs out.</summary>
-    /// <remarks>Quiet (Firefly Squid's surge, which tells its hits summed): no hit event unless it frees the mob.</remarks>
-    void DamageMob(PlaneMob mob, float damage, Vector2 dir, bool quiet = false, float knockScale = 1f)
+    void DamageMob(PlaneMob mob, float damage, Vector2 dir, float knockScale = 1f)
     {
         mob.Hp -= damage;
         if (!mob.Aggro) Notice(mob);
         mob.HitFlash = PlaneCombatTuning.HitFlash;
-        mob.Knock += SafeNormalize(dir) * (Tuning.ShotKnockback * knockScale) * Run.Loadout.Stats[Stat.Knockback];
+        mob.Knock += SafeNormalize(dir) * (Tuning.ShotKnockback * knockScale);
         if (mob.Knock.LengthSquared() > KnockTuning.Fastest * KnockTuning.Fastest) mob.Knock = Vector2.Normalize(mob.Knock) * KnockTuning.Fastest;
-        if (!quiet || !mob.Alive)
-            Events.Add(new PlaneEvent(mob.Alive ? PlaneEventType.MobHit : PlaneEventType.MobDefeated, mob.Position, dir, damage, Health: PlaneCombatTuning.MobHp));
+        Events.Add(new PlaneEvent(mob.Alive ? PlaneEventType.MobHit : PlaneEventType.MobDefeated, mob.Position, dir, damage, Health: PlaneCombatTuning.MobHp));
         if (mob.Alive) return;
         Stats.MobsDefeated++;
         Free(mob);
-    }
-
-    /// <summary>
-    /// Starburst Gland: a popped shot bursts into light, striking every creature within reach (pufferlings, murklings,
-    /// Blotters, a Blightroot's sac, Queen Clam while open), breaking pots, and cleansing the ground it floods.
-    /// </summary>
-    void LightBurst(PlaneShot shot) =>
-        LightBurst(shot.Position, PlaneCombatTuning.BurstRadius + shot.Radius, shot.Damage * GrowFactor(shot) * PlaneCombatTuning.BurstDamage);
-
-    void LightBurst(Vector2 at, float reach, float damage)
-    {
-        Events.Add(new PlaneEvent(PlaneEventType.LightBurst, at, Vector2.Zero, reach));
-        BurstOnCorruption(at, reach, damage);
-        foreach (var mob in Mobs)
-            if (mob.Alive && Vector2.Distance(mob.Position, at) < reach + mob.Radius)
-                DamageMob(mob, damage, mob.Position - at);
-        BlastBoss(at, reach, damage);
-        BlastVases(at, reach);
     }
 
     void BeginRitual(PlanePearl pearl)
@@ -695,19 +629,10 @@ public sealed partial class PlaneWorld
         if (pearl.Deal) PayDeal();
     }
 
-    /// <summary>A pearl taken (found or bought): absorbed into her loadout; one that heals on pickup heals her now.</summary>
+    /// <summary>A pearl taken (found or bought): absorbed into her loadout.</summary>
     void Absorb(string itemId, Vector2 at)
     {
-        float before = Player.Hp, hp = before;
         Run.Add(itemId);
-        if (Run.Catalog is { } catalog && catalog.TryGet(itemId, out var item))
-            foreach (var e in item.Effects)
-            {
-                if (e.Trigger != Trigger.OnPickup) continue;
-                if (e.Action == EffectAction.Heal) hp += e.Value;
-                if (e.Action == EffectAction.Coins) Run.Shells += (int)e.Value;
-            }
-        SetLight(MathF.Min(hp, Options.LumenGrowth ? MathF.Max(before, Run.MaxHp) : Run.MaxHp), LightUse.Healed);
         LastPearl = itemId;
         Stats.PearlsFound++;
         Events.Add(new PlaneEvent(PlaneEventType.PearlCollected, at, Vector2.Zero));
@@ -715,30 +640,18 @@ public sealed partial class PlaneWorld
 
     /// <summary>
     /// The active pearls (F): each use costs her LumenTuning.Active lumens (0.159.0: no recharge), refused when it
-    /// would leave her less than her last spark (0.427.0). Bubble Shield: untouchable for its duration. Tide Pulse: three waves push everything loose away from her (PlanePushWave.cs). Ink
-    /// Cloud: a cloud of her own ink where she is, and for its duration the Leak's creatures lose her (Unseen). Conch
-    /// Horn: every murkling within its reach is shaken loose, knocked away and stunned for its duration. The events'
-    /// Direction.X says which slot.
+    /// would leave her less than her last spark (0.427.0).
     /// </summary>
     void StepActive(in PlaneInput input)
     {
-        Player.ShieldTimer -= Dt;
-        Player.CloakTimer -= Dt;
-        StepSlot(0, input.UseActive);
-    }
-
-    void StepSlot(int slot, bool use)
-    {
         var p = Player;
-        if (Run.SlotActive(slot)?.Active is not { } spec) return;
-        if (!use) return;
-        var which = new Vector2(slot, 0f);
+        p.ShieldTimer -= Dt;
+        if (!input.UseActive || Run.Active?.Active is not { } spec) return;
         if (!ActiveAffordable)
         {
-            Events.Add(new PlaneEvent(PlaneEventType.ActiveNotReady, p.Position, which));
+            Events.Add(new PlaneEvent(PlaneEventType.ActiveNotReady, p.Position, Vector2.Zero));
             return;
         }
-        float size = 0f;
         switch (spec.Action)
         {
             case ActiveAction.Whirl:
@@ -754,35 +667,9 @@ public sealed partial class PlaneWorld
             case ActiveAction.PushWave:
                 BeginPushWave(spec.Duration, spec.Radius);
                 break;
-            case ActiveAction.InkCloud:
-                p.CloakTimer = spec.Duration;
-                Clouds.Add(new PlaneInk { Position = p.Position, Radius = spec.Radius, Life = spec.Duration, MaxLife = spec.Duration });
-                break;
-            case ActiveAction.ConchHorn:
-                foreach (var m in Murklings)
-                {
-                    if (!m.Present || Vector2.Distance(m.Position, p.Position) > spec.Radius) continue;
-                    var away = SafeNormalize(m.Position - p.Position);
-                    if (away == Vector2.Zero) away = Vector2.UnitY;
-                    if (m.Clinging) m.Position = p.Position + away * (Radius + m.Radius + 0.3f);
-                    m.Clinging = false;
-                    m.Windup = 0f;
-                    m.Shaken = spec.Duration;
-                    m.Velocity = away * PlaneCombatTuning.ConchKnock;
-                }
-                size = spec.Radius;
-                break;
-            case ActiveAction.GlowBurst:
-                // Her beam beats for its duration (PlaneRhythm.cs).
-                BeginPulse(spec.Duration, spec.Value);
-                size = spec.Duration;
-                break;
-            // The other actives are not on the plane yet (they are never offered).
-            default:
-                return;
         }
         Spend(ActiveCost, LightUse.Pearl);
-        Events.Add(new PlaneEvent(PlaneEventType.ActiveUsed, p.Position, which, size));
+        Events.Add(new PlaneEvent(PlaneEventType.ActiveUsed, p.Position, Vector2.Zero));
     }
 
     /// <summary>Bubble Shield turned a hit away: told at most this often.</summary>
@@ -814,7 +701,6 @@ public sealed partial class PlaneWorld
         p.HurtTimer = PlaneCombatTuning.PlayerHurtGrace;
         LastHitSource = source;
         Events.Add(new PlaneEvent(PlaneEventType.PlayerHit, at ?? p.Position, dir, damage, source));
-        SpendLastLight();
         return true;
     }
 
@@ -836,8 +722,8 @@ public sealed partial class PlaneWorld
     /// <summary>How much of a plain shot's light this shot carries (at most all of it): what a leak or a seal counts.</summary>
     float ShotLight(PlaneShot shot) => MathF.Min(shot.Damage / (PlaneCombatTuning.ShotDamage * DamageScale), 1f);
 
-    /// <summary>Her damage stat as a factor on a bubble's damage (1 with no pearls; Shark Tooth and Coral Crown raise it).</summary>
-    float DamageScale => Run.Loadout.Stats.Damage / MathF.Max(Tuning.Damage, 0.01f) * TitheScale;
+    /// <summary>Her damage stat as a factor on a bubble's damage (1 with no springs).</summary>
+    float DamageScale => Run.Loadout.Stats.Damage / MathF.Max(Tuning.Damage, 0.01f);
 
     /// <summary>Her light's damage against a plain one's (her damage stat, her pearls' boosts): how bright her beam is drawn.</summary>
     public float LightPower => DamageScale;
@@ -865,7 +751,7 @@ public sealed partial class PlaneWorld
     /// <summary>Her wait after a volley of <paramref name="count"/> shots: the plain wait, longer the heavier her shots' shape (ShotDelay).</summary>
     void Wait(int count)
     {
-        float delay = ShotInterval * PlaneCombatTuning.ShotDelay(Run.Loadout.Shot, count, Run.Loadout.Stats[Stat.ShotSize]);
+        float delay = ShotInterval * PlaneCombatTuning.ShotDelay(count, Run.Loadout.Stats[Stat.ShotSize]);
         if (_lastVolleyGrenades) delay = MathF.Max(delay, 0.42f);
         float quick = SpinWait * (1f - Boosted(Boost.Wait));
         // (A modified wait is a share of the whole steps the plain one takes, and what a step overshoots counts toward the
@@ -881,9 +767,8 @@ public sealed partial class PlaneWorld
     public float ShotLoad => Player.ShotWait <= 0f ? 1f : Math.Clamp(1f - Player.ShotTimer / Player.ShotWait, 0f, 1f);
 
     bool UsesPellets => Options.Gun && Run.Loadout.Shot.Pellets > 0;
-    bool UsesTriShot => Run.Loadout.Copies.ContainsKey("triple_tentacle");
-    int MinimumVolleySize => (UsesPellets ? Run.Loadout.Shot.Pellets : Math.Max(1, Run.Loadout.Shot.Multishot))
-        + (int)Run.Loadout.Stats[Stat.BubblesPerThrow] - 1;
+    bool UsesTriShot => Run.Loadout.Holds("triple_tentacle");
+    int MinimumVolleySize => UsesPellets ? Run.Loadout.Shot.Pellets : Math.Max(1, Run.Loadout.Shot.Multishot);
 
     /// <summary>The crosshair's preview before this loadout has fired. Shot events carry the actual volley size.</summary>
     public int NominalVolleySize => GrenadeMode && !Has("minigun")
@@ -916,8 +801,8 @@ public sealed partial class PlaneWorld
         // A shotgun's pellets (Hammerhead, as a gun): so many this volley, scattered at random across its cone.
         if (pellets) count += _bubbleRng.Int(Math.Max(0, spec.PelletsMax - spec.Pellets) + 1);
         float speed = PlaneCombatTuning.ShotSpeed * ShotSpeedScale * (1f + Boosted(Boost.ShotSpeed)), pellet = GunTuning.PelletSpreadDeg + Boosted(Boost.PelletSpread);
-        float damage = PlaneCombatTuning.ShotDamage * PlaneCombatTuning.VolleyShot(count) * spec.DamageMult * DamageScale * SparkScale * (1f + Boosted(Boost.Damage)) * (1f + (PlaneCombatTuning.ChargeDamage - 1f) * charge);
-        float radius = PlaneCombatTuning.ShotRadius * spec.SizeMult * Run.Loadout.Stats[Stat.ShotSize] * (1f + (PlaneCombatTuning.ChargeSize - 1f) * charge);
+        float damage = PlaneCombatTuning.ShotDamage * PlaneCombatTuning.VolleyShot(count) * DamageScale * SparkScale * (1f + Boosted(Boost.Damage)) * (1f + (PlaneCombatTuning.ChargeDamage - 1f) * charge);
+        float radius = PlaneCombatTuning.ShotRadius * Run.Loadout.Stats[Stat.ShotSize] * (1f + (PlaneCombatTuning.ChargeSize - 1f) * charge);
         int first = Shots.Count;
         for (int i = 0; i < count; i++)
         {
@@ -932,8 +817,7 @@ public sealed partial class PlaneWorld
             Vector2 dir = Rotate(aim, angle * MathUtil.Deg2Rad);
             // It leaves from a little inside her bell's rim, as if born in it.
             Vector2 at = (from ?? p.Position) + dir * (Radius * (Prism ? PrismTuning.Size : 1f) * 0.6f);
-            bool lingers = Run.Loadout.Flags.Contains("mergeBubbles");
-            float hover = Hover(lingers);
+            float hover = Hover();
             var shot = new PlaneShot
             {
                 Position = at,
@@ -944,26 +828,21 @@ public sealed partial class PlaneWorld
                 Hue = hue == PrismHue.None && Prism ? PrismHue.Green : hue,
                 Life = PlaneCombatTuning.ShotLife + hover,
                 FromPlayer = true,
-                Damage = damage * (Molten ? CrabTuning.Molten : 1f),
+                Damage = damage,
                 Radius = radius,
                 BaseRadius = radius,
-                Grow = spec.Grow,
-                Explosive = spec.Explosive,
                 Cavitation = cavitation,
                 HeavyImpact = impact,
                 Split = spec.Split,
-                Lingers = lingers,
                 Charged = charge,
                 Hover = hover,
                 Volley = _volleys,
-                Homing = spec.Homing,
-                Pierce = spec.Pierce || Molten,
-                Boomerang = spec.Boomerang,
+                Pierce = spec.Pierce,
                 Wave = spec.Wave,
                 WavePhase = MathF.Tau * i / count,
                 BouncesLeft = spec.Bounces + (int)Boosted(Boost.Bounces),
             };
-            if (shot.Pierce || shot.Boomerang) shot.Hit = new HashSet<PlaneMob>();
+            if (shot.Pierce) shot.Hit = new HashSet<PlaneMob>();
             Shots.Add(shot);
             LastVolleyDamage += shot.Damage;
         }
@@ -974,63 +853,13 @@ public sealed partial class PlaneWorld
         return count;
     }
 
-    /// <summary>How long a shot floats before it pops (her bubble hover stat's share; Bubble Coral's lingers longer).</summary>
-    float Hover(bool lingers) => (lingers
-        ? _bubbleRng.Range(PlaneCombatTuning.BubbleHoverMin, PlaneCombatTuning.BubbleHoverMax)
-        : _bubbleRng.Range(PlaneCombatTuning.PopHoverMin, PlaneCombatTuning.PopHoverMax)) * Run.Loadout.Stats[Stat.BubbleHover];
+    /// <summary>How long a shot floats before it pops.</summary>
+    float Hover() => _bubbleRng.Range(PlaneCombatTuning.PopHoverMin, PlaneCombatTuning.PopHoverMax);
 
     /// <summary>The damage of every shot in her last volley, added up (the controller's kick on firing scales with it).</summary>
     public float LastVolleyDamage { get; private set; }
 
     int _volleys;
-
-    /// <summary>
-    /// Her bubbles that touch (not two of one volley, which leave her side by side) bounce off each other; with Bubble
-    /// Coral they merge: the faster one carries on, with the longer life, the summed damage, and a radius grown by
-    /// BubbleGrowth per bubble merged in.
-    /// </summary>
-    void TouchBubbles()
-    {
-        if (!Run.Loadout.Flags.Contains("mergeBubbles"))
-        {
-            BounceBubbles();
-            return;
-        }
-        for (int i = 0; i < Shots.Count; i++)
-        {
-            var a = Shots[i];
-            if (!a.FromPlayer || a.Life <= 0f) continue;
-            for (int j = i + 1; j < Shots.Count; j++)
-            {
-                var b = Shots[j];
-                if (!b.FromPlayer || b.Life <= 0f || a.Volley == b.Volley) continue;
-                if (Vector2.Distance(a.Position, b.Position) > a.Radius + b.Radius) continue;
-                var (keep, gone) = a.Velocity.LengthSquared() >= b.Velocity.LengthSquared() ? (a, b) : (b, a);
-                float wk = keep.Bubbles, wg = gone.Bubbles, w = wk + wg;
-                // Heading: the two momenta (bubbles × velocity) added; speed: the faster one's.
-                Vector2 momentum = keep.Velocity * wk + gone.Velocity * wg;
-                float speed = keep.Velocity.Length();
-                if (momentum.LengthSquared() > 1e-8f && speed > 1e-4f) keep.Velocity = Vector2.Normalize(momentum) * speed;
-                keep.Position = (keep.Position * wk + gone.Position * wg) / w;
-                keep.Line = (keep.Line * wk + gone.Line * wg) / w;
-                keep.Life = MathF.Max(keep.Life, gone.Life);
-                keep.Rest = MathF.Min(keep.Rest, gone.Rest);
-                keep.Hover = MathF.Max(keep.Hover, gone.Hover);
-                // Past the cap only speed, heading and life carry over.
-                int added = Math.Min(gone.Bubbles, PlaneCombatTuning.BubbleCap - keep.Bubbles);
-                if (added < 0) added = 0;
-                keep.Damage += gone.Damage * added / gone.Bubbles;
-                keep.Bubbles += added;
-                if (added > 0 && keep.Bubbles == PlaneCombatTuning.BubbleCap) Events.Add(new PlaneEvent(PlaneEventType.BubbleFull, keep.Position, keep.Velocity));
-                keep.BaseRadius = MathF.Max(keep.BaseRadius, gone.BaseRadius);
-                keep.Charged = MathF.Max(keep.Charged, gone.Charged);
-                Resize(keep);
-                // Absorbed, no pop.
-                gone.Life = -1000f;
-                if (gone == a) break;
-            }
-        }
-    }
 
     /// <summary>
     /// Bubbles that touch push each other apart (the bigger one moving less) and, when they are closing, turn off each
@@ -1075,23 +904,11 @@ public sealed partial class PlaneWorld
         }
     }
 
-    /// <summary>
-    /// What one of her bubbles deals on a hit: its damage, grown with distance (Starfish Arm), and now and then a
-    /// critical hit (Giant Squid Eye: CritChance of hits do CritMult×, from the level's seeded bubble rolls).
-    /// </summary>
+    /// <summary>What one of her shots deals on a hit (Piercing's modifiers: harder for each creature it has passed).</summary>
     float HitDamage(PlaneShot shot, object? on = null, Vector2 at = default)
     {
-        // (Her light's colours act on what it hits, as her beam's do: PlaneOptics' ShotColour.)
-        if (on is not null)
-        {
-            ShotColour(on, shot.Light, at);
-            ShotImpact(shot, on);
-        }
-        // (Piercing's modifiers: harder for each creature it has passed.)
-        float damage = shot.Damage * GrowFactor(shot) * Run.Loadout.Growth(Boost.PassDamage, shot.Passed++) * CritRoll();
-        var spec = Run.Loadout.Shot;
-        if (spec.CritChance > 0f && _bubbleRng.NextFloat() < spec.CritChance) damage *= spec.CritMult;
-        return damage;
+        if (on is not null) ShotImpact(shot, on);
+        return shot.Damage * Run.Loadout.Growth(Boost.PassDamage, shot.Passed++) * CritRoll();
     }
 
     /// <summary>A hit's own chance at a critical one (Weak Spot, Heartseeker): what it multiplies its damage by.</summary>
@@ -1168,33 +985,18 @@ public sealed partial class PlaneWorld
                 FromPlayer = true,
                 Gun = shot.Gun,
                 Fast = shot.Fast || shot.IsGrenade && Options.FastShots,
-                Light = shot.Light,
-                Damage = shot.Damage * GrowFactor(shot) * (necklace ? 2f * share / PlaneCombatTuning.NecklaceCount : share),
+                Damage = shot.Damage * (necklace ? 2f * share / PlaneCombatTuning.NecklaceCount : share),
                 Radius = radius,
                 BaseRadius = radius,
                 Volley = volley,
-                Explosive = !shot.IsGrenade && shot.Explosive,
                 Cavitation = !shot.IsGrenade && shot.Cavitation,
-                Lingers = shot.Lingers,
-                Hover = Hover(shot.Lingers),
+                Hover = Hover(),
             };
             if (spare is PlaneMob mob) half.Hit = new HashSet<PlaneMob> { mob };
             else half.Struck = spare;
             _spawned.Add(half);
         }
     }
-
-    /// <summary>Starfish Arm: how much a bubble has grown with the distance flown (1 when it does not grow).</summary>
-    static float GrowFactor(PlaneShot shot)
-    {
-        if (!shot.Grow) return 1f;
-        float range = shot.Range > 0f ? shot.Range : PlaneCombatTuning.BubbleRange;
-        return 1f + (PlaneCombatTuning.GrowMax - 1f) * MathUtil.Clamp01(shot.Traveled / range);
-    }
-
-    /// <summary>A bubble's radius: its own, grown by the bubbles merged into it and by the distance it has flown.</summary>
-    static void Resize(PlaneShot shot) =>
-        shot.Radius = shot.BaseRadius * (1f + PlaneCombatTuning.BubbleGrowth * (shot.Bubbles - 1)) * GrowFactor(shot);
 
     static Vector2 Rotate(Vector2 v, float a) => new(v.X * MathF.Cos(a) - v.Y * MathF.Sin(a), v.X * MathF.Sin(a) + v.Y * MathF.Cos(a));
 
@@ -1283,7 +1085,7 @@ public sealed partial class PlaneWorld
         _spawned.Clear();
     }
 
-    /// <summary>Moves one of her shots: boomerang return, homing turn, wave weave, bounces off rock.</summary>
+    /// <summary>Moves one of her shots: wave weave, bounces off rock.</summary>
     void StepHerShot(PlaneShot shot)
     {
         var p = Player;
@@ -1297,7 +1099,7 @@ public sealed partial class PlaneWorld
             return;
         }
         // A gun's shot flies straight at its speed and goes out at its range.
-        if (shot.Gun && !shot.Boomerang)
+        if (shot.Gun)
         {
             if (shot.Traveled >= shot.Range)
             {
@@ -1305,11 +1107,11 @@ public sealed partial class PlaneWorld
                 return;
             }
         }
-        // It eases out (a boomerang flies out and back at its speed instead): steady slowing while fast, the water's drag
+        // It eases out: steady slowing while fast, the water's drag
         // once that is gentler; slow, it floats its own time, then pops.
-        else if (shot.Range > 0f && !shot.Boomerang)
+        else if (shot.Range > 0f)
         {
-            float decel = shot.Speed0 * shot.Speed0 / (2f * (shot.Lingers ? MathF.Min(shot.Range, PlaneCombatTuning.LingerRange) : shot.Range));
+            float decel = shot.Speed0 * shot.Speed0 / (2f * shot.Range);
             speed = MathF.Max(speed - MathF.Min(decel, PlaneCombatTuning.LingerDrag * speed) * Dt, 0f);
             if (speed < PlaneCombatTuning.BubbleStop)
             {
@@ -1322,68 +1124,6 @@ public sealed partial class PlaneWorld
             }
         }
         Vector2 dir = shot.Velocity.LengthSquared() > 1e-8f ? Vector2.Normalize(shot.Velocity) : p.Aim;
-        float range = shot.Range > 0f ? shot.Range : PlaneCombatTuning.BubbleRange;
-
-        if (shot.Boomerang)
-        {
-            if (!shot.Returning && shot.Traveled >= range * 0.75f)
-            {
-                shot.Returning = true;
-                shot.Hit?.Clear();
-            }
-            if (shot.Returning)
-            {
-                Vector2 home = p.Position - shot.Line;
-                if (home.Length() < Radius + 0.4f)
-                {
-                    // Back home: absorbed, no pop.
-                    shot.Life = -1000f;
-                    return;
-                }
-                dir = Turn(dir, Vector2.Normalize(home), 540f * MathUtil.Deg2Rad * Dt);
-            }
-        }
-        else if (shot.Homing)
-        {
-            // Locked on one creature: kept while it can still be had, else the nearest one ahead is taken.
-            if (shot.Aimed == Vector2.Zero) shot.Aimed = dir;
-            if (shot.Quarry is not null && HomingOn(shot, shot.Quarry, dir) is null) shot.Quarry = null;
-            if (shot.Quarry is null)
-            {
-                float best = PlaneCombatTuning.HomingReach;
-                foreach (var mob in Mobs)
-                    Consider(mob);
-                // Murklings and Thumpsquirts draw homing bubbles too.
-                foreach (var m in Murklings)
-                    Consider(m);
-                foreach (var t in Thumpsquirts)
-                    Consider(t);
-                foreach (var w in Inkwardens)
-                    Consider(w);
-                foreach (var l in Lashjaws)
-                    Consider(l);
-
-                void Consider(object o)
-                {
-                    if (HomingOn(shot, o, dir) is not { } at) return;
-                    float d = Vector2.Distance(at, shot.Line);
-                    // (Its volley's other shots share out the creatures.)
-                    foreach (var other in Shots)
-                        if (other != shot && other.Volley == shot.Volley && other.FromPlayer && other.Life > 0f && other.Quarry == o) d += PlaneCombatTuning.HomingShare;
-                    if (d >= best) return;
-                    best = d;
-                    shot.Quarry = o;
-                }
-            }
-            if (shot.Quarry is not null && HomingOn(shot, shot.Quarry, dir) is { } homeOn && Vector2.DistanceSquared(homeOn, shot.Line) > 1e-6f)
-            {
-                dir = Turn(dir, Vector2.Normalize(homeOn - shot.Line), PlaneCombatTuning.HomingDegPerM * MathUtil.Deg2Rad * speed * Dt);
-                // (At most a 60° arc off its fired heading.)
-                float off = MathF.Atan2(shot.Aimed.X * dir.Y - shot.Aimed.Y * dir.X, Vector2.Dot(shot.Aimed, dir));
-                float most = PlaneCombatTuning.HomingMaxDeg * MathUtil.Deg2Rad;
-                if (MathF.Abs(off) > most) dir = Rotate(shot.Aimed, MathF.CopySign(most, off));
-            }
-        }
         shot.Velocity = dir * speed;
 
         float distance = speed * Dt;
@@ -1409,7 +1149,6 @@ public sealed partial class PlaneWorld
         shot.Traveled += Vector2.Distance(shot.Line, next);
         // (The water drinks its share of its power: PlaneOptics.cs.)
         ShotThroughWater(shot, flown, shot.Traveled);
-        if (shot.Grow) Resize(shot);
         shot.Line = next;
         shot.Position = next;
         if (shot.Wave)
@@ -1422,13 +1161,13 @@ public sealed partial class PlaneWorld
     bool ResolveShotObstacle(PlaneShot shot, Vector2 dir, Vector2 from, Vector2 next)
     {
         // A pot in the way: broken if the bubble is strong enough, else it rocks and the bubble pops or bounces off.
-        if (VaseAt(next, shot.Radius) is { } vase && !(shot.Boomerang && shot.Returning))
+        if (VaseAt(next, shot.Radius) is { } vase)
         {
             BubbleMeetsVase(shot, vase, dir);
             return true;
         }
         // A mirror plate or a lightglass pane (PlaneOpticWalls.cs).
-        if (OpticWalls.Count > 0 && OpticCrossed(from, next, out var short_) is { } optic && !(shot.Boomerang && shot.Returning))
+        if (OpticWalls.Count > 0 && OpticCrossed(from, next, out var short_) is { } optic)
         {
             shot.Traveled += Vector2.Distance(shot.Line, short_);
             shot.Line = shot.Position = short_;
@@ -1438,44 +1177,40 @@ public sealed partial class PlaneWorld
         if (!Map.IsOpen(next) || _rocks.Any(r => r.Contains(next)))
         {
             // Her gun's shot meets the biome's rock: a mirror, a thin crystal, or a wall that drinks it (PlaneOptics.cs).
-            if (!(shot.Boomerang && shot.Returning) && !_rocks.Any(r => r.Contains(next)) && ShotMeetsRock(shot, dir, next)) return true;
+            if (!_rocks.Any(r => r.Contains(next)) && ShotMeetsRock(shot, dir, next)) return true;
             // Her light striking a secret's seal lights its emblem (once a bubble, whatever it carries).
             if (!shot.SealStruck && _rocks.Any(r => r.Contains(next)))
             {
                 shot.SealStruck = true;
                 StrikeSeal(next, ShotLight(shot));
             }
-            // A returning boomerang passes back over what it cleared.
-            if (!(shot.Boomerang && shot.Returning))
+            // Mirror Scale's bounces are sure; otherwise the bump may pop it, or it bounces off.
+            bool bounce = shot.BouncesLeft > 0 || !shot.Fast && _bubbleRng.NextFloat() >= PlaneCombatTuning.BubblePopChance;
+            if (!bounce)
             {
-                // Mirror Scale's bounces are sure; otherwise the bump may pop it, or it bounces off.
-                bool bounce = shot.BouncesLeft > 0 || !shot.Fast && _bubbleRng.NextFloat() >= PlaneCombatTuning.BubblePopChance;
-                if (!bounce)
-                {
-                    Pop(shot, dir);
-                    Vector2 wall = Map.Gradient(next);
-                    wall = wall.LengthSquared() > 1e-6f ? Vector2.Normalize(wall) : dir;
-                    SplitBubble(shot, SafeNormalize(dir - 2f * Vector2.Dot(dir, wall) * wall));
-                    return true;
-                }
-                bool guaranteed = shot.BouncesLeft > 0;
-                if (guaranteed) shot.BouncesLeft--;
-                // Off the rock face: reflect about the slope's normal (uphill = into the wall).
-                Vector2 n = Map.Gradient(next);
-                n = n.LengthSquared() > 1e-6f ? Vector2.Normalize(n) : dir;
-                if (Vector2.Dot(shot.Velocity, n) > 0f) shot.Velocity -= 2f * Vector2.Dot(shot.Velocity, n) * n;
-                else shot.Velocity = -shot.Velocity;
-                Bounced(shot);
-                if (guaranteed && Run.Loadout.Has("cathedral"))
-                    SplitBubble(shot, SafeNormalize(shot.Velocity), ricochet: true);
+                Pop(shot, dir);
+                Vector2 wall = Map.Gradient(next);
+                wall = wall.LengthSquared() > 1e-6f ? Vector2.Normalize(wall) : dir;
+                SplitBubble(shot, SafeNormalize(dir - 2f * Vector2.Dot(dir, wall) * wall));
                 return true;
             }
+            bool guaranteed = shot.BouncesLeft > 0;
+            if (guaranteed) shot.BouncesLeft--;
+            // Off the rock face: reflect about the slope's normal (uphill = into the wall).
+            Vector2 n = Map.Gradient(next);
+            n = n.LengthSquared() > 1e-6f ? Vector2.Normalize(n) : dir;
+            if (Vector2.Dot(shot.Velocity, n) > 0f) shot.Velocity -= 2f * Vector2.Dot(shot.Velocity, n) * n;
+            else shot.Velocity = -shot.Velocity;
+            Bounced(shot);
+            if (guaranteed && Run.Loadout.Has("cathedral"))
+                SplitBubble(shot, SafeNormalize(shot.Velocity), ricochet: true);
+            return true;
         }
         return false;
     }
 
     /// <summary>
-    /// A bubble bursts where it is (on a mob, on rock, or where it hovered); a Starburst Gland one bursts into light. toward: from
+    /// A bubble bursts where it is (on a mob, on rock, or where it hovered). toward: from
     /// its centre to where it was struck (the film tears open there first); none, it gives way at a random spot.
     /// </summary>
     void Pop(PlaneShot shot, Vector2? toward = null)
@@ -1501,21 +1236,19 @@ public sealed partial class PlaneWorld
         // (A fast shot's Size: its radius where it struck something, 0 where it only ran out: the view bursts the one, fizzles the other.)
         Events.Add(new PlaneEvent(shot.Fast ? PlaneEventType.FastShotImpact : PlaneEventType.ShotPopped, shot.Position, at,
             shot.Fast && toward is null ? 0f : shot.Radius));
-        if (shot.FromPlayer && shot.Explosive) LightBurst(shot);
         if (shot.FromPlayer && shot.Cavitation) Cavitate(shot);
         LightReleased(shot);
     }
 
     /// <summary>
     /// Pistol Shrimp Claw: the bubble collapses with a bang, striking every creature within reach (pufferlings, the
-    /// corrupted, Queen Clam while open) and breaking pots. Unlike the Starburst Gland's light it does not cleanse the
-    /// ground. Depth Charge makes a full-charge pearl's blast wider and harder.
+    /// corrupted, Queen Clam while open) and breaking pots. It does not cleanse the ground. Depth Charge makes a full-charge pearl's blast wider and harder.
     /// </summary>
     void Cavitate(PlaneShot shot)
     {
         bool depth = shot.Charged >= 0.99f && Run.Loadout.Has("depth_charge");
         float reach = (PlaneCombatTuning.CavitationRadius + Boosted(Boost.BangReach) + shot.Radius) * (depth ? PlaneCombatTuning.DepthChargeReach : 1f);
-        float damage = shot.Damage * GrowFactor(shot) * (PlaneCombatTuning.CavitationDamage + Boosted(Boost.BangDamage)) * (depth ? PlaneCombatTuning.DepthChargeDamage : 1f);
+        float damage = shot.Damage * (PlaneCombatTuning.CavitationDamage + Boosted(Boost.BangDamage)) * (depth ? PlaneCombatTuning.DepthChargeDamage : 1f);
         var at = shot.Position;
         Events.Add(new PlaneEvent(PlaneEventType.Cavitation, at, Vector2.Zero, reach));
         FlashBlast(at, reach);
@@ -1530,39 +1263,6 @@ public sealed partial class PlaneWorld
 
     /// <summary>Her bubbles' own rolls (hover times, pops on a bump, where a film gives way), from the level's seed.</summary>
     Rng _bubbleRng = null!;
-
-    /// <summary>
-    /// Where a homing shot would steer for this creature, or null if it cannot have it: freed, budding, struck
-    /// already by this (piercing) shot, out of reach, or behind it.
-    /// </summary>
-    Vector2? HomingOn(PlaneShot shot, object o, Vector2 dir)
-    {
-        Vector2 at;
-        switch (o)
-        {
-            case PlaneMob mob when mob.Alive && shot.Hit?.Contains(mob) != true:
-                at = mob.Position;
-                break;
-            case Murkling m when m.Present && !m.Budding && shot.Struck != m:
-                at = m.Position;
-                break;
-            case Thumpsquirt t when t.Alive && !t.Airborne && shot.Struck != t:
-                at = t.Position;
-                break;
-            case Inkwarden w when w.Alive && shot.Struck != w:
-                at = w.Position;
-                break;
-            case Lashjaw l when l.Alive && shot.Struck != l:
-                at = l.Position;
-                break;
-            default:
-                return null;
-        }
-        if (Vector2.Distance(at, shot.Line) > PlaneCombatTuning.HomingReach || Vector2.Dot(at - shot.Line, dir) <= 0f) return null;
-        // (Only what lies within its arc: no more than HomingMaxDeg off the heading it was fired on.)
-        if (shot.Aimed != Vector2.Zero && Vector2.Dot(Vector2.Normalize(at - shot.Line), shot.Aimed) < MathF.Cos(PlaneCombatTuning.HomingMaxDeg * MathUtil.Deg2Rad)) return null;
-        return at;
-    }
 
     /// <summary>Turns a unit direction toward another by at most maxRadians.</summary>
     static Vector2 Turn(Vector2 from, Vector2 to, float maxRadians)

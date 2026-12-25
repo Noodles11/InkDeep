@@ -67,7 +67,7 @@ public class GrenadeTests
     public void Longshot_lens_increases_blast_damage_with_distance_flown()
     {
         var plain = World("grenade_launcher");
-        var lens = World("grenade_launcher", "deep_lens");
+        var lens = World("grenade_launcher", "longshot_lens");
         plain.Step(Fire);
         lens.Step(Fire);
         var round = Assert.Single(plain.Shots);
@@ -75,19 +75,7 @@ public class GrenadeTests
         WaitForBurst(plain);
         WaitForBurst(lens);
         Assert.Equal(round.Traveled, focused.Traveled, 3);
-        Assert.Equal(round.Damage * PearlOpticsTuning.Lens(focused.Traveled), focused.Damage, 3);
-    }
-
-    [Fact]
-    public void The_launcher_takes_over_the_trigger_from_a_legacy_surge()
-    {
-        var world = World("firefly_squid");
-        world.Step(Fire);
-        Assert.NotNull(world.LightSurge);
-        world.Run.Add("grenade_launcher");
-        world.Step(Fire);
-        Assert.Null(world.LightSurge);
-        Assert.True(Assert.Single(world.Shots).IsGrenade);
+        Assert.Equal(round.Damage * LensTuning.Of(focused.Traveled), focused.Damage, 3);
     }
 
     [Fact]

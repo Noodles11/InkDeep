@@ -35,7 +35,7 @@ public sealed class HollowMoonInk
 {
     internal List<Vector2>? Path;
     internal int ReturnIndex, Bounces;
-    internal bool Returning, Homing, Wave, Grow;
+    internal bool Returning, Wave;
     public float Age { get; internal set; }
     internal float Radius, Turn;
     internal Vector2 Heading;
@@ -51,8 +51,7 @@ public sealed partial class PlaneWorld
     // Treasure pearls whose effects transfer to an ink projectile or its volley.
     static readonly string[] HollowMoonPearlPool =
     {
-        "plankton_swarm", "pufferfish_pout", "mirror_scale", "anglerfish_lure",
-        "double_helix", "triple_tentacle", "starfish_arm", "deep_lens",
+        "triple_tentacle", "hammerhead", "double_helix", "mirror_scale", "cannonball",
     };
 
     public void BeginHollowMoonEncounter(Profile profile, int previousEncounter)
@@ -71,7 +70,7 @@ public sealed partial class PlaneWorld
         }
         moon.Pearls.AddRange(profile.HollowMoonPearls.Take(moon.Encounter - 1));
         var build = Loadout.Build(Run.Catalog, moon.Pearls, Tuning);
-        var plain = Loadout.Empty(Tuning).Stats;
+        var plain = Loadout.Build(null, System.Array.Empty<string>(), Tuning).Stats;
         moon.Shot = build.Shot;
         moon.Rate = StatRatio(Stat.FireRate, 0.85f, 1.45f);
         moon.ShotSpeed = StatRatio(Stat.ShotSpeed, 0.8f, 1.25f);
@@ -284,7 +283,7 @@ public sealed partial class PlaneWorld
     {
         int count = Math.Clamp(Math.Max(moon.Attack == HollowMoonAttack.MirrorVolley ? moon.MirrorCount : 1, moon.Shot.Multishot), 1, HollowMoonBoss.MaxVolley);
         float speed = BlightTuning.ThrowSpeed * moon.ShotSpeed * 1.18f;
-        float damage = 8f * HollowMoonInkDamage(moon);
+        float damage = 8f * moon.ShotDamage;
         float radius = HollowMoonInkRadius(moon);
         float spread = Math.Clamp(moon.Shot.SpreadDeg, 6f, 12f) * MathUtil.Deg2Rad;
         moon.Paths.Clear();
@@ -300,8 +299,8 @@ public sealed partial class PlaneWorld
                 Life = 2.4f * moon.ShotRange,
                 HollowMoon = new HollowMoonInk
                 {
-                    Path = path, Heading = heading, Bounces = Math.Min(1, moon.Shot.Bounces), Homing = moon.Shot.Homing,
-                    Wave = moon.Shot.Wave, Turn = i * MathF.PI, Grow = moon.Shot.Grow, Radius = radius,
+                    Path = path, Heading = heading, Bounces = Math.Min(1, moon.Shot.Bounces),
+                    Wave = moon.Shot.Wave, Turn = i * MathF.PI, Radius = radius,
                 },
             });
         }
@@ -317,22 +316,19 @@ public sealed partial class PlaneWorld
             MurkShots.Add(new MurkShot
             {
                 Position = from, From = from, Radius = HollowMoonInkRadius(moon),
-                Damage = 10f * HollowMoonInkDamage(moon), Life = 3f,
+                Damage = 10f * moon.ShotDamage, Life = 3f,
                 HollowMoon = new HollowMoonInk
                 {
                     Path = path, Returning = true, ReturnIndex = path.Count - 1,
-                    Grow = moon.Shot.Grow, Radius = HollowMoonInkRadius(moon),
+                    Radius = HollowMoonInkRadius(moon),
                 },
             });
         }
         moon.Paths.Clear();
     }
 
-    static float HollowMoonInkDamage(HollowMoonState moon) =>
-        moon.ShotDamage * Math.Clamp(moon.Shot.DamageMult, 0.7f, 1.4f);
-
     static float HollowMoonInkRadius(HollowMoonState moon) =>
-        BlightTuning.ThrowRadius * 1.8f * moon.ShotSize * Math.Clamp(moon.Shot.SizeMult, 0.65f, 1.5f);
+        BlightTuning.ThrowRadius * 1.8f * moon.ShotSize;
 
     void StepHollowMoonInk(MurkShot shot, HollowMoonInk ink)
     {
@@ -345,20 +341,13 @@ public sealed partial class PlaneWorld
             if (ink.ReturnIndex <= 0) { shot.Life = 0f; return; }
             shot.Position = path[--ink.ReturnIndex];
             shot.Velocity = (shot.Position - before) / Dt;
-            if (ink.Grow) shot.Radius = ink.Radius * (1f + 0.6f * Math.Clamp(ink.ReturnIndex * Dt, 0f, 1f));
         }
         else
         {
             float speed = shot.Velocity.Length();
-            if (ink.Homing && Vector2.DistanceSquared(shot.Position, Player.Position) > 9f)
-            {
-                var target = SafeNormalize(Player.Position - shot.Position);
-                ink.Heading = SafeNormalize(Vector2.Lerp(ink.Heading, target, 0.8f * Dt));
-            }
             var direction = ink.Wave ? Rotate(ink.Heading, 0.22f * MathF.Sin(12f * ink.Age + ink.Turn)) : ink.Heading;
             shot.Velocity = direction * speed;
             shot.Position += shot.Velocity * Dt;
-            if (ink.Grow) shot.Radius = ink.Radius * (1f + 0.6f * Math.Clamp(ink.Age, 0f, 1f));
             if (!Map.IsOpen(shot.Position))
             {
                 if (ink.Bounces-- <= 0) { shot.Life = 0f; return; }

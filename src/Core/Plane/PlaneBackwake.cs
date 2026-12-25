@@ -61,7 +61,7 @@ public sealed partial class PlaneWorld
     void StepBackwake(Murkling m)
     {
         var motion = m.Backwake ??= new BackwakeMotion();
-        if (motion.HasTrail && (Charmed(m) || Vector2.DistanceSquared(m.Position, motion.PointAt(motion.Progress)) > 0.12f * 0.12f))
+        if (motion.HasTrail && Vector2.DistanceSquared(m.Position, motion.PointAt(motion.Progress)) > 0.12f * 0.12f)
             motion.Recover();
 
         switch (motion.Phase)
@@ -105,7 +105,7 @@ public sealed partial class PlaneWorld
                 return;
         }
 
-        if (m.LockedLight is not { } target || Charmed(m)) return;
+        if (m.LockedLight is not { } target) return;
         bool her = target.Owner == Her;
         m.Target = her ? Player.Position : target.Position;
         var to = m.Target - m.Position;

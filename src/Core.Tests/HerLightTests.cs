@@ -215,16 +215,11 @@ public class HerLightTests
     }
 
     [Fact]
-    public void A_harder_shot_lights_farther_and_Lantern_pearl_widens_her_own_light()
+    public void A_harder_shot_lights_farther()
     {
         var plain = new PlaneShot { Damage = PlaneCombatTuning.ShotDamage };
         var hard = new PlaneShot { Damage = PlaneCombatTuning.ShotDamage * 4f };
         Assert.Equal(HerLightTuning.ShotReach, PlaneWorld.ShotLightReach(plain), 3);
         Assert.Equal(HerLightTuning.ShotReach * 2f, PlaneWorld.ShotLightReach(hard), 3);
-        var w = Bare();
-        float reach = w.LightReach;
-        Assert.Equal(HerLightTuning.Reach, reach, 3);
-        w.Run.Add("lantern_pearl");
-        Assert.True(w.LightReach > reach);
     }
 }

@@ -234,29 +234,4 @@ public class FolkTests
         Assert.Equal("The dragonet has gone home to Lantern Bay", Folk.HomeCaption(Folk.Get("bubbles")!));
     }
 
-    [Fact]
-    public void InkCloudLosesHerToTheLeaksCreatures_ConchHornShakesThemOffAndAway()
-    {
-        var map = TopDownGenerator.Generate(new RunStreams(Seed), new LevelId(1, 1, 2));
-        var run = new PlaneRun(Catalog.Value, new Tuning());
-        run.Add("ink_cloud");
-        var w = new PlaneWorld(map, new Tuning(), run, new PlaneOptions { Adventure = true });
-        Assert.Equal("ink_cloud", run.SlotActive(0)?.Id);
-        run.SetCharge(0, 1f);
-        Assert.False(w.Unseen);
-        w.Step(new PlaneInput { UseActive = true });
-        Assert.True(w.Unseen);
-        Assert.Contains(w.Clouds, c => Vector2.Distance(c.Position, w.Player.Position) < 0.5f);
-        Hold(w, w.Player.Position, 4.5f);
-        Assert.False(w.Unseen);
-        // Conch Horn (she carries one active pearl: it takes Ink Cloud's place): the murkling beside her is shaken and knocked away.
-        run.Add("conch_horn");
-        run.SetCharge(0, 1f);
-        Assert.Equal("conch_horn", run.SlotActive(0)?.Id);
-        var m = w.Murklings.First(x => x.Alive && !x.Prime);
-        w.Player.Position = w.Player.PrevPosition = m.Position + new Vector2(2f, 0f);
-        w.Step(new PlaneInput { UseActive = true });
-        Assert.True(m.Shaken > 0f);
-        Assert.True(Vector2.Dot(m.Velocity, m.Position - w.Player.Position) > 0f, "knocked away from her");
-    }
 }

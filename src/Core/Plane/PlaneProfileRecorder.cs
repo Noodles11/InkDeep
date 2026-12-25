@@ -127,9 +127,6 @@ public sealed class PlaneProfileRecorder
                     s.BubblesThrown += (long)e.Size;
                     s.BiggestVolley = Math.Max(s.BiggestVolley, (int)e.Size);
                     break;
-                case PlaneEventType.BubbleFull:
-                    s.FullBubbles++;
-                    break;
                 case PlaneEventType.MobNoticed:
                     Profile.SeenCreatures.Add(MobId);
                     Profile.Creature(MobId).Encounters++;

@@ -32,25 +32,25 @@ public class PlaneAchievementTests
     public void AnAchievementMayBeEarnedWithoutLockingAPearl()
     {
         var all = Catalog.Value.All;
-        Assert.Equal(new[] { Achievements.BigBubbleEnergy, Achievements.BubbleBath, Achievements.ShuckedInFifteen, Achievements.Untouchable, Achievements.HermitHoarder, Achievements.SpinCycle },
+        Assert.Equal(new[] { Achievements.BubbleBath, Achievements.ShuckedInFifteen, Achievements.Untouchable, Achievements.HermitHoarder, Achievements.SpinCycle },
             all.Select(a => a.Id));
         Assert.Empty(all.Single(a => a.Id == Achievements.BubbleBath).Pearl);
         var rewards = all.Where(a => a.Pearl.Length > 0).ToArray();
-        Assert.Equal(5, rewards.Select(a => a.Pearl).Distinct().Count());
+        Assert.Equal("maelstrom", Assert.Single(rewards).Pearl);
         foreach (var a in rewards)
         {
-            Assert.Contains(a.Pearl, PlaneRun.PortedPearls);
+            Assert.Contains(a.Pearl, PlaneRun.InPlay);
             Assert.Equal(a.Id, Items.Value[a.Pearl].Unlock);
         }
         // The rest of the ported pearls are the basic set: open from the first run.
         var locked = rewards.Select(a => a.Pearl).ToHashSet();
-        Assert.All(PlaneRun.PortedPearls.Where(id => !locked.Contains(id)), id => Assert.Null(Items.Value[id].Unlock));
+        Assert.All(PlaneRun.InPlay.Where(id => !locked.Contains(id)), id => Assert.Null(Items.Value[id].Unlock));
     }
 
     [Fact]
     public void ACatalogWithAPearlUnlockedTwiceIsRefused()
     {
-        string json = """{ "achievements": [ { "id": "untouchable", "title": "A", "line": "B", "hint": "C", "pearl": "lucky_sea_glass" }, { "id": "bubble_bath", "title": "A", "line": "B", "hint": "C", "pearl": "lucky_sea_glass" } ] }""";
+        string json = """{ "achievements": [ { "id": "untouchable", "title": "A", "line": "B", "hint": "C", "pearl": "mitosis" }, { "id": "bubble_bath", "title": "A", "line": "B", "hint": "C", "pearl": "mitosis" } ] }""";
         Assert.Throws<InvalidOperationException>(() => AchievementCatalog.FromJson(json, Items.Value));
     }
 
@@ -63,7 +63,7 @@ public class PlaneAchievementTests
         Assert.True(run.CanOffer("triple_tentacle"));
         // Earned mid-run, it is offered from then on.
         run.Unlocked.Add(Achievements.Untouchable);
-        Assert.True(run.CanOffer("lucky_sea_glass"));
+        Assert.True(run.CanOffer("mitosis"));
         Assert.True(run.CanOffer("mitosis"));
 
         // Over many levels, no locked pearl turns up in a treasure room or shop.
@@ -82,7 +82,9 @@ public class PlaneAchievementTests
         {
             var profile = new Profile();
             var ach = new PlaneAchievements(profile, seeded);
-            var w = World("triple_tentacle", "hammerhead", "plankton_swarm", "double_helix");
+            var run = new PlaneRun(Items.Value, new Tuning());
+            run.Add("hammerhead");
+            var w = new PlaneWorld(Level.Value, new Tuning(), run, new PlaneOptions { Gun = true });
             w.Mobs.Clear();
             w.Step(new PlaneInput { Aim = Vector2.UnitX, Fire = true });
             Assert.Contains(w.Events, e => e.Type == PlaneEventType.Shot && e.Size >= 10);
@@ -101,30 +103,6 @@ public class PlaneAchievementTests
                 Assert.Empty(ach.Observe(w));
             }
         }
-    }
-
-    [Fact]
-    public void BigBubbleEnergyIsAFullBubbleFreeingAFoeAtFullHealthInOneHit()
-    {
-        var profile = new Profile();
-        var ach = new PlaneAchievements(profile, false);
-        var w = World();
-        var mob = w.Mobs[0];
-        var shot = new PlaneShot { Position = mob.Position, Line = mob.Position, Velocity = Vector2.UnitX, Life = 1f, FromPlayer = true, Damage = 150f, Bubbles = PlaneCombatTuning.BubbleCap, Volley = 1 };
-        w.Shots.Add(shot);
-        w.Step(default);
-        Assert.False(mob.Alive);
-        Assert.Contains(Achievements.BigBubbleEnergy, ach.Observe(w));
-
-        // A smaller bubble, or a foe already hurt, does not count.
-        var profile2 = new Profile();
-        var ach2 = new PlaneAchievements(profile2, false);
-        var w2 = World();
-        var hurt = w2.Mobs[0];
-        hurt.Hp = PlaneCombatTuning.MobHp - 5f;
-        w2.Shots.Add(new PlaneShot { Position = hurt.Position, Line = hurt.Position, Velocity = Vector2.UnitX, Life = 1f, FromPlayer = true, Damage = 150f, Bubbles = PlaneCombatTuning.BubbleCap, Volley = 1 });
-        w2.Step(default);
-        Assert.Empty(ach2.Observe(w2));
     }
 
     [Fact]
@@ -191,45 +169,4 @@ public class PlaneAchievementTests
         Assert.InRange(MathF.Abs(a0 - a1) * 180f / MathF.PI, 70f, 90f);
     }
 
-    [Fact]
-    public void GiantSquidEyeLandsSomeTripleDamageHits()
-    {
-        var w = World("giant_squid_eye");
-        var mob = w.Mobs[0];
-        int crits = 0, hits = 0;
-        for (int i = 0; i < 120; i++)
-        {
-            mob.Hp = 10000f;
-            w.Shots.Add(new PlaneShot { Position = mob.Position, Line = mob.Position, Velocity = Vector2.UnitX, Life = 1f, FromPlayer = true, Damage = 10f, Volley = 1000 + i });
-            w.Step(default);
-            foreach (var e in w.Events.Where(e => e.Type == PlaneEventType.MobHit))
-            {
-                hits++;
-                if (e.Size > 25f) crits++;
-            }
-            w.Player.Hp = w.Run.MaxHp;
-        }
-        Assert.True(hits >= 100, $"{hits} hits");
-        Assert.InRange(crits / (float)hits, 0.03f, 0.2f);
-    }
-
-    [Fact]
-    public void PiratesDoubloonGivesFifteenShellsAndRicherCaches()
-    {
-        var w = World();
-        w.Mobs.Clear();
-        w.Pearls.Add(new PlanePearl { ItemId = "pirates_doubloon", Position = w.Player.Position });
-        int shells = w.Run.Shells;
-        w.StepRitual();
-        Assert.Equal(shells + 15, w.Run.Shells);
-
-        // A level with a shell cache: half as many again in it.
-        var map = TestLevels.Get(TestLevels.Find(p => p.Caches > 0 && !p.HasBoss));
-        var cache = map.Pois.First(p => p.Kind == PoiKind.ShellCache);
-        int Cached(PlaneRun run) => new PlaneWorld(map, new Tuning(), run).Shells.Count(s => Vector2.Distance(s.Position, cache.Position) <= cache.Radius);
-        var plain = new PlaneRun(Items.Value, new Tuning());
-        var rich = new PlaneRun(Items.Value, new Tuning());
-        rich.Add("pirates_doubloon");
-        Assert.Equal(MathF.Round(Cached(plain) * PlaneEconomyTuning.RichCaches), Cached(rich), 0);
-    }
 }

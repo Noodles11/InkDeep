@@ -90,16 +90,6 @@ public class PlaneVaseTests
     }
 
     [Fact]
-    public void TheHooksKnockbackBreaksAPotWithAPlainBubble()
-    {
-        var w = World("captains_hook");
-        var vase = w.Vases[0];
-        w.Shots.Add(BubbleAt(w, vase, PlaneCombatTuning.ShotDamage));
-        for (int i = 0; i < 10; i++) w.Step(default);
-        Assert.True(vase.Broken);
-    }
-
-    [Fact]
     public void AnInkDashRamsAPotToPieces()
     {
         var w = World();

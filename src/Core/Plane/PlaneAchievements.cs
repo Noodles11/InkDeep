@@ -37,9 +37,6 @@ public sealed class PlaneAchievements
         {
             switch (e.Type)
             {
-                case PlaneEventType.FullBubbleFreed:
-                    Award(Achievements.BigBubbleEnergy);
-                    break;
                 case PlaneEventType.Shot when e.Size >= BathBubbles:
                     Award(Achievements.BubbleBath);
                     break;

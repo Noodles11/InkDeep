@@ -22,7 +22,7 @@ sealed class ReefBeamField(float raySpacing = 0.17f, float contactScale = 1f)
     const float ShortContact = 0.4f, FullContact = 2.4f;
     /// <summary>Past this half-angle a row may open right round (her whirl's round light), else it stays in front of her.</summary>
     const float Wide = 1.5f, RoundThinner = 0.45f;
-    static float HalfAt(LightEmitter beam, float distance) => MathF.Min(beam.HalfAngle > Wide ? MathF.PI : Wide, beam.HalfAt(distance));
+    static float HalfOf(LightEmitter beam) => MathF.Min(beam.HalfAngle > Wide ? MathF.PI : Wide, beam.HalfAngle);
     const float NeighbourDistance = 0.54f, MaxContactGap = 2.0f;
     static readonly StringName FieldName = "reef_beam_field", CountName = "reef_beam_count", BoundsName = "reef_beam_bounds";
 
@@ -62,7 +62,7 @@ sealed class ReefBeamField(float raySpacing = 0.17f, float contactScale = 1f)
             var beam = _drawn[row];
             var (firstAxis, axisCount) = _fanOf[row];
             var values = data.Slice(row * Width * 4, Width * 4);
-            float span = beam.LineRadius > 0f ? MathF.Atan2(beam.LineRadius * 1.3f, 0.28f) : beam.HalfAt(beam.Range) * 1.10f;
+            float span = beam.LineRadius > 0f ? MathF.Atan2(beam.LineRadius * 1.3f, 0.28f) : beam.HalfAngle * 1.10f;
             span = Math.Clamp(span, 0.001f, beam.HalfAngle > Wide ? MathF.PI : MathF.PI * 0.5f);
             // An even number of segments keeps one ray along the beam axis, including for a narrow lance.
             int segments = Math.Clamp(2 * (int)MathF.Ceiling(span * beam.Range / raySpacing), 12, MaxSegments);
@@ -71,7 +71,7 @@ sealed class ReefBeamField(float raySpacing = 0.17f, float contactScale = 1f)
             for (int k = 1; k < axisCount; k++) blend |= _axes[firstAxis + k].Tint != tint;
 
             Put(values, 0, beam.Position.X, beam.Position.Y, beam.Direction.X, beam.Direction.Y);
-            Put(values, 1, beam.Range, beam.HalfAngle, beam.Flare, beam.LineRadius);
+            Put(values, 1, beam.Range, beam.HalfAngle, 0f, beam.LineRadius);
             // (Run together all round her as she whirls, the same light is spread thinner.)
             float thin = 1f - RoundThinner * MathUtil.Smoothstep((beam.HalfAngle - Wide) / (MathF.PI - Wide));
             Put(values, 2, tint.R, tint.G, tint.B, Math.Clamp(beam.Intensity / LightTuning.BeamIntensity, 0f, 1f) * thin);
@@ -89,7 +89,7 @@ sealed class ReefBeamField(float raySpacing = 0.17f, float contactScale = 1f)
                     : world.LineReach(beam.Position, direction, beam.Range, out hit, terrain);
                 var at = beam.Position + direction * reach;
                 float side = beam.LineRadius > 0f ? MathF.Abs(sin) * reach / beam.LineRadius
-                    : MathF.Abs(angle) / MathF.Max(1e-4f, HalfAt(beam, reach));
+                    : MathF.Abs(angle) / MathF.Max(1e-4f, HalfOf(beam));
                 var ahead = at + direction * 0.07f;
                 // (A creature's body it stopped at takes its contact as the reef does: 0.234.0.)
                 bool wall = side < 1.08f && hit && (trace is not null || (terrain?.Invoke(ahead) ?? world.StopsLight(ahead)) || AtBody(world, at));
@@ -184,14 +184,12 @@ sealed class ReefBeamField(float raySpacing = 0.17f, float contactScale = 1f)
             range = MathF.Max(range, ray.Range);
             intensity = MathF.Max(intensity, ray.Intensity);
         }
-        float centre = (lo + hi) * 0.5f, half = (hi - lo) * 0.5f, flare = 0f;
+        float centre = (lo + hi) * 0.5f, half = (hi - lo) * 0.5f;
         _fanOf.Add((_axes.Count, end - start + 1));
         for (int k = start; k <= end; k++)
         {
             var ray = _group[k];
             _axes.Add((AngleFrom(reference, ray) - centre, Tint(world, ray)));
-            // Its outer rays widen along their length as before (Lean and Flare), so the fan's edges do too.
-            flare = MathF.Max(flare, ray.Flare * ray.HalfAngle / MathF.Max(half, 1e-4f));
         }
         while (_fans.Count <= index) _fans.Add(new LightEmitter { Owner = reference.Owner, Shape = LightShape.Cone });
         if (_fans[index].Owner != reference.Owner) _fans[index] = new LightEmitter { Owner = reference.Owner, Shape = LightShape.Cone };
@@ -200,10 +198,8 @@ sealed class ReefBeamField(float raySpacing = 0.17f, float contactScale = 1f)
         fan.Position = reference.Position;
         fan.Direction = new SVec(cos * reference.Direction.X - sin * reference.Direction.Y, sin * reference.Direction.X + cos * reference.Direction.Y);
         fan.HalfAngle = half;
-        fan.Flare = flare;
         fan.Range = range;
         fan.Intensity = intensity;
-        fan.Carry = reference.Carry;
         return fan;
     }
 
@@ -300,7 +296,7 @@ sealed class ReefBeamField(float raySpacing = 0.17f, float contactScale = 1f)
         if (beam.HalfAngle > Wide) return MathF.Min(4f, MathF.Sqrt(MathF.Max(0f, beam.Range * beam.Range - distance * distance)));
         float across = SVec.Dot(delta, new SVec(-beam.Direction.Y, beam.Direction.X));
         float radius = beam.LineRadius > 0f ? beam.LineRadius
-            : SVec.Dot(delta, beam.Direction) * MathF.Tan(HalfAt(beam, distance));
+            : SVec.Dot(delta, beam.Direction) * MathF.Tan(HalfOf(beam));
         float heightSquared = MathF.Min(radius * radius - across * across, beam.Range * beam.Range - distance * distance);
         return MathF.Min(4f, MathF.Sqrt(MathF.Max(0f, heightSquared)));
     }

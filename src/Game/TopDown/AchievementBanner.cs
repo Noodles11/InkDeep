@@ -388,10 +388,7 @@ public partial class AchievementBanner : Control
         if (e.Pearl is null) return;
         DrawString(bold, c + new Vector2(x, 66f + 6f * (1f - Line(1))), e.Pearl.Name, HorizontalAlignment.Left, W - x - 14f, 19, A(TitleStyle.Ink, Line(1)));
         DrawString(font, c + new Vector2(x, 88f + 6f * (1f - Line(2))), e.Pearl.Tagline, HorizontalAlignment.Left, W - x - 14f, 13, A(TitleStyle.InkSoft, Line(2)));
-        var lines = ItemCaption.Describe(e.Pearl);
-        for (int i = 0; i < Math.Min(lines.Count, 3); i++)
-            DrawMultilineString(font, c + new Vector2(x, 112f + i * 17f + 6f * (1f - Line(3 + i))), "• " + lines[i], HorizontalAlignment.Left, W - x - 14f, 12, lines.Count == 1 ? 3 : 1,
-                A(TitleStyle.Ink, Line(3 + i)));
+        DrawMultilineString(font, c + new Vector2(x, 112f + 6f * (1f - Line(3))), ItemCaption.Describe(e.Pearl), HorizontalAlignment.Left, W - x - 14f, 12, 3, A(TitleStyle.Ink, Line(3)));
     }
 
     void DrawBubble(Vector2 at, float rx, float ry, float a)

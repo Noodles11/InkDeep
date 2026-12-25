@@ -549,10 +549,11 @@ emptied, it is freed, leaving a core of light.
 
 ## 8. Pearls and builds
 
-- **Twelve shot pearls are collectible (0.157.0).** Scatter Shotgun, Tri-Shot, Helix Shot, Spin-Up Machine Gun,
-  Charge Rifle, Ricochet Rounds, Piercing Rounds, Heavy Rounds, Longshot Lens, Split Rounds, Concussion Rounds,
-  and Grenade Launcher. Clams, shops, bosses and the crab use the same roster (`PlaneRun.InPlay`).
-  Tide Pulse and Sea Chart Nautilus are granted at the start. See [PEARLS.md](PEARLS.md) for effects and combinations.
+- **A closed list of 32 pearls in four families** (0.436.0; being built, [PEARLS.md](PEARLS.md)): twelve Shots (Tri-Shot,
+  Scatter Shotgun, Helix Shot, Spin-Up Machine Gun, Charge Rifle, Ricochet, Piercing, Split, Heavy and Concussion Rounds,
+  Longshot Lens, Grenade Launcher), eight Optics, six Biology and six Active. The families do not overlap: shot pearls
+  leave her beam alone. Each pearl is held once. Clams, shops, elites and the crab offer the same list (`PlaneRun.InPlay`).
+  Tide Pulse is hers from the start, and so is the minimap.
 - **Grenade Launcher.** A fast light round slows, arms with a flash and detonates on armed contact or at the end of
   its fuse. The damage falls off from the center, the pressure wave pushes creatures away, and solid walls block the
   blast. Scatter Shotgun spreads three smaller grenades. A full Charge Rifle round travels farther and has a wider,
@@ -720,35 +721,14 @@ emptied, it is freed, leaving a core of light.
   - Her energy and growth are saved with her dive and with her jelly, as her skills are.
   - `--dbg-grow=N` opens the drawer with N energy; `--dbg-lay=Power,Blue,…` clicks its rows. Tests: `GrowthTests`.
 
-- **Pearls are swallowed** in a short ritual and circle her bell. The collectible twelve each have their own
-  procedural engraving (`PearlKey`) and shot caption. Older pearl IDs still load from saves.
+- **Pearls are swallowed** in a short ritual and circle her bell. Each has its own
+  procedural engraving (`PearlKey`) and caption.
 - **Pearl calls (0.162.0).** Uncollected pearls, including pearls in clams, call Clementine (0.261.0: a shop's stands
   no longer do); since
   0.164.0 only the nearest one, once every 2 s (`PearlCallView.CallEvery`). Since 0.194.0 a call is a warm, bright light
   swelling and fading at the screen's edge on the pearl's side (`PearlCallGlow`, `pearl_call_edge.gdshader`: the hit
   flash's shape in her light), stronger the nearer the pearl (full within 6 m, faint from 60 m); a pearl already on the
   screen does not call. (Before, a curved hot-air ripple with a trail of sparks ran toward her.) [Finding a pearl](PEARLS.md#finding-a-pearl)
-- **On her beam**: fire rate is its tick rate, shot speed its carry, knockback its light pressure; pearls split it into
-  rays, a helix, a floodlight (proposals/BEAM-PEARLS-PLAN.md has the rest of the carry-over).
-- **Her light's colours** (LIGHT-AND-GRAPH §10): Fire Coral, Glowing Moss and Frost Kelp tint her light ember, bloom and
-  frost. A split beam carries the hues across its rays. They blend on the reef, and coloured beams tint charge stones.
-- **Her light's paths on rock** (LIGHT-AND-GRAPH §11): Ricochet Rounds bounces it, Split Rounds forks it, Boomerang Shrimp
-  sends it back along its way, Ghost Jelly takes it through thin walls; the rays born take each other's words where
-  they land (Cathedral, Hall of Mirrors), always with less light than arrived.
-- **Her light's rhythms** (LIGHT-AND-GRAPH §12): held steady her beam focuses (Charge Rifle), held long it spins up
-  (Spin-Up Machine Gun), and Glow Burst makes it beat.
-- **Her light's paths in the open** (LIGHT-AND-GRAPH §13): it leans toward creatures (Anglerfish Lure), flares
-  (Starfish Arm), and leaves pools that keep the reef lit as they fade (Bubble Coral).
-- **Her light's echoes** (LIGHT-AND-GRAPH §14): what her light frees flares (Starburst Gland), shines out spines that
-  take her paths (Fire Urchin Spine) or sends its core flying home (Lamprey Mouth), in her colours, one generation
-  deep; Supernova names where they meet.
-- **Her glow's second voice** (LIGHT-AND-GRAPH §15): fireflies of her light orbit her (Firefly Squid, Bubble Gland,
-  Anemone Pump), revealing and burning a little in her colours, lures for the murklings; her glow takes her colours.
-- **Her great lights** (LIGHT-AND-GRAPH §16): Sunbeam's Lance, Nautilus Spiral's turning beam and Lighthouse where
-  they meet; the lantern forms (three pearls of a tag) re-theme her light: Kraken Form's crown, Neon Rave's seven
-  colours in turn, Coral Reef's mending afterlight, Shark Mode's Frenzy and Pirate's gilded light.
-- **The catalogue** (docs/PEARLS.md) lists the current pickups, starting abilities and dormant entries.
-  The Sea-pedia tracks the twelve collectible pearls.
 
 ## 9. Growth and the jelly
 
@@ -874,6 +854,12 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.436.0, the pearls' four families.** The first step of the closed list of 32 (§8). Shot pearls change her shots and
+  leave her beam as it is: Tri-Shot no longer splits it, Ricochet no longer reflects it, Helix no longer weaves it, and the
+  Charge Rifle and the Machine Gun give it no rhythm. The 63 pearls that could not be found any more are gone, with ten
+  constellations, the five lantern forms and all that only they used (fireflies, echoes, coloured beams, frenzy, merging
+  shots), and the achievement for a full bubble. Every pearl is held once (Ricochet and Heavy Rounds no longer pile up).
+  Luck counts to 5. The Hollow Moon draws its pearl from five of the shot pearls. The minimap is hers, not a pearl's.
 - **0.435.0, solid things on the page.** Clams, crabs, wrecks' holds and receivers have a form out of her light, in the
   greys of the e-ink, and their own colour in it; they were black blots. A rare dive that could not be built (no room for a
   depth's light spring in one of its tries) now is. Depth 11 no longer keeps the last biome's rule under its name.

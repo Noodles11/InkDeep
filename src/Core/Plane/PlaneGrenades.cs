@@ -73,7 +73,7 @@ public sealed partial class PlaneWorld
         var salvo = new GrenadeVolley(spread);
         float reach = GrenadeTuning.Range * (1f + Boosted(Boost.Range)) * (spread ? GrenadeTuning.SmallRange : 1f + (GrenadeTuning.RifleRange - 1f) * charge);
         float radius = (GrenadeTuning.Radius + Boosted(Boost.Blast)) * (spread ? GrenadeTuning.SmallRadius : 1f + (GrenadeTuning.RifleRadius - 1f) * charge);
-        float damage = PlaneCombatTuning.ShotDamage * GrenadeTuning.Damage * DamageScale * SparkScale * spec.DamageMult * (1f + Boosted(Boost.Damage))
+        float damage = PlaneCombatTuning.ShotDamage * GrenadeTuning.Damage * DamageScale * SparkScale * (1f + Boosted(Boost.Damage))
             * (spread ? GrenadeTuning.SmallDamage : 1f + (GrenadeTuning.RifleDamage - 1f) * charge);
         float knock = GrenadeTuning.Knock * (spread ? GrenadeTuning.SmallRadius : 1f + (GrenadeTuning.RifleKnock - 1f) * charge);
         int first = Shots.Count;

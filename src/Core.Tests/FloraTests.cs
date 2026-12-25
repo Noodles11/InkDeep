@@ -110,10 +110,10 @@ public class FloraTests
     [Fact]
     public void A_kelp_grows_in_held_light_faster_in_green_withers_in_the_dark_and_hides_what_lies_behind()
     {
-        float Grown(params string[] pearls)
+        float Grown(LightSettings? light = null)
         {
             var w = World(Biome.KelpForest);
-            foreach (var p in pearls) w.Run.Add(p);
+            w.ManualLight = light;
             w.Flora.Clear();
             w.LightRooms.Clear();
             var (her, at, aim) = Bed(w);
@@ -122,7 +122,7 @@ public class FloraTests
             Hold(w, her, new PlaneInput { Beam = true, Aim = aim }, 90);
             return k.Length;
         }
-        float plain = Grown(), green = Grown("glowing_moss", "glowing_moss");
+        float plain = Grown(), green = Grown(new LightSettings { Spectrum = new(0.3f, 1f, 0.3f) });
         Assert.True(plain > 0.5f, $"plain grew {plain}");
         Assert.True(green > plain * 1.2f, $"green {green}, plain {plain}");
 

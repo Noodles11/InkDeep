@@ -13,10 +13,6 @@ public static class PlaneEconomyTuning
 {
     /// <summary>Shells are picked up within this distance of her edge, and drift toward her from a little farther.</summary>
     public const float ShellReach = 0.6f, ShellMagnet = 2.5f, ShellMagnetSpeed = 9f;
-    /// <summary>Pirate's Doubloon: shell caches hold this many times as many shells.</summary>
-    public const float RichCaches = 1.5f;
-    /// <summary>Remora Sucker: shells drift to her from this far instead.</summary>
-    public const float RemoraMagnet = 7.5f;
     /// <summary>Shell caches at places: the item cache and secret rooms (inclusive ranges).</summary>
     public const int CacheMin = 6, CacheMax = 9, SecretMin = 8, SecretMax = 12;
     /// <summary>How often a secret room holds a pearl instead of its shells.</summary>
@@ -135,8 +131,6 @@ public sealed partial class PlaneWorld
         });
         int count = min + (max > min ? rng.Int(max - min + 1) : 0);
         if (poi.Kind == PoiKind.ShellCache && Map.BiomeAt(poi.Position) == Biome.SunkenRuins) count = (int)MathF.Round(count * HabitatTuning.ShoalCache);
-        // Pirate's Doubloon: shell caches hold half as many again.
-        if (poi.Kind == PoiKind.ShellCache && Run.Loadout.Flags.Contains("richCaches")) count = (int)MathF.Round(count * PlaneEconomyTuning.RichCaches);
         for (int i = 0; i < count; i++)
         {
             float a = rng.Range(0f, MathF.Tau), r = rng.Range(0.8f, MathF.Min(3f, poi.Radius - 1f));
@@ -213,16 +207,12 @@ public sealed partial class PlaneWorld
     void StepEconomy()
     {
         var p = Player;
-        // Remora Sucker: each extra copy reaches half as far again.
-        int remoras = Run.Loadout.Count("remora_sucker");
-        float magnet = Run.Loadout.Flags.Contains("magnet") ? PlaneEconomyTuning.RemoraMagnet * (1f + 0.5f * MathF.Max(remoras - 1, 0)) : PlaneEconomyTuning.ShellMagnet;
         foreach (var shell in Shells)
         {
             if (shell.Taken) continue;
             Vector2 to = p.Position - shell.Position;
             float d = to.Length();
-            // (Pirate: a shell her gilded light reaches flies to her.)
-            if ((d < Radius + magnet || Gilded(shell.Position)) && d > 1e-4f) shell.Velocity = to / d * PlaneEconomyTuning.ShellMagnetSpeed;
+            if (d < Radius + PlaneEconomyTuning.ShellMagnet && d > 1e-4f) shell.Velocity = to / d * PlaneEconomyTuning.ShellMagnetSpeed;
             else shell.Velocity *= MathF.Exp(-4f * Dt);
             Vector2 next = shell.Position + shell.Velocity * Dt;
             if (Map.IsOpen(next)) shell.Position = next;
@@ -239,8 +229,8 @@ public sealed partial class PlaneWorld
         }
         Shells.RemoveAll(s => s.Taken);
 
-        // Freed murklings' cores: only the magnet draws them; else she takes one by touching it.
-        StepCores(Run.Loadout.Flags.Contains("magnet") ? magnet : 0f);
+        // Freed murklings' cores: she takes one by touching it.
+        StepCores();
 
         int near = -1;
         for (int i = 0; i < Stands.Count; i++)

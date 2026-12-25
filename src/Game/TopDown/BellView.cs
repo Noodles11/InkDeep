@@ -470,7 +470,7 @@ public partial class BellView : Node3D
     public void Shift(Vector3 by)
     {
         Position += by;
-        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("her_glow"), new Vector4(GlobalPosition.X, GlobalPosition.Y, GlobalPosition.Z, _glowRadius));
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("her_glow"), new Vector4(GlobalPosition.X, GlobalPosition.Y, GlobalPosition.Z, GlowRadius));
         foreach (var s in _strands)
         {
             for (int i = 0; i < s.Pos.Length; i++)
@@ -676,14 +676,12 @@ public partial class BellView : Node3D
         _strandMaterial.SetShaderParameter(InkDeep.Game.Fx.SN.Of("dark"), _dark);
         _strandMaterial.SetShaderParameter(InkDeep.Game.Fx.SN.Of("hurt"), _hurt);
         _strandMaterial.SetShaderParameter(InkDeep.Game.Fx.SN.Of("ink"), _inkGhost);
-        // Lantern Pearl: her glow reaches farther, no stronger (a wider light is already a brighter one).
-        float glow = world.Run.Loadout.Stats[InkDeep.Core.Items.Stat.Glow];
         // Farther and brighter in the dark depths (the lantern): in the Shallows a supplement to the sun, in the Trench and
         // the Abyss about three times as strong, reaching the floor of the canyons she swims over. It always falls off as a
         // lamp's does, bright round her and dimming steadily with distance, never an even disc: what lies deeper or farther
         // is darker, so the reef keeps its depth in her light.
         float deep = Mathf.Clamp((Lantern - 1f) / 0.85f, 0f, 1f);
-        _light.OmniRange = BulbRange * Mathf.Sqrt(glow * Lantern);
+        _light.OmniRange = BulbRange * Mathf.Sqrt(Lantern);
         if (!_dbgFalloff) _light.OmniAttenuation = Mathf.Lerp(Falloff, FalloffDeep, deep);
         // Her light is her life (docs/LIGHT-AND-GRAPH.md §2.1): it dims as her HP falls, and goes out with it.
         float life = world.Defeated ? 0f : Mathf.Clamp(world.Player.Hp / Mathf.Max(world.Run.MaxHp, 1f), 0f, 1f);
@@ -721,18 +719,16 @@ public partial class BellView : Node3D
 
     /// <summary>
     /// Her glow on the reef beneath her (reef_surface.gdshaderinc, rs_her_glow): where the bell is, how wide the warm pool
-    /// is (3 m, wider with Lantern Pearl), and how strong; the pool fades as she turns head-down into a dive.
+    /// is (3 m), and how strong; the pool fades as she turns head-down into a dive.
     /// </summary>
     void SyncGlowPool(PlaneWorld world)
     {
-        float glow = world.Run.Loadout.Stats[InkDeep.Core.Items.Stat.Glow];
         var at = GlobalPosition;
-        _glowRadius = 3f * Mathf.Sqrt(Mathf.Max(glow, 0.1f));
-        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("her_glow"), new Vector4(at.X, at.Y, at.Z, _glowRadius));
+        RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("her_glow"), new Vector4(at.X, at.Y, at.Z, GlowRadius));
         RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("her_glow_strength"), CastsLight ? (1f - 0.5f * DiveTurn) * (0.9f + 0.1f * _pulse) : 0f);
     }
 
-    float _glowRadius = 3f;
+    const float GlowRadius = 3f;
 
     /// <summary>
     /// The ritual on her: she takes on the touched pearl's colours, pattern and glow like a chameleon, holds them, and
