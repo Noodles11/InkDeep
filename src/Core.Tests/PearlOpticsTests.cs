@@ -16,9 +16,9 @@ public class PearlOpticsTests
     static readonly Lazy<ItemCatalog> Catalog = new(() =>
         ItemCatalog.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "items.json"))));
 
-    static readonly Vector2 Start = new(14f, 25f);
+    internal static readonly Vector2 Start = new(14f, 25f);
 
-    static PlaneRun Run(params string[] pearls)
+    internal static PlaneRun Run(params string[] pearls)
     {
         var run = new PlaneRun(Catalog.Value, new Tuning());
         foreach (string pearl in pearls)
@@ -30,7 +30,7 @@ public class PearlOpticsTests
     }
 
     /// <summary>Open water 60 m a side; rock where <paramref name="rock"/> says so.</summary>
-    static PlaneWorld World(Func<int, int, bool>? rock, params string[] pearls)
+    internal static PlaneWorld World(Func<int, int, bool>? rock, params string[] pearls)
     {
         var map = new LevelMap(60);
         for (int y = 0; y < map.Samples; y++)
@@ -38,13 +38,13 @@ public class PearlOpticsTests
         map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = Start, Radius = 4f });
         map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = new Vector2(51f, 55f), Radius = 4f });
         var world = new PlaneWorld(map, new Tuning(), Run(pearls),
-            new PlaneOptions { Corruption = true, Glow = false, Gun = true, RubyMurklings = true, BeamOnly = true, Hunters = true, BeamBurn = 0f, LightFades = true });
+            new PlaneOptions { Corruption = true, Glow = false, Gun = true, RubyMurklings = true, BeamOnly = true, Hunters = true, BeamBurn = 0f, LightFades = true, Specks = true, LumenGrowth = true });
         world.Murklings.Clear();
         world.Player.Hp = 150f;
         return world;
     }
 
-    static Murkling Sleeper(PlaneWorld w, Vector2 off, bool hunter = true)
+    internal static Murkling Sleeper(PlaneWorld w, Vector2 off, bool hunter = true)
     {
         var m = new Murkling { Position = Start + off, Bud = 0f, Hunter = hunter };
         w.Murklings.Add(m);
@@ -60,7 +60,7 @@ public class PearlOpticsTests
         }
     }
 
-    static Vector2 At(float degrees, float metres) =>
+    internal static Vector2 At(float degrees, float metres) =>
         new Vector2(MathF.Cos(degrees * MathF.PI / 180f), MathF.Sin(degrees * MathF.PI / 180f)) * metres;
 
     /// <summary>Her own rays (none born on rock): each one's angle off her aim, reach, width and brightness against her plain beam's.</summary>

@@ -82,7 +82,7 @@ public class PearlModifierTests
                 Assert.NotEmpty(ItemCaption.Modifier(m));
             }
         }
-        Assert.Equal(105, names.Count);
+        Assert.Equal(135, names.Count);
     }
 
     [Fact]

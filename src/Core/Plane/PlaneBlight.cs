@@ -1098,6 +1098,11 @@ public sealed partial class PlaneWorld
                 m.Velocity = Vector2.Zero;
                 continue;
             }
+            if (Lured(m))
+            {
+                StepLured(m);
+                continue;
+            }
             if (StepStalk(m)) continue;
             if (m.Kind == MurkKind.Backwake)
             {

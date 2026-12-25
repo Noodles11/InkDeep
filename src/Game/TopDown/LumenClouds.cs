@@ -32,6 +32,8 @@ public partial class LumenClouds : Node3D
         /// <summary>Where each particle was last frame, and whether it was still there (to blink those she gathered).</summary>
         public SVec[] Last = Array.Empty<SVec>();
         public bool[] Live = Array.Empty<bool>();
+        /// <summary>How much of its light is left (1 for one that stays).</summary>
+        public float Left = 1f;
         /// <summary>(0.386.0) Each drawn particle's afterimage's key (made as her magnet first takes it).</summary>
         public object?[] Trail = Array.Empty<object?>();
         /// <summary>Its flashes' period (s) and where in it the cloud starts.</summary>
@@ -202,6 +204,8 @@ public partial class LumenClouds : Node3D
                 _clouds[s] = cloud = Make(s, motes.Length);
                 for (int i = 0; i < motes.Length; i++) cloud.Live[i] = motes[i].Worth > 0f;
             }
+            // (Her own light, knocked out of her, dims till it is gone: Regrowth.)
+            cloud.Left = MathF.Sqrt(s.Left);
             for (int i = 0; i < motes.Length; i++)
             {
                 if (motes[i].Worth <= 0f)
@@ -235,8 +239,8 @@ public partial class LumenClouds : Node3D
                     if (!cloud.Live[i]) continue;
                     float pulse = 0.5f + 0.5f * MathF.Sin(_clock * cloud.Rate[i] + cloud.Phase[i]);
                     var at = new Vector3(cloud.Last[i].X, height, cloud.Last[i].Y);
-                    if (pass == 0) _glyphs.Add(at, facing, cloud.Size[i] * 2f * Halo * (0.9f + 0.1f * pulse), 2, cloud.Ink[i] with { A = 0.35f + 0.65f * pulse });
-                    else _glyphs.Add(at, facing, cloud.Size[i] * 2f, cloud.Shape[i], cloud.Ink[i] with { A = cloud.Ink[i].A * (0.8f + 0.2f * pulse) });
+                    if (pass == 0) _glyphs.Add(at, facing, cloud.Size[i] * 2f * Halo * (0.9f + 0.1f * pulse), 2, cloud.Ink[i] with { A = (0.35f + 0.65f * pulse) * cloud.Left });
+                    else _glyphs.Add(at, facing, cloud.Size[i] * 2f, cloud.Shape[i], cloud.Ink[i] with { A = cloud.Ink[i].A * (0.8f + 0.2f * pulse) * cloud.Left });
                 }
 
         foreach (var cloud in _clouds.Values)

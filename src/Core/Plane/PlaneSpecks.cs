@@ -33,6 +33,11 @@ public sealed class LightSpeck : ILightOwner
     /// <summary>(0.348.0) Its particles, made at its first step (PlaneWorld.StepSpecks): each gathered on its own, and
     /// within her magnet's reach (Stat.LumenMagnet) it leaves the cloud and drifts lazily to her. Their worth adds up to Value.</summary>
     public LumenMote[]? Motes;
+    /// <summary>Regrowth: her own light, knocked out of her, gone after so long (s; 0: any other lumen, which stays). Not
+    /// counted as gathered: it was hers.</summary>
+    public float Fades;
+    /// <summary>1 → 0 over that time (1 for one that stays).</summary>
+    public float Left => Fades <= 0f ? 1f : Math.Clamp(1f - Age / Fades, 0f, 1f);
     /// <summary>How long it has been out (a freed creature's cloud bursts open over it).</summary>
     public float Age;
 
@@ -299,6 +304,12 @@ public sealed partial class PlaneWorld
                 Events.Add(new PlaneEvent(PlaneEventType.SpecksDropped, at, Vector2.Zero, worth));
             }
         var her = Player.Position;
+        // (Burst Back's push: one quick front out from her, as Tide Pulse's waves are.)
+        if (Player.BurstTime > 0f)
+        {
+            Player.BurstTime = MathF.Max(0f, Player.BurstTime - Dt);
+            Sweep(her, BodyPearls.BurstReach * (1f - Player.BurstTime / BodyPearls.BurstTime), BodyPearls.BurstKick);
+        }
         for (int i = Specks.Count - 1; i >= 0; i--)
         {
             var s = Specks[i];
@@ -336,9 +347,15 @@ public sealed partial class PlaneWorld
     {
         s.Motes ??= MakeMotes(s);
         s.Age += Dt;
+        if (s.Fades > 0f && s.Age >= s.Fades)
+        {
+            s.Gone = true;
+            return;
+        }
         float open = s.Spread >= SpeckTuning.DropSpread ? 1f - MathF.Exp(-SpeckTuning.Burst * s.Age) : 1f;
         float reach = Radius + Run.Magnet, gather = Radius + SpeckTuning.Gather;
-        if (!s.Passed && Run.Carry - Lumens <= 1e-4f && Vector2.DistanceSquared(s.Position, her) <= SpeckTuning.Notice * SpeckTuning.Notice
+        bool loose = s.Fades <= 0f || s.Age >= BodyPearls.RegrowLeaves;
+        if (!s.Passed && s.Fades <= 0f && Run.Carry - Lumens <= 1e-4f && Vector2.DistanceSquared(s.Position, her) <= SpeckTuning.Notice * SpeckTuning.Notice
             && LineOfSight(her, s.Position)) s.Passed = true;
         for (int k = 0; k < s.Motes.Length && !s.Gone; k++)
         {
@@ -347,12 +364,18 @@ public sealed partial class PlaneWorld
             if (!m.Free) m.Position = s.Position + m.Offset * open;
             var to = her - m.Position;
             float d = to.Length(), room = Run.Carry - Lumens;
-            if (room > 1e-4f && d <= gather)
+            if (loose && room > 1e-4f && d <= gather)
             {
                 // (Her lumens, past her max; Energy keeps what she has gathered this dive: her beam's look.)
                 float took = MathF.Min(m.Worth, room);
                 Gain(took, pastMax: true);
-                GatherLight(took, m.Position);
+                if (s.Fades <= 0f) GatherLight(took, m.Position);
+                else if (Run.Body.BurstBack && !s.Passed)
+                {
+                    s.Passed = true;
+                    Player.BurstTime = BodyPearls.BurstTime;
+                    Events.Add(new PlaneEvent(PlaneEventType.BurstBack, her, Vector2.Zero, BodyPearls.BurstReach));
+                }
                 m.Worth -= took;
                 s.Value -= took;
                 s.Gone = s.Value <= 1e-4f;
@@ -360,11 +383,11 @@ public sealed partial class PlaneWorld
                 continue;
             }
             Vector2 want = Vector2.Zero;
-            if (room > 1e-4f && d <= reach && d > 1e-4f)
+            if (loose && room > 1e-4f && d <= reach && d > 1e-4f)
             {
                 m.Free = true;
                 float near = 1f - Math.Clamp((d - gather) / MathF.Max(reach - gather, 1e-3f), 0f, 1f);
-                want = to / d * (SpeckTuning.MagnetSlow + (SpeckTuning.MagnetFast - SpeckTuning.MagnetSlow) * near * near);
+                want = to / d * (SpeckTuning.MagnetSlow + (SpeckTuning.MagnetFast - SpeckTuning.MagnetSlow) * near * near) * Run.Body.Pull;
             }
             if (!m.Free) continue;
             // Out of her reach (or she is full) a loose one slows and stays where it is.
@@ -376,6 +399,18 @@ public sealed partial class PlaneWorld
             if (Map.IsOpen(next)) m.Position = next;
             else m.Velocity = Vector2.Zero;
         }
+    }
+
+    /// <summary>Regrowth: light knocked out of her, thrown off the way the blow went, to gather back before it fades.</summary>
+    void ThrowLight(float lumens, Vector2 way)
+    {
+        if (!Options.Specks || lumens <= 0.001f) return;
+        way = SafeNormalize(way);
+        if (way == Vector2.Zero) way = -Player.Aim;
+        // (The water's drag stops it after speed / Drag metres.)
+        var cloud = AddSpeck(Player.Position, lumens, way * BodyPearls.RegrowThrow * SpeckTuning.Drag);
+        cloud.Fades = Run.Body.RegrowTime;
+        Events.Add(new PlaneEvent(PlaneEventType.SpecksDropped, Player.Position, way, lumens));
     }
 
     /// <summary>A cloud's particles, spread through it (from its seed), sharing its worth.</summary>

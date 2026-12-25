@@ -188,6 +188,7 @@ public partial class TopDownMain : Node3D
     Vector3 _dashLead;
     /// <summary>Verification (--dbg-dashes, with --autopilot): she dashes every 1.5 s.</summary>
     bool _dbgDashes;
+    float _dbgHurtIn;
     float _dashEvery = 1.5f;
     /// <summary>How long the cutout still holds (s; 0: off).</summary>
     float _seeThrough;
@@ -216,7 +217,7 @@ public partial class TopDownMain : Node3D
     const float CrackOpenSeconds = 3f;
     /// <summary>Verification: `--dbg-goto=level` takes the debug menu's "Go to level" (this depth) a second into the run.</summary>
     int _dbgGoTo;
-    readonly BellView[] _prismBells = { new() { Part = 0 }, new() { Part = 1 } };
+    readonly BellView[] _prismBells = { new() { Part = 0 }, new() { Part = 1 }, new() { Part = BellView.Double } };
     float? _bossHp;
     int _dbgMoonPhase = 1;
     /// <summary>Verification: fire at the nearest mob; start the run with these pearls.</summary>
@@ -360,7 +361,7 @@ public partial class TopDownMain : Node3D
     Vector2 _origin;
     bool _diving, _diveLatched, _activeLatched, _glowLatched, _bombLatched, _dbgBomb;
     /// <summary>Her beam, on or off (InputSetup.Beam toggles it; it stays as it is left), and its button's latch.</summary>
-    bool _beamOn = true, _beamLatched;
+    bool _beamOn = true, _beamLatched, _lampOut;
     /// <summary>On an open level whose way on is another (the next slice of its reef): she may dive anywhere that is water under her.</summary>
     bool _diveAnywhere;
     /// <summary>How fast she must swim for her swimming to be heard (m/s).</summary>
@@ -1212,7 +1213,8 @@ public partial class TopDownMain : Node3D
         {
             _world.LoadState(_anchors!, Convert.FromBase64String(moment.World));
             if (moment.SeaChart is { } chart) RestoreSeaChart(chart);
-            _beamOn = _world.BeamOn;
+            // (Out for her double alone, it was on: Cast-Off Light.)
+            _beamOn = _world.BeamOn || _world.Player.LampOut > 0f;
             // Synergies she had by then are not news either.
             foreach (string id in _run!.Loadout.Synergies) _announced.Add(id);
             return true;
@@ -3374,6 +3376,18 @@ public partial class TopDownMain : Node3D
                     if (_view.CameraShake) _camera.Shake(0.06f + 0.04f * k);
                     _haptics.Pulse(0.3f + 0.15f * k, 0.15f + 0.1f * k, 0.1f);
                 }
+                // Regrowth's Burst Back: a push of water from her; Cast-Off Light's Last Flash: her double goes in a burst.
+                else if (e.Type == PlaneEventType.BurstBack)
+                {
+                    _swells.AddRing(new Vector2(e.Position.X, e.Position.Y), 1.1f, e.Size / 2.6f, BodyPearls.BurstTime + 0.35f, snap: 6f);
+                    _sfx.PlayPitched("spout", 1f, -6f);
+                }
+                else if (e.Type == PlaneEventType.DoubleFlashed)
+                {
+                    _combat.LightBurst(e.Position, e.Size);
+                    _swells.AddRing(new Vector2(e.Position.X, e.Position.Y), 1f, e.Size / 2.6f, 0.5f, snap: 6f);
+                    _sfx.PlayPitched("bell_ring", 1.4f, -8f);
+                }
                 else if (e.Type == PlaneEventType.ShieldBlocked) _bell.ShieldRipple();
                 else if (e.Type == PlaneEventType.VaseHit) _vases.Hit(_world, e.Position, e.Direction);
                 // A bubble vault bursts (docs/proposals/CROSSOVER.md §5.1): a pop, and what it held tumbles out.
@@ -3481,6 +3495,10 @@ public partial class TopDownMain : Node3D
         float shownGlow = _world.Options.SwitchableLight ? (glowOn ? 1f : 0f) : Mathf.Min(_bell.Aura, 1f);
         RenderingServer.GlobalShaderParameterSet(InkDeep.Game.Fx.SN.Of("her_glow_on"), shownGlow);
         Guard("bell", () => _bell.Sync(_world, alpha, dt));
+        // (Cast-Off Light: her lamp goes with the double, and comes back.)
+        bool lampOut = _world.Player.LampOut > 0f;
+        if (lampOut != _lampOut && _beamOn) _sfx.PlayLight(!lampOut);
+        _lampOut = lampOut;
         Guard("prism", () =>
         {
             foreach (var part in _prismBells)
@@ -4887,8 +4905,10 @@ public partial class TopDownMain : Node3D
             input.Fire = input.Beam = _frame > 45;
             return input;
         }
-        if (_autopilot && _route.Count > 0)
+        if (_autopilot && (_route.Count > 0 || _dbgDashes))
         {
+            // (No way to the exit found: her dashes go back and forth.)
+            if (_route.Count == 0) _route.AddRange(new[] { _world.Player.Position, _world.Player.Position + new System.Numerics.Vector2(6f, 0f) });
             // Follow the route a couple of cells ahead of the nearest point on it.
             var pos = _world.Player.Position;
             for (int i = _routeProgress; i < Math.Min(_route.Count, _routeProgress + 12); i++)
@@ -4901,7 +4921,10 @@ public partial class TopDownMain : Node3D
             {
                 _dashEvery = 1.5f;
                 input.Dash = true;
+                // (Verification, --dbg-hurt: hit as she dashes ends, her light knocked out of her.)
+                if (OS.GetCmdlineUserArgs().Contains("--dbg-hurt")) _dbgHurtIn = 0.6f;
             }
+            if (_dbgHurtIn > 0f && (_dbgHurtIn -= (float)PlaneWorld.Dt) <= 0f) _world.DebugHurt(20f);
             AutoFire(ref input);
             return input;
         }

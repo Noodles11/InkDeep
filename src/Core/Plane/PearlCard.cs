@@ -28,6 +28,7 @@ public sealed record PearlCard(IReadOnlyList<CardLine> Lines, string Price, IRea
         var then = run.LoadoutOf(after);
         var all = Gun(GunSheet.Of(now, run.Tuning), GunSheet.Of(then, run.Tuning))
             .Concat(Lamp(BeamSheet.Of(now), BeamSheet.Of(then), run))
+            .Concat(Body(now, then, run.Tuning))
             .OfType<CardLine>().OrderByDescending(l => l.Change).ToList();
         var lines = all.Take(Most).ToList();
         // (Both what it gives and what it costs are always told.)
@@ -101,6 +102,30 @@ public sealed record PearlCard(IReadOnlyList<CardLine> Lines, string Price, IRea
         yield return Word("Her beam wakes sleepers", a.Ember ? 0 : 1, b.Ember ? 0 : 1, "no", "yes") is { } wakes ? wakes with { Better = !wakes.Better } : null;
         yield return Number("Holds hunters back", a.Hold * 100f, b.Hold * 100f, "0", "%");
         yield return Number("Her lamp uses her light", a.Fade * 100f, b.Fade * 100f, "0", "%", lower: true);
+    }
+
+    static IEnumerable<CardLine?> Body(Loadout now, Loadout then, Tuning t)
+    {
+        var (a, b) = (BodySheet.Of(now), BodySheet.Of(then));
+        float Speed(Loadout l) => t.PlaneCruiseSpeed * l.Stats.Speed;
+        float Dash(Loadout l, BodySheet s) => Speed(l) * t.DashMultiplier * t.DashCoast * s.DashLength;
+        float Wait(Loadout l, BodySheet s) => t.DashCooldown * l.Stats[Stat.DashCooldown] * s.DashWait;
+        yield return Number("Swim speed", Speed(now) * a.Swim, Speed(then) * b.Swim, "0.0", " m/s");
+        yield return Number("Dash length", Dash(now, a), Dash(then, b), "0.0", " m");
+        yield return Number("Dash ready again after", Wait(now, a), Wait(then, b), "0.00", " s", lower: true);
+        yield return Number("Dashes in a row", a.Strokes, b.Strokes, "0");
+        yield return Word("Dashes through creatures", a.Through ? 1 : 0, b.Through ? 1 : 0, "no", "yes");
+        yield return Number("Lumens a dash", a.DashCost, b.DashCost, "0.###", lower: true);
+        yield return Number("A hit takes", a.Hits * 100f, b.Hits * 100f, "0", "%", lower: true);
+        yield return Number("Of it left to gather back", a.Regrow * 100f, b.Regrow * 100f, "0", "%");
+        if (a.Regrow > 0f) yield return Number("It floats for", a.RegrowTime, b.RegrowTime, "0", " s");
+        yield return Number("Lumens come to her from", now.Stats[Stat.LumenMagnet] + a.Magnet, then.Stats[Stat.LumenMagnet] + b.Magnet, "0.#", " m");
+        yield return Number("Speed they come at", a.Pull * 100f, b.Pull * 100f, "0", "%");
+        yield return Number("Lumens she can carry", now.Stats[Stat.LumenCarry] + a.Carry, then.Stats[Stat.LumenCarry] + b.Carry, "0.##");
+        yield return Number("Her last spark shines at", a.Spark * 100f, b.Spark * 100f, "0", "%");
+        yield return Number("A dash leaves a double for", a.Double, b.Double, "0.0", " s");
+        if (a.DoubleDraw > 0f) yield return Number("It draws hunters from", a.DoubleDraw, b.DoubleDraw, "0", " m");
+        yield return Number("Her lamp out after a dash", a.DoubleDark, b.DoubleDark, "0.0", " s", lower: true);
     }
 
     static int Astern(BeamSheet sheet) => sheet.Rays.Any(r => MathF.Abs(r.Offset) > 3f) ? 1 : 0;

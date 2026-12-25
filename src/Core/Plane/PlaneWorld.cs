@@ -47,6 +47,13 @@ public sealed class PlaneBody
     public float DashTimer;
     public float DashInvulnerableTimer;
     public float DashCooldownTimer;
+    /// <summary>Two Strokes: her dashes since she last rested, and how long till she has them all again.</summary>
+    public int Strokes;
+    public float StrokeRest;
+    /// <summary>Cast-Off Light: how long her own lamp is still out.</summary>
+    public float LampOut;
+    /// <summary>Burst Back: how long its push is still going out from her.</summary>
+    public float BurstTime;
     /// <summary>Swimming fast on from a dash while its key stays held (it ends as the key is let go).</summary>
     public float Hp = PlaneCombatTuning.PlayerMaxHp;
     public float ShotTimer;
@@ -88,7 +95,7 @@ public sealed class PlaneInk
     public float MaxLife;
 }
 
-public enum PlaneEventType { JetStarted, DashStarted, HitWall, Shot, MobHit, MobDefeated, MobNoticed, PlayerHit, PlayerDefeated, Dived, VaultBurst, TideRose, TideDissolved, ShrineGiven, ShrineDenied, TreasureFound, PearlFaded, DebrisWarned, DebrisLanded, DartArmed, DartFired, CurtainParted, CurtainClosed, PufferSwells, NeedlesFired, PearlCollected, ShellCollected, Purchased, CannotAfford, ShotPopped,
+public enum PlaneEventType { JetStarted, DashStarted, HitWall, Shot, MobHit, MobDefeated, MobNoticed, PlayerHit, PlayerDefeated, DoubleFlashed, BurstBack, Dived, VaultBurst, TideRose, TideDissolved, ShrineGiven, ShrineDenied, TreasureFound, PearlFaded, DebrisWarned, DebrisLanded, DartArmed, DartFired, CurtainParted, CurtainClosed, PufferSwells, NeedlesFired, PearlCollected, ShellCollected, Purchased, CannotAfford, ShotPopped,
     ChargeFull, LightBurst, ShieldBlocked, ActiveUsed, ActiveNotReady, ActiveDenied,
     GeyserFizz, GeyserSpray, GeyserEnded, VaseHit, VaseBroken,
     BlightrootDrank, BlightrootInflate, GuardiansWoke, BlightrootPulse, BlightrootBurst, MurklingBud, MurklingEmerged, MurklingBurst, MurklingThrow, MurklingWindup, MurklingDash, ThumpWindup, ThumpLeap, ThumpLand, ThumpRoll, ThumpBurst, Warded, WardenFreed, LashWindup, LashOut, LashCatch, LashSwallow, LashBite, LashStun, LashFreed, SealLit, SealOpened, SealClosed, FishStruck, FishTurned, FishFreed,
@@ -298,7 +305,7 @@ public sealed partial class PlaneWorld
 
     public float Radius => Tuning.PlayerRadius * BodyScale;
     /// <summary>Her cruising speed: the tuning's, times her speed stat.</summary>
-    public float CruiseSpeed => Tuning.PlaneCruiseSpeed * Run.Loadout.Stats.Speed;
+    public float CruiseSpeed => Tuning.PlaneCruiseSpeed * Run.Loadout.Stats.Speed * Run.Body.Swim;
 
     /// <summary>Shoves her (her recoil, a hit's knock), noted in Player.Pushed for the camera.</summary>
     void Push(Vector2 by)
@@ -350,16 +357,24 @@ public sealed partial class PlaneWorld
         p.SlowTimer -= Dt;
 
         p.DashCooldownTimer -= Dt;
+        if ((p.StrokeRest -= Dt) <= 0f) p.Strokes = 0;
         p.DashInvulnerableTimer -= Dt;
 
         // Ink dash (DESIGN-2D §30): a burst that coasts, untouchable for a moment, leaving a slowing cloud.
         if (input.Dash && !tumbling && p.DashCooldownTimer <= 0f)
         {
             Vector2 dir = hasInput ? wishDir : p.Aim;
-            p.DashTimer = t.DashCoast;
-            p.DashInvulnerableTimer = t.DashInvulnerable;
-            p.DashCooldownTimer = t.DashCooldown * Run.Loadout.Stats[InkDeep.Core.Items.Stat.DashCooldown];
-            p.Velocity = dir * cruise * t.DashMultiplier;
+            var body = Run.Body;
+            p.DashTimer = t.DashCoast * body.DashLength;
+            p.DashInvulnerableTimer = t.DashInvulnerable + MathF.Max(0f, p.DashTimer - t.DashCoast);
+            p.StrokeRest = t.DashCooldown * Run.Loadout.Stats[InkDeep.Core.Items.Stat.DashCooldown] * body.DashWait;
+            // (With Two Strokes the next can follow as soon as this one ends.)
+            p.DashCooldownTimer = ++p.Strokes < body.Strokes ? p.DashTimer : p.StrokeRest;
+            if (p.Strokes >= body.Strokes) p.Strokes = 0;
+            // (What slows her swimming does not slow a dash: BodySheet gives its length.)
+            p.Velocity = dir * (cruise / body.Swim) * t.DashMultiplier;
+            Spend(body.DashCost, LightUse.Pearl);
+            if (body.Double > 0f) LeaveDouble();
             p.JetTimer = 0f;
             Clouds.Add(new PlaneInk { Position = p.Position, Radius = t.InkCloudRadius, Life = t.InkCloudLife, MaxLife = t.InkCloudLife });
             Events.Add(new PlaneEvent(PlaneEventType.DashStarted, p.Position, dir));
@@ -428,6 +443,7 @@ public sealed partial class PlaneWorld
         foreach (var c in Clouds) c.Life -= Dt;
         Clouds.RemoveAll(c => c.Life <= 0f);
 
+        StepDouble();
         StepBoss();
         SyncMurklingThreats();
         StepCombat(input);

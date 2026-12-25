@@ -150,7 +150,7 @@ public sealed partial class PlaneWorld
     {
         if (s.Plan < 0 || s.Plan >= _plannedLumens.Count)
         {
-            if (gone || s.Gone) return;
+            if (gone || s.Gone || s.Fades > 0f) return;
             s.Position += Map.SeaOrigin;
             s.Velocity = Vector2.Zero;
             // (What her magnet had drawn out of it goes back to its place in the cloud.)

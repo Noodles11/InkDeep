@@ -45,7 +45,8 @@ public sealed partial class PlaneWorld
     void StepBodies()
     {
         var p = Player;
-        bool her = !Defeated;
+        // (Slipstream: while a dash keeps her untouchable she goes through them.)
+        bool her = !Defeated && !(Run.Body.Through && p.DashInvulnerableTimer > 0f);
         for (int i = 0; i < Murklings.Count; i++)
         {
             var a = Murklings[i];

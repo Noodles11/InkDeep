@@ -77,7 +77,17 @@ pearl in play has three Rare and two Legendary ones of its own (the table "Modif
     gap is left at each side.
   - Burning Glass burns the creature nearest the middle of her beam: after 1.5 s on it a tenth of its corruption a second,
     up to 30% of it, for the lumens shots of the same damage cost. Her light gathers to a point on it as she holds it.
-- **Biology** changes her body: swimming, the dash, hits, what she draws and carries.
+- **Biology** changes her body only (0.439.0, `BodySheet`, `BodyPearls`): swimming, the dash, hits, what she draws and
+  carries, and what a hit or a dash leaves in the water. The shares are against her plain body and add up: Slow Pulse and
+  Thick Mesoglea slow her by 27%, Slipstream and Thick Mesoglea make a dash 1.25× as long.
+  - Slipstream's dash goes through creatures while it keeps her unhurt, never through rock. Its cost never takes her last
+    spark. With Two Strokes the second dash can follow the first at once; the wait comes after it.
+  - Regrowth's light is thrown up to 5 m the way the blow went, too far for her plain magnet, and dims till it is gone. It
+    cannot be gathered for its first 0.45 s, and it is her own light back: it does not count as gathered.
+  - Cast-Off Light leaves one double at a time, where the dash began. Woken Murklings within its draw that see it go to it
+    and stay, whatever they were doing; the double wakes nobody. Her lamp, if it was on, comes back by itself.
+  - Slow Pulse takes 50 points off how fast her lamp uses her light, after the optics' (Mirror Light 125%, with it 75%;
+    never under 20%).
 - **Active** pearls are used with their button and cost her lumens. She carries one; a new one takes its place. Every run
   starts with **Tide Pulse** (`PlaneRun.StartingPearl`; never offered).
 - **Once.** A pearl she holds comes back only in a higher class than hers, at 0.35 of its weight, and replaces hers.
@@ -138,7 +148,8 @@ Taking a pearl is a moment of its own. It plays round Clementine while she swims
 - **What it would change (0.437.0, `PearlCard`):** under what the pearl does, the card lists her numbers now and with it, the
   most changed first, five at most and always both what gets better and what gets worse; then its price in words, and up to
   two synergies it leads to ("Cathedral: 1 of 2 (needs Split Rounds)"). The numbers come from her real loadout with and
-  without the pearl (`GunSheet` for her shots, `BeamSheet` for her beam), against the copy it would replace; a test fires every shot pearl alone, with each modifier
+  without the pearl (`GunSheet` for her shots, `BeamSheet` for her beam,
+  `BodySheet` for her body), against the copy it would replace; a test fires every shot pearl alone, with each modifier
   and with each other one, and holds the card to it. A modifier that takes off some
   of the price is counted in it. Better is her gold and worse a cool grey, and each says so in words.
 - **She takes it by staying (0.437.0):** a ring of her gold fills round the nearest pearl in her reach over 0.6 s
@@ -204,6 +215,19 @@ They change her beam and nothing else.
 | **Burning Glass** | Held on one creature for 1.5 s, her beam burns away up to 30% of its corruption. | Burning costs lumens as shots of the same damage do, and the creature wakes at once. | clam rooms, elites |
 | **Ember Glass** | Her beam is a deep red that wakes nobody. | Her beam is 70% as long and does not hold hunters back. | clam rooms, shops |
 
+### Biology (6)
+
+They change her body: how she swims, dashes, mends and gathers.
+
+| Pearl | What it does | Price | Found in |
+|---|---|---|---|
+| **Lumen Magnet** | Lumens come to her from 8 m, not 3. | She carries 0.5 lumens less. | clam rooms, shops |
+| **Slipstream** | Her dash is 50% longer, ready 30% sooner, and goes through creatures. | Each dash costs 0.01 lumens. | clam rooms, shops, elites |
+| **Regrowth** | 50% of the light a hit knocks out of her floats near for 4 s: gather it back. | A hit takes 25% more. | clam rooms, shops |
+| **Slow Pulse** | Her lamp uses her light 50% slower. | She swims 12% slower. | clam rooms, shops |
+| **Thick Mesoglea** | A hit takes 35% less of her light. | She swims 15% slower, her dash is 25% shorter. | clam rooms, shops |
+| **Cast-Off Light** | A dash leaves a glowing double for 3 s, and hunters within 8 m go for it. | Her own lamp is out for 3 s after a dash. | clam rooms, elites |
+
 ### Active (4)
 
 Used with a tap of their button, each use for lumens. She carries one.
@@ -241,6 +265,12 @@ What a Rare or a Legendary pearl has besides the pearl itself: one of these, equ
 | **Afterglow** | **Long Glow:** light stays 4 s, not 2.5<br>**Wide Pools:** its pools 50% wider<br>**Thrifty Glow:** her lamp uses her light only 8% faster, not 20% | **Lasting Light:** light stays 8 s, not 2.5<br>**Warm Pools:** creatures in it are 40% slower |
 | **Burning Glass** | **Quick Focus:** burns after 1 s, not 1.5<br>**Hot Point:** burns 40% faster<br>**Steady Hand:** keeps its focus 0.5 s off the creature | **Noon Sun:** burns ×2 as fast<br>**Full Burn:** burns up to 60%, not 30% |
 | **Ember Glass** | **Long Ember:** her beam 85% as long, not 70%<br>**Firm Ember:** holds hunters back 50% as well as her plain beam<br>**Low Fire:** her lamp uses her light 20% slower | **True Red:** her beam keeps its full length<br>**Deep Sleep:** asleep in it, her touch does not wake them either |
+| **Lumen Magnet** | **Wide Pull:** lumens come from 10 m, not 8<br>**Light Purse:** she carries only 0.25 lumens less, not 0.5<br>**Quick Pull:** lumens come 50% faster | **Whole Reef:** lumens come from 16 m, not 8<br>**Open Purse:** she carries as many lumens as before |
+| **Slipstream** | **Long Slip:** her dash is 80% longer, not 50%<br>**Thrifty Slip:** a dash costs 0.01 lumens, not 0.01<br>**Quick Fins:** ready 45% sooner, not 30% | **Free Current:** a dash costs nothing<br>**Two Strokes:** 2 dashes in a row before the wait |
+| **Regrowth** | **Slow Drift:** it floats for 7 s, not 4<br>**Good Catch:** 65% of the light floats, not 50%<br>**Tough Skin:** a hit takes only 10% more, not 25% | **Whole Again:** 90% of the light floats, not 50%<br>**Burst Back:** gathering it pushes everything within 4 m away |
+| **Slow Pulse** | **Slower Still:** her lamp uses her light 65% slower, not 50%<br>**Light Swim:** she swims only 6% slower, not 12%<br>**Bright Spark:** her last spark shines at 30%, not 12% | **Still Water:** her lamp uses her light 80% slower, not 50%<br>**Easy Pulse:** she swims at her full speed |
+| **Thick Mesoglea** | **Thicker:** a hit takes 45% less, not 35%<br>**Supple:** she swims only 7% slower, not 15%<br>**Full Dash:** her dash keeps its full length | **Armour:** a hit takes 60% less, not 35%<br>**Nimble:** she swims at her full speed; her dash keeps its full length |
+| **Cast-Off Light** | **Long Double:** the double stays 5 s, not 3<br>**Quick Return:** her own lamp is out for 1.5 s, not 3<br>**Bright Double:** draws hunters from 12 m, not 8 | **Last Flash:** the double ends in a flash that stills everything within 5 m for 2 s<br>**Never Dark:** her own lamp stays on |
 | **Maelstrom** | **Long Turn:** full speed for 3 s, not 2<br>**Easy Turn:** costs 0.11 lumens, not 0.15<br>**Wide Water:** reaches 7.5 m, not 6 | **Weightless Turn:** costs 0.04 lumens, not 0.15<br>**Great Maelstrom:** reaches 11 m, not 6 |
 
 ### Synergies

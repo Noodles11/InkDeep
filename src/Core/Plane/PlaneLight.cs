@@ -327,7 +327,7 @@ public sealed partial class PlaneWorld
         {
             if (!Options.BeamOnly) return 1f;
             float t = Math.Clamp((Lumens - LumenTuning.BeamReserve) / (LumenTuning.BeamDimStart - LumenTuning.BeamReserve), 0f, 1f);
-            return LumenTuning.BeamReserveStrength + (1f - LumenTuning.BeamReserveStrength) * t * t * (3f - 2f * t);
+            return Run.Body.Spark + (1f - Run.Body.Spark) * t * t * (3f - 2f * t);
         }
     }
 
@@ -685,7 +685,7 @@ public sealed partial class PlaneWorld
     void SyncLights(in PlaneInput input)
     {
         bool lance = Options.SwitchableLight && !Options.BeamOnly && input.Lance;
-        bool beamActive = (input.Beam || lance) && !Defeated;
+        bool beamActive = (input.Beam || lance) && !Defeated && Player.LampOut <= 0f;
         _ = Aura;
         PlaceAura(beamActive);
         var beam = Beam;

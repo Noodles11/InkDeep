@@ -80,7 +80,9 @@ public sealed record BeamSheet
             DeepSleep = B(Boost.DeepSleep) > 0f,
             Hold = ember ? B(Boost.EmberHold) : 1f,
             Fade = MathF.Max(OpticsPearls.LeastFade, 1f + (mirror ? OpticsPearls.MirrorFade : 0f) + (ghost ? OpticsPearls.GhostFade : 0f)
-                + (glow ? OpticsPearls.PoolFade : 0f) + B(Boost.LampFade)),
+                + (glow ? OpticsPearls.PoolFade : 0f) + B(Boost.LampFade)
+                // (Slow Pulse, a biology pearl, takes off what they put on.)
+                - (loadout.Holds("slow_pulse") ? BodyPearls.PulseFade + B(Boost.PulseFade) : 0f)),
         };
     }
 

@@ -552,11 +552,12 @@ emptied, it is freed, leaving a core of light.
 - **A closed list of 32 pearls in four families** (0.436.0; being built, [PEARLS.md](PEARLS.md)): twelve Shots (Tri-Shot,
   Scatter Shotgun, Helix Shot, Spin-Up Machine Gun, Charge Rifle, Ricochet, Piercing, Split, Heavy and Concussion Rounds,
   Longshot Lens, Grenade Launcher), eight Optics (0.438.0: Deep Lens, Split Beam, Mirror Light, Stern Light, Ghost Light,
-  Afterglow, Burning Glass, Ember Glass), six Biology and six Active. The families do not overlap: shot pearls
+  Afterglow, Burning Glass, Ember Glass), six Biology (0.439.0: Lumen Magnet, Slipstream, Regrowth, Slow Pulse, Thick
+  Mesoglea, Cast-Off Light) and six Active. The families do not overlap: shot pearls
   leave her beam alone, and optics pearls her shots. Every one has a price: Tri-Shot's volley costs twice the light, each of Ricochet's bounces leaves
   75% of its force, Piercing Rounds push nothing away, Split Rounds cost 1.5×, the Longshot Lens starts at ×0.7, a
   Concussion Round's bang wakes sleepers within 6 m, an optics pearl gives a dimmer, shorter or narrower beam or a lamp that
-  uses her light faster, and the others pay in range, wait, charge, stray, speed or fuse. A
+  uses her light faster, a biology pearl makes her slower, carry less, take harder hits or go dark after a dash, and the others pay in range, wait, charge, stray, speed or fuse. A
   pearl's card tells what she has now and what she would have, its price and its synergies. She takes it by staying at it
   for 0.6 s. Each pearl is held once. Clams, shops, elites and the crab offer the same list (`PlaneRun.InPlay`).
   Tide Pulse is hers from the start, and so is the minimap.
@@ -567,7 +568,7 @@ emptied, it is freed, leaving a core of light.
   0.249.0 each round is drawn as one of her light bombs (violet, its X, steady: no pulse in its short fuse); its trail,
   halo, light and burst stay a grenade's (`CombatView`, `LightMote.Dress`).
 - **Classes (0.423.0).** A pearl is found Common, Rare or Legendary, by her luck; the better two add one modifier of that
-  pearl's own (more damage, a quicker charge, a wider blast, fewer lumens), on her shots only. The odds, the 105
+  pearl's own (more damage, a quicker charge, a wider blast, fewer lumens), on her shots only. The odds, the 135
   modifiers and the rules are in [PEARLS.md](PEARLS.md) "Classes and modifiers".
 - **Lumens, her one resource (0.159.0)** (`PlaneLumens.cs`, `LumenTuning`): she is made of light, so everything she
   does is paid from one pool, her health counted in lumens (1 lumen = 150 HP inside the sim: a 100 HP of hits plus what
@@ -575,7 +576,8 @@ emptied, it is freed, leaving a core of light.
   - **What costs:** her beam uses 0.0001 lumens per second above its 0.05-lumen reserve, and only while it lights a
     creature of the ink or a boss (0.204.0, `BeamOnMob`): shone on rock or water it costs nothing. Each shot costs 0.0005 times
     its damage against a plain shot (`PayShots`). An active pearl costs 0.15 lumens (`ActiveNotReady` governs whether
-    she can pay). Swimming and the dash are free (the dash keeps its cooldown).
+    she can pay). Swimming and the dash are free (the dash keeps its cooldown;
+    Slipstream's costs 0.01).
   - **Her last spark** (0.427.0, `LumenTuning.ReserveHp`, `LastSpark`): her light's fading, her beam, her shots and her
     active pearl stop at 0.05 lumens. There her beam and her shots go on at 12% and for free, and the active pearl is
     refused, as it is whenever it would leave her less than that.
@@ -861,6 +863,13 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.439.0, the six biology pearls.** Each changes her body and takes something for it: Lumen Magnet (lumens come from 8 m,
+  she carries half a lumen less), Slipstream (a longer, sooner dash that goes through creatures, for 0.01 lumens each),
+  Regrowth (half of what a hit knocks out of her can be gathered back for 4 s, but hits take 25% more), Slow Pulse (her lamp
+  uses her light half as fast, she swims 12% slower), Thick Mesoglea (hits take 35% less, she swims 15% slower and dashes
+  shorter) and Cast-Off Light (a dash leaves a glowing double that hunters go for, her own lamp out for as long). Each with
+  five modifiers, 135 in all. A pearl's card shows her dash, her swimming, what a hit takes and what she carries now and
+  with it (`BodySheet`).
 - **0.438.0, the eight optics pearls.** Each changes how she looks for creatures: Deep Lens (a beam 1.6× as long and half as
   wide), Split Beam (three weaker beams), Mirror Light (one reflection off rock), Stern Light (a second beam behind her),
   Ghost Light (through walls up to 3 m), Afterglow (light stays 2.5 s and wakes none), Burning Glass (held on one creature

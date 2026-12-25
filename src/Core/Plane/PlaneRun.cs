@@ -17,6 +17,7 @@ public sealed class PlaneRun
         "triple_tentacle", "hammerhead", "double_helix", "sardine_run", "pearl_diver", "mirror_scale", "swordfish_bill",
         "cannonball", "longshot_lens", "mitosis", "pistol_shrimp", "grenade_launcher",
         "deep_lens", "split_beam", "mirror_light", "stern_light", "ghost_light", "afterglow", "burning_glass", "ember_glass",
+        "lumen_magnet", "slipstream", "regrowth", "slow_pulse", "thick_mesoglea", "cast_off_light",
         "maelstrom",
     ];
 
@@ -71,11 +72,24 @@ public sealed class PlaneRun
 
     public float MaxHp => (Loadout.Stats.MaxHp + ExtraHp) * System.MathF.Pow(1f - CrabTuning.Cut, ArmCuts);
 
-    /// <summary>The lumens she can carry (Stat.LumenCarry: 2, and half a lumen more a level at the well).</summary>
-    public float Carry => Loadout.Stats[Stat.LumenCarry];
+    /// <summary>What her biology pearls make of her body (kept until her loadout changes).</summary>
+    public BodySheet Body
+    {
+        get
+        {
+            if (_body is null || !ReferenceEquals(_bodyOf, Loadout)) (_body, _bodyOf) = (BodySheet.Of(Loadout), Loadout);
+            return _body;
+        }
+    }
 
-    /// <summary>(0.348.0) How far past her body lumens' particles drift to her (Stat.LumenMagnet, raised at the well).</summary>
-    public float Magnet => Loadout.Stats[Stat.LumenMagnet];
+    [System.NonSerialized] BodySheet? _body;
+    [System.NonSerialized] Loadout? _bodyOf;
+
+    /// <summary>The lumens she can carry (Stat.LumenCarry: 2, and half a lumen more a level at the well; Lumen Magnet's price off it).</summary>
+    public float Carry => Loadout.Stats[Stat.LumenCarry] + Body.Carry;
+
+    /// <summary>(0.348.0) How far past her body lumens' particles drift to her (Stat.LumenMagnet, raised at the well; and her Lumen Magnet's).</summary>
+    public float Magnet => Loadout.Stats[Stat.LumenMagnet] + Body.Magnet;
 
     /// <summary>
     /// Her light's energy (PlaneSpecks.cs): the light specks she has gathered and not yet spent, a float (a speck may be

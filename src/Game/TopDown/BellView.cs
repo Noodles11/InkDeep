@@ -506,6 +506,8 @@ public partial class BellView : Node3D
     /// and the floor's glow left to her.
     /// </summary>
     public int Part { get; init; } = -1;
+    /// <summary>The Part that is her double (Cast-Off Light, PlaneDouble.cs): shown while she has one, still, in her own light.</summary>
+    public const int Double = 2;
     /// <summary>
     /// The title's save slots: a jelly of the save drawn as herself, wearing her own look on this bell alone (Wear), her
     /// light unshadowed and no warm pool cast on the floor (that is the game's own Clementine's). Lit 1 shines; 0 is
@@ -552,7 +554,7 @@ public partial class BellView : Node3D
         _time += dt;
         float h = Mathf.Min(dt, 0.05f);
         var p = world.Player;
-        SyncGhosts(p.IsDashing && !Puppet, dt);
+        SyncGhosts(p.IsDashing && !Puppet && Part != Double, dt);
         SetArm(world.Options.Adventure ? world.ArmLength : AdventureTuning.ArmBase);
         // A new level's body: its jet, dash and hurt timers start from zero, which must not read as a stroke or a hit.
         if (!ReferenceEquals(p, _drawnFor))
@@ -566,7 +568,17 @@ public partial class BellView : Node3D
         LumenScale = Mathf.Lerp(LumenScale, world.BodyScale, 1f - Mathf.Exp(-10f * dt));
         var at = System.Numerics.Vector2.Lerp(p.PrevPosition, p.Position, alpha);
         _prism = world.PrismOpen;
-        if (Part >= 0)
+        if (Part == Double)
+        {
+            Visible = world.Double is not null;
+            if (world.Double is not { } left)
+            {
+                _strandsReady = false;
+                return;
+            }
+            at = left.Position;
+        }
+        else if (Part >= 0)
         {
             // The red or the blue: only while her light is split, where it swims, growing out of her as she splits.
             Visible = world.Prism;
@@ -585,8 +597,8 @@ public partial class BellView : Node3D
         }
         // Split, all three are smaller; the red and the blue come out of her (from nothing to their size).
         float size = Mathf.Lerp(1f, PrismTuning.Size, _prism);
-        Scale = Vector3.One * LumenScale * (Part >= 0 ? PrismTuning.Size * Mathf.Clamp(_prism * 1.6f, 0.05f, 1f) : size);
-        var vel = new Vector2(p.Velocity.X, p.Velocity.Y);
+        Scale = Vector3.One * LumenScale * (Part == Double ? Mathf.Max(world.Double!.Shown, 0.02f) : Part >= 0 ? PrismTuning.Size * Mathf.Clamp(_prism * 1.6f, 0.05f, 1f) : size);
+        var vel = Part == Double ? Vector2.Zero : new Vector2(p.Velocity.X, p.Velocity.Y);
         float speed = vel.Length();
         float pace = Mathf.Clamp(speed / Mathf.Max(world.CruiseSpeed, 0.1f), 0f, 1.6f);
 
@@ -670,7 +682,7 @@ public partial class BellView : Node3D
         PaintBell(InkDeep.Game.Fx.SN.Of("breath"), _breath * (0.35f + 0.65f * _life));
         SyncVitals(world, h);
         // (Going out for good at the end, her light has its own way: _life.)
-        if (!Puppet && !world.Defeated) _dark = Mathf.MoveToward(_dark, world.Options.BeamOnly && !world.BeamOn ? 1f : 0f, h * 5f);
+        if (!Puppet && !world.Defeated) _dark = Mathf.MoveToward(_dark, world.Options.BeamOnly && !world.BeamOn && Part != Double ? 1f : 0f, h * 5f);
         PaintBell(InkDeep.Game.Fx.SN.Of("dark"), _dark);
         PaintBell(InkDeep.Game.Fx.SN.Of("lamp"), world.Options.BeamOnly ? 1f - _dark : 0f);
         _strandMaterial.SetShaderParameter(InkDeep.Game.Fx.SN.Of("dark"), _dark);

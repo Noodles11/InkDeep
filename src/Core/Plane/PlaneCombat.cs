@@ -713,8 +713,12 @@ public sealed partial class PlaneWorld
             float cap = Options.LumenGrowth ? MathF.Max(p.Hp, Run.MaxHp) : Run.MaxHp;
             damage = p.Hp - LightPips.Add(p.Hp, -(pipHalves ?? LightPips.HitHalves(damage)), cap);
         }
+        var body = Run.Body;
+        damage *= body.Hits;
+        float had = p.Hp;
         Lose(damage, source);
         Stats.DamageTaken += damage;
+        if (body.Regrow > 0f && !Map.Barren) ThrowLight((had - p.Hp) * body.Regrow / LumenTuning.Hp, dir);
         p.HurtTimer = PlaneCombatTuning.PlayerHurtGrace;
         LastHitSource = source;
         Events.Add(new PlaneEvent(PlaneEventType.PlayerHit, at ?? p.Position, dir, damage, source));

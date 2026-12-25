@@ -214,6 +214,6 @@ public sealed partial class PlaneWorld
         return best;
     }
 
-    /// <summary>Her glow and beams, her shots' light, (0.361.0) her blasts' flashes (her grenades, bombs and bursts), and her Afterglow's pools.</summary>
-    bool IsClementinesLight(LightEmitter source) => source.Owner == Her || source.Owner is BlastFlash or LingerPool || EmittingShot(source) is not null;
+    /// <summary>Her glow and beams, her shots' light, (0.361.0) her blasts' flashes (her grenades, bombs and bursts), her Afterglow's pools and her cast-off double.</summary>
+    bool IsClementinesLight(LightEmitter source) => source.Owner == Her || source.Owner is BlastFlash or LingerPool or LightDouble || EmittingShot(source) is not null;
 }

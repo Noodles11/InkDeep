@@ -130,6 +130,19 @@ public enum Boost
     BurnFocus, BurnRate, BurnKeep, BurnMost,
     /// <summary>Ember Glass: its reach, how well it holds hunters, whether her touch lets them sleep.</summary>
     EmberReach, EmberHold, DeepSleep,
+    // The biology pearls' (BodySheet, BodyPearls): each added to its pearl's own number.
+    /// <summary>Lumen Magnet: metres farther, how much faster, lumens she carries.</summary>
+    MagnetReach, MagnetPull, MagnetCarry,
+    /// <summary>Slipstream: a longer dash, sooner again, its cost (lumens), more before the wait.</summary>
+    SlipLength, SlipSooner, SlipCost, SlipStrokes,
+    /// <summary>Regrowth: the share left to gather, how long (s), what a hit takes more, gathering it pushes.</summary>
+    RegrowShare, RegrowTime, RegrowHits, RegrowBurst,
+    /// <summary>Slow Pulse: how much slower the fade, how much slower she swims, how much brighter her last spark.</summary>
+    PulseFade, PulseSwim, PulseSpark,
+    /// <summary>Thick Mesoglea: what a hit takes less, how much slower she swims, how much shorter a dash.</summary>
+    GelHits, GelSwim, GelDash,
+    /// <summary>Cast-Off Light: how long the double stays, her lamp is out (s), how far it draws (m), whether it ends in a flash.</summary>
+    DoubleTime, DoubleDark, DoubleDraw, DoubleFlash,
 }
 
 /// <summary>One of the modifiers a pearl may be found with (items.json, "modifiers").</summary>

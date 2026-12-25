@@ -36,6 +36,12 @@ public static class ItemCaption
         "afterglow" => $"Where her beam ended, light stays for {N(OpticsPearls.PoolLife)} s. It shows creatures and wakes none.",
         "burning_glass" => $"Held on one creature for {N(OpticsPearls.BurnFocus)} s, her beam burns away up to {Pct(OpticsPearls.BurnMost)} of its corruption.",
         "ember_glass" => "Her beam is a deep red that wakes nobody.",
+        "lumen_magnet" => $"Lumens come to her from {N(SpeckTuning.Magnet + BodyPearls.MagnetReach)} m, not {N(SpeckTuning.Magnet)}.",
+        "slipstream" => $"Her dash is {Pct(BodyPearls.SlipLength)} longer, ready {Pct(BodyPearls.SlipSooner)} sooner, and goes through creatures.",
+        "regrowth" => $"{Pct(BodyPearls.RegrowShare)} of the light a hit knocks out of her floats near for {N(BodyPearls.RegrowTime)} s: gather it back.",
+        "slow_pulse" => $"Her lamp uses her light {Pct(BodyPearls.PulseFade)} slower.",
+        "thick_mesoglea" => $"A hit takes {Pct(BodyPearls.GelHits)} less of her light.",
+        "cast_off_light" => $"A dash leaves a glowing double for {N(BodyPearls.DoubleTime)} s, and hunters within {N(BodyPearls.DoubleDraw)} m go for it.",
         "tide_pulse" => $"Three waves push everything loose {N(item.Active!.Radius)} m away from her.",
         "maelstrom" => $"She whirls ever faster, {N(item.Active!.Duration)} s at full speed: her beam shines all round and the water throws everything away from her.",
         "bubble_shield" => $"An untouchable bubble round her for {N(item.Active!.Duration)} s.",
@@ -72,8 +78,18 @@ public static class ItemCaption
         "burning_glass" => "Burning costs lumens as shots of the same damage do, and the creature wakes at once.",
         "ember_glass" => (OpticsPearls.EmberReach + Of(item, Boost.EmberReach) is < 0.999f and var reach ? $"Her beam is {Pct(reach)} as long and " : "Her beam ")
             + (Of(item, Boost.EmberHold) is > 0f and var hold ? $"holds hunters back only {Pct(hold)} as well." : "does not hold hunters back."),
+        "lumen_magnet" => BodyPearls.MagnetCarry + Of(item, Boost.MagnetCarry) is < -0.001f and var fewer ? $"She carries {N(-fewer)} lumens less." : "",
+        "slipstream" => BodyPearls.SlipCost + Of(item, Boost.SlipCost) is > 0.0001f and var dash ? $"Each dash costs {N(dash)} lumens." : "",
+        "regrowth" => $"A hit takes {Pct(BodyPearls.RegrowHits + Of(item, Boost.RegrowHits))} more.",
+        "slow_pulse" => BodyPearls.PulseSwim + Of(item, Boost.PulseSwim) is > 0.001f and var slow ? $"She swims {Pct(slow)} slower." : "",
+        "thick_mesoglea" => Join(BodyPearls.GelSwim + Of(item, Boost.GelSwim) is > 0.001f and var heavy ? $"She swims {Pct(heavy)} slower" : "",
+            BodyPearls.GelDash + Of(item, Boost.GelDash) is > 0.001f and var shorter ? $"her dash is {Pct(shorter)} shorter" : ""),
+        "cast_off_light" => BodyPearls.DoubleDark + Of(item, Boost.DoubleDark) is > 0.001f and var dark ? $"Her own lamp is out for {N(dark)} s after a dash." : "",
         _ => "",
     };
+
+    /// <summary>The prices there are, as one sentence.</summary>
+    static string Join(params string[] prices) => string.Join(", ", prices.Where(p => p.Length > 0)) is { Length: > 0 } all ? all + "." : "";
 
     /// <summary>What a pearl's modifier does, in numbers against the pearl's own ("full charge in 0.8 s, not 1").</summary>
     public static string Modifier(PearlModifier modifier) =>
@@ -154,6 +170,27 @@ public static class ItemCaption
             Boost.EmberReach => OpticsPearls.EmberReach + v >= 1f ? "her beam keeps its full length" : Own("her beam", OpticsPearls.EmberReach, " as long"),
             Boost.EmberHold => $"holds hunters back {Pct(v)} as well as her plain beam",
             Boost.DeepSleep => "asleep in it, her touch does not wake them either",
+            Boost.MagnetReach => $"lumens come from {N(SpeckTuning.Magnet + BodyPearls.MagnetReach + v)} m, not {N(SpeckTuning.Magnet + BodyPearls.MagnetReach)}",
+            Boost.MagnetPull => $"lumens come {Pct(v)} faster",
+            Boost.MagnetCarry => BodyPearls.MagnetCarry + v >= -0.001f ? "she carries as many lumens as before" : $"she carries only {N(-BodyPearls.MagnetCarry - v)} lumens less, not {N(-BodyPearls.MagnetCarry)}",
+            Boost.SlipLength => $"her dash is {Pct(BodyPearls.SlipLength + v)} longer, not {Pct(BodyPearls.SlipLength)}",
+            Boost.SlipSooner => $"ready {Pct(BodyPearls.SlipSooner + v)} sooner, not {Pct(BodyPearls.SlipSooner)}",
+            Boost.SlipCost => BodyPearls.SlipCost + v <= 0.0001f ? "a dash costs nothing" : $"a dash costs {N(BodyPearls.SlipCost + v)} lumens, not {N(BodyPearls.SlipCost)}",
+            Boost.SlipStrokes => $"{N(1f + v)} dashes in a row before the wait",
+            Boost.RegrowShare => $"{Pct(BodyPearls.RegrowShare + v)} of the light floats, not {Pct(BodyPearls.RegrowShare)}",
+            Boost.RegrowTime => Now("it floats for", BodyPearls.RegrowTime, " s"),
+            Boost.RegrowHits => $"a hit takes only {Pct(BodyPearls.RegrowHits + v)} more, not {Pct(BodyPearls.RegrowHits)}",
+            Boost.RegrowBurst => $"gathering it pushes everything within {N(BodyPearls.BurstReach)} m away",
+            Boost.PulseFade => $"her lamp uses her light {Pct(BodyPearls.PulseFade + v)} slower, not {Pct(BodyPearls.PulseFade)}",
+            Boost.PulseSwim => BodyPearls.PulseSwim + v <= 0.001f ? "she swims at her full speed" : $"she swims only {Pct(BodyPearls.PulseSwim + v)} slower, not {Pct(BodyPearls.PulseSwim)}",
+            Boost.PulseSpark => $"her last spark shines at {Pct(LumenTuning.BeamReserveStrength + v)}, not {Pct(LumenTuning.BeamReserveStrength)}",
+            Boost.GelHits => $"a hit takes {Pct(BodyPearls.GelHits + v)} less, not {Pct(BodyPearls.GelHits)}",
+            Boost.GelSwim => BodyPearls.GelSwim + v <= 0.001f ? "she swims at her full speed" : $"she swims only {Pct(BodyPearls.GelSwim + v)} slower, not {Pct(BodyPearls.GelSwim)}",
+            Boost.GelDash => "her dash keeps its full length",
+            Boost.DoubleTime => Now("the double stays", BodyPearls.DoubleTime, " s"),
+            Boost.DoubleDark => BodyPearls.DoubleDark + v <= 0.001f ? "her own lamp stays on" : Now("her own lamp is out for", BodyPearls.DoubleDark, " s"),
+            Boost.DoubleDraw => Now("draws hunters from", BodyPearls.DoubleDraw, " m"),
+            Boost.DoubleFlash => $"the double ends in a flash that stills everything within {N(BodyPearls.FlashReach)} m for {N(BodyPearls.FlashStills)} s",
             _ => boost.ToString(),
         };
     }

@@ -354,7 +354,7 @@ public partial class BeamView : Node3D
     /// as they go.
     /// </summary>
     MultiMeshInstance3D? _pools;
-    const float PoolGlow = 0.55f;
+    const float PoolGlow = 0.55f, DoubleGlow = 2.4f;
 
     void DrawPools(PlaneWorld world, float dim)
     {
@@ -389,8 +389,9 @@ void fragment() {
         }
         var pools = world.Pools;
         var multi = _pools.Multimesh;
-        if (multi.InstanceCount < pools.Count) multi.InstanceCount = Mathf.Max(pools.Count, PoolTuning.Most + 8);
-        multi.VisibleInstanceCount = pools.Count;
+        int shown = pools.Count + (world.Double is null ? 0 : 1);
+        if (multi.InstanceCount < shown) multi.InstanceCount = Mathf.Max(shown, PoolTuning.Most + 8);
+        multi.VisibleInstanceCount = shown;
         for (int i = 0; i < pools.Count; i++)
         {
             var p = pools[i];
@@ -402,6 +403,13 @@ void fragment() {
             multi.SetInstanceTransform(i, new Transform3D(basis, new Vector3(p.At.X, LevelMap.SwimBand + 0.05f, p.At.Y)));
             var c = InkDeep.Game.Fx.LightColour.Beam(LightHue.None, TopDownMain.ShowcaseOn);
             multi.SetInstanceCustomData(i, new Color(c.R, c.G, c.B, PoolGlow * dim * left * left));
+        }
+        // Her double glows in the water round it, breathing: Cast-Off Light.
+        if (world.Double is { } it)
+        {
+            float r = DoubleGlow * (0.94f + 0.06f * Mathf.Sin(it.Age * 5f)) * Mathf.Min(1f, it.Age / 0.15f + 0.4f);
+            multi.SetInstanceTransform(pools.Count, new Transform3D(Basis.Identity.Scaled(new Vector3(r, 1f, r)), new Vector3(it.Position.X, LevelMap.SwimBand + 0.05f, it.Position.Y)));
+            multi.SetInstanceCustomData(pools.Count, new Color(1f, 0.87f, 0.62f, 0.22f * it.Shown));
         }
     }
 
