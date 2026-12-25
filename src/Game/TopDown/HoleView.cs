@@ -77,8 +77,6 @@ public partial class HoleView : Node3D
 
     readonly List<OmniLight3D> _glows = new();
     readonly List<MeshInstance3D> _funnels = new();
-    /// <summary>Over each exit funnel of a reef level: how many of its loose lumens are still trapped (0.256.0).</summary>
-    readonly List<Label3D> _trapped = new();
     ArrayMesh? _funnelMesh, _funnelSheet;
     ShaderMaterial? _funnelMaterial;
     LevelMap? _map;
@@ -148,7 +146,6 @@ public partial class HoleView : Node3D
             {
                 // (The whole funnel is the way down: drawn as wide as she can dive through it, 0.246.0.)
                 AddFunnel(shaft - seaOrigin, OpenSea.ShaftUseRadius, ReefKinds.Colour(reef.BiomeAt(shaft, sea.Slice + 1)), 1f, planar);
-                Trapped(CurrentCount - 1, shaft - seaOrigin, world);
             }
         }
         _time += dt;
@@ -180,42 +177,15 @@ public partial class HoleView : Node3D
         }
         for (int i = CurrentCount; i < _funnels.Count; i++)
             _funnels[i].Visible = false;
-        for (int i = _shownTrapped; i < _trapped.Count; i++)
-            _trapped[i].Visible = false;
-        _shownTrapped = 0;
     }
 
-    int _shownTrapped;
-
-    /// <summary>A line of text over a place in the reef (the funnel's trapped count, the well's bank): screen-sized, outlined.</summary>
+    /// <summary>A line of text over a place in the reef (the well's bank): screen-sized, outlined.</summary>
     public static Label3D WorldTag() => new()
     {
         Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FixedSize = true, PixelSize = 0.0016f, FontSize = 32,
         OutlineSize = 12, OutlineModulate = new Color(0.02f, 0.02f, 0.03f, 0.9f), NoDepthTest = true, Shaded = false,
         RenderPriority = 4, OutlineRenderPriority = 3, Font = InkDeep.Game.Title.TitleStyle.Slim,
     };
-
-    /// <summary>
-    /// "12 lumens still trapped" just above the funnel's far lip (the top of the screen), or "All lumens freed": only while
-    /// she is on the funnel (within its mouth, where she may dive; 0.289.0).
-    /// </summary>
-    void Trapped(int slot, System.Numerics.Vector2 at, PlaneWorld world)
-    {
-        if (slot < 0 || world.PlannedLumens == 0
-            || System.Numerics.Vector2.Distance(world.Player.Position, at) > OpenSea.ShaftUseRadius) return;
-        while (_trapped.Count <= _shownTrapped)
-        {
-            var label = WorldTag();
-            AddChild(label);
-            _trapped.Add(label);
-        }
-        int left = world.TrappedLumens;
-        var tag = _trapped[_shownTrapped++];
-        tag.Text = left == 0 ? "All lumens freed" : $"{left} {(left == 1 ? "lumen" : "lumens")} still trapped";
-        tag.Modulate = left == 0 ? new Color(1f, 0.88f, 0.55f) : Colors.White;
-        tag.Position = new Vector3(at.X, FunnelLipHeight + 0.6f, at.Y - OpenSea.ShaftUseRadius * 0.85f);
-        tag.Visible = true;
-    }
 
     void AddFunnel(System.Numerics.Vector2 at, float radius, Color colour, float strength, bool planar)
     {

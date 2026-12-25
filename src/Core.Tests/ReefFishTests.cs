@@ -156,7 +156,7 @@ public class ReefFishTests
     {
         // A level with a school, and a secret room set in it (the template levels hold none).
         var id = TestLevels.All(p => p.Id.Depth <= 2 && !p.HasBoss).First(i => new PlaneWorld(TestLevels.Get(i), new Tuning()).Schools.Count > 0);
-        var map = TestLevels.Get(id);
+        var map = TestLevels.Own(id);
         Assert.Equal(-1, new PlaneWorld(map, new Tuning()).GuideTarget(map.Start.Position));
         map.Pois.Add(new Poi { Kind = PoiKind.Secret, Position = map.Exit.Position, Radius = 2f });
         var w = World(map);

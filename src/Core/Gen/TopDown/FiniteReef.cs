@@ -15,6 +15,8 @@ public sealed partial class FiniteReef
     const int Width = MaxCellX - MinCellX + 1, Height = MaxCellZ - MinCellZ + 1, Plane = Width * Height;
     const int Steps = ReefField.Steps, Bands = Crossover.FinalDepth, CacheLimit = 4;
     const float Solid = 3f, ShaftRadius = 2.65f;
+    /// <summary>How much wider a way down is on its own depth than the shaft under it (cells, 0.434.0): what stands near keeps so much farther off.</summary>
+    const float Wider = 1.5f;
 
     static readonly LinkedList<(ReefKey Key, Lazy<FiniteReef> Reef)> Recent = new();
     static readonly (int X, int Z)[] Cardinal = [(-1, 0), (1, 0), (0, -1), (0, 1)];
@@ -237,10 +239,11 @@ public sealed partial class FiniteReef
     {
         for (int y = band * Steps; y <= (band + 1) * Steps; y++)
         {
-            int center = At(at, y);
-            for (int z = -3; z <= 3; z++)
-            for (int x = -3; x <= 3; x++)
+            int center = At(at, y), wide = y == band * Steps ? 5 : 3;
+            for (int z = -wide; z <= wide; z++)
+            for (int x = -wide; x <= wide; x++)
             {
+                if (x * x + z * z > 5.4f * 5.4f) continue;
                 int i = center + z * Width + x;
                 if (!_inside[i] || _boundary[i]) return false;
             }
@@ -282,7 +285,8 @@ public sealed partial class FiniteReef
         var area = Enumerable.Range(0, Plane).Select(i => CanCarve(offset + i) && !Kept(Point(i))).ToArray();
         var here = BiomesOn(band);
         var corner = new Vector2(MinCellX, MinCellZ);
-        var sites = Shafts(band).Select(s => s - corner).ToArray();
+        var down = _dives[band].Select(Cell).ToHashSet();
+        var sites = Shafts(band).Select(s => (s - corner, down.Contains(s) ? BiomeStructure.MouthRadius : BiomeStructure.LandingRadius)).ToArray();
         var features = new List<(string Biome, Vector2 At, Vector2 Along)>();
         float[] density;
         if (here.Length == 1) density = BiomeStructure.Plan(Layout.OrderedIds[here[0]], area, Width, sites, seed, features);
@@ -466,6 +470,8 @@ public sealed partial class FiniteReef
                 all.Add((Point(cell), (uint)rng.NextU64()));
         all.Sort(static (a, b) => a.Key.CompareTo(b.Key));
         var reserved = entries.ToList();
+        var mouths = _dives[band].Select(Cell).ToHashSet();
+        bool Taken(Vector2 at, float apart) => reserved.Any(p => Vector2.Distance(p, at) < apart + (mouths.Contains(p) ? Wider : 0f));
         var places = new List<ReefPlace>();
 
         bool AddAlcove(PoiKind kind, float depth, float radius, float spacing, bool compact = false)
@@ -473,7 +479,7 @@ public sealed partial class FiniteReef
             bool shop = kind == PoiKind.Shop;
             foreach (var (mouth, _) in water)
             {
-                if (reserved.Any(other => Vector2.DistanceSquared(mouth, other) < spacing * spacing)) continue;
+                if (Taken(mouth, spacing)) continue;
                 var placement = FindAlcove(y, mouth, depth, radius, compact);
                 if (placement is not { } site) continue;
                 Vector2 turn = Vector2.Lerp(mouth, site.At, 0.52f) + new Vector2(-site.Inward.Y, site.Inward.X) * rng.Range(-0.65f, 0.65f);
@@ -495,7 +501,7 @@ public sealed partial class FiniteReef
         {
             foreach (var (mouth, _) in water)
             {
-                if (reserved.Any(other => Vector2.DistanceSquared(mouth, other) < 8.4f * 8.4f)) continue;
+                if (Taken(mouth, 8.4f)) continue;
                 foreach (var (dx, dz) in Cardinal)
                 {
                     var inward = new Vector2(dx, dz);
@@ -556,7 +562,9 @@ public sealed partial class FiniteReef
                 foreach (var s in new[] { side, -side })
                 {
                     int j = At(at + s, y);
-                    if (_density[j] > 0f) _density[j] = MathF.Min(_density[j], 1f - ShopTunnel);
+                    // (Rock up to the chamber: its rough rim may not open the corner beside the tunnel.)
+                    if (k > 1 && k <= length) _density[j] = Math.Clamp(_density[j], 0.1f, 1f - ShopTunnel);
+                    else if (_density[j] > 0f) _density[j] = MathF.Min(_density[j], 1f - ShopTunnel);
                 }
             }
             // Roofed and walled: the sky cuts no column through it, nor carves through its walls (FiniteReef.Sky.cs).
@@ -575,7 +583,7 @@ public sealed partial class FiniteReef
         {
             foreach (var (at, _) in water)
             {
-                if (reserved.Any(other => Vector2.DistanceSquared(at, other) < 8.4f * 8.4f)) continue;
+                if (Taken(at, 8.4f)) continue;
                 foreach (var (x, z) in Directions)
                 {
                     // Toward the wall: water a cell in, rock two cells in (the clam's 2.5 m half nearly touches it); open
@@ -619,7 +627,7 @@ public sealed partial class FiniteReef
         {
             foreach (var (at, _) in water)
             {
-                if (reserved.Any(p => Vector2.DistanceSquared(p, at) < apart * apart) || !Roomy(at, room)) continue;
+                if (Taken(at, apart) || !Roomy(at, room)) continue;
                 var back = Directions.Select(d => Vector2.Normalize(new Vector2(d.X, d.Z))).MinBy(d => Enumerable.Range(1, 12).TakeWhile(k => Water(Snap(at + d * k), y)).Count());
                 places.Add(new ReefPlace(kind, Meters(at), radius) { Facing = -back });
                 reserved.Add(at);
@@ -659,7 +667,7 @@ public sealed partial class FiniteReef
             // (Nearer to the others where the reef is small.)
             foreach (float apart in new[] { 10f, 7f, 4f })
             {
-                var spot = all.Where(w => reserved.All(p => Vector2.DistanceSquared(p, w.At) >= apart * apart)
+                var spot = all.Where(w => !Taken(w.At, apart)
                     && Cardinal.All(d => Water(w.At + new Vector2(d.X, d.Z), y))).Select(w => (Vector2?)w.At).FirstOrDefault();
                 if (spot is not { } at) continue;
                 places.Add(new ReefPlace(kind, Meters(at), 4f));

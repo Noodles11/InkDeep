@@ -12,7 +12,9 @@ namespace InkDeep.Core.Gen.TopDown;
 /// </summary>
 public sealed class BiomeStructure
 {
-    const float Solid = 3f, SiteRadius = 3.55f, InView = 8f;
+    const float Solid = 3f, InView = 8f;
+    /// <summary>The open water round her landing, and round a way down (0.434.0: its whole mouth), in cells.</summary>
+    public const float LandingRadius = 3.55f, MouthRadius = OpenSea.ShaftUseRadius / ReefField.Cell + 0.55f;
     /// <summary>Half the narrowest neck (4.6 m across): she fits through at her largest. Water with that much room round it is clear.</summary>
     const float Neck = 4.6f / 2f / ReefField.Cell;
     /// <summary>Half the width no wall's grain may take from a passage: its clear middle is found on the half-cell grid (Room).</summary>
@@ -40,7 +42,7 @@ public sealed class BiomeStructure
 
     /// <summary>A biome's map: `area` row by row, `width` cells to the row; `sites` in the map's own cells. `features` takes
     /// each biome's own spots, with the way its area is longest (an Atlantis is mirrored along and across it).</summary>
-    public static float[] Plan(string biome, bool[] area, int width, IReadOnlyList<Vector2> sites, ulong seed, List<(string Biome, Vector2 At, Vector2 Along)>? features = null)
+    public static float[] Plan(string biome, bool[] area, int width, IReadOnlyList<(Vector2 At, float Radius)> sites, ulong seed, List<(string Biome, Vector2 At, Vector2 Along)>? features = null)
     {
         var plan = new BiomeStructure(area, width, new Rng(seed).Stream(biome));
         plan.Shape(biome);
@@ -53,7 +55,7 @@ public sealed class BiomeStructure
     /// in the first). Round the border the first's channels run on into the second, and the second's walls and pillars
     /// stand in the first's wide water, the fewer the farther out: a wreck in kelp, courts broken off into the void.
     /// </summary>
-    public static float[] Plan(string first, string second, float[] past, bool[] area, int width, IReadOnlyList<Vector2> sites, ulong seed,
+    public static float[] Plan(string first, string second, float[] past, bool[] area, int width, IReadOnlyList<(Vector2 At, float Radius)> sites, ulong seed,
         List<(string Biome, Vector2 At, Vector2 Along)>? features = null)
     {
         var rng = new Rng(seed);
@@ -96,9 +98,9 @@ public sealed class BiomeStructure
     }
 
     /// <summary>One piece of water that holds every site; rock in view of all of it that is `bound`.</summary>
-    float[] Finish(IReadOnlyList<Vector2> sites, Func<int, bool> bound)
+    float[] Finish(IReadOnlyList<(Vector2 At, float Radius)> sites, Func<int, bool> bound)
     {
-        foreach (var site in sites) Round(site, new Vector2(SiteRadius), rough: 0.25f);
+        foreach (var (at, radius) in sites) Round(at, new Vector2(radius), rough: 0.25f);
         Join();
         KeepRockInView(sites, bound);
         return _density;
@@ -613,14 +615,14 @@ public sealed class BiomeStructure
     }
 
     /// <summary>A pillar in the middle of any water farther than InView from rock, off the shafts.</summary>
-    void KeepRockInView(IReadOnlyList<Vector2> sites, Func<int, bool> bound)
+    void KeepRockInView(IReadOnlyList<(Vector2 At, float Radius)> sites, Func<int, bool> bound)
     {
         for (int pass = 0; pass < 60; pass++)
         {
             var far = Distances(i => _density[i] < 0f);
             int widest = -1;
             for (int i = 0; i < far.Length; i++)
-                if (far[i] > InView && bound(i) && (widest < 0 || far[i] > far[widest]) && sites.All(s => Vector2.Distance(s, Point(i)) > SiteRadius + 2.6f)) widest = i;
+                if (far[i] > InView && bound(i) && (widest < 0 || far[i] > far[widest]) && sites.All(s => Vector2.Distance(s.At, Point(i)) > s.Radius + 2.6f)) widest = i;
             if (widest < 0) return;
             Rock(Point(widest), new Vector2(_rng.Range(1.6f, 2.4f), 1.6f), _rng.Range(0f, MathF.Tau), 0.4f * MathF.Min(_rough, 1f));
             _density[widest] = MathF.Max(_density[widest], 1f);

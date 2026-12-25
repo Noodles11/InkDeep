@@ -51,7 +51,8 @@ public sealed partial class PlaneWorld
         for (float x = lo.X; x < hi.X; x += step)
         {
             var at = new Vector2(x, y);
-            if (!Map.Reserved(at)) yield return at;
+            // (Nor over a way down: it is a window on the depth below, 0.434.0.)
+            if (!Map.Reserved(at) && !Map.NearDive(at, OpenSea.ShaftUseRadius + PocketTuning.RadiusMin)) yield return at;
         }
     }
 

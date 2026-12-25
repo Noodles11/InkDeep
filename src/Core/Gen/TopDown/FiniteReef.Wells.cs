@@ -64,7 +64,7 @@ public sealed partial class FiniteReef
         {
             var at = Spot(_shapes[band], share, dice);
             float off = away > 0f ? MathF.Abs(Vector2.Distance(at, Cell(_starts[band])) - away) : i;
-            if (off >= least || Shafts(band).Any(s => Vector2.Distance(s, at) < radius + ShaftRadius + 2.5f)
+            if (off >= least || Shafts(band).Any(s => Vector2.Distance(s, at) < radius + ShaftRadius + Wider + 2.5f)
                 || kept.Any(k => Vector2.Distance(k.At, at) < k.Radius + radius + 3f)) continue;
             (best, least) = (at, off);
         }
@@ -116,7 +116,7 @@ public sealed partial class FiniteReef
     {
         float reach = radius + WellRoof + space;
         bool Near(Vector2 at, float room) => Vector2.DistanceSquared(Cell(at), centre) < (reach + room) * (reach + room);
-        if (Near(_starts[band], ShaftRadius + 1f) || _dives[band].Any(d => Near(d, ShaftRadius + 1f))
+        if (Near(_starts[band], ShaftRadius + 1f) || _dives[band].Any(d => Near(d, ShaftRadius + Wider + 1f))
             || band > 1 && _dives[band - 1].Any(d => Near(d, ShaftRadius + 1f))) return false;
         // (No Murkling's nest in its clear water.)
         return !_places[band].Any(p => Near(p.At, p.Kind == PoiKind.Nest ? MurkHabitatTuning.ClearRadius / ReefField.Cell + 1f - reach : p.Radius / ReefField.Cell + 0.5f));

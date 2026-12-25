@@ -92,7 +92,7 @@ public sealed partial class FiniteReef
     {
         if (Vector2.Distance(at, Start(band)) < 14f * share) return false;
         foreach (var shaft in DiveSites(band))
-            if (Vector2.Distance(at, shaft) < 13f * share) return false;
+            if (Vector2.Distance(at, shaft) < 13f * share + Wider * ReefField.Cell) return false;
         if (band > 1)
             foreach (var shaft in DiveSites(band - 1))
                 if (Vector2.Distance(at, shaft) < 13f * share) return false;

@@ -413,7 +413,10 @@ public partial class HudView : Control
         if (over)
         {
             int hole = world.HoleUnder;
-            if (world.CanDive) _prompt = $"{InputSetup.Hint(InputSetup.Dive)}  Dive";
+            // (With what she would leave behind: 0.256.0.)
+            int left = world.TrappedLumens;
+            if (world.CanDive) _prompt = $"{InputSetup.Hint(InputSetup.Dive)}  Dive" + (world.PlannedLumens == 0 ? "" : left == 0 ? " · all lumens freed"
+                : $" · {left} {(left == 1 ? "lumen" : "lumens")} still trapped");
             else if (!world.HoleOpen(hole)) _prompt = world.IsCrack(hole) ? "The Crack is sealed" : "Seal the leak over it to open the way";
             else _prompt = "Not while fighting";
         }

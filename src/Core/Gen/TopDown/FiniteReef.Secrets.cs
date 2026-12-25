@@ -184,7 +184,7 @@ public sealed partial class FiniteReef
         const float gap = OutcropCells + 2.5f;
         if (Vector2.Distance(Cell(_starts[band]), cell) < gap) return false;
         foreach (var shaft in band > 1 ? _dives[band].Concat(_dives[band - 1]) : _dives[band])
-            if (Vector2.Distance(Cell(shaft), cell) < gap) return false;
+            if (Vector2.Distance(Cell(shaft), cell) < gap + Wider) return false;
         return true;
     }
 
@@ -228,7 +228,8 @@ public sealed partial class FiniteReef
         if (Vector2.DistanceSquared(secret.Outside, Start(band)) < start * start) return false;
         if (band == Bands && Vector2.DistanceSquared(secret.Centre, Boss) < (RunFinale.Radius + 7f) * (RunFinale.Radius + 7f)) return false;
         bool NearShaft(Vector2 shaft) => Vector2.DistanceSquared(secret.Centre, shaft) < shaftGap * shaftGap;
-        if (_dives[band].Any(NearShaft) || band > 1 && _dives[band - 1].Any(NearShaft)) return false;
+        const float wider = Wider * ReefField.Cell;
+        if (_dives[band].Any(s => Vector2.Distance(secret.Centre, s) < shaftGap + wider) || band > 1 && _dives[band - 1].Any(NearShaft)) return false;
         if (_wells[band] is { } well)
         {
             float apart = well.Chamber + ReefSecret.Radius + 3f;

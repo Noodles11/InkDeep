@@ -15,11 +15,11 @@ public class EliteTests
     static readonly Lazy<ItemCatalog> Catalog = new(() =>
         ItemCatalog.FromJson(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "items.json"))));
 
-    static PlaneWorld World(int depth, bool elites = true)
+    static PlaneWorld World(int depth, bool elites = true, bool own = false)
     {
         var plan = TestLevels.Find(p => p.Id.Depth == depth && !p.HasBoss);
         var tuning = new Tuning();
-        return new PlaneWorld(TestLevels.Get(plan), tuning, new PlaneRun(Catalog.Value, tuning),
+        return new PlaneWorld(own ? TestLevels.Own(plan) : TestLevels.Get(plan), tuning, new PlaneRun(Catalog.Value, tuning),
             new PlaneOptions { Adventure = true, InkMurklings = false, LumenGrowth = true, RubyMurklings = true, Elites = elites, Glow = false, Shots = false, BeamBurn = 0f });
     }
 
@@ -73,36 +73,31 @@ public class EliteTests
     [Fact]
     public void A_nest_holds_an_elite_that_waits_there_until_she_breaks_it()
     {
-        var w = World(3);
-        // (The test levels are shared: its place goes again.)
+        var w = World(3, own: true);
         int places = w.Map.Pois.Count;
         var at = Plain(w).Position;
         w.Murklings.Clear();
         Assert.True(w.AddSeaPlace(PoiKind.Nest, at, at) >= 0);
-        try
-        {
-            var guard = Assert.Single(w.Murklings);
-            Assert.NotEqual(EliteMod.None, guard.Elite);
-            Assert.False(guard.Lesser);
-            Assert.True(Vector2.Distance(guard.Position, at) < 1f);
-            // She swims so far that it leaves the sim: it is there again when she is back.
-            var away = new Vector2(200f, 0f);
-            w.ShiftWindow(away);
-            Assert.DoesNotContain(guard, w.Murklings);
-            w.ShiftWindow(-away);
-            w.Step(default);
-            guard = Assert.Single(w.Murklings, m => m.Elite != EliteMod.None);
-            Assert.False(w.PoiDone(places));
-            // Broken, it is gone for good.
-            guard.Alive = false;
-            w.Step(default);
-            w.ShiftWindow(away);
-            w.ShiftWindow(-away);
-            w.Step(default);
-            Assert.DoesNotContain(w.Murklings, m => m.Elite != EliteMod.None);
-            Assert.True(w.PoiDone(places));
-        }
-        finally { w.Map.Pois.RemoveRange(places, w.Map.Pois.Count - places); }
+        var guard = Assert.Single(w.Murklings);
+        Assert.NotEqual(EliteMod.None, guard.Elite);
+        Assert.False(guard.Lesser);
+        Assert.True(Vector2.Distance(guard.Position, at) < 1f);
+        // She swims so far that it leaves the sim: it is there again when she is back.
+        var away = new Vector2(200f, 0f);
+        w.ShiftWindow(away);
+        Assert.DoesNotContain(guard, w.Murklings);
+        w.ShiftWindow(-away);
+        w.Step(default);
+        guard = Assert.Single(w.Murklings, m => m.Elite != EliteMod.None);
+        Assert.False(w.PoiDone(places));
+        // Broken, it is gone for good.
+        guard.Alive = false;
+        w.Step(default);
+        w.ShiftWindow(away);
+        w.ShiftWindow(-away);
+        w.Step(default);
+        Assert.DoesNotContain(w.Murklings, m => m.Elite != EliteMod.None);
+        Assert.True(w.PoiDone(places));
     }
 
     [Fact]

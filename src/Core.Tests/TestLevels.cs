@@ -14,6 +14,9 @@ static class TestLevels
 
     public static LevelMap Get(LevelId id) => Maps.GetOrAdd(id, i => TopDownGenerator.Generate(new RunStreams(Seed), i));
 
+    /// <summary>The same level, a test's own: for one that changes the map (Get's is shared by classes that run at once).</summary>
+    public static LevelMap Own(LevelId id) => TopDownGenerator.Generate(new RunStreams(Seed), id);
+
     /// <summary>A level on the general rules alone (the tutorial's, or the default template's): what the mechanics tests assume.</summary>
     public static bool General(LevelPlan p) => p.Template is null || p.Template.Id == "default";
 

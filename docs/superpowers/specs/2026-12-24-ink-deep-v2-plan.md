@@ -160,6 +160,10 @@ each place exists, keeps its rule, does not overlap another and can be reached f
 *Done when:* a test compares every hint with the depth below on 500 seeds; captures from four sides differ; no more than
 0.5 ms a frame on your machine.
 
+*Built (0.434.0), where it differs:* 31 pictures of 384 px, not 40 of 512: three of the four animals in the biomes' lists
+(glass shrimp, mantis shrimp, firefly squid) are kept out of the game, so a funnel must not promise them; the east shows
+the Murklings' tracks instead, and the cuttlefish where it lives. Her beam lights the whole funnel, not only its cone.
+
 ## Order
 
 | Stage | Size | Needs |

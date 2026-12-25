@@ -129,12 +129,28 @@ nothing, lights nothing, never changes the simulation, makes no sound, and is ne
 **New runs (0.186.0, habitats 0.192.0).** `FiniteReef` builds an irregular, downward-tapering reef from the dive seed. Its biomes are
 laid out first and each depth's water takes the shape of its biome (0.431.0, BIOMES.md), one piece of water behind a solid outer wall. From Depth 1 to 10, several marked
 shafts let Clementine choose where to descend. Water spirals inward over each shaft's downward funnel. The whole
-funnel is the way down (0.246.0: she may dive anywhere within its 6 m mouth; the use radius had been 2 m, a third of
-it). Its rim is tinted the destination's colour and it sinks dark toward its centre, black at the throat (0.253.0;
+funnel is the way down (0.246.0: she may dive anywhere within its mouth, 9 m since 0.434.0, 6 m before), and it has the
+water round it to itself: rock and other places keep off, and nothing loose drifts over it. Its rim is tinted the destination's colour and it sinks dark toward its centre, black at the throat (0.253.0;
 from 0.197.0 to 0.252.0 a light in that colour rose from the throat). Since 0.246.0 the funnel is shaded too, so
 it shows over the open water's dark: the spiral's crests catch a faint cool light from the north-west and shade the
 other side, and the water darkens toward the throat (`topdown_post`'s `funnel_shade`). The HUD shows the
-bound dive control while she's over a shaft.
+bound dive control while she's over a shaft, and how many of the depth's lumens are still trapped.
+
+**The funnel is a window on the depth below (0.434.0, `DiveHint`, `FunnelWindowView`).** Unlit, it shows the outline of
+the rock round the very spot she would land on, in the tint of its biome. When her beam goes down it, the side she shines
+from chooses the picture that comes up over that rock, one passing into the next as she swims round (over its middle, the
+side her beam comes from):
+
+| She shines from | It shows | Read from the depth below |
+|---|---|---|
+| the south | the shape of the biome | its biome at the landing |
+| the east | tracks of what lives there: ink smears where most Murklings glide, strings of drops where most throw; the cuttlefish where it lives | the biome's own creatures, less those kept out of the game |
+| the north | danger: ink from the rim and red cores, the more the deeper, and more with an elite's nest near | depth, a nest within 45 m of the landing |
+| the west | the nearest rare thing (a crab's deal, a nest, a landmark), or nothing | within 45 m of the landing |
+
+It never lies: `DiveHintTests` reads every hint again from the depth itself. The funnels over the last arena show danger
+alone, from every side. The pictures are the game's own, taken by `tools/funnel-pictures.ps1` into `assets/funnel`.
+
 **The way down in the dark (0.424.0):** with her light off, grains of light 2.4 m apart mark the way to the nearest funnel
 by water (`WayDown`: Dijkstra over the whole depth's 0.5 m cells from its funnels, a step dearer the nearer the rock, so
 the way keeps to the middle; a hidden chamber's walls stay rock till it is found). They are a hint, not a sign (0.426.0):
@@ -611,9 +627,9 @@ emptied, it is freed, leaving a core of light.
     her landing: 3 + depth of them (4 on Depth 1, 13 on Depth 10), all of a run's (85) worth 1.5 lumens together, so
     each is worth ≈0.018 (0.257.0). A whole dive thus holds her own 0.5, these 1.5 and what creatures drop. They are kept for the whole
     level: the view brings in those it covers and lets go of those it leaves, which wait where they were (the sea's
-    tiles stream no other lumens). Over an exit funnel, while she is on it (within its 6 m mouth, 0.289.0; before, over
-    every funnel in view), "12 lumens still trapped" counts those not yet gathered
-    (creatures' drops never count; one a creature drinks is gone from the count); at none, "All lumens freed". Gathering
+    tiles stream no other lumens). While she is on an exit funnel (within its mouth), the dive prompt says how many are
+    left (0.434.0; before, a label over the funnel): "12 lumens still trapped" counts those not yet gathered
+    (creatures' drops never count; one a creature drinks is gone from the count); at none, "all lumens freed". Gathering
     every one pays 10 + 5 × depth shells as she lands on the next level ("All lumens freed: +15 shells").
   - **The well** (`WellCard`, `WellTuning`): before a new dive (Dive on her card, when no dive is under way), her stat
     levels for good, shown only (0.283.0: it sells nothing; the levels are chosen at the springs, above; it opens only
@@ -858,6 +874,10 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.434.0, the funnel is a window down.** A way down is 9 m wide and shows the depth it leads to: the rock round her
+  landing, and in her light, by the side she shines from, the biome's shape, the tracks of its creatures, how dangerous it
+  is, or something rare near the landing. All of it is true of that depth. Nothing loose drifts over a funnel any more, and
+  the count of trapped lumens is in the dive prompt. (§4.)
 - **0.433.0, every biome has a rule.** Dark among the kelp nothing finds her, but Murklings lie there too; a wreck's iron
   throws her shots back once; Atlantis is full of mirrors and hides its secret room where symmetry says; lit spore caps open
   into a cloud that slows whatever is in it; the shoals' far branches end in guarded hoards; in the Abyss the water stirs

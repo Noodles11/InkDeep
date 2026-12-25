@@ -260,6 +260,15 @@ Dive funnels and crystals use planar geometry in the overhead view. Depth follow
 and the crystal facets so the reef still occludes them. Crystal clusters submit their facets together
 and cast the same shadows. The title's tilted camera uses the spatial surfaces.
 
+**The window in a funnel (0.434.0, `FunnelWindowView`, `canvas_funnel_window`):** one quad a funnel on the actors' canvas,
+under her. The rock of the depth below is a 72 × 72 map of its contour (`FiniteReef.RockBelow`, read off the main thread),
+drawn as an outline and a faint fill in the biome's tint; the pictures over it are grey captures (`assets/funnel`), tinted
+here, each colour channel read a little further out than the last toward the rim. All of it is bent by the same spiral as
+the water (`funnel_spiral`) and wound toward the throat. Her beam going down it lights it all (`into`), her light on the
+spot more. 0.1–0.3 ms on the GPU (RTX 3090, 2560 × 1440). To make the pictures again after a change of look, build the game and run
+`tools/funnel-pictures.ps1` (its captures: `--picture=name,metres`, TopDownMain.Pictures.cs); `--at=side0n` (s, e, w)
+captures a funnel lit from a side.
+
 Boss rigs and their arena effects use planar vertices in the overhead view while keeping the animated surfaces' depth.
 The Hollow Moon shares vertices between adjacent ribbon segments and batches its attack warnings. The boss materials
 still use the same poses, light and reef depth.

@@ -25,7 +25,7 @@ public sealed class BiomeShapeTests
     static readonly string[] Biomes = BiomeCatalog.BuiltIn.Definitions.Select(d => d.Id).ToArray();
 
     /// <summary>A depth's cells she may swim in, off the rim, and the shafts that come into it and lead out of it (in cells of the map).</summary>
-    sealed record Footprint(bool[] Area, Vector2[] Sites);
+    sealed record Footprint(bool[] Area, Vector2[] Sites, (Vector2, float)[] Shafts);
 
     static readonly ConcurrentDictionary<ulong, Lazy<Footprint[]>> Footprints = new();
 
@@ -45,19 +45,21 @@ public sealed class BiomeShapeTests
             area[i] = reef.Contains(x, z, y) && !reef.IsBoundary(x, z, y);
         }
         var sites = (depth == 1 ? new[] { reef.Start(1) } : reef.DiveSites(depth - 1)).Concat(reef.DiveSites(depth));
-        return new Footprint(area, sites.Select(s => s / ReefField.Cell - new Vector2(FiniteReef.MinCellX, FiniteReef.MinCellZ)).ToArray());
+        var cells = sites.Select(s => s / ReefField.Cell - new Vector2(FiniteReef.MinCellX, FiniteReef.MinCellZ)).ToArray();
+        int down = cells.Length - reef.DiveSites(depth).Count;
+        return new Footprint(area, cells, cells.Select((c, i) => (c, i < down ? BiomeStructure.LandingRadius : BiomeStructure.MouthRadius)).ToArray());
     }
 
     static float[] Map(string biome, ulong seed, int depth)
     {
         var footprint = Of(seed, depth);
         ulong roll = seed * 131 + (ulong)depth;
-        if (biome.Split('+') is not [var first, var second]) return BiomeStructure.Plan(biome, footprint.Area, Width, footprint.Sites, roll);
+        if (biome.Split('+') is not [var first, var second]) return BiomeStructure.Plan(biome, footprint.Area, Width, footprint.Shafts, roll);
         // Two that meet: a border across the footprint, so that the second has from a tenth to nine tenths of it.
         var way = new Vector2(MathF.Cos(roll), MathF.Sin(roll));
         var past = Enumerable.Range(0, footprint.Area.Length).Select(i => Vector2.Dot(new Vector2(i % Width, i / Width), way)).ToArray();
         float border = past.Where((_, i) => footprint.Area[i]).Order().ElementAt((int)(footprint.Area.Count(a => a) * (0.1f + 0.8f * (roll * 7 % 10) / 9f)));
-        return BiomeStructure.Plan(first, second, past.Select(p => p - border).ToArray(), footprint.Area, Width, footprint.Sites, roll);
+        return BiomeStructure.Plan(first, second, past.Select(p => p - border).ToArray(), footprint.Area, Width, footprint.Shafts, roll);
     }
 
     public static IEnumerable<object[]> All => Biomes.Select(b => new object[] { b });
@@ -170,7 +172,7 @@ public sealed class BiomeShapeTests
         {
             Assert.Equal(Map(biome, 3, 4), Map(biome, 3, 4));
             var footprint = Of(3, 4);
-            Assert.NotEqual(Map(biome, 3, 4), BiomeStructure.Plan(biome, footprint.Area, Width, footprint.Sites, 99));
+            Assert.NotEqual(Map(biome, 3, 4), BiomeStructure.Plan(biome, footprint.Area, Width, footprint.Shafts, 99));
         }
     }
 

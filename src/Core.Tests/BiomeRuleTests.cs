@@ -163,6 +163,34 @@ public class BiomeRuleTests
         throw new InvalidOperationException($"No reef of the {biome}.");
     }
 
+    /// <summary>(0.434.0) A funnel is a window on the depth below: nothing loose lies in its mouth.</summary>
+    [Fact]
+    public void Nothing_loose_drifts_over_a_way_down()
+    {
+        int seen = 0;
+        for (ulong seed = 60; seed < 64; seed++)
+        {
+            var reef = FiniteReef.For(seed);
+            for (int band = 1; band < Crossover.ApproachDepth; band += 2)
+                foreach (var shaft in reef.DiveSites(band))
+                {
+                    var w = On(reef, band, seed);
+                    // (A few tiles about it, each laid as if anew.)
+                    var middle = shaft - w.Map.SeaOrigin;
+                    for (int i = 0; i < 6; i++)
+                    {
+                        var min = middle - new Vector2(ReefField.Tile / 2f) + new Vector2(i % 3 - 1, i / 3);
+                        w.AddSeaLife(min, min + new Vector2(ReefField.Tile), shaft + new Vector2(1000f * i, 0f), null);
+                    }
+                    var loose = w.Pockets.Select(p => (What: $"{p.Kind}", At: p.Centre)).Concat(w.OpticWalls.Select(o => (What: "pane", At: o.Centre)))
+                        .Concat(w.Fauna.Select(f => (What: $"{f.Kind}", At: f.Home))).ToList();
+                    seen += loose.Count;
+                    Assert.All(loose, l => Assert.True(Vector2.Distance(l.At + w.Map.SeaOrigin, shaft) > OpenSea.ShaftUseRadius, $"seed {seed} depth {band}: {l.What} over the funnel at {shaft}"));
+                }
+        }
+        Assert.True(seen > 50, $"only {seen} seen");
+    }
+
     static PlaneWorld On(FiniteReef reef, int band, ulong seed = 40)
     {
         const int size = 300;
@@ -173,7 +201,7 @@ public class BiomeRuleTests
         new OpenSea(seed, reef.BiomeAt(reef.Start(band), band), reef: seed, slice: band, finite: reef).Fill(map, origin);
         return new PlaneWorld(map, new Tuning(), options: new PlaneOptions
         {
-            OpenSea = true, Adventure = true, InkMurklings = true, BeamOnly = true, Glow = false, RubyMurklings = true, Hunters = true, Leeches = false, Optics = true,
+            OpenSea = true, Adventure = true, InkMurklings = true, BeamOnly = true, Glow = false, RubyMurklings = true, Hunters = true, Leeches = false, Optics = true, Pockets = true, Fauna = true, Tidy = true,
         });
     }
 

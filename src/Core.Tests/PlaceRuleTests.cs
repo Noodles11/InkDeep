@@ -85,6 +85,34 @@ public sealed class PlaceRuleTests
         }
     }
 
+    /// <summary>(0.434.0) The whole mouth of a funnel is open water, and nothing else stands in it.</summary>
+    [Fact]
+    public void Every_way_down_has_a_wide_mouth_to_itself()
+    {
+        int seeds = int.TryParse(Environment.GetEnvironmentVariable("INKDEEP_SEEDS"), out int asked) ? asked : 24;
+        var wrong = new ConcurrentBag<string>();
+        var gaps = new ConcurrentBag<(float Gap, string What)>();
+        Parallel.For(0, seeds, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(2, Environment.ProcessorCount * 3 / 4) }, i =>
+        {
+            ulong seed = 90_000 + (ulong)i;
+            var reef = FiniteReef.For(seed);
+            for (int band = 1; band < Crossover.FinalDepth; band++)
+            foreach (var shaft in reef.DiveSites(band))
+            {
+                var rock = reef.Contour(band);
+                int water = 0;
+                const int points = 200;
+                for (int k = 0; k < points; k++)
+                    if (rock.At(shaft + (OpenSea.ShaftUseRadius - 0.5f) * MathF.Sqrt((k + 0.5f) / points) * new Vector2(MathF.Cos(k * 2.39996f), MathF.Sin(k * 2.39996f)), opened: false) < 0f) water++;
+                if (water < points * 0.93f) wrong.Add($"seed {seed} depth {band}: {water * 100 / points}% water in the mouth at {shaft}");
+                foreach (var site in SitesOf(reef, band)) gaps.Add((Vector2.Distance(site.At, shaft) - OpenSea.ShaftUseRadius, $"{site.Kind} {seed} {band}"));
+            }
+        });
+        foreach (var kind in gaps.GroupBy(g => g.What.Split(' ')[0]).OrderBy(g => g.Key)) _output.WriteLine($" = {kind.Key}: {kind.Min().Gap:0.0} m from a mouth, {kind.Min().What}");
+        foreach (var (gap, what) in gaps) if (gap < 6f) wrong.Add($"{what}: {gap:0.0} m from a mouth");
+        Assert.True(wrong.IsEmpty, $"{wrong.Count} wrong:\n" + string.Join("\n", wrong.Order().Take(20)));
+    }
+
     static IEnumerable<(int, int)> Near(Vector2 at)
     {
         int x = (int)MathF.Round(at.X / ReefField.Cell), z = (int)MathF.Round(at.Y / ReefField.Cell);

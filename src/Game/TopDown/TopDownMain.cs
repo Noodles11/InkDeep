@@ -142,6 +142,7 @@ public partial class TopDownMain : Node3D
     WayDownView _wayDown = null!;
     PlaceClueView _clues = null!;
     BiomeRuleView _biomeRules = null!;
+    FunnelWindowView _funnelWindows = null!;
     LostSwarmView _swarm = null!;
     /// <summary>The dive won: how long its end has played (s; the summary waits for it).</summary>
     float _ending;
@@ -641,6 +642,7 @@ public partial class TopDownMain : Node3D
         AddChild(_wayDown = new WayDownView());
         AddChild(_clues = new PlaceClueView());
         AddChild(_biomeRules = new BiomeRuleView());
+        AddChild(_funnelWindows = new FunnelWindowView());
         AddChild(_swarm = new LostSwarmView());
         await Breathe();
         _flora = new FloraView();
@@ -869,6 +871,7 @@ public partial class TopDownMain : Node3D
             else if (arg.StartsWith("--light-tier=") && int.TryParse(Value("--light-tier="), out int tier)) _startTier = tier;
             else if (arg.StartsWith("--pearls=")) _startPearls = Value("--pearls=").Split(',', StringSplitOptions.RemoveEmptyEntries);
             else if (arg.StartsWith("--capture=")) _captureDir = Value("--capture=");
+            else if (arg.StartsWith("--picture=")) TakePicture(Value("--picture="));
             else if (arg.StartsWith("--frames="))
                 foreach (string f in Value("--frames=").Split(','))
                     if (int.TryParse(f, out int n)) _captureFrames.Enqueue(n);
@@ -2424,6 +2427,7 @@ public partial class TopDownMain : Node3D
 
     void PlaceAt(string? where)
     {
+        _pictured = where;
         _dbgSecret = false;
         // A reef boss can be outside the initial streaming window used by the capture run.
         if (where is "boss-near" or "boss-wide" && !_world.HasArena && Sea is { Finite: not null, Arena: { } arena })
@@ -2446,6 +2450,9 @@ public partial class TopDownMain : Node3D
             "biome-site" => BiomeSiteArrival(),
             // By a habitat's landmark of that kind (biome-site=SunkenTreasury: captures of its habitat).
             _ when where is { } w2 && w2.StartsWith("biome-site=") => BiomeSiteArrival(w2["biome-site=".Length..]),
+            _ when where?.StartsWith("spot") == true => PictureSpot(where),
+            // Shining into a funnel from a side of it (side0n: the first, from the north; also s, e, w).
+            _ when where is { Length: 6 } && where.StartsWith("side") => FunnelSide(where[4] - '0', where[5]),
             // By the Spore Grottos' nearest cap.
             "spore" => _world.Spores.OrderBy(s => System.Numerics.Vector2.Distance(s.Position, _map.Start.Position)).Select(s => (System.Numerics.Vector2?)(s.Position - new System.Numerics.Vector2(0f, 3f))).FirstOrDefault(),
             // Before the charge stone nearest her start, a few metres out from its wall.
@@ -3580,6 +3587,7 @@ public partial class TopDownMain : Node3D
         Guard("way down", () => _wayDown.Sync(_world, Sea, _seaW, _camera.Camera, dt));
         Guard("place clues", () => _clues.Sync(_world, Sea, _seaW, _swells, dt));
         Guard("biome rules", () => _biomeRules.Sync(_world, _seaW, dt));
+        Guard("funnel windows", () => _funnelWindows.Sync(_world, Sea, _seaW, _diving || _picture is not null, dt));
         Guard("lost swarm", () => _swarm.Sync(_world, Sea, _seaW, _camera.Camera, _seed.Value, Crossover.DepthOf(_id), _bell.Beats, dt));
         Guard("flora", () => _flora.Sync(_world, dt));
         Guard("pockets", () => _pockets.Sync(_world, dt));
@@ -4860,6 +4868,17 @@ public partial class TopDownMain : Node3D
     PlaneInput ReadInput()
     {
         var input = new PlaneInput { Beam = _beamOn };
+        // (A picture's thing stands in her light: PictureOf.)
+        if (_picture is not null && PictureOf() - _world.Player.Position is var toward && toward.LengthSquared() > 0.01f)
+        {
+            input.Aim = System.Numerics.Vector2.Normalize(toward);
+            return input;
+        }
+        if (_dbgLook is { } look)
+        {
+            input.Aim = System.Numerics.Vector2.Normalize(look - _seaW - _world.Player.Position);
+            return input;
+        }
         if (_dbgOptic is { } optic && _world.OpticWalls.Contains(optic))
         {
             input.Aim = System.Numerics.Vector2.Normalize(optic.Centre - _world.Player.Position);
@@ -5341,6 +5360,13 @@ public partial class TopDownMain : Node3D
     void Capture()
     {
         _frame++;
+        if (_picture == "list" && Sea?.Finite is { } listed)
+        {
+            ListPictures(listed);
+            GetTree().Quit();
+            _picture = null;
+        }
+        if (_picture is not null) ClearPicture();
         if (_dbgShatter && _frame % 90 == 30 && _world is not null)
             _shatter.Break(_world.Player.Position + _world.Player.Aim * 3f, 0.7f, _world.Player.Aim);
         if (_dbgF1 && _frame == 20 && _world is not null && _run is not null) _debug.Open(_run, _catalog, _seed, _id, _floorFog, _world, _lightMap.Shown);
@@ -5382,8 +5408,9 @@ public partial class TopDownMain : Node3D
         }
         if (_captureDir is null || _captureFrames.Count == 0 || _frame < _captureFrames.Peek()) return;
         int frame = _captureFrames.Dequeue();
-        string path = $"{_captureDir}/td_{frame:0000}.png";
-        GetViewport().GetTexture().GetImage().SavePng(path);
+        string path = $"{_captureDir}/{_picture ?? $"td_{frame:0000}"}.png";
+        if (_picture is null) GetViewport().GetTexture().GetImage().SavePng(path);
+        else SavePicture(path);
         var p = _world.Player.Position;
         var vp = GetViewport().GetViewportRid();
         GD.Print(string.Format(CultureInfo.InvariantCulture, "Captured {0}  pos {1:0.0},{2:0.0}  canopy {3}  {4:0} FPS  gpu {6:0.0} ms  {7}  sim {5:0.00} s", path, p.X, p.Y, _map.CanopyAt(p), Engine.GetFramesPerSecond(), _elapsed,
