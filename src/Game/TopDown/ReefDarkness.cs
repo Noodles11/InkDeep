@@ -245,6 +245,9 @@ sealed class ReefDarkness
         // (0.420.0) The light down the spring's hole spills round it under the overhang: the day's, and what she has banked.
         foreach (var spring in world.Springs)
             Stamp(world, spring.Position, 6.5f, 0.2f + 0.5f * SpringLight, new Color(0.68f, 0.89f, 1f).Lerp(new Color(1f, 0.86f, 0.6f), SpringLight));
+        // Burning Glass gathers her light to a point on what she holds it on, then burns there.
+        if (world.BurnGathered is > 0f and var gathered && PlaneWorld.PlaceOf(world.BurnOn) is { } burning)
+            Stamp(world, burning, 2.2f - 1.3f * gathered, gathered * gathered * (gathered < 1f ? 0.7f : 1.2f), new Color(1f, 0.93f, 0.75f));
         if (SpringRunner is { } runner) Stamp(world, runner, 1.9f, 0.7f, LumenTint);
         if (world.Boss is { HollowMoon: not null, Stage: BossStage.Drop or BossStage.Fight } boss)
         {

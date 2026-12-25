@@ -252,7 +252,7 @@ This is freeing, not killing: the light was hers or the reef's, and it comes bac
 ## 5. Pearls
 
 Her pearls come in four families that do not overlap (0.436.0, [PEARLS.md](PEARLS.md)): Shots change her shots and
-never her beam, Optics her beam, Biology her body, and Active ones are used by hand.
+never her beam, Optics her beam (0.438.0, `BeamSheet`), Biology her body, and Active ones are used by hand.
 
 ### 5.2 One light rule per folk boss (built)
 

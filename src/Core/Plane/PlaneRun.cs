@@ -16,6 +16,7 @@ public sealed class PlaneRun
     [
         "triple_tentacle", "hammerhead", "double_helix", "sardine_run", "pearl_diver", "mirror_scale", "swordfish_bill",
         "cannonball", "longshot_lens", "mitosis", "pistol_shrimp", "grenade_launcher",
+        "deep_lens", "split_beam", "mirror_light", "stern_light", "ghost_light", "afterglow", "burning_glass", "ember_glass",
         "maelstrom",
     ];
 

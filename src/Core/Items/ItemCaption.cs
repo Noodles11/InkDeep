@@ -28,6 +28,14 @@ public static class ItemCaption
         "mitosis" => "On impact, a round splits into two weaker shots.",
         "pistol_shrimp" => "Rounds give a small pressure burst when they pop.",
         "grenade_launcher" => "Fire light grenades that slow, flash, and burst with heavy damage and a knockback ripple.",
+        "deep_lens" => $"Her beam reaches {Pct(OpticsPearls.DeepReach)} as far.",
+        "split_beam" => $"Three beams: ahead, and {N(OpticsPearls.SplitAngle)}° to each side.",
+        "mirror_light" => $"Her beam reflects off rock once, with {Pct(OpticsPearls.MirrorShare)} of its light: it shows and wakes what is round the corner.",
+        "stern_light" => $"A second beam shines behind her, {Pct(OpticsPearls.SternBright)} as bright and {Pct(OpticsPearls.SternReach)} as long: hunters cannot slip round to her back.",
+        "ghost_light" => $"Her beam passes through walls up to {N(OpticsPearls.GhostThick)} m thick, with {Pct(OpticsPearls.GhostShare)} of its light.",
+        "afterglow" => $"Where her beam ended, light stays for {N(OpticsPearls.PoolLife)} s. It shows creatures and wakes none.",
+        "burning_glass" => $"Held on one creature for {N(OpticsPearls.BurnFocus)} s, her beam burns away up to {Pct(OpticsPearls.BurnMost)} of its corruption.",
+        "ember_glass" => "Her beam is a deep red that wakes nobody.",
         "tide_pulse" => $"Three waves push everything loose {N(item.Active!.Radius)} m away from her.",
         "maelstrom" => $"She whirls ever faster, {N(item.Active!.Duration)} s at full speed: her beam shines all round and the water throws everything away from her.",
         "bubble_shield" => $"An untouchable bubble round her for {N(item.Active!.Duration)} s.",
@@ -35,7 +43,12 @@ public static class ItemCaption
         _ => item.Tagline,
     };
 
-    /// <summary>What the pearl costs her (empty: nothing).</summary>
+    /// <summary>What a pearl's modifier, if it has one, adds to one of its numbers.</summary>
+    static float Of(ItemDef item, Boost boost) => item.Modifier?.Boosts.GetValueOrDefault(boost) ?? 0f;
+    static string Less(string what, float share, string how) => share < 0.999f ? $"{what} {Pct(share)} {how}." : "";
+    static string Faster(float share) => share > 0.001f ? $"Her lamp uses her light {Pct(share)} faster." : "";
+
+    /// <summary>What the pearl costs her, its modifier counted in (empty: nothing).</summary>
     public static string Price(ItemDef item) => item.Id switch
     {
         "triple_tentacle" => "Twice the light a volley, and 18 m range, not 33.",
@@ -50,6 +63,15 @@ public static class ItemCaption
         "mitosis" => $"A shot costs {N(PlaneCombatTuning.SplitCost)}× the light.",
         "pistol_shrimp" => $"The bang wakes sleepers within {N(PlaneCombatTuning.BangWakes)} m.",
         "grenade_launcher" => $"Slow, with a {N(GrenadeTuning.Fuse)} s fuse: it misses what moves.",
+        "deep_lens" => Less("Her beam is", OpticsPearls.DeepWidth + Of(item, Boost.LampWidth), "as wide"),
+        "split_beam" => $"Each beam is {Pct(OpticsPearls.SplitBright + Of(item, Boost.SideBright))} as bright and {Pct(OpticsPearls.SplitReach + Of(item, Boost.SideReach))} as long: it wakes sleepers slower, and hunters slip round it sooner.",
+        "mirror_light" => Faster(OpticsPearls.MirrorFade + Of(item, Boost.LampFade)),
+        "stern_light" => $"Her main beam is {Pct(OpticsPearls.SternLoss + Of(item, Boost.SternLoss))} shorter.",
+        "ghost_light" => Faster(OpticsPearls.GhostFade + Of(item, Boost.LampFade)),
+        "afterglow" => Faster(OpticsPearls.PoolFade + Of(item, Boost.LampFade)),
+        "burning_glass" => "Burning costs lumens as shots of the same damage do, and the creature wakes at once.",
+        "ember_glass" => (OpticsPearls.EmberReach + Of(item, Boost.EmberReach) is < 0.999f and var reach ? $"Her beam is {Pct(reach)} as long and " : "Her beam ")
+            + (Of(item, Boost.EmberHold) is > 0f and var hold ? $"holds hunters back only {Pct(hold)} as well." : "does not hold hunters back."),
         _ => "",
     };
 
@@ -62,6 +84,9 @@ public static class ItemCaption
         // A share: "×2 damage" from doubling on, else "+25% damage".
         string Share(string what) => (v >= 1f ? $"×{N(1f + v)} " : $"+{Pct(v)} ") + what;
         string Now(string what, float own, string unit) => $"{what} {N(own + v)}{unit}, not {N(own)}";
+        string Own(string what, float own, string unit) => $"{what} {Pct(own + v)}{unit}, not {Pct(own)}";
+        string Fade(float less, float own) => own + less > 0.001f ? $"her lamp uses her light only {Pct(own + less)} faster, not {Pct(own)}"
+            : own + less < -0.001f ? $"her lamp uses her light {Pct(-own - less)} slower" : "her lamp uses her light no faster";
         return boost switch
         {
             Boost.Damage => Share("damage"),
@@ -98,6 +123,37 @@ public static class ItemCaption
             Boost.WhirlTime => Now("full speed for", 2f, " s"),
             Boost.UseCost => Now("costs", LumenTuning.Active, " lumens"),
             Boost.WhirlReach => Now("reaches", WhirlTuning.Reach, " m"),
+            Boost.LampReach => $"her beam reaches {Pct(OpticsPearls.DeepReach + v)} as far, not {Pct(OpticsPearls.DeepReach)}",
+            Boost.LampWidth => OpticsPearls.DeepWidth + v >= 1f ? "her beam keeps its full width" : $"her beam is {Pct(OpticsPearls.DeepWidth + v)} as wide, not {Pct(OpticsPearls.DeepWidth)}",
+            Boost.LampFade => Fade(v, of.Id switch
+            {
+                "cool_glass" or "perfect_mirror" => OpticsPearls.MirrorFade,
+                "thrifty_ghost" => OpticsPearls.GhostFade,
+                "thrifty_glow" => OpticsPearls.PoolFade,
+                _ => 0f,
+            }),
+            Boost.SideBright => Own("each beam", OpticsPearls.SplitBright, " as bright"),
+            Boost.SideReach => Own("each beam", OpticsPearls.SplitReach, " as long"),
+            Boost.SideAngle => Now("the side beams", OpticsPearls.SplitAngle, "° off her aim"),
+            Boost.SideBeams => $"{N(3f + v)} beams, not 3",
+            Boost.MirrorShare => $"a reflection keeps {Pct(OpticsPearls.MirrorShare + v)} of its light, not {Pct(OpticsPearls.MirrorShare)}",
+            Boost.MirrorTimes => $"{N(1f + v)} reflections, not 1",
+            Boost.SternBright => OpticsPearls.SternBright + v >= 1f ? "the rear beam as bright as the front" : Own("the rear beam", OpticsPearls.SternBright, " as bright"),
+            Boost.SternReach => Own("the rear beam", OpticsPearls.SternReach, " as long"),
+            Boost.SternLoss => $"her main beam only {Pct(OpticsPearls.SternLoss + v)} shorter, not {Pct(OpticsPearls.SternLoss)}",
+            Boost.Broadside => "two more beams, to her sides",
+            Boost.GhostThick => Now("passes through walls up to", OpticsPearls.GhostThick, " m"),
+            Boost.GhostShare => $"{Pct(OpticsPearls.GhostShare + v)} of its light beyond, not {Pct(OpticsPearls.GhostShare)}",
+            Boost.GlowTime => Now("light stays", OpticsPearls.PoolLife, " s"),
+            Boost.GlowWide => $"its pools {Pct(v)} wider",
+            Boost.GlowSlow => $"creatures in it are {Pct(v)} slower",
+            Boost.BurnFocus => Now("burns after", OpticsPearls.BurnFocus, " s"),
+            Boost.BurnRate => v >= 1f ? $"burns ×{N(1f + v)} as fast" : $"burns {Pct(v)} faster",
+            Boost.BurnKeep => $"keeps its focus {N(v)} s off the creature",
+            Boost.BurnMost => $"burns up to {Pct(OpticsPearls.BurnMost + v)}, not {Pct(OpticsPearls.BurnMost)}",
+            Boost.EmberReach => OpticsPearls.EmberReach + v >= 1f ? "her beam keeps its full length" : Own("her beam", OpticsPearls.EmberReach, " as long"),
+            Boost.EmberHold => $"holds hunters back {Pct(v)} as well as her plain beam",
+            Boost.DeepSleep => "asleep in it, her touch does not wake them either",
             _ => boost.ToString(),
         };
     }

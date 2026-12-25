@@ -13,14 +13,15 @@ public sealed partial class PlaneWorld
     void UpdateMurklingLight(Murkling murk)
     {
         // (0.289.0) Touched, it wakes, lit or not: her body against its shell.
-        if (!murk.Activated && Vector2.Distance(murk.Position, Player.Position) <= Radius + HullOf(murk) + MurklingTouch)
+        // (Not in her Ember Glass's light with its Deep Sleep.)
+        if (!murk.Activated && !(Beams.DeepSleep && BeamOn) && Vector2.Distance(murk.Position, Player.Position) <= Radius + HullOf(murk) + MurklingTouch)
             WakeOnPlayer(murk);
         // (0.433.0) One lying in the kelp wakes as she comes by with her light on, lit or not.
-        if (!murk.Activated && BeamOn && Vector2.Distance(murk.Position, Player.Position) < HabitatTuning.KelpAmbush && InKelp(murk.Position))
+        if (!murk.Activated && BeamOn && !Beams.Ember && Vector2.Distance(murk.Position, Player.Position) < HabitatTuning.KelpAmbush && InKelp(murk.Position))
             WakeOnPlayer(murk);
         if (Options.BeamOnly && murk.Activated && !murk.Provoked && murk.LockedLight?.Owner != Her)
             CalmMurkling(murk);
-        var source = IlluminatingMurkling(murk);
+        var source = IlluminatingMurkling(murk, out float wakes);
         bool herLight = source is not null && IsClementinesLight(source);
         murk.Illuminated = source is not null;
         bool staysAlert = Options.BeamOnly ? herLight || murk.Dividing : murk.Illuminated;
@@ -47,7 +48,7 @@ public sealed partial class PlaneWorld
                 // A direct hit still gives a hostile creature a stable target.
                 if (murk.LockedLight?.Owner != Her) WakeOnPlayer(murk);
             }
-            else if (ReadyToTrigger(murk, herLight)) WakeOnPlayer(murk);
+            else if (ReadyToTrigger(murk, herLight, wakes)) WakeOnPlayer(murk);
             return;
         }
         if (murk.LockedLight is { } target)
@@ -79,11 +80,13 @@ public sealed partial class PlaneWorld
         murk.LockedLight = murk.Light = source.Owner == Her ? Aura : source;
     }
 
-    static bool ReadyToTrigger(Murkling murk, bool lit)
+    /// <param name="wakes">How fast this light wakes it (LightEmitter.Wakes): at 0.6 it counts three steps in five.</param>
+    bool ReadyToTrigger(Murkling murk, bool lit, float wakes = 1f)
     {
         // (0.259.0) A harder one wakes sooner (its threat band's wake time).
         int wake = WakeTicksFor(murk);
-        murk.IlluminationTicks = lit ? Math.Min(murk.IlluminationTicks + 1, wake) : 0;
+        int counts = (int)((double)Tick * wakes) - (int)((double)(Tick - 1) * wakes);
+        murk.IlluminationTicks = lit && wakes > 0f ? Math.Min(murk.IlluminationTicks + counts, wake) : 0;
         return murk.IlluminationTicks >= wake;
     }
 
@@ -167,8 +170,12 @@ public sealed partial class PlaneWorld
         if (meant > 1e-4f && Vector2.Distance(was, murk.Position) < meant * 0.5f) murk.Turn += MathF.PI;
     }
 
-    LightEmitter? IlluminatingMurkling(Murkling murk)
+    LightEmitter? IlluminatingMurkling(Murkling murk) => IlluminatingMurkling(murk, out _);
+
+    /// <param name="wakes">How fast the light on it wakes it: the most of any on it.</param>
+    LightEmitter? IlluminatingMurkling(Murkling murk, out float wakes)
     {
+        wakes = Options.BeamOnly ? 0f : 1f;
         LightEmitter? best = null;
         float brightest = 0f;
         float shell = murk.ShellRadius;
@@ -193,7 +200,13 @@ public sealed partial class PlaneWorld
                 if (strength > 0f && !LineOfSight(source.Position, surface)) strength = 0f;
             }
             // Her light first: any of it on the creature is the light it is in.
-            if (strength > 0f && Options.BeamOnly) return source;
+            if (strength > 0f && Options.BeamOnly)
+            {
+                best ??= source;
+                wakes = MathF.Max(wakes, source.Wakes);
+                if (wakes >= 1f) return best;
+                continue;
+            }
             if (strength <= brightest) continue;
             best = source;
             brightest = strength;
@@ -201,6 +214,6 @@ public sealed partial class PlaneWorld
         return best;
     }
 
-    /// <summary>Her glow and beams, her shots' light, and (0.361.0) her blasts' flashes (her grenades, bombs and bursts).</summary>
-    bool IsClementinesLight(LightEmitter source) => source.Owner == Her || source.Owner is BlastFlash || EmittingShot(source) is not null;
+    /// <summary>Her glow and beams, her shots' light, (0.361.0) her blasts' flashes (her grenades, bombs and bursts), and her Afterglow's pools.</summary>
+    bool IsClementinesLight(LightEmitter source) => source.Owner == Her || source.Owner is BlastFlash or LingerPool || EmittingShot(source) is not null;
 }

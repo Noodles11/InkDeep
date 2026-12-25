@@ -11,8 +11,8 @@ namespace InkDeep.Game.TopDown;
 
 /// <summary>
 /// One row per drawn beam. The renderer uses the same ray stops for the beam, its shadows and reef contact. Her beam split
-/// into rays by her pearls is drawn as one fan where its rays touch or nearly do: a single row across all of them, its
-/// rays' colours blended along it, so no seam or dark gap shows between them (the rays still strike on their own).
+/// into rays by her pearls is drawn as one fan where its rays touch: a single row across all of them, its rays' colours
+/// blended along it, so no seam shows between them (the rays still strike on their own).
 /// </summary>
 sealed class ReefBeamField(float raySpacing = 0.17f, float contactScale = 1f)
 {
@@ -75,7 +75,8 @@ sealed class ReefBeamField(float raySpacing = 0.17f, float contactScale = 1f)
             // (Run together all round her as she whirls, the same light is spread thinner.)
             float thin = 1f - RoundThinner * MathUtil.Smoothstep((beam.HalfAngle - Wide) / (MathF.PI - Wide));
             Put(values, 2, tint.R, tint.G, tint.B, Math.Clamp(beam.Intensity / LightTuning.BeamIntensity, 0f, 1f) * thin);
-            Put(values, 3, span, segments, _bornRow[row] ? 1f : 0f, 0f);
+            // (Ember Glass's red is its own, whatever her light's tint: reef_beam_sample.)
+            Put(values, 3, span, segments, _bornRow[row] ? 1f : 0f, world.Beams.Ember ? 1f : 0f);
 
             low = SVec.Min(low, beam.Position);
             high = SVec.Max(high, beam.Position);
@@ -117,15 +118,19 @@ sealed class ReefBeamField(float raySpacing = 0.17f, float contactScale = 1f)
         return false;
     }
 
+    /// <summary>Ember Glass's light: a deep red that wakes nobody.</summary>
+    static readonly Color Ember = new(0.82f, 0.09f, 0.04f);
+
     static Color Tint(PlaneWorld world, LightEmitter beam)
     {
+        if (world.Beams.Ember) return Ember;
         var hue = world.RayHue(beam);
         return (world.LightSet || hue == LightHue.None ? HerColor.Light : LightColour.Of(hue)).SrgbToLinear();
     }
 
     /// <summary>
-    /// The rows to draw: each beam on its own, except her rays from one point that touch or nearly do (a gap narrower
-    /// than the narrower one's half-width), which are drawn as one fan spanning them all.
+    /// The rows to draw: each beam on its own, except her rays from one point that touch, which are drawn as one fan
+    /// spanning them all.
     /// </summary>
     void Gather(PlaneWorld world)
     {
@@ -157,7 +162,7 @@ sealed class ReefBeamField(float raySpacing = 0.17f, float contactScale = 1f)
                 {
                     var (a, b) = (_group[end], _group[end + 1]);
                     float gap = AngleFrom(reference, b) - b.HalfAngle - (AngleFrom(reference, a) + a.HalfAngle);
-                    if (gap >= MathF.Min(a.HalfAngle, b.HalfAngle)) break;
+                    if (gap >= 0f) break;
                     end++;
                 }
                 _bornRow.Add(world.BornOf(_group[start]) is not null);

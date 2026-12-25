@@ -27,6 +27,7 @@ public sealed record PearlCard(IReadOnlyList<CardLine> Lines, string Price, IRea
         var now = run.Loadout;
         var then = run.LoadoutOf(after);
         var all = Gun(GunSheet.Of(now, run.Tuning), GunSheet.Of(then, run.Tuning))
+            .Concat(Lamp(BeamSheet.Of(now), BeamSheet.Of(then), run))
             .OfType<CardLine>().OrderByDescending(l => l.Change).ToList();
         var lines = all.Take(Most).ToList();
         // (Both what it gives and what it costs are always told.)
@@ -75,6 +76,34 @@ public sealed record PearlCard(IReadOnlyList<CardLine> Lines, string Price, IRea
         yield return Number("Fuse", a.Blast > 0f ? GrenadeTuning.Fuse : 0f, b.Blast > 0f ? GrenadeTuning.Fuse : 0f, "0.0", " s", lower: true);
         yield return Number("Shove wave", a.Shove, b.Shove, "0.0", " m");
     }
+
+    static IEnumerable<CardLine?> Lamp(BeamSheet a, BeamSheet b, PlaneRun run)
+    {
+        // (Her beam as it is on this dive: her light's tier makes it longer and wider.)
+        int tier = LightTierTuning.TierOf(run.Gathered);
+        float length = LightTuning.BeamReach * run.BeamReach * (1f + LightTierTuning.BeamStep * tier);
+        float width = 2f * MathF.Min(LightTuning.BeamHalfAngleDeg + LightTierTuning.AngleStepDeg * tier, LightTuning.MaxHalfAngleDeg);
+        var (p, q) = (a.Rays[0], b.Rays[0]);
+        yield return Number("Beam length", length * p.Reach, length * q.Reach, "0", " m");
+        yield return Number("Beam width", width * p.Width, width * q.Width, "0", "°");
+        yield return Number("Beams", a.Rays.Count, b.Rays.Count, "0");
+        yield return Number("Brightness of each beam", p.Bright * 100f, q.Bright * 100f, "0", "%");
+        yield return Word("A beam behind her", Astern(a), Astern(b), "no", "yes");
+        yield return Number("Reflections off rock", a.Mirrors, b.Mirrors, "0");
+        yield return Number("Light kept by a reflection", a.MirrorShare * 100f, b.MirrorShare * 100f, "0", "%");
+        yield return Number("Shines through rock", a.GhostThick, b.GhostThick, "0", " m");
+        yield return Number("Light beyond the rock", a.GhostShare * 100f, b.GhostShare * 100f, "0", "%");
+        yield return Number("Light stays where it ended", a.PoolLife, b.PoolLife, "0.0", " s");
+        yield return Number("Burns a creature's corruption by", a.BurnMost * 100f, b.BurnMost * 100f, "0", "%");
+        // (Only against the wait she has now: before her first Burning Glass there is none.)
+        if (a.BurnFocus > 0f) yield return Number("Held on it before it burns", a.BurnFocus, b.BurnFocus, "0.0", " s", lower: true);
+        yield return Word("Wakes the creature it burns", a.BurnFocus > 0f ? 1 : 0, b.BurnFocus > 0f ? 1 : 0, "no", "yes") is { } burns ? burns with { Better = !burns.Better } : null;
+        yield return Word("Her beam wakes sleepers", a.Ember ? 0 : 1, b.Ember ? 0 : 1, "no", "yes") is { } wakes ? wakes with { Better = !wakes.Better } : null;
+        yield return Number("Holds hunters back", a.Hold * 100f, b.Hold * 100f, "0", "%");
+        yield return Number("Her lamp uses her light", a.Fade * 100f, b.Fade * 100f, "0", "%", lower: true);
+    }
+
+    static int Astern(BeamSheet sheet) => sheet.Rays.Any(r => MathF.Abs(r.Offset) > 3f) ? 1 : 0;
 
     /// <summary>A number's line, or none where it reads the same before and after. (One that comes from nothing counts as a change of ×e.)</summary>
     static CardLine? Number(string name, float before, float after, string format, string unit = "", bool lower = false)

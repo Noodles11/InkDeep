@@ -113,6 +113,23 @@ public enum Boost
     WaveReach, WaveShove,
     /// <summary>Maelstrom: seconds at full speed, the lumens a use costs, its reach (m).</summary>
     WhirlTime, UseCost, WhirlReach,
+    // The optics pearls' (BeamSheet, OpticsPearls), shares of her plain beam unless told otherwise.
+    /// <summary>Deep Lens: its reach and width. Any optics pearl: how fast her lamp uses her light.</summary>
+    LampReach, LampWidth, LampFade,
+    /// <summary>Split Beam: each beam's brightness and reach, the angle to the sides (degrees), more beams.</summary>
+    SideBright, SideReach, SideAngle, SideBeams,
+    /// <summary>Mirror Light: the light left by a reflection, more reflections.</summary>
+    MirrorShare, MirrorTimes,
+    /// <summary>Stern Light: the rear beam's brightness and reach, what it takes off the front one's reach, beams to the sides too.</summary>
+    SternBright, SternReach, SternLoss, Broadside,
+    /// <summary>Ghost Light: the thickest wall (m), the light left beyond it.</summary>
+    GhostThick, GhostShare,
+    /// <summary>Afterglow: seconds it stays, how much wider, how much slower a creature in it.</summary>
+    GlowTime, GlowWide, GlowSlow,
+    /// <summary>Burning Glass: seconds to focus, how much faster it burns, seconds off the creature, the most it burns.</summary>
+    BurnFocus, BurnRate, BurnKeep, BurnMost,
+    /// <summary>Ember Glass: its reach, how well it holds hunters, whether her touch lets them sleep.</summary>
+    EmberReach, EmberHold, DeepSleep,
 }
 
 /// <summary>One of the modifiers a pearl may be found with (items.json, "modifiers").</summary>
@@ -147,6 +164,8 @@ public enum PearlIcon
 {
     Arrow, Chevron, Shield, Nautilus, Feather, Swirl, Star,
     Shotgun, TriShot, Helix, MachineGun, Rifle, Ricochet, Piercing, Heavy, Longshot, Split, Concussion, Grenade, Whirl,
+    DeepLens, SplitBeam, MirrorLight, SternLight, GhostLight, Afterglow, BurningGlass, EmberGlass,
+    Magnet, Slipstream, Regrowth, SlowPulse, Mesoglea, CastOff, Daybreak, Sounding, Prism,
 }
 
 public sealed class PearlLook

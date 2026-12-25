@@ -176,6 +176,162 @@ float eng_whirl(vec2 p) {
 	return min(max(arm, r - 0.72), r - 0.17);
 }
 
+// A cone of her light from `at` along `way`, this long, as wide as `spread` times its length.
+float beam_cone(vec2 p, vec2 at, vec2 way, float len, float spread) {
+	vec2 d = p - at;
+	float along = dot(d, way), across = abs(d.x * way.y - d.y * way.x);
+	return max(across - 0.035 - along * spread, max(-along, along - len));
+}
+
+// A lens standing upright at `at`: its half height.
+float eng_glass(vec2 p, vec2 at, float tall) {
+	vec2 d = abs(p - at);
+	float bow = tall * tall / 0.24 - 0.06;
+	return length(vec2(d.x + bow - 0.12, d.y)) - bow;
+}
+
+// The optics pearls. A lens and a long thin beam through it (Deep Lens).
+float eng_deeplens(vec2 p) {
+	float d = eng_glass(p, vec2(-0.36, 0.0), 0.42);
+	return min(d, beam_cone(p, vec2(-0.16, 0.0), vec2(1.0, 0.0), 0.86, 0.09));
+}
+
+// Three beams from one point (Split Beam).
+float eng_splitbeam(vec2 p) {
+	vec2 side = vec2(p.x, abs(p.y)), at = vec2(-0.5, 0.0);
+	float d = beam_cone(p, at + vec2(0.18, 0.0), vec2(1.0, 0.0), 0.92, 0.12);
+	d = min(d, beam_cone(side, at + vec2(0.12, 0.14), vec2(0.643, 0.766), 0.66, 0.12));
+	return min(d, shot_dot(p, at, 0.1));
+}
+
+// A beam thrown back by a mirror (Mirror Light).
+float eng_mirrorlight(vec2 p) {
+	float d = eng_segment(p, vec2(0.5, -0.56), vec2(0.5, 0.56)) - 0.075;
+	d = min(d, shot_line(p, vec2(-0.56, -0.42), vec2(0.33, 0.0)));
+	return min(d, beam_cone(p, vec2(0.33, 0.03), vec2(-0.905, 0.426), 0.95, 0.13));
+}
+
+// Her body with a beam ahead and one astern (Stern Light).
+float eng_sternlight(vec2 p) {
+	float d = shot_dot(p, vec2(-0.05, 0.0), 0.15);
+	d = min(d, beam_cone(p, vec2(0.17, 0.0), vec2(1.0, 0.0), 0.52, 0.42));
+	return min(d, beam_cone(p, vec2(-0.27, 0.0), vec2(-1.0, 0.0), 0.42, 0.42));
+}
+
+// A beam through a wall, fainter beyond (Ghost Light).
+float eng_ghostlight(vec2 p) {
+	float d = eng_segment(p, vec2(0.0, -0.58), vec2(0.0, 0.58)) - 0.1;
+	d = min(d, shot_line(p, vec2(-0.68, 0.0), vec2(-0.2, 0.0)));
+	d = min(d, shot_dot(p, vec2(0.24, 0.0), 0.07));
+	d = min(d, shot_dot(p, vec2(0.44, 0.0), 0.06));
+	return min(d, shot_dot(p, vec2(0.62, 0.0), 0.05));
+}
+
+// A pool of light left behind, fading in rings (Afterglow).
+float eng_afterglow(vec2 p) {
+	vec2 at = vec2(0.16, 0.0);
+	float d = shot_dot(p, at, 0.16);
+	d = min(d, shot_ring(p, at, 0.31));
+	d = min(d, max(shot_ring(p, at, 0.5), 0.22 - abs(p.y)));
+	return min(d, shot_line(p, vec2(-0.7, 0.0), vec2(-0.48, 0.0)));
+}
+
+// A lens gathering light to a burning point (Burning Glass).
+float eng_burningglass(vec2 p) {
+	vec2 side = vec2(p.x, abs(p.y));
+	float d = eng_glass(p, vec2(-0.42, 0.0), 0.5);
+	d = min(d, shot_line(side, vec2(-0.22, 0.34), vec2(0.28, 0.05)));
+	d = min(d, shot_dot(p, vec2(0.36, 0.0), 0.12));
+	d = min(d, shot_line(p, vec2(0.58, 0.0), vec2(0.7, 0.0)));
+	return min(d, shot_line(side, vec2(0.5, 0.2), vec2(0.6, 0.32)));
+}
+
+// An ember: a flame with a hollow heart (Ember Glass).
+float eng_emberglass(vec2 p) {
+	float y = clamp((p.y + 0.66) / 1.2, 0.0, 1.0);
+	float w = 0.44 * sqrt(max(0.0, 1.0 - pow(1.0 - y, 2.0))) * mix(0.35, 1.0, y) * sqrt(max(0.0, 1.0 - pow(y, 6.0)));
+	float flame = max(abs(p.x) - w, abs(p.y + 0.06) - 0.6) * 0.8;
+	return max(flame, 0.13 - length(vec2(p.x, (p.y - 0.24) * 0.75)));
+}
+
+// The biology pearls. A horseshoe magnet, its ends up, a speck between them (Lumen Magnet).
+float eng_magnet(vec2 p) {
+	vec2 side = vec2(abs(p.x), p.y);
+	float bow = max(abs(length(p - vec2(0.0, 0.1)) - 0.38) - 0.11, 0.1 - p.y);
+	float leg = max(abs(side.x - 0.38) - 0.11, max(-0.42 - p.y, p.y - 0.1));
+	leg = max(leg, 0.03 - abs(p.y + 0.2));
+	return min(min(bow, leg), shot_dot(p, vec2(0.0, -0.38), 0.09));
+}
+
+// Her body with the water streaming off it (Slipstream).
+float eng_slipstream(vec2 p) {
+	vec2 side = vec2(p.x, abs(p.y));
+	float d = shot_dot(p, vec2(0.4, 0.0), 0.2);
+	d = min(d, shot_line(p, vec2(-0.68, 0.0), vec2(0.06, 0.0)));
+	return min(d, max(shot_ring(vec2(p.x * 0.55, side.y), vec2(0.1, 0.0), 0.36), side.x - 0.36));
+}
+
+// A mending ring round her heart (Regrowth).
+float eng_regrowth(vec2 p) {
+	float gap = max(-p.y - p.x * 0.3, 0.0) * step(0.0, p.x);
+	float d = max(shot_ring(p, vec2(0.0), 0.5) - 0.02, min(gap * 4.0, 1.0) * (0.24 - abs(p.x - 0.24)));
+	d = min(d, shot_line(p, vec2(0.52, -0.34), vec2(0.5, -0.08)));
+	d = min(d, shot_line(p, vec2(0.52, -0.08), vec2(0.27, -0.12)));
+	return min(d, shot_dot(p, vec2(0.0), 0.17));
+}
+
+// A slow heartbeat (Slow Pulse).
+float eng_slowpulse(vec2 p) {
+	float d = shot_line(p, vec2(-0.7, 0.08), vec2(-0.28, 0.08));
+	d = min(d, shot_line(p, vec2(-0.28, 0.08), vec2(-0.1, -0.42)));
+	d = min(d, shot_line(p, vec2(-0.1, -0.42), vec2(0.12, 0.42)));
+	d = min(d, shot_line(p, vec2(0.12, 0.42), vec2(0.27, 0.08)));
+	return min(d, shot_line(p, vec2(0.27, 0.08), vec2(0.7, 0.08))) - 0.012;
+}
+
+// Two thick domes, one in the other (Thick Mesoglea).
+float eng_mesoglea(vec2 p) {
+	vec2 at = vec2(0.0, 0.3);
+	float r = length(p - at);
+	float d = min(abs(r - 0.62) - 0.1, abs(r - 0.32) - 0.09);
+	return max(d, p.y - 0.3);
+}
+
+// Her, and the double she leaves (Cast-Off Light).
+float eng_castoff(vec2 p) {
+	float d = shot_dot(p, vec2(0.3, 0.12), 0.27);
+	return min(d, max(shot_ring(p, vec2(-0.24, -0.14), 0.33), 0.35 - length(p - vec2(0.3, 0.12))));
+}
+
+// The active pearls. The sun half over the sea's edge (Daybreak).
+float eng_daybreak(vec2 p) {
+	vec2 at = vec2(0.0, 0.28);
+	float d = max(length(p - at) - 0.28, p.y - 0.28);
+	d = min(d, shot_line(p, vec2(-0.64, 0.44), vec2(0.64, 0.44)));
+	vec2 side = vec2(abs(p.x), p.y);
+	d = min(d, shot_line(p, vec2(0.0, -0.16), vec2(0.0, -0.44)));
+	d = min(d, shot_line(side, at + vec2(0.31, -0.31), at + vec2(0.5, -0.5)));
+	return min(d, shot_line(side, at + vec2(0.44, -0.06), at + vec2(0.66, -0.09)));
+}
+
+// A ping going out (Sounding).
+float eng_sounding(vec2 p) {
+	vec2 at = vec2(-0.46, 0.0);
+	float d = shot_dot(p, at, 0.13), r = length(p - at), way = abs(p.y) - (p.x - at.x) * 0.95;
+	return min(d, max(min(abs(r - 0.36), min(abs(r - 0.66), abs(r - 0.96))) - 0.058, way));
+}
+
+// Light through a prism, three ways out (Prism Pearl).
+float eng_prism(vec2 p) {
+	vec2 side = vec2(abs(p.x + 0.06), p.y);
+	float tri = max(max(side.x * 0.866 - (p.y + 0.46) * 0.5, p.y - 0.34), -0.46 - p.y);
+	float d = abs(tri + 0.05) - 0.055;
+	d = min(d, shot_line(p, vec2(-0.72, 0.16), vec2(-0.42, 0.04)));
+	d = min(d, shot_line(p, vec2(0.33, -0.08), vec2(0.7, -0.2)));
+	d = min(d, shot_line(p, vec2(0.38, 0.04), vec2(0.72, 0.05)));
+	return min(d, shot_line(p, vec2(0.43, 0.17), vec2(0.7, 0.29)));
+}
+
 float pearl_engraving(vec2 q, int icon) {
 	if (icon == 0) return eng_arrow(q);
 	if (icon == 1) return eng_chevron(q);
@@ -197,5 +353,22 @@ float pearl_engraving(vec2 q, int icon) {
 	if (icon == 17) return eng_concussion(p);
 	if (icon == 18) return eng_grenade(p);
 	if (icon == 19) return eng_whirl(p);
+	if (icon == 20) return eng_deeplens(p);
+	if (icon == 21) return eng_splitbeam(p);
+	if (icon == 22) return eng_mirrorlight(p);
+	if (icon == 23) return eng_sternlight(p);
+	if (icon == 24) return eng_ghostlight(p);
+	if (icon == 25) return eng_afterglow(p);
+	if (icon == 26) return eng_burningglass(p);
+	if (icon == 27) return eng_emberglass(p);
+	if (icon == 28) return eng_magnet(p);
+	if (icon == 29) return eng_slipstream(p);
+	if (icon == 30) return eng_regrowth(p);
+	if (icon == 31) return eng_slowpulse(p);
+	if (icon == 32) return eng_mesoglea(p);
+	if (icon == 33) return eng_castoff(p);
+	if (icon == 34) return eng_daybreak(p);
+	if (icon == 35) return eng_sounding(p);
+	if (icon == 36) return eng_prism(p);
 	return eng_star(q);
 }

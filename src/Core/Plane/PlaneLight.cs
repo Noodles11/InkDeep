@@ -98,6 +98,8 @@ public sealed class LightEmitter
     public bool Active = true;
     /// <summary>Whether a light-seeker may feed on it.</summary>
     public bool Drinkable = true;
+    /// <summary>How fast it wakes a sleeper (× her plain beam's; 0: never).</summary>
+    public float Wakes = 1f;
 
     /// <summary>Lighting anything now: active, with light left in its owner.</summary>
     public bool Shining => Active && Intensity > 0f && Range > 0f && Owner.Energy > 0f;
@@ -715,6 +717,7 @@ public sealed partial class PlaneWorld
             ray.HalfAngle = half * width;
             ray.Range = range * reach;
             ray.Carry = carry;
+            ray.Wakes = Beams.Ember ? 0f : MathF.Min(bright, 1f);
             if (i == 0) _beamWorth = HerLightTuning.BeamShots * bright;
             else
             {

@@ -70,7 +70,7 @@ public sealed partial class PlaneWorld
             float light = BeamFalloff(ray, Vector2.Distance(ray.Position, end));
             var pool = new LingerPool { At = at, Life = sheet.PoolLife, Reach = sheet.PoolReach, Worth = worth * light * PoolTuning.Share };
             if (Options.RubyMurklings)
-                pool.Emitter = Lights.Add(new LightEmitter { Owner = pool, Position = at, Range = pool.Reach, Intensity = pool.Worth });
+                pool.Emitter = Lights.Add(new LightEmitter { Owner = pool, Position = at, Range = pool.Reach, Intensity = pool.Worth, Wakes = 0f });
             Pools.Add(pool);
             if (Pools.Count > PoolTuning.Most) RemovePool(0);
         }

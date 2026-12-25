@@ -121,7 +121,7 @@ public sealed partial class PlaneWorld
         else if (Aura.Shining && !Options.LightFades) Spend(LumenTuning.Glow * Dt, LightUse.Faded);
         // (0.359.0) Her light fades while her beam shines (0.410.0: dark, she keeps it all): gathering is how she lives
         // (not where the sea is barren).
-        if (Options.LightFades && BeamOn && !Map.Barren) Spend(LumenTuning.FadeAt(Map.Depth) * Dt, LightUse.Faded);
+        if (Options.LightFades && BeamOn && !Map.Barren) Spend(LumenTuning.FadeAt(Map.Depth) * Beams.Fade * Dt, LightUse.Faded);
         // (0.263.0: a light source no longer charges her; only loose lumens and the creatures' drops give her light.)
     }
 

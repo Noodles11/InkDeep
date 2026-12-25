@@ -135,6 +135,8 @@ public sealed class CorruptionMeter
     public float Max, Value, Since;
     /// <summary>What the last hit took off (for the view's after-image of the chunk).</summary>
     public float LastHit;
+    /// <summary>What her Burning Glass has burned of it, in all.</summary>
+    public float Burnt;
 
     public CorruptionMeter(float max) => Max = Value = max;
 
@@ -866,7 +868,8 @@ public sealed partial class PlaneWorld
     LightEmitter? SeekLight(Vector2 at, float scan = LightTuning.Scan, bool blind = false) =>
         LightQuery.Brightest(Lights.All, at, scan, LightTuning.Threshold, LineOfSight, Unseen || blind ? e => e.Owner == Her : null, seen: true);
 
-    public float MurkSwimSpeed(Murkling m) => (BlightTuning.MurkSpeed + BlightTuning.MurkSpeedPerMenace * Menace) * SporeDrag(m.Position);
+    public float MurkSwimSpeed(Murkling m) => (BlightTuning.MurkSpeed + BlightTuning.MurkSpeedPerMenace * Menace) * SporeDrag(m.Position)
+        * (Beams.PoolSlow > 0f && PoolSees(m.Position, 0f) ? 1f - Beams.PoolSlow : 1f);
 
     /// <summary>
     /// A basic murkling (docs/LIGHT-AND-GRAPH.md §3.1): it holds still and scans the lights every ScanEvery;

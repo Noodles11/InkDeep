@@ -122,7 +122,7 @@ public sealed partial class PlaneWorld
                 {
                     int before = _bornCount;
                     bool handled = OpticLanding(beam, at, len, left, landed, taken, bounced, parents);
-                    for (int i = before; i < _bornCount; i++) _born[i].Emitter.LineRadius = beam.LineRadius;
+                    for (int i = before; i < _bornCount; i++) (_born[i].Emitter.LineRadius, _born[i].Emitter.Wakes) = (beam.LineRadius, beam.Wakes);
                     if (handled) continue;
                 }
                 // Ghost: through a wall thin enough (the reef's rock, not a seal's nor a pot), and on beyond.
@@ -144,6 +144,8 @@ public sealed partial class PlaneWorld
                         {
                             var g = Bear(PathWord.Ghost, at, exit, beam.Direction, reach, beam.HalfAngle, left * sheet.GhostShare, landed, taken | PathWord.Ghost, bounced);
                             g.Into = at;
+                            // (As bright as its card says, against the beam it came of; the way to the rock does not count twice.)
+                            (g.Emitter.Wakes, g.Emitter.Intensity) = (beam.Wakes * sheet.GhostShare, beam.Intensity * sheet.GhostShare);
                             parents.Add((g.Emitter, g.Worth, g.Hue, g.Taken, g.Bounces));
                         }
                         continue;
@@ -157,8 +159,10 @@ public sealed partial class PlaneWorld
                 if (off == Vector2.Zero) off = -beam.Direction;
                 if ((words & PathWord.Bounce) != 0 && bounced < bounces && _bornCount < PathTuning.MostBorn)
                 {
-                    float reach = beam.Range * sheet.MirrorShare;
+                    // (Its reach is that share of hers, however often it has been thrown back.)
+                    float reach = bounced == 0 ? beam.Range * sheet.MirrorShare : beam.Range;
                     var b = Bear(PathWord.Bounce, at, back, off, reach, beam.HalfAngle, left * sheet.MirrorShare, landed, taken | PathWord.Bounce, bounced + 1);
+                    (b.Emitter.Wakes, b.Emitter.Intensity) = (beam.Wakes * sheet.MirrorShare, beam.Intensity * sheet.MirrorShare);
                     // (Another bounce off it while she has mirrors left: Bounce is the one word a line takes again.)
                     if (b.Bounces < bounces) b.Taken &= ~PathWord.Bounce;
                     parents.Add((b.Emitter, b.Worth, b.Hue, b.Taken, b.Bounces));

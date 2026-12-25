@@ -66,7 +66,17 @@ pearl in play has three Rare and two Legendary ones of its own (the table "Modif
 ## The rules
 
 - **Shots** change her shots only: how many, how they fly, what they do where they land.
-- **Optics** change her beam only: its reach, its width, its ways.
+- **Optics** change her beam only (0.438.0, `BeamSheet`, `OpticsPearls`): its reach, its width, its ways, and how fast her
+  lamp uses her light. They stack: with Split Beam and Stern Light she has four beams, and the lenses (Deep Lens, Ember
+  Glass) go before every one. What makes the lamp use her light faster adds up (Mirror, Ghost and Afterglow: ×1.7).
+  - A beam wakes a sleeper as fast as it is bright: at 60% in 1/0.6 of the time. A reflection and the light beyond a wall
+    count for the share the card gives. Afterglow's pools show creatures and wake none; Ember Glass's red wakes none, and
+    only her touch does (nor that, with Deep Sleep).
+  - A beam holds a hunter as far round as it is bright: her plain one to 100° off its middle, one at 60% to 73°, Ember
+    Glass's not at all. The weaker the one that holds it, the faster the hunter slips round. With Stern Light only a narrow
+    gap is left at each side.
+  - Burning Glass burns the creature nearest the middle of her beam: after 1.5 s on it a tenth of its corruption a second,
+    up to 30% of it, for the lumens shots of the same damage cost. Her light gathers to a point on it as she holds it.
 - **Biology** changes her body: swimming, the dash, hits, what she draws and carries.
 - **Active** pearls are used with their button and cost her lumens. She carries one; a new one takes its place. Every run
   starts with **Tide Pulse** (`PlaneRun.StartingPearl`; never offered).
@@ -128,8 +138,9 @@ Taking a pearl is a moment of its own. It plays round Clementine while she swims
 - **What it would change (0.437.0, `PearlCard`):** under what the pearl does, the card lists her numbers now and with it, the
   most changed first, five at most and always both what gets better and what gets worse; then its price in words, and up to
   two synergies it leads to ("Cathedral: 1 of 2 (needs Split Rounds)"). The numbers come from her real loadout with and
-  without the pearl (`GunSheet`), against the copy it would replace; a test fires every shot pearl alone, with each modifier
-  and with each other one, and holds the card to it. Better is her gold and worse a cool grey, and each says so in words.
+  without the pearl (`GunSheet` for her shots, `BeamSheet` for her beam), against the copy it would replace; a test fires every shot pearl alone, with each modifier
+  and with each other one, and holds the card to it. A modifier that takes off some
+  of the price is counted in it. Better is her gold and worse a cool grey, and each says so in words.
 - **She takes it by staying (0.437.0):** a ring of her gold fills round the nearest pearl in her reach over 0.6 s
   (`PearlRitual.Stay`), then the ritual begins. Leaving, it runs back as slowly as it filled. A shop and the crab work as before.
 - **Floating and glowing:** every pearl floats slowly up and down (0.3 m, about every 7 s; a clam room's half as far,
@@ -178,6 +189,21 @@ They change her shots and nothing else.
 | **Concussion Rounds** | Rounds give a small pressure burst when they pop. | The bang wakes sleepers within 6 m. | clam rooms, elites |
 | **Grenade Launcher** | Fire light grenades that slow, flash, and burst with heavy damage and a knockback ripple. | Slow, with a 0.7 s fuse: it misses what moves. | clam rooms, elites, Crab Deals |
 
+### Optics (8)
+
+They change her beam and nothing else.
+
+| Pearl | What it does | Price | Found in |
+|---|---|---|---|
+| **Deep Lens** | Her beam reaches 160% as far. | Her beam is 50% as wide. | clam rooms, shops |
+| **Split Beam** | Three beams: ahead, and 50° to each side. | Each beam is 60% as bright and 75% as long: it wakes sleepers slower, and hunters slip round it sooner. | clam rooms, elites |
+| **Mirror Light** | Her beam reflects off rock once, with 60% of its light: it shows and wakes what is round the corner. | Her lamp uses her light 25% faster. | clam rooms, shops |
+| **Stern Light** | A second beam shines behind her, 60% as bright and 75% as long: hunters cannot slip round to her back. | Her main beam is 25% shorter. | clam rooms, shops |
+| **Ghost Light** | Her beam passes through walls up to 3 m thick, with 50% of its light. | Her lamp uses her light 25% faster. | clam rooms |
+| **Afterglow** | Where her beam ended, light stays for 2.5 s. It shows creatures and wakes none. | Her lamp uses her light 20% faster. | clam rooms, shops |
+| **Burning Glass** | Held on one creature for 1.5 s, her beam burns away up to 30% of its corruption. | Burning costs lumens as shots of the same damage do, and the creature wakes at once. | clam rooms, elites |
+| **Ember Glass** | Her beam is a deep red that wakes nobody. | Her beam is 70% as long and does not hold hunters back. | clam rooms, shops |
+
 ### Active (4)
 
 Used with a tap of their button, each use for lumens. She carries one.
@@ -207,6 +233,14 @@ What a Rare or a Legendary pearl has besides the pearl itself: one of these, equ
 | **Split Rounds** | **Strong Halves:** each half 65% of the shot, not 50%<br>**Long Splinters:** halves fly 6.5 m, not 4<br>**Narrow Split:** halves leave at 25°, not 40 | **Four Shards:** splits into 4, not 2<br>**Whole Halves:** each half 100% of the shot, not 50% |
 | **Concussion Rounds** | **Wide Bang:** burst 2.7 m, not 2.2<br>**Hard Bang:** burst does 55% of the shot's damage, not 40%<br>**Hard Shove:** +50% shove of its burst | **Collapse:** burst does 100% of the shot's damage, not 40%<br>**Great Bang:** burst 4 m, not 2.2 |
 | **Grenade Launcher** | **Wide Flash:** blast 3.1 m, not 2.6<br>**Hard Core:** +25% damage<br>**Far Throw:** +30% range | **Great Bloom:** blast 4.2 m, not 2.6<br>**White Heart:** ×2 damage |
+| **Deep Lens** | **Long Throw:** her beam reaches 190% as far, not 160%<br>**Soft Edge:** her beam is 65% as wide, not 50%<br>**Clear Water:** her lamp uses her light 20% slower | **Lighthouse Lens:** her beam reaches 240% as far, not 160%<br>**Open Lens:** her beam keeps its full width |
+| **Split Beam** | **Bright Thirds:** each beam 75% as bright, not 60%<br>**Long Thirds:** each beam 100% as long, not 75%<br>**Wide Fan:** the side beams 80° off her aim, not 50 | **Five Ways:** 5 beams, not 3<br>**Whole Light:** each beam 100% as bright, not 60% |
+| **Mirror Light** | **Clean Mirror:** a reflection keeps 80% of its light, not 60%<br>**Second Mirror:** 2 reflections, not 1<br>**Cool Glass:** her lamp uses her light only 10% faster, not 25% | **Hall of Mirrors:** 4 reflections, not 1<br>**Perfect Mirror:** a reflection keeps 100% of its light, not 60%; her lamp uses her light no faster |
+| **Stern Light** | **Bright Stern:** the rear beam 80% as bright, not 60%<br>**Long Stern:** the rear beam 100% as long, not 75%<br>**Even Keel:** her main beam only 10% shorter, not 25% | **Two Bows:** the rear beam as bright as the front<br>**Broadside:** two more beams, to her sides |
+| **Ghost Light** | **Thick Walls:** passes through walls up to 5 m, not 3<br>**Bright Ghost:** 75% of its light beyond, not 50%<br>**Thrifty Ghost:** her lamp uses her light only 10% faster, not 25% | **Through the Reef:** passes through walls up to 10 m, not 3<br>**Solid Ghost:** 100% of its light beyond, not 50% |
+| **Afterglow** | **Long Glow:** light stays 4 s, not 2.5<br>**Wide Pools:** its pools 50% wider<br>**Thrifty Glow:** her lamp uses her light only 8% faster, not 20% | **Lasting Light:** light stays 8 s, not 2.5<br>**Warm Pools:** creatures in it are 40% slower |
+| **Burning Glass** | **Quick Focus:** burns after 1 s, not 1.5<br>**Hot Point:** burns 40% faster<br>**Steady Hand:** keeps its focus 0.5 s off the creature | **Noon Sun:** burns ×2 as fast<br>**Full Burn:** burns up to 60%, not 30% |
+| **Ember Glass** | **Long Ember:** her beam 85% as long, not 70%<br>**Firm Ember:** holds hunters back 50% as well as her plain beam<br>**Low Fire:** her lamp uses her light 20% slower | **True Red:** her beam keeps its full length<br>**Deep Sleep:** asleep in it, her touch does not wake them either |
 | **Maelstrom** | **Long Turn:** full speed for 3 s, not 2<br>**Easy Turn:** costs 0.11 lumens, not 0.15<br>**Wide Water:** reaches 7.5 m, not 6 | **Weightless Turn:** costs 0.04 lumens, not 0.15<br>**Great Maelstrom:** reaches 11 m, not 6 |
 
 ### Synergies

@@ -89,6 +89,7 @@ public sealed partial class PlaneWorld
         StepBeam();
         if (Boss is { HollowMoon: { } moon } hollow) LightHollowMoon(hollow, moon);
         StepPools();
+        StepBurningGlass();
         if (!LightBurns)
         {
             _glare.Clear();
@@ -185,10 +186,12 @@ public sealed partial class PlaneWorld
 
     /// <summary>Her light's steady burn on a creature's meter (CorruptionMeter.Sear), what it took reported for the floating
     /// numbers (LightBurned): true when it empties the meter.</summary>
-    bool SearShown(CorruptionMeter meter, float light, Vector2 at, bool visible = true)
+    bool SearShown(CorruptionMeter meter, float light, Vector2 at, bool visible = true) => SearBy(meter, light, LightShare, at, visible);
+
+    bool SearBy(CorruptionMeter meter, float light, float share, Vector2 at, bool visible = true)
     {
         float before = meter.Value;
-        bool emptied = meter.Sear(light, LightShare);
+        bool emptied = meter.Sear(light, share);
         if (meter.Value < before) Events.Add(new PlaneEvent(PlaneEventType.LightBurned, at, Vector2.Zero, before - meter.Value, Visible: visible));
         return emptied;
     }

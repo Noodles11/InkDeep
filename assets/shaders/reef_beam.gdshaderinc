@@ -48,7 +48,7 @@ vec4 reef_beam_sample(vec2 at, int row, bool wall_contact, out float half_height
 	float side = beam_shape.w > 0.0 ? abs(across) / beam_shape.w : abs(angle) / max(cone_half, 1e-4);
 	if (wide) side *= 1.0 - 0.6 * smoothstep(2.2, 3.1, beam_shape.y);
 	if (side >= 1.08) return vec4(0.0);
-	vec2 fan = texelFetch(reef_beam_field, ivec2(3, row), 0).rg;
+	vec4 fan = texelFetch(reef_beam_field, ivec2(3, row), 0);
 	float ray = clamp(angle / (2.0 * fan.x) + 0.5, 0.0, 1.0) * fan.y;
 	int index = int(ray), last = int(fan.y);
 	vec4 weights = reef_ray_weights(fract(ray));
@@ -57,8 +57,9 @@ vec4 reef_beam_sample(vec2 at, int row, bool wall_contact, out float half_height
 	vec4 gap = vec4(a.x, b.x, c.x, d.x) - distance;
 	vec4 transmission = smoothstep(vec4(-0.15), vec4(0.32), gap);
 	vec4 beam_colour = texelFetch(reef_beam_field, ivec2(2, row), 0);
-	vec3 beam_rgb = weapon_light_colour(b.w > 0.5 ? weights.x * reef_ray_colour(a.w) + weights.y * reef_ray_colour(b.w)
-		+ weights.z * reef_ray_colour(c.w) + weights.w * reef_ray_colour(d.w) : beam_colour.rgb);
+	vec3 beam_rgb = b.w > 0.5 ? weights.x * reef_ray_colour(a.w) + weights.y * reef_ray_colour(b.w)
+		+ weights.z * reef_ray_colour(c.w) + weights.w * reef_ray_colour(d.w) : beam_colour.rgb;
+	if (fan.w < 0.5) beam_rgb = weapon_light_colour(beam_rgb);
 	float cone = 1.0 - smoothstep(0.82, 1.08, side);
 	float falloff = 1.0 - smoothstep(0.56, 1.0, distance / beam_shape.x);
 	float power = beam_colour.a * falloff * smoothstep(0.2, 0.82, distance);

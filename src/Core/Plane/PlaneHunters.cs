@@ -14,7 +14,7 @@ public static class HunterTuning
     public const float LoseAt = 2f, LoseSeconds = 5f;
     /// <summary>It circles Edge m past her aura's reach (at least Ring m) at StalkPace × its swim speed; out of her beam's
     /// front half (Behind: the cosine from her beam, past which it is at her side or back) it commits for Commit s.</summary>
-    public const float Edge = 0.8f, Ring = 3f, StalkPace = 0.75f, Behind = -0.17f, Commit = 2f;
+    public const float Edge = 0.8f, Ring = 3f, StalkPace = 0.75f, SlipPace = 1.5f, Behind = -0.17f, Commit = 2f;
     /// <summary>(0.400.0) The share of budded Murklings that hunt; the rest fall back asleep as before.</summary>
     public const float Share = 0.5f;
 }
@@ -39,21 +39,31 @@ public sealed partial class PlaneWorld
         var off = m.Position - p.Position;
         float d = off.Length();
         var from = d > 1e-4f ? off / d : -Beam.Direction;
-        float facing = Vector2.Dot(Beam.Direction, from);
-        if (facing <= HunterTuning.Behind)
+        // Each beam of hers holds it as far round as it is bright (her plain one to Behind, none at all to its very
+        // axis), and the weaker the one that holds it, the faster it slips round.
+        float hold = 0f, over = 0f;
+        var front = BeamAim;
+        foreach (var ray in Beams.Rays)
+        {
+            float h = MathF.Min(ray.Bright, 1f) * Beams.Hold;
+            var way = Rotate(BeamAim, ray.Offset);
+            float past = Vector2.Dot(way, from) - float.Lerp(1f, HunterTuning.Behind, h);
+            if (h > 0f && past > over) (over, hold, front) = (past, h, way);
+        }
+        if (hold <= 0f)
         {
             m.StalkCommit = HunterTuning.Commit;
             return false;
         }
-        // Round her the short way to her back (away from where her beam points), held at the ring.
-        float side = Beam.Direction.X * from.Y - Beam.Direction.Y * from.X >= 0f ? 1f : -1f;
+        // Round her the short way out of that beam, held at the ring.
+        float side = front.X * from.Y - front.Y * from.X >= 0f ? 1f : -1f;
         var round = new Vector2(-from.Y, from.X) * side;
         float ring = MathF.Max(Aura.Range, HunterTuning.Ring) + HunterTuning.Edge;
         var wish = round + from * Math.Clamp((ring - d) * 0.8f, -1f, 1f);
         if (m.IsRam) m.HopTime = m.HopRest = 0f;
         m.Magnet?.Rest();
         m.Target = p.Position;
-        m.Velocity = MoveToward(m.Velocity, SafeNormalize(wish) * MurkSwimSpeed(m) * HunterTuning.StalkPace, BlightTuning.MurkAcceleration * Dt);
+        m.Velocity = MoveToward(m.Velocity, SafeNormalize(wish) * MurkSwimSpeed(m) * MathF.Min(HunterTuning.StalkPace / hold, HunterTuning.SlipPace), BlightTuning.MurkAcceleration * Dt);
         Move(ref m.Position, ref m.Velocity, m.Body, report: false);
         return true;
     }

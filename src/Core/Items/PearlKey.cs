@@ -10,7 +10,7 @@ namespace InkDeep.Core.Items;
 public static class PearlKey
 {
     const string Force = "#e63946", Rhythm = "#ff9f1c", Way = "#3fd0e8", Volley = "#8a5cf6", Shove = "#b07040",
-        Swim = "#f4f6f8", Guard = "#a9b8c9", Her = "#ffc56b", HerPale = "#fff2cf", HerDeep = "#e08a3c";
+        Swim = "#f4f6f8", Guard = "#a9b8c9", Her = "#ffc56b", HerPale = "#fff2cf", HerDeep = "#e08a3c", Ember = "#a3221a";
 
     /// <summary>Each pearl's colours (one to three, the strongest first) and its icon.</summary>
     static readonly Dictionary<string, (string[] Colours, PearlIcon Icon)> Looks = new()
@@ -27,6 +27,14 @@ public static class PearlKey
         ["longshot_lens"] = (new[] { Force }, PearlIcon.Longshot),
         ["pistol_shrimp"] = (new[] { Rhythm }, PearlIcon.Concussion),
         ["grenade_launcher"] = (new[] { Force }, PearlIcon.Grenade),
+        ["deep_lens"] = (new[] { Her }, PearlIcon.DeepLens),
+        ["split_beam"] = (new[] { Her, HerPale, HerDeep }, PearlIcon.SplitBeam),
+        ["mirror_light"] = (new[] { Her, Way }, PearlIcon.MirrorLight),
+        ["stern_light"] = (new[] { Her, Swim }, PearlIcon.SternLight),
+        ["ghost_light"] = (new[] { HerPale, Guard }, PearlIcon.GhostLight),
+        ["afterglow"] = (new[] { HerDeep, Her }, PearlIcon.Afterglow),
+        ["burning_glass"] = (new[] { Her, Force }, PearlIcon.BurningGlass),
+        ["ember_glass"] = (new[] { Ember }, PearlIcon.EmberGlass),
         ["tide_pulse"] = (new[] { Shove, Guard }, PearlIcon.Star),
         ["maelstrom"] = (new[] { Way, Swim }, PearlIcon.Whirl),
         ["bubble_shield"] = (new[] { Guard }, PearlIcon.Shield),
