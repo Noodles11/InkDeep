@@ -15,6 +15,7 @@
 #include "res://assets/shaders/light_field.gdshaderinc"
 #include "res://assets/shaders/reef_show.gdshaderinc"
 #include "res://assets/shaders/paper_water_paint.gdshaderinc"
+#include "res://assets/shaders/eink.gdshaderinc"
 
 global uniform vec3 reef_water_deep;
 global uniform vec3 reef_murk;
@@ -692,7 +693,15 @@ void fragment() {
 		// the reef is flat colour, and a light brightens and tints it in reveal_paint, the layers still seen through it.)
 		float tag = texture(passage_normals, uv).a;
 		float rock = open_deep || tag > 0.5 / 255.0 && tag < 254.5 / 255.0 ? 0.0 : 1.0;
-		vec3 drawn = mix(reveal_paint(paint, lit_at, beam, beam_hue, open_deep || rock > 0.5 ? reef_daylight() : 1.0), vec3(0.84, 0.76, 0.63), edge_flash * 0.30);
+		vec3 drawn = reveal_paint(paint, lit_at, beam, beam_hue, open_deep || rock > 0.5 ? reef_daylight() : 1.0);
+		// (0.435.0) What stands on the reef is e-ink out of her light as well, never a black hole in the paper (eink_solid);
+		// in her light its own colour, no darker than the paper was.
+		if (!open_deep && rock < 0.5) {
+			vec3 facing = (INV_VIEW_MATRIX * vec4(normalize(texture(passage_normals, uv).xyz * 2.0 - 1.0), 0.0)).xyz;
+			vec3 hue = mix(paint / max(max(paint.r, max(paint.g, paint.b)), 1e-3), vec3(1.0), eink_share(paint_lit));
+			drawn = max(drawn, eink_solid(facing, reef_light_at(lit_at, beam, beam_hue, reef_daylight()).gain) * hue);
+		}
+		drawn = mix(drawn, vec3(0.84, 0.76, 0.63), edge_flash * 0.30);
 		drawn = water_pressure_shade(drawn, water_hue, water_plane_at(uv, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX));
 		// The reef drawn on fine-grained paper (0.244.0; finer in 0.245.0): its floor and walls, lit or not, under a dense
 		// even grain fixed to the world, as fine as sand, a little lighter and darker by turns: soft, never blotched.

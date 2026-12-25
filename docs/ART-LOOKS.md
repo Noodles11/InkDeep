@@ -346,6 +346,9 @@ RenderingDevice, so a headless run draws none of them.
     (`EINK_RIM`). Seven steps, two reads each.
   - *Light*: `eink_light` turns the light there into tone by the eye's curve and never to nothing, so the reef stays
     legible in the dark. Another source's colour reaches the paper at `EINK_TINT` (0.35) of its strength.
+  - *Solid things* (0.435.0, `eink_solid`, laid in `topdown_post_shared`): a clam, a crab, a wreck's hold, a receiver is
+    never darker than a tone of paper by the way it faces: grey out of her light, its own colour in it. Before, they were
+    black holes in the page.
   - *What it leaves alone*: Clementine, lumens, cores, shots, blooms, crystals and corals themselves, the corruption, the HUD.
 - **Enclosed terrain** (`PaperLevelSheet`): ground, hatched cuts, cave lids, tunnel roofs, sealed walls, the rock
   beside their gates, cave-mouth roofs and draining sand covers as height and normal buffers, clipped to the

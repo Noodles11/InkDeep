@@ -187,8 +187,9 @@ public sealed partial class FiniteReef
         if (CanCarve(i + Plane)) _density[i + Plane] = MathF.Max(_density[i + Plane], 4.2f);
     }
 
-    /// <summary>No rock takes the chamber: the holed overhang alone, over the water clear of everything else.</summary>
-    ReefWell HungWell(int band)
+    /// <summary>No rock takes the chamber: the holed overhang alone, over the water clear of everything else (none where even
+    /// that finds no room: the depth is shaped anew, BuildDepth).</summary>
+    ReefWell? HungWell(int band)
     {
         const float radius = 2.5f;
         int y = band * Steps, offset = Layer(y);
@@ -211,8 +212,7 @@ public sealed partial class FiniteReef
             }
             if (best is not null) break;
         }
-        if (best is not { } centre) throw new InvalidOperationException($"No water for the light spring on depth {band}.");
-        return new ReefWell(Meters(centre), radius * ReefField.Cell, Meters(centre), DeadEnd: false) { Loose = 2 };
+        return best is not { } centre ? null : new ReefWell(Meters(centre), radius * ReefField.Cell, Meters(centre), DeadEnd: false) { Loose = 2 };
     }
 
     /// <summary>After the sky is cut: the round hole through the roof over each spring, shut again a step higher.</summary>

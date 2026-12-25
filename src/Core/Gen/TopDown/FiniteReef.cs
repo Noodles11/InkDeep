@@ -84,7 +84,7 @@ public sealed partial class FiniteReef
         Parallel.For(1, Bands, band => BuildDepth(band, rng.Stream($"depth {band}")));
         BlendPlanes();
         HasPlannedSky = skyOpenings;
-        for (int band = 1; band < Bands; band++) CarveWell(band);
+        for (int band = 1; band < Bands; band++) if (_wells[band] is not null) CarveWell(band);
         if (skyOpenings) CarveSkyOpenings();
         OpenWells();
         HasSecretChambers = secretChambers;
@@ -319,7 +319,7 @@ public sealed partial class FiniteReef
             && SecretFits(c.Outside + 4f * c.Inward, y, coverToo: false)).ToList();
         int secret = chambers.Any(c => Between(band, c.Outside + 4f * c.Inward)) ? 0 : chambers.Count > 0 ? 1 : 4;
         int missing = (band >= NestFrom ? 5 : 4) + (PlaceRules.HasCrabDeal(_seed, band) ? 1 : 0) - _places[band].Count;
-        return _places[band].Sum(p => p.Loose) + _wells[band]!.Loose + secret + 5 * missing;
+        return _places[band].Sum(p => p.Loose) + (_wells[band]?.Loose ?? 5) + secret + 5 * missing;
     }
 
     /// <summary>The boss's clearing.</summary>

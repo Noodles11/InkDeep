@@ -31,6 +31,17 @@ public sealed class PlaceRuleTests
         foreach (var site in reef.BiomeLandmarks(band)) yield return new("Landmark", site.At, 3f, site.Loose, site.At);
     }
 
+    /// <summary>(0.435.0) One of a depth's tries may leave no room for the spring: that try loses, the dive is built all the
+    /// same (the two of 5000 dives that were not).</summary>
+    [Theory]
+    [InlineData(90_542)]
+    [InlineData(94_521)]
+    public void A_try_without_room_for_the_spring_only_loses(ulong seed)
+    {
+        var reef = FiniteReef.For(seed);
+        Assert.All(Enumerable.Range(1, Crossover.FinalDepth - 1), band => Assert.NotNull(reef.Well(band)));
+    }
+
     [Fact]
     public void Every_place_stands_by_its_rule_apart_from_the_others_and_within_her_reach()
     {

@@ -64,6 +64,13 @@ vec3 eink_body(vec3 colour, vec3 light) {
 	return mix(EINK_INK, EINK_PAPER, pow(tone, 2.2)) * eink_tint(light);
 }
 
+// The least a solid thing that stands on the reef (a wreck's hull, a shell) shows out of her light: a tone of paper by
+// which way it faces (a normal in the world), so it is a form in the dark and not a hole.
+vec3 eink_solid(vec3 normal, vec3 light) {
+	float facing = clamp(dot(normal, normalize(vec3(-0.5, 0.75, -0.45))), 0.0, 1.0);
+	return mix(EINK_INK, EINK_PAPER, pow(mix(0.4, 0.95, facing) * eink_light(light), 2.2)) * eink_tint(light);
+}
+
 // A linear colour as the screen shows it, for what is drawn after the world's tone curve (as paper_actor_display).
 vec3 eink_display(vec3 linear_colour) {
 	vec3 c = max(linear_colour * 0.84, vec3(0.0));
