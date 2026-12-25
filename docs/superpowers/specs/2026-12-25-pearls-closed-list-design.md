@@ -157,7 +157,7 @@ free. Clams, shops, secret rooms, elites and crab deals keep their odds.
 ## Modifiers
 
 Every pearl but Tide Pulse has three Rare and two Legendary modifiers, as now. The 13 in play keep theirs, with these
-changes: Longshot's "Deep Lens" is renamed "Long Barrel"; its "Near Lens" and "Instant Focus" also lift the new weakness up
+changes: Longshot's "Deep Lens" is renamed "Spyglass"; its "Near Lens" and "Instant Focus" also lift the new weakness up
 close; Ricochet's "Lively Bounce" cancels the loss of force; Maelstrom's cheaper modifiers are set again from 0.20. The
 rule that modifiers only touch shots goes: a modifier improves what its own pearl does. The 18 new pearls:
 
@@ -190,7 +190,7 @@ a pearl: the minimap becomes simply hers. Without the Pirate form luck tops out 
 
 ## Approaches
 
-1. **Turn dormant pearls on, then trim (chosen).** Eleven of the 18 new pearls have rules in the code already. The data
+1. **Turn dormant pearls on, then trim (proposed).** Eleven of the 18 new pearls have rules in the code already. The data
    format, classes, modifiers, card and page generator stay. Risk: old effects come with old quirks.
 2. **Write all 32 anew and delete the old system.** Cleaner, but it rewrites 12 shot pearls and 65 modifiers that work and
    are tested.
