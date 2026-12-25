@@ -5,10 +5,10 @@ using InkDeep.Core.Items;
 namespace InkDeep.Core.Plane;
 
 /// <summary>
-/// Prism Pearl (docs/PEARLS.md): its active splits her light into its three colours for a while, as a prism does — three
-/// smaller Clementines, red, green and blue, in a triangle round the point she steers (where the camera stays). She is
-/// the green one, at its front corner toward her aim; the red and the blue follow at the back corners, on her left and
-/// her right. Each shoots on its own beat at where she aims, in its own colour; a hit on any of them is a hit on her (one
+/// Prism Pearl (docs/PEARLS.md): its active splits her light in three for a while, as a prism does — three smaller Clementines, in three
+/// shades of her gold, in a triangle round the point she steers (where the camera stays). She is
+/// the gold one, at its front corner toward her aim; the deep and the pale follow at the back corners, on her left and
+/// her right. Each shoots on its own beat at where she aims, in its own shade, for a share of a shot's damage and lumens; a hit on any of them is a hit on her (one
 /// body of health, one grace after a hit). Then they flow back into her. First guesses.
 /// </summary>
 public static class PrismTuning
@@ -16,7 +16,7 @@ public static class PrismTuning
     /// <summary>Splitting apart (and flowing back together) takes this long.</summary>
     public const float Split = 0.45f;
     /// <summary>
-    /// How far each corner of the triangle lies from the point she steers (its middle; the corners 120° apart, the green
+    /// How far each corner of the triangle lies from the point she steers (its middle; the corners 120° apart, the gold
     /// toward her aim), and their size (a share of hers: all three are smaller).
     /// </summary>
     public const float Spread = 1.4f, Size = 0.62f;
@@ -24,8 +24,8 @@ public static class PrismTuning
     public const float Follow = 14f;
 }
 
-/// <summary>Her light's colours apart: none (her own), or the red, green or blue third of it.</summary>
-public enum PrismHue { None, Red, Green, Blue }
+/// <summary>Her light's shades apart: none (her own), or the deep, the gold or the pale third of it.</summary>
+public enum PrismHue { None, Deep, Gold, Pale }
 
 /// <summary>One of the three Clementines while her light is split: where it is, and its own beat of fire.</summary>
 public sealed class PrismPart
@@ -37,11 +37,11 @@ public sealed class PrismPart
 
 public sealed partial class PlaneWorld
 {
-    /// <summary>The red (the back corner on her left) and the blue (on her right) while her light is split.</summary>
-    public PrismPart[] PrismParts { get; } = { new() { Hue = PrismHue.Red }, new() { Hue = PrismHue.Blue } };
+    /// <summary>The deep (the back corner on her left) and the pale (on her right) while her light is split.</summary>
+    public PrismPart[] PrismParts { get; } = { new() { Hue = PrismHue.Deep }, new() { Hue = PrismHue.Pale } };
 
-    /// <summary>The green, herself, at the triangle's front corner while her light is split.</summary>
-    public PrismPart PrismLead { get; } = new() { Hue = PrismHue.Green };
+    /// <summary>The gold, herself, at the triangle's front corner while her light is split.</summary>
+    public PrismPart PrismLead { get; } = new() { Hue = PrismHue.Gold };
 
     /// <summary>Where her own body is: at the triangle's front corner while her light is split, else where she steers.</summary>
     public Vector2 HerBody => Prism ? PrismLead.Position : Player.Position;
@@ -81,7 +81,7 @@ public sealed partial class PlaneWorld
 
     /// <summary>
     /// While her light is split: the three keep their corners of the triangle round the point she steers (out as far as
-    /// it has split), turning with her aim, swimming round rock rather than through it; the red and the blue each fire
+    /// it has split), turning with her aim, swimming round rock rather than through it; the deep and the pale each fire
     /// their own volleys at where she aims while she holds fire (she fires her own from her corner). At the end they
     /// flow back together.
     /// </summary>
@@ -94,7 +94,7 @@ public sealed partial class PlaneWorld
         var side = new Vector2(-p.Aim.Y, p.Aim.X);
         if (side.LengthSquared() < 1e-6f) side = Vector2.UnitX;
         var target = p.Position + p.Aim * ThrowReach;
-        // The corners: hers toward her aim, the red's and the blue's 120° round from it either way.
+        // The corners: hers toward her aim, the deep's and the pale's 120° round from it either way.
         var ahead = new Vector2(side.Y, -side.X);
         KeepCorner(PrismLead, ahead);
         for (int k = 0; k < PrismParts.Length; k++)
@@ -104,9 +104,11 @@ public sealed partial class PlaneWorld
             part.ShotTimer -= Dt;
             if (!fire || part.ShotTimer > 0f || open < 0.5f) continue;
             part.ShotTimer = ShotInterval;
+            int first = Shots.Count;
             var aim = SafeNormalize(target - part.Position);
             if (aim == Vector2.Zero) aim = p.Aim;
             Volley(aim, from: part.Position, hue: part.Hue, reach: Vector2.Distance(target, part.Position));
+            PayShots(first);
         }
         if (p.PrismTimer <= 0f)
         {
@@ -127,8 +129,8 @@ public sealed partial class PlaneWorld
     }
 
     /// <summary>
-    /// Something of this size at a point reaches her: her own body (at her corner while her light is split), or the red
-    /// or the blue. Where it struck is in <paramref name="struck"/>.
+    /// Something of this size at a point reaches her: her own body (at her corner while her light is split), or the deep
+    /// or the pale. Where it struck is in <paramref name="struck"/>.
     /// </summary>
     bool ReachesHer(Vector2 at, float radius, out Vector2 struck)
     {

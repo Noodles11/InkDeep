@@ -362,11 +362,15 @@ public sealed class LevelMap
     public bool RoofLighting => Reef is not null || Barren;
     public ReefSecret? SecretChamber => Reef?.SecretAt(ReefBand);
     public bool SecretFound;
+    /// <summary>A Sounding has put the hidden room on her chart; it stays shut.</summary>
+    public bool SecretCharted;
+    /// <summary>Whether her chart still draws rock here where the hidden room is.</summary>
+    public bool HidesOnChart(Vector2 at) => !SecretCharted && HidesSecret(at);
 
     /// <summary>Kept clear of the level's scattered life and lights: the secret chamber, and (0.420.0) the light spring's cave.</summary>
     public bool Reserved(Vector2 at) => SecretChamber is { } room && room.Reserves(at + SeaOrigin) || Reef?.Well(ReefBand)?.Contains(at + SeaOrigin) == true;
     public bool HidesSecret(Vector2 at) => !SecretFound && SecretChamber is { } room && room.Contains(at + SeaOrigin);
-    public float ChartHeightAt(Vector2 at) => HidesSecret(at) ? OpenSea.Top : HeightAt(at);
+    public float ChartHeightAt(Vector2 at) => HidesOnChart(at) ? OpenSea.Top : HeightAt(at);
 
     public float SkyAt(Vector2 point)
     {

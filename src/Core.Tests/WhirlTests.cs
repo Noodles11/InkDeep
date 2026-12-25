@@ -62,7 +62,7 @@ public class WhirlTests
             else if (w.WhirlPower < last) down++;
             last = w.WhirlPower;
         }
-        Assert.InRange(before - w.Lumens, LumenTuning.Active - 0.001f, LumenTuning.Active + 0.01f);
+        Assert.InRange(before - w.Lumens, 0.2f - 0.001f, 0.2f + 0.01f);
         Assert.InRange(fastest, WhirlTuning.TopSpeed - 0.5f, WhirlTuning.TopSpeed + 0.5f);
         Assert.InRange(full / (float)PlaneWorld.TickRate, 1.95f, 2.15f);
         Assert.InRange(up - down, -4, 4);
@@ -77,7 +77,7 @@ public class WhirlTests
     {
         var w = World();
         for (int i = 0; i < 60; i++) w.Step(new PlaneInput { Aim = Vector2.UnitX, UseActive = i is 0 or 50 });
-        Assert.InRange(1f - w.Lumens, LumenTuning.Active - 0.001f, LumenTuning.Active + 0.01f);
+        Assert.InRange(1f - w.Lumens, 0.2f - 0.001f, 0.2f + 0.01f);
     }
 
     [Theory]

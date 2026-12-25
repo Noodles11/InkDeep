@@ -18,7 +18,7 @@ public sealed class PlaneRun
         "cannonball", "longshot_lens", "mitosis", "pistol_shrimp", "grenade_launcher",
         "deep_lens", "split_beam", "mirror_light", "stern_light", "ghost_light", "afterglow", "burning_glass", "ember_glass",
         "lumen_magnet", "slipstream", "regrowth", "slow_pulse", "thick_mesoglea", "cast_off_light",
-        "maelstrom",
+        "maelstrom", "bubble_shield", "daybreak", "prism_pearl", "sounding",
     ];
 
     /// <summary>The active pearl every run starts with (Tide Pulse); never offered.</summary>

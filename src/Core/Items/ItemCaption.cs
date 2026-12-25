@@ -44,8 +44,10 @@ public static class ItemCaption
         "cast_off_light" => $"A dash leaves a glowing double for {N(BodyPearls.DoubleTime)} s, and hunters within {N(BodyPearls.DoubleDraw)} m go for it.",
         "tide_pulse" => $"Three waves push everything loose {N(item.Active!.Radius)} m away from her.",
         "maelstrom" => $"She whirls ever faster, {N(item.Active!.Duration)} s at full speed: her beam shines all round and the water throws everything away from her.",
-        "bubble_shield" => $"An untouchable bubble round her for {N(item.Active!.Duration)} s.",
-        "prism_pearl" => $"Splits her into three smaller Clementines for {N(item.Active!.Duration)} s, each of them shooting.",
+        "bubble_shield" => $"Nothing can touch her for {N(item.Active!.Duration)} s.",
+        "daybreak" => $"A burst of light: everything within {N(item.Active!.Radius)} m stands still for {N(item.Active!.Duration)} s.",
+        "prism_pearl" => $"Three Clementines for {N(item.Active!.Duration)} s, each shooting at {Pct(ActivePearls.PrismShare)}.",
+        "sounding" => $"Charts the reef within {N(item.Active!.Radius)} m, its hidden room too.",
         _ => item.Tagline,
     };
 
@@ -85,8 +87,15 @@ public static class ItemCaption
         "thick_mesoglea" => Join(BodyPearls.GelSwim + Of(item, Boost.GelSwim) is > 0.001f and var heavy ? $"She swims {Pct(heavy)} slower" : "",
             BodyPearls.GelDash + Of(item, Boost.GelDash) is > 0.001f and var shorter ? $"her dash is {Pct(shorter)} shorter" : ""),
         "cast_off_light" => BodyPearls.DoubleDark + Of(item, Boost.DoubleDark) is > 0.001f and var dark ? $"Her own lamp is out for {N(dark)} s after a dash." : "",
+        "tide_pulse" or "maelstrom" => $"{Uses(item)}.",
+        "bubble_shield" => $"{Uses(item)}{(Of(item, Boost.FilmOpen) > 0f ? "" : "; she cannot shoot inside")}.",
+        "daybreak" => $"{Uses(item)}{(Of(item, Boost.UseQuiet) > 0f ? "" : "; every sleeper it reaches wakes after")}.",
+        "prism_pearl" => $"{Uses(item)}; any of the three can be hit.",
+        "sounding" => $"{Uses(item)}{(Of(item, Boost.UseQuiet) > 0f ? "" : $"; the ping turns hunters within {N(ActivePearls.PingHeard)} m toward her")}.",
         _ => "",
     };
+
+    static string Uses(ItemDef item) => $"{N(item.Active!.Cost + Of(item, Boost.UseCost))} lumens a use";
 
     /// <summary>The prices there are, as one sentence.</summary>
     static string Join(params string[] prices) => string.Join(", ", prices.Where(p => p.Length > 0)) is { Length: > 0 } all ? all + "." : "";
@@ -136,9 +145,20 @@ public static class ItemCaption
             Boost.LensStart => LensTuning.Start + v >= LensTuning.Most ? $"the full ×{N(LensTuning.Most)} damage from the start" : $"starts at ×{N(LensTuning.Start + v)} damage, not ×{N(LensTuning.Start)}",
             Boost.WaveReach => Now("shove wave", GrenadeTuning.HeavyImpactRadius, " m"),
             Boost.WaveShove => v >= 1f ? $"its wave ×{N(1f + v)} as hard" : Share("shove of its wave"),
-            Boost.WhirlTime => Now("full speed for", 2f, " s"),
-            Boost.UseCost => Now("costs", LumenTuning.Active, " lumens"),
-            Boost.WhirlReach => Now("reaches", WhirlTuning.Reach, " m"),
+            Boost.UseTime => Now(of.Of!.Active!.Action switch
+            {
+                ActiveAction.Whirl => "full speed for",
+                ActiveAction.Daybreak => "everything stands still for",
+                _ => "lasts",
+            }, of.Of.Active.Duration, " s"),
+            Boost.UseCost => Now("costs", of.Of!.Active!.Cost, " lumens"),
+            Boost.UseReach => Now("reaches", of.Of!.Active!.Radius, " m"),
+            Boost.FilmOpen => "she can shoot inside",
+            Boost.FilmThrow => "throws off what touches it",
+            Boost.UseQuiet => of.Of!.Active!.Action == ActiveAction.Sounding ? "no hunter hears it" : "wakes nobody",
+            Boost.PrismShare => $"each shoots at {Pct(ActivePearls.PrismShare + v)}, not {Pct(ActivePearls.PrismShare)}",
+            Boost.PingMarks => $"creatures it finds stay on the map for {N(v)} s",
+            Boost.PingWhole => "charts the whole depth",
             Boost.LampReach => $"her beam reaches {Pct(OpticsPearls.DeepReach + v)} as far, not {Pct(OpticsPearls.DeepReach)}",
             Boost.LampWidth => OpticsPearls.DeepWidth + v >= 1f ? "her beam keeps its full width" : $"her beam is {Pct(OpticsPearls.DeepWidth + v)} as wide, not {Pct(OpticsPearls.DeepWidth)}",
             Boost.LampFade => Fade(v, of.Id switch

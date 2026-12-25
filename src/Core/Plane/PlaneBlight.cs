@@ -315,6 +315,8 @@ public sealed class Murkling
     internal bool SummonedByHollowMoon;
     public Vector2 ClingOffset;
     public float ThrowTimer, Seed;
+    /// <summary>How long it still shows on her map (Sounding's Marked).</summary>
+    public float Marked;
     /// <summary>The Blotter it guards (it budded round one), if any.</summary>
     public Blotter? Guarding;
     /// <summary>A den's murkling: its nave (centre and radius), where it drifts back to while she is away.</summary>

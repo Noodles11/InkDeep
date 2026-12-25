@@ -415,7 +415,8 @@ public sealed partial class PlaneWorld
         // Clementine's shots, toward her aim while fire is held, shaped by her pearls.
         bool aimed = p.Aim.LengthSquared() > 0.5f;
         // (Her bubble shots, PlaneOptions.Shots: on in the game again since 0.57.0, her attack while her beam lights the way.)
-        bool fire = input.Fire && Options.Shots;
+        bool shut = ShutIn;
+        bool fire = input.Fire && Options.Shots && !shut;
         // String of Pearls (Sardine Run + Pearl Diver): no holding to charge — the stream fires as Sardine Run's does,
         // and each shot is a pearl charged as far as the stream has spun up.
         bool pearlStream = Run.Loadout.Has("string_of_pearls");
@@ -431,6 +432,11 @@ public sealed partial class PlaneWorld
                     if (before < ChargeTime && p.Charge >= ChargeTime)
                         Events.Add(new PlaneEvent(PlaneEventType.ChargeFull, p.Position, p.Aim));
                 }
+            }
+            // (In her bubble a charge waits, or is let go of.)
+            else if (shut)
+            {
+                if (!input.Fire) p.Charge = 0f;
             }
             else if (p.Charge > 0f)
             {
@@ -655,40 +661,6 @@ public sealed partial class PlaneWorld
         Events.Add(new PlaneEvent(PlaneEventType.PearlCollected, at, Vector2.Zero));
     }
 
-    /// <summary>
-    /// The active pearls (F): each use costs her LumenTuning.Active lumens (0.159.0: no recharge), refused when it
-    /// would leave her less than her last spark (0.427.0).
-    /// </summary>
-    void StepActive(in PlaneInput input)
-    {
-        var p = Player;
-        p.ShieldTimer -= Dt;
-        if (!input.UseActive || Run.Active?.Active is not { } spec) return;
-        if (!ActiveAffordable)
-        {
-            Events.Add(new PlaneEvent(PlaneEventType.ActiveNotReady, p.Position, Vector2.Zero));
-            return;
-        }
-        switch (spec.Action)
-        {
-            case ActiveAction.Whirl:
-                if (PearlWhirls) return;
-                BeginWhirl(spec.Duration + Boosted(Boost.WhirlTime));
-                break;
-            case ActiveAction.BubbleShield:
-                p.ShieldTimer = spec.Duration;
-                break;
-            case ActiveAction.Prism:
-                BeginPrism(spec.Duration);
-                break;
-            case ActiveAction.PushWave:
-                BeginPushWave(spec.Duration, spec.Radius);
-                break;
-        }
-        Spend(ActiveCost, LightUse.Pearl);
-        Events.Add(new PlaneEvent(PlaneEventType.ActiveUsed, p.Position, Vector2.Zero));
-    }
-
     /// <summary>Bubble Shield turned a hit away: told at most this often.</summary>
     float _shieldPing;
 
@@ -802,7 +774,7 @@ public sealed partial class PlaneWorld
     /// </summary>
     /// <remarks>
     /// Prism Pearl: the red or the blue fire their own volleys, from where they are (<paramref name="from"/>), as far as
-    /// where she aims (<paramref name="reach"/>), in their colour; while her light is split her own are green.
+    /// where she aims (<paramref name="reach"/>), in their colour; while her light is split her own are the gold.
     /// </remarks>
     int Volley(Vector2 aim, float charge = 0f, Vector2? from = null, PrismHue hue = PrismHue.None, float? reach = null)
     {
@@ -846,7 +818,7 @@ public sealed partial class PlaneWorld
                 Velocity = dir * speed,
                 Speed0 = speed,
                 Range = (reach ?? ThrowReach) * (1f + Boosted(Boost.Range)),
-                Hue = hue == PrismHue.None && Prism ? PrismHue.Green : hue,
+                Hue = hue == PrismHue.None && Prism ? PrismHue.Gold : hue,
                 Life = PlaneCombatTuning.ShotLife + hover,
                 FromPlayer = true,
                 Damage = damage,

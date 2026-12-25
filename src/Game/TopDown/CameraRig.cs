@@ -497,10 +497,6 @@ public partial class CameraRig : Node3D
     public void EdgeFlash() => _edgeFlash = 1f;
     float _edgeFlash;
 
-    /// <summary>Prism Pearl: the picture's colours pulled apart for a moment (chromatic aberration), easing back over AberrationSeconds.</summary>
-    public void Aberrate(float strength = 1f) => _aberration = Mathf.Max(_aberration, strength);
-    float _aberration;
-    const float AberrationSeconds = 0.6f;
     const float EdgeFlashSeconds = 0.06f;
 
     /// <summary>The camera-shake setting.</summary>
@@ -596,7 +592,5 @@ public partial class CameraRig : Node3D
         _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("player_pos"), focus);
         _edgeFlash = Mathf.MoveToward(_edgeFlash, 0f, dt / EdgeFlashSeconds);
         SetWaterParameter(InkDeep.Game.Fx.SN.Of("edge_flash"), _edgeFlash);
-        _aberration = Mathf.MoveToward(_aberration, 0f, dt / AberrationSeconds);
-        _post.SetShaderParameter(InkDeep.Game.Fx.SN.Of("aberration"), _aberration * _aberration);
     }
 }

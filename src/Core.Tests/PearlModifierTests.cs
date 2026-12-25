@@ -82,7 +82,7 @@ public class PearlModifierTests
                 Assert.NotEmpty(ItemCaption.Modifier(m));
             }
         }
-        Assert.Equal(135, names.Count);
+        Assert.Equal(155, names.Count);
     }
 
     [Fact]
@@ -518,12 +518,12 @@ public class PearlModifierTests
     }
 
     [Theory]
-    [InlineData("maelstrom", 2f, 0.15f, 6f)]
-    [InlineData("maelstrom:long_turn", 3f, 0.15f, 6f)]
-    [InlineData("maelstrom:easy_turn", 2f, 0.11f, 6f)]
-    [InlineData("maelstrom:weightless_turn", 2f, 0.04f, 6f)]
-    [InlineData("maelstrom:wide_water", 2f, 0.15f, 7.5f)]
-    [InlineData("maelstrom:great_maelstrom", 2f, 0.15f, 11f)]
+    [InlineData("maelstrom", 2f, 0.2f, 6f)]
+    [InlineData("maelstrom:long_turn", 3f, 0.2f, 6f)]
+    [InlineData("maelstrom:easy_turn", 2f, 0.15f, 6f)]
+    [InlineData("maelstrom:weightless_turn", 2f, 0.06f, 6f)]
+    [InlineData("maelstrom:wide_water", 2f, 0.2f, 7.5f)]
+    [InlineData("maelstrom:great_maelstrom", 2f, 0.2f, 11f)]
     public void Maelstrom(string pearl, float seconds, float cost, float reach)
     {
         var w = World(pearl);

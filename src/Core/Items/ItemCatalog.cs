@@ -40,7 +40,11 @@ public sealed class ItemCatalog
         _byId = Items.ToDictionary(i => i.Id);
         // (Each pearl with each of its modifiers too, by its key: "hammerhead:double_load".)
         foreach (var item in Items)
-            foreach (var modifier in item.Modifiers) _byId.Add(ItemDef.KeyOf(item.Id, modifier), item.With(modifier));
+            foreach (var modifier in item.Modifiers)
+            {
+                modifier.Of = item;
+                _byId.Add(ItemDef.KeyOf(item.Id, modifier), item.With(modifier));
+            }
     }
 
     public int Version { get; }
@@ -78,6 +82,7 @@ public sealed class ItemCatalog
             foreach (var pool in item.Pools)
                 if (!KnownPools.Contains(pool)) problems.Add($"{who} uses unknown pool '{pool}'");
             if (item.Kind == ItemKind.Active && item.Active is null) problems.Add($"{who} is active but does nothing");
+            if (item.Active is { Cost: <= 0f }) problems.Add($"{who} is active but costs nothing");
             if (item.Kind == ItemKind.Passive && item.Active is not null)
                 problems.Add($"{who} is passive but defines an active effect");
             if (item.Id.Contains(':')) problems.Add($"{who} has a ':' in its id");

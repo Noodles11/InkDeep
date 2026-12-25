@@ -3388,6 +3388,22 @@ public partial class TopDownMain : Node3D
                     _swells.AddRing(new Vector2(e.Position.X, e.Position.Y), 1f, e.Size / 2.6f, 0.5f, snap: 6f);
                     _sfx.PlayPitched("bell_ring", 1.4f, -8f);
                 }
+                // Daybreak: a burst of her light to its reach (it dims over its hold: BeamView). Sounding: a ping runs out, and the chart fills.
+                else if (e.Type == PlaneEventType.DayBroke)
+                {
+                    _combat.LightBurst(e.Position, 3.5f);
+                    _swells.AddRing(new Vector2(e.Position.X, e.Position.Y), 1.4f, e.Size / 2.6f, 0.8f, snap: 6f);
+                    if (!_view.ReducedMotion) _camera.EdgeFlash();
+                    _sfx.PlayPitched("bell_ring", 0.75f, -4f);
+                    _haptics.Pulse(0.5f, 0.4f, 0.3f);
+                }
+                else if (e.Type == PlaneEventType.Sounded)
+                {
+                    ChartPing(e.Position, e.Size);
+                    _swells.AddRing(new Vector2(e.Position.X, e.Position.Y), 0.9f, Mathf.Min(e.Size, 60f) / 2.6f, 1.6f, snap: 3f);
+                    _sfx.PlayPitched("chime", 0.6f, -3f);
+                    _haptics.Pulse(0.2f, 0.4f, 0.15f);
+                }
                 else if (e.Type == PlaneEventType.ShieldBlocked) _bell.ShieldRipple();
                 else if (e.Type == PlaneEventType.VaseHit) _vases.Hit(_world, e.Position, e.Direction);
                 // A bubble vault bursts (docs/proposals/CROSSOVER.md §5.1): a pop, and what it held tumbles out.
@@ -4350,14 +4366,9 @@ public partial class TopDownMain : Node3D
                 break;
             case PlaneEventType.PrismSplit:
             case PlaneEventType.PrismJoined:
-                // Her light splits into its colours (or they flow back together): a jolt, the picture's colours pulled
-                // apart for a moment, and a burst of light from her.
+                // Her light splits in three (or flows back together): a jolt and a burst of light from her.
                 _camera.Shake(0.35f);
-                if (!_view.ReducedMotion)
-                {
-                    _camera.Aberrate();
-                    _camera.EdgeFlash();
-                }
+                if (!_view.ReducedMotion) _camera.EdgeFlash();
                 _combat.LightBurst(e.Position, 3.5f);
                 _sfx.PlayPitched("bell_ring", e.Type == PlaneEventType.PrismSplit ? 1.5f : 1.25f, -6f);
                 _sfx.PlayPitched("synergy", 1.2f, -10f);
@@ -4706,7 +4717,7 @@ public partial class TopDownMain : Node3D
         _f4Latched = f4;
         // The whole level's map, held on Tab / Select (back in 0.322.0; 0.230.0 had kept it for review, --map, alone).
         bool reviewing = Input.IsActionPressed(InputSetup.Review) && !typing;
-        bool debugMap = OS.GetCmdlineUserArgs().Any(arg => arg is "--map" or "--map-below");
+        bool debugMap = _world.Tick >= (_autoActive ? 135 : 0) && OS.GetCmdlineUserArgs().Any(arg => arg is "--map" or "--map-below");
         // (0.374.0) A tap (shorter than MapTap s) leaves it on the screen instead, very see-through (MapOverlayAlpha) and
         // the sea going on under it, till the next tap; held, it is the whole map as before, her mark's glow pulsing.
         ulong now = Time.GetTicksMsec();
@@ -4945,7 +4956,7 @@ public partial class TopDownMain : Node3D
             || _dbgGlowOff && _levelTime > 0.5f && !_world.GlowOff && (_dbgGlowOff = false) is false;
         _glowLatched = glow;
         bool use = Input.IsActionPressed(InputSetup.Active);
-        input.UseActive = _pearlTapped || _autoActive;
+        input.UseActive = _pearlTapped || _autoActive && _world.Tick % 420 == 120;
         _pearlTapped = false;
         // (In a light spring with energy to lay, the action button opens its drawer instead.)
         if (_world.CanGrow && use && !_activeLatched)

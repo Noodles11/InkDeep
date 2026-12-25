@@ -3,8 +3,8 @@ using System.Numerics;
 
 namespace InkDeep.Core.Plane;
 
-/// <summary>A glowing double of her, left where a dash began (Cast-Off Light): how long it has been there and stays.</summary>
-public sealed class LightDouble : ILightOwner
+/// <summary>A light of hers left in the water (Cast-Off Light's double, Daybreak's burst): how long it has been there and stays.</summary>
+public sealed class LeftLight : ILightOwner
 {
     public Vector2 Position;
     public float Age, Life;
@@ -22,12 +22,12 @@ public sealed class LightDouble : ILightOwner
 public sealed partial class PlaneWorld
 {
     /// <summary>Her double now (null: none).</summary>
-    public LightDouble? Double { get; private set; }
+    public LeftLight? Double { get; private set; }
 
     void LeaveDouble()
     {
         DropDouble();
-        Double = new LightDouble { Position = Player.Position, Life = Run.Body.Double };
+        Double = new LeftLight { Position = Player.Position, Life = Run.Body.Double };
         // (It shows what is round it and wakes nobody.)
         Double.Emitter = Lights.Add(new LightEmitter
         {
@@ -78,7 +78,7 @@ public sealed partial class PlaneWorld
         {
             if (Vector2.Distance(at, where) > reach) continue;
             if (!_glare.TryGetValue(kin, out var glare)) _glare[kin] = glare = new Glare();
-            glare.Frozen = MathF.Max(glare.Frozen, seconds);
+            glare.Held = Math.Max(glare.Held, Tick + (long)(seconds * TickRate));
             glare.Seen = Tick;
         }
     }

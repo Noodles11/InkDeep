@@ -89,10 +89,15 @@ public sealed partial class PlaneWorld
         {
             if (!m.Alive || !m.Clinging) continue;
             m.Clinging = false;
-            var away = SafeNormalize(m.ClingOffset);
-            m.Velocity = (away == Vector2.Zero ? -Player.Aim : away) * BlightTuning.ShakeSpeed;
-            m.Shaken = BlightTuning.ShakeSeconds;
+            FlingOff(m, m.ClingOffset);
         }
+    }
+
+    void FlingOff(Murkling m, Vector2 off)
+    {
+        var away = SafeNormalize(off);
+        m.Velocity = (away == Vector2.Zero ? -Player.Aim : away) * BlightTuning.ShakeSpeed;
+        m.Shaken = BlightTuning.ShakeSeconds;
     }
 
     /// <summary>One wave's front, this far from her: everything loose inside it is carried out to it and thrown on at kick.</summary>

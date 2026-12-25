@@ -69,8 +69,6 @@ uniform float reef_water = 3.0;
 uniform float far_water = 28.0;
 // Debug (F1 "Floor fog", --dbg-nofog): off, the floor below her plane is seen clear â€” no murk, no depth blur.
 uniform bool floor_fog = true;
-// Prism Pearl's split (CameraRig.Aberrate): the picture's red and blue pulled apart from its middle for a moment, 0..1.
-uniform float aberration = 0.0;
 // The showcase reef (reef_show.gdshaderinc, docs/VISUAL-SHOWCASE.md): its colours kept through the water, her light
 // whiter (its reef_showcase global comes with the include).
 // The game's look (CameraRig.SetShowcase): a thick fog under her plane (below_fog: how much of it, thickening over
@@ -1020,14 +1018,6 @@ void fragment() {
 	col = mix(col, reef_murk * 0.25, v * reef_vignette);
 	// A big-merge kill lifts the screen's edges toward white for an instant (never its middle).
 	col = mix(col, vec3(1.0, 0.97, 0.9), edge_flash * 0.55 * smoothstep(0.45, 1.15, length(d) * 1.3));
-
-	// Chromatic aberration: red pushed out, blue pulled in, more toward the edges (the prism's split).
-	if (aberration > 0.001) {
-		vec2 dir = (uv - 0.5) * aberration * 0.035;
-		vec3 base = textureLod(screen_tex, uv, 0.0).rgb;
-		float r = textureLod(screen_tex, uv + dir, 0.0).r, b = textureLod(screen_tex, uv - dir, 0.0).b;
-		col += (vec3(r, base.g, b) - base);
-	}
 
 	if (debug_view == 1 && !open_deep) {
 		float g = dot(textureLod(screen_tex, uv, 0.0).rgb, vec3(0.3, 0.6, 0.1));

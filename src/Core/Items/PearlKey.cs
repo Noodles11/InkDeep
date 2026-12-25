@@ -44,7 +44,9 @@ public static class PearlKey
         ["tide_pulse"] = (new[] { Shove, Guard }, PearlIcon.Star),
         ["maelstrom"] = (new[] { Way, Swim }, PearlIcon.Whirl),
         ["bubble_shield"] = (new[] { Guard }, PearlIcon.Shield),
-        ["prism_pearl"] = (new[] { Her, HerPale, HerDeep }, PearlIcon.Star),
+        ["prism_pearl"] = (new[] { Her, HerPale, HerDeep }, PearlIcon.Prism),
+        ["daybreak"] = (new[] { HerPale, Her }, PearlIcon.Daybreak),
+        ["sounding"] = (new[] { Way, Guard }, PearlIcon.Sounding),
     };
 
     public static bool Knows(string id) => Looks.ContainsKey(id);

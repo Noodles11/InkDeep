@@ -38,7 +38,7 @@ public class PearlOpticsTests
         map.Pois.Add(new Poi { Kind = PoiKind.Start, Position = Start, Radius = 4f });
         map.Pois.Add(new Poi { Kind = PoiKind.Exit, Position = new Vector2(51f, 55f), Radius = 4f });
         var world = new PlaneWorld(map, new Tuning(), Run(pearls),
-            new PlaneOptions { Corruption = true, Glow = false, Gun = true, RubyMurklings = true, BeamOnly = true, Hunters = true, BeamBurn = 0f, LightFades = true, Specks = true, LumenGrowth = true });
+            new PlaneOptions { Corruption = true, Glow = false, Gun = true, RubyMurklings = true, BeamOnly = true, Hunters = true, BeamBurn = 0f, LightFades = true, Specks = true, LumenGrowth = true, Leeches = false });
         world.Murklings.Clear();
         world.Player.Hp = 150f;
         return world;

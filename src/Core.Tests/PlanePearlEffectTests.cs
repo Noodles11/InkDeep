@@ -82,10 +82,10 @@ public class PlanePearlEffectTests
         var w = World("bubble_shield");
         var p = w.Player;
         float full = p.Hp;
-        Assert.Equal(LumenTuning.Active, w.ActiveCost);
+        Assert.Equal(0.15f, w.ActiveCost);
         w.Step(new PlaneInput { UseActive = true });
         Assert.Contains(w.Events, e => e.Type == PlaneEventType.ActiveUsed);
-        Assert.Equal(full - LumenTuning.Active * LumenTuning.Hp, p.Hp, 0.05f);
+        Assert.Equal(full - 0.15f * LumenTuning.Hp, p.Hp, 0.05f);
 
         float hp = p.Hp;
         w.Shots.Add(new PlaneShot { Position = p.Position, Line = p.Position, Velocity = Vector2.UnitX, Life = 1f, Needle = true, Damage = 8f, Radius = 0.18f });
@@ -94,13 +94,13 @@ public class PlanePearlEffectTests
         Assert.Contains(w.Events, e => e.Type == PlaneEventType.ShieldBlocked);
 
         // Not with less than its cost left.
-        p.Hp = LumenTuning.Active * LumenTuning.Hp * 0.9f;
+        p.Hp = 0.15f * LumenTuning.Hp * 0.9f;
         w.Step(new PlaneInput { UseActive = true });
         Assert.Contains(w.Events, e => e.Type == PlaneEventType.ActiveNotReady);
     }
 
     [Fact]
-    public void PrismPearlSplitsHerIntoRedGreenAndBlue_EachShoots_AHitOnAnyIsHers_ThenTheyRejoin()
+    public void PrismPearlSplitsHerInThree_EachShoots_AHitOnAnyIsHers_ThenTheyRejoin()
     {
         var w = World("prism_pearl");
         var p = w.Player;
@@ -111,8 +111,8 @@ public class PlanePearlEffectTests
         w.Step(new PlaneInput { Aim = aim, UseActive = true });
         Assert.Contains(w.Events, e => e.Type == PlaneEventType.PrismSplit);
         Assert.True(w.Prism);
-        // Split: a triangle round where she steers, she (the green) at its front corner toward her aim, the red behind
-        // on her left, the blue behind on her right.
+        // Split: a triangle round where she steers, she (the gold) at its front corner toward her aim, the deep behind
+        // on her left, the pale behind on her right.
         for (int i = 0; i < (int)(PrismTuning.Split * PlaneWorld.TickRate) + 2; i++) w.Step(new PlaneInput { Aim = aim });
         Assert.Equal(1f, w.PrismOpen, 2);
         var side = new Vector2(-aim.Y, aim.X);
@@ -121,15 +121,15 @@ public class PlanePearlEffectTests
         Assert.All(w.PrismParts, part => Assert.True(Vector2.Dot(part.Position - p.Position, aim) < -0.3f));
         Assert.True(Vector2.Dot(w.PrismLead.Position - p.Position, aim) > 0.5f);
         Assert.Equal(w.PrismLead.Position, w.HerBody);
-        // Held fire: all three shoot, each in its own colour.
+        // Held fire: all three shoot, each in its own shade.
         for (int i = 0; i < PlaneWorld.TickRate; i++)
         {
             p.Hp = 100f;
             w.Step(new PlaneInput { Aim = aim, Fire = true });
         }
-        foreach (var hue in new[] { PrismHue.Red, PrismHue.Green, PrismHue.Blue })
+        foreach (var hue in new[] { PrismHue.Deep, PrismHue.Gold, PrismHue.Pale })
             Assert.Contains(w.Shots, s => s.FromPlayer && s.Hue == hue);
-        // A needle striking the red is a hit on her.
+        // A needle striking the deep is a hit on her.
         w.Shots.Clear();
         for (int i = 0; i < PlaneWorld.TickRate; i++) w.Step(new PlaneInput { Aim = aim });
         var red = w.PrismParts[0].Position;

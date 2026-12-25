@@ -501,7 +501,7 @@ public partial class BellView : Node3D
     PlaneBody? _drawnFor;
 
     /// <summary>
-    /// Prism Pearl (PlanePrism.cs): which of the red and the blue beside her this view draws (0 the red, 1 the blue;
+    /// Prism Pearl (PlanePrism.cs): which of the deep and the pale one beside her this view draws (0 the deep, 1 the pale;
     /// −1: herself). Those are shown only while her light is split, smaller, in their colour, their light unshadowed
     /// and the floor's glow left to her.
     /// </summary>
@@ -544,10 +544,10 @@ public partial class BellView : Node3D
 
     Color GlowNow => _ownGlow ?? Glow;
 
-    /// <summary>How far she is split now (0 whole → 1), and the colour this one wears (herself: the green).</summary>
+    /// <summary>How far she is split now (0 whole → 1), and the shade this one wears (herself: the gold).</summary>
     float _prism;
     public float LumenScale { get; private set; } = 1f;
-    Color PrismColour => Part switch { 0 => CombatView.LightOf(PrismHue.Red), 1 => CombatView.LightOf(PrismHue.Blue), _ => CombatView.LightOf(PrismHue.Green) };
+    Color PrismColour => Part switch { 0 => CombatView.LightOf(PrismHue.Deep), 1 => CombatView.LightOf(PrismHue.Pale), _ => CombatView.LightOf(PrismHue.Gold) };
 
     public void Sync(PlaneWorld world, float alpha, float dt)
     {
@@ -580,7 +580,7 @@ public partial class BellView : Node3D
         }
         else if (Part >= 0)
         {
-            // The red or the blue: only while her light is split, where it swims, growing out of her as she splits.
+            // The deep or the pale one: only while her light is split, where it swims, growing out of her as she splits.
             Visible = world.Prism;
             if (!Visible)
             {
@@ -592,10 +592,10 @@ public partial class BellView : Node3D
         }
         else if (world.Prism)
         {
-            // Herself, split: the green, at the triangle's front corner.
+            // Herself, split: the gold one, at the triangle's front corner.
             at = System.Numerics.Vector2.Lerp(world.PrismLead.PrevPosition, world.PrismLead.Position, alpha);
         }
-        // Split, all three are smaller; the red and the blue come out of her (from nothing to their size).
+        // Split, all three are smaller; the deep and the pale come out of her (from nothing to their size).
         float size = Mathf.Lerp(1f, PrismTuning.Size, _prism);
         Scale = Vector3.One * LumenScale * (Part == Double ? Mathf.Max(world.Double!.Shown, 0.02f) : Part >= 0 ? PrismTuning.Size * Mathf.Clamp(_prism * 1.6f, 0.05f, 1f) : size);
         var vel = Part == Double ? Vector2.Zero : new Vector2(p.Velocity.X, p.Velocity.Y);
@@ -703,7 +703,7 @@ public partial class BellView : Node3D
         _light.LightEnergy = BulbEnergy * _dbgEnergy * Mathf.Pow(Lantern, 1.8f) * (0.94f + 0.12f * _pulse) * (0.7f + 0.3f * _breath) * _life;
         if (world.Options.SwitchableLight) _light.LightEnergy *= world.LampPower * LightTuning.GlowShare;
         _light.LightColor = GlowNow.Lerp(PrismColour, _prism).Lerp(new Color(1f, 0.3f, 0.55f), _hurt * 0.5f);
-        // The red and the blue, and the title's save slots: lighter lanterns, unshadowed (her own casts the reef's shadows).
+        // The other two of a split, and the title's save slots: lighter lanterns, unshadowed (her own casts the reef's shadows).
         if (Part >= 0 || Puppet)
         {
             _light.ShadowEnabled = false;
@@ -801,7 +801,7 @@ public partial class BellView : Node3D
         }
         _pull = Mathf.MoveToward(_pull, pull, h * (pull > _pull ? 3f : 6f));
         _burst = Mathf.MoveToward(_burst, 0f, h / 0.45f);
-        // Prism Pearl: split, each wears its own colour of her light (the pearl's look, worn as in the ritual).
+        // Prism Pearl: split, each wears its own shade of her light (the pearl's look, worn as in the ritual).
         float mimic = _mimic;
         if (_prism > 0f)
         {

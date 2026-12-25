@@ -89,7 +89,7 @@ public sealed partial class PlaneWorld
                 Grenade = new GrenadeFlight(salvo, radius, knock * (heavy ? GrenadeTuning.HeavyKnock * (1f + Boosted(Boost.WaveShove)) : 1f), spec.Pierce) { Heading = dir },
                 Position = at, Line = at, FromPlayer = true, Gun = true,
                 Range = reach, Life = GrenadeTuning.Fuse, Radius = size, BaseRadius = size,
-                Hue = hue == PrismHue.None && Prism ? PrismHue.Green : hue,
+                Hue = hue == PrismHue.None && Prism ? PrismHue.Gold : hue,
                 Damage = damage, Charged = charge, Volley = _volleys,
                 Split = spec.Split, Cavitation = Has("cavitation"),
                 BouncesLeft = spec.Bounces > 0 ? 1 + (int)Boosted(Boost.Bounces) : 0,

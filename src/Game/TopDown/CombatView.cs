@@ -1002,9 +1002,9 @@ void fragment() {
 
     public static Color LightOf(PrismHue hue) => hue switch
     {
-        PrismHue.Red => new Color(1f, 0.28f, 0.3f),
-        PrismHue.Green => new Color(0.32f, 1f, 0.45f),
-        PrismHue.Blue => new Color(0.3f, 0.52f, 1f),
+        PrismHue.Deep => new Color(1f, 0.55f, 0.16f),
+        PrismHue.Gold => new Color(1f, 0.79f, 0.36f),
+        PrismHue.Pale => new Color(1f, 0.95f, 0.78f),
         _ => HerColor.Light,
     };
 

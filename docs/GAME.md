@@ -84,11 +84,12 @@ nothing, lights nothing, never changes the simulation, makes no sound, and is ne
   0.256.0). She carries at most her lumen carry (2 lumens, half a lumen more a level at the well): full, she gathers no
   more till she spends or banks some (0.263.0). Nothing she does herself takes her last 0.05 lumens (0.427.0, her last
   spark): only a hit or a creature's drinking can put her out, and then the dive ends (DIVE §2).
-- **Her active pearl** is used with a tap of its own button and costs 0.15 lumens a use (no recharge); she carries one at a time.
+- **Her active pearl** is used with a tap of its own button and costs lumens, each pearl its own price
+  (0.08 to 0.25, 0.440.0; no recharge); she carries one at a time.
   Held, the button stops the sea and shows what the pearl does, using nothing (0.409.0); at a spring it banks instead.
 - **Her whirl** (0.412.0, `PlaneWhirl.cs`, `WhirlTuning`): she turns faster and faster for 1.2 s, to 26 rad/s, and
   slows as she sped up, coming to rest as she passes the way she aims.
-  - **Maelstrom** (0.15 lumens) holds her at full speed for 2 s. Used again before she slows, it costs nothing and
+  - **Maelstrom** (0.2 lumens) holds her at full speed for 2 s. Used again before she slows, it costs nothing and
     does nothing.
   - **By hand** it is free: her aim (the mouse or a stick) turned one way at 10 rad/s or more for a turn and a quarter
     sets her off to full speed, and from then on 5 rad/s keeps her there (each averaged over 0.2 s). Let go, she slows
@@ -553,11 +554,12 @@ emptied, it is freed, leaving a core of light.
   Scatter Shotgun, Helix Shot, Spin-Up Machine Gun, Charge Rifle, Ricochet, Piercing, Split, Heavy and Concussion Rounds,
   Longshot Lens, Grenade Launcher), eight Optics (0.438.0: Deep Lens, Split Beam, Mirror Light, Stern Light, Ghost Light,
   Afterglow, Burning Glass, Ember Glass), six Biology (0.439.0: Lumen Magnet, Slipstream, Regrowth, Slow Pulse, Thick
-  Mesoglea, Cast-Off Light) and six Active. The families do not overlap: shot pearls
+  Mesoglea, Cast-Off Light) and six Active (0.440.0: Tide Pulse, Maelstrom, Bubble Shield, Daybreak, Prism Pearl,
+  Sounding). The families do not overlap: shot pearls
   leave her beam alone, and optics pearls her shots. Every one has a price: Tri-Shot's volley costs twice the light, each of Ricochet's bounces leaves
   75% of its force, Piercing Rounds push nothing away, Split Rounds cost 1.5×, the Longshot Lens starts at ×0.7, a
   Concussion Round's bang wakes sleepers within 6 m, an optics pearl gives a dimmer, shorter or narrower beam or a lamp that
-  uses her light faster, a biology pearl makes her slower, carry less, take harder hits or go dark after a dash, and the others pay in range, wait, charge, stray, speed or fuse. A
+  uses her light faster, a biology pearl makes her slower, carry less, take harder hits or go dark after a dash, an active pearl costs lumens a use, and the others pay in range, wait, charge, stray, speed or fuse. A
   pearl's card tells what she has now and what she would have, its price and its synergies. She takes it by staying at it
   for 0.6 s. Each pearl is held once. Clams, shops, elites and the crab offer the same list (`PlaneRun.InPlay`).
   Tide Pulse is hers from the start, and so is the minimap.
@@ -568,14 +570,14 @@ emptied, it is freed, leaving a core of light.
   0.249.0 each round is drawn as one of her light bombs (violet, its X, steady: no pulse in its short fuse); its trail,
   halo, light and burst stay a grenade's (`CombatView`, `LightMote.Dress`).
 - **Classes (0.423.0).** A pearl is found Common, Rare or Legendary, by her luck; the better two add one modifier of that
-  pearl's own (more damage, a quicker charge, a wider blast, fewer lumens), on her shots only. The odds, the 135
+  pearl's own (more damage, a quicker charge, a wider blast, fewer lumens), on her shots only. The odds, the 155
   modifiers and the rules are in [PEARLS.md](PEARLS.md) "Classes and modifiers".
 - **Lumens, her one resource (0.159.0)** (`PlaneLumens.cs`, `LumenTuning`): she is made of light, so everything she
   does is paid from one pool, her health counted in lumens (1 lumen = 150 HP inside the sim: a 100 HP of hits plus what
   her light and shots need). She starts a new dive with 0.5 lumens. The normal refill limit is 1 lumen.
   - **What costs:** her beam uses 0.0001 lumens per second above its 0.05-lumen reserve, and only while it lights a
     creature of the ink or a boss (0.204.0, `BeamOnMob`): shone on rock or water it costs nothing. Each shot costs 0.0005 times
-    its damage against a plain shot (`PayShots`). An active pearl costs 0.15 lumens (`ActiveNotReady` governs whether
+    its damage against a plain shot (`PayShots`). An active pearl costs 0.08 to 0.25 lumens (`ActiveCost`; `ActiveNotReady` governs whether
     she can pay). Swimming and the dash are free (the dash keeps its cooldown;
     Slipstream's costs 0.01).
   - **Her last spark** (0.427.0, `LumenTuning.ReserveHp`, `LastSpark`): her light's fading, her beam, her shots and her
@@ -863,6 +865,13 @@ The crossover (proposals/CROSSOVER.md) is being built step by step (its §15). S
 switch (`Run.Crossover.On`) and the sim's `crossover` parameter (`LevelPlan.For`, `TopDownGenerator.Generate`) are gone,
 and the tests that only tested the dive's rules with them. See **0.156.0** below for what was removed.
 
+- **0.440.0, the six active pearls.** Each has its own price in lumens: Tide Pulse 0.08, Sounding 0.1, Bubble Shield 0.15,
+  Maelstrom 0.2, Daybreak and Prism Pearl 0.25 (all were 0.15). New are Daybreak (a burst of light holds everything of the
+  ink within 12 m still for 3 s, and the sleepers it reached wake after) and Sounding (a ping charts the reef within 50 m, its
+  hidden room too, and turns hunters within 20 m toward her). Bubble Shield now keeps her own shots in. Prism Pearl's three
+  are shades of her gold, not red, green and blue, each shot at 45% of its damage and lumens, and the picture's colours no
+  longer come apart as she splits. All four can be found, with 20 modifiers; an active pearl's card names the one it
+  replaces and both prices.
 - **0.439.0, the six biology pearls.** Each changes her body and takes something for it: Lumen Magnet (lumens come from 8 m,
   she carries half a lumen less), Slipstream (a longer, sooner dash that goes through creatures, for 0.01 lumens each),
   Regrowth (half of what a hit knocks out of her can be gathered back for 4 s, but hits take 25% more), Slow Pulse (her lamp

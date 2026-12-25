@@ -127,7 +127,7 @@ public partial class TopDownMain
             _chartedCell = cell;
             _chartedSecret = _map.SecretFound;
             _chartRefresh = 0.35f;
-            _chart.Observe(player, at => !_map.HidesSecret(at - origin) && _world.Clear(at - origin, _world.Radius));
+            _chart.Observe(player, at => !_map.HidesOnChart(at - origin) && _world.Clear(at - origin, _world.Radius));
             MarkSeaPlaces(origin);
             _chartedRoute = _chart.Pin is { } pin ? _chart.Route(player, pin.Point.Position) : null;
         }
@@ -187,7 +187,7 @@ public partial class TopDownMain
             _leftLumens.AddRange(_world.MarkedLumens());
             _minimapHostiles.Clear();
             foreach (var murkling in _world.Murklings)
-                if (murkling is { Activated: true, Illuminated: true, Present: true, Budding: false })
+                if (murkling is { Present: true, Budding: false } && (murkling is { Activated: true, Illuminated: true } || murkling.Marked > 0f))
                     _minimapHostiles.Add(murkling.Position + origin);
             if (_world.BossBattle && _world.Boss is { Stage: BossStage.Drop or BossStage.Fight } boss)
                 _minimapHostiles.Add(boss.Position + origin);
@@ -195,6 +195,22 @@ public partial class TopDownMain
             if (_seaFull.Visible) _seaFull.Refresh(_map, origin, observed);
         }
         if (_seaReview.Visible) _seaReview.QueueRedraw();
+    }
+
+    /// <summary>Sounding: the reef this far round her is charted at once, as far as this depth goes.</summary>
+    void ChartPing(SVec at, float reach)
+    {
+        if (!UsesSeaChart) return;
+        var origin = ChartOrigin;
+        if (Sea is { Finite: { } reef } sea)
+        {
+            var rock = reef.Contour(sea.Slice);
+            bool opened = _map.SecretFound || _map.SecretCharted;
+            bool whole = reach >= ActivePearls.PingWhole;
+            _chart.Observe(whole ? SVec.Zero : at + origin, p => rock.At(p, opened) < 0f, whole ? FiniteReef.FarCorner : reach);
+        }
+        else _chart.Observe(at + origin, p => _world.Clear(p - origin, _world.Radius), MathF.Min(reach, _map.Size));
+        _chartRefresh = 0f;
     }
 
     void MarkSeaPlaces(SVec origin)
@@ -206,14 +222,14 @@ public partial class TopDownMain
             {
                 PoiKind.TreasureCave => poi.RouteLandmark ? ChartPlace.GuardedPearl : ChartPlace.Treasure,
                 PoiKind.ShellCache => ChartPlace.Cache, PoiKind.Shop => ChartPlace.Shop, PoiKind.Shrine => ChartPlace.Shrine,
-                PoiKind.Secret when _map.SecretFound => ChartPlace.SecretChamber,
+                PoiKind.Secret when _map.SecretFound || _map.SecretCharted => ChartPlace.SecretChamber,
                 PoiKind.CrabDeal => ChartPlace.Crab, _ => null,
             };
             if (place is not { } known) continue;
             var player = _world.Player.Position;
             if (!_world.Visited[i] && !_world.Revealed[i] && Sea is not null && (poi.Kind is PoiKind.TreasureCave or PoiKind.Shop or PoiKind.Shrine)
                 && SVec.DistanceSquared(poi.Position, player) <= 23f * 23f && _world.LineOfSight(player, poi.Position)) _world.Revealed[i] = true;
-            if (poi.RouteLandmark || _world.Visited[i] || _world.Revealed[i])
+            if (poi.RouteLandmark || _world.Visited[i] || _world.Revealed[i] || poi.Kind == PoiKind.Secret)
                 _chart.Mark(poi.Position + origin, known, _world.PoiDone(i), poi.RouteLandmark && !_world.Visited[i]);
         }
         foreach (var spring in _world.Springs)

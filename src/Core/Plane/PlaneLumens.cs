@@ -28,8 +28,6 @@ public static class LumenTuning
     public const float ReserveHp = BeamReserve * Hp;
     /// <summary>A shot of the plain damage (PlaneCombatTuning.ShotDamage) costs Shot lumens, a stronger shot as much more.</summary>
     public const float Shot = 0.0005f;
-    /// <summary>An active pearl's use.</summary>
-    public const float Active = 0.15f;
     /// <summary>A light source's charge (four plain shots' worth a second), and a fountain's, and what a fountain holds.</summary>
     public const float Source = 4f * Shot, Fountain = 0.25f, FountainPool = 0.5f;
 
@@ -75,7 +73,7 @@ public sealed partial class PlaneWorld
     public bool Hurt => Player.Hp < Run.MaxHp - LightPips.Half * 0.5f;
 
     /// <summary>What her active pearl's use costs, in lumens (none without one).</summary>
-    public float ActiveCost => Run.Active?.Active is null ? 0f : LumenTuning.Active + Boosted(Items.Boost.UseCost);
+    public float ActiveCost => Use?.Cost ?? 0f;
 
     /// <summary>She has the light for her active pearl: its use leaves her the reserve.</summary>
     public bool ActiveAffordable => Player.Hp - ActiveCost * LumenTuning.Hp >= LumenTuning.ReserveHp;
@@ -84,7 +82,7 @@ public sealed partial class PlaneWorld
     public bool LastSpark => Player.Hp <= LumenTuning.ReserveHp;
 
     /// <summary>What her last spark leaves of a shot's damage (1: she has light to spend).</summary>
-    float SparkScale => LastSpark ? LumenTuning.BeamReserveStrength : 1f;
+    float SparkScale => (LastSpark ? LumenTuning.BeamReserveStrength : 1f) * (Prism ? Player.PrismShare : 1f);
 
     /// <summary>Lumens spent on her light, her shots or a pearl (not a hit: no shield or grace), down to the reserve and no further.</summary>
     void Spend(float lumens, LightUse use)

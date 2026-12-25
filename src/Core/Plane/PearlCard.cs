@@ -29,6 +29,7 @@ public sealed record PearlCard(IReadOnlyList<CardLine> Lines, string Price, IRea
         var all = Gun(GunSheet.Of(now, run.Tuning), GunSheet.Of(then, run.Tuning))
             .Concat(Lamp(BeamSheet.Of(now), BeamSheet.Of(then), run))
             .Concat(Body(now, then, run.Tuning))
+            .Concat(Used(ActiveSheet.Of(now), ActiveSheet.Of(then)))
             .OfType<CardLine>().OrderByDescending(l => l.Change).ToList();
         var lines = all.Take(Most).ToList();
         // (Both what it gives and what it costs are always told.)
@@ -40,7 +41,10 @@ public sealed record PearlCard(IReadOnlyList<CardLine> Lines, string Price, IRea
             .OrderBy(s => s.Missing.Count).Take(MostBuilds)
             .Select(s => s.Missing.Count == 0 ? $"{s.Synergy.Name}: complete"
                 : $"{s.Synergy.Name}: {s.Synergy.Requires.Count - s.Missing.Count} of {s.Synergy.Requires.Count} (needs {string.Join(", ", s.Missing.Select(id => run.Catalog![id].Name))})");
-        return new PearlCard(lines, ItemCaption.Price(pearl), builds.ToList());
+        // (An active pearl takes the place of the one she carries: said with its price.)
+        string price = ItemCaption.Price(pearl);
+        if (pearl.Kind == ItemKind.Active && now.Active is { } old && old.Id != pearl.Id) price = $"Takes the place of {old.Name}. {price}";
+        return new PearlCard(lines, price, builds.ToList());
     }
 
     static IEnumerable<CardLine?> Gun(GunSheet a, GunSheet b)
@@ -126,6 +130,21 @@ public sealed record PearlCard(IReadOnlyList<CardLine> Lines, string Price, IRea
         yield return Number("A dash leaves a double for", a.Double, b.Double, "0.0", " s");
         if (a.DoubleDraw > 0f) yield return Number("It draws hunters from", a.DoubleDraw, b.DoubleDraw, "0", " m");
         yield return Number("Her lamp out after a dash", a.DoubleDark, b.DoubleDark, "0.0", " s", lower: true);
+    }
+
+    static IEnumerable<CardLine?> Used(ActiveSheet? a, ActiveSheet? b)
+    {
+        if (b is null) yield break;
+        yield return Number("Lumens a use", a?.Cost ?? 0f, b.Cost, "0.00", lower: true);
+        // (Another pearl does another thing: only two of a kind compare.)
+        if (a is null || a.Id != b.Id) yield break;
+        yield return Number("It lasts", a.Time, b.Time, "0.#", " s");
+        yield return b.Reach >= ActivePearls.PingWhole ? new CardLine("It reaches", a.Reach.ToString("0.#", Inv) + " m", "the whole depth", true, 1f) : Number("It reaches", a.Reach, b.Reach, "0.#", " m");
+        yield return Word("She can shoot inside", a.Shoots ? 1 : 0, b.Shoots ? 1 : 0, "no", "yes");
+        yield return Word("Throws off what touches it", a.Throws ? 1 : 0, b.Throws ? 1 : 0, "no", "yes");
+        yield return Word("Wakes or calls nobody", a.Quiet ? 1 : 0, b.Quiet ? 1 : 0, "no", "yes");
+        yield return Number("Each one's damage", a.Share * 100f, b.Share * 100f, "0", "%");
+        yield return Number("Creatures stay on the map", a.Marks, b.Marks, "0", " s");
     }
 
     static int Astern(BeamSheet sheet) => sheet.Rays.Any(r => MathF.Abs(r.Offset) > 3f) ? 1 : 0;

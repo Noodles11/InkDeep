@@ -67,7 +67,7 @@ public sealed partial class PlaneWorld
     void BeginWhirl(float seconds)
     {
         var p = Player;
-        _whirlReach = WhirlTuning.Reach + Boosted(Items.Boost.WhirlReach);
+        _whirlReach = WhirlTuning.Reach + Boosted(Items.Boost.UseReach);
         if (p.WhirlPhase == WhirlPhase.None) StartWhirl(_handRate < 0f ? -1f : 1f, WhirlTuning.TopSpeed * WhirlPower);
         else p.WhirlPhase = WhirlPhase.Up;
         p.WhirlByHand = false;

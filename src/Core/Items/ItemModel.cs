@@ -111,8 +111,8 @@ public enum Boost
     LensPerMetre, LensMost, LensStart,
     /// <summary>Heavy Rounds: the shove wave's reach (m) and strength (a share).</summary>
     WaveReach, WaveShove,
-    /// <summary>Maelstrom: seconds at full speed, the lumens a use costs, its reach (m).</summary>
-    WhirlTime, UseCost, WhirlReach,
+    /// <summary>An active pearl's: how long a use lasts (s), the lumens it costs, its reach (m).</summary>
+    UseTime, UseCost, UseReach,
     // The optics pearls' (BeamSheet, OpticsPearls), shares of her plain beam unless told otherwise.
     /// <summary>Deep Lens: its reach and width. Any optics pearl: how fast her lamp uses her light.</summary>
     LampReach, LampWidth, LampFade,
@@ -143,6 +143,15 @@ public enum Boost
     GelHits, GelSwim, GelDash,
     /// <summary>Cast-Off Light: how long the double stays, her lamp is out (s), how far it draws (m), whether it ends in a flash.</summary>
     DoubleTime, DoubleDark, DoubleDraw, DoubleFlash,
+    // The active pearls' own (ActiveSheet), besides the time, the cost and the reach of a use.
+    /// <summary>Bubble Shield: she can shoot inside; it throws off what touches it.</summary>
+    FilmOpen, FilmThrow,
+    /// <summary>Daybreak wakes nobody, or no hunter hears a Sounding.</summary>
+    UseQuiet,
+    /// <summary>Prism Pearl: each one's share of a shot's damage.</summary>
+    PrismShare,
+    /// <summary>Sounding: how long creatures stay on the map (s), and whether it charts the whole depth.</summary>
+    PingMarks, PingWhole,
 }
 
 /// <summary>One of the modifiers a pearl may be found with (items.json, "modifiers").</summary>
@@ -152,6 +161,9 @@ public sealed class PearlModifier
     public string Name { get; set; } = "";
     public PearlClass Class { get; set; }
     public Dictionary<Boost, float> Boosts { get; set; } = new();
+    /// <summary>The pearl it belongs to (set as the catalogue loads).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public ItemDef? Of { get; internal set; }
 }
 
 public enum ActiveAction
@@ -163,11 +175,17 @@ public enum ActiveAction
     PushWave,
     /// <summary>Maelstrom: she whirls up to full speed, holds it for its duration and slows again, the water pushing all away (PlaneWhirl.cs).</summary>
     Whirl,
+    /// <summary>Daybreak: a burst of light stills everything within its radius for its duration, and wakes the sleepers after (PlaneActives.cs).</summary>
+    Daybreak,
+    /// <summary>Sounding: a ping charts the reef within its radius, and hunters near hear it (PlaneActives.cs).</summary>
+    Sounding,
 }
 
 public sealed class ActiveSpec
 {
     public ActiveAction Action { get; set; }
+    /// <summary>What a use costs her (lumens).</summary>
+    public float Cost { get; set; }
     public float Duration { get; set; }
     public float Radius { get; set; }
 }

@@ -44,6 +44,8 @@ public sealed partial class PlaneWorld
         public bool Lit;
         public Vector2 From;
         public float Frozen, Dark = HerLightTuning.Rearm;
+        /// <summary>Held still till this tick by a burst of her light (Still), lit or not.</summary>
+        public long Held;
         public long Seen;
     }
 
@@ -76,7 +78,7 @@ public sealed partial class PlaneWorld
     public Vector2? LitFrom(object creature) => _glare.TryGetValue(creature, out var g) && g.Lit ? g.From : null;
 
     /// <summary>Whether this creature is dazzled now (it holds still).</summary>
-    public bool Dazzled(object creature) => _glare.TryGetValue(creature, out var g) && g.Frozen > 0f;
+    public bool Dazzled(object creature) => _glare.TryGetValue(creature, out var g) && (g.Frozen > 0f || g.Held > Tick);
 
     /// <summary>Her shots' light on the corrupted in it: each one burns and, coming into it, is dazzled.</summary>
     void StepHerLight()
@@ -171,7 +173,7 @@ public sealed partial class PlaneWorld
         {
             var gone = new List<object>();
             foreach (var (kin, g) in _glare)
-                if (Tick - g.Seen > 60) gone.Add(kin);
+                if (Tick - g.Seen > 60 && g.Held <= Tick) gone.Add(kin);
             foreach (var kin in gone) _glare.Remove(kin);
             // Kept in the order they came (a removal leaves a gap the next one would take): a saved level restored lists
             // them the same way.

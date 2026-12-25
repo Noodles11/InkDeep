@@ -33,7 +33,15 @@ public sealed partial class PlaneWorld
     float Touching(Murkling m) => OffHer(m) + BodyTuning.Slack;
 
     /// <summary>Whether this murkling, this far from her, touches her: their bodies meet, or it was pressed against her last step.</summary>
-    bool TouchesHer(Murkling m, float distance) => m.AgainstHer || distance < Touching(m);
+    bool TouchesHer(Murkling m, float distance) => m.AgainstHer || distance < Touching(m) || PrismOpen >= 0.5f && TouchesPart(m);
+
+    /// <summary>While her light is split: it is at the deep or the pale one's bell.</summary>
+    bool TouchesPart(Murkling m)
+    {
+        foreach (var part in PrismParts)
+            if (Vector2.Distance(m.Position, part.Position) < m.ShellRadius + Bell * PrismTuning.Size + BodyTuning.Slack) return true;
+        return false;
+    }
 
     /// <summary>A murkling that has a body here: out (not budding, dividing or between places) and not clinging to her.</summary>
     static bool Solid(Murkling m) => m.Present && !m.Budding && !m.Dividing && !m.Clinging;

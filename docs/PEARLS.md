@@ -88,8 +88,17 @@ pearl in play has three Rare and two Legendary ones of its own (the table "Modif
     and stay, whatever they were doing; the double wakes nobody. Her lamp, if it was on, comes back by itself.
   - Slow Pulse takes 50 points off how fast her lamp uses her light, after the optics' (Mirror Light 125%, with it 75%;
     never under 20%).
-- **Active** pearls are used with their button and cost her lumens. She carries one; a new one takes its place. Every run
-  starts with **Tide Pulse** (`PlaneRun.StartingPearl`; never offered).
+- **Active** pearls are used with their button and cost her lumens, each its own price (0.440.0, `ActiveSpec.Cost`,
+  `ActiveSheet`, `PlaneActives.cs`), refused when it would take her last spark. She carries one; a new one takes its place,
+  and its card says which goes. Every run starts with **Tide Pulse** (`PlaneRun.StartingPearl`; never offered).
+  - Bubble Shield keeps hits and drinking off her. Her shots stay in: a charge begun before it waits while fire is held, and
+    is let go of when fire is. Springy Film flings off and dazes every Murkling that touches it.
+  - Daybreak holds everything of the ink within its reach, out of her sight or not, at the moment of the burst; what comes
+    in later moves. Its light wakes nobody while it lasts. When it ends every sleeper it reached wakes at once.
+  - Prism Pearl's three are the deep, the gold and the pale of her own light. Each shot of each does 45% of a shot's damage and
+    costs 45% of its lumens. A creature that touches any of the three touches her.
+  - Sounding's ping charts through rock, once, at the moment of use, and puts the hidden room on the chart; the room stays
+    shut. Only hunters hear it, within 20 m, rock between or not. Marked keeps what was in reach on the map.
 - **Once.** A pearl she holds comes back only in a higher class than hers, at 0.35 of its weight, and replaces hers.
 - **Where** the tables say it can be found: clam rooms, shops, elites, Crab Deals. From depth 4 each eligible reef has a
   50% chance of one Crab Deal, with at least one depth between deals.
@@ -228,16 +237,18 @@ They change her body: how she swims, dashes, mends and gathers.
 | **Thick Mesoglea** | A hit takes 35% less of her light. | She swims 15% slower, her dash is 25% shorter. | clam rooms, shops |
 | **Cast-Off Light** | A dash leaves a glowing double for 3 s, and hunters within 8 m go for it. | Her own lamp is out for 3 s after a dash. | clam rooms, elites |
 
-### Active (4)
+### Active (6)
 
 Used with a tap of their button, each use for lumens. She carries one.
 
 | Pearl | What it does | Price | Found in |
 |---|---|---|---|
-| **Maelstrom** | She whirls ever faster, 2 s at full speed: her beam shines all round and the water throws everything away from her. |  | clam rooms, shops |
-| **Tide Pulse** | Three waves push everything loose 6.6 m away from her. |  | every run's start |
-| **Bubble Shield** | An untouchable bubble round her for 3 s. |  | clam rooms, shops |
-| **Prism Pearl** | Splits her into three smaller Clementines for 6 s, each of them shooting. |  | clam rooms, elites |
+| **Maelstrom** | She whirls ever faster, 2 s at full speed: her beam shines all round and the water throws everything away from her. | 0.2 lumens a use. | clam rooms, shops |
+| **Tide Pulse** | Three waves push everything loose 6.6 m away from her. | 0.08 lumens a use. | every run's start |
+| **Bubble Shield** | Nothing can touch her for 3 s. | 0.15 lumens a use; she cannot shoot inside. | clam rooms, shops |
+| **Daybreak** | A burst of light: everything within 12 m stands still for 3 s. | 0.25 lumens a use; every sleeper it reaches wakes after. | clam rooms, elites |
+| **Sounding** | Charts the reef within 50 m, its hidden room too. | 0.1 lumens a use; the ping turns hunters within 20 m toward her. | clam rooms, shops |
+| **Prism Pearl** | Three Clementines for 6 s, each shooting at 45%. | 0.25 lumens a use; any of the three can be hit. | clam rooms, elites |
 
 ### Modifiers
 
@@ -271,7 +282,11 @@ What a Rare or a Legendary pearl has besides the pearl itself: one of these, equ
 | **Slow Pulse** | **Slower Still:** her lamp uses her light 65% slower, not 50%<br>**Light Swim:** she swims only 6% slower, not 12%<br>**Bright Spark:** her last spark shines at 30%, not 12% | **Still Water:** her lamp uses her light 80% slower, not 50%<br>**Easy Pulse:** she swims at her full speed |
 | **Thick Mesoglea** | **Thicker:** a hit takes 45% less, not 35%<br>**Supple:** she swims only 7% slower, not 15%<br>**Full Dash:** her dash keeps its full length | **Armour:** a hit takes 60% less, not 35%<br>**Nimble:** she swims at her full speed; her dash keeps its full length |
 | **Cast-Off Light** | **Long Double:** the double stays 5 s, not 3<br>**Quick Return:** her own lamp is out for 1.5 s, not 3<br>**Bright Double:** draws hunters from 12 m, not 8 | **Last Flash:** the double ends in a flash that stills everything within 5 m for 2 s<br>**Never Dark:** her own lamp stays on |
-| **Maelstrom** | **Long Turn:** full speed for 3 s, not 2<br>**Easy Turn:** costs 0.11 lumens, not 0.15<br>**Wide Water:** reaches 7.5 m, not 6 | **Weightless Turn:** costs 0.04 lumens, not 0.15<br>**Great Maelstrom:** reaches 11 m, not 6 |
+| **Maelstrom** | **Long Turn:** full speed for 3 s, not 2<br>**Easy Turn:** costs 0.15 lumens, not 0.2<br>**Wide Water:** reaches 7.5 m, not 6 | **Weightless Turn:** costs 0.06 lumens, not 0.2<br>**Great Maelstrom:** reaches 11 m, not 6 |
+| **Bubble Shield** | **Thick Film:** lasts 4 s, not 3<br>**Thrifty Film:** costs 0.1 lumens, not 0.15<br>**Springy Film:** throws off what touches it | **Long Bubble:** lasts 7 s, not 3<br>**Open Bubble:** she can shoot inside |
+| **Daybreak** | **Wide Dawn:** reaches 16 m, not 12<br>**Long Dawn:** everything stands still for 4.5 s, not 3<br>**Thrifty Dawn:** costs 0.17 lumens, not 0.25 | **High Noon:** reaches 25 m, not 12<br>**Gentle Dawn:** wakes nobody |
+| **Sounding** | **Far Ping:** reaches 75 m, not 50<br>**Thrifty Ping:** costs 0.07 lumens, not 0.1<br>**Marked:** creatures it finds stay on the map for 10 s | **Whole Chart:** charts the whole depth<br>**Soft Ping:** no hunter hears it |
+| **Prism Pearl** | **Long Prism:** lasts 9 s, not 6<br>**Thrifty Prism:** costs 0.17 lumens, not 0.25<br>**Strong Prism:** each shoots at 60%, not 45% | **Long Day:** lasts 15 s, not 6<br>**Pocket Prism:** costs 0.08 lumens, not 0.25 |
 
 ### Synergies
 

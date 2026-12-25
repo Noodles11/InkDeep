@@ -11,6 +11,8 @@ namespace InkDeep.Core.Gen.TopDown;
 public sealed partial class FiniteReef
 {
     public const int MinCellX = -72, MaxCellX = 72, MinCellZ = -56, MaxCellZ = 56;
+    /// <summary>From its middle to its farthest corner (m).</summary>
+    public const float FarCorner = 183f;
     public const int MinSampleDepth = ReefField.Steps - 2, MaxSampleDepth = Crossover.FinalDepth * ReefField.Steps + 2;
     const int Width = MaxCellX - MinCellX + 1, Height = MaxCellZ - MinCellZ + 1, Plane = Width * Height;
     const int Steps = ReefField.Steps, Bands = Crossover.FinalDepth, CacheLimit = 4;

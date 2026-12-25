@@ -355,6 +355,8 @@ public partial class BeamView : Node3D
     /// </summary>
     MultiMeshInstance3D? _pools;
     const float PoolGlow = 0.55f, DoubleGlow = 2.4f;
+    /// <summary>How strongly Daybreak's light lies on the water at first. (tune)</summary>
+    const float DawnGlow = 0.45f;
 
     void DrawPools(PlaneWorld world, float dim)
     {
@@ -389,7 +391,7 @@ void fragment() {
         }
         var pools = world.Pools;
         var multi = _pools.Multimesh;
-        int shown = pools.Count + (world.Double is null ? 0 : 1);
+        int shown = pools.Count + (world.Double is null ? 0 : 1) + (world.Dawn is null ? 0 : 1);
         if (multi.InstanceCount < shown) multi.InstanceCount = Mathf.Max(shown, PoolTuning.Most + 8);
         multi.VisibleInstanceCount = shown;
         for (int i = 0; i < pools.Count; i++)
@@ -410,6 +412,14 @@ void fragment() {
             float r = DoubleGlow * (0.94f + 0.06f * Mathf.Sin(it.Age * 5f)) * Mathf.Min(1f, it.Age / 0.15f + 0.4f);
             multi.SetInstanceTransform(pools.Count, new Transform3D(Basis.Identity.Scaled(new Vector3(r, 1f, r)), new Vector3(it.Position.X, LevelMap.SwimBand + 0.05f, it.Position.Y)));
             multi.SetInstanceCustomData(pools.Count, new Color(1f, 0.87f, 0.62f, 0.22f * it.Shown));
+        }
+        // Daybreak: out to its reach in a moment, then dimming until what it holds moves again.
+        if (world.Dawn is { } dawn)
+        {
+            float out_ = Mathf.Min(1f, dawn.Age / 0.2f), left = 1f - dawn.Age / dawn.Life;
+            float r = world.DawnReach * (0.3f + 0.7f * out_);
+            multi.SetInstanceTransform(shown - 1, new Transform3D(Basis.Identity.Scaled(new Vector3(r, 1f, r)), new Vector3(dawn.Position.X, LevelMap.SwimBand + 0.05f, dawn.Position.Y)));
+            multi.SetInstanceCustomData(shown - 1, new Color(1f, 0.87f, 0.62f, DawnGlow * left));
         }
     }
 
