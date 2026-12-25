@@ -18,6 +18,9 @@ public sealed partial class FiniteReef
     /// <summary>How much wider a way down is on its own depth than the shaft under it (cells, 0.434.0): what stands near keeps so much farther off.</summary>
     const float Wider = 1.5f;
 
+    /// <summary>The least room (cells) between a funnel's middle and any place, however few rooms are left: 6 m past its mouth.</summary>
+    const float MouthClear = (OpenSea.ShaftUseRadius + 6f) / ReefField.Cell;
+
     static readonly LinkedList<(ReefKey Key, Lazy<FiniteReef> Reef)> Recent = new();
     static readonly (int X, int Z)[] Cardinal = [(-1, 0), (1, 0), (0, -1), (0, 1)];
     static readonly (int X, int Z)[] Directions = [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)];
@@ -315,8 +318,10 @@ public sealed partial class FiniteReef
         AddArches(y, Passages(y, rng.Stream("arches")), required, _relief[band]);
         ClosePockets(y, Cell(_starts[band]));
         PlanWell(band, rng.Stream("light spring"));
+        // (0.435.0) The spring's tunnel is cut later (CarveWell): the rock it goes through takes no chamber.
+        bool OnTunnel(Vector2 chamber) => _wells[band] is { DeadEnd: true } well && Along(chamber, Cell(well.Mouth), Cell(well.At), out _) < WellTunnel + 4f;
         var chambers = SecretCandidates(y).Where(c => SecretSpace(new ReefSecret(Meters(c.Outside + 4f * c.Inward), Meters(c.Outside), c.Inward), band, relaxed: true)
-            && SecretFits(c.Outside + 4f * c.Inward, y, coverToo: false)).ToList();
+            && SecretFits(c.Outside + 4f * c.Inward, y, coverToo: false) && !OnTunnel(c.Outside + 4f * c.Inward)).ToList();
         int secret = chambers.Any(c => Between(band, c.Outside + 4f * c.Inward)) ? 0 : chambers.Count > 0 ? 1 : 4;
         int missing = (band >= NestFrom ? 5 : 4) + (PlaceRules.HasCrabDeal(_seed, band) ? 1 : 0) - _places[band].Count;
         return _places[band].Sum(p => p.Loose) + (_wells[band]?.Loose ?? 5) + secret + 5 * missing;
@@ -471,7 +476,8 @@ public sealed partial class FiniteReef
         all.Sort(static (a, b) => a.Key.CompareTo(b.Key));
         var reserved = entries.ToList();
         var mouths = _dives[band].Select(Cell).ToHashSet();
-        bool Taken(Vector2 at, float apart) => reserved.Any(p => Vector2.Distance(p, at) < apart + (mouths.Contains(p) ? Wider : 0f));
+        bool ByMouth(Vector2 at) => mouths.Any(m => Vector2.Distance(m, at) < MouthClear);
+        bool Taken(Vector2 at, float apart) => ByMouth(at) || reserved.Any(p => Vector2.Distance(p, at) < apart + (mouths.Contains(p) ? Wider : 0f));
         var places = new List<ReefPlace>();
 
         bool AddAlcove(PoiKind kind, float depth, float radius, float spacing, bool compact = false)
@@ -481,7 +487,7 @@ public sealed partial class FiniteReef
             {
                 if (Taken(mouth, spacing)) continue;
                 var placement = FindAlcove(y, mouth, depth, radius, compact);
-                if (placement is not { } site) continue;
+                if (placement is not { } site || ByMouth(site.At)) continue;
                 Vector2 turn = Vector2.Lerp(mouth, site.At, 0.52f) + new Vector2(-site.Inward.Y, site.Inward.X) * rng.Range(-0.65f, 0.65f);
                 StampPassage(y, mouth, turn, shop ? 1.85f : 1.4f, 1.55f, erosion, 0.28f);
                 StampPassage(y, turn, site.At, 1.55f, radius * 0.76f, erosion, 0.28f);

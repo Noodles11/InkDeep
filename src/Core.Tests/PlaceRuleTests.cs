@@ -124,6 +124,30 @@ public sealed class PlaceRuleTests
         Assert.True(wrong.IsEmpty, $"{wrong.Count} wrong:\n" + string.Join("\n", wrong.Order().Take(20)));
     }
 
+    /// <summary>(0.435.0) Where few rocks can take a secret chamber, the light spring's tunnel does not go through the last of them.</summary>
+    [Theory]
+    [InlineData(90_951)]
+    [InlineData(91_491)]
+    [InlineData(92_217)]
+    public void The_spring_leaves_a_rock_for_the_secret_chamber(ulong seed)
+    {
+        var reef = FiniteReef.For(seed);
+        Assert.All(Enumerable.Range(1, Crossover.FinalDepth - 1), band => Assert.Single(reef.Places(band), p => p.Kind == PoiKind.Secret));
+    }
+
+    /// <summary>(0.435.0) A place set as a last resort keeps off the funnels too (a crab's bay and a shop's alcove did not).</summary>
+    [Theory]
+    [InlineData(93_173)]
+    [InlineData(90_813)]
+    public void A_place_of_last_resort_keeps_off_the_mouths(ulong seed)
+    {
+        var reef = FiniteReef.For(seed);
+        for (int band = 1; band < Crossover.FinalDepth; band++)
+        foreach (var shaft in reef.DiveSites(band))
+        foreach (var site in SitesOf(reef, band))
+            Assert.True(Vector2.Distance(site.At, shaft) - OpenSea.ShaftUseRadius >= 6f, $"{site.Kind} {seed} {band}: {Vector2.Distance(site.At, shaft) - OpenSea.ShaftUseRadius:0.0} m from a mouth");
+    }
+
     static IEnumerable<(int, int)> Near(Vector2 at)
     {
         int x = (int)MathF.Round(at.X / ReefField.Cell), z = (int)MathF.Round(at.Y / ReefField.Cell);
